@@ -881,6 +881,7 @@ export default function App() {
         <StudioWorkspace
           studioId={workspaceStudioId}
           onBack={() => setPage("studio")}
+          onResearch={openResearch}
         />
 
         <BottomNavigation
