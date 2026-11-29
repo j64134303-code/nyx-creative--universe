@@ -1187,9 +1187,13 @@ export default function StudioWorkspace({
           }
         }
 
-        .nyx-studio-menu-tabs { display:flex; gap:8px; margin:12px 0 14px; }
-        .nyx-studio-menu-tabs button { flex:1; min-width:0; padding:10px 7px; border:1px solid #49315e; border-radius:11px; background:#171020; color:#cdb8df; font-size:12px; }
-        .nyx-studio-menu-tabs button.active { background:#392052; border-color:#a78bfa; color:#fff; }
+        .nyx-studio-menu-list { display:flex; flex-direction:column; gap:8px; margin:13px 0 17px; padding-bottom:14px; border-bottom:1px solid #30213e; }
+        .nyx-studio-menu-list button { display:grid; grid-template-columns:30px minmax(0,1fr) 16px; align-items:center; gap:10px; width:100%; min-height:58px; padding:10px 12px; text-align:left; border:1px solid #382a47; border-radius:12px; background:#15101d; color:#d9cbe5; cursor:pointer; }
+        .nyx-studio-menu-list button.active { background:#2a1b38; border-color:#9a70c3; box-shadow:inset 3px 0 #b78ae8; color:#fff; }
+        .nyx-menu-item-icon { display:grid; place-items:center; width:28px; height:28px; border-radius:9px; background:#281b35; color:#d8b4fe; font-size:18px; }
+        .nyx-studio-menu-list strong { display:block; font-size:13px; line-height:1.3; }
+        .nyx-studio-menu-list small { display:block; margin-top:3px; color:#a99bb7; font-size:10px; line-height:1.35; }
+        .nyx-menu-chevron { color:#9c85ad; font-size:20px; text-align:right; }
         .nyx-history-items a.nyx-history-item { display:block; text-decoration:none; }
         .nyx-film-menu-intro { margin:0 0 12px; color:#b8a9c5; font-size:12px; line-height:1.55; }
         .nyx-film-production-menu { overflow-y:auto; min-height:0; padding-bottom:18px; }
@@ -1197,8 +1201,6 @@ export default function StudioWorkspace({
         .nyx-film-menu-checklist { margin-top:14px; padding:12px; border:1px solid #30263d; border-radius:11px; background:#17121f; }
         .nyx-film-menu-checklist p { margin:7px 0; color:#bcaec9; font-size:11px; line-height:1.45; }
         .nyx-film-menu-checklist .nyx-film-production-note { margin-top:12px; color:#a99bb7; }
-        .nyx-film-menu-tabs button { font-size:11px; padding:10px 4px; }
-        @media (max-width:390px) { .nyx-film-menu-tabs { gap:5px; } .nyx-film-menu-tabs button { font-size:10px; } }
         /* Mobile-safe film workspace and compact production overview. */
         .nyx-studio-workspace { height: calc(100vh - 76px); height: calc(100dvh - 76px); min-height: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
         .nyx-chat-header { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 9px; padding: 11px 14px; }
@@ -1240,11 +1242,17 @@ export default function StudioWorkspace({
         <div className="nyx-history-backdrop" onClick={() => setHistoryOpen(false)}>
           <aside className="nyx-history-drawer" onClick={event => event.stopPropagation()}>
             <div className="nyx-history-top"><strong>{studio.name} · Menu</strong><button type="button" onClick={() => setHistoryOpen(false)} aria-label="Close menu">×</button></div>
-            <div className={`nyx-studio-menu-tabs ${studioId === "film" ? "nyx-film-menu-tabs" : ""}`}>
-              <button type="button" className={studioMenuSection === "history" ? "active" : ""} onClick={() => setStudioMenuSection("history")}>History</button>
-              <button type="button" className={studioMenuSection === "projects" ? "active" : ""} onClick={() => setStudioMenuSection("projects")}>Projects</button>
-              {studioId === "film" && <button type="button" className={studioMenuSection === "production" ? "active" : ""} onClick={() => setStudioMenuSection("production")}>Production</button>}
-            </div>
+            <nav className="nyx-studio-menu-list" aria-label="Studio menu">
+              <button type="button" className={studioMenuSection === "history" ? "active" : ""} onClick={() => setStudioMenuSection("history")}>
+                <span className="nyx-menu-item-icon">◷</span><span><strong>History</strong><small>Previous conversations and tasks</small></span><span className="nyx-menu-chevron">›</span>
+              </button>
+              <button type="button" className={studioMenuSection === "projects" ? "active" : ""} onClick={() => setStudioMenuSection("projects")}>
+                <span className="nyx-menu-item-icon">▣</span><span><strong>Projects</strong><small>Saved projects, work and files</small></span><span className="nyx-menu-chevron">›</span>
+              </button>
+              {studioId === "film" && <button type="button" className={studioMenuSection === "production" ? "active" : ""} onClick={() => setStudioMenuSection("production")}>
+                <span className="nyx-menu-item-icon">🎬</span><span><strong>Film Production Workspace</strong><small>Develop, shoot, edit, audit and deliver</small></span><span className="nyx-menu-chevron">›</span>
+              </button>}
+            </nav>
             {studioMenuSection === "history" ? <>
               <button type="button" className="nyx-history-new" onClick={() => startNewThread("conversation")} disabled={threadLoading || loading}>＋ New chat</button>
               <button type="button" className="nyx-history-task" onClick={() => startNewThread("task")} disabled={threadLoading || loading}>✦ New task</button>
