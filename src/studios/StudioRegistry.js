@@ -4,14 +4,17 @@ export const STUDIO_REGISTRY = [
     id: "film",
     name: "Film & Video Studio",
     category: "Visual Production",
-    purpose: "Develop, plan and produce films, scenes, episodes and videos.",
+    purpose: "Lead end-to-end film development and production: story, pre-production, filming, post-production, sound, quality audits and delivery. Keep creator chat and voice direction as the primary control interface.",
     capabilities: [
-      "Film concepts and scripts",
-      "Scene and shot planning",
-      "Storyboards and visual direction",
-      "Cinematography planning",
-      "Video production",
-      "Editing and post-production"
+      "Film concepts, story bibles, screenplays and scene breakdowns",
+      "Character, cast, location, costume, prop and production design coordination",
+      "Storyboards, shot lists, schedules, budgets and call-sheet planning",
+      "Cinematography, camera, lens, lighting and blocking plans",
+      "Video production, reference management, render tracking and version control",
+      "Picture editing, sequencing, trimming, transitions, colour and visual effects",
+      "Dialogue, voice, Foley, ambience, sound effects, music and audio post-production",
+      "Continuity, story, visual, audio, technical, rights and delivery audits",
+      "Subtitles, trailers, promotional assets and final delivery planning"
     ],
     research: [
       "Film references",
@@ -20,8 +23,8 @@ export const STUDIO_REGISTRY = [
       "Audience research",
       "Cinematography techniques"
     ],
-    collaborators: ["characters", "animation", "audio", "music", "voice"],
-    production: "Requires connected production tools for rendered video and editing."
+    collaborators: ["characters", "books", "research", "animation", "audio", "music", "voice"],
+    production: "Planning and creative development are available in NYX. Actual image/video rendering, timeline editing, audio rendering/mixing and final media export require connected services or editing software; never report these as completed until verified."
   },
   {
     id: "music",
