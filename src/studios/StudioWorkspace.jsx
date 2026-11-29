@@ -16,6 +16,7 @@ import {
 import { deleteProjectAsset, listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import "./studios.css";
 import MessageContent from "../components/MessageContent";
+import FilmSceneShotManager from "./FilmSceneShotManager";
 
 const QUICK_IDEAS = {
   music: [
@@ -1346,6 +1347,7 @@ export default function StudioWorkspace({
                     <div className="nyx-history-label">{selected.title.toUpperCase()} · WORKSPACE</div>
                     <p>{selected.detail}</p>
                     {selected.tasks.map((task,index) => <p key={index}>• {task}</p>)}
+                    {productionStage === "production" && <FilmSceneShotManager projectId={projectId} onSendToChat={prompt => { setMessage(prompt); setHistoryOpen(false); }} />}
                     <button type="button" className="nyx-history-new" onClick={() => { setMessage(selected.prompt); setHistoryOpen(false); }}>Work on this with NYX →</button>
                   </div>;
                 })()}
