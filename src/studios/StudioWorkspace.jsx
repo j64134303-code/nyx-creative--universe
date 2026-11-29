@@ -1261,6 +1261,9 @@ export default function StudioWorkspace({
               <button type="button" className={studioMenuSection === "projects" ? "active" : ""} onClick={() => setStudioMenuSection("projects")}>
                 <span className="nyx-menu-item-icon">▣</span><span><strong>Projects</strong><small>Saved projects, work and files</small></span><span className="nyx-menu-chevron">›</span>
               </button>
+              <button type="button" onClick={() => { setHistoryOpen(false); if (typeof onResearch === "function") onResearch(); }}>
+                <span className="nyx-menu-item-icon">⌕</span><span><strong>Research</strong><small>Explore current trends, references and sources for this studio</small></span><span className="nyx-menu-chevron">›</span>
+              </button>
               {studioId === "film" && <button type="button" className={studioMenuSection === "production" ? "active" : ""} onClick={() => setStudioMenuSection("production")}>
                 <span className="nyx-menu-item-icon">🎬</span><span><strong>Film Production Workspace</strong><small>Develop, shoot, edit, audit and deliver</small></span><span className="nyx-menu-chevron">›</span>
               </button>}
