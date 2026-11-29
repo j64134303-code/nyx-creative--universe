@@ -210,3 +210,26 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Film scene and shot planning */
+.nyx-scene-shot-manager{margin:18px 0;padding:14px;border:1px solid rgba(174,126,220,.22);border-radius:14px;background:#100b19;color:#eee6f7}
+.nyx-scene-shot-heading,.nyx-scene-list-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 12px}
+.nyx-scene-shot-heading strong{display:block;font-size:14px}
+.nyx-scene-shot-heading small,.nyx-scene-list button small,.nyx-shot-tabs small{display:block;color:#a995ba;font-size:10px;margin-top:4px}
+.nyx-scene-shot-manager button{border:1px solid rgba(180,139,218,.28);border-radius:8px;background:#1b1226;color:#eee6f7;padding:8px 10px;font:inherit;font-size:11px;cursor:pointer}
+.nyx-scene-shot-manager button.active{border-color:#a879d4;background:#30203e}
+.nyx-scene-shot-manager button:disabled{opacity:.4;cursor:not-allowed}
+.nyx-scene-shot-columns{display:grid;grid-template-columns:minmax(125px, .75fr) minmax(0,2fr);gap:12px}
+.nyx-scene-list,.nyx-scene-editor{min-width:0}
+.nyx-scene-list>button,.nyx-shot-tabs>button{display:block;width:100%;text-align:left;margin:5px 0;overflow-wrap:anywhere}
+.nyx-scene-list>button small{margin-left:22px}
+.nyx-film-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0 18px}
+.nyx-film-field{display:flex;flex-direction:column;gap:5px;min-width:0;color:#cdb9df;font-size:10px}
+.nyx-film-field input,.nyx-film-field textarea,.nyx-film-field select{width:100%;box-sizing:border-box;border:1px solid rgba(180,139,218,.24);border-radius:8px;background:#0b0712;color:#f5effa;padding:9px;font:inherit;font-size:12px;outline:none}
+.nyx-film-field textarea{resize:vertical;line-height:1.5}
+.nyx-film-field input:focus,.nyx-film-field textarea:focus,.nyx-film-field select:focus{border-color:#a879d4}
+.nyx-film-field-wide{grid-column:1/-1}
+.nyx-shot-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.nyx-shot-tabs>button{width:auto}
+@media(max-width:560px){.nyx-scene-shot-columns{grid-template-columns:1fr}.nyx-scene-list{border-bottom:1px solid rgba(180,139,218,.2);padding-bottom:10px}.nyx-scene-list>button{display:inline-block;width:auto;max-width:100%;margin-right:5px}.nyx-film-field-grid{grid-template-columns:1fr}.nyx-film-field-wide{grid-column:auto}}
