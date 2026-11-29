@@ -1217,7 +1217,7 @@ export default function StudioWorkspace({
         .nyx-film-production-map summary { padding: 11px 13px; color: #d8b4fe; font-size: 11px; font-weight: 750; cursor: pointer; list-style-position: inside; }
         .nyx-film-production-map[open] summary { border-bottom: 1px solid #30213e; }
         .nyx-film-production-map-content { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 11px; }
-        .nyx-film-stage { min-width: 0; padding: 10px; border: 1px solid #30263d; border-radius: 10px; background: #17121f; }
+        .nyx-film-stage { min-width: 0; width: 100%; padding: 10px; border: 1px solid #30263d; border-radius: 10px; background: #17121f; color: inherit; text-align: left; font: inherit; cursor: pointer; } .nyx-film-stage[aria-pressed="true"] { border-color: #9a70c3; background: #241832; box-shadow: inset 3px 0 #b78ae8; }
         .nyx-film-stage strong { display: block; margin-bottom: 5px; color: #e9d5ff; font-size: 10px; }
         .nyx-film-stage span { display: block; color: #a99bb7; font-size: 10px; line-height: 1.55; }
         .nyx-film-production-note { grid-column: 1 / -1; margin: 0; color: #a99bb7; font-size: 10px; line-height: 1.5; }
