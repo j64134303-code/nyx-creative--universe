@@ -1188,9 +1188,17 @@ export default function StudioWorkspace({
         }
 
         .nyx-studio-menu-tabs { display:flex; gap:8px; margin:12px 0 14px; }
-        .nyx-studio-menu-tabs button { flex:1; padding:10px; border:1px solid #49315e; border-radius:11px; background:#171020; color:#cdb8df; }
+        .nyx-studio-menu-tabs button { flex:1; min-width:0; padding:10px 7px; border:1px solid #49315e; border-radius:11px; background:#171020; color:#cdb8df; font-size:12px; }
         .nyx-studio-menu-tabs button.active { background:#392052; border-color:#a78bfa; color:#fff; }
         .nyx-history-items a.nyx-history-item { display:block; text-decoration:none; }
+        .nyx-film-menu-intro { margin:0 0 12px; color:#b8a9c5; font-size:12px; line-height:1.55; }
+        .nyx-film-production-menu { overflow-y:auto; min-height:0; padding-bottom:18px; }
+        .nyx-film-production-menu .nyx-film-production-map-content { grid-template-columns:1fr; padding:0; }
+        .nyx-film-menu-checklist { margin-top:14px; padding:12px; border:1px solid #30263d; border-radius:11px; background:#17121f; }
+        .nyx-film-menu-checklist p { margin:7px 0; color:#bcaec9; font-size:11px; line-height:1.45; }
+        .nyx-film-menu-checklist .nyx-film-production-note { margin-top:12px; color:#a99bb7; }
+        .nyx-film-menu-tabs button { font-size:11px; padding:10px 4px; }
+        @media (max-width:390px) { .nyx-film-menu-tabs { gap:5px; } .nyx-film-menu-tabs button { font-size:10px; } }
         /* Mobile-safe film workspace and compact production overview. */
         .nyx-studio-workspace { height: calc(100vh - 76px); height: calc(100dvh - 76px); min-height: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
         .nyx-chat-header { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 9px; padding: 11px 14px; }
@@ -1228,28 +1236,14 @@ export default function StudioWorkspace({
 
       </header>
 
-      {studioId === "film" && (
-        <details className="nyx-film-production-map">
-          <summary>Film production workspace · Development to final delivery</summary>
-          <div className="nyx-film-production-map-content">
-            <div className="nyx-film-stage"><strong>01 · Development</strong><span>Concept, story bible, screenplay, dialogue, scene breakdowns and revisions.</span></div>
-            <div className="nyx-film-stage"><strong>02 · Pre-production</strong><span>Characters, casting references, locations, costumes, props, schedules, budgets and storyboards.</span></div>
-            <div className="nyx-film-stage"><strong>03 · Production</strong><span>Shot lists, camera and lighting plans, image/video references, generation requests and render tracking.</span></div>
-            <div className="nyx-film-stage"><strong>04 · Editing</strong><span>Clip selection, sequencing, trimming, transitions, colour, visual effects, titles and assembly.</span></div>
-            <div className="nyx-film-stage"><strong>05 · Sound & music</strong><span>Dialogue, voice performance, narration, Foley, ambience, effects, score, mixing and sync.</span></div>
-            <div className="nyx-film-stage"><strong>06 · Audits & delivery</strong><span>Story and continuity checks, character consistency, technical quality, permissions, subtitles and export review.</span></div>
-            <p className="nyx-film-production-note">Tell NYX what you need by text or voice. NYX coordinates the work and reports which steps are planned, connected, completed or still require a production tool.</p>
-          </div>
-        </details>
-      )}
-
       {historyOpen && (
         <div className="nyx-history-backdrop" onClick={() => setHistoryOpen(false)}>
           <aside className="nyx-history-drawer" onClick={event => event.stopPropagation()}>
             <div className="nyx-history-top"><strong>{studio.name} · Menu</strong><button type="button" onClick={() => setHistoryOpen(false)} aria-label="Close menu">×</button></div>
-            <div className="nyx-studio-menu-tabs">
+            <div className={`nyx-studio-menu-tabs ${studioId === "film" ? "nyx-film-menu-tabs" : ""}`}>
               <button type="button" className={studioMenuSection === "history" ? "active" : ""} onClick={() => setStudioMenuSection("history")}>History</button>
               <button type="button" className={studioMenuSection === "projects" ? "active" : ""} onClick={() => setStudioMenuSection("projects")}>Projects</button>
+              {studioId === "film" && <button type="button" className={studioMenuSection === "production" ? "active" : ""} onClick={() => setStudioMenuSection("production")}>Production</button>}
             </div>
             {studioMenuSection === "history" ? <>
               <button type="button" className="nyx-history-new" onClick={() => startNewThread("conversation")} disabled={threadLoading || loading}>＋ New chat</button>
@@ -1273,7 +1267,7 @@ export default function StudioWorkspace({
                   <button type="button" onClick={handleSaveContext} disabled={contextSaving}>{contextSaving ? "Saving..." : "Save context"}</button>
                 </details>
               )}
-            </> : <>
+            </> : studioMenuSection === "projects" ? <>
               <div className="nyx-history-label">MAJOR PROJECTS · {projects.length}</div>
               {projectsLoading && <span className="nyx-thread-meta">Loading projects...</span>}
               {!projectsLoading && projects.length === 0 && <span className="nyx-thread-meta">No saved projects yet.</span>}
@@ -1296,7 +1290,29 @@ export default function StudioWorkspace({
                 {projectAssets.map(asset => asset.signedUrl ? <a key={asset.id} className="nyx-history-item" href={asset.signedUrl} target="_blank" rel="noreferrer">↗ {asset.file_name || "Open project file"}</a> : <span key={asset.id} className="nyx-thread-meta">{asset.file_name}</span>)}
                 {!projectAssets.length && <span className="nyx-thread-meta">Project files you add in Studio workspace & tools will appear here.</span>}
               </>}
-            </>}
+            </> : (
+              <div className="nyx-film-production-menu">
+                <div className="nyx-history-label">FILM PRODUCTION WORKSPACE</div>
+                <p className="nyx-film-menu-intro">Your complete film-making pipeline, coordinated by NYX through chat or voice.</p>
+                <div className="nyx-film-production-map-content">
+                  <div className="nyx-film-stage"><strong>01 · Development</strong><span>Concept, genre, story bible, world-building, screenplay, dialogue, scene breakdowns and revisions.</span></div>
+                  <div className="nyx-film-stage"><strong>02 · Pre-production</strong><span>Characters, casting references, locations, sets, costumes, props, schedules, budgets, crew and storyboards.</span></div>
+                  <div className="nyx-film-stage"><strong>03 · Production</strong><span>Shot lists, camera, lenses, lighting, blocking, reference images, video generation, render approvals and version tracking.</span></div>
+                  <div className="nyx-film-stage"><strong>04 · Editing & VFX</strong><span>Footage review, clip selection, sequencing, trimming, transitions, colour grading, visual effects, titles and assembly.</span></div>
+                  <div className="nyx-film-stage"><strong>05 · Sound & music</strong><span>Dialogue, voice acting, narration, Foley, ambience, sound effects, original score, mixing and audio sync.</span></div>
+                  <div className="nyx-film-stage"><strong>06 · Audits & delivery</strong><span>Story, historical, character and continuity audits; shot coverage; lip-sync; sound mix; subtitles; rights; export and final quality review.</span></div>
+                </div>
+                <div className="nyx-film-menu-checklist">
+                  <div className="nyx-history-label">PRODUCTION CHECKLIST</div>
+                  <p>✓ Creative direction and approved story decisions</p>
+                  <p>✓ Character, world and scene continuity records</p>
+                  <p>✓ Shot IDs, prompts, references and render status</p>
+                  <p>✓ Creator approval before any paid generation</p>
+                  <p>✓ Separate tracking for planned work and actual rendered assets</p>
+                  <p className="nyx-film-production-note">Choose a task by telling NYX in the chatbox or recording a voice note. NYX will coordinate the relevant studios. A plan or prompt is not treated as rendered footage; editing, mixing and export require connected tools.</p>
+                </div>
+              </div>
+            )}
           </aside>
         </div>
       )}
