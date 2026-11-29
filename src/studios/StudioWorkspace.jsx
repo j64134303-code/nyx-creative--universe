@@ -115,6 +115,7 @@ export default function StudioWorkspace({
   const [conversationSearch, setConversationSearch] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [studioMenuSection, setStudioMenuSection] = useState("history");
+  const [productionStage, setProductionStage] = useState("development");
   const [contextDraft, setContextDraft] = useState("");
   const [contextSaving, setContextSaving] = useState(false);
   const [threadLoading, setThreadLoading] = useState(false);
@@ -1316,26 +1317,40 @@ export default function StudioWorkspace({
             </> : (
               <div className="nyx-film-production-menu">
                 <div className="nyx-history-label">FILM PRODUCTION WORKSPACE</div>
-                <p className="nyx-film-menu-intro">Your complete film-making pipeline, coordinated by NYX through chat or voice.</p>
+                <p className="nyx-film-menu-intro">A complete filmmaking pipeline for any genre or format. Choose a stage to open its working tools, then ask NYX to help you carry out the next task.</p>
                 <div className="nyx-film-production-map-content">
-                  <div className="nyx-film-stage"><strong>01 · Development</strong><span>Concept, genre, story bible, world-building, screenplay, dialogue, scene breakdowns and revisions.</span></div>
-                  <div className="nyx-film-stage"><strong>02 · Pre-production</strong><span>Characters, casting references, locations, sets, costumes, props, schedules, budgets, crew and storyboards.</span></div>
-                  <div className="nyx-film-stage"><strong>03 · Production</strong><span>Shot lists, camera, lenses, lighting, blocking, reference images, video generation, render approvals and version tracking.</span></div>
-                  <div className="nyx-film-stage"><strong>04 · Editing & VFX</strong><span>Footage review, clip selection, sequencing, trimming, transitions, colour grading, visual effects, titles and assembly.</span></div>
-                  <div className="nyx-film-stage"><strong>05 · Sound & music</strong><span>Dialogue, voice acting, narration, Foley, ambience, sound effects, original score, mixing and audio sync.</span></div>
-                  <div className="nyx-film-stage"><strong>06 · Audits & delivery</strong><span>Story, historical, character and continuity audits; shot coverage; lip-sync; sound mix; subtitles; rights; export and final quality review.</span></div>
+                  {[
+                    { id:"development", title:"01 · Development", icon:"✎", summary:"Concept, story and screenplay", detail:"Shape the film before production begins.", tasks:["Film concept, genre, format and tone","World-building and story bible","Character arcs and relationships","Screenplay, dialogue and revisions","Scene breakdowns and story structure"], prompt:"Open Film Development. Help me develop the concept, genre, story bible, characters and screenplay. Ask me one essential question at a time and keep confirmed decisions separate from suggestions." },
+                    { id:"preproduction", title:"02 · Pre-production", icon:"◈", summary:"Cast, locations and planning", detail:"Prepare every element needed before filming.", tasks:["Cast and character reference sheets","Locations, sets, costumes and props","Crew roles and production schedule","Budget and resource plan","Storyboards and shot preparation"], prompt:"Open Film Pre-production. Help me prepare casting, locations, sets, costumes, props, crew, schedule, budget and storyboards. Track what is confirmed and what still needs approval." },
+                    { id:"production", title:"03 · Production", icon:"🎥", summary:"Scenes, shots and filming", detail:"Plan and track the capture or generation of every shot.", tasks:["Scene-by-scene production breakdown","Shot list with stable shot IDs","Camera, lens, movement and framing","Lighting, blocking and performance direction","Reference images, prompts and render approvals"], prompt:"Open Film Production. Break the selected scene into numbered shots with camera, lens, framing, movement, lighting, blocking, duration, references and continuity notes. Track each shot's status and never claim a render happened unless it did." },
+                    { id:"editing", title:"04 · Editing & VFX", icon:"▤", summary:"Assembly, effects and picture", detail:"Plan the edit and visual finishing of the film.", tasks:["Footage and take organisation","Scene assembly and sequence order","Trim points, transitions and pacing","Colour correction and grading","Visual effects, titles and credits"], prompt:"Open Film Editing & VFX. Help me organise footage, plan the edit timeline, choose takes, define in/out points, transitions, pacing, colour work, effects and titles. Be clear that actual editing requires a connected editor." },
+                    { id:"sound", title:"05 · Sound & Music", icon:"♫", summary:"Dialogue, score and final mix", detail:"Build the complete sound world and audio plan.", tasks:["Dialogue and voice performance","Narration, ADR and lip-sync checks","Foley, ambience and sound effects","Original score and music cues","Audio sync, levels and final mix"], prompt:"Open Film Sound & Music. Build the dialogue, voice, ADR, Foley, ambience, sound effects and score plan with cue IDs and timing. Include audio-sync and mix checks; do not claim audio was mixed unless a connected tool did it." },
+                    { id:"audit", title:"06 · Audits & Delivery", icon:"✓", summary:"Quality control and release", detail:"Check the finished film before delivery.", tasks:["Story, logic and historical/world audit","Character, costume, prop and location continuity","Shot coverage, screen direction and pacing","Image defects, lip-sync, audio and subtitles","Rights, export settings and final QC"], prompt:"Open Film Audits & Delivery. Create a full quality-control audit covering story logic, continuity, shot coverage, image/video defects, lip-sync, audio, subtitles, rights and delivery specifications. Mark issues by severity and do not mark the film complete until verified." }
+                  ].map(stage => (
+                    <button type="button" key={stage.id} className="nyx-film-stage" onClick={() => setProductionStage(stage.id)} aria-pressed={productionStage === stage.id}>
+                      <strong>{stage.icon} {stage.title}</strong><span>{stage.summary}</span>
+                    </button>
+                  ))}
                 </div>
-                <div className="nyx-film-menu-checklist">
-                  <div className="nyx-history-label">PRODUCTION CHECKLIST</div>
-                  <p>✓ Creative direction and approved story decisions</p>
-                  <p>✓ Character, world and scene continuity records</p>
-                  <p>✓ Shot IDs, prompts, references and render status</p>
-                  <p>✓ Creator approval before any paid generation</p>
-                  <p>✓ Separate tracking for planned work and actual rendered assets</p>
-                  <p className="nyx-film-production-note">Choose a task by telling NYX in the chatbox or recording a voice note. NYX will coordinate the relevant studios. A plan or prompt is not treated as rendered footage; editing, mixing and export require connected tools.</p>
-                </div>
+                {(() => {
+                  const stages = {
+                    development:{title:"Development",detail:"Shape the film before production begins.",tasks:["Film concept, genre, format and tone","World-building and story bible","Character arcs and relationships","Screenplay, dialogue and revisions","Scene breakdowns and story structure"],prompt:"Open Film Development. Help me develop the concept, genre, story bible, characters and screenplay. Ask me one essential question at a time and keep confirmed decisions separate from suggestions."},
+                    preproduction:{title:"Pre-production",detail:"Prepare every element needed before filming.",tasks:["Cast and character reference sheets","Locations, sets, costumes and props","Crew roles and production schedule","Budget and resource plan","Storyboards and shot preparation"],prompt:"Open Film Pre-production. Help me prepare casting, locations, sets, costumes, props, crew, schedule, budget and storyboards. Track what is confirmed and what still needs approval."},
+                    production:{title:"Production",detail:"Plan and track the capture or generation of every shot.",tasks:["Scene-by-scene production breakdown","Shot list with stable shot IDs","Camera, lens, movement and framing","Lighting, blocking and performance direction","Reference images, prompts and render approvals"],prompt:"Open Film Production. Break the selected scene into numbered shots with camera, lens, framing, movement, lighting, blocking, duration, references and continuity notes. Track each shot's status and never claim a render happened unless it did."},
+                    editing:{title:"Editing & VFX",detail:"Plan the edit and visual finishing of the film.",tasks:["Footage and take organisation","Scene assembly and sequence order","Trim points, transitions and pacing","Colour correction and grading","Visual effects, titles and credits"],prompt:"Open Film Editing & VFX. Help me organise footage, plan the edit timeline, choose takes, define in/out points, transitions, pacing, colour work, effects and titles. Be clear that actual editing requires a connected editor."},
+                    sound:{title:"Sound & Music",detail:"Build the complete sound world and audio plan.",tasks:["Dialogue and voice performance","Narration, ADR and lip-sync checks","Foley, ambience and sound effects","Original score and music cues","Audio sync, levels and final mix"],prompt:"Open Film Sound & Music. Build the dialogue, voice, ADR, Foley, ambience, sound effects and score plan with cue IDs and timing. Include audio-sync and mix checks; do not claim audio was mixed unless a connected tool did it."},
+                    audit:{title:"Audits & Delivery",detail:"Check the finished film before delivery.",tasks:["Story, logic and historical/world audit","Character, costume, prop and location continuity","Shot coverage, screen direction and pacing","Image defects, lip-sync, audio and subtitles","Rights, export settings and final QC"],prompt:"Open Film Audits & Delivery. Create a full quality-control audit covering story logic, continuity, shot coverage, image/video defects, lip-sync, audio, subtitles, rights and delivery specifications. Mark issues by severity and do not mark the film complete until verified."}
+                  };
+                  const selected = stages[productionStage] || stages.development;
+                  return <div className="nyx-film-menu-checklist">
+                    <div className="nyx-history-label">{selected.title.toUpperCase()} · WORKSPACE</div>
+                    <p>{selected.detail}</p>
+                    {selected.tasks.map((task,index) => <p key={index}>• {task}</p>)}
+                    <button type="button" className="nyx-history-new" onClick={() => { setMessage(selected.prompt); setHistoryOpen(false); }}>Work on this with NYX →</button>
+                  </div>;
+                })()}
+                <p className="nyx-film-production-note">Workflow statuses: PROPOSED · NEEDS CREATOR APPROVAL · READY · CONNECTED · IN PROGRESS · COMPLETED · BLOCKED. Plans and prompts are not rendered footage. Actual editing, mixing and export require connected tools.</p>
               </div>
-            )}
           </aside>
         </div>
       )}
