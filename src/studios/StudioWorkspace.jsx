@@ -24,9 +24,9 @@ const QUICK_IDEAS = {
     "Help me explore a music genre"
   ],
   film: [
-    "Develop a film concept with me",
-    "Let's plan a scene",
-    "Help me create a storyboard"
+    "Develop a film concept and story bible with me",
+    "Break a scene into shots and a storyboard",
+    "Prepare a production, sound and continuity audit"
   ],
   books: [
     "Help me develop a book idea",
