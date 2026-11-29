@@ -9,7 +9,7 @@ export default function FilmSceneShotManager({ projectId, onSendToChat }) {
   const [scenes, setScenes] = useState([]);
   const [activeSceneId, setActiveSceneId] = useState("");
   const [activeShotId, setActiveShotId] = useState("");
-  const [loaded, setLoaded] = useState(false);
+  const [loadedKey, setLoadedKey] = useState("");
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
@@ -17,12 +17,12 @@ export default function FilmSceneShotManager({ projectId, onSendToChat }) {
       setScenes(list);
       setActiveSceneId(list[0]?.id || "");
     } catch { setScenes([]); setActiveSceneId(""); }
-    finally { setLoaded(true); }
+    finally { setLoadedKey(storageKey); }
   }, [storageKey]);
   useEffect(() => {
-    if (!loaded) return;
+    if (loadedKey !== storageKey) return;
     try { localStorage.setItem(storageKey, JSON.stringify(scenes)); } catch {}
-  }, [scenes, storageKey, loaded]);
+  }, [scenes, storageKey, loadedKey]);
 
   const scene = useMemo(() => scenes.find(item => item.id === activeSceneId) || null, [scenes, activeSceneId]);
   const shot = useMemo(() => scene?.shots?.find(item => item.id === activeShotId) || null, [scene, activeShotId]);
