@@ -99,7 +99,8 @@ function makeConversationTitle(value) {
 export default function StudioWorkspace({
   studioId,
   onBack,
-  onResult
+  onResult,
+  onResearch
 }) {
   const studio = getStudio(studioId);
   const [messages, setMessages] = useState([]);
@@ -1203,7 +1204,9 @@ export default function StudioWorkspace({
         .nyx-film-menu-checklist .nyx-film-production-note { margin-top:12px; color:#a99bb7; }
         /* Mobile-safe film workspace and compact production overview. */
         .nyx-studio-workspace { height: calc(100vh - 76px); height: calc(100dvh - 76px); min-height: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
-        .nyx-chat-header { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 9px; padding: 11px 14px; }
+        .nyx-chat-header { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 9px; padding: 11px 14px; }
+        .nyx-research-shortcut { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-width:42px; white-space:nowrap; color:#e9d5ff; border-color:#70449a; background:#241832; font-size:12px; }
+        .nyx-research-shortcut span { font-size:11px; font-weight:700; }
         .nyx-chat-heading { min-width: 0; overflow: hidden; }
         .nyx-chat-heading h1 { font-size: clamp(14px, 4vw, 17px); line-height: 1.2; overflow-wrap: anywhere; }
         .nyx-chat-heading p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1235,6 +1238,15 @@ export default function StudioWorkspace({
           <h1>{studio.name}</h1>
           <p>{studio.category}</p>
         </div>
+        <button
+          type="button"
+          className="nyx-chat-back nyx-research-shortcut"
+          onClick={onResearch}
+          aria-label={`Research for ${studio.name}`}
+          title={`Research for ${studio.name}`}
+        >
+          ⌕ <span>Research</span>
+        </button>
 
       </header>
 
