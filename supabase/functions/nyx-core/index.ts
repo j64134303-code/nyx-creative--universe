@@ -1867,7 +1867,20 @@ const RESEARCH_KEYWORDS = [
   "cultural heritage",
   "latest developments",
   "current trends",
-  "emerging technology"
+  "emerging technology",
+  "tiktok sounds",
+  "instagram sounds",
+  "instagram reels audio",
+  "reels audio",
+  "trending sounds",
+  "viral sounds",
+  "trending songs",
+  "new music releases",
+  "music charts",
+  "platform audio",
+  "social media trends",
+  "viral trends",
+  "creator trends"
 ];
 
 function detectResearchRequest(
@@ -1898,6 +1911,39 @@ function buildResearchInstructions(
     `Creator request: ${message}`,
     "",
     "Research should support the actual needs of the selected studio.",
+    "",
+    "STUDIO-SPECIFIC RESEARCH FOCUS:",
+    ...(studio.id === "music" ? [
+      "- Find real songs and artists using official artist, label, distributor, chart and streaming sources where available.",
+      "- Investigate TikTok sounds and Instagram Reels audio as platform-specific items. Distinguish a track's official release from a user-uploaded/original sound, remix, sped-up edit or reused clip.",
+      "- Provide direct links to the sound or source page when available, plus the date checked, region caveats and evidence supporting any trend claim.",
+      "- Do not call a song trending without current evidence. Do not invent sound IDs, rankings, usage counts or availability.",
+      "- Explain whether the sound is merely discoverable, available for personal platform use, or licensed for commercial/film use. These are not interchangeable."
+    ] : studio.id === "film" ? [
+      "- Research current film, television, short-form video, trailer, editing, cinematography, VFX, production and audience trends relevant to the specific film.",
+      "- Include film/TV references and techniques without copying protected expression or implying rights to reuse footage, music or designs."
+    ] : studio.id === "marketing" ? [
+      "- Research current TikTok, Instagram, YouTube and other platform trends, campaign examples, creator formats, hashtags and audience behaviour.",
+      "- Include dates, region and official platform guidance when available; do not invent reach or engagement statistics."
+    ] : studio.id === "audio" ? [
+      "- Research real sound libraries, audio tools, production workflows, sound trends and usage/licensing terms."
+    ] : studio.id === "animation" ? [
+      "- Research animation releases, styles, tools, production pipelines, movement references and current audience/platform trends."
+    ] : studio.id === "games" ? [
+      "- Research current games, player communities, game-development tools, platform rules and market trends."
+    ] : studio.id === "books" ? [
+      "- Research publishing trends, comparable titles, reader communities, author/publisher sources and current market context."
+    ] : studio.id === "voice" ? [
+      "- Research voice performance, narration, accents, pronunciation, voice technology and consent/usage standards."
+    ] : studio.id === "characters" ? [
+      "- Research character design, psychology, cultural/historical context, material culture and visual references."
+    ] : studio.id === "comedy" ? [
+      "- Research current comedy formats, sketch and performance trends, audience context and platform-native entertainment."
+    ] : studio.id === "audiobooks" ? [
+      "- Research audiobook platforms, narration trends, technical standards, distribution and rights."
+    ] : [
+      "- Tailor evidence gathering to the active creative studio, project, audience, platform and region."
+    ]),
     "",
     "Research may include:",
     "- Relevant facts and background information.",
