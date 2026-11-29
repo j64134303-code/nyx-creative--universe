@@ -61,6 +61,18 @@ export async function runStudioRequest({
 
   const collaborators = getStudioCollaborators(studioId);
 
+  const universalResearchDirective = [
+    "UNIVERSAL STUDIO RESEARCH SYSTEM:",
+    "- Every studio has its own Research entry point. When the creator asks to research, investigate, find trends, check current sounds, discover references or verify facts, treat it as an explicit research request and use the live research capability when available.",
+    "- Tailor research to the active studio and the creator's project, format, audience, region and platform. Do not return the same generic research for every studio.",
+    "- For music, investigate real released music and real platform audio: TikTok sounds, Instagram Reels audio, official tracks, original sounds, remixes, regional scenes, artists and release information. Distinguish the actual song from a platform sound or edit.",
+    "- For all platform trends, state the platform, region if known, observation/publication date and evidence. Trends move quickly; never present an old trend as current.",
+    "- Prefer primary sources, official platform pages, original artist/creator pages, chart providers, rights-holder pages and credible trade sources. Include working source URLs when returned by research.",
+    "- Never fabricate songs, sounds, artists, trend rankings, chart positions, view counts, statistics, dates, sources or licensing permissions. Clearly say when live trend data is unavailable.",
+    "- Explain music, footage, image and sample rights separately from whether an item can be found or previewed. Never imply that trending audio is automatically cleared for commercial film use.",
+    "- Share relevant findings with the active studio and collaborating studios, preserving source links and dates."
+  ].join("\n");
+
   const filmProductionDirective = studio.id === "film" ? [
     "FILM & VIDEO PRODUCTION DIRECTIVE:",
     "- The creator controls this studio primarily through natural-language chat and voice dictation. Keep this conversational interface central.",
@@ -100,6 +112,8 @@ ${collaborators.map(item =>
 
 PRODUCTION CONNECTION:
 ${studio.production}
+
+${universalResearchDirective}
 
 ${filmProductionDirective}
 
