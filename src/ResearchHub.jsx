@@ -419,7 +419,15 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
         {
           body: {
             message: question,
+            studioId: typeof studio === "object" && studio?.id ? studio.id : "research",
             studioName,
+            studioContext: [
+              "RESEARCH HUB REQUEST: Treat this as an explicit request for evidence-led, source-backed research for the selected studio.",
+              "Research focus must match the selected studio and the creator's actual question. For music and social audio, distinguish real released tracks, platform-native sounds, creator-uploaded audio, remixes and trend formats; include platform/source links, dates and region/availability caveats where evidence exists.",
+              "For every studio, prioritize current primary sources, official platform trend/resource pages, original releases, credible trade publications and direct creator/source pages. Include publication or observation dates and clearly label estimates.",
+              "Never invent a trending sound, song, artist, trend ranking, view count, statistic, licensing status or source. If live evidence is unavailable, say so and offer evergreen research separately.",
+              `Selected studio: ${studioName}`
+            ].join("\\n"),
             history
           },
           headers: {
