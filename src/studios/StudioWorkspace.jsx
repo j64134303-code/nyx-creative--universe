@@ -1191,6 +1191,23 @@ export default function StudioWorkspace({
         .nyx-studio-menu-tabs button { flex:1; padding:10px; border:1px solid #49315e; border-radius:11px; background:#171020; color:#cdb8df; }
         .nyx-studio-menu-tabs button.active { background:#392052; border-color:#a78bfa; color:#fff; }
         .nyx-history-items a.nyx-history-item { display:block; text-decoration:none; }
+        /* Mobile-safe film workspace and compact production overview. */
+        .nyx-studio-workspace { height: calc(100vh - 76px); height: calc(100dvh - 76px); min-height: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+        .nyx-chat-header { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 9px; padding: 11px 14px; }
+        .nyx-chat-heading { min-width: 0; overflow: hidden; }
+        .nyx-chat-heading h1 { font-size: clamp(14px, 4vw, 17px); line-height: 1.2; overflow-wrap: anywhere; }
+        .nyx-chat-heading p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .nyx-history-toggle { min-width: 68px !important; padding: 0 9px !important; }
+        .nyx-chat-back { min-width: 40px; min-height: 40px; padding: 8px; }
+        .nyx-film-production-map { flex-shrink: 0; margin: 9px 12px 0; border: 1px solid #392849; border-radius: 13px; background: #100d18; color: #e9ddf5; overflow: hidden; }
+        .nyx-film-production-map summary { padding: 11px 13px; color: #d8b4fe; font-size: 11px; font-weight: 750; cursor: pointer; list-style-position: inside; }
+        .nyx-film-production-map[open] summary { border-bottom: 1px solid #30213e; }
+        .nyx-film-production-map-content { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 11px; }
+        .nyx-film-stage { min-width: 0; padding: 10px; border: 1px solid #30263d; border-radius: 10px; background: #17121f; }
+        .nyx-film-stage strong { display: block; margin-bottom: 5px; color: #e9d5ff; font-size: 10px; }
+        .nyx-film-stage span { display: block; color: #a99bb7; font-size: 10px; line-height: 1.55; }
+        .nyx-film-production-note { grid-column: 1 / -1; margin: 0; color: #a99bb7; font-size: 10px; line-height: 1.5; }
+        @media (max-width: 390px) { .nyx-chat-header { gap: 7px; padding: 10px 11px; } .nyx-history-toggle { min-width: 64px !important; font-size: 12px !important; } .nyx-film-production-map-content { grid-template-columns: 1fr; } }
       `}</style>
 
       <header className="nyx-chat-header">
@@ -1210,6 +1227,21 @@ export default function StudioWorkspace({
         </div>
 
       </header>
+
+      {studioId === "film" && (
+        <details className="nyx-film-production-map">
+          <summary>Film production workspace · Development to final delivery</summary>
+          <div className="nyx-film-production-map-content">
+            <div className="nyx-film-stage"><strong>01 · Development</strong><span>Concept, story bible, screenplay, dialogue, scene breakdowns and revisions.</span></div>
+            <div className="nyx-film-stage"><strong>02 · Pre-production</strong><span>Characters, casting references, locations, costumes, props, schedules, budgets and storyboards.</span></div>
+            <div className="nyx-film-stage"><strong>03 · Production</strong><span>Shot lists, camera and lighting plans, image/video references, generation requests and render tracking.</span></div>
+            <div className="nyx-film-stage"><strong>04 · Editing</strong><span>Clip selection, sequencing, trimming, transitions, colour, visual effects, titles and assembly.</span></div>
+            <div className="nyx-film-stage"><strong>05 · Sound & music</strong><span>Dialogue, voice performance, narration, Foley, ambience, effects, score, mixing and sync.</span></div>
+            <div className="nyx-film-stage"><strong>06 · Audits & delivery</strong><span>Story and continuity checks, character consistency, technical quality, permissions, subtitles and export review.</span></div>
+            <p className="nyx-film-production-note">Tell NYX what you need by text or voice. NYX coordinates the work and reports which steps are planned, connected, completed or still require a production tool.</p>
+          </div>
+        </details>
+      )}
 
       {historyOpen && (
         <div className="nyx-history-backdrop" onClick={() => setHistoryOpen(false)}>
