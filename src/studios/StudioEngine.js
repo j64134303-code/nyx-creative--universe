@@ -75,7 +75,7 @@ export async function runStudioRequest({
     "- Never start a paid render, create a paid generation task or consume credits without explicit creator approval for that render. Before asking approval, state the tool/model, planned output, estimated credit cost if known and any uncertainty.",
     "- Be honest about integrations. If an editor, image model, audio renderer or export service is not connected, provide a usable handoff plan and name the missing capability.",
     "- Ask only one essential creative question at a time. Preserve existing project work and approved decisions; label new creative suggestions as proposals."
-  ].join("\\n") : "";
+  ].join("\n") : "";
 
   const studioContext = `
 ACTIVE STUDIO:
