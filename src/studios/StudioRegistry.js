@@ -286,8 +286,31 @@ export const STUDIO_REGISTRY = [
   }
 ];
 
+const STUDIO_RESEARCH_GUIDANCE = {
+  film: ["Current film and television releases, trailers and audience discussion", "Filmmaking techniques, camera language, production design, editing patterns, VFX and sound workflows", "Short-form video trends, trailer formats, platform-native editing styles and creator video formats", "Genre conventions, comparable films, audience expectations and distribution context", "Rights-cleared visual, music and footage references; distinguish inspiration from reusable assets"],
+  music: ["Real released songs, artists, labels, producers and official release information", "TikTok sounds, Instagram Reels audio and other platform-native trending audio, with direct links and observed dates when verifiable", "Sound IDs, original audio, remixes, sped-up/slowed versions and user-generated audio must be distinguished", "Regional and global genre movement, charts, playlists, new releases and creator discovery", "Music licensing, platform use restrictions, territory, commercial-use limits and attribution requirements"],
+  books: ["Current publishing and reading trends, genres, comparable titles and readership", "Author interviews, publisher catalogues, literary awards and credible reviews", "Writing craft, narrative structures, editorial standards and publishing routes", "Audience communities, reading platforms and discoverability trends"],
+  voice: ["Voice acting and narration techniques, casting references and performance methods", "Accent and pronunciation references from reliable linguistic or cultural sources", "Current voice technology, consent, identity protection and commercial usage rights", "Platform trends in narration, character voices and spoken-word content"],
+  games: ["Current game releases, player communities, genres and market trends", "Gameplay systems, level design, accessibility and user-experience research", "Game engines, technical workflows, platform requirements and developer documentation", "Community trends, creator content, streaming formats and monetization context"],
+  marketing: ["Current platform trends, creator formats, hashtags and campaign examples with dates", "TikTok, Instagram, YouTube and other platform official creator/business guidance", "Audience behaviour, competitor campaigns, brand positioning and market evidence", "Viral formats and sound trends with source links; avoid unsupported performance claims", "Advertising rules, disclosures, copyright, music usage and platform policy"],
+  characters: ["Character archetypes, psychology and believable motivation research", "Cultural, historical and occupational references grounded in credible sources", "Visual design references, costume, material culture and era-appropriate details", "Current character design trends and audience reception, clearly separated from original invention"],
+  audio: ["Real sound libraries, field-recording references and sound-design techniques", "Audio post-production, mixing, mastering, spatial audio and technical standards", "Current audio tools, workflows and industry developments", "Licensing and usage terms for sound effects, samples and recordings"],
+  animation: ["Animation techniques, movement studies, visual styles and production pipelines", "Current animation releases, studios, tools and industry developments", "Character rigging, storyboarding, layout, compositing and render workflows", "Audience and platform trends for short-form and long-form animation"],
+  comedy: ["Current comedy formats, sketch structures, stand-up and entertainment trends", "Audience and cultural context, with care around regional differences", "Platform-native short comedy, recurring formats and creator trends", "Comedy writing, timing, performance and production references"],
+  audiobooks: ["Audiobook market trends, narration styles and listener preferences", "Publisher and platform specifications, distribution and accessibility standards", "Pronunciation, performance, chapter mastering and audio quality guidance", "Narrator rights, voice consent, licensing and commercial distribution"],
+  research: ["Reliable primary sources, fact checking, evidence evaluation and source triangulation", "Current developments, trend discovery and creative-industry intelligence", "Audience, cultural, technical and market research tailored to the requesting studio"]
+};
+
 export function getStudio(studioId) {
-  return STUDIO_REGISTRY.find(studio => studio.id === studioId) || null;
+  const studio = STUDIO_REGISTRY.find(item => item.id === studioId);
+  if (!studio) return null;
+  return {
+    ...studio,
+    research: [
+      ...(studio.research || []),
+      ...(STUDIO_RESEARCH_GUIDANCE[studio.id] || [])
+    ]
+  };
 }
 
 export function getStudioNames() {
