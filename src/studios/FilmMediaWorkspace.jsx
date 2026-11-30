@@ -458,7 +458,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
         </div>}
         {recentVideoTasks.length > 0 && <div className="nyx-media-saved-tasks"><strong>Recent videos in this project</strong>{recentVideoTasks.map(task => <div key={task.id}><span>{task.title || "Generated video"} · {task.status || "queued"}</span><button type="button" onClick={() => { setVideoTask(task); setVideoStatus(task.result?.runwayStatus || task.status || "Saved task loaded."); }}>Open task</button></div>)}</div>}
         {videoError && <p className="nyx-media-error">{videoError}</p>}
-        <p className="nyx-media-footnote">This uses Runway's configured Kling 4.0 video engine and may consume credits. It creates a video shot from a text prompt; it does not yet assemble a multi-clip montage or add licensed commercial music.</p>
+        <p className="nyx-media-footnote">This uses Runway Kling 4.0 and may consume credits. Kling 4.0 can generate a multi-shot sequence with native audio when the prompt describes shot order and timing. This does not automatically edit your uploaded clips together or mix the specific artist song you selected; those still need a connected editing and music-render workflow.</p>
       </div>
 
       <div className="nyx-media-connectivity">
