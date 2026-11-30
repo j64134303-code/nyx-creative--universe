@@ -439,9 +439,9 @@ export default function StudioWorkspace({
   }
 
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    const creatorMessage = message.trim();
+  async function handleSubmit(event, overrideMessage) {
+    event?.preventDefault?.();
+    const creatorMessage = String(overrideMessage ?? message).trim();
     if (!creatorMessage || loading) return;
 
     setMessage("");
