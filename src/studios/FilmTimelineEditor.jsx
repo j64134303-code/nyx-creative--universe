@@ -1,0 +1,268 @@
+import React, { useMemo, useRef, useState } from "react";
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
+
+export default function FilmTimelineEditor({ assets = [] }) {
+  const [clips, setClips] = useState([]);
+  const [musicId, setMusicId] = useState("");
+  const [title, setTitle] = useState("");
+  const [transition, setTransition] = useState("fade");
+  const [exporting, setExporting] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const canvasRef = useRef(null);
+  const previewVideoRef = useRef(null);
+  const imageAssets = useMemo(() => assets.filter(a => a.asset_type === "image" && a.signedUrl), [assets]);
+  const videoAssets = useMemo(() => assets.filter(a => a.asset_type === "video" && a.signedUrl), [assets]);
+  const audioAssets = useMemo(() => assets.filter(a => a.asset_type === "audio" && a.signedUrl), [assets]);
+  const playableAssets = useMemo(() => [...imageAssets, ...videoAssets], [imageAssets, videoAssets]);
+  const duration = clips.reduce((sum, clip) => sum + Math.max(0.5, clip.end - clip.start), 0);
+
+  function addClip(asset) {
+    setClips(current => current.some(c => c.id === asset.id) ? current : [
+      ...current,
+      { id: asset.id, start: 0, end: asset.asset_type === "image" ? 4 : 5, transition: "fade" }
+    ]);
+    setMessage("");
+  }
+  function updateClip(id, key, value) {
+    setClips(current => current.map(c => {
+      if (c.id !== id) return c;
+      const asset = assets.find(a => a.id === id);
+      const next = { ...c, [key]: value };
+      if (key === "start") next.end = Math.max(Number(next.end), Number(value) + 0.5);
+      if (key === "end") next.end = Math.max(Number(value), Number(c.start) + 0.5);
+      if (asset?.asset_type === "image" && key === "end") next.end = clamp(value, Number(c.start) + 0.5, 120);
+      return next;
+    }));
+  }
+  function moveClip(index, direction) {
+    setClips(current => {
+      const next = [...current];
+      const target = index + direction;
+      if (target < 0 || target >= next.length) return current;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const waitFor = (element, eventName) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("A media file took too long to load. Try a smaller file or check your connection.")), 20000);
+    element.addEventListener(eventName, () => { clearTimeout(timer); resolve(); }, { once: true });
+    element.addEventListener("error", () => { clearTimeout(timer); reject(new Error("NYX could not read one of the selected media files. Try re-uploading it.")); }, { once: true });
+  });
+
+  async function exportVideo() {
+    if (!clips.length) { setError("Add at least one photo or video to the timeline."); return; }
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
+      setError("This browser does not support in-browser video export. Try the latest Chrome on Android or desktop Chrome.");
+      return;
+    }
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!ctx) { setError("The video preview canvas is unavailable."); return; }
+    const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
+    if (!mimeType) { setError("This browser cannot export a supported WebM video format."); return; }
+
+    setExporting(true); setProgress(0); setError(""); setMessage("Preparing your timeline…");
+    let audioContext;
+    let musicElement;
+    let recorder;
+    let raf = 0;
+    try {
+      const width = 720;
+      const height = 1280;
+      canvas.width = width;
+      canvas.height = height;
+      const stream = canvas.captureStream(30);
+      if (musicId) {
+        const music = assets.find(a => a.id === musicId);
+        if (music?.signedUrl) {
+          musicElement = new Audio();
+          musicElement.crossOrigin = "anonymous";
+          musicElement.src = music.signedUrl;
+          musicElement.preload = "auto";
+          await waitFor(musicElement, "canplay");
+          audioContext = new (window.AudioContext || window.webkitAudioContext)();
+          await audioContext.resume();
+          const source = audioContext.createMediaElementSource(musicElement);
+          const gain = audioContext.createGain();
+          gain.gain.value = 0.75;
+          source.connect(gain);
+          gain.connect(audioContext.destination);
+          const destination = audioContext.createMediaStreamDestination();
+          gain.connect(destination);
+          destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+        }
+      }
+      const prepared = [];
+      for (const clip of clips) {
+        const asset = assets.find(a => a.id === clip.id);
+        if (!asset?.signedUrl) continue;
+        if (asset.asset_type === "image") {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.src = asset.signedUrl;
+          await (img.decode ? img.decode() : waitFor(img, "load"));
+          prepared.push({ clip, asset, element: img });
+        } else {
+          const video = document.createElement("video");
+          video.crossOrigin = "anonymous";
+          video.src = asset.signedUrl;
+          video.preload = "auto";
+          video.muted = true;
+          video.playsInline = true;
+          await waitFor(video, "loadedmetadata");
+          const max = Number.isFinite(video.duration) ? video.duration : 120;
+          const start = clamp(clip.start, 0, Math.max(0, max - 0.5));
+          const end = clamp(clip.end, start + 0.5, max);
+          prepared.push({ clip: { ...clip, start, end }, asset, element: video });
+        }
+      }
+      if (!prepared.length) throw new Error("No usable photos or videos were found in the timeline.");
+      const total = prepared.reduce((sum, item) => sum + (item.asset.asset_type === "image" ? item.clip.end - item.clip.start : item.clip.end - item.clip.start), 0);
+      recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4500000 });
+      const chunks = [];
+      recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
+      const finished = new Promise((resolve, reject) => {
+        recorder.onstop = () => resolve();
+        recorder.onerror = () => reject(new Error("The browser stopped the video export unexpectedly."));
+      });
+      recorder.start(500);
+      if (musicElement) { musicElement.currentTime = 0; await musicElement.play().catch(() => {}); }
+
+      const drawFrame = (item, elapsed, nextItem, fade) => {
+        const element = item.element;
+        ctx.fillStyle = "#050408";
+        ctx.fillRect(0, 0, width, height);
+        const sourceWidth = element.videoWidth || element.naturalWidth || width;
+        const sourceHeight = element.videoHeight || element.naturalHeight || height;
+        const scale = Math.max(width / sourceWidth, height / sourceHeight);
+        const dw = sourceWidth * scale;
+        const dh = sourceHeight * scale;
+        ctx.globalAlpha = 1;
+        ctx.drawImage(element, (width - dw) / 2, (height - dh) / 2, dw, dh);
+        if (nextItem && fade > 0) {
+          const next = nextItem.element;
+          const nw = next.videoWidth || next.naturalWidth || width;
+          const nh = next.videoHeight || next.naturalHeight || height;
+          const ns = Math.max(width / nw, height / nh);
+          ctx.globalAlpha = fade;
+          ctx.drawImage(next, (width - nw * ns) / 2, (height - nh * ns) / 2, nw * ns, nh * ns);
+          ctx.globalAlpha = 1;
+        }
+        if (title.trim()) {
+          ctx.fillStyle = "rgba(0,0,0,.42)";
+          ctx.fillRect(0, height - 150, width, 150);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 42px Arial";
+          ctx.textAlign = "center";
+          ctx.fillText(title.trim().slice(0, 48), width / 2, height - 72, width - 60);
+        }
+      };
+
+      let elapsedTotal = 0;
+      for (let index = 0; index < prepared.length; index++) {
+        const item = prepared[index];
+        const nextItem = prepared[index + 1];
+        const length = Math.max(0.5, item.clip.end - item.clip.start);
+        if (item.asset.asset_type === "video") {
+          item.element.currentTime = item.clip.start;
+          await new Promise(resolve => {
+            if (item.element.readyState >= 2) resolve();
+            else item.element.addEventListener("seeked", resolve, { once: true });
+          });
+          await item.element.play();
+        }
+        const started = performance.now();
+        await new Promise(resolve => {
+          const tick = now => {
+            const local = Math.min(length, (now - started) / 1000);
+            if (item.asset.asset_type === "video" && item.element.currentTime < item.clip.start + local) {
+              // Video playback advances independently; this guard only keeps the timeline clock monotonic.
+            }
+            if (nextItem && nextItem.asset.asset_type === "video" && local > length - 0.6 && nextItem.element.paused) {
+              nextItem.element.currentTime = nextItem.clip.start;
+              nextItem.element.play().catch(() => {});
+            }
+            const fade = nextItem && item.clip.transition !== "cut" ? clamp((local - (length - 0.6)) / 0.6, 0, 1) : 0;
+            drawFrame(item, local, nextItem, fade);
+            const pct = Math.min(99, Math.round(((elapsedTotal + local) / total) * 100));
+            setProgress(pct);
+            if (local < length) raf = requestAnimationFrame(tick);
+            else resolve();
+          };
+          raf = requestAnimationFrame(tick);
+        });
+        if (item.asset.asset_type === "video") item.element.pause();
+        elapsedTotal += length;
+      }
+      if (musicElement) musicElement.pause();
+      recorder.stop();
+      await finished;
+      const blob = new Blob(chunks, { type: mimeType });
+      if (!blob.size) throw new Error("The export produced an empty file. Try a shorter edit.");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `nyx-edit-${Date.now()}.webm`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setProgress(100);
+      setMessage("Your edited video has been exported as WebM. Open your phone's Downloads to play or share it.");
+    } catch (err) {
+      if (recorder?.state && recorder.state !== "inactive") recorder.stop();
+      setError(err.message || "NYX could not export this edit.");
+    } finally {
+      cancelAnimationFrame(raf);
+      if (musicElement) { musicElement.pause(); musicElement.src = ""; }
+      if (audioContext) await audioContext.close().catch(() => {});
+      setExporting(false);
+    }
+  }
+
+  return (
+    <section className="nyx-timeline-editor">
+      <div className="nyx-media-assets-head">
+        <div><strong>NYX Video Editor · Working timeline</strong><small>{clips.length} clips · {duration.toFixed(1)} seconds</small></div>
+        <span className="nyx-editor-ready">Browser render</span>
+      </div>
+      <p className="nyx-editor-help">Add your own photos and videos, set clip in/out points, reorder them and export a real playable edit. For this first test, export is WebM (not MP4).</p>
+      <div className="nyx-editor-preview">
+        <canvas ref={canvasRef} width="360" height="640" aria-label="Video render canvas" />
+      </div>
+      <div className="nyx-editor-library">
+        <strong>Available photos & videos</strong>
+        {playableAssets.length === 0 && <small>Upload photos or videos to this project's media library first.</small>}
+        {playableAssets.map(asset => <button type="button" key={asset.id} onClick={() => addClip(asset)} disabled={clips.some(c => c.id === asset.id)}>＋ {asset.file_name}</button>)}
+      </div>
+      <div className="nyx-editor-track">
+        <strong>Timeline clips</strong>
+        {!clips.length && <small>Your clips will appear here in playback order.</small>}
+        {clips.map((clip, index) => {
+          const asset = assets.find(a => a.id === clip.id);
+          return <div className="nyx-editor-clip" key={clip.id}>
+            <div><b>{index + 1}. {asset?.file_name || "Media clip"}</b><button type="button" onClick={() => setClips(items => items.filter(item => item.id !== clip.id))}>Remove</button></div>
+            <div className="nyx-editor-clip-controls">
+              <label>In (s)<input type="number" min="0" step="0.1" value={clip.start} onChange={e => updateClip(clip.id, "start", Math.max(0, Number(e.target.value) || 0))} /></label>
+              <label>Out (s)<input type="number" min={Number(clip.start) + 0.5} step="0.1" value={clip.end} onChange={e => updateClip(clip.id, "end", Math.max(Number(clip.start) + 0.5, Number(e.target.value) || 0.5))} /></label>
+              <label>Transition<select value={clip.transition} onChange={e => updateClip(clip.id, "transition", e.target.value)}><option value="cut">Cut</option><option value="fade">Crossfade</option></select></label>
+              <button type="button" onClick={() => moveClip(index, -1)} disabled={index === 0}>↑</button>
+              <button type="button" onClick={() => moveClip(index, 1)} disabled={index === clips.length - 1}>↓</button>
+            </div>
+          </div>;
+        })}
+      </div>
+      <div className="nyx-editor-export">
+        <label>Background music<select value={musicId} onChange={e => setMusicId(e.target.value)}><option value="">No music</option>{audioAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.file_name}</option>)}</select></label>
+        <label>On-screen title<input value={title} onChange={e => setTitle(e.target.value)} placeholder="Optional video title" /></label>
+        <button type="button" onClick={exportVideo} disabled={exporting || !clips.length}>{exporting ? "Rendering video…" : "Render & export video"}</button>
+        {exporting && <div className="nyx-editor-progress"><span style={{ width: progress + "%" }} /></div>}
+        {message && <p className="nyx-editor-message">{message}</p>}
+        {error && <p className="nyx-media-error">{error}</p>}
+      </div>
+    </section>
+  );
+}
