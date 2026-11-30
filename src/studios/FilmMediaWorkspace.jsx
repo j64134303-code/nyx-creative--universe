@@ -11,6 +11,8 @@ const SOURCES = [
   { id: "instagram", label: "Instagram" },
   { id: "youtube", label: "YouTube" },
   { id: "x", label: "X (Twitter)" },
+  { id: "facebook", label: "Facebook" },
+  { id: "threads", label: "Threads" },
   { id: "pinterest", label: "Pinterest" },
   { id: "licensed", label: "Licensed media libraries" },
   { id: "creator", label: "Creator-authorised links" }
@@ -273,7 +275,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
   function findVideosUsingSound() {
     const query = sound.trim();
     if (!query) { setExportMessage("Paste a sound link, sound name or artist and track first."); return; }
-    const platforms = sources.filter(id => ["tiktok","instagram","youtube","x","pinterest"].includes(id)).map(id => SOURCES.find(item => item.id === id)?.label || id);
+    const platforms = sources.filter(id => ["tiktok","instagram","youtube","x","facebook","threads","pinterest"].includes(id)).map(id => SOURCES.find(item => item.id === id)?.label || id);
     const brief = [
       "FILM & VIDEO — PUBLIC SOUND-BASED VIDEO DISCOVERY",
       "FIND VIDEOS USING THIS SOUND. Find publicly viewable video posts that use or are explicitly associated with this exact sound: " + query,
