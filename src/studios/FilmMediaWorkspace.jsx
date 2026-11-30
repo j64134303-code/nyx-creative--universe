@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
+import FilmTimelineEditor from "./FilmTimelineEditor";
 
 /**
  * Rights-aware media sourcing and a lightweight, exportable montage edit plan.
@@ -457,6 +458,8 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
         )}
       </div>
 
+
+      <FilmTimelineEditor assets={mediaAssets} />
 
       <div className="nyx-media-video-engine">
         <div className="nyx-media-assets-head"><div><strong>Generate a video with NYX</strong><small>Type what you want to see. NYX sends the approved prompt to its connected video engine.</small></div></div>
