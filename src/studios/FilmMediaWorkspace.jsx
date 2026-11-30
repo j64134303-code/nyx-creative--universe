@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 
 /**
@@ -17,7 +17,7 @@ const SOURCES = [
 
 const TRANSITIONS = ["cut", "fade", "dissolve", "wipe", "zoom"];
 
-export default function FilmMediaWorkspace({ projectId, projectAssets = [], onUpload, onSendToChat }) {
+export default function FilmMediaWorkspace({ initialPrompt = "", projectId, projectAssets = [], onUpload, onSendToChat }) {
   const [mode, setMode] = useState("destination");
   const [authenticity, setAuthenticity] = useState("real");
   const [destinations, setDestinations] = useState("");
@@ -38,6 +38,8 @@ export default function FilmMediaWorkspace({ projectId, projectAssets = [], onUp
   const [videoStatus, setVideoStatus] = useState("");
   const [videoBusy, setVideoBusy] = useState(false);
   const [videoError, setVideoError] = useState("");
+
+  useEffect(() => { if (initialPrompt) setVideoPrompt(initialPrompt); }, [initialPrompt]);
 
   const mediaAssets = useMemo(
     () => projectAssets.filter(asset => ["image", "video", "audio"].includes(asset.asset_type)),
