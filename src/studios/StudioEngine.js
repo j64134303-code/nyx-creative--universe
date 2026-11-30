@@ -21,6 +21,31 @@ export async function listUserProjects() {
   return Array.isArray(data) ? data : [];
 }
 
+export async function createUserProject({ title, leadStudioId = null }) {
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw new Error("NYX could not verify your session. Please try again.");
+  const user = sessionData?.session?.user;
+  if (!user) throw new Error("Please sign in before creating a project.");
+
+  const cleanTitle = String(title || "").trim().slice(0, 120);
+  if (!cleanTitle) throw new Error("Please enter a project title.");
+
+  const { data, error } = await supabase
+    .from("nyx_projects")
+    .insert({
+      user_id: user.id,
+      title: cleanTitle,
+      description: "",
+      lead_studio_id: leadStudioId,
+      metadata: { createdFrom: "nyx-studio" }
+    })
+    .select("id, title, created_at")
+    .single();
+
+  if (error || !data) throw new Error("NYX could not create this project. Please check your connection and try again.");
+  return data;
+}
+
 export function getStudioWorkflow(studioId) {
   const studio = getStudio(studioId);
 
