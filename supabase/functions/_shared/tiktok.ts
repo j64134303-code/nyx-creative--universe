@@ -67,8 +67,8 @@ function encodeBase64(value: Uint8Array): string {
   return btoa(binary);
 }
 async function cryptoKey() {
-  const raw = decodeBase64(ENCRYPTION_KEY);
-  if (raw.length !== 32) throw new Error("TIKTOK_TOKEN_ENCRYPTION_KEY must be a base64-encoded 32-byte key.");
+  if (ENCRYPTION_KEY.length < 32) throw new Error("TIKTOK_TOKEN_ENCRYPTION_KEY must contain at least 32 random characters.");
+  const raw = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ENCRYPTION_KEY));
   return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 export async function encryptSecret(value: string): Promise<string> {
