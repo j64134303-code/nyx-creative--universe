@@ -27,6 +27,9 @@ const QUICK_IDEAS = {
   ],
   film: [
     "Develop a film concept and story bible with me",
+    "Create a real-footage travel montage with a real artist song",
+    "Turn my photos and clips into a music-led video",
+    "Find a real released song that fits my film",
     "Break a scene into shots and a storyboard",
     "Prepare a production, sound and continuity audit"
   ],
@@ -497,7 +500,7 @@ export default function StudioWorkspace({
 
       let output;
       const normalizedCreatorMessage = creatorMessage.toLowerCase();
-      const isVideoCreationRequest = studioId === "film" && /\b(create|generate|make|render|produce)\b/.test(normalizedCreatorMessage) && /\b(video|clip|scene|shot|montage)\b/.test(normalizedCreatorMessage);
+      const isVideoCreationRequest = studioId === "film" && /\b(create|generate|make|render|produce|edit|assemble|cut|turn|convert|build)\b/.test(normalizedCreatorMessage) && /\b(video|clip|scene|shot|montage|reel|trailer|footage|photos?|pictures?|film|sequence)\b/.test(normalizedCreatorMessage);
       const isRunwayConnectionQuestion =
         studioId === "film" &&
         /runway|runaway/.test(normalizedCreatorMessage) &&
