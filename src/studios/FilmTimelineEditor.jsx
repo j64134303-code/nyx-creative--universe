@@ -238,7 +238,16 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) 
         const started = performance.now();
         await new Promise(resolve => {
           const tick = now => {
-            const local = Math.min(length, (now - started) / 1000);\n            if (musicElement && musicGain) {\n              const musicElapsed = musicElement.currentTime - (Number(musicSettings.startAt) || 0);\n              const fadeIn = Math.max(0, Number(musicSettings.fadeIn) || 0);\n              const fadeOut = Math.max(0, Number(musicSettings.fadeOut) || 0);\n              const remaining = total - elapsedTotal - local;\n              const fadeInLevel = fadeIn > 0 ? Math.min(1, musicElapsed / fadeIn) : 1;\n              const fadeOutLevel = fadeOut > 0 && Number.isFinite(remaining) ? Math.min(1, remaining / fadeOut) : 1;\n              musicGain.gain.value = (clamp(musicSettings.volume ?? 35, 0, 100) / 100) * Math.min(fadeInLevel, fadeOutLevel);\n            }
+            const local = Math.min(length, (now - started) / 1000);
+            if (musicElement && musicGain) {
+              const musicElapsed = musicElement.currentTime - (Number(musicSettings.startAt) || 0);
+              const fadeIn = Math.max(0, Number(musicSettings.fadeIn) || 0);
+              const fadeOut = Math.max(0, Number(musicSettings.fadeOut) || 0);
+              const remaining = total - elapsedTotal - local;
+              const fadeInLevel = fadeIn > 0 ? Math.min(1, musicElapsed / fadeIn) : 1;
+              const fadeOutLevel = fadeOut > 0 && Number.isFinite(remaining) ? Math.min(1, remaining / fadeOut) : 1;
+              musicGain.gain.value = (clamp(musicSettings.volume ?? 35, 0, 100) / 100) * Math.min(fadeInLevel, fadeOutLevel);
+            }
             if (item.asset.asset_type === "video" && item.element.currentTime < item.clip.start + local) {
               // Video playback advances independently; this guard only keeps the timeline clock monotonic.
             }
@@ -319,7 +328,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) 
       {renderedUrl && <div className="nyx-editor-output"><strong>Latest rendered video</strong><video src={renderedUrl} controls playsInline /><a href={renderedUrl} download="nyx-edited-video.webm">Download edited video</a></div>}
       <div className="nyx-editor-export">
         <label>Background music<select value={musicId} onChange={e => setMusicId(e.target.value)}><option value="">No music</option>{audioAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.file_name}</option>)}</select></label>
-        <button type="button" onClick={analyseAndSyncBeats} disabled={analysingBeat || !musicId}>{analysingBeat ? "Analysing beats…" : "Analyse music & sync clip cuts"}</button>\n        {beatBpm && <small className="nyx-editor-beat">Detected tempo: approximately {beatBpm} BPM</small>}\n        {beatMessage && <p className="nyx-editor-message">{beatMessage}</p>}\n        <label>On-screen title<input value={title} onChange={e => setTitle(e.target.value)} placeholder="Optional video title" /></label>
+        <button type="button" onClick={analyseAndSyncBeats} disabled={analysingBeat || !musicId}>{analysingBeat ? "Analysing beats…" : "Analyse music & sync clip cuts"}</button>
+        {beatBpm && <small className="nyx-editor-beat">Detected tempo: approximately {beatBpm} BPM</small>}
+        {beatMessage && <p className="nyx-editor-message">{beatMessage}</p>}
+        <label>On-screen title<input value={title} onChange={e => setTitle(e.target.value)} placeholder="Optional video title" /></label>
         <button type="button" onClick={exportVideo} disabled={exporting || !clips.length}>{exporting ? "Rendering video…" : "Render & export video"}</button>
         {exporting && <div className="nyx-editor-progress"><span style={{ width: progress + "%" }} /></div>}
         {message && <p className="nyx-editor-message">{message}</p>}
