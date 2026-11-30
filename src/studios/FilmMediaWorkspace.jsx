@@ -54,7 +54,13 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
   const [videoError, setVideoError] = useState("");
   const [recentVideoTasks, setRecentVideoTasks] = useState([]);
 
-  useEffect(() => { if (initialPrompt) setVideoPrompt(initialPrompt); }, [initialPrompt]);
+  useEffect(() => {
+    if (!initialPrompt) return;
+    setVideoPrompt(initialPrompt);
+    if (projectId && /\\b(create|generate|make|render|produce)\\b/i.test(initialPrompt)) {
+      requestVideoEstimate(initialPrompt);
+    }
+  }, [initialPrompt, projectId]);
   useEffect(() => {
     if (!videoTask?.id || !projectId) return undefined;
     const currentStatus = String(videoTask.result?.runwayStatus || videoTask.status || "").toUpperCase();
@@ -206,13 +212,14 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
   }
 
 
-  async function requestVideoEstimate() {
+  async function requestVideoEstimate(promptOverride = videoPrompt) {
     if (!projectId) { setVideoError("Select a saved project before generating a video."); return; }
-    if (!videoPrompt.trim()) { setVideoError("Type a description of the video you want NYX to create."); return; }
+    const promptText = String(promptOverride || "").trim();
+    if (!promptText) { setVideoError("Type a description of the video you want NYX to create."); return; }
     setVideoBusy(true); setVideoError(""); setVideoEstimate(null); setVideoTask(null);
     try {
       const { data, error } = await supabase.functions.invoke("nyx-core", {
-        body: { action: "video_generate", studioId: "film", projectId, promptText: videoPrompt.trim(), duration: Number(videoDuration), ratio: videoFormat, confirmed: false, approvedCredits: 0 }
+        body: { action: "video_generate", studioId: "film", projectId, promptText, duration: Number(videoDuration), ratio: videoFormat, confirmed: false, approvedCredits: 0 }
       });
       if (error) throw error;
       if (data?.requiresConfirmation) setVideoEstimate(data);
