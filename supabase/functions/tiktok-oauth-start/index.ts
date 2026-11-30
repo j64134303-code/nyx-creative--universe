@@ -1,6 +1,7 @@
-import { admin, APP_URL, CALLBACK_URL, fail, getUser, json, requireServerConfig, TIKTOK_CLIENT_KEY } from "../_shared/tiktok.ts";
+import { admin, APP_URL, CALLBACK_URL, corsHeaders, fail, getUser, json, requireServerConfig, TIKTOK_CLIENT_KEY } from "../_shared/tiktok.ts";
 
 Deno.serve(async (request) => {
+  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return fail("Method not allowed.", 405);
   try {
     requireServerConfig();
