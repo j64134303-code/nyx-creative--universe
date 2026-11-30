@@ -1868,7 +1868,7 @@ const RESEARCH_KEYWORDS = [
   "latest developments",
   "current trends",
   "emerging technology",
-  "tiktok sounds",
+  "find videos using this sound",\n  "videos under this sound",\n  "posts using this sound",\n  "find tiktok videos",\n  "find instagram reels",\n  "videos using this audio",\n  "tiktok sounds",
   "instagram sounds",
   "instagram reels audio",
   "reels audio",
@@ -1937,7 +1937,7 @@ function buildResearchInstructions(
       "- Do not call a song trending without current evidence. Do not invent sound IDs, rankings, usage counts or availability.",
       "- Explain whether the sound is merely discoverable, available for personal platform use, or licensed for commercial/film use. These are not interchangeable."
     ] : studio.id === "film" ? [
-      "- Research current film, television, short-form video, trailer, editing, cinematography, VFX, production and audience trends relevant to the specific film.",
+      "- Research current film, television, short-form video, trailer, editing, cinematography, VFX, production and audience trends relevant to the specific film.",\n      "- For requests to find videos under a specific TikTok/Instagram sound, search for publicly indexed posts and exact audio matches where the configured research provider can access them. Return direct post URLs and match evidence; separate exact sound matches from similar songs, remixes and edits. Never imply complete platform coverage or download/reuse creator media without explicit permission.
       "- When the creator asks for background music, real artist songs or a sound for an edit, find identifiable released tracks from real artists using official artist, label, distributor, streaming or chart sources where available. Return artist, exact title/version, official source link and why it fits; include East African/Kenyan music when the creator asks for that region.",
       "- Distinguish official releases from platform sounds, remixes and fan edits. State when tempo, release details or trend status could not be verified. Music attribution or slowing/speeding a track does not grant reuse rights.",
       "- Include film/TV references and techniques without copying protected expression or implying rights to reuse footage, music or designs."
