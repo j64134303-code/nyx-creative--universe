@@ -221,7 +221,7 @@ export default function FilmTimelineEditor({ assets = [] }) {
         }
       };
 
-      let elapsedTotal = 0;
+      let elapsedTotal = 0;\n      const transitionSeconds = beatBpm ? Math.min(1, 60 / beatBpm) : 0.6;
       for (let index = 0; index < prepared.length; index++) {
         const item = prepared[index];
         const nextItem = prepared[index + 1];
@@ -241,11 +241,11 @@ export default function FilmTimelineEditor({ assets = [] }) {
             if (item.asset.asset_type === "video" && item.element.currentTime < item.clip.start + local) {
               // Video playback advances independently; this guard only keeps the timeline clock monotonic.
             }
-            if (nextItem && nextItem.asset.asset_type === "video" && local > length - 0.6 && nextItem.element.paused) {
+            if (nextItem && nextItem.asset.asset_type === "video" && local > length - transitionSeconds && nextItem.element.paused) {
               nextItem.element.currentTime = nextItem.clip.start;
               nextItem.element.play().catch(() => {});
             }
-            const fade = nextItem && item.clip.transition !== "cut" ? clamp((local - (length - 0.6)) / 0.6, 0, 1) : 0;
+            const fade = nextItem && item.clip.transition !== "cut" ? clamp((local - (length - transitionSeconds)) / transitionSeconds, 0, 1) : 0;
             drawFrame(item, local, nextItem, fade);
             const pct = Math.min(99, Math.round(((elapsedTotal + local) / total) * 100));
             setProgress(pct);
