@@ -1405,6 +1405,11 @@ export default function App() {
         />
       )}
 
+      <footer className="nyx-public-legal-links" aria-label="Legal information">
+        <span>© 2026 NYX Creative Universe</span>
+        <a href="/terms">Terms of Service</a>
+        <a href="/privacy">Privacy Policy</a>
+      </footer>
       <BottomNavigation page={page} onNavigate={navigate} />
     </main>
   );
