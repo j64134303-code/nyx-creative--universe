@@ -283,7 +283,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
       "Return post URLs, creator/attribution, platform, sound-title match evidence, publication date where visible, and a short visual description. Separate exact sound matches from similar audio, remixes, sped-up/slowed edits and unrelated uses. Never invent results or claim the sound is trending without current evidence.",
       "Do not download, copy or reuse third-party video files. Build a shortlist of references and identify creator-authorised or licensed footage alternatives. Ask the creator to upload their own clips or obtain creator permission before adding any source to the editing timeline.",
       "After discovery, propose a 9:16 montage shot order with smooth beat-aligned transitions. Do not claim footage was imported or the final video rendered."
-    ].join("\\n");
+    ].join("\n");
     onSendToChat?.(brief);
     setExportMessage("NYX is researching public posts for this sound. Results are references only; upload authorised footage to use it in your edit.");
   }
