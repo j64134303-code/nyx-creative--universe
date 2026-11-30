@@ -1,8 +1,9 @@
-import { accessToken, fail, getAccount, getUser, json, requireServerConfig } from "../_shared/tiktok.ts";
+import { accessToken, corsHeaders, fail, getAccount, getUser, json, requireServerConfig } from "../_shared/tiktok.ts";
 
 const API = "https://open.tiktokapis.com/v2";
 
 Deno.serve(async (request) => {
+  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (request.method !== "POST") return fail("Method not allowed.", 405);
   try {
     requireServerConfig();
