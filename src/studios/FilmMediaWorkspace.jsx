@@ -1,10 +1,8 @@
 import React, { useMemo, useState } from "react";
 
 /**
- * Film media sourcing and montage brief workspace.
- * Platform discovery is intentionally marked unavailable until official API
- * credentials/scopes are configured. This component never scrapes or downloads
- * third-party media.
+ * Rights-aware media sourcing and a lightweight, exportable montage edit plan.
+ * Actual rendering and third-party discovery require separately configured engines.
  */
 const SOURCES = [
   { id: "tiktok", label: "TikTok" },
@@ -16,12 +14,9 @@ const SOURCES = [
   { id: "creator", label: "Creator-authorised links" }
 ];
 
-export default function FilmMediaWorkspace({
-  projectId,
-  projectAssets = [],
-  onUpload,
-  onSendToChat
-}) {
+const TRANSITIONS = ["cut", "fade", "dissolve", "wipe", "zoom"];
+
+export default function FilmMediaWorkspace({ projectId, projectAssets = [], onUpload, onSendToChat }) {
   const [mode, setMode] = useState("destination");
   const [authenticity, setAuthenticity] = useState("real");
   const [destinations, setDestinations] = useState("");
@@ -31,33 +26,113 @@ export default function FilmMediaWorkspace({
   const [sources, setSources] = useState(["licensed", "creator"]);
   const [sourceLinks, setSourceLinks] = useState("");
   const [notes, setNotes] = useState("");
+  const [timeline, setTimeline] = useState([]);
+  const [previewId, setPreviewId] = useState(null);
+  const [exportMessage, setExportMessage] = useState("");
 
   const mediaAssets = useMemo(
     () => projectAssets.filter(asset => ["image", "video", "audio"].includes(asset.asset_type)),
     [projectAssets]
   );
+  const timelineAssets = timeline.map(item => ({
+    ...item,
+    asset: mediaAssets.find(asset => asset.id === item.assetId)
+  })).filter(item => item.asset);
+  const previewItem = timelineAssets.find(item => item.assetId === previewId) || timelineAssets[0];
+  const totalSeconds = timelineAssets.reduce((sum, item) => sum + Number(item.duration || 0), 0);
 
   function toggleSource(id) {
-    setSources(current => current.includes(id)
-      ? current.filter(item => item !== id)
-      : [...current, id]);
+    setSources(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
+  }
+
+  function addToTimeline(asset) {
+    setTimeline(current => current.some(item => item.assetId === asset.id) ? current : [
+      ...current,
+      { assetId: asset.id, duration: asset.asset_type === "image" ? 4 : 6, transition: "cut" }
+    ]);
+    setPreviewId(asset.id);
+    setExportMessage("");
+  }
+
+  function updateClip(assetId, key, value) {
+    setTimeline(current => current.map(item => item.assetId === assetId ? { ...item, [key]: value } : item));
+  }
+
+  function moveClip(index, direction) {
+    setTimeline(current => {
+      const next = [...current];
+      const target = index + direction;
+      if (target < 0 || target >= next.length) return current;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
+  function removeClip(assetId) {
+    setTimeline(current => current.filter(item => item.assetId !== assetId));
+    if (previewId === assetId) setPreviewId(null);
+  }
+
+  function makeEditPlan() {
+    const plan = {
+      product: "NYX Film & Video Studio",
+      projectId: projectId || null,
+      montageType: mode === "destination" ? "Destination / travel montage" : "Sound-led multi-clip montage",
+      authenticity: authenticity === "real" ? "Real authentic media only" : "AI media permitted and must be labelled",
+      destinationsOrConcept: destinations,
+      soundReference: sound,
+      visualStyle: style,
+      aspectRatio: format,
+      totalPlannedSeconds: totalSeconds,
+      clips: timelineAssets.map((item, index) => ({
+        order: index + 1,
+        assetId: item.assetId,
+        fileName: item.asset.file_name,
+        mediaType: item.asset.asset_type,
+        durationSeconds: Number(item.duration),
+        transitionIn: item.transition
+      })),
+      sourceCategories: sources.map(id => SOURCES.find(item => item.id === id)?.label || id),
+      creatorProvidedSourceLinks: sourceLinks.split("\n").map(value => value.trim()).filter(Boolean),
+      creativeNotes: notes,
+      rightsInstruction: "Only use media the creator owns, has licensed, or has explicit permission to reuse. A public post is not reuse permission.",
+      engineStatus: "This is an editable plan, not a rendered video. External platform discovery and final video rendering are not claimed as connected."
+    };
+    return plan;
+  }
+
+  function exportEditPlan() {
+    const plan = makeEditPlan();
+    const blob = new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "nyx-montage-edit-plan.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setExportMessage("Edit plan exported. This file contains the timeline instructions, not a rendered video.");
   }
 
   function submitBrief(event) {
     event.preventDefault();
+    const plan = makeEditPlan();
     const brief = [
       "FILM & VIDEO — MEDIA SOURCING AND MONTAGE WORKSPACE",
-      "Task: " + (mode === "destination" ? "Destination / travel montage" : "Sound-led multi-clip montage"),
-      "Media authenticity: " + (authenticity === "real" ? "REAL AUTHENTIC MEDIA ONLY. Do not generate substitute destination imagery or present AI imagery as real." : "AI creative media is allowed but must be clearly labelled."),
+      "Task: " + plan.montageType,
+      "Media authenticity: " + plan.authenticity + ". Do not present AI imagery as real.",
       "Destinations / concept: " + (destinations.trim() || "Not specified"),
       "Sound / audio reference: " + (sound.trim() || "Not specified"),
-      "Selected source categories: " + sources.map(id => SOURCES.find(item => item.id === id)?.label || id).join(", "),
+      "Selected source categories: " + plan.sourceCategories.join(", "),
       "Source links supplied by creator: " + (sourceLinks.trim() || "None"),
       "Editing style: " + style,
       "Aspect ratio: " + format,
       "Creator notes: " + (notes.trim() || "None"),
-      "Available project media files: " + mediaAssets.map(asset => asset.file_name).join(", "),
-      "IMPORTANT: Do not claim to have searched, accessed, downloaded, licensed, analysed or edited external media unless the relevant approved integration actually completed that operation. Public availability does not equal reuse permission. Return a sourcing plan, rights/permission checks, shot sequence, transition plan, beat map, and identify which integrations are not configured."
+      "APPROVED PROJECT TIMELINE:",
+      ...plan.clips.map(clip => clip.order + ". " + clip.fileName + " — " + clip.durationSeconds + " seconds; transition: " + clip.transitionIn),
+      "Total planned duration: " + totalSeconds + " seconds",
+      "IMPORTANT: This is an edit plan, not a rendered video. Do not claim external media has been searched, downloaded, licensed, analysed or edited unless an approved integration actually completed that operation. Return a beat map, shot sequence, rights checks, transition guidance and any missing engine requirements."
     ].join("\n");
     onSendToChat?.(brief);
   }
@@ -83,12 +158,10 @@ export default function FilmMediaWorkspace({
           <span>{mode === "destination" ? "Destinations" : "Video theme / concept"}</span>
           <textarea value={destinations} onChange={event => setDestinations(event.target.value)} placeholder={mode === "destination" ? "e.g. Zanzibar, Santorini, Bali and the Maldives" : "e.g. street fashion, football edits, travel moments..."} />
         </label>
-
         <label className="nyx-media-field">
           <span>Sound name, TikTok sound link or audio reference</span>
           <input value={sound} onChange={event => setSound(event.target.value)} placeholder="Paste a sound link or describe the music" />
         </label>
-
         <div className="nyx-media-field">
           <span>Media authenticity</span>
           <div className="nyx-media-choice-row">
@@ -97,7 +170,6 @@ export default function FilmMediaWorkspace({
           </div>
           <small>{authenticity === "real" ? "Use genuine photos and footage of the actual locations. No AI substitutes." : "Generated imagery is allowed and must be labelled as AI-generated."}</small>
         </div>
-
         <div className="nyx-media-field">
           <span>Media sources to consider</span>
           <div className="nyx-media-source-grid">
@@ -108,40 +180,30 @@ export default function FilmMediaWorkspace({
               </label>
             ))}
           </div>
-          <small>Platform search is not active until each provider's approved API access is configured. NYX must not scrape or download other creators' content without permission.</small>
+          <small>Provider discovery requires approved API access. NYX must not scrape or download other creators' content without permission.</small>
         </div>
-
         <label className="nyx-media-field">
           <span>Media links you already have permission to use</span>
           <textarea value={sourceLinks} onChange={event => setSourceLinks(event.target.value)} placeholder="Paste source URLs, one per line" />
         </label>
-
         <div className="nyx-media-two-col">
           <label className="nyx-media-field">
             <span>Visual style</span>
             <select value={style} onChange={event => setStyle(event.target.value)}>
-              <option value="cinematic">Cinematic</option>
-              <option value="luxury">Luxury travel</option>
-              <option value="documentary">Documentary</option>
-              <option value="adventure">Adventure</option>
-              <option value="fast social edit">Fast social edit</option>
+              <option value="cinematic">Cinematic</option><option value="luxury">Luxury travel</option><option value="documentary">Documentary</option><option value="adventure">Adventure</option><option value="fast social edit">Fast social edit</option>
             </select>
           </label>
           <label className="nyx-media-field">
             <span>Video format</span>
             <select value={format} onChange={event => setFormat(event.target.value)}>
-              <option value="9:16">Vertical · 9:16</option>
-              <option value="16:9">Landscape · 16:9</option>
-              <option value="1:1">Square · 1:1</option>
+              <option value="9:16">Vertical · 9:16</option><option value="16:9">Landscape · 16:9</option><option value="1:1">Square · 1:1</option>
             </select>
           </label>
         </div>
-
         <label className="nyx-media-field">
           <span>Extra direction</span>
           <textarea value={notes} onChange={event => setNotes(event.target.value)} placeholder="Transitions, pacing, captions, order of destinations, duration..." />
         </label>
-
         <button className="nyx-media-submit" type="submit">Prepare montage with NYX →</button>
       </form>
 
@@ -149,7 +211,7 @@ export default function FilmMediaWorkspace({
         <div className="nyx-media-assets-head">
           <div><strong>Project media library</strong><small>{mediaAssets.length} image, video or audio assets</small></div>
           <label className="nyx-media-upload">＋ Add photos / videos / audio
-            <input type="file" accept="image/*,video/*,audio/*" multiple onChange={event => onUpload?.(event)} disabled={!projectId} />
+            <input type="file" accept="image/*,video/*,audio/*" multiple onChange={onUpload} disabled={!projectId} />
           </label>
         </div>
         {!projectId && <p>Select a project in the Projects section to attach media to it.</p>}
@@ -159,14 +221,57 @@ export default function FilmMediaWorkspace({
             <span>{asset.asset_type === "image" ? "▧" : asset.asset_type === "video" ? "▶" : "♫"}</span>
             <div><strong>{asset.file_name}</strong><small>{asset.mime_type || asset.asset_type}</small></div>
             {asset.signedUrl && <a href={asset.signedUrl} target="_blank" rel="noreferrer">Open</a>}
+            <button type="button" onClick={() => addToTimeline(asset)} disabled={timeline.some(item => item.assetId === asset.id)}>Add to timeline</button>
           </div>
         ))}
       </div>
 
+      <div className="nyx-media-timeline">
+        <div className="nyx-media-assets-head">
+          <div><strong>Montage timeline</strong><small>{timelineAssets.length} clips · {totalSeconds.toFixed(1)} planned seconds</small></div>
+          <button type="button" onClick={() => mediaAssets.forEach(addToTimeline)} disabled={!mediaAssets.length}>＋ Add all media</button>
+        </div>
+        {timelineAssets.length === 0 ? <p>Add uploaded project media to start arranging your montage.</p> : (
+          <>
+            {previewItem?.asset?.signedUrl && (
+              <div className="nyx-media-preview">
+                {previewItem.asset.asset_type === "image"
+                  ? <img src={previewItem.asset.signedUrl} alt={previewItem.asset.file_name} />
+                  : previewItem.asset.asset_type === "video"
+                    ? <video src={previewItem.asset.signedUrl} controls playsInline />
+                    : <audio src={previewItem.asset.signedUrl} controls />}
+                <small>Preview of selected source clip. This is not a rendered sequence preview.</small>
+              </div>
+            )}
+            <ol className="nyx-media-timeline-list">
+              {timelineAssets.map((item, index) => (
+                <li key={item.assetId} className={previewId === item.assetId ? "selected" : ""}>
+                  <button type="button" className="nyx-media-clip-name" onClick={() => setPreviewId(item.assetId)}>{index + 1}. {item.asset.file_name}</button>
+                  <div className="nyx-media-clip-controls">
+                    <label>Seconds <input type="number" min="1" max="120" step="0.5" value={item.duration} onChange={event => updateClip(item.assetId, "duration", Math.max(1, Math.min(120, Number(event.target.value) || 1)))} /></label>
+                    <label>Transition <select value={item.transition} onChange={event => updateClip(item.assetId, "transition", event.target.value)}>{TRANSITIONS.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+                    <button type="button" onClick={() => moveClip(index, -1)} disabled={index === 0}>↑</button>
+                    <button type="button" onClick={() => moveClip(index, 1)} disabled={index === timelineAssets.length - 1}>↓</button>
+                    <button type="button" onClick={() => removeClip(item.assetId)}>Remove</button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <div className="nyx-media-export-actions">
+              <button type="button" onClick={exportEditPlan}>Export edit plan (JSON)</button>
+              <button type="button" onClick={submitBrief}>Send timeline to NYX chat →</button>
+            </div>
+            {exportMessage && <p className="nyx-media-export-message">{exportMessage}</p>}
+          </>
+        )}
+      </div>
+
       <div className="nyx-media-connectivity">
-        <strong>External media engines</strong>
-        <p>Not yet connected: TikTok discovery, Instagram media discovery, YouTube media search, X search, Pinterest discovery and licensed-stock provider APIs. Each needs its own approved credentials and rights-aware retrieval flow.</p>
-        <p>Existing NYX project uploads are available here. Runway video generation is a separate engine and does not automatically provide a multi-clip editing timeline or platform media access.</p>
+        <strong>Engine connection status</strong>
+        <p><b>Connected in this workspace:</b> NYX project media library and montage-brief handoff.</p>
+        <p><b>Requires provider approval and credentials:</b> TikTok discovery, Instagram media discovery, YouTube search/import, X search, Pinterest discovery and licensed-stock provider APIs.</p>
+        <p><b>Not yet implemented:</b> automated beat detection, multi-track video rendering, full timeline playback, transitions rendered into a video, subtitles burn-in and final MP4 export. Runway generation is separate and does not provide these editing functions.</p>
+        <p>Public availability is not reuse permission. Only use media the creator owns, has licensed or has explicit permission to reuse.</p>
       </div>
     </section>
   );
