@@ -17,6 +17,7 @@ import { deleteProjectAsset, listProjectAssets, saveProjectAsset } from "./Proje
 import "./studios.css";
 import MessageContent from "../components/MessageContent";
 import FilmSceneShotManager from "./FilmSceneShotManager";
+import FilmMediaWorkspace from "./FilmMediaWorkspace";
 
 const QUICK_IDEAS = {
   music: [
@@ -597,8 +598,7 @@ export default function StudioWorkspace({
   }
 
   async function handleAssetUpload(event) {
-    const files = Array.from(event.target.files || []);
-    event.target.value = "";
+    const files = Array.from(event.target.files || []);    event.target.value = "";
     if (files.length === 0 || !projectId || assetBusy) return;
 
     if (files.length > 10) {
@@ -1197,8 +1197,7 @@ export default function StudioWorkspace({
           width: fit-content;
           max-width: 88%;
           padding: 12px 15px;
-          border-radius: 17px 17px 4px 17px;
-          background: #512779;
+          border-radius: 17px 17px 4px 17px;          background: #512779;
           color: #fff;
           box-shadow: none;
         }
@@ -1308,6 +1307,9 @@ export default function StudioWorkspace({
               {studioId === "film" && <button type="button" className={studioMenuSection === "production" ? "active" : ""} onClick={() => setStudioMenuSection("production")} aria-pressed={studioMenuSection === "production"}>
                 <span className="nyx-menu-item-icon">🎬</span><strong>Film Workspace</strong>
               </button>}
+              {studioId === "film" && <button type="button" className={studioMenuSection === "media" ? "active" : ""} onClick={() => setStudioMenuSection("media")} aria-pressed={studioMenuSection === "media"}>
+                <span className="nyx-menu-item-icon">▧</span><strong>Media & Montage</strong>
+              </button>}
             </nav>
             {studioMenuSection === "history" ? <>
               <button type="button" className="nyx-history-new" onClick={() => startNewThread("conversation")} disabled={threadLoading || loading}>＋ New chat</button>
@@ -1354,7 +1356,14 @@ export default function StudioWorkspace({
                 {projectAssets.map(asset => asset.signedUrl ? <a key={asset.id} className="nyx-history-item" href={asset.signedUrl} target="_blank" rel="noreferrer">↗ {asset.file_name || "Open project file"}</a> : <span key={asset.id} className="nyx-thread-meta">{asset.file_name}</span>)}
                 {!projectAssets.length && <span className="nyx-thread-meta">Project files you add in Studio workspace & tools will appear here.</span>}
               </>}
-            </> : (
+            </> : studioMenuSection === "media" ? (
+              <FilmMediaWorkspace
+                projectId={projectId}
+                projectAssets={projectAssets}
+                onUpload={handleAssetUpload}
+                onSendToChat={prompt => { setMessage(prompt); setHistoryOpen(false); }}
+              />
+            ) : (
               <div className="nyx-film-production-menu">
                 <div className="nyx-history-label">FILM PRODUCTION WORKSPACE</div>
                 <p className="nyx-film-menu-intro">A complete filmmaking pipeline for any genre or format. Choose a stage to open its working tools, then ask NYX to help you carry out the next task.</p>
