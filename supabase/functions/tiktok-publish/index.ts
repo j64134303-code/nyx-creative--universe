@@ -35,9 +35,10 @@ Deno.serve(async (request) => {
     if (!body.creator_options || !Array.isArray(body.creator_options.privacy_level_options) || !body.creator_options.privacy_level_options.includes(privacy)) {
       throw new Error("Refresh creator settings and select one of the privacy options TikTok currently allows.");
     }
+    if (!Number.isFinite(duration) || duration < 1) throw new Error("NYX could not read this video duration. Choose a playable MP4 or MOV video.");
     if (duration > Number(body.creator_options.max_video_post_duration_sec || 0)) throw new Error("This video is longer than TikTok allows for the connected account.");
 
-    const chunkSize = Math.min(64 * 1024 * 1024, Math.max(5 * 1024 * 1024, Math.ceil(size / Math.ceil(size / (10 * 1024 * 1024)))));
+    const chunkSize = size <= 5 * 1024 * 1024 ? size : Math.min(64 * 1024 * 1024, Math.max(5 * 1024 * 1024, Math.ceil(size / Math.ceil(size / (10 * 1024 * 1024)))));
     const totalChunkCount = Math.ceil(size / chunkSize);
     const initResponse = await fetch(API + "/post/publish/video/init/", {
       method: "POST",
