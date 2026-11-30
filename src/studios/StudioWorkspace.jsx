@@ -379,6 +379,7 @@ export default function StudioWorkspace({
       setContextDraft("");
       setMessages([]);
       setMessage("");
+      setMediaPromptDraft("");
       setHistoryOpen(false);
     } catch (err) {
       setError(err.message || "Could not start a new workspace.");
@@ -434,6 +435,7 @@ export default function StudioWorkspace({
       setContextDraft("");
       setMessages([]);
       setMessage("");
+      setMediaPromptDraft("");
       setHistoryOpen(false);
     } catch (err) {
       setError(err.message || "Could not create this project.");
