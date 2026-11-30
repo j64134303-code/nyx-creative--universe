@@ -1876,6 +1876,14 @@ const RESEARCH_KEYWORDS = [
   "viral sounds",
   "trending songs",
   "new music releases",
+  "find a song",
+  "find songs",
+  "find a real song",
+  "recommend a song",
+  "recommend songs",
+  "song recommendations",
+  "music recommendations",
+  "real artist music",
   "music charts",
   "platform audio",
   "social media trends",
@@ -1921,6 +1929,8 @@ function buildResearchInstructions(
       "- Explain whether the sound is merely discoverable, available for personal platform use, or licensed for commercial/film use. These are not interchangeable."
     ] : studio.id === "film" ? [
       "- Research current film, television, short-form video, trailer, editing, cinematography, VFX, production and audience trends relevant to the specific film.",
+      "- When the creator asks for background music, real artist songs or a sound for an edit, find identifiable released tracks from real artists using official artist, label, distributor, streaming or chart sources where available. Return artist, exact title/version, official source link and why it fits; include East African/Kenyan music when the creator asks for that region.",
+      "- Distinguish official releases from platform sounds, remixes and fan edits. State when tempo, release details or trend status could not be verified. Music attribution or slowing/speeding a track does not grant reuse rights.",
       "- Include film/TV references and techniques without copying protected expression or implying rights to reuse footage, music or designs."
     ] : studio.id === "marketing" ? [
       "- Research current TikTok, Instagram, YouTube and other platform trends, campaign examples, creator formats, hashtags and audience behaviour.",
