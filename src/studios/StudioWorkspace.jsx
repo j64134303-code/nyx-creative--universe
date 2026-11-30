@@ -1372,7 +1372,7 @@ export default function StudioWorkspace({
                 projectId={projectId}
                 projectAssets={projectAssets}
                 onUpload={handleAssetUpload}
-                onSendToChat={prompt => { setMessage(prompt); setHistoryOpen(false); }}
+                onSendToChat={prompt => { setHistoryOpen(false); handleSubmit(null, prompt); }}
               />
             ) : (
               <div className="nyx-film-production-menu">
