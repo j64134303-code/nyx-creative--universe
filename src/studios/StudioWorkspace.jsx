@@ -131,6 +131,7 @@ export default function StudioWorkspace({
   const [assetsLoading, setAssetsLoading] = useState(false);
   const [assetBusy, setAssetBusy] = useState(false);
   const [assetError, setAssetError] = useState("");
+  const [mediaPromptDraft, setMediaPromptDraft] = useState("");
 
 
   const bottomRef = useRef(null);
@@ -496,6 +497,7 @@ export default function StudioWorkspace({
 
       let output;
       const normalizedCreatorMessage = creatorMessage.toLowerCase();
+      const isVideoCreationRequest = studioId === "film" && /\b(create|generate|make|render|produce)\b/.test(normalizedCreatorMessage) && /\b(video|clip|scene|shot|montage)\b/.test(normalizedCreatorMessage);
       const isRunwayConnectionQuestion =
         studioId === "film" &&
         /runway|runaway/.test(normalizedCreatorMessage) &&
@@ -587,6 +589,11 @@ export default function StudioWorkspace({
         metadata: { sources: output.sources || [], provider: output.provider || null, model: output.model || null, deliverables: output.deliverables || [] }
       });
       setMessages(previous => [...previous, assistantMessage]);
+      if (isVideoCreationRequest) {
+        setMediaPromptDraft(creatorMessage);
+        setStudioMenuSection("media");
+        setHistoryOpen(true);
+      }
       setConversations(items => items.map(item => item.id === threadId ? { ...item, title: activeTitle, updated_at: new Date().toISOString() } : item));
 
       if (onResult) onResult(output);
@@ -1358,6 +1365,7 @@ export default function StudioWorkspace({
               </>}
             </> : studioMenuSection === "media" ? (
               <FilmMediaWorkspace
+                initialPrompt={mediaPromptDraft}
                 projectId={projectId}
                 projectAssets={projectAssets}
                 onUpload={handleAssetUpload}
