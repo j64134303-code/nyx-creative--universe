@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabase";
 import { getStudio } from "./StudioRegistry";
 import {
   listUserProjects,
+  createUserProject,
   runStudioRequest,
   listStudioConversations,
   createStudioConversation,
@@ -227,12 +228,20 @@ export default function StudioWorkspace({
         }
         if (!active) return;
         setConversations(available);
-        if (available.length > 0) {
+        if (studioId === "film") {
+          // Preserve every saved conversation and project, but open a clean
+          // unsaved thread so new film ideas do not continue the previous film.
+          setActiveConversationId(null);
+          setConversationType("conversation");
+          setConversationTitle("");
+          setContextDraft("");
+          setMessages([]);
+          setProjectId("");
+          try { localStorage.removeItem("nyx-active-project-id"); } catch {}
+        } else if (available.length > 0) {
           const selected = available[0];
           setActiveConversationId(selected.id);
           setProjectId(selected.project_id || (() => {
-            // Keep the creator's global shared-project selection when opening
-            // an older conversation that was not previously linked to a project.
             try { return localStorage.getItem("nyx-active-project-id") || ""; }
             catch { return ""; }
           })());
@@ -399,6 +408,40 @@ export default function StudioWorkspace({
     }
   }
 
+  async function handleCreateProject() {
+    if (projectsLoading || threadLoading || loading) return;
+    const defaultTitle = studioId === "film" ? "Kenya 2024 — The Cost of the Riots" : "New creative project";
+    const enteredTitle = window.prompt("Name your new project:", defaultTitle);
+    if (enteredTitle === null || !enteredTitle.trim()) return;
+    setProjectsLoading(true);
+    setError("");
+    try {
+      const project = await createUserProject({ title: enteredTitle, leadStudioId: studioId });
+      setProjects(items => [project, ...items.filter(item => item.id !== project.id)]);
+      setProjectId(project.id);
+      try { localStorage.setItem("nyx-active-project-id", project.id); } catch {}
+      const conversation = await createStudioConversation({
+        studioId,
+        projectId: project.id,
+        title: "New conversation",
+        conversationType: "conversation",
+        context: {}
+      });
+      setConversations(items => [conversation, ...items]);
+      setActiveConversationId(conversation.id);
+      setConversationType("conversation");
+      setConversationTitle(conversation.title);
+      setContextDraft("");
+      setMessages([]);
+      setMessage("");
+      setHistoryOpen(false);
+    } catch (err) {
+      setError(err.message || "Could not create this project.");
+    } finally {
+      setProjectsLoading(false);
+    }
+  }
+
   async function handleRenameThread() {
     if (!activeConversationId) return;
     const next = window.prompt("Give this workspace a title:", conversationTitle);
@@ -509,7 +552,7 @@ export default function StudioWorkspace({
       if (isRunwayConnectionQuestion) {
         if (!projectId) {
           output = {
-            response: "I can check the video-production connection once The Last Kingdom is selected in the studio menu. No video has been generated and no credits have been spent.",
+            response: "I can check the video-production connection once a saved NYX project is selected in the studio menu. No video has been generated and no credits have been spent.",
             sources: [],
             provider: "NYX",
             deliverables: []
@@ -594,8 +637,6 @@ export default function StudioWorkspace({
       setMessages(previous => [...previous, assistantMessage]);
       if (isVideoCreationRequest) {
         setMediaPromptDraft(creatorMessage);
-        setStudioMenuSection("media");
-        setHistoryOpen(true);
       }
       setConversations(items => items.map(item => item.id === threadId ? { ...item, title: activeTitle, updated_at: new Date().toISOString() } : item));
 
@@ -789,6 +830,8 @@ export default function StudioWorkspace({
           font-size: 11px;
         }
 
+        .nyx-film-workflow-shortcut { display:flex; flex-shrink:0; align-items:center; justify-content:space-between; gap:10px; padding:9px 13px; border-bottom:1px solid #30213e; background:#100d18; color:#c9b8d8; font-size:11px; line-height:1.4; }
+        .nyx-film-workflow-shortcut button { flex:0 0 auto; border:1px solid #8053b5; border-radius:9px; background:#34204b; color:#fff; padding:8px 10px; font-size:11px; font-weight:700; }
         .nyx-chat-content {
           flex: 1;
           min-height: 0;
@@ -1235,12 +1278,11 @@ export default function StudioWorkspace({
           }
         }
 
-        .nyx-studio-menu-list { display:flex; flex:0 0 auto; flex-direction:row; align-items:stretch; gap:8px; margin:4px -2px 8px; padding:0 2px 12px; border-bottom:1px solid #30213e; overflow-x:auto; overflow-y:hidden; white-space:nowrap; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
-        .nyx-studio-menu-list::-webkit-scrollbar { display:none; }
-        .nyx-studio-menu-list button { display:flex; flex:1 0 auto; flex-direction:column; align-items:center; justify-content:center; gap:5px; min-width:76px; min-height:68px; padding:8px 12px; text-align:center; border:1px solid #382a47; border-radius:12px; background:#15101d; color:#d9cbe5; cursor:pointer; }
-        .nyx-studio-menu-list button.active { background:#2a1b38; border-color:#9a70c3; box-shadow:inset 0 -3px #b78ae8; color:#fff; }
-        .nyx-menu-item-icon { display:grid; place-items:center; width:25px; height:25px; border-radius:8px; background:#281b35; color:#d8b4fe; font-size:17px; }
-        .nyx-studio-menu-list strong { display:block; font-size:11px; line-height:1.25; white-space:nowrap; }
+        .nyx-studio-menu-list { display:flex; flex:0 0 auto; flex-direction:column; align-items:stretch; gap:7px; margin:4px 0 8px; padding:0 0 12px; border-bottom:1px solid #30213e; overflow:visible; }
+        .nyx-studio-menu-list button { display:flex; flex:0 0 auto; flex-direction:row; align-items:center; justify-content:flex-start; gap:12px; width:100%; min-width:0; min-height:48px; padding:10px 13px; text-align:left; border:1px solid #382a47; border-radius:11px; background:#15101d; color:#d9cbe5; cursor:pointer; }
+        .nyx-studio-menu-list button.active { background:#2a1b38; border-color:#9a70c3; box-shadow:inset 3px 0 #b78ae8; color:#fff; }
+        .nyx-menu-item-icon { display:grid; flex:0 0 28px; place-items:center; width:28px; height:28px; border-radius:8px; background:#281b35; color:#d8b4fe; font-size:17px; }
+        .nyx-studio-menu-list strong { display:block; font-size:12px; line-height:1.25; white-space:normal; }
         .nyx-history-items a.nyx-history-item { display:block; text-decoration:none; }
         .nyx-film-menu-intro { margin:0 0 12px; color:#b8a9c5; font-size:12px; line-height:1.55; }
         .nyx-film-production-menu { flex:1; min-height:0; overflow-y:auto; padding-bottom:18px; overscroll-behavior:contain; }
@@ -1284,7 +1326,7 @@ export default function StudioWorkspace({
           <h1>{studio.name}</h1>
           <p>{studio.category}</p>
         </div>
-        <button
+        {studioId !== "film" && <button
           type="button"
           className="nyx-chat-back nyx-research-shortcut"
           onClick={onResearch}
@@ -1292,7 +1334,7 @@ export default function StudioWorkspace({
           title={`Research for ${studio.name}`}
         >
           ⌕ <span>Research</span>
-        </button>
+        </button>}
 
       </header>
 
@@ -1344,6 +1386,7 @@ export default function StudioWorkspace({
                 </details>
               )}
             </> : studioMenuSection === "projects" ? <>
+              <button type="button" className="nyx-history-new" onClick={handleCreateProject} disabled={projectsLoading || threadLoading || loading}>＋ New project</button>
               <div className="nyx-history-label">MAJOR PROJECTS · {projects.length}</div>
               {projectsLoading && <span className="nyx-thread-meta">Loading projects...</span>}
               {!projectsLoading && projects.length === 0 && <span className="nyx-thread-meta">No saved projects yet.</span>}
@@ -1418,6 +1461,12 @@ export default function StudioWorkspace({
       )}
 
       <div className="nyx-chat-content">
+        {studioId === "film" && mediaPromptDraft && (
+          <div className="nyx-film-workflow-shortcut">
+            <span>Video brief received. Research runs with your request; open production tools when you are ready to review generation and editing.</span>
+            <button type="button" onClick={() => { setStudioMenuSection("media"); setHistoryOpen(true); }}>Open production tools →</button>
+          </div>
+        )}
         <section className="nyx-chat-scroll">
           {messages.length === 0 && (
             <div className="nyx-chat-welcome">
@@ -1430,7 +1479,7 @@ export default function StudioWorkspace({
                 We can develop the idea together, one step at a time.
               </p>
 
-              <div className="nyx-quick-ideas">
+              {studioId !== "film" && <div className="nyx-quick-ideas">
                 {quickIdeas.map((idea, index) => (
                   <button
                     key={index}
@@ -1440,7 +1489,7 @@ export default function StudioWorkspace({
                     {idea}
                   </button>
                 ))}
-              </div>
+              </div>}
             </div>
           )}
 
