@@ -22,6 +22,19 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
   const [authenticity, setAuthenticity] = useState("real");
   const [destinations, setDestinations] = useState("");
   const [sound, setSound] = useState("");
+  const [musicArtist, setMusicArtist] = useState("");
+  const [musicTrack, setMusicTrack] = useState("");
+  const [musicTreatment, setMusicTreatment] = useState("original");
+  const [musicRights, setMusicRights] = useState("reference_only");
+  const [musicStart, setMusicStart] = useState(0);
+  const [musicFadeIn, setMusicFadeIn] = useState(1.5);
+  const [musicFadeOut, setMusicFadeOut] = useState(2);
+  const [musicVolume, setMusicVolume] = useState(35);
+  const [projectTitle, setProjectTitle] = useState("");
+  const [captionDirection, setCaptionDirection] = useState("");
+  const [colourDirection, setColourDirection] = useState("natural");
+  const [exportResolution, setExportResolution] = useState("1080p");
+  const [exportFrameRate, setExportFrameRate] = useState("30");
   const [style, setStyle] = useState("cinematic");
   const [format, setFormat] = useState("9:16");
   const [sources, setSources] = useState(["licensed", "creator"]);
@@ -137,6 +150,25 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
       authenticity: authenticity === "real" ? "Real authentic media only" : "AI media permitted and must be labelled",
       destinationsOrConcept: destinations,
       soundReference: sound,
+      music: {
+        artist: musicArtist.trim(),
+        track: musicTrack.trim(),
+        treatment: musicTreatment,
+        startAtSeconds: Number(musicStart),
+        fadeInSeconds: Number(musicFadeIn),
+        fadeOutSeconds: Number(musicFadeOut),
+        volumePercent: Number(musicVolume),
+        rightsStatus: musicRights,
+        instruction: "A speed change, slowed/reverb treatment or attribution does not itself grant music rights. Use as a reference unless the creator has permission or an approved platform licence."
+      },
+      delivery: {
+        title: projectTitle.trim(),
+        captions: captionDirection.trim(),
+        colourTreatment: colourDirection,
+        resolution: exportResolution,
+        frameRate: Number(exportFrameRate),
+        container: "MP4"
+      },
       visualStyle: style,
       aspectRatio: format,
       totalPlannedSeconds: totalSeconds,
@@ -229,6 +261,10 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
       "Media authenticity: " + plan.authenticity + ". Do not present AI imagery as real.",
       "Destinations / concept: " + (destinations.trim() || "Not specified"),
       "Sound / audio reference: " + (sound.trim() || "Not specified"),
+      "REAL ARTIST MUSIC REQUEST: " + [musicArtist.trim(), musicTrack.trim()].filter(Boolean).join(" — ") + (musicArtist.trim() || musicTrack.trim() ? "" : "Find a real released track that fits the creator brief"),
+      "Music treatment: " + musicTreatment + "; start at " + musicStart + "s; fade in " + musicFadeIn + "s; fade out " + musicFadeOut + "s; background volume " + musicVolume + "%.",
+      "Music rights status: " + musicRights + ". Do not assume slowed/sped-up audio or artist credit makes reuse lawful. If not cleared, use the track as a reference and show platform-approved/licensed alternatives.",
+      "Delivery title: " + (projectTitle.trim() || "Not specified") + "; captions: " + (captionDirection.trim() || "NYX propose readable captions if useful") + "; colour: " + colourDirection + "; resolution: " + exportResolution + "; frame rate: " + exportFrameRate + " fps; container: MP4.",
       "Selected source categories: " + plan.sourceCategories.join(", "),
       "Source links supplied by creator: " + (sourceLinks.trim() || "None"),
       "Editing style: " + style,
@@ -267,6 +303,25 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
           <span>Sound name, TikTok sound link or audio reference</span>
           <input value={sound} onChange={event => setSound(event.target.value)} placeholder="Paste a sound link or describe the music" />
         </label>
+        <div className="nyx-media-music-panel">
+          <strong>Real artist music & sound direction</strong>
+          <p>Ask NYX to find a real released song, or enter the artist and track you already have in mind.</p>
+          <div className="nyx-media-two-col">
+            <label className="nyx-media-field"><span>Artist</span><input value={musicArtist} onChange={event => setMusicArtist(event.target.value)} placeholder="Artist name (optional)" /></label>
+            <label className="nyx-media-field"><span>Song title</span><input value={musicTrack} onChange={event => setMusicTrack(event.target.value)} placeholder="Track title (optional)" /></label>
+          </div>
+          <div className="nyx-media-two-col">
+            <label className="nyx-media-field"><span>Playback treatment</span><select value={musicTreatment} onChange={event => setMusicTreatment(event.target.value)}><option value="original">Original speed / as released</option><option value="slowed_reverb">Slowed + reverb</option><option value="sped_up">Sped up</option><option value="instrumental">Instrumental version</option><option value="specific_section">Use a selected section</option></select></label>
+            <label className="nyx-media-field"><span>Rights status</span><select value={musicRights} onChange={event => setMusicRights(event.target.value)}><option value="reference_only">Reference / not cleared yet</option><option value="creator_has_permission">I have permission or a licence</option><option value="platform_approved">Use through an approved platform music library</option></select></label>
+          </div>
+          <div className="nyx-media-four-col">
+            <label className="nyx-media-field"><span>Start (seconds)</span><input type="number" min="0" step="1" value={musicStart} onChange={event => setMusicStart(Math.max(0, Number(event.target.value) || 0))} /></label>
+            <label className="nyx-media-field"><span>Fade in</span><input type="number" min="0" max="20" step="0.5" value={musicFadeIn} onChange={event => setMusicFadeIn(Math.max(0, Number(event.target.value) || 0))} /></label>
+            <label className="nyx-media-field"><span>Fade out</span><input type="number" min="0" max="20" step="0.5" value={musicFadeOut} onChange={event => setMusicFadeOut(Math.max(0, Number(event.target.value) || 0))} /></label>
+            <label className="nyx-media-field"><span>Volume %</span><input type="number" min="0" max="100" value={musicVolume} onChange={event => setMusicVolume(Math.max(0, Math.min(100, Number(event.target.value) || 0)))} /></label>
+          </div>
+          <small>NYX should credit the artist and link to official music. Attribution, exposure and audio effects do not replace permission to use a recording.</small>
+        </div>
         <div className="nyx-media-field">
           <span>Media authenticity</span>
           <div className="nyx-media-choice-row">
@@ -307,8 +362,20 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
         </div>
         <label className="nyx-media-field">
           <span>Extra direction</span>
-          <textarea value={notes} onChange={event => setNotes(event.target.value)} placeholder="Transitions, pacing, captions, order of destinations, duration..." />
+          <textarea value={notes} onChange={event => setNotes(event.target.value)} placeholder="Transitions, pacing, order of destinations, duration..." />
         </label>
+        <div className="nyx-media-delivery-panel">
+          <strong>Editing & delivery brief</strong>
+          <div className="nyx-media-two-col">
+            <label className="nyx-media-field"><span>Video title</span><input value={projectTitle} onChange={event => setProjectTitle(event.target.value)} placeholder="Optional title" /></label>
+            <label className="nyx-media-field"><span>Colour direction</span><select value={colourDirection} onChange={event => setColourDirection(event.target.value)}><option value="natural">Natural / true-to-life</option><option value="cinematic_warm">Cinematic warm</option><option value="cool_film">Cool film look</option><option value="high_contrast">High contrast</option><option value="monochrome">Black and white</option></select></label>
+          </div>
+          <label className="nyx-media-field"><span>Captions / subtitles</span><input value={captionDirection} onChange={event => setCaptionDirection(event.target.value)} placeholder="e.g. English subtitles, destination names, no captions" /></label>
+          <div className="nyx-media-two-col">
+            <label className="nyx-media-field"><span>Target resolution</span><select value={exportResolution} onChange={event => setExportResolution(event.target.value)}><option value="720p">720p</option><option value="1080p">1080p</option><option value="4K">4K</option></select></label>
+            <label className="nyx-media-field"><span>Frame rate</span><select value={exportFrameRate} onChange={event => setExportFrameRate(event.target.value)}><option value="24">24 fps</option><option value="25">25 fps</option><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+          </div>
+        </div>
         <button className="nyx-media-submit" type="submit">Prepare montage with NYX →</button>
       </form>
 
