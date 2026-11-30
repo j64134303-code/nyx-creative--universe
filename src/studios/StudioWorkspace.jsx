@@ -1360,6 +1360,7 @@ export default function StudioWorkspace({
                 })()}
                 <p className="nyx-film-production-note">Workflow statuses: PROPOSED · NEEDS CREATOR APPROVAL · READY · CONNECTED · IN PROGRESS · COMPLETED · BLOCKED. Plans and prompts are not rendered footage. Actual editing, mixing and export require connected tools.</p>
               </div>
+            )}
           </aside>
         </div>
       )}
