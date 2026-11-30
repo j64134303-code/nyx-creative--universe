@@ -221,7 +221,8 @@ export default function FilmTimelineEditor({ assets = [] }) {
         }
       };
 
-      let elapsedTotal = 0;\n      const transitionSeconds = beatBpm ? Math.min(1, 60 / beatBpm) : 0.6;
+      let elapsedTotal = 0;
+      const transitionSeconds = beatBpm ? Math.min(1, 60 / beatBpm) : 0.6;
       for (let index = 0; index < prepared.length; index++) {
         const item = prepared[index];
         const nextItem = prepared[index + 1];
