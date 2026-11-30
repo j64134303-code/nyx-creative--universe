@@ -120,6 +120,8 @@ type ResearchSource = {
   title: string;
   url: string;
   description: string;
+  platform?: string;
+  publishedDate?: string;
   verified: boolean;
 };
 
@@ -1960,7 +1962,8 @@ function buildResearchInstructions(
       "- Explain whether the sound is merely discoverable, available for personal platform use, or licensed for commercial/film use. These are not interchangeable."
     ] : studio.id === "film" ? [
       "- Research current film, television, short-form video, trailer, editing, cinematography, VFX, production and audience trends relevant to the specific film.",
-      "- For requests to find videos under a specific TikTok/Instagram/YouTube/X/Pinterest sound, search publicly indexed posts where the configured research provider can access them. Return direct post URLs and match evidence; separate exact sound matches from similar songs, remixes and edits. Never imply complete platform coverage or download/reuse creator media without explicit permission.",\n      "- For requests to find videos under a specific TikTok/Instagram sound, search for publicly indexed posts and exact audio matches where the configured research provider can access them. Return direct post URLs and match evidence; separate exact sound matches from similar songs, remixes and edits. Never imply complete platform coverage or download/reuse creator media without explicit permission.
+      "- For requests to find videos under a specific TikTok/Instagram/YouTube/X/Pinterest sound, search publicly indexed posts where the configured research provider can access them. Return direct post URLs and match evidence; separate exact sound matches from similar songs, remixes and edits. Never imply complete platform coverage or download/reuse creator media without explicit permission.",
+      "- For requests to find videos under a specific TikTok/Instagram sound, search for publicly indexed posts and exact audio matches where the configured research provider can access them. Return direct post URLs and match evidence; separate exact sound matches from similar songs, remixes and edits. Never imply complete platform coverage or download/reuse creator media without explicit permission.
       "- When the creator asks for background music, real artist songs or a sound for an edit, find identifiable released tracks from real artists using official artist, label, distributor, streaming or chart sources where available. Return artist, exact title/version, official source link and why it fits; include East African/Kenyan music when the creator asks for that region.",
       "- Distinguish official releases from platform sounds, remixes and fan edits. State when tempo, release details or trend status could not be verified. Music attribution or slowing/speeding a track does not grant reuse rights.",
       "- Include film/TV references and techniques without copying protected expression or implying rights to reuse footage, music or designs."
@@ -2106,6 +2109,8 @@ async function createResearchResult(
           title: safeString(item.title, 300) || parsedUrl.hostname,
           url: parsedUrl.toString(),
           description: safeString(item.content, 1200),
+          platform: parsedUrl.hostname.replace(/^www\\./i, ""),
+          publishedDate: safeString(item.published_date, 40) || undefined,
           verified: false
         };
       })
@@ -2201,8 +2206,10 @@ function formatResearchContext(
   for (const source of research.sources) {
     lines.push("");
     lines.push(`Title: ${source.title}`);
-    lines.push(`URL: ${source.url}`);
-    lines.push(`Description: ${source.description}`);
+    lines.push(`Platform / publisher domain: ${source.platform ?? "Not identified"}`);
+    lines.push(`Published date: ${source.publishedDate ?? "Not exposed by the source"}`);
+    lines.push(`Original post URL: ${source.url}`);
+    lines.push(`Search-result excerpt (not a video transcript or verification): ${source.description}`);
     lines.push(`Verified: ${source.verified ? "Yes" : "No"}`);
   }
 
