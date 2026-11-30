@@ -42,6 +42,34 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
 
   useEffect(() => { if (initialPrompt) setVideoPrompt(initialPrompt); }, [initialPrompt]);
   useEffect(() => {
+    if (!videoTask?.id || !projectId) return undefined;
+    const currentStatus = String(videoTask.result?.runwayStatus || videoTask.status || "").toUpperCase();
+    if (["SUCCEEDED", "FAILED", "CANCELLED", "NEEDS_REVIEW", "COMPLETED"].includes(currentStatus)) return undefined;
+    let cancelled = false;
+    let timer;
+    const poll = async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke("nyx-core", {
+          body: { action: "video_status", studioId: "film", projectId, taskId: videoTask.id }
+        });
+        if (error) throw error;
+        if (!data?.success) throw new Error(data?.error || "Video status check failed.");
+        if (cancelled) return;
+        setVideoStatus(data.message || data.status || "Status updated.");
+        const updated = { ...videoTask, status: data.nyxStatus || data.status, result: { ...(videoTask.result || {}), runwayStatus: data.status, output: data.output || [] } };
+        setVideoTask(updated);
+        setRecentVideoTasks(items => items.map(item => item.id === videoTask.id ? updated : item));
+        const status = String(data.status || "").toUpperCase();
+        if (!["SUCCEEDED", "FAILED", "CANCELLED"].includes(status)) timer = setTimeout(poll, 7000);
+      } catch (error) {
+        if (!cancelled) setVideoError(error.message || "Automatic status check failed. You can check again manually.");
+      }
+    };
+    timer = setTimeout(poll, 7000);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [videoTask?.id, videoTask?.status, videoTask?.result?.runwayStatus, projectId]);
+
+  useEffect(() => {
     let active = true;
     if (!projectId) { setRecentVideoTasks([]); return () => { active = false; }; }
     supabase.from("nyx_studio_tasks")
