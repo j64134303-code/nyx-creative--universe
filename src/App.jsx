@@ -14,6 +14,7 @@ import ResearchHub from "./ResearchHub";
 import Home from "./Home";
 import StudioWorkspace from "./studios/StudioWorkspace";
 import MessageContent from "./components/MessageContent";
+import TikTokAccountPanel from "./components/TikTokAccountPanel";
 
 const STORAGE_KEY = "nyx-conversations-v1";
 
@@ -1312,6 +1313,8 @@ export default function App() {
               </p>
             </div>
           </div>
+
+          <TikTokAccountPanel user={user} />
 
           {!user && (
             <>
