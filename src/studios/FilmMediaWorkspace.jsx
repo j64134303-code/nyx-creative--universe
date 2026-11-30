@@ -276,7 +276,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
     const platforms = sources.filter(id => ["tiktok","instagram","youtube","x","pinterest"].includes(id)).map(id => SOURCES.find(item => item.id === id)?.label || id);
     const brief = [
       "FILM & VIDEO — PUBLIC SOUND-BASED VIDEO DISCOVERY",
-      "Find publicly viewable video posts that use or are explicitly associated with this exact sound: " + query,
+      "FIND VIDEOS USING THIS SOUND. Find publicly viewable video posts that use or are explicitly associated with this exact sound: " + query,
       "Artist: " + (musicArtist.trim() || "identify if verifiable") + "; track: " + (musicTrack.trim() || "identify if verifiable"),
       "Search only these selected platforms: " + (platforms.join(", ") || "No social platforms selected; ask creator to select at least one."),
       "Theme / visual subject: " + (destinations.trim() || "match the sound's style and creator's later direction"),
@@ -285,7 +285,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
       "After discovery, propose a 9:16 montage shot order with smooth beat-aligned transitions. Do not claim footage was imported or the final video rendered."
     ].join("\\n");
     onSendToChat?.(brief);
-    setExportMessage("Sound-based discovery brief sent to NYX chat. Returned public posts are references until you have reuse permission or authorised source files.");
+    setExportMessage("NYX is researching public posts for this sound. Results are references only; upload authorised footage to use it in your edit.");
   }
 
   function submitBrief(event) {
