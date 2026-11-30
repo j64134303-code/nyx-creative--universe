@@ -30,7 +30,7 @@ jobs:
             echo "Missing GitHub Actions secret: SUPABASE_ACCESS_TOKEN"
             exit 1
           fi
-          supabase functions deploy tiktok-oauth-start --project-ref wjlhqrzaihtsuhuyqcau
-          supabase functions deploy tiktok-oauth-callback --project-ref wjlhqrzaihtsuhuyqcau
-          supabase functions deploy tiktok-account --project-ref wjlhqrzaihtsuhuyqcau
-          supabase functions deploy tiktok-publish --project-ref wjlhqrzaihtsuhuyqcau
+          supabase functions deploy tiktok-oauth-start --project-ref wjlhqrzaihtsuhuyqcau --yes
+          supabase functions deploy tiktok-oauth-callback --project-ref wjlhqrzaihtsuhuyqcau --yes
+          supabase functions deploy tiktok-account --project-ref wjlhqrzaihtsuhuyqcau --yes
+          supabase functions deploy tiktok-publish --project-ref wjlhqrzaihtsuhuyqcau --yes
