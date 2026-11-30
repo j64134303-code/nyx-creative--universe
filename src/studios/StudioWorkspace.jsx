@@ -674,7 +674,7 @@ export default function StudioWorkspace({
   ];
 
   return (
-    <main className="nyx-studio-workspace">
+    <main className={`nyx-studio-workspace ${historyOpen ? "nyx-studio-menu-open" : ""}`}>
       <style>{`
         .nyx-studio-workspace {
           min-height: 100vh;
@@ -691,6 +691,34 @@ export default function StudioWorkspace({
           box-sizing: border-box;
         }
 
+        /* The studio menu is a real full-screen page, not a drawer over the chat. */
+        .nyx-studio-workspace.nyx-studio-menu-open {
+          position: fixed !important;
+          inset: 0 !important;
+          width: 100vw !important;
+          height: 100dvh !important;
+          min-height: 100dvh !important;
+          padding: 0 !important;
+          z-index: 99999 !important;
+        }
+        .nyx-studio-workspace.nyx-studio-menu-open > .nyx-chat-header,
+        .nyx-studio-workspace.nyx-studio-menu-open > .nyx-chat-content {
+          display: none !important;
+        }
+        .nyx-studio-workspace.nyx-studio-menu-open .nyx-history-backdrop {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+        }
+        .nyx-studio-workspace.nyx-studio-menu-open .nyx-history-drawer {
+          width: 100%;
+          height: 100%;
+          min-height: 100%;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+        }
+
         .nyx-chat-header {
           flex-shrink: 0;
           display: flex;
@@ -702,7 +730,7 @@ export default function StudioWorkspace({
         }
 
         .nyx-history-toggle { flex:0 0 auto !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; width:auto !important; min-width:76px !important; height:40px !important; padding:0 12px !important; border:1px solid #9b70c8 !important; border-radius:11px !important; background:#39234f !important; color:#fff !important; font-size:13px !important; font-weight:700 !important; cursor:pointer !important; visibility:visible !important; opacity:1 !important; position:relative !important; z-index:2 !important; }
-        .nyx-history-backdrop { position:fixed; inset:0; z-index:100; display:flex; background:#0b0712; }
+        .nyx-history-backdrop { position:absolute; inset:0; z-index:2; display:flex; width:100%; height:100%; background:#0b0712; }
         .nyx-history-drawer { width:100%; height:100%; min-height:0; display:flex; flex-direction:column; gap:12px; padding: max(16px, env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom)); background:#0b0712; overflow:hidden; }
         .nyx-history-top { display:flex; flex:0 0 auto; align-items:center; justify-content:space-between; gap:12px; color:#fff; font-size:15px; }
         .nyx-menu-back { border:1px solid #49315e; border-radius:10px; background:#1b1427; color:#eadcff; padding:8px 11px; font-size:12px; }
