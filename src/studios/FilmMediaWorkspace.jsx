@@ -477,7 +477,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
       </div>
 
 
-      <FilmTimelineEditor assets={mediaAssets} />
+      <FilmTimelineEditor assets={mediaAssets} musicSettings={{ startAt: musicStart, fadeIn: musicFadeIn, fadeOut: musicFadeOut, volume: musicVolume }} />
 
       <div className="nyx-media-video-engine">
         <div className="nyx-media-assets-head"><div><strong>Generate a video with NYX</strong><small>Type what you want to see. NYX sends the approved prompt to its connected video engine.</small></div></div>
