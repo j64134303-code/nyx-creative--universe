@@ -11,6 +11,9 @@ export default function FilmTimelineEditor({ assets = [] }) {
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("");
   const [renderedUrl, setRenderedUrl] = useState("");
+  const [beatBpm, setBeatBpm] = useState(null);
+  const [beatMessage, setBeatMessage] = useState("");
+  const [analysingBeat, setAnalysingBeat] = useState(false);
   const [error, setError] = useState("");
   const canvasRef = useRef(null);
   const previewVideoRef = useRef(null);
@@ -53,6 +56,61 @@ export default function FilmTimelineEditor({ assets = [] }) {
     element.addEventListener(eventName, () => { clearTimeout(timer); resolve(); }, { once: true });
     element.addEventListener("error", () => { clearTimeout(timer); reject(new Error("NYX could not read one of the selected media files. Try re-uploading it.")); }, { once: true });
   });
+
+
+  async function analyseAndSyncBeats() {
+    const music = assets.find(asset => asset.id === musicId);
+    if (!music?.signedUrl) { setError("Choose an uploaded audio track first."); return; }
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) { setError("Audio analysis is not supported in this browser."); return; }
+    setAnalysingBeat(true); setError(""); setBeatMessage("Analysing the selected audio…");
+    let context;
+    try {
+      const response = await fetch(music.signedUrl);
+      if (!response.ok) throw new Error("NYX could not load the selected audio file.");
+      const buffer = await response.arrayBuffer();
+      context = new AudioContextClass();
+      const audio = await context.decodeAudioData(buffer);
+      const channel = audio.getChannelData(0);
+      const sampleRate = audio.sampleRate;
+      const hop = Math.max(1, Math.floor(sampleRate * 0.1));
+      const energy = [];
+      for (let i = 0; i < channel.length; i += hop) {
+        let sum = 0;
+        const end = Math.min(channel.length, i + hop);
+        for (let j = i; j < end; j += 4) sum += channel[j] * channel[j];
+        energy.push(Math.sqrt(sum / Math.max(1, Math.ceil((end - i) / 4))));
+      }
+      const mean = energy.reduce((a,b) => a+b, 0) / Math.max(1, energy.length);
+      const envelope = energy.map(v => Math.max(0, v - mean));
+      let bestLag = 0, bestScore = -Infinity;
+      for (let bpm = 70; bpm <= 180; bpm++) {
+        const lag = Math.round(600 / bpm);
+        let score = 0;
+        for (let i = lag; i < envelope.length; i++) score += envelope[i] * envelope[i-lag];
+        if (score > bestScore) { bestScore = score; bestLag = lag; }
+      }
+      const bpm = Math.round(600 / bestLag);
+      if (!Number.isFinite(bpm) || !bestLag || bestScore <= 0) throw new Error("NYX could not detect a reliable beat. You can still edit the clip timings manually.");
+      setBeatBpm(bpm);
+      const secondsPerBeat = 60 / bpm;
+      const beatAlignedClips = clips.map((clip, index) => {
+        const asset = assets.find(a => a.id === clip.id);
+        const beatsPerClip = index === clips.length - 1 ? 4 : 2;
+        const target = secondsPerBeat * beatsPerClip;
+        const maxDuration = asset?.asset_type === "image" ? 120 : Math.max(target, Number(clip.end) - Number(clip.start));
+        return { ...clip, end: Number(clip.start) + Math.min(target, maxDuration), transition: "fade" };
+      });
+      setClips(beatAlignedClips);
+      setBeatMessage("Estimated " + bpm + " BPM. Clip lengths are aligned to 2-beat cuts (final clip 4 beats). Preview and adjust before export.");
+    } catch (err) {
+      setError(err.message || "NYX could not analyse this audio.");
+      setBeatMessage("");
+    } finally {
+      if (context) await context.close().catch(() => {});
+      setAnalysingBeat(false);
+    }
+  }
 
   async function exportVideo() {
     if (!clips.length) { setError("Add at least one photo or video to the timeline."); return; }
@@ -260,7 +318,7 @@ export default function FilmTimelineEditor({ assets = [] }) {
       {renderedUrl && <div className="nyx-editor-output"><strong>Latest rendered video</strong><video src={renderedUrl} controls playsInline /><a href={renderedUrl} download="nyx-edited-video.webm">Download edited video</a></div>}
       <div className="nyx-editor-export">
         <label>Background music<select value={musicId} onChange={e => setMusicId(e.target.value)}><option value="">No music</option>{audioAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.file_name}</option>)}</select></label>
-        <label>On-screen title<input value={title} onChange={e => setTitle(e.target.value)} placeholder="Optional video title" /></label>
+        <button type="button" onClick={analyseAndSyncBeats} disabled={analysingBeat || !musicId}>{analysingBeat ? "Analysing beats…" : "Analyse music & sync clip cuts"}</button>\n        {beatBpm && <small className="nyx-editor-beat">Detected tempo: approximately {beatBpm} BPM</small>}\n        {beatMessage && <p className="nyx-editor-message">{beatMessage}</p>}\n        <label>On-screen title<input value={title} onChange={e => setTitle(e.target.value)} placeholder="Optional video title" /></label>
         <button type="button" onClick={exportVideo} disabled={exporting || !clips.length}>{exporting ? "Rendering video…" : "Render & export video"}</button>
         {exporting && <div className="nyx-editor-progress"><span style={{ width: progress + "%" }} /></div>}
         {message && <p className="nyx-editor-message">{message}</p>}
