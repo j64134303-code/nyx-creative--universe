@@ -10,6 +10,7 @@ export default function FilmTimelineEditor({ assets = [] }) {
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("");
+  const [renderedUrl, setRenderedUrl] = useState("");
   const [error, setError] = useState("");
   const canvasRef = useRef(null);
   const previewVideoRef = useRef(null);
@@ -204,6 +205,7 @@ export default function FilmTimelineEditor({ assets = [] }) {
       const blob = new Blob(chunks, { type: mimeType });
       if (!blob.size) throw new Error("The export produced an empty file. Try a shorter edit.");
       const url = URL.createObjectURL(blob);
+      setRenderedUrl(url);
       const link = document.createElement("a");
       link.href = url;
       link.download = `nyx-edit-${Date.now()}.webm`;
@@ -255,6 +257,7 @@ export default function FilmTimelineEditor({ assets = [] }) {
           </div>;
         })}
       </div>
+      {renderedUrl && <div className="nyx-editor-output"><strong>Latest rendered video</strong><video src={renderedUrl} controls playsInline /><a href={renderedUrl} download="nyx-edited-video.webm">Download edited video</a></div>}
       <div className="nyx-editor-export">
         <label>Background music<select value={musicId} onChange={e => setMusicId(e.target.value)}><option value="">No music</option>{audioAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.file_name}</option>)}</select></label>
         <label>On-screen title<input value={title} onChange={e => setTitle(e.target.value)} placeholder="Optional video title" /></label>
