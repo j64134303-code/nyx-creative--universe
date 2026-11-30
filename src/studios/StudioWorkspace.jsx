@@ -154,6 +154,10 @@ export default function StudioWorkspace({
     listUserProjects()
       .then(items => {
         if (!active) return;
+        if (localStorage.getItem("nyx-app-project-reset-v1") !== "1") {
+          hideIdsInApp(APP_HIDDEN_PROJECTS_KEY, items.map(item => item.id));
+          try { localStorage.setItem("nyx-app-project-reset-v1", "1"); } catch {}
+        }
         const hiddenProjects = readHiddenIds(APP_HIDDEN_PROJECTS_KEY);
         const visibleItems = items.filter(item => !hiddenProjects.has(item.id));
         setProjects(visibleItems);
@@ -203,6 +207,10 @@ export default function StudioWorkspace({
       try {
         const rows = await listStudioConversations({ studioId });
         if (!active) return;
+        if (localStorage.getItem("nyx-app-history-reset-v1") !== "1") {
+          hideIdsInApp(APP_HIDDEN_HISTORY_KEY, rows.map(item => item.id));
+          try { localStorage.setItem("nyx-app-history-reset-v1", "1"); localStorage.setItem(APP_HIDE_LEGACY_KEY, "1"); } catch {}
+        }
         const hiddenHistory = readHiddenIds(APP_HIDDEN_HISTORY_KEY);
         let available = rows.filter(item => !hiddenHistory.has(item.id));
 
