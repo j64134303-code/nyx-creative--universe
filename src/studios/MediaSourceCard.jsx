@@ -4,30 +4,30 @@ function mediaEmbed(url) {
   let parsed;
   try { parsed = new URL(url); } catch { return null; }
   if (parsed.protocol !== "https:") return null;
-  const host = parsed.hostname.replace(/^www\\./i, "").toLowerCase();
+  const host = parsed.hostname.replace(/^www\./i, "").toLowerCase();
   const path = parsed.pathname;
-  if (/\\.(mp4|webm|ogg)(?:$)/i.test(path)) return { type: "video", url: parsed.toString() };
+  if (/\.(mp4|webm|ogg)(?:$)/i.test(path)) return { type: "video", url: parsed.toString() };
   if (host === "youtu.be") {
     const id = path.split("/").filter(Boolean)[0];
     return id ? { type: "iframe", url: "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) } : null;
   }
   if (host.endsWith("youtube.com")) {
-    const id = parsed.searchParams.get("v") || path.match(/^\\/(?:embed|shorts)\\/([A-Za-z0-9_-]+)/)?.[1];
+    const id = parsed.searchParams.get("v") || path.match(/^\/(?:embed|shorts)\/([A-Za-z0-9_-]+)/)?.[1];
     return id ? { type: "iframe", url: "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) } : null;
   }
   if (host.endsWith("tiktok.com")) {
-    const id = path.match(/\\/video\\/(\\d+)/)?.[1];
+    const id = path.match(/\/video\/(\d+)/)?.[1];
     return id ? { type: "iframe", url: "https://www.tiktok.com/embed/v2/" + id } : null;
   }
   if (host.endsWith("instagram.com")) {
-    const match = path.match(/^\\/(?:reel|reels|p|tv)\\/([A-Za-z0-9_-]+)/);
+    const match = path.match(/^\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/);
     return match ? { type: "iframe", url: "https://www.instagram.com/p/" + match[1] + "/embed/" } : null;
   }
   if (host.endsWith("facebook.com")) {
     return { type: "iframe", url: "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(parsed.toString()) + "&show_text=0" };
   }
   if (host === "x.com" || host === "twitter.com") {
-    const id = path.match(/\\/status\\/(\\d+)/)?.[1];
+    const id = path.match(/\/status\/(\d+)/)?.[1];
     return id ? { type: "iframe", url: "https://platform.twitter.com/embed/Tweet.html?id=" + id + "&theme=dark" } : null;
   }
   return null;
