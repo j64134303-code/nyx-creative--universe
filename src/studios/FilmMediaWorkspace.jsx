@@ -214,7 +214,8 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || "Could not retrieve video status.");
       setVideoStatus(data.message || data.status || "Status updated.");
-      setVideoTask(current => ({ ...current, status: data.nyxStatus || data.status, result: { ...(current.result || {}), runwayStatus: data.status, output: data.output || [] } }));\n      setRecentVideoTasks(current => current.map(item => item.id === videoTask.id ? { ...item, status: data.nyxStatus || data.status, result: { ...(item.result || {}), runwayStatus: data.status, output: data.output || [] } } : item));
+      setVideoTask(current => ({ ...current, status: data.nyxStatus || data.status, result: { ...(current.result || {}), runwayStatus: data.status, output: data.output || [] } }));
+      setRecentVideoTasks(current => current.map(item => item.id === videoTask.id ? { ...item, status: data.nyxStatus || data.status, result: { ...(item.result || {}), runwayStatus: data.status, output: data.output || [] } } : item));
     } catch (error) { setVideoError(error.message || "Could not check the video status."); }
     finally { setVideoBusy(false); }
   }
