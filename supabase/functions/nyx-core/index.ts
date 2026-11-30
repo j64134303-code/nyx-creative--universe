@@ -1399,6 +1399,13 @@ function detectSupportingStudios(
   // Keep the team to the two specialists most directly requested.
   if (explicitlyNamed.length > 0) return explicitlyNamed.slice(0, 2);
 
+  // Film/video creation automatically coordinates live research and music
+  // discovery so creators do not have to switch studios or paste findings.
+  const isFilmVideoCreation = leadStudioId === "film" &&
+    /\b(create|make|produce|generate|edit|assemble|build|turn)\b/i.test(message) &&
+    /\b(video|film|montage|reel|trailer|footage|clip|sequence)\b/i.test(message);
+  if (isFilmVideoCreation) return ["research", "music"];
+
   const scored: Array<{
     studioId: string;
     score: number;
