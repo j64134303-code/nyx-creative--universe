@@ -270,6 +270,24 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
     finally { setVideoBusy(false); }
   }
 
+  function findVideosUsingSound() {
+    const query = sound.trim();
+    if (!query) { setExportMessage("Paste a sound link, sound name or artist and track first."); return; }
+    const platforms = sources.filter(id => ["tiktok","instagram","youtube","x","pinterest"].includes(id)).map(id => SOURCES.find(item => item.id === id)?.label || id);
+    const brief = [
+      "FILM & VIDEO — PUBLIC SOUND-BASED VIDEO DISCOVERY",
+      "Find publicly viewable video posts that use or are explicitly associated with this exact sound: " + query,
+      "Artist: " + (musicArtist.trim() || "identify if verifiable") + "; track: " + (musicTrack.trim() || "identify if verifiable"),
+      "Search only these selected platforms: " + (platforms.join(", ") || "No social platforms selected; ask creator to select at least one."),
+      "Theme / visual subject: " + (destinations.trim() || "match the sound's style and creator's later direction"),
+      "Return post URLs, creator/attribution, platform, sound-title match evidence, publication date where visible, and a short visual description. Separate exact sound matches from similar audio, remixes, sped-up/slowed edits and unrelated uses. Never invent results or claim the sound is trending without current evidence.",
+      "Do not download, copy or reuse third-party video files. Build a shortlist of references and identify creator-authorised or licensed footage alternatives. Ask the creator to upload their own clips or obtain creator permission before adding any source to the editing timeline.",
+      "After discovery, propose a 9:16 montage shot order with smooth beat-aligned transitions. Do not claim footage was imported or the final video rendered."
+    ].join("\\n");
+    onSendToChat?.(brief);
+    setExportMessage("Sound-based discovery brief sent to NYX chat. Returned public posts are references until you have reuse permission or authorised source files.");
+  }
+
   function submitBrief(event) {
     event.preventDefault();
     const plan = makeEditPlan();
