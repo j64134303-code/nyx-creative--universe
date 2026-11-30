@@ -702,10 +702,11 @@ export default function StudioWorkspace({
         }
 
         .nyx-history-toggle { flex:0 0 auto !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; width:auto !important; min-width:76px !important; height:40px !important; padding:0 12px !important; border:1px solid #9b70c8 !important; border-radius:11px !important; background:#39234f !important; color:#fff !important; font-size:13px !important; font-weight:700 !important; cursor:pointer !important; visibility:visible !important; opacity:1 !important; position:relative !important; z-index:2 !important; }
-        .nyx-history-backdrop { position:fixed; inset:0; z-index:100; display:flex; background:rgba(0,0,0,.68); }
-        .nyx-history-drawer { width:min(86vw,350px); height:100%; display:flex; flex-direction:column; gap:12px; padding:18px 14px calc(18px + env(safe-area-inset-bottom)); background:#100d18; border-right:1px solid #49315e; box-shadow:18px 0 50px rgba(0,0,0,.35); }
-        .nyx-history-top { display:flex; align-items:center; justify-content:space-between; color:#fff; font-size:16px; }
-        .nyx-history-top button { border:0; background:transparent; color:#cdb8df; font-size:22px; padding:5px 9px; }
+        .nyx-history-backdrop { position:fixed; inset:0; z-index:100; display:flex; background:#0b0712; }
+        .nyx-history-drawer { width:100%; height:100%; min-height:0; display:flex; flex-direction:column; gap:12px; padding: max(16px, env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom)); background:#0b0712; overflow:hidden; }
+        .nyx-history-top { display:flex; flex:0 0 auto; align-items:center; justify-content:space-between; gap:12px; color:#fff; font-size:15px; }
+        .nyx-menu-back { border:1px solid #49315e; border-radius:10px; background:#1b1427; color:#eadcff; padding:8px 11px; font-size:12px; }
+        .nyx-menu-spacer { width:70px; }
         .nyx-history-new { width:100%; padding:12px; border:1px solid #8053b5; border-radius:12px; background:linear-gradient(135deg,#8b5cf6,#6d28d9); color:white; font-weight:700; text-align:left; }
         .nyx-history-task { width:100%; padding:10px 12px; border:1px solid #49315e; border-radius:12px; background:#1b1427; color:#eadcff; text-align:left; }
         .nyx-history-search { width:100%; padding:11px 12px; border:1px solid #49315e; border-radius:11px; background:#17121f; color:white; font:inherit; font-size:12px; outline:none; }
@@ -1197,13 +1198,12 @@ export default function StudioWorkspace({
           }
         }
 
-        .nyx-studio-menu-list { display:flex; flex-direction:column; gap:8px; margin:13px 0 17px; padding-bottom:14px; border-bottom:1px solid #30213e; }
-        .nyx-studio-menu-list button { display:grid; grid-template-columns:30px minmax(0,1fr) 16px; align-items:center; gap:10px; width:100%; min-height:58px; padding:10px 12px; text-align:left; border:1px solid #382a47; border-radius:12px; background:#15101d; color:#d9cbe5; cursor:pointer; }
-        .nyx-studio-menu-list button.active { background:#2a1b38; border-color:#9a70c3; box-shadow:inset 3px 0 #b78ae8; color:#fff; }
-        .nyx-menu-item-icon { display:grid; place-items:center; width:28px; height:28px; border-radius:9px; background:#281b35; color:#d8b4fe; font-size:18px; }
-        .nyx-studio-menu-list strong { display:block; font-size:13px; line-height:1.3; }
-        .nyx-studio-menu-list small { display:block; margin-top:3px; color:#a99bb7; font-size:10px; line-height:1.35; }
-        .nyx-menu-chevron { color:#9c85ad; font-size:20px; text-align:right; }
+        .nyx-studio-menu-list { display:flex; flex:0 0 auto; flex-direction:row; align-items:stretch; gap:8px; margin:4px -2px 8px; padding:0 2px 12px; border-bottom:1px solid #30213e; overflow-x:auto; overflow-y:hidden; white-space:nowrap; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+        .nyx-studio-menu-list::-webkit-scrollbar { display:none; }
+        .nyx-studio-menu-list button { display:flex; flex:1 0 auto; flex-direction:column; align-items:center; justify-content:center; gap:5px; min-width:76px; min-height:68px; padding:8px 12px; text-align:center; border:1px solid #382a47; border-radius:12px; background:#15101d; color:#d9cbe5; cursor:pointer; }
+        .nyx-studio-menu-list button.active { background:#2a1b38; border-color:#9a70c3; box-shadow:inset 0 -3px #b78ae8; color:#fff; }
+        .nyx-menu-item-icon { display:grid; place-items:center; width:25px; height:25px; border-radius:8px; background:#281b35; color:#d8b4fe; font-size:17px; }
+        .nyx-studio-menu-list strong { display:block; font-size:11px; line-height:1.25; white-space:nowrap; }
         .nyx-history-items a.nyx-history-item { display:block; text-decoration:none; }
         .nyx-film-menu-intro { margin:0 0 12px; color:#b8a9c5; font-size:12px; line-height:1.55; }
         .nyx-film-production-menu { flex:1; min-height:0; overflow-y:auto; padding-bottom:18px; overscroll-behavior:contain; }
@@ -1260,21 +1260,25 @@ export default function StudioWorkspace({
       </header>
 
       {historyOpen && (
-        <div className="nyx-history-backdrop" onClick={() => setHistoryOpen(false)}>
-          <aside className="nyx-history-drawer" onClick={event => event.stopPropagation()}>
-            <div className="nyx-history-top"><strong>{studio.name} · Menu</strong><button type="button" onClick={() => setHistoryOpen(false)} aria-label="Close menu">×</button></div>
-            <nav className="nyx-studio-menu-list" aria-label="Studio menu">
-              <button type="button" className={studioMenuSection === "history" ? "active" : ""} onClick={() => setStudioMenuSection("history")}>
-                <span className="nyx-menu-item-icon">◷</span><span><strong>History</strong><small>Previous conversations and tasks</small></span><span className="nyx-menu-chevron">›</span>
+        <div className="nyx-history-backdrop">
+          <aside className="nyx-history-drawer">
+            <div className="nyx-history-top">
+              <button type="button" className="nyx-menu-back" onClick={() => setHistoryOpen(false)} aria-label="Back to studio">← Studio</button>
+              <strong>{studio.name}</strong>
+              <span className="nyx-menu-spacer" />
+            </div>
+            <nav className="nyx-studio-menu-list" aria-label="Studio sections">
+              <button type="button" className={studioMenuSection === "history" ? "active" : ""} onClick={() => setStudioMenuSection("history")} aria-pressed={studioMenuSection === "history"}>
+                <span className="nyx-menu-item-icon">◷</span><strong>History</strong>
               </button>
-              <button type="button" className={studioMenuSection === "projects" ? "active" : ""} onClick={() => setStudioMenuSection("projects")}>
-                <span className="nyx-menu-item-icon">▣</span><span><strong>Projects</strong><small>Saved projects, work and files</small></span><span className="nyx-menu-chevron">›</span>
+              <button type="button" className={studioMenuSection === "projects" ? "active" : ""} onClick={() => setStudioMenuSection("projects")} aria-pressed={studioMenuSection === "projects"}>
+                <span className="nyx-menu-item-icon">▣</span><strong>Projects</strong>
               </button>
-              <button type="button" onClick={() => { setHistoryOpen(false); if (typeof onResearch === "function") onResearch(); }}>
-                <span className="nyx-menu-item-icon">⌕</span><span><strong>Research</strong><small>Explore current trends, references and sources for this studio</small></span><span className="nyx-menu-chevron">›</span>
+              <button type="button" onClick={() => { setHistoryOpen(false); if (typeof onResearch === "function") onResearch(); }} aria-label="Open Research">
+                <span className="nyx-menu-item-icon">⌕</span><strong>Research</strong>
               </button>
-              {studioId === "film" && <button type="button" className={studioMenuSection === "production" ? "active" : ""} onClick={() => setStudioMenuSection("production")}>
-                <span className="nyx-menu-item-icon">🎬</span><span><strong>Film Production Workspace</strong><small>Develop, shoot, edit, audit and deliver</small></span><span className="nyx-menu-chevron">›</span>
+              {studioId === "film" && <button type="button" className={studioMenuSection === "production" ? "active" : ""} onClick={() => setStudioMenuSection("production")} aria-pressed={studioMenuSection === "production"}>
+                <span className="nyx-menu-item-icon">🎬</span><strong>Film Workspace</strong>
               </button>}
             </nav>
             {studioMenuSection === "history" ? <>
