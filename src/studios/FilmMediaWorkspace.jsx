@@ -39,7 +39,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
   const [exportFrameRate, setExportFrameRate] = useState("30");
   const [style, setStyle] = useState("cinematic");
   const [format, setFormat] = useState("9:16");
-  const [sources, setSources] = useState(["licensed", "creator"]);
+  const [sources, setSources] = useState(["tiktok", "instagram", "youtube", "x", "pinterest", "licensed", "creator"]);
   const [sourceLinks, setSourceLinks] = useState("");
   const [notes, setNotes] = useState("");
   const [timeline, setTimeline] = useState([]);
@@ -378,7 +378,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
               </label>
             ))}
           </div>
-          <small>Provider discovery requires approved API access. NYX must not scrape or download other creators' content without permission.</small>
+          <small>NYX searches publicly indexed references where available. Direct platform API access and permission to reuse footage are separate requirements.</small>
         </div>
         <label className="nyx-media-field">
           <span>Media links you already have permission to use</span>
