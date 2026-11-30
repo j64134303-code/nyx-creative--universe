@@ -2015,16 +2015,16 @@ function buildResearchInstructions(
 ------------------------- */
 
 function isLikelyPublicVideoPost(url: URL): boolean {
-  const host = url.hostname.replace(/^www\\./i, "").toLowerCase();
+  const host = url.hostname.replace(/^www\./i, "").toLowerCase();
   const path = url.pathname;
-  if (host.endsWith("tiktok.com")) return /\\/video\\/\\d+/.test(path);
-  if (host.endsWith("instagram.com")) return /^\\/(?:reel|reels|p|tv)\\/[A-Za-z0-9_-]+/.test(path);
+  if (host.endsWith("tiktok.com")) return /\/video\/\d+/.test(path);
+  if (host.endsWith("instagram.com")) return /^\/(?:reel|reels|p|tv)\/[A-Za-z0-9_-]+/.test(path);
   if (host === "youtu.be") return path.split("/").filter(Boolean).length > 0;
-  if (host.endsWith("youtube.com")) return /\\/(?:watch|shorts|live|embed)/.test(path);
-  if (host === "x.com" || host === "twitter.com") return /\\/status\\/\\d+/.test(path);
-  if (host.endsWith("pinterest.com")) return /\\/pin\\/\\d+/.test(path);
-  if (host.endsWith("facebook.com")) return /\\/(?:watch|reel|videos|share\\/v)\\//.test(path);
-  if (host.endsWith("threads.net")) return /\\/post\\//.test(path);
+  if (host.endsWith("youtube.com")) return /\/(?:watch|shorts|live|embed)/.test(path);
+  if (host === "x.com" || host === "twitter.com") return /\/status\/\d+/.test(path);
+  if (host.endsWith("pinterest.com")) return /\/pin\/\d+/.test(path);
+  if (host.endsWith("facebook.com")) return /\/(?:watch|reel|videos|share\/v)\//.test(path);
+  if (host.endsWith("threads.net")) return /\/post\//.test(path);
   return false;
 }
 
@@ -2126,7 +2126,7 @@ async function createResearchResult(
           title: safeString(item.title, 300) || parsedUrl.hostname,
           url: parsedUrl.toString(),
           description: safeString(item.content, 1200),
-          platform: parsedUrl.hostname.replace(/^www\\./i, ""),
+          platform: parsedUrl.hostname.replace(/^www\./i, ""),
           publishedDate: safeString(item.published_date, 40) || undefined,
           verified: false
         };
