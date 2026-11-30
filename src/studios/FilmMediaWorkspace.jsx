@@ -38,8 +38,25 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
   const [videoStatus, setVideoStatus] = useState("");
   const [videoBusy, setVideoBusy] = useState(false);
   const [videoError, setVideoError] = useState("");
+  const [recentVideoTasks, setRecentVideoTasks] = useState([]);
 
   useEffect(() => { if (initialPrompt) setVideoPrompt(initialPrompt); }, [initialPrompt]);
+  useEffect(() => {
+    let active = true;
+    if (!projectId) { setRecentVideoTasks([]); return () => { active = false; }; }
+    supabase.from("nyx_studio_tasks")
+      .select("id,title,status,result,created_at")
+      .eq("project_id", projectId)
+      .eq("studio_id", "film")
+      .eq("task_type", "runway_video_generation")
+      .order("created_at", { ascending: false })
+      .limit(10)
+      .then(({ data, error }) => {
+        if (active && !error) setRecentVideoTasks(data || []);
+      });
+    return () => { active = false; };
+  }, [projectId]);
+
 
   const mediaAssets = useMemo(
     () => projectAssets.filter(asset => ["image", "video", "audio"].includes(asset.asset_type)),
@@ -168,7 +185,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
       if (error) throw error;
       if (!data?.success) throw new Error(data?.error || "Could not retrieve video status.");
       setVideoStatus(data.message || data.status || "Status updated.");
-      setVideoTask(current => ({ ...current, status: data.nyxStatus || data.status, result: { ...(current.result || {}), runwayStatus: data.status, output: data.output || [] } }));
+      setVideoTask(current => ({ ...current, status: data.nyxStatus || data.status, result: { ...(current.result || {}), runwayStatus: data.status, output: data.output || [] } }));\n      setRecentVideoTasks(current => current.map(item => item.id === videoTask.id ? { ...item, status: data.nyxStatus || data.status, result: { ...(item.result || {}), runwayStatus: data.status, output: data.output || [] } } : item));
     } catch (error) { setVideoError(error.message || "Could not check the video status."); }
     finally { setVideoBusy(false); }
   }
@@ -338,6 +355,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
           {(videoTask.result?.output || []).map((url,index) => typeof url === "string" && <div key={index} className="nyx-media-generated-video"><video src={url} controls playsInline /><a href={url} target="_blank" rel="noreferrer">Open / save generated video</a></div>)}
           <small>When generation succeeds, the video link appears here. The task is also recorded in the project's studio task records.</small>
         </div>}
+        {recentVideoTasks.length > 0 && <div className="nyx-media-saved-tasks"><strong>Recent videos in this project</strong>{recentVideoTasks.map(task => <div key={task.id}><span>{task.title || "Generated video"} · {task.status || "queued"}</span><button type="button" onClick={() => { setVideoTask(task); setVideoStatus(task.result?.runwayStatus || task.status || "Saved task loaded."); }}>Open task</button></div>)}</div>}
         {videoError && <p className="nyx-media-error">{videoError}</p>}
         <p className="nyx-media-footnote">This uses Runway's configured Kling 4.0 video engine and may consume credits. It creates a video shot from a text prompt; it does not yet assemble a multi-clip montage or add licensed commercial music.</p>
       </div>
