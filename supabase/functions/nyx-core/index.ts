@@ -51,9 +51,15 @@ const ALLOWED_ORIGINS = new Set([
   "http://127.0.0.1:5173"
 ]);
 
+function isAllowedOrigin(origin: string | null): boolean {
+  if (!origin) return true;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  return /^https:\/\/[a-z0-9-]+\.nyx-creative--universe\.pages\.dev$/i.test(origin);
+}
+
 function getCorsHeaders(origin: string | null): Record<string, string> {
   const allowedOrigin =
-    origin && ALLOWED_ORIGINS.has(origin)
+    origin && isAllowedOrigin(origin)
       ? origin
       : "";
 
@@ -825,7 +831,7 @@ function validateRequestOrigin(
   // Some non-browser clients do not send an Origin header.
   if (!origin) return true;
 
-  return ALLOWED_ORIGINS.has(origin);
+  return isAllowedOrigin(origin);
 }
 
 /* -------------------------
@@ -1906,11 +1912,14 @@ function detectResearchRequest(
   const normalized =
     normalizeStudioKeywordText(message);
 
-  return RESEARCH_KEYWORDS.some((keyword) =>
-    normalized.includes(
-      normalizeStudioKeywordText(keyword)
-    )
+  const explicitResearch = RESEARCH_KEYWORDS.some((keyword) =>
+    normalized.includes(normalizeStudioKeywordText(keyword))
   );
+  const isFilmVideoCreation = /\b(create|make|produce|generate|edit|assemble|build|turn)\b/.test(normalized) &&
+    /\b(video|film|montage|reel|trailer|footage|clip|sequence)\b/.test(normalized);
+  const isFootageDiscovery = /\b(find|search|discover|locate|source)\b/.test(normalized) &&
+    /\b(footage|videos?|clips?|photos?|images?|recordings?)\b/.test(normalized);
+  return explicitResearch || isFilmVideoCreation || isFootageDiscovery;
 }
 
 /* -------------------------
@@ -2009,8 +2018,14 @@ async function createResearchResult(
 
   if (!requested || !TAVILY_API_KEY) return unavailable;
 
-  const soundVideoSearch = /find videos using this sound/i.test(context.message);
-  const platformDomains = soundVideoSearch
+  const soundVideoSearch = /\b(find|search|locate|show|discover)\b[\s\S]{0,100}\b(videos?|posts?|reels?)\b[\s\S]{0,100}\b(using|with|under|to)\b[\s\S]{0,100}\b(sound|song|audio|track)\b/i.test(context.message) ||
+    /\b(sound|song|audio|track)\b[\s\S]{0,100}\b(tiktok|instagram|reels?)\b[\s\S]{0,100}\b(videos?|posts?)\b/i.test(context.message);
+  const filmFootageSearch = context.studio.id === "film" &&
+    (/\b(create|make|produce|generate|edit|assemble|build|turn)\b/i.test(context.message) &&
+      /\b(video|film|montage|reel|trailer|footage|clip|sequence)\b/i.test(context.message) ||
+      /\b(real|public|news|archive|historical)\b[\s\S]{0,80}\b(footage|videos?|clips?|photos?|images?)\b/i.test(context.message));
+  const targetedMediaSearch = soundVideoSearch || filmFootageSearch;
+  const platformDomains = targetedMediaSearch
     ? [
         /tiktok/i.test(context.message) ? "tiktok.com" : null,
         /instagram/i.test(context.message) ? "instagram.com" : null,
@@ -2035,10 +2050,12 @@ async function createResearchResult(
         api_key: TAVILY_API_KEY,
         query: soundVideoSearch
           ? safeString(context.message, 1400) + " exact sound audio uses public videos posts creator links"
-          : safeString(context.message, 700),
+          : filmFootageSearch
+            ? safeString(context.message, 1100) + " real news footage video clips photographs original publisher source links Kenya 2024"
+            : safeString(context.message, 700),
         topic: "general",
-        search_depth: soundVideoSearch ? "advanced" : "basic",
-        max_results: soundVideoSearch ? 15 : 8,
+        search_depth: targetedMediaSearch ? "advanced" : "basic",
+        max_results: targetedMediaSearch ? 15 : 8,
         ...(platformDomains.length ? { include_domains: platformDomains } : {}),
         include_answer: false,
         include_raw_content: false
