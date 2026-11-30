@@ -2015,7 +2015,8 @@ async function createResearchResult(
         /tiktok/i.test(context.message) ? "tiktok.com" : null,
         /instagram/i.test(context.message) ? "instagram.com" : null,
         /youtube/i.test(context.message) ? "youtube.com" : null,
-        /twitter|\\bx\\b/i.test(context.message) ? "x.com" : null,\n        /twitter|\\bx\\b/i.test(context.message) ? "twitter.com" : null,
+        /twitter|\bx\b/i.test(context.message) ? "x.com" : null,
+        /twitter|\bx\b/i.test(context.message) ? "twitter.com" : null,
         /pinterest/i.test(context.message) ? "pinterest.com" : null
       ].filter((domain): domain is string => Boolean(domain))
     : [];
