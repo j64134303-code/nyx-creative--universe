@@ -2048,7 +2048,9 @@ async function createResearchResult(
         /youtube/i.test(context.message) ? "youtube.com" : null,
         /twitter|\bx\b/i.test(context.message) ? "x.com" : null,
         /twitter|\bx\b/i.test(context.message) ? "twitter.com" : null,
-        /pinterest/i.test(context.message) ? "pinterest.com" : null
+        /pinterest/i.test(context.message) ? "pinterest.com" : null,
+        /facebook/i.test(context.message) ? "facebook.com" : null,
+        /threads/i.test(context.message) ? "threads.net" : null
       ].filter((domain): domain is string => Boolean(domain))
     : [];
 
