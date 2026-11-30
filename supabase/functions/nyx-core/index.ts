@@ -2008,6 +2008,17 @@ async function createResearchResult(
 
   if (!requested || !TAVILY_API_KEY) return unavailable;
 
+  const soundVideoSearch = /find videos using this sound/i.test(context.message);
+  const platformDomains = soundVideoSearch
+    ? [
+        /tiktok/i.test(context.message) ? "tiktok.com" : null,
+        /instagram/i.test(context.message) ? "instagram.com" : null,
+        /youtube/i.test(context.message) ? "youtube.com" : null,
+        /twitter|\\bx\\b/i.test(context.message) ? "x.com" : null,
+        /pinterest/i.test(context.message) ? "pinterest.com" : null
+      ].filter((domain): domain is string => Boolean(domain))
+    : [];
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
 
@@ -2020,10 +2031,13 @@ async function createResearchResult(
       signal: controller.signal,
       body: JSON.stringify({
         api_key: TAVILY_API_KEY,
-        query: safeString(context.message, 700),
+        query: soundVideoSearch
+          ? safeString(context.message, 1400) + " exact sound audio uses public videos posts creator links"
+          : safeString(context.message, 700),
         topic: "general",
-        search_depth: "basic",
-        max_results: 8,
+        search_depth: soundVideoSearch ? "advanced" : "basic",
+        max_results: soundVideoSearch ? 15 : 8,
+        ...(platformDomains.length ? { include_domains: platformDomains } : {}),
         include_answer: false,
         include_raw_content: false
       })
