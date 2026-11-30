@@ -57,8 +57,16 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
   useEffect(() => {
     if (!initialPrompt) return;
     setVideoPrompt(initialPrompt);
-    if (projectId && /\\b(create|generate|make|render|produce)\\b/i.test(initialPrompt)) {
-      requestVideoEstimate(initialPrompt);
+    if (projectId && /\b(create|generate|make|render|produce)\b/i.test(initialPrompt)) {
+      const secondsMatch = initialPrompt.match(/\b(\d{1,2})[\s-]*(?:seconds?|secs?|s)\b/i);
+      const minutesMatch = initialPrompt.match(/\b(\d{1,2})[\s-]*(?:minutes?|mins?)\b/i);
+      const requestedLength = secondsMatch ? Number(secondsMatch[1]) : minutesMatch ? Number(minutesMatch[1]) * 60 : videoDuration;
+      const requestedDuration = Math.min(30, Math.max(3, requestedLength));
+      const requestedFormat = /\b(landscape|horizontal|16:9)\b/i.test(initialPrompt) ? "1280:720" : "720:1280";
+      setVideoDuration(requestedDuration);
+      setVideoFormat(requestedFormat);
+      if (requestedLength > 30) setVideoStatus("One Kling 4.0 generation is limited to 30 seconds; NYX prepared a 30-second segment.");
+      requestVideoEstimate(initialPrompt, requestedDuration, requestedFormat);
     }
   }, [initialPrompt, projectId]);
   useEffect(() => {
@@ -212,14 +220,14 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
   }
 
 
-  async function requestVideoEstimate(promptOverride = videoPrompt) {
+  async function requestVideoEstimate(promptOverride = videoPrompt, durationOverride = videoDuration, formatOverride = videoFormat) {
     if (!projectId) { setVideoError("Select a saved project before generating a video."); return; }
     const promptText = String(promptOverride || "").trim();
     if (!promptText) { setVideoError("Type a description of the video you want NYX to create."); return; }
     setVideoBusy(true); setVideoError(""); setVideoEstimate(null); setVideoTask(null);
     try {
       const { data, error } = await supabase.functions.invoke("nyx-core", {
-        body: { action: "video_generate", studioId: "film", projectId, promptText, duration: Number(videoDuration), ratio: videoFormat, confirmed: false, approvedCredits: 0 }
+        body: { action: "video_generate", studioId: "film", projectId, promptText, duration: Number(durationOverride), ratio: formatOverride, confirmed: false, approvedCredits: 0 }
       });
       if (error) throw error;
       if (data?.requiresConfirmation) setVideoEstimate(data);
