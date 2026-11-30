@@ -4,7 +4,7 @@ const sections = [
   {
     title: "1. Who operates NYX",
     body: [
-      "NYX Creative Universe ("NYX", "we", "us" or "our") is a creative workspace for developing, researching, organising and producing digital content. The legal name of the person or entity operating NYX and a working privacy contact address must be published here before public launch."
+      "NYX Creative Universe (also called NYX, we, us or our) is a creative workspace for developing, researching, organising and producing digital content. The legal name of the person or entity operating NYX and a working privacy contact address must be published here before public launch."
     ]
   },
   {
@@ -84,7 +84,7 @@ const sections = [
   {
     title: "13. Contact and privacy requests",
     body: [
-      "For privacy questions, data requests or support, contact: [ADD A WORKING NYX SUPPORT / PRIVACY EMAIL BEFORE PUBLIC LAUNCH]. Replace this placeholder with an email address that is monitored and can receive requests."
+      "For privacy questions, data requests or support, contact: j6413303@gmail.com. Replace this placeholder with an email address that is monitored and can receive requests."
     ]
   }
 ];
@@ -107,11 +107,11 @@ export default function LegalPage({ type = "terms" }) {
     ["8. Acceptable use", "You must not use NYX to break the law, infringe intellectual property or privacy rights, impersonate others, harass or threaten people, distribute malware, bypass security controls, interfere with the service, or misuse third-party platforms or their APIs. We may restrict access where reasonably necessary to protect users, the service or others."],
     ["9. Third-party services", "NYX may rely on external hosting, authentication, AI, search, storage and publishing services. Those services may have their own terms, availability limits, privacy policies and fees. We are not responsible for services that we do not operate."],
     ["10. Availability, changes and fees", "We aim to keep NYX available but do not guarantee uninterrupted or error-free operation. We may change, suspend or discontinue features for maintenance, security, legal or business reasons. If paid features or charges are introduced, applicable pricing will be shown before you are asked to pay."],
-    ["11. Disclaimers", "To the extent permitted by law, NYX is provided on an "as available" basis without warranties that the service or its outputs will meet every requirement, be uninterrupted, or be error-free. Nothing in these terms excludes a right or protection that cannot lawfully be excluded."],
+    ["11. Disclaimers", "To the extent permitted by law, NYX is provided on an as-available basis without warranties that the service or its outputs will meet every requirement, be uninterrupted, or be error-free. Nothing in these terms excludes a right or protection that cannot lawfully be excluded."],
     ["12. Limitation of liability", "To the extent permitted by law, NYX is not liable for indirect, incidental, special or consequential loss, loss of profits, loss of data or business interruption arising from use of the service. Nothing in these terms limits liability where doing so would be unlawful."],
     ["13. Suspension and termination", "You may stop using NYX at any time. We may suspend or terminate access where you materially breach these terms, create a security or legal risk, or where we are required to do so. Any rights or obligations that by their nature should continue will survive termination."],
     ["14. Changes to these terms", "We may update these terms as the service evolves. We will revise the date below when changes are made. Continued use after an update means the revised terms apply to future use, to the extent permitted by law."],
-    ["15. Contact", "Questions about these terms or the service: [ADD A WORKING NYX SUPPORT EMAIL BEFORE PUBLIC LAUNCH]. Replace this placeholder with an email address that is monitored."]
+    ["15. Contact", "Questions about these terms or the service: j6413303@gmail.com. Replace this placeholder with an email address that is monitored."]
   ];
 
   const content = isPrivacy ? sections : terms.map(([title, body]) => ({ title, body: [body] }));
@@ -128,7 +128,7 @@ export default function LegalPage({ type = "terms" }) {
         <p className="nyx-legal-intro">{intro}</p>
         <p className="nyx-legal-date">Effective date: 30 November 2026</p>
         <div className="nyx-legal-notice">
-          This page contains NYX's current policy text. Before public launch, the operator must replace the contact-email placeholder with a working address and confirm that the descriptions match the live service and its data practices.
+          For questions about this policy, contact j6413303@gmail.com. We may update this page as NYX and its services change.
         </div>
         {content.map((section) => (
           <section className="nyx-legal-section" key={section.title}>
