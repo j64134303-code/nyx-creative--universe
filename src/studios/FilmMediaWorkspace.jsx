@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { supabase } from "../lib/supabase";
 
 /**
  * Rights-aware media sourcing and a lightweight, exportable montage edit plan.
@@ -29,6 +30,14 @@ export default function FilmMediaWorkspace({ projectId, projectAssets = [], onUp
   const [timeline, setTimeline] = useState([]);
   const [previewId, setPreviewId] = useState(null);
   const [exportMessage, setExportMessage] = useState("");
+  const [videoPrompt, setVideoPrompt] = useState("");
+  const [videoDuration, setVideoDuration] = useState(5);
+  const [videoFormat, setVideoFormat] = useState("720:1280");
+  const [videoEstimate, setVideoEstimate] = useState(null);
+  const [videoTask, setVideoTask] = useState(null);
+  const [videoStatus, setVideoStatus] = useState("");
+  const [videoBusy, setVideoBusy] = useState(false);
+  const [videoError, setVideoError] = useState("");
 
   const mediaAssets = useMemo(
     () => projectAssets.filter(asset => ["image", "video", "audio"].includes(asset.asset_type)),
@@ -113,6 +122,53 @@ export default function FilmMediaWorkspace({ projectId, projectAssets = [], onUp
     link.remove();
     URL.revokeObjectURL(url);
     setExportMessage("Edit plan exported. This file contains the timeline instructions, not a rendered video.");
+  }
+
+
+  async function requestVideoEstimate() {
+    if (!projectId) { setVideoError("Select a saved project before generating a video."); return; }
+    if (!videoPrompt.trim()) { setVideoError("Type a description of the video you want NYX to create."); return; }
+    setVideoBusy(true); setVideoError(""); setVideoEstimate(null); setVideoTask(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("nyx-core", {
+        body: { action: "video_generate", studioId: "film", projectId, promptText: videoPrompt.trim(), duration: Number(videoDuration), ratio: videoFormat, confirmed: false, approvedCredits: 0 }
+      });
+      if (error) throw error;
+      if (data?.requiresConfirmation) setVideoEstimate(data);
+      else throw new Error(data?.error || data?.message || "NYX could not prepare the video generation.");
+    } catch (error) { setVideoError(error.message || "Could not check the video generation estimate."); }
+    finally { setVideoBusy(false); }
+  }
+
+  async function approveAndGenerate() {
+    if (!videoEstimate || !projectId) return;
+    setVideoBusy(true); setVideoError("");
+    try {
+      const { data, error } = await supabase.functions.invoke("nyx-core", {
+        body: { action: "video_generate", studioId: "film", projectId, promptText: videoPrompt.trim(), duration: Number(videoDuration), ratio: videoFormat, confirmed: true, approvedCredits: videoEstimate.estimatedCredits }
+      });
+      if (error) throw error;
+      if (!data?.success || !data?.task?.id) throw new Error(data?.error || "The video engine did not return a saved NYX task.");
+      setVideoTask(data.task);
+      setVideoStatus("Generation queued. Check status in a moment.");
+      setVideoEstimate(null);
+    } catch (error) { setVideoError(error.message || "Video generation could not be started."); }
+    finally { setVideoBusy(false); }
+  }
+
+  async function checkVideoStatus() {
+    if (!videoTask?.id) return;
+    setVideoBusy(true); setVideoError("");
+    try {
+      const { data, error } = await supabase.functions.invoke("nyx-core", {
+        body: { action: "video_status", studioId: "film", projectId, taskId: videoTask.id }
+      });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || "Could not retrieve video status.");
+      setVideoStatus(data.message || data.status || "Status updated.");
+      setVideoTask(current => ({ ...current, status: data.nyxStatus || data.status, result: { ...(current.result || {}), runwayStatus: data.status, output: data.output || [] } }));
+    } catch (error) { setVideoError(error.message || "Could not check the video status."); }
+    finally { setVideoBusy(false); }
   }
 
   function submitBrief(event) {
@@ -264,6 +320,24 @@ export default function FilmMediaWorkspace({ projectId, projectAssets = [], onUp
             {exportMessage && <p className="nyx-media-export-message">{exportMessage}</p>}
           </>
         )}
+      </div>
+
+
+      <div className="nyx-media-video-engine">
+        <div className="nyx-media-assets-head"><div><strong>Generate a video with NYX</strong><small>Type what you want to see. NYX sends the approved prompt to its connected video engine.</small></div></div>
+        <label className="nyx-media-field"><span>Describe the video</span><textarea value={videoPrompt} onChange={event => setVideoPrompt(event.target.value)} maxLength={1000} placeholder="A cinematic aerial journey over Zanzibar at golden hour, realistic coastlines, smooth camera movement..." /></label>
+        <div className="nyx-media-two-col">
+          <label className="nyx-media-field"><span>Duration</span><select value={videoDuration} onChange={event => setVideoDuration(Number(event.target.value))}>{[3,5,10,15,20,25,30].map(value => <option key={value} value={value}>{value} seconds</option>)}</select></label>
+          <label className="nyx-media-field"><span>Format</span><select value={videoFormat} onChange={event => setVideoFormat(event.target.value)}><option value="720:1280">Vertical · 9:16</option><option value="1280:720">Landscape · 16:9</option></select></label>
+        </div>
+        <button type="button" className="nyx-media-submit" onClick={requestVideoEstimate} disabled={videoBusy || !projectId}>{videoBusy ? "Checking engine..." : "Prepare video & show credit estimate"}</button>
+        {videoEstimate && <div className="nyx-media-approval"><strong>Creator approval required</strong><p>{videoEstimate.model || "Video model"} · {videoEstimate.resolution || "720p"} · {videoEstimate.duration}s · estimated {videoEstimate.estimatedCredits} credits.</p><p>No generation starts until you approve this estimate.</p><button type="button" onClick={approveAndGenerate} disabled={videoBusy}>Approve {videoEstimate.estimatedCredits} credits & create video</button><button type="button" onClick={() => setVideoEstimate(null)} disabled={videoBusy}>Cancel</button></div>}
+        {videoTask && <div className="nyx-media-video-result"><strong>Your video task</strong><p>{videoStatus || videoTask.status || "Queued"} · Saved in this NYX project.</p><button type="button" onClick={checkVideoStatus} disabled={videoBusy}>{videoBusy ? "Checking..." : "Check generation status"}</button>
+          {(videoTask.result?.output || []).map((url,index) => typeof url === "string" && <div key={index} className="nyx-media-generated-video"><video src={url} controls playsInline /><a href={url} target="_blank" rel="noreferrer">Open / save generated video</a></div>)}
+          <small>When generation succeeds, the video link appears here. The task is also recorded in the project's studio task records.</small>
+        </div>}
+        {videoError && <p className="nyx-media-error">{videoError}</p>}
+        <p className="nyx-media-footnote">This uses Runway's configured Kling 4.0 video engine and may consume credits. It creates a video shot from a text prompt; it does not yet assemble a multi-clip montage or add licensed commercial music.</p>
       </div>
 
       <div className="nyx-media-connectivity">
