@@ -19,6 +19,7 @@ import "./studios.css";
 import MessageContent from "../components/MessageContent";
 import FilmSceneShotManager from "./FilmSceneShotManager";
 import FilmMediaWorkspace from "./FilmMediaWorkspace";
+import MediaSourceCard from "./MediaSourceCard";
 
 const QUICK_IDEAS = {
   music: [
@@ -86,6 +87,12 @@ const QUICK_IDEAS = {
   ]
 };
 
+const APP_HIDDEN_HISTORY_KEY = "nyx-app-hidden-history-v1";
+const APP_HIDDEN_PROJECTS_KEY = "nyx-app-hidden-projects-v1";
+const APP_HIDE_LEGACY_KEY = "nyx-app-hide-legacy-history-v1";
+function readHiddenIds(key) { try { const value = JSON.parse(localStorage.getItem(key) || "[]"); return new Set(Array.isArray(value) ? value : []); } catch { return new Set(); } }
+function hideIdsInApp(key, ids) { const next = new Set([...readHiddenIds(key), ...ids]); try { localStorage.setItem(key, JSON.stringify([...next])); } catch {} }
+
 function getStorageKey(studioId) {
   return `nyx-studio-chat-${studioId}`;
 }
@@ -147,9 +154,11 @@ export default function StudioWorkspace({
     listUserProjects()
       .then(items => {
         if (!active) return;
-        setProjects(items);
+        const hiddenProjects = readHiddenIds(APP_HIDDEN_PROJECTS_KEY);
+        const visibleItems = items.filter(item => !hiddenProjects.has(item.id));
+        setProjects(visibleItems);
         setProjectId(current => {
-          const next = items.some(item => item.id === current) ? current : "";
+          const next = visibleItems.some(item => item.id === current) ? current : "";
           try {
             if (next) localStorage.setItem("nyx-active-project-id", next);
             else localStorage.removeItem("nyx-active-project-id");
@@ -194,11 +203,12 @@ export default function StudioWorkspace({
       try {
         const rows = await listStudioConversations({ studioId });
         if (!active) return;
-        let available = rows;
+        const hiddenHistory = readHiddenIds(APP_HIDDEN_HISTORY_KEY);
+        let available = rows.filter(item => !hiddenHistory.has(item.id));
 
         // One-time, non-destructive migration of the old browser-only chat.
         // The original localStorage copy is intentionally retained as backup.
-        if (rows.length === 0) {
+        if (rows.length === 0 && localStorage.getItem(APP_HIDE_LEGACY_KEY) !== "1") {
           let legacy = [];
           try {
             const saved = localStorage.getItem(getStorageKey(studioId));
@@ -1368,6 +1378,7 @@ export default function StudioWorkspace({
             {studioMenuSection === "history" ? <>
               <button type="button" className="nyx-history-new" onClick={() => startNewThread("conversation")} disabled={threadLoading || loading}>＋ New chat</button>
               <button type="button" className="nyx-history-task" onClick={() => startNewThread("task")} disabled={threadLoading || loading}>✦ New task</button>
+              <button type="button" className="nyx-history-task" onClick={() => { if (!window.confirm("Clear the History shown in this app? Supabase records will remain untouched.")) return; hideIdsInApp(APP_HIDDEN_HISTORY_KEY, conversations.map(item => item.id)); try { localStorage.setItem(APP_HIDE_LEGACY_KEY, "1"); } catch {} setConversations([]); setMessages([]); setActiveConversationId(null); setConversationTitle(""); }} disabled={!conversations.length}>Clear app History</button>
               <input className="nyx-history-search" value={conversationSearch} onChange={event => setConversationSearch(event.target.value)} placeholder="Search conversations..." aria-label="Search conversations" />
               <div className="nyx-history-label">PAST CONVERSATIONS · {conversations.length}</div>
               <div className="nyx-history-items">
@@ -1389,6 +1400,7 @@ export default function StudioWorkspace({
               )}
             </> : studioMenuSection === "projects" ? <>
               <button type="button" className="nyx-history-new" onClick={handleCreateProject} disabled={projectsLoading || threadLoading || loading}>＋ New project</button>
+              <button type="button" className="nyx-history-task" onClick={() => { if (!window.confirm("Clear the Projects shown in this app? Supabase records and files will remain untouched.")) return; hideIdsInApp(APP_HIDDEN_PROJECTS_KEY, projects.map(item => item.id)); setProjects([]); setProjectId(""); setProjectAssets([]); try { localStorage.removeItem("nyx-active-project-id"); } catch {} }} disabled={!projects.length}>Clear app Projects</button>
               <div className="nyx-history-label">MAJOR PROJECTS · {projects.length}</div>
               {projectsLoading && <span className="nyx-thread-meta">Loading projects...</span>}
               {!projectsLoading && projects.length === 0 && <span className="nyx-thread-meta">No saved projects yet.</span>}
@@ -1524,16 +1536,7 @@ export default function StudioWorkspace({
                   <strong>Research sources</strong>
 
                   {item.sources.map((source, index) => (
-                    source.url ? (
-                      <a
-                        key={index}
-                        href={source.url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {source.title || source.url}
-                      </a>
-                    ) : null
+                    source.url ? <MediaSourceCard key={index} source={source} /> : null
                   ))}
                 </div>
               )}
