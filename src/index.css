@@ -2683,3 +2683,44 @@ p { color: var(--muted); line-height: 1.7; }
 .nyx-menu-page .nyx-project-item > button:first-child { flex: 1; min-width: 0; }
 .nyx-menu-page .nyx-project-item > button:first-child > span:nth-child(2) { flex: 1; min-width: 0; }
 .nyx-menu-page .nyx-project-item > button:first-child > .nyx-menu-number { flex: 0 0 34px; }
+
+
+/* Public legal pages and visible policy links */
+.nyx-public-legal-links {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 9px 18px; padding: 17px 16px 105px; color: #887b99;
+  font-size: 11px; border-top: 1px solid rgba(196,165,253,.1);
+}
+.nyx-public-legal-links a, .nyx-legal-page a {
+  color: #c4a5fd; text-decoration: none;
+}
+.nyx-public-legal-links a:hover, .nyx-legal-page a:hover { text-decoration: underline; }
+.nyx-legal-page {
+  min-height: 100vh; color: #eee6f8; background: #0b0712;
+  font-family: "DM Sans", sans-serif;
+}
+.nyx-legal-header {
+  max-width: 900px; margin: 0 auto; padding: 20px 22px;
+  display: flex; justify-content: space-between; align-items: center;
+  border-bottom: 1px solid rgba(196,165,253,.13);
+}
+.nyx-legal-brand { display: inline-flex; align-items: center; gap: 9px; color: #fff !important; font: 700 22px "Space Grotesk", sans-serif; letter-spacing: 1px; }
+.nyx-legal-mark { color: #c4a5fd; font-size: 25px; }
+.nyx-legal-home { font-size: 12px; }
+.nyx-legal-content { max-width: 780px; margin: 0 auto; padding: 42px 22px 55px; }
+.nyx-legal-eyebrow { color: #b99af1; font-size: 10px; font-weight: 700; letter-spacing: 2px; }
+.nyx-legal-content h1 { margin: 9px 0 10px; color: #fff; font: 700 clamp(30px, 7vw, 43px) "Space Grotesk", sans-serif; letter-spacing: -1.4px; }
+.nyx-legal-intro { max-width: 620px; color: #c2b4d2; font-size: 15px; line-height: 1.7; }
+.nyx-legal-date { margin: 17px 0 24px; color: #9889a9; font-size: 11px; }
+.nyx-legal-notice { margin: 0 0 30px; padding: 13px 15px; border: 1px solid rgba(250,204,21,.25); border-radius: 12px; background: rgba(250,204,21,.055); color: #e8d9ad; font-size: 12px; line-height: 1.65; }
+.nyx-legal-section { padding: 18px 0; border-top: 1px solid rgba(196,165,253,.11); }
+.nyx-legal-section h2 { margin: 0 0 10px; color: #e6d7fa; font: 600 17px "Space Grotesk", sans-serif; }
+.nyx-legal-section p { margin: 8px 0; color: #b9adc8; font-size: 13px; line-height: 1.8; overflow-wrap: anywhere; }
+.nyx-legal-switch { display: flex; flex-wrap: wrap; gap: 18px; padding-top: 25px; border-top: 1px solid rgba(196,165,253,.11); font-size: 12px; }
+.nyx-legal-switch a[aria-current="page"] { color: #fff; font-weight: 700; }
+.nyx-legal-footer { padding: 18px 22px 30px; border-top: 1px solid rgba(196,165,253,.1); color: #786b89; text-align: center; font-size: 10px; }
+@media (max-width: 520px) {
+  .nyx-legal-header { padding: 16px; }
+  .nyx-legal-content { padding: 30px 17px 42px; }
+  .nyx-public-legal-links { padding-bottom: 105px; }
+}
