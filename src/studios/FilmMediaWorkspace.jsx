@@ -483,7 +483,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
         <strong>Engine connection status</strong>
         <p><b>Connected in this workspace:</b> NYX project media library and montage-brief handoff.</p>
         <p><b>Requires provider approval and credentials:</b> TikTok discovery, Instagram media discovery, YouTube search/import, X search, Pinterest discovery and licensed-stock provider APIs.</p>
-        <p><b>Not yet implemented:</b> automated beat detection, multi-track video rendering, full timeline playback, transitions rendered into a video, subtitles burn-in and final MP4 export. Runway generation is separate and does not provide these editing functions.</p>
+        <p><b>First working editor:</b> single-track photo/video assembly, clip in/out trimming, reordering, cut/fade transitions, title overlay, one background audio track, browser rendering, in-studio preview and WebM download. <b>Still to add:</b> multi-track layers, beat-sync tools, subtitles burn-in, advanced colour/effects and MP4 export. Runway generation remains a separate tool.</p>
         <p>Public availability is not reuse permission. Only use media the creator owns, has licensed or has explicit permission to reuse.</p>
       </div>
     </section>
