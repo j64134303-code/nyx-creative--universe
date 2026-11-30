@@ -24,6 +24,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
   const [sound, setSound] = useState("");
   const [musicArtist, setMusicArtist] = useState("");
   const [musicTrack, setMusicTrack] = useState("");
+  const [musicSourceLink, setMusicSourceLink] = useState("");
   const [musicTreatment, setMusicTreatment] = useState("original");
   const [musicRights, setMusicRights] = useState("reference_only");
   const [musicStart, setMusicStart] = useState(0);
@@ -153,6 +154,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
       music: {
         artist: musicArtist.trim(),
         track: musicTrack.trim(),
+        officialSourceLink: musicSourceLink.trim(),
         treatment: musicTreatment,
         startAtSeconds: Number(musicStart),
         fadeInSeconds: Number(musicFadeIn),
@@ -262,6 +264,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
       "Destinations / concept: " + (destinations.trim() || "Not specified"),
       "Sound / audio reference: " + (sound.trim() || "Not specified"),
       "REAL ARTIST MUSIC REQUEST: " + [musicArtist.trim(), musicTrack.trim()].filter(Boolean).join(" — ") + (musicArtist.trim() || musicTrack.trim() ? "" : "Find a real released track that fits the creator brief"),
+      "Official artist / track source: " + (musicSourceLink.trim() || "NYX should locate and verify the official source if live research is available") + ".",
       "Music treatment: " + musicTreatment + "; start at " + musicStart + "s; fade in " + musicFadeIn + "s; fade out " + musicFadeOut + "s; background volume " + musicVolume + "%.",
       "Music rights status: " + musicRights + ". Do not assume slowed/sped-up audio or artist credit makes reuse lawful. If not cleared, use the track as a reference and show platform-approved/licensed alternatives.",
       "Delivery title: " + (projectTitle.trim() || "Not specified") + "; captions: " + (captionDirection.trim() || "NYX propose readable captions if useful") + "; colour: " + colourDirection + "; resolution: " + exportResolution + "; frame rate: " + exportFrameRate + " fps; container: MP4.",
@@ -310,6 +313,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
             <label className="nyx-media-field"><span>Artist</span><input value={musicArtist} onChange={event => setMusicArtist(event.target.value)} placeholder="Artist name (optional)" /></label>
             <label className="nyx-media-field"><span>Song title</span><input value={musicTrack} onChange={event => setMusicTrack(event.target.value)} placeholder="Track title (optional)" /></label>
           </div>
+          <label className="nyx-media-field"><span>Official artist / track link (optional)</span><input value={musicSourceLink} onChange={event => setMusicSourceLink(event.target.value)} placeholder="Paste the artist's official track or release link" /></label>
           <div className="nyx-media-two-col">
             <label className="nyx-media-field"><span>Playback treatment</span><select value={musicTreatment} onChange={event => setMusicTreatment(event.target.value)}><option value="original">Original speed / as released</option><option value="slowed_reverb">Slowed + reverb</option><option value="sped_up">Sped up</option><option value="instrumental">Instrumental version</option><option value="specific_section">Use a selected section</option></select></label>
             <label className="nyx-media-field"><span>Rights status</span><select value={musicRights} onChange={event => setMusicRights(event.target.value)}><option value="reference_only">Reference / not cleared yet</option><option value="creator_has_permission">I have permission or a licence</option><option value="platform_approved">Use through an approved platform music library</option></select></label>
