@@ -271,3 +271,24 @@
 .nyx-media-connectivity{border-color:#59416f}
 .nyx-media-connectivity p:last-child{margin-bottom:0}
 @media(max-width:390px){.nyx-media-heading{flex-direction:column}.nyx-media-source-grid{grid-template-columns:1fr}.nyx-media-two-col{grid-template-columns:1fr}.nyx-media-mode-tabs button{font-size:10px}}
+
+
+/* Montage timeline controls */
+.nyx-media-asset>button,.nyx-media-timeline button,.nyx-media-export-actions button{border:1px solid #59416f;border-radius:8px;background:#21172d;color:#eadcff;padding:7px 9px;font:inherit;font-size:10px;cursor:pointer}
+.nyx-media-asset>button:disabled,.nyx-media-timeline button:disabled{opacity:.4;cursor:not-allowed}
+.nyx-media-timeline{margin-top:17px;padding:13px;border:1px solid #59416f;border-radius:12px;background:#100d18}
+.nyx-media-timeline>p{color:#a99bb7;font-size:10px;line-height:1.5}
+.nyx-media-preview{margin:12px 0;padding:9px;border:1px solid #30263d;border-radius:10px;background:#090710}
+.nyx-media-preview img,.nyx-media-preview video{display:block;width:100%;max-height:280px;object-fit:contain;border-radius:7px;background:#050408}
+.nyx-media-preview audio{width:100%}
+.nyx-media-preview small{display:block;margin-top:7px;color:#9d91a9;font-size:9px}
+.nyx-media-timeline-list{list-style:none;padding:0;margin:12px 0}
+.nyx-media-timeline-list li{padding:10px 0;border-top:1px solid #30263d}
+.nyx-media-timeline-list li.selected{background:#1a1224;border-radius:8px;padding:10px}
+.nyx-media-clip-name{width:100%;text-align:left;overflow-wrap:anywhere;margin-bottom:8px}
+.nyx-media-clip-controls{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.nyx-media-clip-controls label{display:flex;align-items:center;gap:5px;color:#b9a9c7;font-size:9px}
+.nyx-media-clip-controls input,.nyx-media-clip-controls select{max-width:88px;border:1px solid #40344f;border-radius:7px;background:#0b0712;color:#fff;padding:6px;font:inherit;font-size:10px}
+.nyx-media-export-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.nyx-media-export-actions button:last-child{background:#6d28d9;color:white}
+.nyx-media-export-message{color:#cbb2e8;font-size:10px;line-height:1.5}
