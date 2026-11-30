@@ -169,6 +169,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
       if (error) throw error;
       if (!data?.success || !data?.task?.id) throw new Error(data?.error || "The video engine did not return a saved NYX task.");
       setVideoTask(data.task);
+      setRecentVideoTasks(current => [data.task, ...current.filter(item => item.id !== data.task.id)].slice(0, 10));
       setVideoStatus("Generation queued. Check status in a moment.");
       setVideoEstimate(null);
     } catch (error) { setVideoError(error.message || "Video generation could not be started."); }
