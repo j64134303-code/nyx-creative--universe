@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useState } from "react";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
 
-export default function FilmTimelineEditor({ assets = [] }) {
+export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) {
   const [clips, setClips] = useState([]);
   const [musicId, setMusicId] = useState("");
   const [title, setTitle] = useState("");
@@ -189,7 +189,7 @@ export default function FilmTimelineEditor({ assets = [] }) {
         recorder.onerror = () => reject(new Error("The browser stopped the video export unexpectedly."));
       });
       recorder.start(500);
-      if (musicElement) { musicElement.currentTime = 0; await musicElement.play().catch(() => {}); }
+      if (musicElement) { musicElement.currentTime = Math.max(0, Number(musicSettings.startAt) || 0); await musicElement.play().catch(() => {}); }
 
       const drawFrame = (item, elapsed, nextItem, fade) => {
         const element = item.element;
@@ -238,7 +238,7 @@ export default function FilmTimelineEditor({ assets = [] }) {
         const started = performance.now();
         await new Promise(resolve => {
           const tick = now => {
-            const local = Math.min(length, (now - started) / 1000);
+            const local = Math.min(length, (now - started) / 1000);\n            if (musicElement && musicGain) {\n              const musicElapsed = musicElement.currentTime - (Number(musicSettings.startAt) || 0);\n              const fadeIn = Math.max(0, Number(musicSettings.fadeIn) || 0);\n              const fadeOut = Math.max(0, Number(musicSettings.fadeOut) || 0);\n              const remaining = musicElement.duration - musicElement.currentTime;\n              const fadeInLevel = fadeIn > 0 ? Math.min(1, musicElapsed / fadeIn) : 1;\n              const fadeOutLevel = fadeOut > 0 && Number.isFinite(remaining) ? Math.min(1, remaining / fadeOut) : 1;\n              musicGain.gain.value = (clamp(musicSettings.volume ?? 35, 0, 100) / 100) * Math.min(fadeInLevel, fadeOutLevel);\n            }
             if (item.asset.asset_type === "video" && item.element.currentTime < item.clip.start + local) {
               // Video playback advances independently; this guard only keeps the timeline clock monotonic.
             }
