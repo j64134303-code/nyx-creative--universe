@@ -311,3 +311,14 @@
 .nyx-media-saved-tasks>strong{display:block;margin-bottom:8px;font-size:11px}
 .nyx-media-saved-tasks>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;color:#b9a9c7;font-size:9px}
 .nyx-media-saved-tasks button{flex:0 0 auto;border:1px solid #59416f;border-radius:7px;background:#21172d;color:#eadcff;padding:6px 8px;font-size:9px}
+
+
+/* Artist music direction and editor delivery brief */
+.nyx-media-music-panel,.nyx-media-delivery-panel{margin-top:2px;padding:12px;border:1px solid #49365f;border-radius:11px;background:#15101d}
+.nyx-media-music-panel>strong,.nyx-media-delivery-panel>strong{display:block;margin-bottom:6px;color:#eadcff;font-size:12px}
+.nyx-media-music-panel>p{margin:0 0 10px;color:#a99bb7;font-size:10px;line-height:1.5}
+.nyx-media-music-panel>small{display:block;margin-top:8px;color:#a99bb7;font-size:9px;line-height:1.5}
+.nyx-media-four-col{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.nyx-media-delivery-panel{display:flex;flex-direction:column;gap:10px}
+@media(max-width:560px){.nyx-media-four-col{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:390px){.nyx-media-four-col{grid-template-columns:1fr}}
