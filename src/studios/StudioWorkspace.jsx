@@ -133,6 +133,7 @@ export default function StudioWorkspace({
 
 
   const bottomRef = useRef(null);
+  const productionChecklistRef = useRef(null);
   const recognitionRef = useRef(null);
 
   useEffect(() => {
@@ -264,6 +265,12 @@ export default function StudioWorkspace({
       block: "end"
     });
   }, [messages, loading]);
+
+  useEffect(() => {
+    if (historyOpen && studioMenuSection === "production") {
+      productionChecklistRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [productionStage, historyOpen, studioMenuSection]);
 
   useEffect(() => {
     return () => {
@@ -1199,7 +1206,7 @@ export default function StudioWorkspace({
         .nyx-menu-chevron { color:#9c85ad; font-size:20px; text-align:right; }
         .nyx-history-items a.nyx-history-item { display:block; text-decoration:none; }
         .nyx-film-menu-intro { margin:0 0 12px; color:#b8a9c5; font-size:12px; line-height:1.55; }
-        .nyx-film-production-menu { overflow-y:auto; min-height:0; padding-bottom:18px; }
+        .nyx-film-production-menu { flex:1; min-height:0; overflow-y:auto; padding-bottom:18px; overscroll-behavior:contain; }
         .nyx-film-production-menu .nyx-film-production-map-content { grid-template-columns:1fr; padding:0; }
         .nyx-film-menu-checklist { margin-top:14px; padding:12px; border:1px solid #30263d; border-radius:11px; background:#17121f; }
         .nyx-film-menu-checklist p { margin:7px 0; color:#bcaec9; font-size:11px; line-height:1.45; }
@@ -1343,7 +1350,7 @@ export default function StudioWorkspace({
                     audit:{title:"Audits & Delivery",detail:"Check the finished film before delivery.",tasks:["Story, logic and historical/world audit","Character, costume, prop and location continuity","Shot coverage, screen direction and pacing","Image defects, lip-sync, audio and subtitles","Rights, export settings and final QC"],prompt:"Open Film Audits & Delivery. Create a full quality-control audit covering story logic, continuity, shot coverage, image/video defects, lip-sync, audio, subtitles, rights and delivery specifications. Mark issues by severity and do not mark the film complete until verified."}
                   };
                   const selected = stages[productionStage] || stages.development;
-                  return <div className="nyx-film-menu-checklist">
+                  return <div className="nyx-film-menu-checklist" ref={productionChecklistRef}>
                     <div className="nyx-history-label">{selected.title.toUpperCase()} · WORKSPACE</div>
                     <p>{selected.detail}</p>
                     {selected.tasks.map((task,index) => <p key={index}>• {task}</p>)}
