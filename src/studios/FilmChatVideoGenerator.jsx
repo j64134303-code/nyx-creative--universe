@@ -138,8 +138,14 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
       {busy && <p>Preparing or starting your video…</p>}
       {status && <p>{status}</p>}
       {task && !outputUrl && terminalStatus !== "FAILED" && <p>Generation task: {task.status || "processing"}. NYX will check again automatically.</p>}
-      {pollFailures >= 6 && <p>Automatic status checks paused after repeated errors. Your generation task remains saved; retry status checking before requesting another render.</p>}
+      {pollFailures >= 6 && (
+        <div>
+          <p>Automatic status checks paused after repeated errors. Your generation task remains saved; do not submit another render yet.</p>
+          <button type="button" onClick={() => { setError(""); setPollFailures(0); }}>Retry status checks</button>
+        </div>
+      )}
       {terminalStatus === "FAILED" && <p>Runway reported that this generation failed. Check the error before retrying; avoid submitting a duplicate render.</p>}
+      {terminalStatus === "SUCCEEDED" && !outputUrl && <p>Runway marked this task complete but did not return a playable video link. NYX has not submitted another render, so you will not be charged twice by an automatic retry.</p>}
       {outputUrl && (
         <div className="nyx-film-inline-preview">
           <strong>Your generated video</strong>
