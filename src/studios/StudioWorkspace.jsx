@@ -1736,6 +1736,15 @@ export default function StudioWorkspace({
               } : undefined}
             >
               {item.role === "assistant" ? <MessageContent content={item.content} /> : item.content}
+              {item.metadata?.attachments?.map((file, index) => (
+                <div className="nyx-message-attachment" key={index}>
+                  {file.kind === "image" && file.preview ? <img src={file.preview} alt={file.name} /> :
+                    file.kind === "video" && file.preview ? <video src={file.preview} controls playsInline /> :
+                    file.kind === "audio" && file.preview ? <audio src={file.preview} controls /> :
+                    <Paperclip size={14} />}
+                  <span>{file.name}</span>
+                </div>
+              ))}
 
               {item.sources?.length > 0 && (
                 <div className="nyx-chat-sources">
