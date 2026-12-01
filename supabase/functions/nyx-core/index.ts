@@ -2089,7 +2089,7 @@ async function createResearchResult(
           : publicVideoSearch
             ? safeString(context.message, 1200) + " public video posts original video links creator profile platform"
             : filmFootageSearch
-              ? safeString(context.message, 1100) + " real news footage video clips photographs original publisher source links Kenya 2024"
+              ? safeString(context.message, 1100) + " relevant real-world visual references original footage photo publishers source links and reuse licensing information"
               : safeString(context.message, 700),
         topic: "general",
         search_depth: targetedMediaSearch ? "advanced" : "basic",
