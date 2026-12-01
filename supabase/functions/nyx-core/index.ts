@@ -5011,25 +5011,8 @@ async function handleRunwayVideoAction(
         });
       }
 
-      const runwayResponse = await fetch("https://api.dev.runwayml.com/v1/text_to_video", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ model: "kling_4", promptText: prompt, ratio, duration })
-      });
-      const runwayData = await runwayResponse.json().catch(() => ({}));
-      if (!runwayResponse.ok || typeof runwayData.id !== "string") {
-        console.error("Runway create task failed:", runwayResponse.status, runwayData);
-        const message = runwayResponse.status === 429
-          ? "Runway is busy or rate-limited. Please wait before trying again."
-          : runwayResponse.status === 401 || runwayResponse.status === 403
-            ? "Runway rejected the API key. Check the Supabase secret."
-            : "Runway could not start this video generation. No successful task was returned.";
-        return new Response(JSON.stringify({ success: false, error: message }), {
-          status: runwayResponse.status >= 400 && runwayResponse.status < 600 ? runwayResponse.status : 502,
-          headers: { ...corsHeaders, "Content-Type": "application/json" }
-        });
-      }
-
+      // Persist a creator-approved task record BEFORE calling the paid provider.
+      // If NYX cannot track the task, it must not start a billable generation.
       const { data: savedTask, error: saveError } = await client
         .from("nyx_studio_tasks")
         .insert({
@@ -5042,26 +5025,64 @@ async function handleRunwayVideoAction(
           instructions: prompt,
           status: "queued",
           sequence_no: 0,
-          input_context: {
-            provider: "runway", model: "kling_4", ratio, duration,
-            approvedCredits, runwayTaskId: runwayData.id
-          },
-          result: {
-            runwayTaskId: runwayData.id,
-            estimatedCost: runwayData.estimatedCost ?? { credits: expectedCredits },
-            status: "PENDING"
-          }
+          input_context: { provider: "runway", model: "kling_4", ratio, duration, approvedCredits },
+          result: { status: "CREATING", estimatedCredits: expectedCredits }
         })
         .select("id, project_id, title, status, created_at, result")
         .single();
 
       if (saveError || !savedTask) {
-        console.error("Could not save Runway task in NYX:", saveError);
+        console.error("Could not create NYX tracking task before Runway request:", saveError);
+        throw new Error("NYX could not create a secure tracking record. The paid render was not submitted and no generation credits were requested.");
+      }
+
+      const runwayResponse = await fetch("https://api.dev.runwayml.com/v1/text_to_video", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ model: "kling_4", promptText: prompt, ratio, duration }),
+        signal: AbortSignal.timeout(45000)
+      });
+      const runwayData = await runwayResponse.json().catch(() => ({}));
+      if (!runwayResponse.ok || typeof runwayData.id !== "string") {
+        const message = runwayResponse.status === 429
+          ? "Runway is busy or rate-limited. Please wait before trying again."
+          : runwayResponse.status === 401 || runwayResponse.status === 403
+            ? "Runway rejected the API key. Check the Supabase secret."
+            : "Runway could not start this video generation. Check the task before retrying.";
+        await client.from("nyx_studio_tasks").update({
+          status: "failed",
+          error_message: message,
+          result: { status: "CREATE_FAILED", providerStatus: runwayResponse.status },
+          completed_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        }).eq("id", savedTask.id).eq("user_id", user.id);
+        return new Response(JSON.stringify({ success: false, task: savedTask, error: message, generationSubmitted: false }), {
+          status: runwayResponse.status >= 400 && runwayResponse.status < 600 ? runwayResponse.status : 502,
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      }
+
+      const { data: trackedTask, error: trackingError } = await client
+        .from("nyx_studio_tasks")
+        .update({
+          status: "queued",
+          input_context: { provider: "runway", model: "kling_4", ratio, duration, approvedCredits, runwayTaskId: runwayData.id },
+          result: { runwayTaskId: runwayData.id, estimatedCost: runwayData.estimatedCost ?? { credits: expectedCredits }, status: "PENDING" },
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", savedTask.id)
+        .eq("user_id", user.id)
+        .select("id, project_id, title, status, created_at, result")
+        .single();
+
+      if (trackingError || !trackedTask) {
+        console.error("Runway task started but NYX tracking update failed:", trackingError);
         return new Response(JSON.stringify({
           success: false,
           externalTaskCreated: true,
           runwayTaskId: runwayData.id,
-          error: "Runway started the generation, but NYX could not save its tracking record. Keep this task ID for recovery."
+          nyxTaskId: savedTask.id,
+          error: "Runway started the generation and NYX reserved a tracking record, but its provider reference could not be saved. Contact support with the task IDs before retrying."
         }), {
           status: 500,
           headers: { ...corsHeaders, "Content-Type": "application/json" }
@@ -5069,7 +5090,7 @@ async function handleRunwayVideoAction(
       }
 
       return new Response(JSON.stringify({
-        success: true, task: savedTask, runwayTaskId: runwayData.id,
+        success: true, task: trackedTask, runwayTaskId: runwayData.id,
         estimatedCredits: runwayData.estimatedCost?.credits ?? expectedCredits,
         status: "PENDING",
         message: "Video generation started. NYX saved the task for tracking."
