@@ -6,7 +6,7 @@ values (
   'nyx-project-assets',
   'nyx-project-assets',
   false,
-  20971520,
+  52428800,
   array[
     'text/plain',
     'text/markdown',
