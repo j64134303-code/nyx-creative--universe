@@ -7,7 +7,7 @@ import "./index.css";
 class NYXErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, errorMessage: "", componentStack: "" };
   }
 
   static getDerivedStateFromError() {
@@ -16,6 +16,7 @@ class NYXErrorBoundary extends React.Component {
 
   componentDidCatch(error, info) {
     console.error("NYX screen error:", error, info?.componentStack || "");
+    this.setState({ errorMessage: error?.message || String(error), componentStack: info?.componentStack || "" });
   }
 
   handleRecover = () => {
@@ -42,6 +43,7 @@ class NYXErrorBoundary extends React.Component {
           <p style={{ maxWidth: "300px", margin: "0 auto", color: "#b9adc8", fontSize: "14px", lineHeight: 1.6 }}>
             Your work has not been deliberately cleared. Reload NYX to try opening the workspace again.
           </p>
+          <pre style={{ maxWidth: "min(560px, 90vw)", maxHeight: "30vh", overflow: "auto", margin: "0 auto", padding: "12px", borderRadius: "10px", background: "#160f20", color: "#fca5a5", fontSize: "11px", lineHeight: 1.5, textAlign: "left", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{this.state.errorMessage || "No error message was provided."}{this.state.componentStack ? "\n\n" + this.state.componentStack : ""}</pre>
           <button type="button" onClick={this.handleRecover} style={{
             justifySelf: "center",
             border: 0,
