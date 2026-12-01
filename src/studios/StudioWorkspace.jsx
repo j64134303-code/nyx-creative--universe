@@ -19,6 +19,7 @@ import "./studios.css";
 import MessageContent from "../components/MessageContent";
 import FilmSceneShotManager from "./FilmSceneShotManager";
 import FilmMediaWorkspace from "./FilmMediaWorkspace";
+import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
 import MediaSourceCard from "./MediaSourceCard";
 
 const QUICK_IDEAS = {
@@ -145,6 +146,7 @@ export default function StudioWorkspace({
   const [mediaPromptDraft, setMediaPromptDraft] = useState("");
   const [filmEditCommand, setFilmEditCommand] = useState(null);
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
+  const [filmVideoRequest, setFilmVideoRequest] = useState(null);
 
 
   const bottomRef = useRef(null);
@@ -697,8 +699,10 @@ export default function StudioWorkspace({
       if (isVideoCreationRequest) {
         setMediaPromptDraft(creatorMessage);
         if (studioId === "film" && !hasVisualProjectAssets && projectForRequest) {
-          setStudioMenuSection("media");
-          setHistoryOpen(true);
+          setFilmVideoRequest({
+            id: "film-video-" + Date.now().toString(36),
+            prompt: creatorMessage
+          });
         }
       }
       const asksForLocalEdit = shouldRenderUploadedMedia;
@@ -1624,12 +1628,6 @@ export default function StudioWorkspace({
             }}
           />
         )}
-        {studioId === "film" && mediaPromptDraft && !projectAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl) && (
-          <div className="nyx-film-workflow-shortcut">
-            <span>Video brief received. Research runs with your request; open production tools when you are ready to review generation and editing.</span>
-            <button type="button" onClick={() => { setStudioMenuSection("media"); setHistoryOpen(true); }}>Open production tools →</button>
-          </div>
-        )}
         <section className="nyx-chat-scroll">
           {messages.length === 0 && (
             <div className="nyx-chat-welcome">
@@ -1708,6 +1706,24 @@ export default function StudioWorkspace({
               )}
             </article>
           ))}
+
+          {studioId === "film" && filmVideoRequest && (
+            <FilmChatVideoGenerator
+              request={filmVideoRequest}
+              projectId={projectId}
+              onSaveVideo={async file => {
+                await saveProjectAsset({
+                  projectId,
+                  studioId: "film",
+                  file,
+                  assetType: "video",
+                  metadata: { createdBy: "nyx-chat-video-generation", exportFormat: file.type }
+                });
+                const refreshed = await listProjectAssets({ projectId });
+                setProjectAssets(refreshed);
+              }}
+            />
+          )}
 
           {studioId === "film" && filmRenderedVideo && (
             <div className="nyx-film-inline-preview">
