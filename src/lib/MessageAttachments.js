@@ -85,13 +85,14 @@ async function extractVideoFrames(file) {
       throw new Error("The browser could not read this video's duration or dimensions. It may use an unsupported codec.");
     }
     if (video.readyState < 2) await waitForMediaEvent(video, "loadeddata");
-    await addCurrentFrame();
 
+    // Sample across the whole clip. Do not spend the three-frame vision
+    // budget on several nearly identical frames from the opening seconds.
     const duration = video.duration;
     const targets = [...new Set([
-      Math.min(0.25, duration / 5),
-      duration / 2,
-      Math.max(0, duration - Math.min(0.25, duration / 10))
+      duration * 0.1,
+      duration * 0.5,
+      duration * 0.9
     ].map(value => Number(Math.max(0, Math.min(value, Math.max(0, duration - 0.05))).toFixed(2))))];
 
     for (const time of targets) {
@@ -111,7 +112,7 @@ async function extractVideoFrames(file) {
         video.currentTime = 0;
         if (video.readyState < 2) await waitForMediaEvent(video, "loadeddata");
         await video.play();
-        const playbackTargets = [Math.min(1, duration / 3), duration / 2, Math.max(0, duration - 0.1)];
+        const playbackTargets = targets;
         for (const target of playbackTargets) {
           if (frames.length >= 3) break;
           const deadline = Date.now() + 8000;
