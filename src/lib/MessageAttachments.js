@@ -24,7 +24,10 @@ function waitForMediaEvent(video, eventName, timeoutMs = 12000) {
 }
 
 async function seekVideo(video, time) {
-  if (Math.abs(video.currentTime - time) < 0.02 && video.readyState >= 2) return;
+  if (Math.abs(video.currentTime - time) < 0.02) {
+    if (video.readyState < 2) await waitForMediaEvent(video, "loadeddata");
+    return;
+  }
   const ready = waitForMediaEvent(video, "seeked");
   video.currentTime = time;
   await ready;
@@ -116,7 +119,9 @@ export async function uploadMessageAttachments(items, conversationId) {
     if (file.type.startsWith("video/")) {
       try {
         const extracted = await extractVideoFrames(file);
-        frames = await Promise.all(extracted.map((frame, index) => uploadVideoFrame(frame, ownerId, folderId, file.name, index + 1)));
+        const frameResults = await Promise.allSettled(extracted.map((frame, index) => uploadVideoFrame(frame, ownerId, folderId, file.name, index + 1)));
+        frames = frameResults.filter(result => result.status === "fulfilled").map(result => result.value);
+        if (!frames.length) throw new Error("The video was uploaded, but none of its preview frames could be uploaded for analysis.");
       } catch (error) {
         analysisWarning = error instanceof Error ? error.message : "Video frames could not be prepared.";
         console.warn("NYX video visual analysis preparation failed:", analysisWarning);
