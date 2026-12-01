@@ -353,6 +353,7 @@ type NYXAttachment = {
   kind: "image" | "video" | "audio" | "file";
   url: string;
   frames: { url: string; seconds: number }[];
+  analysisWarning?: string;
 };
 
 type RequestContext = {
@@ -762,7 +763,8 @@ function validateAttachments(value: unknown): NYXAttachment[] {
       if (frameUrl.protocol !== "https:" || frameUrl.host !== allowedHost || !frameUrl.pathname.includes("/storage/v1/object/sign/nyx-chat-attachments/")) throw new Error("A video frame is not a valid private NYX file link.");
       return { url: frame.url, seconds: Number.isFinite(Number(frame.seconds)) ? Number(frame.seconds) : 0 };
     }) : [];
-    return { name, mimeType, kind: kind as NYXAttachment["kind"], url: item.url, frames };
+    const analysisWarning = typeof item.analysisWarning === "string" ? item.analysisWarning.slice(0, 500) : "";
+    return { name, mimeType, kind: kind as NYXAttachment["kind"], url: item.url, frames, analysisWarning };
   });
 }
 
@@ -5365,6 +5367,13 @@ async function analyzeNYXAttachments(attachments: NYXAttachment[]): Promise<stri
     ...attachments.filter(item => item.kind === "image").map(item => ({ url: item.url, label: item.name })),
     ...attachments.filter(item => item.kind === "video").flatMap(item => item.frames.map(frame => ({ url: frame.url, label: item.name + " at " + frame.seconds + "s" })))
   ];
+  for (const video of attachments.filter(item => item.kind === "video")) {
+    if (!video.frames.length) {
+      notes.push("VIDEO VISUAL ANALYSIS UNAVAILABLE — " + video.name + ": no video preview frames reached NYX. " +
+        (video.analysisWarning ? video.analysisWarning + " " : "") +
+        "The original video was attached, but its visual contents cannot be described from the video URL alone.");
+    }
+  }
   const images = imageInputs.slice(0, 3);
   if (images.length && GROQ_API_KEY) {
     try {
