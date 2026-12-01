@@ -437,3 +437,9 @@
 }
 .nyx-film-inline-generator button:disabled { opacity: .55; }
 .nyx-film-inline-generator .nyx-film-inline-preview { width: 100%; margin: 4px 0; padding: 0; border: 0; background: transparent; }
+
+
+.nyx-chat-composer form { position:relative; }
+.nyx-chat-composer .nyx-attachment-picker { flex:0 0 auto; }
+.nyx-chat-composer .nyx-attachment-plus { width:36px; height:36px; }
+.nyx-chat-message .nyx-message-attachment { margin:8px 0; }
