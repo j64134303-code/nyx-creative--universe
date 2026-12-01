@@ -1,8 +1,8 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
 
-export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) {
+export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "" }) {
   const [clips, setClips] = useState([]);
   const [musicId, setMusicId] = useState("");
   const [title, setTitle] = useState("");
