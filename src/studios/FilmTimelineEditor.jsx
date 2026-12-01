@@ -16,6 +16,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("");
   const [renderedUrl, setRenderedUrl] = useState("");
+  const [renderedExtension, setRenderedExtension] = useState("webm");
   const [beatBpm, setBeatBpm] = useState(null);
   const [beatMessage, setBeatMessage] = useState("");
   const [analysingBeat, setAnalysingBeat] = useState(false);
@@ -158,6 +159,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }
   function updateAudioTrack(id, key, value) {
     setAudioTracks(current => current.map(track => track.id === id ? { ...track, [key]: value } : track));
+    const target = audioTracks.find(track => track.id === id);
+    if (target && (target.type === "music" || (key === "type" && value === "music")) && (key === "assetId" || key === "type")) setMusicId(key === "assetId" ? value : target.assetId);
   }
   function moveClip(index, direction) {
     setClips(current => {
@@ -429,6 +432,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (!blob.size) throw new Error("The export produced an empty file. Try a shorter edit.");
       const url = URL.createObjectURL(blob);
       setRenderedUrl(url);
+      setRenderedExtension(fileExtension);
       const link = document.createElement("a");
       link.href = url;
       const fileExtension = mimeType.includes("mp4") ? "mp4" : "webm";
@@ -488,7 +492,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           </div>;
         })}
       </div>
-      {renderedUrl && <div className="nyx-editor-output"><strong>Latest rendered video</strong><video src={renderedUrl} controls playsInline /><a href={renderedUrl} download="nyx-edited-video.webm">Download edited video</a></div>}
+      {renderedUrl && <div className="nyx-editor-output"><strong>Latest rendered video</strong><video src={renderedUrl} controls playsInline /><a href={renderedUrl} download={`nyx-edited-video.${renderedExtension}`}>Download edited video</a></div>}
       <div className="nyx-editor-export">
         <div className="nyx-editor-audio-mixer">
           <div className="nyx-editor-audio-heading"><strong>Audio mixer · Separate tracks</strong><small>{audioTracks.length} audio tracks</small></div>
