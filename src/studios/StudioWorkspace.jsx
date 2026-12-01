@@ -547,13 +547,22 @@ export default function StudioWorkspace({
         setConversations(items => items.map(item => item.id === threadId ? { ...item, title } : item));
       }
 
+      // Refresh signed project URLs immediately before a Film Studio request.
+      // Asset URLs are short-lived; stale or missing URLs previously caused the
+      // hidden editor to be skipped even though the project contained uploads.
+      let requestAssets = projectAssets;
+      if (studioId === "film" && projectId) {
+        requestAssets = await listProjectAssets({ projectId });
+        setProjectAssets(requestAssets);
+      }
+
       const workspaceContext = [
         studio.purpose,
         contextDraft ? "CREATOR-EDITED WORKSPACE CONTEXT:\n" + contextDraft : "",
-        projectAssets.length
+        requestAssets.length
           ? [
               "SHARED PROJECT ASSET MANIFEST (metadata only; media contents have not yet been visually/audio analyzed):",
-              ...projectAssets.map(asset => {
+              ...requestAssets.map(asset => {
                 const size = Number(asset.size_bytes || 0);
                 const type = asset.asset_type || "file";
                 return `- ${asset.file_name || "Unnamed asset"} | type: ${type} | MIME: ${asset.mime_type || "unknown"} | bytes: ${size} | uploaded: ${asset.created_at || "unknown"}`;
@@ -662,7 +671,7 @@ export default function StudioWorkspace({
       }
       const asksForLocalEdit = studioId === "film" &&
         /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|colour|color|music|audio|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage) &&
-        projectAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
+        requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
       if (asksForLocalEdit) {
         const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim();
         const aspectRatio = /\b(landscape|horizontal|16:9)\b/i.test(creatorMessage) ? "16:9" :
