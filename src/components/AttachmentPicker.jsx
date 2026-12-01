@@ -18,7 +18,7 @@ export default function AttachmentPicker({ files = [], onChange, disabled = fals
   }, []);
 
   const addFiles = event => {
-    const selected = Array.from(event.target.files || []);
+    const selected = Array.from(event.target.files || []).slice(0, Math.max(0, 10 - files.length));
     event.target.value = "";
     if (!selected.length) return;
     const additions = selected.map(file => ({
