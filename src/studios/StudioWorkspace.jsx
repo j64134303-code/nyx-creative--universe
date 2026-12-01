@@ -703,7 +703,7 @@ export default function StudioWorkspace({
           filmResearch = await runStudioRequest({
             studioId: "film",
             message: finalCreatorMessage,
-            attachments: uploadedAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url })),
+            attachments: uploadedAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [] })),
             history: previousMessages,
             projectId: projectForRequest,
             workspaceContext: workspaceContext + "\n\nFILM RESEARCH HANDOFF: Find relevant visual references, real footage/photo sources, and mood-matched music where requested. Clearly separate viewable references from assets licensed or permitted for reuse. Do not claim to download or analyse media."
