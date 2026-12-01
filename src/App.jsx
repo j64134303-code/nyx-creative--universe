@@ -128,7 +128,7 @@ function MessageBubble({ item, searchTerm = "" }) {
               file.kind === "video" && (file.preview || file.url) ? <video src={file.preview || file.url} controls playsInline /> :
               file.kind === "audio" && (file.preview || file.url) ? <audio src={file.preview || file.url} controls /> :
               <Paperclip size={14} />}
-            <span>{file.name}</span>
+            <span>{file.name}{file.status ? <small> · {file.status}</small> : null}</span>
           </div>
         ))}
 
@@ -544,7 +544,7 @@ export default function App() {
       id: makeId(),
       role: "user",
       text: creatorMessage,
-      attachments: stagedAttachments.map(item => ({ name: item.file.name, mimeType: item.file.type, size: item.file.size, kind: item.file.type.startsWith("image/") ? "image" : item.file.type.startsWith("video/") ? "video" : item.file.type.startsWith("audio/") ? "audio" : "file", preview: item.preview })),
+      attachments: stagedAttachments.map(item => ({ name: item.file.name, mimeType: item.file.type, size: item.file.size, kind: item.file.type.startsWith("image/") ? "image" : item.file.type.startsWith("video/") ? "video" : item.file.type.startsWith("audio/") ? "audio" : "file", status: "Uploading", preview: item.preview })),
       createdAt: new Date().toISOString()
     };
 
@@ -626,7 +626,7 @@ export default function App() {
             user_id: sessionData.session.user.id,
             project_id: cloudProjectId,
             studio_id: activeStudio.id,
-            title: getTitle(message)
+            title: getTitle(creatorMessage)
           })
           .select("id")
           .single();
@@ -644,7 +644,7 @@ export default function App() {
       const uploadedAttachments = await uploadMessageAttachments(stagedAttachments, cloudConversationId);
       const displayAttachments = attachmentDisplay(uploadedAttachments);
       setConversations(previous => previous.map(conversation => conversation.id === conversationId
-        ? { ...conversation, messages: conversation.messages.map(item => item.id === userMessage.id ? { ...item, attachments: uploadedAttachments.map((file, index) => ({ ...displayAttachments[index], url: file.url, preview: file.url })) } : item) }
+        ? { ...conversation, messages: conversation.messages.map(item => item.id === userMessage.id ? { ...item, attachments: uploadedAttachments.map((file, index) => ({ ...displayAttachments[index], status: "Uploaded", url: file.url, preview: file.url })) } : item) }
         : conversation));
 
       const { error: userMessageError } = await supabase
