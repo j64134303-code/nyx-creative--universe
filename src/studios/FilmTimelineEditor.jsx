@@ -512,7 +512,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       id: asset.id,
       segmentId: "nyx-auto-" + autoCommand.id + "-" + index,
       start: 0,
-      end: asset.asset_type === "image" ? clamp(autoCommand.clipDuration || 4, 1, 30) : 5,
+      end: clamp(autoCommand.clipDuration || (asset.asset_type === "image" ? 4 : 5), 1, 30),
       transition: index === 0 ? "cut" : (autoCommand.transition || "fade")
     }));
     setClips(nextClips);
