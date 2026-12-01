@@ -247,6 +247,9 @@ STUDIO RULES:
       requested: Boolean(result.research?.requested ?? result.researchRequested),
       available: Boolean(result.research?.available ?? result.researchAvailable),
       verified: Boolean(result.research?.verified ?? result.researchVerified),
+      saved: Boolean(result.research?.saved),
+      saveMessage: result.research?.saveMessage || "",
+      sources: Array.isArray(result.research?.sources) ? result.research.sources : [],
       date: result.researchDate || null
     },
     memory: {
