@@ -565,13 +565,13 @@ export default function StudioWorkspace({
         const { error: attachmentMetaError } = await supabase.from("nyx_messages")
           .update({ metadata: { attachments: displayFiles } }).eq("id", userMessage.id);
         if (attachmentMetaError) throw new Error("Files uploaded, but NYX could not save their message details: " + attachmentMetaError.message);
-        userMessage.metadata = { ...(userMessage.metadata || {}), attachments: uploadedAttachments.map(file => ({ ...file, preview: file.url })) };
+        userMessage.metadata = { ...(userMessage.metadata || {}), attachments: uploadedAttachments.map(file => ({ ...file, status: "Uploaded", preview: file.url })) };
         setStagedAttachments([]);
       }
       setMessages(previous => [...previous, userMessage]);
 
       if (previousMessages.length === 0) {
-        const title = makeConversationTitle(creatorMessage);
+        const title = makeConversationTitle(finalCreatorMessage);
         await renameStudioConversation({ conversationId: threadId, title });
         activeTitle = title;
         setConversationTitle(title);
@@ -1743,7 +1743,7 @@ export default function StudioWorkspace({
                     file.kind === "video" && file.preview ? <video src={file.preview} controls playsInline /> :
                     file.kind === "audio" && file.preview ? <audio src={file.preview} controls /> :
                     <Paperclip size={14} />}
-                  <span>{file.name}</span>
+                  <span>{file.name}{file.status ? <small> · {file.status}</small> : null}</span>
                 </div>
               ))}
 
