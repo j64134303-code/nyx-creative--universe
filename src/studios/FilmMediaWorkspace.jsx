@@ -55,6 +55,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
   const [videoStatus, setVideoStatus] = useState("");
   const [videoBusy, setVideoBusy] = useState(false);
   const [videoError, setVideoError] = useState("");
+  const [runwayConnectionStatus, setRunwayConnectionStatus] = useState("");
   const [recentVideoTasks, setRecentVideoTasks] = useState([]);
 
   useEffect(() => {
@@ -222,6 +223,19 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
     setExportMessage("Edit plan exported. This file contains the timeline instructions, not a rendered video.");
   }
 
+
+  async function checkRunwayConnection() {
+    if (!projectId) { setRunwayConnectionStatus("Open a saved NYX project first."); return; }
+    setVideoBusy(true); setRunwayConnectionStatus(""); setVideoError("");
+    try {
+      const { data, error } = await supabase.functions.invoke("nyx-core", { body: { action: "video_check", studioId: "film", projectId } });
+      if (error) throw error;
+      if (!data?.success || !data?.credentialVerified) throw new Error(data?.message || data?.error || "Runway could not verify this API key.");
+      const balance = typeof data.creditBalance === "number" ? ` Available Runway balance: ${data.creditBalance} credits.` : "";
+      setRunwayConnectionStatus("Runway API key verified. No video was generated and no credits were used." + balance);
+    } catch (error) { setVideoError(error.message || "Runway connection check failed."); }
+    finally { setVideoBusy(false); }
+  }
 
   async function requestVideoEstimate(promptOverride = videoPrompt, durationOverride = videoDuration, formatOverride = videoFormat) {
     if (!projectId) { setVideoError("Select a saved project before generating a video."); return; }
@@ -488,6 +502,8 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
           <label className="nyx-media-field"><span>Duration</span><select value={videoDuration} onChange={event => setVideoDuration(Number(event.target.value))}>{[3,5,10,15,20,25,30].map(value => <option key={value} value={value}>{value} seconds</option>)}</select></label>
           <label className="nyx-media-field"><span>Format</span><select value={videoFormat} onChange={event => setVideoFormat(event.target.value)}><option value="720:1280">Vertical · 9:16</option><option value="1280:720">Landscape · 16:9</option></select></label>
         </div>
+        <button type="button" className="nyx-media-submit" onClick={checkRunwayConnection} disabled={videoBusy || !projectId}>{videoBusy ? "Checking..." : "Verify Runway connection (free check)"}</button>
+        {runwayConnectionStatus && <p className="nyx-media-export-message">{runwayConnectionStatus}</p>}
         <button type="button" className="nyx-media-submit" onClick={requestVideoEstimate} disabled={videoBusy || !projectId}>{videoBusy ? "Checking engine..." : "Prepare video & show credit estimate"}</button>
         {videoEstimate && <div className="nyx-media-approval"><strong>Creator approval required</strong><p>{videoEstimate.model || "Video model"} · {videoEstimate.resolution || "720p"} · {videoEstimate.duration}s · estimated {videoEstimate.estimatedCredits} credits.</p><p>No generation starts until you approve this estimate.</p><button type="button" onClick={approveAndGenerate} disabled={videoBusy}>Approve {videoEstimate.estimatedCredits} credits & create video</button><button type="button" onClick={() => setVideoEstimate(null)} disabled={videoBusy}>Cancel</button></div>}
         {videoTask && <div className="nyx-media-video-result"><strong>Your video task</strong><p>{videoStatus || videoTask.status || "Queued"} · Task tracked in this NYX project.</p><button type="button" onClick={checkVideoStatus} disabled={videoBusy}>{videoBusy ? "Checking..." : "Check generation status"}</button>
