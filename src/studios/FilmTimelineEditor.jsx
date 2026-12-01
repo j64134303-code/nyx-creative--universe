@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
 
-export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "" }) {
+export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport }) {
   const [clips, setClips] = useState([]);
   const [musicId, setMusicId] = useState("");
   const [audioTracks, setAudioTracks] = useState([]);
@@ -432,17 +432,27 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const blob = new Blob(chunks, { type: mimeType });
       if (!blob.size) throw new Error("The export produced an empty file. Try a shorter edit.");
       const url = URL.createObjectURL(blob);
+      const fileExtension = mimeType.includes("mp4") ? "mp4" : "webm";
+      const fileName = `nyx-edit-${Date.now()}.${fileExtension}`;
       setRenderedUrl(url);
       setRenderedExtension(fileExtension);
       const link = document.createElement("a");
       link.href = url;
-      const fileExtension = mimeType.includes("mp4") ? "mp4" : "webm";
-      link.download = `nyx-edit-${Date.now()}.${fileExtension}`;
+      link.download = fileName;
       document.body.appendChild(link);
       link.click();
       link.remove();
       setProgress(100);
-      setMessage("Your edited video has been exported as WebM. Open your phone's Downloads to play or share it.");
+      let savedMessage = "";
+      if (onSaveExport && typeof File !== "undefined") {
+        try {
+          await onSaveExport(new File([blob], fileName, { type: mimeType }));
+          savedMessage = " It was also saved to this NYX project's Files.";
+        } catch (saveError) {
+          savedMessage = " Download succeeded, but saving to Project Files failed: " + (saveError.message || "upload error") + ". Keep the downloaded copy.";
+        }
+      }
+      setMessage("Your edited video has been exported as " + fileExtension.toUpperCase() + ". Open your phone Downloads to play or share it." + savedMessage);
     } catch (err) {
       if (recorder?.state && recorder.state !== "inactive") recorder.stop();
       setError(err.message || "NYX could not export this edit.");
