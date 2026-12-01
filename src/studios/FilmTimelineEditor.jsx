@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
 
-export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport }) {
+export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, autoCommand = null, onAutoResult, hidden = false }) {
   const [clips, setClips] = useState([]);
   const [musicId, setMusicId] = useState("");
   const [audioTracks, setAudioTracks] = useState([]);
@@ -22,6 +22,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [analysingBeat, setAnalysingBeat] = useState(false);
   const [error, setError] = useState("");
   const [loadedStorageKey, setLoadedStorageKey] = useState("");
+  const [autoExportId, setAutoExportId] = useState("");
+  const lastAutoCommandRef = useRef("");
   const storageKey = "nyx-film-timeline-v2-" + (projectId || "unassigned");
   const canvasRef = useRef(null);
   const previewVideoRef = useRef(null);
@@ -452,10 +454,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           savedMessage = " Download succeeded, but saving to Project Files failed: " + (saveError.message || "upload error") + ". Keep the downloaded copy.";
         }
       }
-      setMessage("Your edited video has been exported as " + fileExtension.toUpperCase() + ". Open your phone Downloads to play or share it." + savedMessage);
+      const successMessage = "Your edited video has been exported as " + fileExtension.toUpperCase() + ". Open your phone Downloads to play or share it." + savedMessage;
+      setMessage(successMessage);
+      if (autoCommand?.id && autoExportId) onAutoResult?.({ id: autoCommand.id, success: true, message: successMessage });
     } catch (err) {
       if (recorder?.state && recorder.state !== "inactive") recorder.stop();
-      setError(err.message || "NYX could not export this edit.");
+      const failureMessage = err.message || "NYX could not export this edit.";
+      setError(failureMessage);
+      if (autoCommand?.id && autoExportId) onAutoResult?.({ id: autoCommand.id, success: false, message: failureMessage });
     } finally {
       cancelAnimationFrame(raf);
       audioSources.forEach(source => { try { source.stop(); } catch {} });
@@ -465,8 +471,57 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
   }
 
+  useEffect(() => {
+    if (!autoCommand?.id || lastAutoCommandRef.current === autoCommand.id) return;
+    lastAutoCommandRef.current = autoCommand.id;
+    const visualAssets = assets.filter(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
+    if (!visualAssets.length) {
+      onAutoResult?.({ id: autoCommand.id, success: false, message: "I couldn't find uploaded photos or videos in the selected NYX project. Add your footage first, then ask me to edit it." });
+      return;
+    }
+    const nextClips = visualAssets.map((asset, index) => ({
+      id: asset.id,
+      segmentId: "nyx-auto-" + autoCommand.id + "-" + index,
+      start: 0,
+      end: asset.asset_type === "image" ? 4 : 5,
+      transition: index === 0 ? "cut" : (autoCommand.transition || "fade")
+    }));
+    setClips(nextClips);
+    const firstAudio = assets.find(asset => asset.asset_type === "audio" && asset.signedUrl);
+    setAudioTracks(firstAudio ? [{
+      id: "nyx-auto-music-" + autoCommand.id,
+      assetId: firstAudio.id,
+      type: "music",
+      startAt: 0,
+      inPoint: 0,
+      outPoint: null,
+      volume: 35,
+      fadeIn: 1.5,
+      fadeOut: 2
+    }] : []);
+    if (firstAudio) setMusicId(firstAudio.id);
+    if (autoCommand.title) setTitle(autoCommand.title);
+    if (autoCommand.subtitle) setSubtitle(autoCommand.subtitle);
+    if (autoCommand.aspectRatio) setAspectRatio(autoCommand.aspectRatio);
+    if (autoCommand.colour) setColour(autoCommand.colour);
+    setAutoExportId(autoCommand.id);
+    setMessage("NYX is assembling your uploaded media and preparing the video preview…");
+  }, [autoCommand?.id, assets]);
+
+  useEffect(() => {
+    if (!autoExportId || !clips.length) return undefined;
+    const commandId = autoExportId;
+    const timer = setTimeout(() => {
+      setAutoExportId("");
+      exportVideo().then(() => {
+        // exportVideo reports the actual result through the callback below.
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [autoExportId, clips]);
+
   return (
-    <section className="nyx-timeline-editor">
+    <section className="nyx-timeline-editor" style={hidden ? { display: "none" } : undefined}>
       <div className="nyx-media-assets-head">
         <div><strong>NYX Video Editor · Working timeline</strong><small>{clips.length} clips · {duration.toFixed(1)} seconds</small></div>
         <span className="nyx-editor-ready">Browser render</span>
