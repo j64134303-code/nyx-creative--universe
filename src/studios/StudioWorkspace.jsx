@@ -667,15 +667,45 @@ export default function StudioWorkspace({
           }
         }
       } else if (isFilmEditRequest) {
+        let filmResearch = null;
+        if (projectForRequest) {
+          // Film creation automatically runs the same live Research & Discovery
+          // pipeline before generation/editing. Search references are shown in
+          // chat, but are never treated as downloaded or reuse-cleared media.
+          filmResearch = await runStudioRequest({
+            studioId: "film",
+            message: creatorMessage,
+            history: previousMessages,
+            projectId: projectForRequest,
+            workspaceContext: workspaceContext + "\\n\\nFILM RESEARCH HANDOFF: Find relevant visual references, real footage/photo sources, and mood-matched music where requested. Clearly separate viewable references from assets licensed or permitted for reuse. Do not claim to download or analyse media."
+          });
+        }
+        const researchSources = filmResearch?.research?.sources || [];
+        const sourceNotes = researchSources.slice(0, 5).map(source =>
+          [source.title, source.description].filter(Boolean).join(" — ")
+        ).join("\\n");
+        const researchPrompt = [
+          creatorMessage,
+          sourceNotes ? "Research-informed visual references (use as creative context, not as claims of licensed footage): " + sourceNotes : ""
+        ].filter(Boolean).join("\\n\\n").slice(0, 1000);
+        const researchStatus = filmResearch?.research?.available
+          ? "\\n\\n**Research & Discovery:** NYX found " + researchSources.length + " public reference source(s). They are reference links only; reuse rights have not been confirmed."
+          : "\\n\\n**Research & Discovery:** Live sources were not available for this request, so no external footage or music references are being claimed.";
         output = {
-          response: !projectForRequest
-            ? "Select a NYX project before editing so I can use and save its media."
-            : !hasVisualProjectAssets
-              ? (isVideoCreationRequest ? "Preparing your video…" : "I can't find any photos or videos in this project's media library yet. Attach your footage and send the edit request again.")
-              : "I'm rendering your video now.",
-          sources: [],
-          provider: "NYX Film Editor",
-          deliverables: []
+          response: (filmResearch?.response || "NYX prepared the video request.") + researchStatus + (
+            !projectForRequest
+              ? "\\n\\nSelect a NYX project before editing so I can use and save its media."
+              : !hasVisualProjectAssets && !isVideoCreationRequest
+                ? "\\n\\nI can't find any photos or videos in this project's media library yet. Attach your footage and send the edit request again."
+                : !hasVisualProjectAssets
+                  ? "\\n\\nYour researched visual direction is ready. Review the render estimate below before spending credits."
+                  : "\\n\\nYour research references have been attached to this editing brief. NYX is preparing the edit."
+          ),
+          sources: [...(filmResearch?.sources || []), ...researchSources],
+          research: filmResearch?.research || null,
+          provider: filmResearch?.provider || "NYX Film + Research",
+          deliverables: filmResearch?.deliverables || [],
+          videoPrompt: researchPrompt
         };
       } else {
         output = await runStudioRequest({
@@ -691,14 +721,14 @@ export default function StudioWorkspace({
         conversationId: threadId,
         role: "assistant",
         content: output.response,
-        metadata: { sources: output.sources || [], provider: output.provider || null, model: output.model || null, deliverables: output.deliverables || [] }
+        metadata: { sources: output.sources || [], provider: output.provider || null, model: output.model || null, deliverables: output.deliverables || [], research: output.research || null }
       });
       setMessages(previous => [...previous, assistantMessage]);
       if (isVideoCreationRequest) {
         if (studioId === "film" && !hasVisualProjectAssets && projectForRequest) {
           setFilmVideoRequest({
             id: "film-video-" + Date.now().toString(36),
-            prompt: creatorMessage
+            prompt: output.videoPrompt || creatorMessage
           });
         }
       }
