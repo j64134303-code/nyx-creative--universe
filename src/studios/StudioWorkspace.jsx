@@ -515,12 +515,26 @@ export default function StudioWorkspace({
     const previousMessages = messages;
 
     try {
+      // Film creation should not require the creator to manually create/select a
+      // project first. Create a private working project silently and use it for
+      // this conversation, uploads, generated media and exports.
+      let projectForRequest = projectId;
+      if (studioId === "film" && !projectForRequest) {
+        const quickProject = await createUserProject({
+          title: "Film edit — " + new Date().toLocaleDateString(),
+          leadStudioId: "film"
+        });
+        projectForRequest = quickProject.id;
+        setProjects(items => [quickProject, ...items.filter(item => item.id !== quickProject.id)]);
+        setProjectId(quickProject.id);
+        try { localStorage.setItem("nyx-active-project-id", quickProject.id); } catch {}
+      }
       let threadId = activeConversationId;
       let activeTitle = conversationTitle;
       if (!threadId) {
         const row = await createStudioConversation({
           studioId,
-          projectId: projectId || null,
+          projectId: projectForRequest || null,
           title: conversationType === "task" ? "New task" : "New conversation",
           conversationType,
           context: { notes: contextDraft }
@@ -551,8 +565,8 @@ export default function StudioWorkspace({
       // Asset URLs are short-lived; stale or missing URLs previously caused the
       // hidden editor to be skipped even though the project contained uploads.
       let requestAssets = projectAssets;
-      if (studioId === "film" && projectId) {
-        requestAssets = await listProjectAssets({ projectId });
+      if (studioId === "film" && projectForRequest) {
+        requestAssets = await listProjectAssets({ projectId: projectForRequest });
         setProjectAssets(requestAssets);
       }
 
@@ -578,14 +592,14 @@ export default function StudioWorkspace({
       const isFilmEditRequest = studioId === "film" &&
         /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|colour|color|music|audio|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage);
       const hasVisualProjectAssets = requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
-      const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectId) && hasVisualProjectAssets;
+      const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVisualProjectAssets;
       const isRunwayConnectionQuestion =
         studioId === "film" &&
         /runway|runaway/.test(normalizedCreatorMessage) &&
         /(check|connect|connection|connected|status|condition|authenticate|authentication|working|available)/.test(normalizedCreatorMessage);
 
       if (isRunwayConnectionQuestion) {
-        if (!projectId) {
+        if (!projectForRequest) {
           output = {
             response: "I can check the video-production connection once a saved NYX project is selected in the studio menu. No video has been generated and no credits have been spent.",
             sources: [],
@@ -595,7 +609,7 @@ export default function StudioWorkspace({
         } else {
           try {
             const { data, error: checkError } = await supabase.functions.invoke("nyx-core", {
-              body: { action: "video_check", studioId: "film", projectId }
+              body: { action: "video_check", studioId: "film", projectId: projectForRequest }
             });
             if (checkError || !data) throw checkError || new Error("Connection check unavailable.");
             if (data.success && data.credentialVerified) {
@@ -655,7 +669,7 @@ export default function StudioWorkspace({
         }
       } else if (isFilmEditRequest) {
         output = {
-          response: !projectId
+          response: !projectForRequest
             ? "Select a NYX project before editing so I can use and save its media."
             : !hasVisualProjectAssets
               ? "I can't find any photos or videos in this project's media library yet. Attach your footage to this project and send the edit request again."
@@ -669,7 +683,7 @@ export default function StudioWorkspace({
           studioId,
           message: creatorMessage,
           history: previousMessages,
-          projectId: projectId || null,
+          projectId: projectForRequest || null,
           workspaceContext
         });
       }
