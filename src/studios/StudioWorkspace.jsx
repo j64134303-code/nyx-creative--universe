@@ -1707,14 +1707,7 @@ export default function StudioWorkspace({
             <FilmChatVideoGenerator
               request={filmVideoRequest}
               projectId={projectId}
-              onSaveVideo={async file => {
-                await saveProjectAsset({
-                  projectId,
-                  studioId: "film",
-                  file,
-                  assetType: "video",
-                  metadata: { createdBy: "nyx-chat-video-generation", exportFormat: file.type }
-                });
+              onSaveVideo={async () => {
                 const refreshed = await listProjectAssets({ projectId });
                 setProjectAssets(refreshed);
               }}
