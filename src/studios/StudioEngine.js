@@ -70,7 +70,8 @@ export async function runStudioRequest({
   message,
   history = [],
   projectId = null,
-  workspaceContext = ""
+  workspaceContext = "",
+  attachments = []
 }) {
   const studio = getStudio(studioId);
 
@@ -210,7 +211,8 @@ STUDIO RULES:
         studioId: studio.id,
         projectId,
 
-        history: safeHistory
+        history: safeHistory,
+        attachments
       },
 
       headers: {
