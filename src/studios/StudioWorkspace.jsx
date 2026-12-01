@@ -21,6 +21,8 @@ import FilmSceneShotManager from "./FilmSceneShotManager";
 import FilmMediaWorkspace from "./FilmMediaWorkspace";
 import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
 import MediaSourceCard from "./MediaSourceCard";
+import AttachmentPicker from "../components/AttachmentPicker";
+import { uploadMessageAttachments, attachmentDisplay } from "../lib/MessageAttachments";
 
 const QUICK_IDEAS = {
   music: [
@@ -119,6 +121,7 @@ export default function StudioWorkspace({
   const studio = getStudio(studioId);
   const [messages, setMessages] = useState([]);
   const [message, setMessage] = useState("");
+  const [stagedAttachments, setStagedAttachments] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [loadedStudioId, setLoadedStudioId] = useState(null);
@@ -508,7 +511,8 @@ export default function StudioWorkspace({
   async function handleSubmit(event, overrideMessage) {
     event?.preventDefault?.();
     const creatorMessage = String(overrideMessage ?? message).trim();
-    if (!creatorMessage || loading) return;
+    if ((!creatorMessage && stagedAttachments.length === 0) || loading) return;
+    const finalCreatorMessage = creatorMessage || "Please review the attached file(s) and tell me what you can identify.";
 
     setMessage("");
     setError("");
@@ -550,8 +554,19 @@ export default function StudioWorkspace({
       const userMessage = await saveStudioMessage({
         conversationId: threadId,
         role: "user",
-        content: creatorMessage
+        content: finalCreatorMessage,
+        metadata: { attachments: [] }
       });
+      let uploadedAttachments = [];
+      if (stagedAttachments.length) {
+        uploadedAttachments = await uploadMessageAttachments(stagedAttachments, threadId);
+        const displayFiles = attachmentDisplay(uploadedAttachments);
+        const { error: attachmentMetaError } = await supabase.from("nyx_messages")
+          .update({ metadata: { attachments: displayFiles } }).eq("id", userMessage.id);
+        if (attachmentMetaError) throw new Error("Files uploaded, but NYX could not save their message details: " + attachmentMetaError.message);
+        userMessage.metadata = { ...(userMessage.metadata || {}), attachments: uploadedAttachments.map(file => ({ ...file, preview: file.url })) };
+        setStagedAttachments([]);
+      }
       setMessages(previous => [...previous, userMessage]);
 
       if (previousMessages.length === 0) {
@@ -686,7 +701,8 @@ export default function StudioWorkspace({
           // chat, but are never treated as downloaded or reuse-cleared media.
           filmResearch = await runStudioRequest({
             studioId: "film",
-            message: creatorMessage,
+            message: finalCreatorMessage,
+            attachments: uploadedAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url })),
             history: previousMessages,
             projectId: projectForRequest,
             workspaceContext: workspaceContext + "\n\nFILM RESEARCH HANDOFF: Find relevant visual references, real footage/photo sources, and mood-matched music where requested. Clearly separate viewable references from assets licensed or permitted for reuse. Do not claim to download or analyse media."
@@ -723,7 +739,8 @@ export default function StudioWorkspace({
       } else {
         output = await runStudioRequest({
           studioId,
-          message: creatorMessage,
+          message: finalCreatorMessage,
+          attachments: uploadedAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url })),
           history: previousMessages,
           projectId: projectForRequest || null,
           workspaceContext
@@ -1794,7 +1811,8 @@ export default function StudioWorkspace({
 
         <footer className="nyx-chat-composer">
           <form onSubmit={handleSubmit}>
-            {studioId === "film" && (
+            <AttachmentPicker files={stagedAttachments} onChange={setStagedAttachments} disabled={loading} />
+            {false && studioId === "film" && (
               <div className="nyx-film-media-pickers" aria-label="Add media to film project">
                 <label className="nyx-chat-action" title="Choose photos from Gallery">
                   🖼
@@ -1859,7 +1877,7 @@ export default function StudioWorkspace({
             <button
               type="submit"
               className="nyx-chat-action send"
-              disabled={loading || !message.trim()}
+              disabled={loading || (!message.trim() && stagedAttachments.length === 0)}
               aria-label="Send message"
               title="Send message"
             >
