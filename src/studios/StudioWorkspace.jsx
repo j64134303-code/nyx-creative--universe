@@ -808,6 +808,9 @@ export default function StudioWorkspace({
 
       if (onResult) onResult(output);
     } catch (err) {
+      setMessages(previous => previous.map(item => item.role === "user" && item.metadata?.attachments?.some(file => file.status === "Uploading")
+        ? { ...item, metadata: { ...item.metadata, attachments: item.metadata.attachments.map(file => file.status === "Uploading" ? { ...file, status: "Upload failed" } : file) } }
+        : item));
       setError(err.message || "NYX could not complete that request.");
     } finally {
       setLoading(false);
