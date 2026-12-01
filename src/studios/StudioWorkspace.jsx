@@ -686,6 +686,7 @@ export default function StudioWorkspace({
         ).join("\\n");
         const researchPrompt = [
           creatorMessage,
+          filmResearch?.response ? "NYX visual direction: " + filmResearch.response.slice(0, 420) : "",
           sourceNotes ? "Research-informed visual references (use as creative context, not as claims of licensed footage): " + sourceNotes : ""
         ].filter(Boolean).join("\\n\\n").slice(0, 1000);
         const researchStatus = filmResearch?.research?.available
