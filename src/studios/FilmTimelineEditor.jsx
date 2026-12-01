@@ -5,6 +5,7 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 
 export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "" }) {
   const [clips, setClips] = useState([]);
   const [musicId, setMusicId] = useState("");
+  const [audioTracks, setAudioTracks] = useState([]);
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [aspectRatio, setAspectRatio] = useState("9:16");
@@ -35,6 +36,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
       setClips(Array.isArray(saved.clips) ? saved.clips : []);
       setMusicId(typeof saved.musicId === "string" ? saved.musicId : "");
+      setAudioTracks(Array.isArray(saved.audioTracks) ? saved.audioTracks : []);
       setTitle(typeof saved.title === "string" ? saved.title : "");
       setSubtitle(typeof saved.subtitle === "string" ? saved.subtitle : "");
       setAspectRatio(["9:16", "16:9", "1:1"].includes(saved.aspectRatio) ? saved.aspectRatio : "9:16");
@@ -49,9 +51,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   useEffect(() => {
     if (loadedStorageKey !== storageKey) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ clips, musicId, title, subtitle, aspectRatio, resolution, colour }));
+      localStorage.setItem(storageKey, JSON.stringify({ clips, musicId, audioTracks, title, subtitle, aspectRatio, resolution, colour }));
     } catch {}
-  }, [loadedStorageKey, storageKey, clips, musicId, title, subtitle, aspectRatio, resolution, colour]);
+  }, [loadedStorageKey, storageKey, clips, musicId, audioTracks, title, subtitle, aspectRatio, resolution, colour]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -147,6 +149,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       return [...current.slice(0, index), first, second, ...current.slice(index + 1)];
     });
   }
+  function addAudioTrack(type = "music") {
+    const firstAudio = audioAssets[0];
+    if (!firstAudio) { setError("Upload an audio file to this project first."); return; }
+    setAudioTracks(current => [...current, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: firstAudio.id, type, startAt: 0, inPoint: 0, outPoint: null, volume: type === "music" ? 35 : 85, fadeIn: 0, fadeOut: 0 }]);
+    setError("");
+  }
+  function updateAudioTrack(id, key, value) {
+    setAudioTracks(current => current.map(track => track.id === id ? { ...track, [key]: value } : track));
+  }
   function moveClip(index, direction) {
     setClips(current => {
       const next = [...current];
@@ -228,13 +239,12 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!ctx) { setError("The video preview canvas is unavailable."); return; }
-    const mimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
+    const mimeType = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
     if (!mimeType) { setError("This browser cannot export a supported WebM video format."); return; }
 
     setExporting(true); setProgress(0); setError(""); setMessage("Preparing your timeline…");
     let audioContext;
-    let musicElement;
-    let musicGain;
+    let audioSources = [];
     let stream;
     let recorder;
     let raf = 0;
@@ -244,25 +254,42 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       canvas.width = width;
       canvas.height = height;
       stream = canvas.captureStream(30);
-      if (musicId) {
-        const music = assets.find(a => a.id === musicId);
-        if (music?.signedUrl) {
-          musicElement = new Audio();
-          musicElement.crossOrigin = "anonymous";
-          musicElement.src = music.signedUrl;
-          musicElement.preload = "auto";
-          await waitFor(musicElement, "canplay");
-          audioContext = new (window.AudioContext || window.webkitAudioContext)();
-          await audioContext.resume();
-          const source = audioContext.createMediaElementSource(musicElement);
-          musicGain = audioContext.createGain();
-          musicGain.gain.value = 0.75;
-          source.connect(musicGain);
-          musicGain.connect(audioContext.destination);
-          const destination = audioContext.createMediaStreamDestination();
-          musicGain.connect(destination);
-          destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+      const effectiveAudioTracks = audioTracks.length ? audioTracks : (musicId ? [{ id: "legacy-music", assetId: musicId, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: Number(musicSettings.fadeIn) || 0, fadeOut: Number(musicSettings.fadeOut) || 0 }] : []);
+      if (effectiveAudioTracks.length) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) throw new Error("This browser does not support audio mixing for video export.");
+        audioContext = new AudioContextClass();
+        await audioContext.resume();
+        const destination = audioContext.createMediaStreamDestination();
+        for (const track of effectiveAudioTracks) {
+          const asset = assets.find(item => item.id === track.assetId);
+          if (!asset?.signedUrl) continue;
+          const response = await fetch(asset.signedUrl);
+          if (!response.ok) throw new Error("NYX could not load audio: " + (asset.file_name || "selected track"));
+          const audioBuffer = await audioContext.decodeAudioData(await response.arrayBuffer());
+          const source = audioContext.createBufferSource();
+          const gain = audioContext.createGain();
+          const offset = clamp(track.inPoint || 0, 0, Math.max(0, audioBuffer.duration - 0.05));
+          const available = Math.max(0.05, audioBuffer.duration - offset);
+          const clipDuration = Math.min(available, track.outPoint == null ? available : Math.max(0.05, Number(track.outPoint) - offset));
+          const startAt = clamp(track.startAt || 0, 0, 3600);
+          const level = clamp(track.volume ?? 80, 0, 100) / 100;
+          const fadeIn = Math.min(clipDuration, Math.max(0, Number(track.fadeIn) || 0));
+          const fadeOut = Math.min(clipDuration, Math.max(0, Number(track.fadeOut) || 0));
+          const startTime = audioContext.currentTime + startAt;
+          gain.gain.setValueAtTime(fadeIn ? 0 : level, startTime);
+          if (fadeIn) gain.gain.linearRampToValueAtTime(level, startTime + fadeIn);
+          if (fadeOut) {
+            gain.gain.setValueAtTime(level, Math.max(startTime + fadeIn, startTime + clipDuration - fadeOut));
+            gain.gain.linearRampToValueAtTime(0, startTime + clipDuration);
+          }
+          source.buffer = audioBuffer;
+          source.connect(gain);
+          gain.connect(destination);
+          source.start(startTime, offset, clipDuration);
+          audioSources.push(source);
         }
+        destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
       }
       const prepared = [];
       for (const clip of clips) {
@@ -298,7 +325,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         recorder.onerror = () => reject(new Error("The browser stopped the video export unexpectedly."));
       });
       recorder.start(500);
-      if (musicElement) { musicElement.currentTime = Math.max(0, Number(musicSettings.startAt) || 0); await musicElement.play().catch(() => {}); }
+
 
       const drawFrame = (item, elapsed, nextItem, fade) => {
         const element = item.element;
@@ -375,15 +402,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         await new Promise(resolve => {
           const tick = now => {
             const local = Math.min(length, (now - started) / 1000);
-            if (musicElement && musicGain) {
-              const musicElapsed = musicElement.currentTime - (Number(musicSettings.startAt) || 0);
-              const fadeIn = Math.max(0, Number(musicSettings.fadeIn) || 0);
-              const fadeOut = Math.max(0, Number(musicSettings.fadeOut) || 0);
-              const remaining = total - elapsedTotal - local;
-              const fadeInLevel = fadeIn > 0 ? Math.min(1, musicElapsed / fadeIn) : 1;
-              const fadeOutLevel = fadeOut > 0 && Number.isFinite(remaining) ? Math.min(1, remaining / fadeOut) : 1;
-              musicGain.gain.value = (clamp(musicSettings.volume ?? 35, 0, 100) / 100) * Math.min(fadeInLevel, fadeOutLevel);
-            }
+
             if (item.asset.asset_type === "video" && item.element.currentTime < item.clip.start + local) {
               // Video playback advances independently; this guard only keeps the timeline clock monotonic.
             }
@@ -403,7 +422,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         if (item.asset.asset_type === "video") item.element.pause();
         elapsedTotal += length;
       }
-      if (musicElement) musicElement.pause();
       recorder.stop();
       await finished;
       const blob = new Blob(chunks, { type: mimeType });
@@ -412,7 +430,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setRenderedUrl(url);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `nyx-edit-${Date.now()}.webm`;
+      const fileExtension = mimeType.includes("mp4") ? "mp4" : "webm";
+      link.download = `nyx-edit-${Date.now()}.${fileExtension}`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -423,7 +442,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setError(err.message || "NYX could not export this edit.");
     } finally {
       cancelAnimationFrame(raf);
-      if (musicElement) { musicElement.pause(); musicElement.src = ""; }
+      audioSources.forEach(source => { try { source.stop(); } catch {} });
       if (stream) stream.getTracks().forEach(track => track.stop());
       if (audioContext) await audioContext.close().catch(() => {});
       setExporting(false);
@@ -436,7 +455,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         <div><strong>NYX Video Editor · Working timeline</strong><small>{clips.length} clips · {duration.toFixed(1)} seconds</small></div>
         <span className="nyx-editor-ready">Browser render</span>
       </div>
-      <p className="nyx-editor-help">Add your own photos and videos, trim and reorder clips, add title and subtitle overlays, apply a colour look and export a playable WebM video. MP4 conversion is not available in this browser renderer.</p>
+      <p className="nyx-editor-help">Build a video timeline, mix separate music, dialogue and sound-effect tracks, add titles and colour looks, then export MP4 when your browser supports it or WebM otherwise.</p>
       <div className="nyx-editor-export-options">
         <label>Frame <select value={aspectRatio} onChange={e => setAspectRatio(e.target.value)}><option value="9:16">Vertical · 9:16</option><option value="16:9">Landscape · 16:9</option><option value="1:1">Square · 1:1</option></select></label>
         <label>Resolution <select value={resolution} onChange={e => setResolution(e.target.value)}><option value="720">720 px</option><option value="1080">1080 px</option></select></label>
