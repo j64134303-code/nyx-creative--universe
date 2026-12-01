@@ -121,6 +121,7 @@ type ResearchSource = {
   url: string;
   description: string;
   platform?: string;
+  creator?: string;
   publishedDate?: string;
   verified: boolean;
 };
@@ -2050,11 +2051,14 @@ async function createResearchResult(
 
   const soundVideoSearch = /\b(find|search|locate|show|discover)\b[\s\S]{0,100}\b(videos?|posts?|reels?)\b[\s\S]{0,100}\b(using|with|under|to)\b[\s\S]{0,100}\b(sound|song|audio|track)\b/i.test(context.message) ||
     /\b(sound|song|audio|track)\b[\s\S]{0,100}\b(tiktok|instagram|reels?)\b[\s\S]{0,100}\b(videos?|posts?)\b/i.test(context.message);
+  const publicVideoSearch = context.studio.id === "film" &&
+    /\b(find|search|research|locate|discover|show|collect)\b/i.test(context.message) &&
+    /\b(videos?|clips?|reels?|shorts?)\b/i.test(context.message);
   const filmFootageSearch = context.studio.id === "film" &&
     (/\b(create|make|produce|generate|edit|assemble|build|turn)\b/i.test(context.message) &&
       /\b(video|film|montage|reel|trailer|footage|clip|sequence)\b/i.test(context.message) ||
       /\b(real|public|news|archive|historical)\b[\s\S]{0,80}\b(footage|videos?|clips?|photos?|images?)\b/i.test(context.message));
-  const targetedMediaSearch = soundVideoSearch || filmFootageSearch;
+  const targetedMediaSearch = soundVideoSearch || publicVideoSearch || filmFootageSearch;
   const platformDomains = targetedMediaSearch
     ? [
         /tiktok/i.test(context.message) ? "tiktok.com" : null,
@@ -2082,9 +2086,11 @@ async function createResearchResult(
         api_key: TAVILY_API_KEY,
         query: soundVideoSearch
           ? safeString(context.message, 1400) + " exact sound audio uses public videos posts creator links"
-          : filmFootageSearch
-            ? safeString(context.message, 1100) + " real news footage video clips photographs original publisher source links Kenya 2024"
-            : safeString(context.message, 700),
+          : publicVideoSearch
+            ? safeString(context.message, 1200) + " public video posts original video links creator profile platform"
+            : filmFootageSearch
+              ? safeString(context.message, 1100) + " real news footage video clips photographs original publisher source links Kenya 2024"
+              : safeString(context.message, 700),
         topic: "general",
         search_depth: targetedMediaSearch ? "advanced" : "basic",
         max_results: targetedMediaSearch ? 15 : 8,
@@ -2120,13 +2126,22 @@ async function createResearchResult(
         ) return null;
 
         if (parsedUrl.username || parsedUrl.password) return null;
-        if (soundVideoSearch && !isLikelyPublicVideoPost(parsedUrl)) return null;
+        if ((soundVideoSearch || publicVideoSearch) && !isLikelyPublicVideoPost(parsedUrl)) return null;
+
+        const host = parsedUrl.hostname.replace(/^www\./i, "").toLowerCase();
+        const segments = parsedUrl.pathname.split("/").filter(Boolean);
+        let creator: string | undefined;
+        if (host.endsWith("tiktok.com") && segments[0]?.startsWith("@")) creator = segments[0];
+        else if (host.endsWith("instagram.com") && segments[0] && !["reel", "reels", "p", "tv", "stories"].includes(segments[0])) creator = "@" + segments[0];
+        else if (host === "x.com" || host === "twitter.com") creator = segments[0] ? "@" + segments[0] : undefined;
+        else if (host.endsWith("youtube.com") && segments[0]?.startsWith("@")) creator = segments[0];
 
         return {
           title: safeString(item.title, 300) || parsedUrl.hostname,
           url: parsedUrl.toString(),
           description: safeString(item.content, 1200),
-          platform: parsedUrl.hostname.replace(/^www\./i, ""),
+          platform: host,
+          creator,
           publishedDate: safeString(item.published_date, 40) || undefined,
           verified: false
         };
