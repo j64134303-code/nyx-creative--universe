@@ -1,7 +1,7 @@
 import { supabase } from "../lib/supabase";
 
 const BUCKET = "nyx-project-assets";
-const MAX_FILE_BYTES = 20 * 1024 * 1024;
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 function safeFileName(name) {
   return String(name || "asset")
@@ -42,7 +42,7 @@ export async function saveProjectAsset({
 }) {
   if (!(file instanceof File)) throw new Error("Choose a file to upload.");
   if (file.size > MAX_FILE_BYTES) {
-    throw new Error("This file is larger than NYX's 20 MB upload limit.");
+    throw new Error("This file is larger than NYX's 50 MB upload limit.");
   }
 
   const user = await getOwner();
