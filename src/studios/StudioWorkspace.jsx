@@ -144,6 +144,7 @@ export default function StudioWorkspace({
   const [assetError, setAssetError] = useState("");
   const [mediaPromptDraft, setMediaPromptDraft] = useState("");
   const [filmEditCommand, setFilmEditCommand] = useState(null);
+  const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
 
 
   const bottomRef = useRef(null);
@@ -660,24 +661,24 @@ export default function StudioWorkspace({
         setMediaPromptDraft(creatorMessage);
       }
       const asksForLocalEdit = studioId === "film" &&
-        /\\b(edit|assemble|cut|trim|montage|turn .* into|put .* together|make .* video)\\b/i.test(creatorMessage) &&
+        /\b(edit|assemble|cut|trim|montage|turn .* into|put .* together|make .* video)\b/i.test(creatorMessage) &&
         projectAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
       if (asksForLocalEdit) {
-        const requestedTitle = creatorMessage.match(/\\b(?:title|call it|name it)\\s+(?:the video\\s+)?["']?([^"'.\\n]{2,60})/i)?.[1]?.trim();
-        const aspectRatio = /\\b(landscape|horizontal|16:9)\\b/i.test(creatorMessage) ? "16:9" :
-          /\\b(square|1:1)\\b/i.test(creatorMessage) ? "1:1" :
-          /\\b(vertical|portrait|reel|tiktok|9:16)\\b/i.test(creatorMessage) ? "9:16" : undefined;
-        const colour = /\\bblack and white|monochrome|mono\\b/i.test(creatorMessage) ? "mono" :
-          /\\bwarm\\b/i.test(creatorMessage) ? "warm" :
-          /\\bcool\\b/i.test(creatorMessage) ? "cool" :
-          /\\bvivid|vibrant\\b/i.test(creatorMessage) ? "vivid" : undefined;
+        const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\\s+(?:the video\\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim();
+        const aspectRatio = /\b(landscape|horizontal|16:9)\b/i.test(creatorMessage) ? "16:9" :
+          /\b(square|1:1)\b/i.test(creatorMessage) ? "1:1" :
+          /\b(vertical|portrait|reel|tiktok|9:16)\b/i.test(creatorMessage) ? "9:16" : undefined;
+        const colour = /\bblack and white|monochrome|mono\b/i.test(creatorMessage) ? "mono" :
+          /\bwarm\b/i.test(creatorMessage) ? "warm" :
+          /\bcool\b/i.test(creatorMessage) ? "cool" :
+          /\bvivid|vibrant\b/i.test(creatorMessage) ? "vivid" : undefined;
         setFilmEditCommand({
           id: "film-edit-" + Date.now().toString(36),
           prompt: creatorMessage,
           title: requestedTitle,
           aspectRatio,
           colour,
-          transition: /\\b(wipe|zoom)\\b/i.test(creatorMessage) ? creatorMessage.match(/\\b(wipe|zoom)\\b/i)[1].toLowerCase() : "fade"
+          transition: /\b(wipe|zoom)\b/i.test(creatorMessage) ? creatorMessage.match(/\b(wipe|zoom)\b/i)[1].toLowerCase() : "fade"
         });
       }
       setConversations(items => items.map(item => item.id === threadId ? { ...item, title: activeTitle, updated_at: new Date().toISOString() } : item));
@@ -1535,6 +1536,7 @@ export default function StudioWorkspace({
             }}
             onAutoResult={async result => {
               if (!result?.message) return;
+              if (result.success && result.videoUrl) setFilmRenderedVideo({ url: result.videoUrl, fileName: result.fileName || "nyx-edited-video" });
               const item = {
                 id: "film-edit-result-" + result.id,
                 role: "assistant",
@@ -1641,6 +1643,14 @@ export default function StudioWorkspace({
               )}
             </article>
           ))}
+
+          {studioId === "film" && filmRenderedVideo && (
+            <div className="nyx-film-inline-preview">
+              <strong>Your edited video</strong>
+              <video src={filmRenderedVideo.url} controls playsInline preload="metadata" />
+              <a href={filmRenderedVideo.url} download={filmRenderedVideo.fileName}>Download video</a>
+            </div>
+          )}
 
           {loading && (
             <div className="nyx-chat-typing">
