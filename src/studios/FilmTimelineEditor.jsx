@@ -153,6 +153,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const firstAudio = audioAssets[0];
     if (!firstAudio) { setError("Upload an audio file to this project first."); return; }
     setAudioTracks(current => [...current, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: firstAudio.id, type, startAt: 0, inPoint: 0, outPoint: null, volume: type === "music" ? 35 : 85, fadeIn: 0, fadeOut: 0 }]);
+    if (type === "music") setMusicId(firstAudio.id);
     setError("");
   }
   function updateAudioTrack(id, key, value) {
@@ -489,7 +490,35 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       </div>
       {renderedUrl && <div className="nyx-editor-output"><strong>Latest rendered video</strong><video src={renderedUrl} controls playsInline /><a href={renderedUrl} download="nyx-edited-video.webm">Download edited video</a></div>}
       <div className="nyx-editor-export">
-        <label>Background music<select value={musicId} onChange={e => setMusicId(e.target.value)}><option value="">No music</option>{audioAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.file_name}</option>)}</select></label>
+        <div className="nyx-editor-audio-mixer">
+          <div className="nyx-editor-audio-heading"><strong>Audio mixer · Separate tracks</strong><small>{audioTracks.length} audio tracks</small></div>
+          <div className="nyx-editor-audio-add">
+            <button type="button" onClick={() => addAudioTrack("music")} disabled={!audioAssets.length}>＋ Music</button>
+            <button type="button" onClick={() => addAudioTrack("dialogue")} disabled={!audioAssets.length}>＋ Dialogue / voice</button>
+            <button type="button" onClick={() => addAudioTrack("sfx")} disabled={!audioAssets.length}>＋ Sound effect</button>
+          </div>
+          {!audioAssets.length && <small>Upload music, dialogue or sound effects to this project to add audio tracks.</small>}
+          {audioTracks.map((track, index) => {
+            const selected = audioAssets.find(asset => asset.id === track.assetId);
+            return <div className="nyx-editor-audio-track" key={track.id}>
+              <div className="nyx-editor-audio-track-head">
+                <b>{index + 1}. {track.type === "sfx" ? "Sound effect" : track.type === "dialogue" ? "Dialogue / voice" : "Music"}</b>
+                <button type="button" onClick={() => setAudioTracks(current => current.filter(item => item.id !== track.id))}>Remove</button>
+              </div>
+              <label>Audio file<select value={track.assetId} onChange={e => updateAudioTrack(track.id, "assetId", e.target.value)}>{audioAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.file_name}</option>)}</select></label>
+              <div className="nyx-editor-audio-grid">
+                <label>Track type<select value={track.type} onChange={e => updateAudioTrack(track.id, "type", e.target.value)}><option value="music">Music</option><option value="dialogue">Dialogue / voice</option><option value="sfx">Sound effect</option></select></label>
+                <label>Starts at (s)<input type="number" min="0" step="0.1" value={track.startAt} onChange={e => updateAudioTrack(track.id, "startAt", Math.max(0, Number(e.target.value) || 0))} /></label>
+                <label>Audio in (s)<input type="number" min="0" step="0.1" value={track.inPoint} onChange={e => updateAudioTrack(track.id, "inPoint", Math.max(0, Number(e.target.value) || 0))} /></label>
+                <label>Audio out (s)<input type="number" min="0" step="0.1" placeholder="Full file" value={track.outPoint ?? ""} onChange={e => updateAudioTrack(track.id, "outPoint", e.target.value === "" ? null : Math.max(0.1, Number(e.target.value) || 0.1))} /></label>
+                <label>Volume · {track.volume}%<input type="range" min="0" max="100" value={track.volume} onChange={e => updateAudioTrack(track.id, "volume", Number(e.target.value))} /></label>
+                <label>Fade in (s)<input type="number" min="0" step="0.1" value={track.fadeIn} onChange={e => updateAudioTrack(track.id, "fadeIn", Math.max(0, Number(e.target.value) || 0))} /></label>
+                <label>Fade out (s)<input type="number" min="0" step="0.1" value={track.fadeOut} onChange={e => updateAudioTrack(track.id, "fadeOut", Math.max(0, Number(e.target.value) || 0))} /></label>
+              </div>
+              {selected && <small>{selected.file_name}</small>}
+            </div>;
+          })}
+        </div>
         <button type="button" onClick={analyseAndSyncBeats} disabled={analysingBeat || !musicId}>{analysingBeat ? "Analysing beats…" : "Analyse music & sync clip cuts"}</button>
         {beatBpm && <small className="nyx-editor-beat">Detected tempo: approximately {beatBpm} BPM</small>}
         {beatMessage && <p className="nyx-editor-message">{beatMessage}</p>}
