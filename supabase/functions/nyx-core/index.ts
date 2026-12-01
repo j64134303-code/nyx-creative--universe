@@ -352,6 +352,7 @@ type NYXAttachment = {
   mimeType: string;
   kind: "image" | "video" | "audio" | "file";
   url: string;
+  frames: { url: string; seconds: number }[];
 };
 
 type RequestContext = {
@@ -755,7 +756,13 @@ function validateAttachments(value: unknown): NYXAttachment[] {
     if (parsed.protocol !== "https:" || parsed.host !== allowedHost || !parsed.pathname.includes("/storage/v1/object/sign/nyx-chat-attachments/")) {
       throw new Error("An attachment link is not a valid private NYX file link.");
     }
-    return { name, mimeType, kind: kind as NYXAttachment["kind"], url: item.url };
+    const frames = Array.isArray(item.frames) ? item.frames.slice(0, 3).map(frame => {
+      if (!isPlainObject(frame) || typeof frame.url !== "string") throw new Error("A video frame link is invalid.");
+      const frameUrl = new URL(frame.url);
+      if (frameUrl.protocol !== "https:" || frameUrl.host !== allowedHost || !frameUrl.pathname.includes("/storage/v1/object/sign/nyx-chat-attachments/")) throw new Error("A video frame is not a valid private NYX file link.");
+      return { url: frame.url, seconds: Number.isFinite(Number(frame.seconds)) ? Number(frame.seconds) : 0 };
+    }) : [];
+    return { name, mimeType, kind: kind as NYXAttachment["kind"], url: item.url, frames };
   });
 }
 
@@ -5354,7 +5361,11 @@ async function handleRunwayVideoAction(
 async function analyzeNYXAttachments(attachments: NYXAttachment[]): Promise<string> {
   if (!attachments.length) return "";
   const notes: string[] = [];
-  const images = attachments.filter(item => item.kind === "image").slice(0, 3);
+  const imageInputs = [
+    ...attachments.filter(item => item.kind === "image").map(item => ({ url: item.url, label: item.name })),
+    ...attachments.filter(item => item.kind === "video").flatMap(item => item.frames.map(frame => ({ url: frame.url, label: item.name + " at " + frame.seconds + "s" })))
+  ];
+  const images = imageInputs.slice(0, 3);
   if (images.length && GROQ_API_KEY) {
     try {
       const response = await fetchWithTimeout(GROQ_URL, {
@@ -5363,7 +5374,7 @@ async function analyzeNYXAttachments(attachments: NYXAttachment[]): Promise<stri
         body: JSON.stringify({
           model: "qwen/qwen3.8-27b",
           messages: [{ role: "user", content: [
-            { type: "text", text: "Analyze these creator-provided images carefully. Describe visible content, text, setting, objects, composition and relevant details. Do not infer identity or facts not visible. Label uncertainty." },
+            { type: "text", text: "Analyze these creator-provided images and video keyframes carefully. Describe visible content, text, setting, objects, composition and relevant details. The labels identify source files and approximate video times. Do not infer identity or facts not visible. Label uncertainty." },
             ...images.map(item => ({ type: "image_url", image_url: { url: item.url } }))
           ] }],
           temperature: 0.2,
@@ -5380,6 +5391,7 @@ async function analyzeNYXAttachments(attachments: NYXAttachment[]): Promise<stri
   } else if (images.length) {
     notes.push("IMAGE ANALYSIS UNAVAILABLE: Groq is not configured. The files are attached, but their visual contents were not analyzed.");
   }
+  if (imageInputs.length > images.length) notes.push((imageInputs.length - images.length) + " additional image/video frame(s) were not analyzed because the vision model accepts up to 3 images per request.");
   for (const item of attachments.filter(file => file.kind === "audio" || file.kind === "video")) {
     if (!GROQ_API_KEY) {
       notes.push(item.name + ": audio transcription unavailable because Groq is not configured.");
@@ -5416,9 +5428,6 @@ async function analyzeNYXAttachments(attachments: NYXAttachment[]): Promise<stri
     } else {
       notes.push(item.name + ": attached successfully, but automatic content extraction for this document format is not enabled yet.");
     }
-  }
-  for (const item of attachments.filter(file => file.kind === "video")) {
-    notes.push(item.name + ": the audio track may be transcribed, but video frames are not visually analyzed in this version.");
   }
   return notes.length ? "\n\nATTACHED MEDIA ANALYSIS (only report what these results actually establish):\n" + notes.join("\n\n") : "";
 }
