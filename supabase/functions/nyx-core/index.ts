@@ -2239,6 +2239,7 @@ function formatResearchContext(
     lines.push("");
     lines.push(`Title: ${source.title}`);
     lines.push(`Platform / publisher domain: ${source.platform ?? "Not identified"}`);
+    lines.push(`Creator / account: ${source.creator ?? "Not identified by the search result"}`);
     lines.push(`Published date: ${source.publishedDate ?? "Not exposed by the source"}`);
     lines.push(`Original post URL: ${source.url}`);
     lines.push(`Search-result excerpt (not a video transcript or verification): ${source.description}`);
