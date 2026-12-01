@@ -20,6 +20,7 @@ import "./studios.css";
 import MessageContent from "../components/MessageContent";
 import FilmSceneShotManager from "./FilmSceneShotManager";
 import FilmMediaWorkspace from "./FilmMediaWorkspace";
+import FilmTimelineEditor from "./FilmTimelineEditor";
 import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
 import MediaSourceCard from "./MediaSourceCard";
 import AttachmentPicker from "../components/AttachmentPicker";
