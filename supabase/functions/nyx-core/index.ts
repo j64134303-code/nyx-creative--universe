@@ -5208,6 +5208,34 @@ async function handleRunwayVideoAction(
 
       const runwayTaskId = savedTask.input_context?.runwayTaskId;
       if (typeof runwayTaskId !== "string") throw new Error("This task has no valid Runway reference.");
+
+      // Make save retries idempotent. If the server stored the file but the
+      // browser lost the response, a retry returns the existing asset rather
+      // than creating another copy in Project Files.
+      const { data: existingAsset, error: existingAssetError } = await admin
+        .from("nyx_project_assets")
+        .select("id, file_name, mime_type, size_bytes, created_at")
+        .eq("project_id", savedTask.project_id)
+        .eq("user_id", user.id)
+        .eq("studio_id", "film")
+        .eq("metadata->>runwayTaskId", runwayTaskId)
+        .maybeSingle();
+      if (existingAssetError) {
+        throw new Error("NYX could not verify whether this video was already saved. Please retry shortly.");
+      }
+      if (existingAsset) {
+        return new Response(JSON.stringify({
+          success: true,
+          saved: true,
+          asset: existingAsset,
+          alreadySaved: true,
+          message: "This video is already saved in the project's Files."
+        }), {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      }
+
       const providerResponse = await fetch(
         "https://api.dev.runwayml.com/v1/tasks/" + encodeURIComponent(runwayTaskId),
         { method: "GET", headers, signal: AbortSignal.timeout(20000) }
