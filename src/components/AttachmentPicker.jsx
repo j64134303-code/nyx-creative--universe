@@ -1,6 +1,15 @@
 import React, { useRef, useState } from "react";
 import { Plus, Image as ImageIcon, Video, FileText, X, Music2, Paperclip, Camera } from "lucide-react";
 
+function detectKind(file) {
+  const type = String(file?.type || "").toLowerCase();
+  const name = String(file?.name || "").toLowerCase();
+  if (type.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|heic|heif|avif|svg)$/.test(name)) return "image";
+  if (type.startsWith("video/") || /\.(mp4|mov|m4v|webm|mkv|3gp|avi)$/.test(name)) return "video";
+  if (type.startsWith("audio/") || /\.(mp3|m4a|aac|wav|ogg|flac|opus)$/.test(name)) return "audio";
+  return "file";
+}
+
 export default function AttachmentPicker({ files = [], onChange, disabled = false }) {
   const [open, setOpen] = useState(false);
   const [pickerError, setPickerError] = useState("");
@@ -16,13 +25,15 @@ export default function AttachmentPicker({ files = [], onChange, disabled = fals
     if (!selected.length) return;
 
     const additions = selected.map((file, index) => {
+      const kind = detectKind(file);
       let preview = null;
-      if (/^(image|video|audio)\//.test(file.type || "")) {
+      if (["image", "video", "audio"].includes(kind)) {
         try { preview = URL.createObjectURL(file); } catch {}
       }
       return {
         id: `${file.name || "attachment"}-${file.size || 0}-${file.lastModified || 0}-${Date.now()}-${index}`,
         file,
+        kind,
         preview
       };
     });
@@ -56,7 +67,7 @@ export default function AttachmentPicker({ files = [], onChange, disabled = fals
       <input ref={photoRef} hidden type="file" accept="image/*" multiple onChange={addFiles} />
       <input ref={videoRef} hidden type="file" accept="video/*" multiple onChange={addFiles} />
       <input ref={cameraRef} hidden type="file" accept="image/*" capture="environment" onChange={addFiles} />
-      <input ref={fileRef} hidden type="file" accept="*/*" multiple onChange={addFiles} />
+      <input ref={fileRef} hidden type="file" multiple onChange={addFiles} />
       <button type="button" className="nyx-attachment-plus" disabled={disabled || files.length >= 10}
         onClick={() => { setPickerError(""); setOpen(value => !value); }} aria-label="Add attachment" title="Attach photos, videos or files">
         <Plus size={20} />
@@ -65,19 +76,21 @@ export default function AttachmentPicker({ files = [], onChange, disabled = fals
         <button type="button" onClick={() => photoRef.current?.click()}><ImageIcon size={17} /> Gallery photos</button>
         <button type="button" onClick={() => videoRef.current?.click()}><Video size={17} /> Gallery videos</button>
         <button type="button" onClick={() => cameraRef.current?.click()}><Camera size={17} /> Take a photo</button>
-        <button type="button" onClick={() => fileRef.current?.click()}><FileText size={17} /> Browse files</button>
+        <button type="button" onClick={() => fileRef.current?.click()}><FileText size={17} /> Choose from device, Downloads, Drive or other apps</button>
       </div>}
       {pickerError && <div role="alert" className="nyx-attachment-error">{pickerError}</div>}
       {files.length > 0 && <div className="nyx-attachment-staging" aria-label="Attachments ready to send">
         {files.map(item => {
           const file = item.file || {};
           const mimeType = typeof file.type === "string" ? file.type : "";
-          const image = mimeType.startsWith("image/");
-          const video = mimeType.startsWith("video/");
-          const audio = mimeType.startsWith("audio/");
+          const kind = item.kind || detectKind(file);
+          const image = kind === "image";
+          const video = kind === "video";
+          const audio = kind === "audio";
+          const thumbStyle = { display: "block", width: 64, height: 56, flex: "0 0 64px", objectFit: "cover", borderRadius: 7, background: "#09060d" };
           return <div className="nyx-attachment-preview" key={item.id}>
-            {image && item.preview ? <img className="nyx-attachment-thumb" src={item.preview} alt={file.name || "Selected photo"} /> :
-              video && item.preview ? <video className="nyx-attachment-thumb" src={item.preview} controls playsInline preload="metadata" /> :
+            {image && item.preview ? <img className="nyx-attachment-thumb" style={thumbStyle} src={item.preview} alt={file.name || "Selected photo"} /> :
+              video && item.preview ? <video className="nyx-attachment-thumb" style={thumbStyle} src={item.preview} controls playsInline preload="metadata" /> :
               <div className="nyx-attachment-file-icon">
                 {audio ? <Music2 size={20} /> : image ? <ImageIcon size={20} /> : video ? <Video size={20} /> : <Paperclip size={20} />}
               </div>}
