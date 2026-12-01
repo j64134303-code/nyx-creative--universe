@@ -24,7 +24,7 @@ import FilmTimelineEditor from "./FilmTimelineEditor";
 import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
 import MediaSourceCard from "./MediaSourceCard";
 import AttachmentPicker from "../components/AttachmentPicker";
-import { uploadMessageAttachments, attachmentDisplay } from "../lib/MessageAttachments";
+import { uploadMessageAttachments, attachmentDisplay, refreshMessageAttachments } from "../lib/MessageAttachments";
 
 const QUICK_IDEAS = {
   music: [
@@ -571,6 +571,19 @@ export default function StudioWorkspace({
         setMessages(previous => previous.map(item => item.id === userMessage.id ? { ...item, metadata: userMessage.metadata } : item));
         setStagedAttachments([]);
       }
+      // Keep the latest uploaded chat media available to follow-up questions.
+      // Chat attachments are separate from saved project assets. Re-sign their
+      // private Storage paths on every request because signed URLs expire.
+      let requestAttachments = uploadedAttachments;
+      if (!requestAttachments.length) {
+        const latestMediaMessage = [...previousMessages].reverse().find(item =>
+          item.role === "user" && Array.isArray(item.metadata?.attachments) && item.metadata.attachments.length > 0
+        );
+        if (latestMediaMessage) {
+          requestAttachments = await refreshMessageAttachments(latestMediaMessage.metadata.attachments);
+        }
+      }
+
       if (previousMessages.length === 0) {
         const title = makeConversationTitle(finalCreatorMessage);
         await renameStudioConversation({ conversationId: threadId, title });
@@ -593,13 +606,13 @@ export default function StudioWorkspace({
         contextDraft ? "CREATOR-EDITED WORKSPACE CONTEXT:\n" + contextDraft : "",
         requestAssets.length
           ? [
-              "SHARED PROJECT ASSET MANIFEST (metadata only; media contents have not yet been visually/audio analyzed):",
+              "SHARED PROJECT ASSET MANIFEST (metadata only; this is separate from the current chat attachments, which are passed to the media-analysis pipeline independently):",
               ...requestAssets.map(asset => {
                 const size = Number(asset.size_bytes || 0);
                 const type = asset.asset_type || "file";
                 return `- ${asset.file_name || "Unnamed asset"} | type: ${type} | MIME: ${asset.mime_type || "unknown"} | bytes: ${size} | uploaded: ${asset.created_at || "unknown"}`;
               }),
-              "Use this manifest to refer to available files and ask the creator which asset to work with when unclear. Do not claim to have viewed, heard, transcribed, or edited any asset unless a connected media-analysis or production service actually did so."
+              "Use this manifest only to refer to saved project files. Do not use it to decide whether a current chat attachment exists. Current chat attachments are supplied separately for analysis. Do not claim to have viewed, heard, transcribed, or edited any asset unless a connected media-analysis or production service actually did so."
             ].join("\n")
           : "No shared project assets are currently attached."
       ].filter(Boolean).join("\n\n");
@@ -704,7 +717,7 @@ export default function StudioWorkspace({
           filmResearch = await runStudioRequest({
             studioId: "film",
             message: finalCreatorMessage,
-            attachments: uploadedAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [] })),
+            attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
             history: previousMessages,
             projectId: projectForRequest,
             workspaceContext: workspaceContext + "\n\nFILM RESEARCH HANDOFF: Find relevant visual references, real footage/photo sources, and mood-matched music where requested. Clearly separate viewable references from assets licensed or permitted for reuse. Do not claim to download or analyse media."
@@ -742,7 +755,7 @@ export default function StudioWorkspace({
         output = await runStudioRequest({
           studioId,
           message: finalCreatorMessage,
-          attachments: uploadedAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url })),
+          attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
           history: previousMessages,
           projectId: projectForRequest || null,
           workspaceContext
