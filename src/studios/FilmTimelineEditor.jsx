@@ -8,6 +8,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [audioTracks, setAudioTracks] = useState([]);
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
+  const [captions, setCaptions] = useState([]);
   const [aspectRatio, setAspectRatio] = useState("9:16");
   const [resolution, setResolution] = useState("720");
   const [colour, setColour] = useState("natural");
@@ -42,6 +43,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setAudioTracks(Array.isArray(saved.audioTracks) ? saved.audioTracks : []);
       setTitle(typeof saved.title === "string" ? saved.title : "");
       setSubtitle(typeof saved.subtitle === "string" ? saved.subtitle : "");
+      setCaptions(Array.isArray(saved.captions) ? saved.captions.filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && typeof item.text === "string").slice(0, 100) : []);
       setAspectRatio(["9:16", "16:9", "1:1"].includes(saved.aspectRatio) ? saved.aspectRatio : "9:16");
       setResolution(["720", "1080"].includes(saved.resolution) ? saved.resolution : "720");
       setColour(["natural", "warm", "cool", "mono", "vivid"].includes(saved.colour) ? saved.colour : "natural");
@@ -54,9 +56,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   useEffect(() => {
     if (loadedStorageKey !== storageKey) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ clips, musicId, audioTracks, title, subtitle, aspectRatio, resolution, colour }));
+      localStorage.setItem(storageKey, JSON.stringify({ clips, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour }));
     } catch {}
-  }, [loadedStorageKey, storageKey, clips, musicId, audioTracks, title, subtitle, aspectRatio, resolution, colour]);
+  }, [loadedStorageKey, storageKey, clips, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -334,7 +336,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       recorder.start(500);
 
 
-      const drawFrame = (item, elapsed, nextItem, fade) => {
+      const drawFrame = (item, elapsed, nextItem, fade, timelineTime = 0) => {
         const element = item.element;
         ctx.fillStyle = "#050408";
         ctx.fillRect(0, 0, width, height);
@@ -389,6 +391,33 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             ctx.fillText(subtitle.trim().slice(0, 120), width / 2, height - bandHeight * 0.24, width - 60);
           }
         }
+        const activeCaption = captions.find(caption => timelineTime >= caption.start && timelineTime < caption.end);
+        if (activeCaption?.text) {
+          const captionText = String(activeCaption.text).slice(0, 180);
+          const captionY = Math.round(height * 0.82);
+          ctx.save();
+          ctx.font = `bold ${Math.round(width * 0.038)}px Arial`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          const maxWidth = width * 0.88;
+          const words = captionText.split(/\\s+/);
+          const lines = [];
+          let line = "";
+          for (const word of words) {
+            const candidate = line ? line + " " + word : word;
+            if (ctx.measureText(candidate).width > maxWidth && line) { lines.push(line); line = word; }
+            else line = candidate;
+          }
+          if (line) lines.push(line);
+          const visibleLines = lines.slice(0, 3);
+          const lineHeight = Math.round(width * 0.05);
+          const boxHeight = visibleLines.length * lineHeight + 22;
+          ctx.fillStyle = "rgba(0,0,0,.72)";
+          ctx.fillRect(width * 0.04, captionY - boxHeight / 2, width * 0.92, boxHeight);
+          ctx.fillStyle = "#fff";
+          visibleLines.forEach((captionLine, index) => ctx.fillText(captionLine, width / 2, captionY - ((visibleLines.length - 1) * lineHeight) / 2 + index * lineHeight, maxWidth));
+          ctx.restore();
+        }
       };
 
       let elapsedTotal = 0;
@@ -418,7 +447,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               nextItem.element.play().catch(() => {});
             }
             const fade = nextItem && item.clip.transition !== "cut" ? clamp((local - (length - transitionSeconds)) / transitionSeconds, 0, 1) : 0;
-            drawFrame(item, local, nextItem, fade);
+            drawFrame(item, local, nextItem, fade, elapsedTotal + local);
             const pct = Math.min(99, Math.round(((elapsedTotal + local) / total) * 100));
             setProgress(pct);
             if (local < length) raf = requestAnimationFrame(tick);
@@ -502,6 +531,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (firstAudio) setMusicId(firstAudio.id);
     if (autoCommand.title) setTitle(autoCommand.title);
     if (autoCommand.subtitle) setSubtitle(autoCommand.subtitle);
+    if (Array.isArray(autoCommand.captions)) setCaptions(autoCommand.captions.filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start && typeof item.text === "string").slice(0, 100));
     if (autoCommand.aspectRatio) setAspectRatio(autoCommand.aspectRatio);
     if (autoCommand.colour) setColour(autoCommand.colour);
     if (autoCommand.resolution) setResolution(autoCommand.resolution);
