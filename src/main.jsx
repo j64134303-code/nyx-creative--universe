@@ -59,7 +59,7 @@ class NYXErrorBoundary extends React.Component {
   }
 }
 
-const path = window.location.pathname.replace(/\\/+$/, "") || "/";
+const path = window.location.pathname.replace(new RegExp("/+$"), "") || "/";
 const legalType = path === "/privacy" ? "privacy" : path === "/terms" ? "terms" : null;
 
 ReactDOM.createRoot(document.getElementById("root")).render(
