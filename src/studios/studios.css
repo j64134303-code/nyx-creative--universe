@@ -360,3 +360,19 @@
 .nyx-editor-export-options label{display:flex;flex-direction:column;gap:6px;color:#cdb9df;font-size:10px}
 .nyx-editor-export-options select{min-width:0;width:100%;border:1px solid #40344f;border-radius:8px;background:#100d18;color:#fff;padding:9px;font:inherit;font-size:11px}
 @media(max-width:520px){.nyx-editor-export-options{grid-template-columns:1fr}}
+
+
+/* NYX Film Studio multitrack audio mixer */
+.nyx-editor-audio-mixer{display:flex;flex-direction:column;gap:10px;margin:14px 0;padding:12px;border:1px solid #3a2d4b;border-radius:12px;background:rgba(19,13,29,.72)}
+.nyx-editor-audio-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.nyx-editor-audio-heading small,.nyx-editor-audio-track small{color:#a995b9;font-size:11px}
+.nyx-editor-audio-add{display:flex;gap:7px;flex-wrap:wrap}
+.nyx-editor-audio-add button,.nyx-editor-audio-track-head button{border:1px solid #58416f;border-radius:8px;background:#21152e;color:#eadcf7;padding:8px 10px;font-size:11px}
+.nyx-editor-audio-add button:disabled{opacity:.45}
+.nyx-editor-audio-track{display:flex;flex-direction:column;gap:9px;padding:11px;border:1px solid #463653;border-radius:10px;background:#100d18}
+.nyx-editor-audio-track-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nyx-editor-audio-track label{display:flex;flex-direction:column;gap:5px;min-width:0;color:#cdb9df;font-size:10px}
+.nyx-editor-audio-track select,.nyx-editor-audio-track input:not([type=range]){width:100%;min-width:0;border:1px solid #40344f;border-radius:7px;background:#0b0811;color:#fff;padding:8px;font:inherit;font-size:11px}
+.nyx-editor-audio-track input[type=range]{width:100%;accent-color:#a77bdb}
+.nyx-editor-audio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+@media(min-width:650px){.nyx-editor-audio-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
