@@ -316,14 +316,22 @@ export async function listStudioMessages(conversationId) {
     .order("created_at", { ascending: true })
     .limit(500);
   if (error) throw new Error("NYX could not load this conversation's history.");
-  return (data || []).map(item => ({
-    id: item.id,
-    role: item.role,
-    content: item.content,
-    sources: Array.isArray(item.metadata?.sources) ? item.metadata.sources : [],
-    provider: item.metadata?.provider || null,
-    metadata: item.metadata || {},
-    created_at: item.created_at
+  return Promise.all((data || []).map(async item => {
+    const metadata = item.metadata || {};
+    const attachments = await Promise.all((metadata.attachments || []).map(async file => {
+      if (!file?.path) return file;
+      const { data: signed } = await supabase.storage.from("nyx-chat-attachments").createSignedUrl(file.path, 60 * 10);
+      return { ...file, preview: signed?.signedUrl || null, url: signed?.signedUrl || null, status: "Uploaded" };
+    }));
+    return {
+      id: item.id,
+      role: item.role,
+      content: item.content,
+      sources: Array.isArray(metadata.sources) ? metadata.sources : [],
+      provider: metadata.provider || null,
+      metadata: { ...metadata, attachments },
+      created_at: item.created_at
+    };
   }));
 }
 
