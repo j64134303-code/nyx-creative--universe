@@ -1,11 +1,12 @@
 import React, { useRef, useState } from "react";
-import { Plus, Image as ImageIcon, Video, FileText, X, Music2, Paperclip } from "lucide-react";
+import { Plus, Image as ImageIcon, Video, FileText, X, Music2, Paperclip, Camera } from "lucide-react";
 
 export default function AttachmentPicker({ files = [], onChange, disabled = false }) {
   const [open, setOpen] = useState(false);
   const [pickerError, setPickerError] = useState("");
   const photoRef = useRef(null);
   const videoRef = useRef(null);
+  const cameraRef = useRef(null);
   const fileRef = useRef(null);
 
   const addFiles = event => {
@@ -42,15 +43,17 @@ export default function AttachmentPicker({ files = [], onChange, disabled = fals
     <div className="nyx-attachment-picker">
       <input ref={photoRef} hidden type="file" accept="image/*" multiple onChange={addFiles} />
       <input ref={videoRef} hidden type="file" accept="video/*" multiple onChange={addFiles} />
-      <input ref={fileRef} hidden type="file" multiple onChange={addFiles} />
+      <input ref={cameraRef} hidden type="file" accept="image/*" capture="environment" onChange={addFiles} />
+      <input ref={fileRef} hidden type="file" accept="*/*" multiple onChange={addFiles} />
       <button type="button" className="nyx-attachment-plus" disabled={disabled || files.length >= 10}
         onClick={() => { setPickerError(""); setOpen(value => !value); }} aria-label="Add attachment" title="Attach photos, videos or files">
         <Plus size={20} />
       </button>
       {open && <div className="nyx-attachment-menu">
-        <button type="button" onClick={() => photoRef.current?.click()}><ImageIcon size={17} /> Photos</button>
-        <button type="button" onClick={() => videoRef.current?.click()}><Video size={17} /> Videos</button>
-        <button type="button" onClick={() => fileRef.current?.click()}><FileText size={17} /> Files</button>
+        <button type="button" onClick={() => photoRef.current?.click()}><ImageIcon size={17} /> Gallery photos</button>
+        <button type="button" onClick={() => videoRef.current?.click()}><Video size={17} /> Gallery videos</button>
+        <button type="button" onClick={() => cameraRef.current?.click()}><Camera size={17} /> Take a photo</button>
+        <button type="button" onClick={() => fileRef.current?.click()}><FileText size={17} /> Browse files</button>
       </div>}
       {pickerError && <div role="alert" className="nyx-attachment-error">{pickerError}</div>}
       {files.length > 0 && <div className="nyx-attachment-staging" aria-label="Attachments ready to send">
