@@ -483,7 +483,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       id: asset.id,
       segmentId: "nyx-auto-" + autoCommand.id + "-" + index,
       start: 0,
-      end: asset.asset_type === "image" ? 4 : 5,
+      end: asset.asset_type === "image" ? clamp(autoCommand.clipDuration || 4, 1, 30) : 5,
       transition: index === 0 ? "cut" : (autoCommand.transition || "fade")
     }));
     setClips(nextClips);
@@ -495,7 +495,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       startAt: 0,
       inPoint: 0,
       outPoint: null,
-      volume: 35,
+      volume: clamp(autoCommand.musicVolume ?? 35, 0, 100),
       fadeIn: 1.5,
       fadeOut: 2
     }] : []);
@@ -504,6 +504,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (autoCommand.subtitle) setSubtitle(autoCommand.subtitle);
     if (autoCommand.aspectRatio) setAspectRatio(autoCommand.aspectRatio);
     if (autoCommand.colour) setColour(autoCommand.colour);
+    if (autoCommand.resolution) setResolution(autoCommand.resolution);
     setAutoExportId(autoCommand.id);
     setMessage("NYX is assembling your uploaded media and preparing the video preview…");
   }, [autoCommand?.id, assets]);
