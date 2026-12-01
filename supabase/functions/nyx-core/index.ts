@@ -347,6 +347,13 @@ type ProviderCallResult = {
   model: string;
 };
 
+type NYXAttachment = {
+  name: string;
+  mimeType: string;
+  kind: "image" | "video" | "audio" | "file";
+  url: string;
+};
+
 type RequestContext = {
   user: AuthenticatedUser;
   message: string;
@@ -356,6 +363,7 @@ type RequestContext = {
   studioContext: string;
   selectionMode: StudioSelectionMode;
   selectedStudios: string[];
+  attachments: NYXAttachment[];
 };
 
 type MemoryContext = {
@@ -732,6 +740,25 @@ function validateStudioContext(
    8. REQUEST BODY VALIDATION
 ------------------------- */
 
+function validateAttachments(value: unknown): NYXAttachment[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > 10) throw new Error("Attach up to 10 files per message.");
+  const allowedHost = new URL(SUPABASE_URL).host;
+  return value.map((item): NYXAttachment => {
+    if (!isPlainObject(item)) throw new Error("An attachment record is invalid.");
+    const name = typeof item.name === "string" ? item.name.slice(0, 180) : "Attachment";
+    const mimeType = typeof item.mimeType === "string" ? item.mimeType.slice(0, 120) : "application/octet-stream";
+    const kind = item.kind;
+    if (!["image", "video", "audio", "file"].includes(String(kind))) throw new Error("An attachment type is invalid.");
+    if (typeof item.url !== "string") throw new Error("An attachment URL is missing.");
+    const parsed = new URL(item.url);
+    if (parsed.protocol !== "https:" || parsed.host !== allowedHost || !parsed.pathname.includes("/storage/v1/object/sign/nyx-chat-attachments/")) {
+      throw new Error("An attachment link is not a valid private NYX file link.");
+    }
+    return { name, mimeType, kind: kind as NYXAttachment["kind"], url: item.url };
+  });
+}
+
 function validateNYXRequest(
   value: unknown
 ): Omit<RequestContext, "user"> {
@@ -773,6 +800,7 @@ function validateNYXRequest(
   const selectedStudios = parseSelectedStudios(
     value.selectedStudios
   );
+  const attachments = validateAttachments(value.attachments);
 
   if (
     selectionMode === "manual" &&
@@ -790,7 +818,8 @@ function validateNYXRequest(
     history,
     studioContext,
     selectionMode,
-    selectedStudios
+    selectedStudios,
+    attachments
   };
 }
 
@@ -5322,6 +5351,78 @@ async function handleRunwayVideoAction(
   }
 }
 
+async function analyzeNYXAttachments(attachments: NYXAttachment[]): Promise<string> {
+  if (!attachments.length) return "";
+  const notes: string[] = [];
+  const images = attachments.filter(item => item.kind === "image").slice(0, 3);
+  if (images.length && GROQ_API_KEY) {
+    try {
+      const response = await fetchWithTimeout(GROQ_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${GROQ_API_KEY}` },
+        body: JSON.stringify({
+          model: "qwen/qwen3.8-27b",
+          messages: [{ role: "user", content: [
+            { type: "text", text: "Analyze these creator-provided images carefully. Describe visible content, text, setting, objects, composition and relevant details. Do not infer identity or facts not visible. Label uncertainty." },
+            ...images.map(item => ({ type: "image_url", image_url: { url: item.url } }))
+          ] }],
+          temperature: 0.2,
+          max_tokens: 1200
+        })
+      }, 30000);
+      if (!response.ok) throw new Error("Vision model returned HTTP " + response.status);
+      const payload = await response.json();
+      const description = payload?.choices?.[0]?.message?.content;
+      if (typeof description === "string" && description.trim()) notes.push("IMAGE ANALYSIS (Groq Qwen vision):\n" + description.trim());
+    } catch (error) {
+      notes.push("IMAGE ANALYSIS UNAVAILABLE: " + (error instanceof Error ? error.message : "Vision request failed") + ". Do not claim to have viewed the images.");
+    }
+  } else if (images.length) {
+    notes.push("IMAGE ANALYSIS UNAVAILABLE: Groq is not configured. The files are attached, but their visual contents were not analyzed.");
+  }
+  for (const item of attachments.filter(file => file.kind === "audio" || file.kind === "video")) {
+    if (!GROQ_API_KEY) {
+      notes.push(item.name + ": audio transcription unavailable because Groq is not configured.");
+      continue;
+    }
+    try {
+      const form = new FormData();
+      form.append("model", "whisper-large-v3-turbo");
+      form.append("url", item.url);
+      form.append("response_format", "json");
+      const response = await fetchWithTimeout("https://api.groq.com/openai/v1/audio/transcriptions", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${GROQ_API_KEY}` },
+        body: form
+      }, 45000);
+      if (!response.ok) throw new Error("Transcription returned HTTP " + response.status);
+      const payload = await response.json();
+      if (typeof payload?.text === "string" && payload.text.trim()) notes.push((item.kind === "video" ? "VIDEO AUDIO TRANSCRIPT — " : "AUDIO TRANSCRIPT — ") + item.name + ":\n" + payload.text.trim().slice(0, 12000));
+      else notes.push(item.name + ": no speech transcript was returned.");
+    } catch (error) {
+      notes.push(item.name + ": transcription unavailable (" + (error instanceof Error ? error.message : "request failed") + ").");
+    }
+  }
+  for (const item of attachments.filter(file => file.kind === "file")) {
+    if (item.mimeType.startsWith("text/") || item.mimeType === "application/json") {
+      try {
+        const response = await fetchWithTimeout(item.url, {}, 12000);
+        if (!response.ok) throw new Error("File fetch returned HTTP " + response.status);
+        const text = (await response.text()).slice(0, 12000);
+        notes.push("TEXT FILE CONTENT — " + item.name + ":\n" + text);
+      } catch {
+        notes.push(item.name + ": text content could not be extracted.");
+      }
+    } else {
+      notes.push(item.name + ": attached successfully, but automatic content extraction for this document format is not enabled yet.");
+    }
+  }
+  for (const item of attachments.filter(file => file.kind === "video")) {
+    notes.push(item.name + ": the audio track may be transcribed, but video frames are not visually analyzed in this version.");
+  }
+  return notes.length ? "\n\nATTACHED MEDIA ANALYSIS (only report what these results actually establish):\n" + notes.join("\n\n") : "";
+}
+
 async function handleNYXRequest(
   request: Request,
   body: Record<string, unknown>
@@ -5332,6 +5433,8 @@ async function handleNYXRequest(
   try {
     // 1. Authenticate user and validate request
     const { client, context } = await buildRequestContext(request, body);
+    const attachmentAnalysis = await analyzeNYXAttachments(context.attachments);
+    if (attachmentAnalysis) context.message = context.message + attachmentAnalysis;
 
     // 2. Decide which studios should work together
     const orchestration = buildOrchestration(context);
