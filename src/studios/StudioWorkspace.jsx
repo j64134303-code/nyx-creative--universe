@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Paperclip } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { getStudio } from "./StudioRegistry";
 import {
