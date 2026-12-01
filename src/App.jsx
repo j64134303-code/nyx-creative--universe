@@ -299,6 +299,28 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!user) return;
+    let active = true;
+    (async () => {
+      const refreshed = await Promise.all(conversations.map(async conversation => ({
+        ...conversation,
+        messages: await Promise.all((conversation.messages || []).map(async item => ({
+          ...item,
+          attachments: await Promise.all((item.attachments || []).map(async file => {
+            if (!file.path) return file;
+            const { data } = await supabase.storage.from("nyx-chat-attachments").createSignedUrl(file.path, 60 * 10);
+            return { ...file, url: data?.signedUrl || null, preview: data?.signedUrl || null, status: "Uploaded" };
+          }))
+        })))
+      })));
+      if (active && refreshed.some((conversation, index) => JSON.stringify(conversation) !== JSON.stringify(conversations[index]))) {
+        setConversations(refreshed);
+      }
+    })().catch(error => console.warn("Could not refresh attachment previews:", error));
+    return () => { active = false; };
+  }, [user]);
+
+  useEffect(() => {
     if ((page !== "projects" && page !== "menu") || !user) return;
     let active = true;
     setSavedProjectsLoading(true);
