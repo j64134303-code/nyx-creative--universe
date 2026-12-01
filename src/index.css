@@ -2724,3 +2724,25 @@ p { color: var(--muted); line-height: 1.7; }
   .nyx-legal-content { padding: 30px 17px 42px; }
   .nyx-public-legal-links { padding-bottom: 105px; }
 }
+
+
+/* Shared visible attachment picker and message previews */
+.nyx-composer, .nyx-chat-composer form { position: relative; }
+.nyx-attachment-picker { position: relative; display: flex; align-items: center; flex: 0 0 auto; }
+.nyx-attachment-plus { display:flex; align-items:center; justify-content:center; width:38px; height:38px; border:1px solid #49365d; border-radius:12px; background:#1b1225; color:#e9dcf7; cursor:pointer; }
+.nyx-attachment-plus:disabled { opacity:.45; cursor:not-allowed; }
+.nyx-attachment-menu { position:absolute; z-index:80; bottom:calc(100% + 10px); left:0; min-width:150px; padding:6px; display:grid; gap:4px; border:1px solid #49365d; border-radius:13px; background:#170f20; box-shadow:0 12px 32px #0009; }
+.nyx-attachment-menu button { display:flex; align-items:center; gap:9px; padding:10px; border:0; border-radius:8px; background:transparent; color:#eee6f7; text-align:left; }
+.nyx-attachment-menu button:hover { background:#30203f; }
+.nyx-attachment-staging { position:absolute; z-index:70; bottom:calc(100% + 10px); left:0; width:min(82vw,420px); max-height:42vh; overflow:auto; display:grid; gap:7px; padding:8px; border:1px solid #49365d; border-radius:13px; background:#160e20; box-shadow:0 12px 32px #0009; }
+.nyx-attachment-preview { min-width:0; display:flex; align-items:center; gap:9px; padding:6px; border-radius:9px; background:#24182f; }
+.nyx-attachment-preview img,.nyx-attachment-preview video { width:54px; height:48px; object-fit:cover; border-radius:7px; background:#09060d; }
+.nyx-attachment-file-icon { width:54px; height:48px; display:grid; place-items:center; color:#c7a9ed; }
+.nyx-attachment-file-info { min-width:0; flex:1; display:grid; gap:3px; color:#eee6f7; }
+.nyx-attachment-file-info strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; }
+.nyx-attachment-file-info small { color:#a99ab7; font-size:10px; }
+.nyx-attachment-file-info audio { width:100%; height:28px; }
+.nyx-attachment-preview > button { border:0; background:transparent; color:#cdbbdc; padding:6px; }
+.nyx-message-attachment { display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:8px; color:#d9c9e9; font-size:12px; }
+.nyx-message-attachment img,.nyx-message-attachment video { display:block; max-width:min(100%,280px); max-height:220px; border-radius:10px; object-fit:contain; background:#09060d; }
+.nyx-message-attachment audio { width:min(100%,280px); }
