@@ -20,7 +20,7 @@ const SOURCES = [
 
 const TRANSITIONS = ["cut", "fade", "dissolve", "wipe", "zoom"];
 
-export default function FilmMediaWorkspace({ initialPrompt = "", projectId, projectAssets = [], onUpload, onSendToChat }) {
+export default function FilmMediaWorkspace({ initialPrompt = "", projectId, projectAssets = [], onUpload, onSaveExport, onSendToChat }) {
   const [mode, setMode] = useState("destination");
   const [authenticity, setAuthenticity] = useState("real");
   const [destinations, setDestinations] = useState("");
@@ -479,7 +479,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
       </div>
 
 
-      <FilmTimelineEditor assets={mediaAssets} projectId={projectId} musicSettings={{ startAt: musicStart, fadeIn: musicFadeIn, fadeOut: musicFadeOut, volume: musicVolume }} />
+      <FilmTimelineEditor assets={mediaAssets} projectId={projectId} onSaveExport={onSaveExport} musicSettings={{ startAt: musicStart, fadeIn: musicFadeIn, fadeOut: musicFadeOut, volume: musicVolume }} />
 
       <div className="nyx-media-video-engine">
         <div className="nyx-media-assets-head"><div><strong>Generate a video with NYX</strong><small>Type what you want to see. NYX sends the approved prompt to its connected video engine.</small></div></div>
@@ -503,7 +503,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
         <strong>Engine connection status</strong>
         <p><b>Connected in this workspace:</b> NYX project media library and montage-brief handoff.</p>
         <p><b>Requires provider approval and credentials:</b> TikTok discovery, Instagram media discovery, YouTube search/import, X search, Pinterest discovery and licensed-stock provider APIs.</p>
-        <p><b>First working editor:</b> single-track photo/video assembly, clip in/out trimming, reordering, cut/fade transitions, title overlay, one background audio track, browser rendering, in-studio preview and WebM download. <b>Still to add:</b> multi-track layers, beat-sync tools, subtitles burn-in, advanced colour/effects and MP4 export. Runway generation remains a separate tool.</p>
+        <p><b>Built-in editor:</b> photo/video assembly, trim and split, clip reordering, cut/crossfade/wipe/zoom transitions, title and subtitle overlays, colour looks, beat estimation, separate music/dialogue/SFX tracks with timing, fades and volume, browser rendering, preview and automatic save to Project Files. MP4 is used only when supported by the browser; otherwise export falls back to WebM. Runway generation remains a separate tool.</p>
         <p>Public availability is not reuse permission. Only use media the creator owns, has licensed or has explicit permission to reuse.</p>
       </div>
     </section>
