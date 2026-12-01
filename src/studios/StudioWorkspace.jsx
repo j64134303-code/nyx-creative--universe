@@ -556,8 +556,9 @@ export default function StudioWorkspace({
         conversationId: threadId,
         role: "user",
         content: finalCreatorMessage,
-        metadata: { attachments: [] }
+        metadata: { attachments: stagedAttachments.map(item => ({ name: item.file.name, kind: item.file.type.startsWith("image/") ? "image" : item.file.type.startsWith("video/") ? "video" : item.file.type.startsWith("audio/") ? "audio" : "file", status: "Uploading", preview: item.preview })) }
       });
+      setMessages(previous => [...previous, userMessage]);
       let uploadedAttachments = [];
       if (stagedAttachments.length) {
         uploadedAttachments = await uploadMessageAttachments(stagedAttachments, threadId);
@@ -566,10 +567,9 @@ export default function StudioWorkspace({
           .update({ metadata: { attachments: displayFiles } }).eq("id", userMessage.id);
         if (attachmentMetaError) throw new Error("Files uploaded, but NYX could not save their message details: " + attachmentMetaError.message);
         userMessage.metadata = { ...(userMessage.metadata || {}), attachments: uploadedAttachments.map(file => ({ ...file, status: "Uploaded", preview: file.url })) };
+        setMessages(previous => previous.map(item => item.id === userMessage.id ? { ...item, metadata: userMessage.metadata } : item));
         setStagedAttachments([]);
       }
-      setMessages(previous => [...previous, userMessage]);
-
       if (previousMessages.length === 0) {
         const title = makeConversationTitle(finalCreatorMessage);
         await renameStudioConversation({ conversationId: threadId, title });
