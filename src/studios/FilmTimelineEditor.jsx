@@ -127,6 +127,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) 
     setExporting(true); setProgress(0); setError(""); setMessage("Preparing your timeline…");
     let audioContext;
     let musicElement;
+    let musicGain;
+    let stream;
     let recorder;
     let raf = 0;
     try {
@@ -134,7 +136,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) 
       const height = 1280;
       canvas.width = width;
       canvas.height = height;
-      const stream = canvas.captureStream(30);
+      stream = canvas.captureStream(30);
       if (musicId) {
         const music = assets.find(a => a.id === musicId);
         if (music?.signedUrl) {
@@ -146,12 +148,12 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) 
           audioContext = new (window.AudioContext || window.webkitAudioContext)();
           await audioContext.resume();
           const source = audioContext.createMediaElementSource(musicElement);
-          const gain = audioContext.createGain();
-          gain.gain.value = 0.75;
-          source.connect(gain);
-          gain.connect(audioContext.destination);
+          musicGain = audioContext.createGain();
+          musicGain.gain.value = 0.75;
+          source.connect(musicGain);
+          musicGain.connect(audioContext.destination);
           const destination = audioContext.createMediaStreamDestination();
-          gain.connect(destination);
+          musicGain.connect(destination);
           destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
         }
       }
@@ -288,6 +290,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) 
     } finally {
       cancelAnimationFrame(raf);
       if (musicElement) { musicElement.pause(); musicElement.src = ""; }
+      if (stream) stream.getTracks().forEach(track => track.stop());
       if (audioContext) await audioContext.close().catch(() => {});
       setExporting(false);
     }
