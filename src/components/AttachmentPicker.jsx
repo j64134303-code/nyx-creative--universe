@@ -15,22 +15,34 @@ export default function AttachmentPicker({ files = [], onChange, disabled = fals
     input.value = "";
     if (!selected.length) return;
 
-    const additions = selected.map((file, index) => ({
-      id: `${file.name || "attachment"}-${file.size || 0}-${file.lastModified || 0}-${Date.now()}-${index}`,
-      file
-    }));
+    const additions = selected.map((file, index) => {
+      let preview = null;
+      if (/^(image|video|audio)\//.test(file.type || "")) {
+        try { preview = URL.createObjectURL(file); } catch {}
+      }
+      return {
+        id: `${file.name || "attachment"}-${file.size || 0}-${file.lastModified || 0}-${Date.now()}-${index}`,
+        file,
+        preview
+      };
+    });
 
     try {
       onChange([...files, ...additions].slice(0, 10));
       setPickerError("");
       setOpen(false);
     } catch (error) {
+      additions.forEach(item => { if (item.preview) URL.revokeObjectURL(item.preview); });
       console.error("NYX could not stage the selected attachment:", error);
       setPickerError("NYX couldn't prepare that file. Please try again.");
     }
   };
 
-  const remove = id => onChange(files.filter(file => file.id !== id));
+  const remove = id => {
+    const item = files.find(file => file.id === id);
+    if (item?.preview) URL.revokeObjectURL(item.preview);
+    onChange(files.filter(file => file.id !== id));
+  };
 
   const sizeLabel = bytes => {
     const size = Number(bytes) || 0;
@@ -64,9 +76,11 @@ export default function AttachmentPicker({ files = [], onChange, disabled = fals
           const video = mimeType.startsWith("video/");
           const audio = mimeType.startsWith("audio/");
           return <div className="nyx-attachment-preview" key={item.id}>
-            <div className="nyx-attachment-file-icon">
-              {audio ? <Music2 size={20} /> : image ? <ImageIcon size={20} /> : video ? <Video size={20} /> : <Paperclip size={20} />}
-            </div>
+            {image && item.preview ? <img className="nyx-attachment-thumb" src={item.preview} alt={file.name || "Selected photo"} /> :
+              video && item.preview ? <video className="nyx-attachment-thumb" src={item.preview} controls playsInline preload="metadata" /> :
+              <div className="nyx-attachment-file-icon">
+                {audio ? <Music2 size={20} /> : image ? <ImageIcon size={20} /> : video ? <Video size={20} /> : <Paperclip size={20} />}
+              </div>}
             <div className="nyx-attachment-file-info">
               <strong>{file.name || "Selected attachment"}</strong>
               <small>{audio ? "Audio" : image ? "Photo" : video ? "Video" : (mimeType || "File")} · {sizeLabel(file.size)}</small>
