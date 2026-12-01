@@ -588,10 +588,21 @@ export default function StudioWorkspace({
 
       let output;
       const normalizedCreatorMessage = creatorMessage.toLowerCase();
-      const isVideoCreationRequest = studioId === "film" && /\b(create|generate|make|render|produce|edit|assemble|cut|turn|convert|build)\b/.test(normalizedCreatorMessage) && /\b(video|clip|scene|shot|montage|reel|trailer|footage|photos?|pictures?|film|sequence)\b/.test(normalizedCreatorMessage);
-      const isFilmEditRequest = studioId === "film" && (isVideoCreationRequest || /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|colour|color|music|audio|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage));
-            const hasVisualProjectAssets = requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
-      const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVisualProjectAssets;
+      const asksForRealMedia = /\b(real|actual|existing|public|news|archive)\b[\s-]{0,25}\b(footage|videos?|clips?|photos?|images?)\b/i.test(creatorMessage);
+      const asksToUseOwnMedia = /\b(my|these|those|uploaded|attached|provided)\b[\s\S]{0,45}\b(photos?|pictures?|videos?|clips?|footage)\b/i.test(creatorMessage) ||
+        /\b(using|with|from)\b[\s\S]{0,35}\b(my|these|those|uploaded|attached)\b/i.test(creatorMessage);
+      const explicitlyRequestsAIGeneration = /\b(ai|artificial intelligence|text.to.video|generate new scenes?|new ai footage|synthetic footage)\b/i.test(creatorMessage);
+      // Only prompt-led creation should launch a paid Runway generation.
+      // Editing requests and requests for real/creator-supplied footage must
+      // never be mistaken for permission to create synthetic footage.
+      const isVideoCreationRequest = studioId === "film" &&
+        /\b(create|generate|make|render|produce|build)\b/.test(normalizedCreatorMessage) &&
+        /\b(video|clip|scene|shot|montage|reel|trailer|footage|film|sequence)\b/.test(normalizedCreatorMessage) &&
+        (!asksForRealMedia && !asksToUseOwnMedia || explicitlyRequestsAIGeneration);
+      const isFilmEditRequest = studioId === "film" && (isVideoCreationRequest ||
+        /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|colour|color|music|audio|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage));
+      const hasVisualProjectAssets = requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
+      const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVisualProjectAssets && !explicitlyRequestsAIGeneration;
       const isRunwayConnectionQuestion =
         studioId === "film" &&
         /runway|runaway/.test(normalizedCreatorMessage) &&
@@ -726,7 +737,7 @@ export default function StudioWorkspace({
       });
       setMessages(previous => [...previous, assistantMessage]);
       if (isVideoCreationRequest) {
-        if (studioId === "film" && !hasVisualProjectAssets && projectForRequest) {
+        if (studioId === "film" && projectForRequest && (!hasVisualProjectAssets || explicitlyRequestsAIGeneration)) {
           setFilmVideoRequest({
             id: "film-video-" + Date.now().toString(36),
             prompt: output.videoPrompt || creatorMessage
