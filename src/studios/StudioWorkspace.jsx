@@ -693,7 +693,11 @@ export default function StudioWorkspace({
 
   async function handleAssetUpload(event) {
     const files = Array.from(event.target.files || []);    event.target.value = "";
-    if (files.length === 0 || !projectId || assetBusy) return;
+    if (files.length === 0 || assetBusy) return;
+    if (!projectId) {
+      setError("Create or select a NYX project first, then attach your photos, videos or audio here.");
+      return;
+    }
 
     if (files.length > 10) {
       setAssetError("Please upload up to 10 files at a time.");
@@ -1669,6 +1673,18 @@ export default function StudioWorkspace({
 
         <footer className="nyx-chat-composer">
           <form onSubmit={handleSubmit}>
+            {studioId === "film" && (
+              <label className="nyx-chat-action" title={projectId ? "Add photos, videos or audio to this NYX project" : "Select a NYX project before uploading"}>
+                📎
+                <input
+                  type="file"
+                  accept="image/*,video/*,audio/*"
+                  multiple
+                  hidden
+                  onChange={handleAssetUpload}
+                />
+              </label>
+            )}
             <button
               type="button"
               className="nyx-chat-action"
