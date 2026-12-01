@@ -575,6 +575,10 @@ export default function StudioWorkspace({
       let output;
       const normalizedCreatorMessage = creatorMessage.toLowerCase();
       const isVideoCreationRequest = studioId === "film" && /\b(create|generate|make|render|produce|edit|assemble|cut|turn|convert|build)\b/.test(normalizedCreatorMessage) && /\b(video|clip|scene|shot|montage|reel|trailer|footage|photos?|pictures?|film|sequence)\b/.test(normalizedCreatorMessage);
+      const isFilmEditRequest = studioId === "film" &&
+        /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|colour|color|music|audio|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage);
+      const hasVisualProjectAssets = requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
+      const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectId) && hasVisualProjectAssets;
       const isRunwayConnectionQuestion =
         studioId === "film" &&
         /runway|runaway/.test(normalizedCreatorMessage) &&
@@ -649,6 +653,17 @@ export default function StudioWorkspace({
             };
           }
         }
+      } else if (isFilmEditRequest) {
+        output = {
+          response: !projectId
+            ? "Select a NYX project before editing so I can use and save its media."
+            : !hasVisualProjectAssets
+              ? "I can't find any photos or videos in this project's media library yet. Attach your footage to this project and send the edit request again."
+              : "I'm rendering your video now.",
+          sources: [],
+          provider: "NYX Film Editor",
+          deliverables: []
+        };
       } else {
         output = await runStudioRequest({
           studioId,
@@ -669,9 +684,7 @@ export default function StudioWorkspace({
       if (isVideoCreationRequest) {
         setMediaPromptDraft(creatorMessage);
       }
-      const asksForLocalEdit = studioId === "film" &&
-        /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|colour|color|music|audio|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage) &&
-        requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
+      const asksForLocalEdit = shouldRenderUploadedMedia;
       if (asksForLocalEdit) {
         const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim();
         const aspectRatio = /\b(landscape|horizontal|16:9)\b/i.test(creatorMessage) ? "16:9" :
