@@ -143,7 +143,6 @@ export default function StudioWorkspace({
   const [assetsLoading, setAssetsLoading] = useState(false);
   const [assetBusy, setAssetBusy] = useState(false);
   const [assetError, setAssetError] = useState("");
-  const [mediaPromptDraft, setMediaPromptDraft] = useState("");
   const [filmEditCommand, setFilmEditCommand] = useState(null);
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
@@ -401,7 +400,6 @@ export default function StudioWorkspace({
       setContextDraft("");
       setMessages([]);
       setMessage("");
-      setMediaPromptDraft("");
       setHistoryOpen(false);
     } catch (err) {
       setError(err.message || "Could not start a new workspace.");
@@ -697,7 +695,6 @@ export default function StudioWorkspace({
       });
       setMessages(previous => [...previous, assistantMessage]);
       if (isVideoCreationRequest) {
-        setMediaPromptDraft(creatorMessage);
         if (studioId === "film" && !hasVisualProjectAssets && projectForRequest) {
           setFilmVideoRequest({
             id: "film-video-" + Date.now().toString(36),
@@ -1525,7 +1522,6 @@ export default function StudioWorkspace({
               </>}
             </> : studioMenuSection === "media" ? (
               <FilmMediaWorkspace
-                initialPrompt={mediaPromptDraft}
                 projectId={projectId}
                 projectAssets={projectAssets}
                 onUpload={handleAssetUpload}
