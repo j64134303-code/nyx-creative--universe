@@ -143,6 +143,7 @@ export default function StudioWorkspace({
   const [assetsLoading, setAssetsLoading] = useState(false);
   const [assetBusy, setAssetBusy] = useState(false);
   const [assetError, setAssetError] = useState("");
+  const [assetNotice, setAssetNotice] = useState("");
   const [filmEditCommand, setFilmEditCommand] = useState(null);
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
@@ -810,6 +811,7 @@ export default function StudioWorkspace({
 
     setAssetBusy(true);
     setAssetError("");
+    setAssetNotice("");
     const failures = [];
     let savedCount = 0;
 
@@ -843,6 +845,8 @@ export default function StudioWorkspace({
         setAssetError(
           `${savedCount} of ${files.length} files uploaded. ${failures.join(" | ")}`
         );
+      } else if (savedCount > 0) {
+        setAssetNotice(`${savedCount} file${savedCount === 1 ? "" : "s"} uploaded to this project Files.`);
       }
     } catch (err) {
       setAssetError(err.message || "Could not refresh project assets.");
@@ -1777,6 +1781,15 @@ export default function StudioWorkspace({
           <div className="nyx-chat-error">
             {error}
           </div>
+        )}
+        {assetBusy && (
+          <div className="nyx-thread-meta" role="status">Uploading your file to Project Files…</div>
+        )}
+        {assetNotice && (
+          <div className="nyx-thread-meta" role="status">{assetNotice}</div>
+        )}
+        {assetError && (
+          <div className="nyx-chat-error" role="alert">{assetError}</div>
         )}
 
         <footer className="nyx-chat-composer">
