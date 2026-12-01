@@ -629,8 +629,8 @@ export default function StudioWorkspace({
               // Keep the safe SDK error message if the response body is unavailable.
             }
             diagnostic = String(diagnostic)
-              .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
-              .replace(/(api[_-]?key|secret|token)\\s*[:=]\\s*\\S+/gi, "$1=[redacted]")
+              .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+              .replace(/(api[_-]?key|secret|token)\s*[:=]\s*\S+/gi, "$1=[redacted]")
               .slice(0, 500);
             output = {
               response: "The Runway connection check could not be completed. No video was generated and no credits were spent. Diagnostic: " + diagnostic,
@@ -664,7 +664,7 @@ export default function StudioWorkspace({
         /\b(edit|assemble|cut|trim|montage|turn .* into|put .* together|make .* video)\b/i.test(creatorMessage) &&
         projectAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
       if (asksForLocalEdit) {
-        const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\\s+(?:the video\\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim();
+        const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim();
         const aspectRatio = /\b(landscape|horizontal|16:9)\b/i.test(creatorMessage) ? "16:9" :
           /\b(square|1:1)\b/i.test(creatorMessage) ? "1:1" :
           /\b(vertical|portrait|reel|tiktok|9:16)\b/i.test(creatorMessage) ? "9:16" : undefined;
