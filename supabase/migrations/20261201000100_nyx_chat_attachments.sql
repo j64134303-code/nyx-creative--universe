@@ -6,11 +6,11 @@ values (
   false,
   52428800,
   array[
-    'image/jpeg','image/png','image/webp','image/gif','image/heic',
+    'image/jpeg','image/png','image/webp','image/gif','image/heic','image/heif',
     'video/mp4','video/webm','video/quicktime',
-    'audio/mpeg','audio/mp4','audio/wav','audio/ogg','audio/webm','audio/aac',
+    'audio/mpeg','audio/mp4','audio/wav','audio/ogg','audio/webm','audio/aac','audio/flac','audio/x-wav',
     'application/pdf','text/plain','text/markdown','application/json',
-    'application/zip','application/msword',
+    'application/zip','text/csv','application/rtf','application/msword','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
   ]
 )
