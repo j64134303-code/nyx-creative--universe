@@ -376,3 +376,35 @@
 .nyx-editor-audio-track input[type=range]{width:100%;accent-color:#a77bdb}
 .nyx-editor-audio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 @media(min-width:650px){.nyx-editor-audio-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+
+/* Inline conversational film-render preview */
+.nyx-film-inline-preview {
+  width: min(100%, 680px);
+  margin: 16px auto;
+  padding: 12px;
+  border: 1px solid #49365f;
+  border-radius: 16px;
+  background: #100d18;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nyx-film-inline-preview strong {
+  color: #e9d5ff;
+  font-size: 13px;
+}
+.nyx-film-inline-preview video {
+  display: block;
+  width: min(100%, 420px);
+  max-height: 65vh;
+  margin: 0 auto;
+  border-radius: 12px;
+  background: #050408;
+}
+.nyx-film-inline-preview a {
+  align-self: flex-start;
+  color: #c4a5fd;
+  font-size: 13px;
+  text-decoration: underline;
+}
