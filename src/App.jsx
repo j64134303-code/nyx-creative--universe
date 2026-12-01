@@ -124,7 +124,10 @@ function MessageBubble({ item, searchTerm = "" }) {
 
         {item.attachments?.map((file, index) => (
           <div className="nyx-message-attachment" key={index}>
-            <Paperclip size={14} />
+            {file.kind === "image" && (file.preview || file.url) ? <img src={file.preview || file.url} alt={file.name} /> :
+              file.kind === "video" && (file.preview || file.url) ? <video src={file.preview || file.url} controls playsInline /> :
+              file.kind === "audio" && (file.preview || file.url) ? <audio src={file.preview || file.url} controls /> :
+              <Paperclip size={14} />}
             <span>{file.name}</span>
           </div>
         ))}
