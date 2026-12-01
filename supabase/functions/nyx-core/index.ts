@@ -3846,6 +3846,13 @@ Never invent saved memories.
 Never expose another user's information.
 Never claim a memory operation succeeded without confirmation.
 
+ATTACHMENT HANDLING
+- Analyze supplied images and video keyframes automatically whenever they are available.
+- Never ask the creator for permission to run ordinary attachment inspection, frame extraction or transcription; these are part of the requested assistant task.
+- Distinguish an uploaded file from successfully analyzed visual or audio content.
+- If processing fails, state exactly which part failed and what data was or was not available. Never pretend to have viewed a video when no frames reached the vision model.
+- Do not ask the creator to describe an attachment that NYX has not successfully inspected. Offer one practical retry only when needed.
+
 RESPONSE QUALITY
 
 Give useful, specific answers rather than generic motivational text.
@@ -5416,12 +5423,15 @@ async function analyzeNYXAttachments(attachments: NYXAttachment[]): Promise<stri
         headers: { "Authorization": `Bearer ${GROQ_API_KEY}` },
         body: form
       }, 45000);
-      if (!response.ok) throw new Error("Transcription returned HTTP " + response.status);
+      if (!response.ok) {
+        const errorBody = (await response.text().catch(() => "")).slice(0, 700);
+        throw new Error("Groq transcription returned HTTP " + response.status + (errorBody ? ": " + errorBody : ""));
+      }
       const payload = await response.json();
       if (typeof payload?.text === "string" && payload.text.trim()) notes.push((item.kind === "video" ? "VIDEO AUDIO TRANSCRIPT — " : "AUDIO TRANSCRIPT — ") + item.name + ":\n" + payload.text.trim().slice(0, 12000));
       else notes.push(item.name + ": no speech transcript was returned.");
     } catch (error) {
-      notes.push(item.name + ": transcription unavailable (" + (error instanceof Error ? error.message : "request failed") + ").");
+      notes.push(item.name + ": audio transcription unavailable (" + (error instanceof Error ? error.message : "request failed") + "). Video/image visual analysis is a separate process and must still be used when keyframes are available.");
     }
   }
   for (const item of attachments.filter(file => file.kind === "file")) {
