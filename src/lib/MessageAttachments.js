@@ -158,11 +158,23 @@ export async function uploadMessageAttachments(items, conversationId) {
   for (const item of items) {
     const file = item.file || item;
     if (!(file instanceof File)) throw new Error("An attachment could not be read. Please select it again.");
+    const lowerName = String(file.name || "").toLowerCase();
+    const extensionMime = /\\.mp4$/.test(lowerName) ? "video/mp4"
+      : /\\.(mov|qt)$/.test(lowerName) ? "video/quicktime"
+      : /\\.webm$/.test(lowerName) ? "video/webm"
+      : /\\.(m4v)$/.test(lowerName) ? "video/mp4"
+      : /\\.(mp3)$/.test(lowerName) ? "audio/mpeg"
+      : /\\.(m4a)$/.test(lowerName) ? "audio/mp4"
+      : /\\.(wav)$/.test(lowerName) ? "audio/wav"
+      : /\\.(ogg|oga)$/.test(lowerName) ? "audio/ogg"
+      : "";
+    const mimeType = file.type && file.type !== "application/octet-stream" ? file.type : (extensionMime || file.type || "application/octet-stream");
+    const kind = mimeType.startsWith("image/") ? "image" : mimeType.startsWith("video/") ? "video" : mimeType.startsWith("audio/") ? "audio" : "file";
     if (file.size > MAX_BYTES) throw new Error(file.name + " is larger than NYX's 50 MB limit.");
     const safeName = String(file.name || "attachment").normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-100);
     const path = ownerId + "/" + folderId + "/" + crypto.randomUUID() + "-" + (safeName || "attachment");
     const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
-      contentType: file.type || "application/octet-stream",
+      contentType: mimeType,
       upsert: false
     });
     if (error) throw new Error("Could not upload " + file.name + ": " + error.message);
@@ -171,7 +183,7 @@ export async function uploadMessageAttachments(items, conversationId) {
 
     let frames = [];
     let analysisWarning = "";
-    if (file.type.startsWith("video/")) {
+    if (kind === "video") {
       try {
         const extracted = await extractVideoFrames(file);
         const frameResults = await Promise.allSettled(extracted.map((frame, index) => uploadVideoFrame(frame, ownerId, folderId, file.name, index + 1)));
@@ -185,14 +197,14 @@ export async function uploadMessageAttachments(items, conversationId) {
 
     uploaded.push({
       name: file.name,
-      mimeType: file.type || "application/octet-stream",
+      mimeType,
       size: file.size,
       bucket: BUCKET,
       path,
       url: signed.signedUrl,
       frames,
       analysisWarning,
-      kind: file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : file.type.startsWith("audio/") ? "audio" : "file"
+      kind
     });
   }
   return uploaded;
