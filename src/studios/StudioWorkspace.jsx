@@ -661,7 +661,7 @@ export default function StudioWorkspace({
         setMediaPromptDraft(creatorMessage);
       }
       const asksForLocalEdit = studioId === "film" &&
-        /\b(edit|assemble|cut|trim|montage|turn .* into|put .* together|make .* video)\b/i.test(creatorMessage) &&
+        /\b(edit|assemble|cut|trim|montage|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage) &&
         projectAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
       if (asksForLocalEdit) {
         const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim();
@@ -1559,7 +1559,7 @@ export default function StudioWorkspace({
             }}
           />
         )}
-        {studioId === "film" && mediaPromptDraft && (
+        {studioId === "film" && mediaPromptDraft && !projectAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl) && (
           <div className="nyx-film-workflow-shortcut">
             <span>Video brief received. Research runs with your request; open production tools when you are ready to review generation and editing.</span>
             <button type="button" onClick={() => { setStudioMenuSection("media"); setHistoryOpen(true); }}>Open production tools →</button>
