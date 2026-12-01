@@ -19,8 +19,9 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
   const [error, setError] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [pollFailures, setPollFailures] = useState(0);
   const savedTaskRef = useRef("");
-  const attemptedSaveRef = useRef("");
+  const savingTaskRef = useRef("");
 
   async function prepareVideo(nextPrompt, nextDuration, nextRatio) {
     if (!projectId || !nextPrompt.trim()) return;
@@ -46,7 +47,7 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
   }, [request?.id, projectId]);
 
   async function approveAndGenerate() {
-    if (!estimate || !projectId) return;
+    if (!estimate || !projectId || busy) return;
     setBusy(true); setError(""); setSaveMessage("");
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", {
@@ -54,7 +55,7 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
       });
       if (invokeError) throw invokeError;
       if (!data?.success || !data?.task?.id) throw new Error(data?.message || data?.error || "The video provider did not return a task.");
-      setTask(data.task); setStatus("Generation started. NYX is checking its progress."); setEstimate(null);
+      setTask(data.task); setStatus("Generation started. NYX is checking its progress."); setEstimate(null); setPollFailures(0);
     } catch (err) { setError(err.message || "Video generation could not start."); }
     finally { setBusy(false); }
   }
@@ -62,7 +63,7 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
   useEffect(() => {
     if (!task?.id || !projectId) return undefined;
     const current = String(task.result?.runwayStatus || task.status || "").toUpperCase();
-    if (["SUCCEEDED", "FAILED", "CANCELLED", "COMPLETED"].includes(current)) return undefined;
+    if (["SUCCEEDED", "FAILED", "CANCELLED", "COMPLETED"].includes(current) || pollFailures >= 6) return undefined;
     let cancelled = false;
     let timer;
     const poll = async () => {
@@ -73,46 +74,52 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
         if (invokeError) throw invokeError;
         if (!data?.success) throw new Error(data?.message || data?.error || "Video status check failed.");
         if (cancelled) return;
+        setPollFailures(0);
         const updated = { ...task, status: data.nyxStatus || data.status, result: { ...(task.result || {}), runwayStatus: data.status, output: data.output || [] } };
         setTask(updated); setStatus(data.message || data.status || "Video status updated.");
         const nextStatus = String(data.status || "").toUpperCase();
         if (!["SUCCEEDED", "FAILED", "CANCELLED"].includes(nextStatus)) timer = setTimeout(poll, 7000);
       } catch (err) {
-        if (!cancelled) { setError(err.message || "Could not check generation status."); timer = setTimeout(poll, 12000); }
+        if (!cancelled) {
+          setPollFailures(count => count + 1);
+          setError("Status check failed: " + (err.message || "unknown error") + ". NYX will retry a limited number of times.");
+          timer = setTimeout(poll, 12000);
+        }
       }
     };
     timer = setTimeout(poll, 7000);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [task?.id, task?.status, task?.result?.runwayStatus, projectId]);
+  }, [task?.id, task?.status, task?.result?.runwayStatus, projectId, pollFailures]);
 
-  const outputUrl = (task?.result?.output || []).find(value => typeof value === "string" && /^https?:\/\//i.test(value));
+  const outputUrl = (task?.result?.output || []).find(value => typeof value === "string" && /^https:\/\//i.test(value));
+  const terminalStatus = String(task?.result?.runwayStatus || "").toUpperCase();
 
   async function saveGeneratedVideo() {
-    if (!outputUrl || !onSaveVideo || !task?.id || attemptedSaveRef.current === task.id || savedTaskRef.current === task.id) return;
-    attemptedSaveRef.current = task.id;
+    if (!task?.id || savingTaskRef.current === task.id || savedTaskRef.current === task.id || terminalStatus !== "SUCCEEDED") return;
+    savingTaskRef.current = task.id;
     setSaving(true); setSaveMessage(""); setError("");
     try {
-      const response = await fetch(outputUrl);
-      if (!response.ok) throw new Error("The provider download link could not be fetched.");
-      const blob = await response.blob();
-      if (!blob.size) throw new Error("The downloaded video was empty.");
-      const mime = blob.type || "video/mp4";
-      const extension = mime.includes("webm") ? "webm" : "mp4";
-      const file = new File([blob], "nyx-generated-" + task.id + "." + extension, { type: mime });
-      await onSaveVideo(file);
+      const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", {
+        body: { action: "video_save", studioId: "film", projectId, taskId: task.id }
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.success || !data?.saved) throw new Error(data?.error || "NYX could not save this video.");
       savedTaskRef.current = task.id;
-      setSaveMessage("Saved to this NYX project's Files.");
+      setSaveMessage(data.message || "Saved to this NYX project's Files.");
+      if (onSaveVideo) await onSaveVideo();
     } catch (err) {
-      attemptedSaveRef.current = "";
-      setError("The video is ready, but copying to Project Files failed: " + (err.message || "download blocked").slice(0, 220) + ". Use the download link below to keep a copy.");
-    } finally { setSaving(false); }
+      setError("The video is ready, but NYX could not save it to Project Files: " + (err.message || "save failed"));
+    } finally {
+      savingTaskRef.current = "";
+      setSaving(false);
+    }
   }
 
   useEffect(() => {
-    if (outputUrl && task?.id && onSaveVideo && savedTaskRef.current !== task.id && attemptedSaveRef.current !== task.id) {
+    if (terminalStatus === "SUCCEEDED" && task?.id && savedTaskRef.current !== task.id && savingTaskRef.current !== task.id) {
       saveGeneratedVideo();
     }
-  }, [outputUrl, task?.id]);
+  }, [terminalStatus, task?.id]);
 
   if (!request?.id) return null;
   return (
@@ -130,13 +137,15 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
       )}
       {busy && <p>Preparing or starting your video…</p>}
       {status && <p>{status}</p>}
-      {task && !outputUrl && <p>Generation task: {task.status || "processing"}. NYX will check again automatically.</p>}
+      {task && !outputUrl && terminalStatus !== "FAILED" && <p>Generation task: {task.status || "processing"}. NYX will check again automatically.</p>}
+      {pollFailures >= 6 && <p>Automatic status checks paused after repeated errors. Your generation task remains saved; retry status checking before requesting another render.</p>}
+      {terminalStatus === "FAILED" && <p>Runway reported that this generation failed. Check the error before retrying; avoid submitting a duplicate render.</p>}
       {outputUrl && (
         <div className="nyx-film-inline-preview">
           <strong>Your generated video</strong>
           <video src={outputUrl} controls playsInline preload="metadata" />
-          <a href={outputUrl} target="_blank" rel="noreferrer" download>Download video</a>
-          <button type="button" onClick={saveGeneratedVideo} disabled={saving || !onSaveVideo || savedTaskRef.current === task.id}>{saving ? "Saving…" : savedTaskRef.current === task.id ? "Saved to Project Files" : "Save to Project Files"}</button>
+          <a href={outputUrl} target="_blank" rel="noreferrer">Open / download video</a>
+          <button type="button" onClick={saveGeneratedVideo} disabled={saving || savedTaskRef.current === task.id}>{saving ? "Saving securely…" : savedTaskRef.current === task.id ? "Saved to Project Files" : "Save to Project Files"}</button>
           {saveMessage && <p>{saveMessage}</p>}
         </div>
       )}
