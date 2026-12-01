@@ -673,6 +673,19 @@ export default function StudioWorkspace({
           /\bcool\b/i.test(creatorMessage) ? "cool" :
           /\bvivid|vibrant\b/i.test(creatorMessage) ? "vivid" : undefined;
         const requestedSubtitle = creatorMessage.match(/\b(?:subtitle|caption|lower caption)\s*[:=]?\s*["“]([^"”\n]{1,120})["”]/i)?.[1]?.trim();
+        const toSeconds = value => {
+          const parts = value.split(":").map(Number);
+          return parts.length === 2 ? parts[0] * 60 + parts[1] : 0;
+        };
+        const timedCaptions = [];
+        const captionPattern = /^\s*\[?(\d{1,2}:\d{2}(?:\.\d+)?)\s*(?:-|–|to|>)\s*(\d{1,2}:\d{2}(?:\.\d+)?)\]?\s*[:|-]?\s*(.+?)\s*$/gim;
+        let captionMatch;
+        while ((captionMatch = captionPattern.exec(creatorMessage)) !== null && timedCaptions.length < 100) {
+          const start = toSeconds(captionMatch[1]);
+          const end = toSeconds(captionMatch[2]);
+          const text = captionMatch[3].trim();
+          if (end > start && text) timedCaptions.push({ start, end, text: text.slice(0, 180) });
+        }
         const clipDuration = Number(creatorMessage.match(/\b(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\s*(?:each|per photo|per image|per clip)\b/i)?.[1]) || undefined;
         const resolution = /\b1080(?:p)?\b/i.test(creatorMessage) ? "1080" : /\b720(?:p)?\b/i.test(creatorMessage) ? "720" : undefined;
         const musicVolumeMatch = creatorMessage.match(/\b(?:music|audio)\s+(?:at|volume\s+to)\s*(\d{1,3})\s*%/i);
@@ -681,6 +694,7 @@ export default function StudioWorkspace({
           prompt: creatorMessage,
           title: requestedTitle,
           subtitle: requestedSubtitle,
+          captions: timedCaptions,
           aspectRatio,
           colour,
           resolution,
