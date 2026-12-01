@@ -6,6 +6,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) 
   const [clips, setClips] = useState([]);
   const [musicId, setMusicId] = useState("");
   const [title, setTitle] = useState("");
+  const [subtitle, setSubtitle] = useState("");
+  const [aspectRatio, setAspectRatio] = useState("9:16");
+  const [resolution, setResolution] = useState("720");
+  const [colour, setColour] = useState("natural");
   const [transition, setTransition] = useState("fade");
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -132,8 +136,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) 
     let recorder;
     let raf = 0;
     try {
-      const width = 720;
-      const height = 1280;
+      const width = Number(resolution);
+      const height = aspectRatio === "16:9" ? Math.round(width * 9 / 16) : aspectRatio === "1:1" ? width : Math.round(width * 16 / 9);
       canvas.width = width;
       canvas.height = height;
       stream = canvas.captureStream(30);
@@ -202,8 +206,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) 
         const scale = Math.max(width / sourceWidth, height / sourceHeight);
         const dw = sourceWidth * scale;
         const dh = sourceHeight * scale;
+        const filters = { natural: "none", warm: "sepia(0.22) saturate(1.12)", cool: "saturate(0.92) hue-rotate(12deg)", mono: "grayscale(1)", vivid: "saturate(1.35) contrast(1.08)" };
+        ctx.filter = filters[colour] || "none";
         ctx.globalAlpha = 1;
         ctx.drawImage(element, (width - dw) / 2, (height - dh) / 2, dw, dh);
+        ctx.filter = "none";
         if (nextItem && fade > 0) {
           const next = nextItem.element;
           const nw = next.videoWidth || next.naturalWidth || width;
@@ -213,13 +220,20 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) 
           ctx.drawImage(next, (width - nw * ns) / 2, (height - nh * ns) / 2, nw * ns, nh * ns);
           ctx.globalAlpha = 1;
         }
-        if (title.trim()) {
-          ctx.fillStyle = "rgba(0,0,0,.42)";
-          ctx.fillRect(0, height - 150, width, 150);
+        if (title.trim() || subtitle.trim()) {
+          const bandHeight = Math.round(height * 0.16);
+          ctx.fillStyle = "rgba(0,0,0,.46)";
+          ctx.fillRect(0, height - bandHeight, width, bandHeight);
           ctx.fillStyle = "#ffffff";
-          ctx.font = "bold 42px Arial";
           ctx.textAlign = "center";
-          ctx.fillText(title.trim().slice(0, 48), width / 2, height - 72, width - 60);
+          if (title.trim()) {
+            ctx.font = `bold ${Math.round(width * 0.055)}px Arial`;
+            ctx.fillText(title.trim().slice(0, 64), width / 2, height - bandHeight * (subtitle.trim() ? 0.60 : 0.48), width - 60);
+          }
+          if (subtitle.trim()) {
+            ctx.font = `${Math.round(width * 0.032)}px Arial`;
+            ctx.fillText(subtitle.trim().slice(0, 120), width / 2, height - bandHeight * 0.24, width - 60);
+          }
         }
       };
 
@@ -302,7 +316,12 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) 
         <div><strong>NYX Video Editor · Working timeline</strong><small>{clips.length} clips · {duration.toFixed(1)} seconds</small></div>
         <span className="nyx-editor-ready">Browser render</span>
       </div>
-      <p className="nyx-editor-help">Add your own photos and videos, set clip in/out points, reorder them and export a real playable edit. For this first test, export is WebM (not MP4).</p>
+      <p className="nyx-editor-help">Add your own photos and videos, trim and reorder clips, add title and subtitle overlays, apply a colour look and export a playable WebM video. MP4 conversion is not available in this browser renderer.</p>
+      <div className="nyx-editor-export-options">
+        <label>Frame <select value={aspectRatio} onChange={e => setAspectRatio(e.target.value)}><option value="9:16">Vertical · 9:16</option><option value="16:9">Landscape · 16:9</option><option value="1:1">Square · 1:1</option></select></label>
+        <label>Resolution <select value={resolution} onChange={e => setResolution(e.target.value)}><option value="720">720 px</option><option value="1080">1080 px</option></select></label>
+        <label>Colour <select value={colour} onChange={e => setColour(e.target.value)}><option value="natural">Natural</option><option value="warm">Warm</option><option value="cool">Cool</option><option value="mono">Black & white</option><option value="vivid">Vivid</option></select></label>
+      </div>
       <div className="nyx-editor-preview">
         <canvas ref={canvasRef} width="360" height="640" aria-label="Video render canvas" />
       </div>
@@ -335,6 +354,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) 
         {beatBpm && <small className="nyx-editor-beat">Detected tempo: approximately {beatBpm} BPM</small>}
         {beatMessage && <p className="nyx-editor-message">{beatMessage}</p>}
         <label>On-screen title<input value={title} onChange={e => setTitle(e.target.value)} placeholder="Optional video title" /></label>
+        <label>Subtitle / lower caption<input value={subtitle} onChange={e => setSubtitle(e.target.value)} placeholder="Optional subtitle or caption" /></label>
         <button type="button" onClick={exportVideo} disabled={exporting || !clips.length}>{exporting ? "Rendering video…" : "Render & export video"}</button>
         {exporting && <div className="nyx-editor-progress"><span style={{ width: progress + "%" }} /></div>}
         {message && <p className="nyx-editor-message">{message}</p>}
