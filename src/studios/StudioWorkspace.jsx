@@ -672,12 +672,20 @@ export default function StudioWorkspace({
           /\bwarm\b/i.test(creatorMessage) ? "warm" :
           /\bcool\b/i.test(creatorMessage) ? "cool" :
           /\bvivid|vibrant\b/i.test(creatorMessage) ? "vivid" : undefined;
+        const requestedSubtitle = creatorMessage.match(/\b(?:subtitle|caption|lower caption)\s*[:=]?\s*["“]([^"”\n]{1,120})["”]/i)?.[1]?.trim();
+        const clipDuration = Number(creatorMessage.match(/\b(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\s*(?:each|per photo|per image|per clip)\b/i)?.[1]) || undefined;
+        const resolution = /\b1080(?:p)?\b/i.test(creatorMessage) ? "1080" : /\b720(?:p)?\b/i.test(creatorMessage) ? "720" : undefined;
+        const musicVolumeMatch = creatorMessage.match(/\b(?:music|audio)\s+(?:at|volume\s+to)\s*(\d{1,3})\s*%/i);
         setFilmEditCommand({
           id: "film-edit-" + Date.now().toString(36),
           prompt: creatorMessage,
           title: requestedTitle,
+          subtitle: requestedSubtitle,
           aspectRatio,
           colour,
+          resolution,
+          clipDuration: clipDuration ? Math.min(30, Math.max(1, clipDuration)) : undefined,
+          musicVolume: musicVolumeMatch ? Math.min(100, Number(musicVolumeMatch[1])) : undefined,
           transition: /\b(wipe|zoom)\b/i.test(creatorMessage) ? creatorMessage.match(/\b(wipe|zoom)\b/i)[1].toLowerCase() : "fade"
         });
       }
