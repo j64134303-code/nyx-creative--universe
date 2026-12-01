@@ -716,6 +716,9 @@ export default function App() {
       addAssistantMessage(conversationId, result.response);
     } catch (error) {
       console.error("NYX CORE error:", error);
+      setConversations(previous => previous.map(conversation => conversation.id === conversationId
+        ? { ...conversation, messages: conversation.messages.map(item => item.id === userMessage.id && item.attachments?.length ? { ...item, attachments: item.attachments.map(file => file.status === "Uploading" ? { ...file, status: "Upload failed" } : file) } : item) }
+        : conversation));
 
       addAssistantMessage(
         conversationId,
