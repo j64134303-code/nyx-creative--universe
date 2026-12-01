@@ -53,6 +53,68 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     } catch {}
   }, [loadedStorageKey, storageKey, clips, musicId, title, subtitle, aspectRatio, resolution, colour]);
 
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return undefined;
+    const width = Number(resolution);
+    const height = aspectRatio === "16:9" ? Math.round(width * 9 / 16) : aspectRatio === "1:1" ? width : Math.round(width * 16 / 9);
+    canvas.width = width;
+    canvas.height = height;
+    ctx.fillStyle = "#050408";
+    ctx.fillRect(0, 0, width, height);
+    const clip = clips[0];
+    const asset = clip && assets.find(item => item.id === clip.id);
+    if (!asset?.signedUrl) return undefined;
+    let media;
+    let cancelled = false;
+    const draw = source => {
+      if (cancelled) return;
+      const sw = source.videoWidth || source.naturalWidth || width;
+      const sh = source.videoHeight || source.naturalHeight || height;
+      const scale = Math.max(width / sw, height / sh);
+      const dw = sw * scale;
+      const dh = sh * scale;
+      const filters = { natural: "none", warm: "sepia(0.22) saturate(1.12)", cool: "saturate(0.92) hue-rotate(12deg)", mono: "grayscale(1)", vivid: "saturate(1.35) contrast(1.08)" };
+      ctx.filter = filters[colour] || "none";
+      ctx.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh);
+      ctx.filter = "none";
+      if (title.trim() || subtitle.trim()) {
+        const band = Math.round(height * 0.16);
+        ctx.fillStyle = "rgba(0,0,0,.46)";
+        ctx.fillRect(0, height - band, width, band);
+        ctx.fillStyle = "#fff";
+        ctx.textAlign = "center";
+        if (title.trim()) { ctx.font = `bold ${Math.round(width * 0.055)}px Arial`; ctx.fillText(title.trim().slice(0, 64), width / 2, height - band * (subtitle.trim() ? 0.60 : 0.48), width - 60); }
+        if (subtitle.trim()) { ctx.font = `${Math.round(width * 0.032)}px Arial`; ctx.fillText(subtitle.trim().slice(0, 120), width / 2, height - band * 0.24, width - 60); }
+      }
+    };
+    if (asset.asset_type === "image") {
+      media = new Image();
+      media.crossOrigin = "anonymous";
+      media.onload = () => draw(media);
+      media.src = asset.signedUrl;
+    } else {
+      media = document.createElement("video");
+      media.crossOrigin = "anonymous";
+      media.muted = true;
+      media.playsInline = true;
+      media.preload = "auto";
+      media.onloadedmetadata = () => {
+        if (Number(clip.start) > 0) media.currentTime = Number(clip.start);
+        else if (media.readyState >= 2) draw(media);
+      };
+      media.onloadeddata = () => { if (Number(clip.start) <= 0) draw(media); };
+      media.onseeked = () => draw(media);
+      media.src = asset.signedUrl;
+    }
+    return () => {
+      cancelled = true;
+      if (media instanceof HTMLVideoElement) { media.pause(); media.removeAttribute("src"); media.load(); }
+      else if (media) media.onload = null;
+    };
+  }, [clips, assets, aspectRatio, resolution, colour, title, subtitle]);
+
   function addClip(asset) {
     setClips(current => current.some(c => c.id === asset.id) ? current : [
       ...current,
