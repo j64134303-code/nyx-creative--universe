@@ -143,6 +143,7 @@ export default function StudioWorkspace({
   const [assetBusy, setAssetBusy] = useState(false);
   const [assetError, setAssetError] = useState("");
   const [mediaPromptDraft, setMediaPromptDraft] = useState("");
+  const [filmEditCommand, setFilmEditCommand] = useState(null);
 
 
   const bottomRef = useRef(null);
@@ -657,6 +658,27 @@ export default function StudioWorkspace({
       setMessages(previous => [...previous, assistantMessage]);
       if (isVideoCreationRequest) {
         setMediaPromptDraft(creatorMessage);
+      }
+      const asksForLocalEdit = studioId === "film" &&
+        /\\b(edit|assemble|cut|trim|montage|turn .* into|put .* together|make .* video)\\b/i.test(creatorMessage) &&
+        projectAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
+      if (asksForLocalEdit) {
+        const requestedTitle = creatorMessage.match(/\\b(?:title|call it|name it)\\s+(?:the video\\s+)?["']?([^"'.\\n]{2,60})/i)?.[1]?.trim();
+        const aspectRatio = /\\b(landscape|horizontal|16:9)\\b/i.test(creatorMessage) ? "16:9" :
+          /\\b(square|1:1)\\b/i.test(creatorMessage) ? "1:1" :
+          /\\b(vertical|portrait|reel|tiktok|9:16)\\b/i.test(creatorMessage) ? "9:16" : undefined;
+        const colour = /\\bblack and white|monochrome|mono\\b/i.test(creatorMessage) ? "mono" :
+          /\\bwarm\\b/i.test(creatorMessage) ? "warm" :
+          /\\bcool\\b/i.test(creatorMessage) ? "cool" :
+          /\\bvivid|vibrant\\b/i.test(creatorMessage) ? "vivid" : undefined;
+        setFilmEditCommand({
+          id: "film-edit-" + Date.now().toString(36),
+          prompt: creatorMessage,
+          title: requestedTitle,
+          aspectRatio,
+          colour,
+          transition: /\\b(wipe|zoom)\\b/i.test(creatorMessage) ? creatorMessage.match(/\\b(wipe|zoom)\\b/i)[1].toLowerCase() : "fade"
+        });
       }
       setConversations(items => items.map(item => item.id === threadId ? { ...item, title: activeTitle, updated_at: new Date().toISOString() } : item));
 
@@ -1494,6 +1516,47 @@ export default function StudioWorkspace({
       )}
 
       <div className="nyx-chat-content">
+        {studioId === "film" && projectId && projectAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl) && (
+          <FilmTimelineEditor
+            assets={projectAssets}
+            projectId={projectId}
+            hidden
+            autoCommand={filmEditCommand}
+            onSaveExport={async file => {
+              await saveProjectAsset({
+                projectId,
+                studioId: "film",
+                file,
+                assetType: "video",
+                metadata: { createdBy: "nyx-conversational-film-editor", exportFormat: file.type }
+              });
+              const refreshed = await listProjectAssets({ projectId });
+              setProjectAssets(refreshed);
+            }}
+            onAutoResult={async result => {
+              if (!result?.message) return;
+              const item = {
+                id: "film-edit-result-" + result.id,
+                role: "assistant",
+                content: result.success ? "I've finished the edit. " + result.message : "I couldn't finish the edit. " + result.message,
+                metadata: { provider: "NYX Film Editor", sources: [] }
+              };
+              setMessages(current => [...current, item]);
+              if (activeConversationId) {
+                try {
+                  await saveStudioMessage({
+                    conversationId: activeConversationId,
+                    role: "assistant",
+                    content: item.content,
+                    metadata: { provider: "NYX Film Editor", sources: [], filmEditCommandId: result.id }
+                  });
+                } catch (saveError) {
+                  setError("The edit completed, but its chat result could not be saved: " + (saveError.message || "save error"));
+                }
+              }
+            }}
+          />
+        )}
         {studioId === "film" && mediaPromptDraft && (
           <div className="nyx-film-workflow-shortcut">
             <span>Video brief received. Research runs with your request; open production tools when you are ready to review generation and editing.</span>
