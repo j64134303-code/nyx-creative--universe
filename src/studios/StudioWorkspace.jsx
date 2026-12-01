@@ -249,15 +249,15 @@ export default function StudioWorkspace({
         if (!active) return;
         setConversations(available);
         if (studioId === "film") {
-          // Preserve every saved conversation and project, but open a clean
-          // unsaved thread so new film ideas do not continue the previous film.
+          // Open a clean film conversation without disconnecting the creator's
+          // selected project. The selected project owns the uploaded media,
+          // and clearing it here prevents the hidden renderer from receiving
+          // the project's signed asset URLs.
           setActiveConversationId(null);
           setConversationType("conversation");
           setConversationTitle("");
           setContextDraft("");
           setMessages([]);
-          setProjectId("");
-          try { localStorage.removeItem("nyx-active-project-id"); } catch {}
         } else if (available.length > 0) {
           const selected = available[0];
           setActiveConversationId(selected.id);
