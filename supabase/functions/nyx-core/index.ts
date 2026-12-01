@@ -5374,7 +5374,7 @@ async function analyzeNYXAttachments(attachments: NYXAttachment[]): Promise<stri
         body: JSON.stringify({
           model: "qwen/qwen3.8-27b",
           messages: [{ role: "user", content: [
-            { type: "text", text: "Analyze these creator-provided images and video keyframes carefully. Describe visible content, text, setting, objects, composition and relevant details. The labels identify source files and approximate video times. Do not infer identity or facts not visible. Label uncertainty." },
+            { type: "text", text: "Analyze these creator-provided images and video keyframes carefully. Describe visible content, text, setting, objects, composition and relevant details. The source labels and order are: " + images.map(item => item.label).join("; ") + ". Do not infer identity or facts not visible. Label uncertainty." },
             ...images.map(item => ({ type: "image_url", image_url: { url: item.url } }))
           ] }],
           temperature: 0.2,
