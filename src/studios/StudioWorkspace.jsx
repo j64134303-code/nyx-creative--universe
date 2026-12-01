@@ -589,9 +589,8 @@ export default function StudioWorkspace({
       let output;
       const normalizedCreatorMessage = creatorMessage.toLowerCase();
       const isVideoCreationRequest = studioId === "film" && /\b(create|generate|make|render|produce|edit|assemble|cut|turn|convert|build)\b/.test(normalizedCreatorMessage) && /\b(video|clip|scene|shot|montage|reel|trailer|footage|photos?|pictures?|film|sequence)\b/.test(normalizedCreatorMessage);
-      const isFilmEditRequest = studioId === "film" &&
-        /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|colour|color|music|audio|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage);
-      const hasVisualProjectAssets = requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
+      const isFilmEditRequest = studioId === "film" && (isVideoCreationRequest || /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|colour|color|music|audio|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage));
+            const hasVisualProjectAssets = requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
       const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVisualProjectAssets;
       const isRunwayConnectionQuestion =
         studioId === "film" &&
@@ -672,7 +671,7 @@ export default function StudioWorkspace({
           response: !projectForRequest
             ? "Select a NYX project before editing so I can use and save its media."
             : !hasVisualProjectAssets
-              ? "I can't find any photos or videos in this project's media library yet. Attach your footage to this project and send the edit request again."
+              ? (isVideoCreationRequest ? "Preparing your video…" : "I can't find any photos or videos in this project's media library yet. Attach your footage and send the edit request again.")
               : "I'm rendering your video now.",
           sources: [],
           provider: "NYX Film Editor",
@@ -697,6 +696,10 @@ export default function StudioWorkspace({
       setMessages(previous => [...previous, assistantMessage]);
       if (isVideoCreationRequest) {
         setMediaPromptDraft(creatorMessage);
+        if (studioId === "film" && !hasVisualProjectAssets && projectForRequest) {
+          setStudioMenuSection("media");
+          setHistoryOpen(true);
+        }
       }
       const asksForLocalEdit = shouldRenderUploadedMedia;
       if (asksForLocalEdit) {
