@@ -20,6 +20,7 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
   const [saveMessage, setSaveMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const savedTaskRef = useRef("");
+  const attemptedSaveRef = useRef("");
 
   async function prepareVideo(nextPrompt, nextDuration, nextRatio) {
     if (!projectId || !nextPrompt.trim()) return;
@@ -87,7 +88,8 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
   const outputUrl = (task?.result?.output || []).find(value => typeof value === "string" && /^https?:\/\//i.test(value));
 
   async function saveGeneratedVideo() {
-    if (!outputUrl || !onSaveVideo || !task?.id) return;
+    if (!outputUrl || !onSaveVideo || !task?.id || attemptedSaveRef.current === task.id || savedTaskRef.current === task.id) return;
+    attemptedSaveRef.current = task.id;
     setSaving(true); setSaveMessage(""); setError("");
     try {
       const response = await fetch(outputUrl);
@@ -101,9 +103,16 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
       savedTaskRef.current = task.id;
       setSaveMessage("Saved to this NYX project's Files.");
     } catch (err) {
-      setError("The video is ready, but automatic copying to Project Files failed: " + (err.message || "download blocked").slice(0, 220) + ". Use the download link below to keep a copy.");
+      attemptedSaveRef.current = "";
+      setError("The video is ready, but copying to Project Files failed: " + (err.message || "download blocked").slice(0, 220) + ". Use the download link below to keep a copy.");
     } finally { setSaving(false); }
   }
+
+  useEffect(() => {
+    if (outputUrl && task?.id && onSaveVideo && savedTaskRef.current !== task.id && attemptedSaveRef.current !== task.id) {
+      saveGeneratedVideo();
+    }
+  }, [outputUrl, task?.id]);
 
   if (!request?.id) return null;
   return (
