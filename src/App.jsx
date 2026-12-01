@@ -15,6 +15,8 @@ import Home from "./Home";
 import StudioWorkspace from "./studios/StudioWorkspace";
 import MessageContent from "./components/MessageContent";
 import TikTokAccountPanel from "./components/TikTokAccountPanel";
+import AttachmentPicker from "./components/AttachmentPicker";
+import { uploadMessageAttachments, attachmentDisplay } from "./lib/MessageAttachments";
 
 const STORAGE_KEY = "nyx-conversations-v1";
 
@@ -152,6 +154,7 @@ function MessageBubble({ item, searchTerm = "" }) {
 
 function Composer({ onSend, disabled = false }) {
   const [message, setMessage] = useState("");
+  const [attachments, setAttachments] = useState([]);
   const textareaRef = useRef(null);
 
   const resizeTextarea = (element) => {
@@ -165,10 +168,11 @@ function Composer({ onSend, disabled = false }) {
     event.preventDefault();
     const clean = message.trim();
 
-    if (!clean || disabled) return;
+    if ((!clean && attachments.length === 0) || disabled) return;
 
-    onSend(clean);
+    onSend(clean, attachments);
     setMessage("");
+    setAttachments([]);
     if (textareaRef.current) {
       textareaRef.current.style.height = "25px";
       textareaRef.current.style.overflowY = "hidden";
@@ -177,6 +181,7 @@ function Composer({ onSend, disabled = false }) {
 
   return (
     <form className="nyx-composer" onSubmit={submitMessage}>
+      <AttachmentPicker files={attachments} onChange={setAttachments} disabled={disabled} />
       <textarea
         ref={textareaRef}
         value={message}
@@ -198,7 +203,7 @@ function Composer({ onSend, disabled = false }) {
 
       <button
         type="submit"
-        disabled={!message.trim() || disabled}
+        disabled={(!message.trim() && attachments.length === 0) || disabled}
         aria-label="Send message"
       >
         <Send size={18} />
@@ -505,8 +510,9 @@ export default function App() {
     return message;
   };
 
-  const sendMessage = async (message) => {
+  const sendMessage = async (message, stagedAttachments = []) => {
     if (!activeStudio || generating) return;
+    const creatorMessage = String(message || "").trim() || "Please review the attached file(s) and tell me what you can identify.";
 
     let conversationId = activeConversation;
 
@@ -514,7 +520,7 @@ export default function App() {
       const newConversation = {
         id: makeId(),
         studioId: activeStudio.id,
-        title: getTitle(message),
+        title: getTitle(creatorMessage),
         messages: [],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
@@ -534,7 +540,8 @@ export default function App() {
     const userMessage = {
       id: makeId(),
       role: "user",
-      text: message,
+      text: creatorMessage,
+      attachments: stagedAttachments.map(item => ({ name: item.file.name, mimeType: item.file.type, size: item.file.size, kind: item.file.type.startsWith("image/") ? "image" : item.file.type.startsWith("video/") ? "video" : item.file.type.startsWith("audio/") ? "audio" : "file", preview: item.preview })),
       createdAt: new Date().toISOString()
     };
 
@@ -544,7 +551,7 @@ export default function App() {
           ? {
               ...conversation,
               title: conversation.messages.length === 0
-                ? getTitle(message)
+                ? getTitle(creatorMessage)
                 : conversation.title,
               messages: [...conversation.messages, userMessage],
               updatedAt: new Date().toISOString()
@@ -631,13 +638,20 @@ export default function App() {
         ));
       }
 
+      const uploadedAttachments = await uploadMessageAttachments(stagedAttachments, cloudConversationId);
+      const displayAttachments = attachmentDisplay(uploadedAttachments);
+      setConversations(previous => previous.map(conversation => conversation.id === conversationId
+        ? { ...conversation, messages: conversation.messages.map(item => item.id === userMessage.id ? { ...item, attachments: uploadedAttachments.map((file, index) => ({ ...displayAttachments[index], url: file.url, preview: file.url })) } : item) }
+        : conversation));
+
       const { error: userMessageError } = await supabase
         .from("nyx_messages")
         .insert({
           conversation_id: cloudConversationId,
           user_id: sessionData.session.user.id,
           role: "user",
-          content: message
+          content: creatorMessage,
+          metadata: { attachments: displayAttachments }
         });
 
       if (userMessageError) throw userMessageError;
@@ -658,7 +672,8 @@ export default function App() {
         "nyx-core",
         {
           body: {
-            message,
+            message: creatorMessage,
+            attachments: uploadedAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url })),
             studioId: activeStudio.id,
             studioName: activeStudio.name,
             projectId: cloudProjectId,
