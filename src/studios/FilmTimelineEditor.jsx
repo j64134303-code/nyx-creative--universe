@@ -96,6 +96,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const waitFor = (element, eventName) => new Promise((resolve, reject) => {
+    if ((eventName === "canplay" && element.readyState >= 3) || (eventName === "loadedmetadata" && element.readyState >= 1) || (eventName === "load" && element.complete)) { resolve(); return; }
     const timer = setTimeout(() => reject(new Error("A media file took too long to load. Try a smaller file or check your connection.")), 20000);
     element.addEventListener(eventName, () => { clearTimeout(timer); resolve(); }, { once: true });
     element.addEventListener("error", () => { clearTimeout(timer); reject(new Error("NYX could not read one of the selected media files. Try re-uploading it.")); }, { once: true });
