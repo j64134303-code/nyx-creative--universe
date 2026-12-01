@@ -1437,6 +1437,17 @@ export default function StudioWorkspace({
                 projectId={projectId}
                 projectAssets={projectAssets}
                 onUpload={handleAssetUpload}
+                onSaveExport={async file => {
+                  await saveProjectAsset({
+                    projectId,
+                    studioId: "film",
+                    file,
+                    assetType: "video",
+                    metadata: { createdBy: "film-timeline-editor", exportFormat: file.type }
+                  });
+                  const refreshed = await listProjectAssets({ projectId });
+                  setProjectAssets(refreshed);
+                }}
                 onSendToChat={prompt => { setHistoryOpen(false); handleSubmit(null, prompt); }}
               />
             ) : (
