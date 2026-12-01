@@ -661,7 +661,7 @@ export default function StudioWorkspace({
         setMediaPromptDraft(creatorMessage);
       }
       const asksForLocalEdit = studioId === "film" &&
-        /\b(edit|assemble|cut|trim|montage|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage) &&
+        /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|colour|color|music|audio|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage) &&
         projectAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
       if (asksForLocalEdit) {
         const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim();
