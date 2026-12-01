@@ -10,11 +10,11 @@ export default function AttachmentPicker({ files = [], onChange, disabled = fals
   const photoRef = useRef(null);
   const videoRef = useRef(null);
   const fileRef = useRef(null);
+  const objectUrls = useRef(new Set());
 
   useEffect(() => () => {
-    files.forEach(item => {
-      if (item.preview) URL.revokeObjectURL(item.preview);
-    });
+    objectUrls.current.forEach(url => URL.revokeObjectURL(url));
+    objectUrls.current.clear();
   }, []);
 
   const addFiles = event => {
@@ -24,16 +24,16 @@ export default function AttachmentPicker({ files = [], onChange, disabled = fals
     const additions = selected.map(file => ({
       id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2)}`,
       file,
-      preview: file.type.startsWith("image/") || file.type.startsWith("video/")
-        ? URL.createObjectURL(file) : null
+      preview: URL.createObjectURL(file)
     }));
+    additions.forEach(item => objectUrls.current.add(item.preview));
     onChange([...files, ...additions].slice(0, 10));
     setOpen(false);
   };
 
   const remove = id => {
     const item = files.find(file => file.id === id);
-    if (item?.preview) URL.revokeObjectURL(item.preview);
+    if (item?.preview) { URL.revokeObjectURL(item.preview); objectUrls.current.delete(item.preview); }
     onChange(files.filter(file => file.id !== id));
   };
 
@@ -68,7 +68,7 @@ export default function AttachmentPicker({ files = [], onChange, disabled = fals
             <div className="nyx-attachment-file-info">
               <strong>{file.name}</strong>
               <small>{audio ? "Audio" : image ? "Photo" : video ? "Video" : (file.type || "File")} · {sizeLabel(file.size)}</small>
-              {audio && <audio controls src={URL.createObjectURL(file)} />}
+              {audio && <audio controls src={item.preview} />}
             </div>
             <button type="button" onClick={() => remove(item.id)} aria-label={`Remove ${file.name}`}><X size={15} /></button>
           </div>;
