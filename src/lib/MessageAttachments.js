@@ -34,47 +34,103 @@ async function seekVideo(video, time) {
   if (video.readyState < 2) await waitForMediaEvent(video, "loadeddata");
 }
 
+function captureVideoFrame(video, time) {
+  if (!video.videoWidth || !video.videoHeight || video.readyState < 2) return null;
+  const canvas = document.createElement("canvas");
+  const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+  canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+  canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  try {
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+  } catch {
+    return null;
+  }
+  return new Promise(resolve => canvas.toBlob(blob => resolve(blob ? { blob, seconds: Number(time.toFixed(2)) } : null), "image/jpeg", 0.82));
+}
+
+async function waitForPresentedFrame(video, timeoutMs = 5000) {
+  if (typeof video.requestVideoFrameCallback === "function") {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Timed out waiting for a decoded video frame.")), timeoutMs);
+      video.requestVideoFrameCallback(() => { clearTimeout(timer); resolve(); });
+    });
+    return;
+  }
+  await new Promise(resolve => setTimeout(resolve, 250));
+}
+
 async function extractVideoFrames(file) {
   const localUrl = URL.createObjectURL(file);
   const video = document.createElement("video");
   video.muted = true;
+  video.defaultMuted = true;
   video.playsInline = true;
+  video.setAttribute("playsinline", "");
   video.preload = "auto";
   video.src = localUrl;
+  const frames = [];
+  const errors = [];
+  const addCurrentFrame = async () => {
+    const frame = await captureVideoFrame(video, Number(video.currentTime || 0));
+    if (frame && !frames.some(existing => Math.abs(existing.seconds - frame.seconds) < 0.15)) frames.push(frame);
+  };
+
   try {
     const metadataReady = waitForMediaEvent(video, "loadedmetadata");
     video.load();
     await metadataReady;
     if (!Number.isFinite(video.duration) || video.duration <= 0 || !video.videoWidth || !video.videoHeight) {
-      throw new Error("The video has no readable duration or dimensions.");
+      throw new Error("The browser could not read this video's duration or dimensions. It may use an unsupported codec.");
     }
+    if (video.readyState < 2) await waitForMediaEvent(video, "loadeddata");
+    await addCurrentFrame();
 
     const duration = video.duration;
-    const candidates = duration < 1
-      ? [0]
-      : [Math.min(0.2, duration / 4), duration / 2, Math.max(0, duration - Math.min(0.2, duration / 10))];
-    const times = [...new Set(candidates.map(value => Math.max(0, Math.min(value, duration - 0.04))))];
-    const frames = [];
+    const targets = [...new Set([
+      Math.min(0.25, duration / 5),
+      duration / 2,
+      Math.max(0, duration - Math.min(0.25, duration / 10))
+    ].map(value => Number(Math.max(0, Math.min(value, Math.max(0, duration - 0.05))).toFixed(2))))];
 
-    for (const time of times) {
+    for (const time of targets) {
+      if (frames.length >= 3) break;
       try {
         await seekVideo(video, time);
-        if (!video.videoWidth || !video.videoHeight) continue;
-        const canvas = document.createElement("canvas");
-        const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
-        canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
-        canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
-        const context = canvas.getContext("2d");
-        if (!context) continue;
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.82));
-        if (blob) frames.push({ blob, seconds: Number(time.toFixed(2)) });
+        await addCurrentFrame();
       } catch (error) {
-        console.warn("NYX could not extract a video frame at", time, error);
+        errors.push(error instanceof Error ? error.message : "A video seek failed.");
       }
     }
-    if (!frames.length) throw new Error("The browser could not extract any readable frames from this video.");
-    return frames;
+
+    // Some Android browsers expose metadata but fail to render after seeking.
+    // A muted playback pass gives the decoder another path to present frames.
+    if (frames.length < 2) {
+      try {
+        video.currentTime = 0;
+        if (video.readyState < 2) await waitForMediaEvent(video, "loadeddata");
+        await video.play();
+        const playbackTargets = [Math.min(1, duration / 3), duration / 2, Math.max(0, duration - 0.1)];
+        for (const target of playbackTargets) {
+          if (frames.length >= 3) break;
+          const deadline = Date.now() + 8000;
+          while (video.currentTime < target && Date.now() < deadline) {
+            await waitForPresentedFrame(video, 1500).catch(() => {});
+          }
+          await addCurrentFrame();
+        }
+      } catch (error) {
+        errors.push(error instanceof Error ? error.message : "Video playback fallback failed.");
+      }
+    }
+
+    video.pause();
+    if (!frames.length) {
+      const detail = errors.length ? " " + errors.slice(0, 2).join(" ") : "";
+      throw new Error("The browser decoded the file but could not capture a video frame." + detail);
+    }
+    return frames.slice(0, 3);
   } finally {
     video.pause();
     video.removeAttribute("src");
@@ -82,7 +138,6 @@ async function extractVideoFrames(file) {
     URL.revokeObjectURL(localUrl);
   }
 }
-
 async function uploadVideoFrame(frame, ownerId, folderId, videoName, index) {
   const path = ownerId + "/" + folderId + "/" + crypto.randomUUID() + "-frame-" + index + ".jpg";
   const { error } = await supabase.storage.from(BUCKET).upload(path, frame.blob, { contentType: "image/jpeg", upsert: false });
