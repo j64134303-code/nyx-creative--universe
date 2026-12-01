@@ -159,14 +159,14 @@ export async function uploadMessageAttachments(items, conversationId) {
     const file = item.file || item;
     if (!(file instanceof File)) throw new Error("An attachment could not be read. Please select it again.");
     const lowerName = String(file.name || "").toLowerCase();
-    const extensionMime = /\\.mp4$/.test(lowerName) ? "video/mp4"
-      : /\\.(mov|qt)$/.test(lowerName) ? "video/quicktime"
-      : /\\.webm$/.test(lowerName) ? "video/webm"
-      : /\\.(m4v)$/.test(lowerName) ? "video/mp4"
-      : /\\.(mp3)$/.test(lowerName) ? "audio/mpeg"
-      : /\\.(m4a)$/.test(lowerName) ? "audio/mp4"
-      : /\\.(wav)$/.test(lowerName) ? "audio/wav"
-      : /\\.(ogg|oga)$/.test(lowerName) ? "audio/ogg"
+    const extensionMime = /\.mp4$/.test(lowerName) ? "video/mp4"
+      : /\.(mov|qt)$/.test(lowerName) ? "video/quicktime"
+      : /\.webm$/.test(lowerName) ? "video/webm"
+      : /\.(m4v)$/.test(lowerName) ? "video/mp4"
+      : /\.(mp3)$/.test(lowerName) ? "audio/mpeg"
+      : /\.(m4a)$/.test(lowerName) ? "audio/mp4"
+      : /\.(wav)$/.test(lowerName) ? "audio/wav"
+      : /\.(ogg|oga)$/.test(lowerName) ? "audio/ogg"
       : "";
     const mimeType = file.type && file.type !== "application/octet-stream" ? file.type : (extensionMime || file.type || "application/octet-stream");
     const kind = mimeType.startsWith("image/") ? "image" : mimeType.startsWith("video/") ? "video" : mimeType.startsWith("audio/") ? "audio" : "file";
