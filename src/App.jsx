@@ -676,7 +676,7 @@ export default function App() {
         {
           body: {
             message: creatorMessage,
-            attachments: uploadedAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url })),
+            attachments: uploadedAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [] })),
             studioId: activeStudio.id,
             studioName: activeStudio.name,
             projectId: cloudProjectId,
