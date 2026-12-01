@@ -105,12 +105,6 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
     } finally { setSaving(false); }
   }
 
-  useEffect(() => {
-    if (outputUrl && task?.id && savedTaskRef.current !== task.id && onSaveVideo) {
-      // Saving is creator-triggered below so a provider download is never silently attempted.
-    }
-  }, [outputUrl, task?.id, onSaveVideo]);
-
   if (!request?.id) return null;
   return (
     <section className="nyx-film-inline-generator" aria-live="polite">
