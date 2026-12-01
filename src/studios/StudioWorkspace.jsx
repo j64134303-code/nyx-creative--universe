@@ -1782,16 +1782,38 @@ export default function StudioWorkspace({
         <footer className="nyx-chat-composer">
           <form onSubmit={handleSubmit}>
             {studioId === "film" && (
-              <label className="nyx-chat-action" title={projectId ? "Add photos, videos or audio to this NYX project" : "Select a NYX project before uploading"}>
-                📎
-                <input
-                  type="file"
-                  accept="image/*,video/*,audio/*"
-                  multiple
-                  hidden
-                  onChange={handleAssetUpload}
-                />
-              </label>
+              <div className="nyx-film-media-pickers" aria-label="Add media to film project">
+                <label className="nyx-chat-action" title="Choose photos from Gallery">
+                  🖼
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    hidden
+                    onChange={handleAssetUpload}
+                  />
+                </label>
+                <label className="nyx-chat-action" title="Choose video clips">
+                  🎬
+                  <input
+                    type="file"
+                    accept="video/*"
+                    multiple
+                    hidden
+                    onChange={handleAssetUpload}
+                  />
+                </label>
+                <label className="nyx-chat-action" title="Choose audio files">
+                  ♫
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    multiple
+                    hidden
+                    onChange={handleAssetUpload}
+                  />
+                </label>
+              </div>
             )}
             <button
               type="button"
