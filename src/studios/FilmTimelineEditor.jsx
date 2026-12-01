@@ -258,43 +258,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       canvas.width = width;
       canvas.height = height;
       stream = canvas.captureStream(30);
-      const effectiveAudioTracks = audioTracks.length ? audioTracks : (musicId ? [{ id: "legacy-music", assetId: musicId, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: Number(musicSettings.fadeIn) || 0, fadeOut: Number(musicSettings.fadeOut) || 0 }] : []);
-      if (effectiveAudioTracks.length) {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) throw new Error("This browser does not support audio mixing for video export.");
-        audioContext = new AudioContextClass();
-        await audioContext.resume();
-        const destination = audioContext.createMediaStreamDestination();
-        for (const track of effectiveAudioTracks) {
-          const asset = assets.find(item => item.id === track.assetId);
-          if (!asset?.signedUrl) continue;
-          const response = await fetch(asset.signedUrl);
-          if (!response.ok) throw new Error("NYX could not load audio: " + (asset.file_name || "selected track"));
-          const audioBuffer = await audioContext.decodeAudioData(await response.arrayBuffer());
-          const source = audioContext.createBufferSource();
-          const gain = audioContext.createGain();
-          const offset = clamp(track.inPoint || 0, 0, Math.max(0, audioBuffer.duration - 0.05));
-          const available = Math.max(0.05, audioBuffer.duration - offset);
-          const clipDuration = Math.min(available, track.outPoint == null ? available : Math.max(0.05, Number(track.outPoint) - offset));
-          const startAt = clamp(track.startAt || 0, 0, 3600);
-          const level = clamp(track.volume ?? 80, 0, 100) / 100;
-          const fadeIn = Math.min(clipDuration, Math.max(0, Number(track.fadeIn) || 0));
-          const fadeOut = Math.min(clipDuration, Math.max(0, Number(track.fadeOut) || 0));
-          const startTime = audioContext.currentTime + startAt;
-          gain.gain.setValueAtTime(fadeIn ? 0 : level, startTime);
-          if (fadeIn) gain.gain.linearRampToValueAtTime(level, startTime + fadeIn);
-          if (fadeOut) {
-            gain.gain.setValueAtTime(level, Math.max(startTime + fadeIn, startTime + clipDuration - fadeOut));
-            gain.gain.linearRampToValueAtTime(0, startTime + clipDuration);
-          }
-          source.buffer = audioBuffer;
-          source.connect(gain);
-          gain.connect(destination);
-          source.start(startTime, offset, clipDuration);
-          audioSources.push(source);
-        }
-        destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
-      }
       const prepared = [];
       for (const clip of clips) {
         const asset = assets.find(a => a.id === clip.id);
@@ -321,6 +284,44 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       }
       if (!prepared.length) throw new Error("No usable photos or videos were found in the timeline.");
       const total = prepared.reduce((sum, item) => sum + (item.asset.asset_type === "image" ? item.clip.end - item.clip.start : item.clip.end - item.clip.start), 0);
+      const effectiveAudioTracks = audioTracks.length ? audioTracks : (musicId ? [{ id: "legacy-music", assetId: musicId, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: Number(musicSettings.fadeIn) || 0, fadeOut: Number(musicSettings.fadeOut) || 0 }] : []);
+      if (effectiveAudioTracks.length) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) throw new Error("This browser does not support audio mixing for video export.");
+        audioContext = new AudioContextClass();
+        await audioContext.resume();
+        const destination = audioContext.createMediaStreamDestination();
+        for (const track of effectiveAudioTracks) {
+          const asset = assets.find(item => item.id === track.assetId);
+          if (!asset?.signedUrl) continue;
+          const response = await fetch(asset.signedUrl);
+          if (!response.ok) throw new Error("NYX could not load audio: " + (asset.file_name || "selected track"));
+          const audioBuffer = await audioContext.decodeAudioData(await response.arrayBuffer());
+          const source = audioContext.createBufferSource();
+          const gain = audioContext.createGain();
+          const offset = clamp(track.inPoint || 0, 0, Math.max(0, audioBuffer.duration - 0.05));
+          const available = Math.max(0.05, audioBuffer.duration - offset);
+          const startAt = clamp(track.startAt || 0, 0, Math.max(0, total - 0.05));
+          const requestedDuration = track.outPoint == null ? available : Math.max(0.05, Number(track.outPoint) - offset);
+          const clipDuration = Math.min(available, requestedDuration, Math.max(0.05, total - startAt));
+          const level = clamp(track.volume ?? 80, 0, 100) / 100;
+          const fadeIn = Math.min(clipDuration, Math.max(0, Number(track.fadeIn) || 0));
+          const fadeOut = Math.min(clipDuration, Math.max(0, Number(track.fadeOut) || 0));
+          const startTime = audioContext.currentTime + startAt;
+          gain.gain.setValueAtTime(fadeIn ? 0 : level, startTime);
+          if (fadeIn) gain.gain.linearRampToValueAtTime(level, startTime + fadeIn);
+          if (fadeOut) {
+            gain.gain.setValueAtTime(level, Math.max(startTime + fadeIn, startTime + clipDuration - fadeOut));
+            gain.gain.linearRampToValueAtTime(0, startTime + clipDuration);
+          }
+          source.buffer = audioBuffer;
+          source.connect(gain);
+          gain.connect(destination);
+          source.start(startTime, offset, clipDuration);
+          audioSources.push(source);
+        }
+        destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+      }
       recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4500000 });
       const chunks = [];
       recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
