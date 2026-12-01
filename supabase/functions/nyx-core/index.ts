@@ -5165,6 +5165,101 @@ async function handleRunwayVideoAction(
       });
     }
 
+    if (action === "video_save") {
+      const nyxTaskId = typeof body.taskId === "string" ? body.taskId.trim() : "";
+      if (!isValidUUID(nyxTaskId)) throw new Error("A valid NYX video task ID is required.");
+
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!serviceRoleKey) throw new Error("Secure server-side project saving is not configured. No file was saved.");
+      const admin = createClient(SUPABASE_URL, serviceRoleKey, {
+        auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
+      });
+
+      const { data: savedTask, error: taskError } = await client
+        .from("nyx_studio_tasks")
+        .select("id, project_id, user_id, input_context, result")
+        .eq("id", nyxTaskId)
+        .eq("user_id", user.id)
+        .eq("studio_id", "film")
+        .single();
+      if (taskError || !savedTask) throw new Error("That video task was not found in your account.");
+      await verifyProjectOwnership(client, user.id, savedTask.project_id);
+
+      const runwayTaskId = savedTask.input_context?.runwayTaskId;
+      if (typeof runwayTaskId !== "string") throw new Error("This task has no valid Runway reference.");
+      const providerResponse = await fetch(
+        "https://api.dev.runwayml.com/v1/tasks/" + encodeURIComponent(runwayTaskId),
+        { method: "GET", headers, signal: AbortSignal.timeout(20000) }
+      );
+      const providerData = await providerResponse.json().catch(() => ({}));
+      if (!providerResponse.ok) throw new Error("NYX could not verify the completed video with Runway.");
+      if (String(providerData.status || "").toUpperCase() !== "SUCCEEDED") {
+        throw new Error("Runway has not marked this video as successfully completed yet. No file was saved.");
+      }
+      const outputUrl = Array.isArray(providerData.output)
+        ? providerData.output.find((value: unknown) => typeof value === "string" && /^https:\/\//i.test(value))
+        : null;
+      if (typeof outputUrl !== "string") throw new Error("Runway did not return a downloadable video file.");
+
+      const parsedOutputUrl = new URL(outputUrl);
+      if (parsedOutputUrl.protocol !== "https:" || parsedOutputUrl.username || parsedOutputUrl.password) {
+        throw new Error("Runway returned an unsafe video download address.");
+      }
+      const downloadResponse = await fetch(outputUrl, { signal: AbortSignal.timeout(90000) });
+      if (!downloadResponse.ok) throw new Error("NYX could not download the completed video from Runway.");
+      const contentLength = Number(downloadResponse.headers.get("content-length") || 0);
+      const maxVideoBytes = 50 * 1024 * 1024;
+      if (contentLength > maxVideoBytes) throw new Error("This generated video exceeds NYX's 50 MB project-file limit.");
+      const videoBytes = new Uint8Array(await downloadResponse.arrayBuffer());
+      if (!videoBytes.length) throw new Error("Runway returned an empty video file.");
+      if (videoBytes.length > maxVideoBytes) throw new Error("This generated video exceeds NYX's 50 MB project-file limit.");
+
+      const mimeType = (downloadResponse.headers.get("content-type") || "video/mp4").split(";")[0];
+      if (!["video/mp4", "video/webm", "application/octet-stream"].includes(mimeType)) {
+        throw new Error("Runway returned an unsupported video format.");
+      }
+      const extension = mimeType.includes("webm") ? "webm" : "mp4";
+      const fileName = "nyx-generated-" + nyxTaskId + "." + extension;
+      const storagePath = user.id + "/" + savedTask.project_id + "/" + crypto.randomUUID() + "-" + fileName;
+
+      const { error: uploadError } = await admin.storage
+        .from("nyx-project-assets")
+        .upload(storagePath, videoBytes, { contentType: mimeType, upsert: false });
+      if (uploadError) throw new Error("The video was downloaded, but NYX could not store it: " + uploadError.message);
+
+      const { data: asset, error: recordError } = await admin
+        .from("nyx_project_assets")
+        .insert({
+          project_id: savedTask.project_id,
+          user_id: user.id,
+          studio_id: "film",
+          asset_type: "video",
+          storage_bucket: "nyx-project-assets",
+          storage_path: storagePath,
+          file_name: fileName,
+          mime_type: mimeType,
+          size_bytes: videoBytes.length,
+          metadata: { createdBy: "nyx-server-video-save", runwayTaskId, nyxTaskId }
+        })
+        .select("id, file_name, mime_type, size_bytes, created_at")
+        .single();
+
+      if (recordError || !asset) {
+        await admin.storage.from("nyx-project-assets").remove([storagePath]);
+        throw new Error("The video reached storage, but its NYX Project Files record could not be created.");
+      }
+
+      return new Response(JSON.stringify({
+        success: true,
+        saved: true,
+        asset,
+        message: "Video downloaded by NYX and saved securely to Project Files."
+      }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
+    }
+
     throw new Error("Unsupported Runway video action.");
   } catch (error) {
     console.error("NYX Runway action failed:", error);
