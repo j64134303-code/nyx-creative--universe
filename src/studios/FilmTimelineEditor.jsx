@@ -19,6 +19,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) 
   const [beatMessage, setBeatMessage] = useState("");
   const [analysingBeat, setAnalysingBeat] = useState(false);
   const [error, setError] = useState("");
+  const [loadedStorageKey, setLoadedStorageKey] = useState("");
+  const storageKey = "nyx-film-timeline-v2-" + (projectId || "unassigned");
   const canvasRef = useRef(null);
   const previewVideoRef = useRef(null);
   const imageAssets = useMemo(() => assets.filter(a => a.asset_type === "image" && a.signedUrl), [assets]);
@@ -26,6 +28,30 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {} }) 
   const audioAssets = useMemo(() => assets.filter(a => a.asset_type === "audio" && a.signedUrl), [assets]);
   const playableAssets = useMemo(() => [...imageAssets, ...videoAssets], [imageAssets, videoAssets]);
   const duration = clips.reduce((sum, clip) => sum + Math.max(0.5, clip.end - clip.start), 0);
+
+  useEffect(() => {
+    setLoadedStorageKey("");
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      setClips(Array.isArray(saved.clips) ? saved.clips : []);
+      setMusicId(typeof saved.musicId === "string" ? saved.musicId : "");
+      setTitle(typeof saved.title === "string" ? saved.title : "");
+      setSubtitle(typeof saved.subtitle === "string" ? saved.subtitle : "");
+      setAspectRatio(["9:16", "16:9", "1:1"].includes(saved.aspectRatio) ? saved.aspectRatio : "9:16");
+      setResolution(["720", "1080"].includes(saved.resolution) ? saved.resolution : "720");
+      setColour(["natural", "warm", "cool", "mono", "vivid"].includes(saved.colour) ? saved.colour : "natural");
+    } catch {
+      setClips([]);
+    }
+    setLoadedStorageKey(storageKey);
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (loadedStorageKey !== storageKey) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ clips, musicId, title, subtitle, aspectRatio, resolution, colour }));
+    } catch {}
+  }, [loadedStorageKey, storageKey, clips, musicId, title, subtitle, aspectRatio, resolution, colour]);
 
   function addClip(asset) {
     setClips(current => current.some(c => c.id === asset.id) ? current : [
