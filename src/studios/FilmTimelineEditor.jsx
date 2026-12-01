@@ -56,20 +56,34 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   function addClip(asset) {
     setClips(current => current.some(c => c.id === asset.id) ? current : [
       ...current,
-      { id: asset.id, start: 0, end: asset.asset_type === "image" ? 4 : 5, transition: "fade" }
+      { id: asset.id, segmentId: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), start: 0, end: asset.asset_type === "image" ? 4 : 5, transition: "fade" }
     ]);
     setMessage("");
   }
-  function updateClip(id, key, value) {
+  function updateClip(segmentId, key, value) {
     setClips(current => current.map(c => {
-      if (c.id !== id) return c;
-      const asset = assets.find(a => a.id === id);
+      if ((c.segmentId || c.id) !== segmentId) return c;
+      const asset = assets.find(a => a.id === c.id);
       const next = { ...c, [key]: value };
       if (key === "start") next.end = Math.max(Number(next.end), Number(value) + 0.5);
       if (key === "end") next.end = Math.max(Number(value), Number(c.start) + 0.5);
       if (asset?.asset_type === "image" && key === "end") next.end = clamp(value, Number(c.start) + 0.5, 120);
       return next;
     }));
+  }
+
+  function splitClip(segmentId) {
+    setClips(current => {
+      const index = current.findIndex(c => (c.segmentId || c.id) === segmentId);
+      if (index < 0) return current;
+      const clip = current[index];
+      const midpoint = (Number(clip.start) + Number(clip.end)) / 2;
+      if (midpoint - Number(clip.start) < 0.25 || Number(clip.end) - midpoint < 0.25) return current;
+      const makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      const first = { ...clip, segmentId: makeId(), end: midpoint };
+      const second = { ...clip, segmentId: makeId(), start: midpoint, transition: "cut" };
+      return [...current.slice(0, index), first, second, ...current.slice(index + 1)];
+    });
   }
   function moveClip(index, direction) {
     setClips(current => {
@@ -242,9 +256,26 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const nw = next.videoWidth || next.naturalWidth || width;
           const nh = next.videoHeight || next.naturalHeight || height;
           const ns = Math.max(width / nw, height / nh);
-          ctx.globalAlpha = fade;
-          ctx.drawImage(next, (width - nw * ns) / 2, (height - nh * ns) / 2, nw * ns, nh * ns);
-          ctx.globalAlpha = 1;
+          const nextWidth = nw * ns;
+          const nextHeight = nh * ns;
+          const nextX = (width - nextWidth) / 2;
+          const nextY = (height - nextHeight) / 2;
+          const transitionType = item.clip.transition || "fade";
+          ctx.save();
+          if (transitionType === "wipe") {
+            ctx.beginPath();
+            ctx.rect(0, 0, width * fade, height);
+            ctx.clip();
+            ctx.drawImage(next, nextX, nextY, nextWidth, nextHeight);
+          } else if (transitionType === "zoom") {
+            const zoom = 1 + (1 - fade) * 0.12;
+            ctx.globalAlpha = fade;
+            ctx.drawImage(next, width / 2 - nextWidth * zoom / 2, height / 2 - nextHeight * zoom / 2, nextWidth * zoom, nextHeight * zoom);
+          } else {
+            ctx.globalAlpha = fade;
+            ctx.drawImage(next, nextX, nextY, nextWidth, nextHeight);
+          }
+          ctx.restore();
         }
         if (title.trim() || subtitle.trim()) {
           const bandHeight = Math.round(height * 0.16);
@@ -361,12 +392,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         {!clips.length && <small>Your clips will appear here in playback order.</small>}
         {clips.map((clip, index) => {
           const asset = assets.find(a => a.id === clip.id);
-          return <div className="nyx-editor-clip" key={clip.id}>
-            <div><b>{index + 1}. {asset?.file_name || "Media clip"}</b><button type="button" onClick={() => setClips(items => items.filter(item => item.id !== clip.id))}>Remove</button></div>
+          const segmentId = clip.segmentId || clip.id;
+          return <div className="nyx-editor-clip" key={segmentId}>
+            <div><b>{index + 1}. {asset?.file_name || "Media clip"}</b><button type="button" onClick={() => splitClip(segmentId)} disabled={clip.end - clip.start < 0.5}>Split</button><button type="button" onClick={() => setClips(items => items.filter(item => (item.segmentId || item.id) !== segmentId))}>Remove</button></div>
             <div className="nyx-editor-clip-controls">
-              <label>In (s)<input type="number" min="0" step="0.1" value={clip.start} onChange={e => updateClip(clip.id, "start", Math.max(0, Number(e.target.value) || 0))} /></label>
-              <label>Out (s)<input type="number" min={Number(clip.start) + 0.5} step="0.1" value={clip.end} onChange={e => updateClip(clip.id, "end", Math.max(Number(clip.start) + 0.5, Number(e.target.value) || 0.5))} /></label>
-              <label>Transition<select value={clip.transition} onChange={e => updateClip(clip.id, "transition", e.target.value)}><option value="cut">Cut</option><option value="fade">Crossfade</option></select></label>
+              <label>In (s)<input type="number" min="0" step="0.1" value={clip.start} onChange={e => updateClip(segmentId, "start", Math.max(0, Number(e.target.value) || 0))} /></label>
+              <label>Out (s)<input type="number" min={Number(clip.start) + 0.5} step="0.1" value={clip.end} onChange={e => updateClip(segmentId, "end", Math.max(Number(clip.start) + 0.5, Number(e.target.value) || 0.5))} /></label>
+              <label>Transition<select value={clip.transition} onChange={e => updateClip(segmentId, "transition", e.target.value)}><option value="cut">Cut</option><option value="fade">Crossfade</option><option value="wipe">Wipe</option><option value="zoom">Zoom</option></select></label>
               <button type="button" onClick={() => moveClip(index, -1)} disabled={index === 0}>↑</button>
               <button type="button" onClick={() => moveClip(index, 1)} disabled={index === clips.length - 1}>↓</button>
             </div>
