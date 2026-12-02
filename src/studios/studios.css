@@ -490,3 +490,8 @@
 .nyx-editor-project-save button{border:1px solid #78539b;border-radius:8px;background:#241832;color:#fff;padding:9px 12px;font-size:11px}
 .nyx-editor-project-save small{font-size:10px;color:#c9b4df}
 .nyx-editor-overlay-grid select{width:100%;min-width:0;box-sizing:border-box;background:#171020;color:#f1e7fb;border:1px solid #49375a;border-radius:7px;padding:7px;font-size:10px}
+
+.nyx-editor-history-controls{display:flex;align-items:center;gap:7px;margin:8px 0}
+.nyx-editor-history-controls button{border:1px solid #59416f;border-radius:7px;background:#1b1424;color:#f2e9fa;padding:7px 10px;font-size:10px}
+.nyx-editor-history-controls button:disabled{opacity:.35}
+.nyx-editor-history-controls small{font-size:9px;color:#a998b9}
