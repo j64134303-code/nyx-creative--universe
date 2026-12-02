@@ -4,6 +4,7 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 
 
 export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, autoCommand = null, onAutoResult, hidden = false }) {
   const [clips, setClips] = useState([]);
+  const [overlayLayers, setOverlayLayers] = useState([]);
   const [musicId, setMusicId] = useState("");
   const [audioTracks, setAudioTracks] = useState([]);
   const [title, setTitle] = useState("");
@@ -51,6 +52,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
       setClips(Array.isArray(saved.clips) ? saved.clips : []);
+      setOverlayLayers(Array.isArray(saved.overlayLayers) ? saved.overlayLayers.slice(0, 30) : []);
       setMusicId(typeof saved.musicId === "string" ? saved.musicId : "");
       setAudioTracks(Array.isArray(saved.audioTracks) ? saved.audioTracks : []);
       setTitle(typeof saved.title === "string" ? saved.title : "");
@@ -71,9 +73,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   useEffect(() => {
     if (loadedStorageKey !== storageKey) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ clips, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation }));
+      localStorage.setItem(storageKey, JSON.stringify({ clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation }));
     } catch {}
-  }, [loadedStorageKey, storageKey, clips, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation]);
+  }, [loadedStorageKey, storageKey, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -169,6 +171,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       return [...current.slice(0, index), first, second, ...current.slice(index + 1)];
     });
   }
+  function addOverlayLayer(asset) {
+    if (!asset?.signedUrl) return;
+    setOverlayLayers(current => [...current, { id: "overlay-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: asset.id, startAt: 0, endAt: Math.max(1, duration || 5), inPoint: 0, opacity: 100, scale: 45, x: 50, y: 50, rotation: 0, playbackRate: 1 }].slice(0, 30));
+    setMessage("Added a new compositing layer. Adjust its timing, size, position and opacity below.");
+  }
+  function updateOverlay(id, key, value) {
+    setOverlayLayers(current => current.map(layer => layer.id === id ? { ...layer, [key]: value } : layer));
+  }
+
   function addAudioTrack(type = "music") {
     const firstAudio = audioAssets[0];
     if (!firstAudio) { setError("No audio file is available in this project yet. Search the sound library below or upload an audio file."); return; }
@@ -333,6 +344,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       canvas.height = height;
       stream = canvas.captureStream(30);
       const prepared = [];
+      const preparedOverlays = [];
       for (const clip of clips) {
         const asset = assets.find(a => a.id === clip.id);
         if (!asset?.signedUrl) continue;
@@ -357,6 +369,19 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         }
       }
       if (!prepared.length) throw new Error("No usable photos or videos were found in the timeline.");
+      for (const layer of overlayLayers) {
+        const asset = assets.find(item => item.id === layer.assetId);
+        if (!asset?.signedUrl) continue;
+        if (asset.asset_type === "image") {
+          const image = new Image(); image.crossOrigin = "anonymous"; image.src = asset.signedUrl;
+          await (image.decode ? image.decode() : waitFor(image, "load"));
+          preparedOverlays.push({ layer, asset, element: image });
+        } else if (asset.asset_type === "video") {
+          const video = document.createElement("video"); video.crossOrigin = "anonymous"; video.src = asset.signedUrl; video.preload = "auto"; video.muted = true; video.playsInline = true;
+          await waitFor(video, "loadedmetadata");
+          preparedOverlays.push({ layer, asset, element: video, started: false });
+        }
+      }
       const total = prepared.reduce((sum, item) => {
         const sourceDuration = Math.max(0.5, item.clip.end - item.clip.start);
         const rate = item.asset.asset_type === "video" ? clamp(item.clip.playbackRate || 1, 0.25, 4) : 1;
@@ -450,6 +475,26 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           }
           ctx.restore();
         }
+        preparedOverlays.forEach(overlay => {
+          const layer = overlay.layer;
+          if (timelineTime < Number(layer.startAt || 0) || timelineTime >= Number(layer.endAt ?? total)) { if (overlay.element instanceof HTMLVideoElement && overlay.started) { overlay.element.pause(); overlay.started = false; } return; }
+          if (overlay.element instanceof HTMLVideoElement && !overlay.started) {
+            overlay.element.currentTime = clamp(layer.inPoint || 0, 0, Math.max(0, overlay.element.duration - 0.05));
+            overlay.element.playbackRate = clamp(layer.playbackRate || 1, 0.25, 4);
+            overlay.element.play().catch(() => {}); overlay.started = true;
+          }
+          const source = overlay.element;
+          const sw = source.videoWidth || source.naturalWidth || 1;
+          const sh = source.videoHeight || source.naturalHeight || 1;
+          if (!sw || !sh || (source instanceof HTMLVideoElement && source.readyState < 2)) return;
+          const scale = Math.min(width / sw, height / sh) * clamp(layer.scale ?? 45, 5, 200) / 100;
+          const drawWidth = sw * scale, drawHeight = sh * scale;
+          ctx.save(); ctx.globalAlpha = clamp(layer.opacity ?? 100, 0, 100) / 100;
+          ctx.translate(width * clamp(layer.x ?? 50, 0, 100) / 100, height * clamp(layer.y ?? 50, 0, 100) / 100);
+          ctx.rotate((Number(layer.rotation) || 0) * Math.PI / 180);
+          ctx.drawImage(source, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+          ctx.restore();
+        });
         if (title.trim() || subtitle.trim()) {
           const bandHeight = Math.round(height * 0.16);
           ctx.fillStyle = "rgba(0,0,0,.46)";
@@ -571,6 +616,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     } finally {
       cancelAnimationFrame(raf);
       audioSources.forEach(source => { try { source.stop(); } catch {} });
+      overlayLayers.forEach(layer => { const asset = assets.find(item => item.id === layer.assetId); if (asset?.asset_type === "video") { const video = document.querySelectorAll("video"); void video; } });
       if (stream) stream.getTracks().forEach(track => track.stop());
       if (audioContext) await audioContext.close().catch(() => {});
       setExporting(false);
@@ -714,6 +760,28 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       <div className="nyx-editor-preview">
         <canvas ref={canvasRef} width="360" height="640" aria-label="Video render canvas" />
         <small className="nyx-editor-preview-note">Frame preview · the full sequence is shown in the rendered video preview after export.</small>
+      </div>
+      <div className="nyx-editor-compositing">
+        <div><strong>Compositing · Video & graphics layers</strong><small>{overlayLayers.length} overlay layers · layered above the main edit</small></div>
+        <p>Add another image, logo, green-screen element or video on top of your main footage. Set when it appears, its size, position, rotation and opacity.</p>
+        <div className="nyx-editor-overlay-library">{playableAssets.map(asset => <button type="button" key={asset.id} onClick={() => addOverlayLayer(asset)} disabled={overlayLayers.length >= 30}>＋ Layer {asset.file_name}</button>)}</div>
+        {overlayLayers.map((layer, index) => {
+          const asset = assets.find(item => item.id === layer.assetId);
+          return <div className="nyx-editor-overlay-row" key={layer.id}>
+            <b>V{index + 2} · {asset?.file_name || "Media layer"}</b>
+            <div className="nyx-editor-overlay-grid">
+              <label>Start (s)<input type="number" min="0" step="0.1" value={layer.startAt} onChange={e => updateOverlay(layer.id, "startAt", Math.max(0, Number(e.target.value) || 0))} /></label>
+              <label>End (s)<input type="number" min="0.1" step="0.1" value={layer.endAt} onChange={e => updateOverlay(layer.id, "endAt", Math.max(Number(layer.startAt) + 0.1, Number(e.target.value) || 0.1))} /></label>
+              <label>Scale · {layer.scale}%<input type="range" min="5" max="200" value={layer.scale} onChange={e => updateOverlay(layer.id, "scale", Number(e.target.value))} /></label>
+              <label>Opacity · {layer.opacity}%<input type="range" min="0" max="100" value={layer.opacity} onChange={e => updateOverlay(layer.id, "opacity", Number(e.target.value))} /></label>
+              <label>Horizontal · {layer.x}%<input type="range" min="0" max="100" value={layer.x} onChange={e => updateOverlay(layer.id, "x", Number(e.target.value))} /></label>
+              <label>Vertical · {layer.y}%<input type="range" min="0" max="100" value={layer.y} onChange={e => updateOverlay(layer.id, "y", Number(e.target.value))} /></label>
+              <label>Rotation · {layer.rotation}°<input type="range" min="-180" max="180" value={layer.rotation} onChange={e => updateOverlay(layer.id, "rotation", Number(e.target.value))} /></label>
+            </div>
+            <button type="button" onClick={() => setOverlayLayers(current => current.filter(item => item.id !== layer.id))}>Remove layer</button>
+          </div>;
+        })}
+        {!overlayLayers.length && <small>No overlay layers yet. Add one from the media buttons above.</small>}
       </div>
       <div className="nyx-editor-library">
         <strong>Available photos & videos</strong>
