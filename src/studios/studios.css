@@ -540,3 +540,7 @@
 .nyx-scene-shot-heading>span{display:flex;flex-wrap:wrap;gap:6px}
 .nyx-scene-shot-heading>span button{border:1px solid #674d80;border-radius:7px;background:#21162d;color:#f1e6fb;padding:7px 9px;font-size:10px}
 .nyx-editor-text-layer-controls textarea{resize:vertical}
+
+.nyx-editor-caption-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nyx-editor-caption-heading button{border:1px solid #604777;border-radius:7px;background:#241832;color:#f5eaff;padding:7px 9px;font-size:10px}
+.nyx-editor-caption-heading button:disabled{opacity:.4}
