@@ -5804,7 +5804,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
   }
 
   // Reject unsupported origins
-  if (origin && !ALLOWED_ORIGINS.has(origin)) {
+  if (origin && !isAllowedOrigin(origin)) {
     return new Response(
       JSON.stringify({
         success: false,
