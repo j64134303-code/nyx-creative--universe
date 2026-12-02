@@ -54,6 +54,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [contrast, setContrast] = useState(100);
   const [saturation, setSaturation] = useState(100);
   const [masterVolume, setMasterVolume] = useState(100);
+  const [frameRate, setFrameRate] = useState(30);
+  const [videoBitrate, setVideoBitrate] = useState(6);
   const [playhead, setPlayhead] = useState(0);
   const [transition, setTransition] = useState("fade");
   const [exporting, setExporting] = useState(false);
@@ -76,14 +78,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const futureRef = useRef([]);
   const lastSnapshotRef = useRef(null);
   const historyActionRef = useRef(false);
-  const snapshotEditorState = () => ({ clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume });
+  const snapshotEditorState = () => ({ clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume, frameRate, videoBitrate });
   function applyEditorSnapshot(snapshot) {
     setClips(snapshot.clips || []); setOverlayLayers(snapshot.overlayLayers || []);
     setMusicId(snapshot.musicId || ""); setAudioTracks(snapshot.audioTracks || []);
     setTitle(snapshot.title || ""); setSubtitle(snapshot.subtitle || ""); setCaptions(snapshot.captions || []);
     setAspectRatio(snapshot.aspectRatio || "9:16"); setResolution(snapshot.resolution || "720");
     setColour(snapshot.colour || "natural"); setBrightness(snapshot.brightness ?? 100);
-    setContrast(snapshot.contrast ?? 100); setSaturation(snapshot.saturation ?? 100); setMasterVolume(snapshot.masterVolume ?? 100);
+    setContrast(snapshot.contrast ?? 100); setSaturation(snapshot.saturation ?? 100); setMasterVolume(snapshot.masterVolume ?? 100); setFrameRate(snapshot.frameRate ?? 30); setVideoBitrate(snapshot.videoBitrate ?? 6);
   }
   function undoEditor() {
     if (!historyRef.current.length) return;
@@ -132,6 +134,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setContrast(clamp(saved.contrast ?? 100, 50, 150));
       setSaturation(clamp(saved.saturation ?? 100, 0, 200));
       setMasterVolume(clamp(saved.masterVolume ?? 100, 0, 150));
+      setFrameRate([24,25,30,60].includes(saved.frameRate) ? saved.frameRate : 30);
+      setVideoBitrate([4,6,8,12].includes(saved.videoBitrate) ? saved.videoBitrate : 6);
     } catch {
       setClips([]);
     }
@@ -141,9 +145,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   useEffect(() => {
     if (loadedStorageKey !== storageKey) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume }));
+      localStorage.setItem(storageKey, JSON.stringify({ clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume, frameRate, videoBitrate }));
     } catch {}
-  }, [loadedStorageKey, storageKey, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume]);
+  }, [loadedStorageKey, storageKey, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume, frameRate, videoBitrate]);
 
   useEffect(() => {
     if (loadedStorageKey !== storageKey) return;
@@ -157,7 +161,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setHistoryCount(historyRef.current.length); setRedoCount(0);
       lastSnapshotRef.current = next;
     }
-  }, [loadedStorageKey, storageKey, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume]);
+  }, [loadedStorageKey, storageKey, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume, frameRate, videoBitrate]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -265,7 +269,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
 
   async function saveEditableProject() {
     if (!projectId || !onSaveProject) { setProjectSaveStatus("Cloud project saving is not connected."); return; }
-    const project = { version: 1, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume, savedAt: new Date().toISOString() };
+    const project = { version: 1, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume, frameRate, videoBitrate, savedAt: new Date().toISOString() };
     try {
       const file = new File([JSON.stringify(project, null, 2)], "nyx-film-edit-project.json", { type: "application/json" });
       await onSaveProject(file, { createdBy: "nyx-film-editor-project", projectVersion: 1, projectId });
@@ -287,7 +291,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setMusicId(saved.musicId || ""); setAudioTracks(Array.isArray(saved.audioTracks) ? saved.audioTracks : []);
       setTitle(saved.title || ""); setSubtitle(saved.subtitle || ""); setCaptions(Array.isArray(saved.captions) ? saved.captions : []);
       if (saved.aspectRatio) setAspectRatio(saved.aspectRatio); if (saved.resolution) setResolution(saved.resolution);
-      if (saved.colour) setColour(saved.colour); setBrightness(clamp(saved.brightness ?? 100,50,150)); setContrast(clamp(saved.contrast ?? 100,50,150)); setSaturation(clamp(saved.saturation ?? 100,0,200)); setMasterVolume(clamp(saved.masterVolume ?? 100,0,150));
+      if (saved.colour) setColour(saved.colour); setBrightness(clamp(saved.brightness ?? 100,50,150)); setContrast(clamp(saved.contrast ?? 100,50,150)); setSaturation(clamp(saved.saturation ?? 100,0,200)); setMasterVolume(clamp(saved.masterVolume ?? 100,0,150)); setFrameRate([24,25,30,60].includes(saved.frameRate) ? saved.frameRate : 30); setVideoBitrate([4,6,8,12].includes(saved.videoBitrate) ? saved.videoBitrate : 6);
       setMessage("Restored your saved Film edit from NYX Project Files.");
     }).catch(() => {});
     return () => { cancelled = true; };
@@ -500,7 +504,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const height = aspectRatio === "16:9" ? Math.round(width * 9 / 16) : aspectRatio === "1:1" ? width : Math.round(width * 16 / 9);
       canvas.width = width;
       canvas.height = height;
-      stream = canvas.captureStream(30);
+      stream = canvas.captureStream(frameRate);
       const prepared = [];
       overlayMedia = [];
       for (const clip of clips) {
@@ -592,7 +596,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         }
         destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
       }
-      recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4500000 });
+      recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: videoBitrate * 1000000, audioBitsPerSecond: 192000 });
       const chunks = [];
       recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
       const finished = new Promise((resolve, reject) => {
@@ -933,6 +937,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       <div className="nyx-editor-export-options">
         <label>Frame <select value={aspectRatio} onChange={e => setAspectRatio(e.target.value)}><option value="9:16">Vertical · 9:16</option><option value="16:9">Landscape · 16:9</option><option value="1:1">Square · 1:1</option></select></label>
         <label>Resolution <select value={resolution} onChange={e => setResolution(e.target.value)}><option value="720">720 px</option><option value="1080">1080 px</option></select></label>
+      <label>Frame rate <select value={frameRate} onChange={e => setFrameRate(Number(e.target.value))}><option value="24">24 fps · Film</option><option value="25">25 fps</option><option value="30">30 fps</option><option value="60">60 fps</option></select></label>
+      <label>Video quality <select value={videoBitrate} onChange={e => setVideoBitrate(Number(e.target.value))}><option value="4">Standard · 4 Mbps</option><option value="6">High · 6 Mbps</option><option value="8">Very high · 8 Mbps</option><option value="12">Maximum · 12 Mbps</option></select></label>
         <label>Colour <select value={colour} onChange={e => setColour(e.target.value)}><option value="natural">Natural</option><option value="warm">Warm</option><option value="cool">Cool</option><option value="mono">Black & white</option><option value="vivid">Vivid</option></select></label>
       </div>
       <div className="nyx-editor-colour-controls">
