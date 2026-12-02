@@ -5306,7 +5306,7 @@ async function handleRunwayVideoAction(
         .from("nyx_studio_tasks")
         .update({
           status: "queued",
-          input_context: { provider: "runway", model: "kling_4", ratio, duration, approvedCredits, runwayTaskId: runwayData.id },
+          input_context: { provider: "runway", model: "kling_4", ratio, duration, approvedCredits, referenceAssetIds: referenceIds, runwayTaskId: runwayData.id },
           result: { runwayTaskId: runwayData.id, estimatedCost: runwayData.estimatedCost ?? { credits: expectedCredits }, status: "PENDING" },
           updated_at: new Date().toISOString()
         })
