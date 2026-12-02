@@ -24,6 +24,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
   const [inspection, setInspection] = useState(null);
   const [inspectionStatus, setInspectionStatus] = useState("");
   const [inspectionBusy, setInspectionBusy] = useState(false);
+  const [creatorApproved, setCreatorApproved] = useState(false);
   const inspectionStartedRef = useRef("");
   const savedTaskRef = useRef("");
   const savingTaskRef = useRef("");
@@ -156,13 +157,13 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
     inspectGeneratedVideo();
   }, [terminalStatus, task?.id, outputUrl]);
 
-  async function saveGeneratedVideo() {
-    if (!task?.id || savingTaskRef.current === task.id || savedTaskRef.current === task.id || terminalStatus !== "SUCCEEDED") return;
+  async function saveGeneratedVideo(forceCreatorApproval = false) {
+    if (!task?.id || savingTaskRef.current === task.id || savedTaskRef.current === task.id || terminalStatus !== "SUCCEEDED" || (inspection?.verdict !== "PASS" && !creatorApproved && !forceCreatorApproval)) return;
     savingTaskRef.current = task.id;
     setSaving(true); setSaveMessage(""); setError("");
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", {
-        body: { action: "video_save", studioId: "film", projectId, taskId: task.id }
+        body: { action: "video_save", studioId: "film", projectId, taskId: task.id, creatorApproved: forceCreatorApproval || creatorApproved, inspectionVerdict: inspection?.verdict || "UNAVAILABLE" }
       });
       if (invokeError) throw invokeError;
       if (!data?.success || !data?.saved) throw new Error(data?.error || "NYX could not save this video.");
@@ -176,12 +177,6 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
       setSaving(false);
     }
   }
-
-  useEffect(() => {
-    if (terminalStatus === "SUCCEEDED" && task?.id && savedTaskRef.current !== task.id && savingTaskRef.current !== task.id) {
-      saveGeneratedVideo();
-    }
-  }, [terminalStatus, task?.id]);
 
   if (!request?.id) return null;
   return (
@@ -240,7 +235,12 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
           <strong>Your generated video</strong>
           <video src={outputUrl} controls playsInline preload="metadata" />
           <a href={outputUrl} target="_blank" rel="noreferrer">Open / download video</a>
-          <button type="button" onClick={saveGeneratedVideo} disabled={saving || savedTaskRef.current === task.id}>{saving ? "Saving securely…" : savedTaskRef.current === task.id ? "Saved to Project Files" : "Save to Project Files"}</button>
+          <button type="button" onClick={() => saveGeneratedVideo()} disabled={saving || savedTaskRef.current === task.id || (inspection?.verdict !== "PASS" && !creatorApproved)}>{saving ? "Saving securely…" : savedTaskRef.current === task.id ? "Saved to Project Files" : inspection?.verdict === "PASS" ? "Approve shot & save to Project Files" : "Awaiting visual approval"}</button>
+          {inspection?.verdict !== "PASS" && savedTaskRef.current !== task.id && (
+            <button type="button" onClick={() => { setCreatorApproved(true); saveGeneratedVideo(true); }} disabled={saving}>
+              I reviewed this shot — approve & save anyway
+            </button>
+          )}
           {saveMessage && <p>{saveMessage}</p>}
         </div>
       )}
