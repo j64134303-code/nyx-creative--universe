@@ -2297,7 +2297,7 @@ function formatResearchContext(
     lines.push(`Published date: ${source.publishedDate ?? "Not exposed by the source"}`);
     lines.push(`Original post URL: ${source.url}`);
     lines.push(`Search-result excerpt (not a video transcript or verification): ${source.description}`);
-    lines.push(`Verified: ${source.verified ? "Yes" : "No"}`);
+    lines.push(`Page inspected: ${source.verified ? "Yes — publisher page text was retrieved; factual claims are not independently corroborated." : "No — search-result candidate only; page text was unavailable."}`);
   }
 
   return lines.join("\n");
