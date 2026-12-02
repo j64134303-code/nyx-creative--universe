@@ -51,7 +51,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setAudioTracks(Array.isArray(saved.audioTracks) ? saved.audioTracks : []);
       setTitle(typeof saved.title === "string" ? saved.title : "");
       setSubtitle(typeof saved.subtitle === "string" ? saved.subtitle : "");
-      setCaptions(Array.isArray(saved.captions) ? saved.captions.filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && typeof item.text === "string").slice(0, 100) : []);
+      setCaptions(Array.isArray(saved.captions) ? saved.captions.filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && typeof item.text === "string").slice(0, 100).map((item, index) => ({ ...item, id: item.id || "caption-saved-" + index })) : []);
       setAspectRatio(["9:16", "16:9", "1:1"].includes(saved.aspectRatio) ? saved.aspectRatio : "9:16");
       setResolution(["720", "1080"].includes(saved.resolution) ? saved.resolution : "720");
       setColour(["natural", "warm", "cool", "mono", "vivid"].includes(saved.colour) ? saved.colour : "natural");
@@ -644,7 +644,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     else setMusicId("");
     if (autoCommand.title) setTitle(autoCommand.title);
     if (autoCommand.subtitle) setSubtitle(autoCommand.subtitle);
-    if (Array.isArray(autoCommand.captions)) setCaptions(autoCommand.captions.filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start && typeof item.text === "string").slice(0, 100));
+    if (Array.isArray(autoCommand.captions)) setCaptions(autoCommand.captions.filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start && typeof item.text === "string").slice(0, 100).map((item, index) => ({ ...item, id: item.id || "caption-auto-" + autoCommand.id + "-" + index })));
     if (autoCommand.aspectRatio) setAspectRatio(autoCommand.aspectRatio);
     if (autoCommand.colour) setColour(autoCommand.colour);
     if (autoCommand.resolution) setResolution(autoCommand.resolution);
