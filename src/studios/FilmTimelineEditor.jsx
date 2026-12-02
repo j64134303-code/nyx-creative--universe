@@ -1013,9 +1013,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       outPoint: null,
       volume: type === "music"
         ? clamp(autoCommand.musicVolume ?? 32, 0, 100)
-        : type === "dialogue" ? 90 : 72,
-      fadeIn: type === "music" ? 0.5 : 0.15,
-      fadeOut: type === "music" ? 0.5 : 0.3
+        : type === "dialogue" ? clamp(autoCommand.dialogueVolume ?? 90, 0, 100) : clamp(autoCommand.sfxVolume ?? 72, 0, 100),
+      muted: type === "music" ? Boolean(autoCommand.muteMusic) : type === "dialogue" ? Boolean(autoCommand.muteDialogue) : Boolean(autoCommand.muteSfx),
+      fadeIn: autoCommand.audioFadeIn ?? (type === "music" ? 0.5 : 0.15),
+      fadeOut: autoCommand.audioFadeOut ?? (type === "music" ? 0.5 : 0.3)
     }));
     setAudioTracks(nextAudioTracks);
     const firstMusic = nextAudioTracks.find(track => track.type === "music");
