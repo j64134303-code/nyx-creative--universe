@@ -5002,7 +5002,7 @@ async function handleRunwayVideoAction(
 
     const action = body.action;
     const apiKey = Deno.env.get("RUNWAYML_API_SECRET");
-    if (!apiKey) {
+    if (!apiKey && action !== "video_inspect") {
       throw new Error("Runway is not configured. Add RUNWAYML_API_SECRET to Supabase Edge Function secrets.");
     }
     if (action === "video_check") {
@@ -5058,6 +5058,179 @@ async function handleRunwayVideoAction(
       "Content-Type": "application/json"
     };
 
+    if (action === "video_inspect") {
+      if (!GROQ_API_KEY) throw new Error("Visual inspection is not configured. Add GROQ_API_KEY to Supabase Edge Function secrets.");
+      const nyxTaskId = typeof body.taskId === "string" ? body.taskId.trim() : "";
+      if (!isValidUUID(nyxTaskId)) throw new Error("A valid NYX video task ID is required for visual inspection.");
+      const frames = Array.isArray(body.frames) ? body.frames.slice(0, 12) : [];
+      if (frames.length < 6 || frames.length > 12 || frames.some(frame => typeof frame !== "string" || !/^data:image\/(jpeg|png|webp);base64,/i.test(frame) || frame.length > 800_000)) {
+        throw new Error("Video analysis needs 6–12 chronological JPG, PNG or WebP samples, each under 800 KB.");
+      }
+      const frameTimes = Array.isArray(body.frameTimes)
+        ? body.frameTimes.slice(0, frames.length).map((value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(86400, value)) : null)
+        : [];
+      const { data: savedTask, error: taskError } = await client
+        .from("nyx_studio_tasks")
+        .select("id, project_id, user_id, status, result, instructions")
+        .eq("id", nyxTaskId)
+        .eq("user_id", user.id)
+        .eq("studio_id", "film")
+        .single();
+      if (taskError || !savedTask || savedTask.user_id !== user.id) throw new Error("That video task was not found in your account.");
+      await verifyProjectOwnership(client, user.id, savedTask.project_id);
+      if (String(savedTask.result?.runwayStatus || "").toUpperCase() !== "SUCCEEDED") {
+        throw new Error("NYX can inspect only a video that the provider marked as successfully generated.");
+      }
+      const analysisWindows: Array<Record<string, unknown>> = [];
+      for (let offset = 0; offset < frames.length; offset += 3) {
+        const windowFrames = frames.slice(offset, offset + 3);
+        const windowNumber = Math.floor(offset / 3) + 1;
+        const timeLabels = windowFrames.map((_: string, index: number) => {
+          const seconds = frameTimes[offset + index];
+          return seconds === null || seconds === undefined ? "sample " + (offset + index + 1) : "at " + seconds.toFixed(1) + " seconds";
+        });
+        const visionResponse = await fetchWithTimeout(GROQ_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + GROQ_API_KEY },
+          body: JSON.stringify({
+            model: "qwen/qwen3.8-27b",
+            messages: [{
+              role: "user",
+              content: [
+                { type: "text", text: "You are NYX's professional film-footage analyst. These are chronological samples " + (offset + 1) + "–" + (offset + windowFrames.length) + " from a real video, in timeline order (" + timeLabels.join(", ") + "). Analyse what is visibly supported. Return strict JSON with keys verdict (PASS, NEEDS_REVIEW, REJECTED), confidence (0-1), sceneDescription, peopleAndCharacters (array), animals (array), actionsAndMovement (array), continuity (array), audioNotProvided (boolean), checks (array of objects with check, status PASS/FAIL/UNCERTAIN, evidence), defects (array), and limitations (array). Inspect human realism and anatomy, face/appearance consistency, clothing, props, animal anatomy/behaviour, location/weather/lighting, screen direction, body movement/action progression between sampled moments, crowd blocking, vehicle/object interactions, camera framing, and visible AI artifacts. Distinguish actual recorded people from synthetic-looking imagery only when visibly clear; do not claim identity verification or identify a real person. Do not invent dialogue or sounds. These are sampled frames, not continuous footage: explicitly state that subtle motion, lip sync, sound, and events between samples cannot be fully verified. Use NEEDS_REVIEW if important evidence is insufficient; REJECTED only for clear serious visible defects. Creator brief: " + String(savedTask.instructions || "").slice(0, 3000) }
+                ,
+                ...windowFrames.map((url: string) => ({ type: "image_url", image_url: { url } }))
+              ]
+            }],
+            temperature: 0.1,
+            max_tokens: 1800,
+            response_format: { type: "json_object" }
+          })
+        }, 45000);
+        if (!visionResponse.ok) throw new Error("Groq video analysis window " + windowNumber + " returned HTTP " + visionResponse.status + ".");
+        const visionPayload = await visionResponse.json();
+        const rawInspection = visionPayload?.choices?.[0]?.message?.content;
+        if (typeof rawInspection !== "string") throw new Error("The video analyst returned no structured report for window " + windowNumber + ".");
+        let windowReport: Record<string, unknown>;
+        try { windowReport = JSON.parse(rawInspection); } catch { throw new Error("The video analyst returned an unreadable report for window " + windowNumber + "."); }
+        analysisWindows.push({ window: windowNumber, firstFrame: offset + 1, lastFrame: offset + windowFrames.length, times: timeLabels, ...windowReport });
+      }
+      const windowVerdicts = analysisWindows.map(item => String(item.verdict || "NEEDS_REVIEW"));
+      const aggregateVerdict = windowVerdicts.includes("REJECTED")
+        ? "REJECTED"
+        : windowVerdicts.includes("NEEDS_REVIEW") || windowVerdicts.some(value => value !== "PASS")
+          ? "NEEDS_REVIEW" : "PASS";
+      const inspection: Record<string, unknown> = {
+        verdict: aggregateVerdict,
+        confidence: analysisWindows.length
+          ? analysisWindows.reduce((sum, item) => sum + (typeof item.confidence === "number" ? item.confidence : 0), 0) / analysisWindows.length
+          : 0,
+        checks: analysisWindows.flatMap(item => Array.isArray(item.checks) ? item.checks : []),
+        defects: analysisWindows.flatMap(item => Array.isArray(item.defects) ? item.defects : []),
+        limitations: [
+          "Analysis uses " + frames.length + " evenly spaced video samples in " + analysisWindows.length + " temporal windows, not continuous frame-by-frame playback.",
+          "Fast action, exact movement between samples, lip-sync, dialogue accuracy and audio quality require dedicated motion/audio analysis and human review.",
+          ...analysisWindows.flatMap(item => Array.isArray(item.limitations) ? item.limitations : [])
+        ],
+        sceneDescriptions: analysisWindows.map(item => item.sceneDescription).filter(Boolean),
+        peopleAndCharacters: analysisWindows.flatMap(item => Array.isArray(item.peopleAndCharacters) ? item.peopleAndCharacters : []),
+        animals: analysisWindows.flatMap(item => Array.isArray(item.animals) ? item.animals : []),
+        actionsAndMovement: analysisWindows.flatMap(item => Array.isArray(item.actionsAndMovement) ? item.actionsAndMovement : []),
+        continuity: analysisWindows.flatMap(item => Array.isArray(item.continuity) ? item.continuity : []),
+        analysisWindows
+      };
+      let referenceComparison: Record<string, unknown> | null = null;
+      const referenceIds = Array.isArray(savedTask.input_context?.referenceAssetIds)
+        ? savedTask.input_context.referenceAssetIds.filter((value: unknown): value is string => typeof value === "string" && isValidUUID(value)).slice(0, 2)
+        : [];
+      if (referenceIds.length) {
+        try {
+          const { data: referenceAssets, error: referenceError } = await client
+            .from("nyx_project_assets")
+            .select("id, asset_type, storage_bucket, storage_path")
+            .in("id", referenceIds)
+            .eq("project_id", savedTask.project_id)
+            .eq("user_id", user.id);
+          if (referenceError || !referenceAssets || referenceAssets.length !== referenceIds.length) throw new Error("Saved reference images could not be verified.");
+          const referenceUrls = await Promise.all(referenceAssets.map(async asset => {
+            if (asset.asset_type !== "image") throw new Error("A saved reference is not an image.");
+            const { data: signed, error: signedError } = await client.storage
+              .from(asset.storage_bucket || "nyx-project-assets")
+              .createSignedUrl(asset.storage_path, 600);
+            if (signedError || !signed?.signedUrl) throw new Error("A reference image could not be opened.");
+            return signed.signedUrl;
+          }));
+          const comparisonResponse = await fetchWithTimeout(GROQ_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + GROQ_API_KEY },
+            body: JSON.stringify({
+              model: "qwen/qwen3.8-27b",
+              messages: [{
+                role: "user",
+                content: [
+                  { type: "text", text: "Compare the generated middle frame (first image) with the approved character, animal, prop or location reference images that follow. Identify only visible matching or conflicting features. Return strict JSON with keys verdict (PASS, NEEDS_REVIEW, REJECTED), matches (array), mismatches (array), limitations (array). Do not claim exact identity verification from a single frame. If the reference images show different subjects, state that comparison is ambiguous. Generated frame first; approved references follow." },
+                  { type: "image_url", image_url: { url: frames[Math.floor(frames.length / 2)] } },
+                  ...referenceUrls.map((url: string) => ({ type: "image_url", image_url: { url } }))
+                ]
+              }],
+              temperature: 0.1,
+              max_tokens: 900,
+              response_format: { type: "json_object" }
+            })
+          }, 35000);
+          if (!comparisonResponse.ok) throw new Error("Reference comparison returned HTTP " + comparisonResponse.status + ".");
+          const comparisonPayload = await comparisonResponse.json();
+          const comparisonText = comparisonPayload?.choices?.[0]?.message?.content;
+          if (typeof comparisonText !== "string") throw new Error("Reference comparison returned no structured report.");
+          referenceComparison = JSON.parse(comparisonText);
+        } catch (referenceError) {
+          referenceComparison = {
+            verdict: "NEEDS_REVIEW",
+            limitations: [referenceError instanceof Error ? referenceError.message : "Reference comparison could not complete."]
+          };
+        }
+      }
+      if (referenceIds.length && referenceComparison?.verdict !== "PASS" && inspection.verdict === "PASS") {
+        inspection.verdict = "NEEDS_REVIEW";
+      }
+      inspection.referenceComparison = referenceComparison;
+      const verdict = ["PASS", "NEEDS_REVIEW", "REJECTED"].includes(String(inspection.verdict))
+        ? String(inspection.verdict) : "NEEDS_REVIEW";
+      const savedResult = {
+        ...(savedTask.result ?? {}),
+        visualInspection: {
+          provider: "Groq Qwen vision",
+          model: "qwen/qwen3.8-27b",
+          inspectedAt: new Date().toISOString(),
+          sampledFrames: frames.length,
+          analysisWindows: analysisWindows.length,
+          analysisType: "multi-window-temporal-sample",
+          verdict,
+          report: inspection
+        }
+      };
+      const { error: updateError } = await client
+        .from("nyx_studio_tasks")
+        .update({
+          status: verdict === "PASS" ? "completed" : "needs_review",
+          result: savedResult,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", nyxTaskId)
+        .eq("user_id", user.id);
+      if (updateError) throw new Error("NYX inspected the video but could not save its quality report.");
+      return new Response(JSON.stringify({
+        success: true,
+        taskId: nyxTaskId,
+        inspection: savedResult.visualInspection,
+        message: verdict === "PASS"
+          ? "Multi-window video analysis passed its sampled-frame checks. Continuous motion, audio and creator review are still required."
+          : verdict === "REJECTED"
+            ? "Visual inspection found visible defects. Keep this shot out of the approved edit until corrected."
+            : "Visual inspection needs human review. This shot is not approved for final assembly."
+      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     if (action === "video_generate") {
       const prompt = typeof body.promptText === "string" ? body.promptText.trim() : "";
       const duration = Number(body.duration ?? 5);
@@ -5111,10 +5284,41 @@ async function handleRunwayVideoAction(
         throw new Error("NYX could not create a secure tracking record. The paid render was not submitted and no generation credits were requested.");
       }
 
+      const referenceIds = Array.isArray(body.referenceAssetIds)
+        ? [...new Set(body.referenceAssetIds.filter((value): value is string => typeof value === "string" && isValidUUID(value)))].slice(0, 8)
+        : [];
+      let references: Array<{ uri: string }> = [];
+      if (referenceIds.length) {
+        const { data: referenceAssets, error: referenceError } = await client
+          .from("nyx_project_assets")
+          .select("id, asset_type, storage_bucket, storage_path")
+          .in("id", referenceIds)
+          .eq("project_id", projectId)
+          .eq("user_id", user.id);
+        if (referenceError || !referenceAssets || referenceAssets.length !== referenceIds.length) {
+          throw new Error("NYX could not verify every selected character, animal or location reference image.");
+        }
+        if (referenceAssets.some(asset => asset.asset_type !== "image")) {
+          throw new Error("Only saved project images can be used as Kling visual references.");
+        }
+        references = await Promise.all(referenceAssets.map(async asset => {
+          const { data: signed, error: signedError } = await client.storage
+            .from(asset.storage_bucket || "nyx-project-assets")
+            .createSignedUrl(asset.storage_path, 600);
+          if (signedError || !signed?.signedUrl) throw new Error("NYX could not create a secure reference-image link.");
+          return { uri: signed.signedUrl };
+        }));
+      }
       const runwayResponse = await fetch("https://api.dev.runwayml.com/v1/text_to_video", {
         method: "POST",
         headers,
-        body: JSON.stringify({ model: "kling_4", promptText: prompt, ratio, duration }),
+        body: JSON.stringify({
+          model: "kling_4",
+          promptText: prompt,
+          ratio,
+          duration,
+          ...(references.length ? { references } : {})
+        }),
         signal: AbortSignal.timeout(45000)
       });
       const runwayData = await runwayResponse.json().catch(() => ({}));
@@ -5141,7 +5345,7 @@ async function handleRunwayVideoAction(
         .from("nyx_studio_tasks")
         .update({
           status: "queued",
-          input_context: { provider: "runway", model: "kling_4", ratio, duration, approvedCredits, runwayTaskId: runwayData.id },
+          input_context: { provider: "runway", model: "kling_4", ratio, duration, approvedCredits, referenceAssetIds: referenceIds, runwayTaskId: runwayData.id },
           result: { runwayTaskId: runwayData.id, estimatedCost: runwayData.estimatedCost ?? { credits: expectedCredits }, status: "PENDING" },
           updated_at: new Date().toISOString()
         })
@@ -5281,6 +5485,11 @@ async function handleRunwayVideoAction(
       if (taskError || !savedTask) throw new Error("That video task was not found in your account.");
       await verifyProjectOwnership(client, user.id, savedTask.project_id);
 
+      const inspectionVerdict = String(savedTask.result?.visualInspection?.verdict || "UNREVIEWED");
+      if (inspectionVerdict !== "PASS" && body.creatorApproved !== true) {
+        throw new Error("This shot has not passed visual inspection. Review it and explicitly approve it before saving to the editable film timeline.");
+      }
+
       const runwayTaskId = savedTask.input_context?.runwayTaskId;
       if (typeof runwayTaskId !== "string") throw new Error("This task has no valid Runway reference.");
 
@@ -5363,7 +5572,13 @@ async function handleRunwayVideoAction(
           file_name: fileName,
           mime_type: mimeType,
           size_bytes: videoBytes.length,
-          metadata: { createdBy: "nyx-server-video-save", runwayTaskId, nyxTaskId }
+          metadata: {
+            createdBy: "nyx-server-video-save",
+            runwayTaskId,
+            nyxTaskId,
+            visualInspectionVerdict: inspectionVerdict,
+            creatorApproved: body.creatorApproved === true
+          }
         })
         .select("id, file_name, mime_type, size_bytes, created_at")
         .single();
@@ -5902,11 +6117,11 @@ Deno.serve(async (request: Request): Promise<Response> => {
     request.headers.get("content-length") ?? "0"
   );
 
-  if (contentLength > 1_000_000) {
+  if (contentLength > 5_000_000) {
     return new Response(
       JSON.stringify({
         success: false,
-        error: "The request is too large."
+        error: "The request is too large. Visual inspection requests are limited to 5 MB."
       }),
       {
         status: 413,

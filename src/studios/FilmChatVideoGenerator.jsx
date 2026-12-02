@@ -8,7 +8,7 @@ function durationFromPrompt(prompt) {
   return Math.min(30, Math.max(3, value));
 }
 
-export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo }) {
+export default function FilmChatVideoGenerator({ request, projectId, assets = [], onSaveVideo }) {
   const [prompt, setPrompt] = useState("");
   const [duration, setDuration] = useState(5);
   const [ratio, setRatio] = useState("720:1280");
@@ -20,15 +20,22 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
   const [saveMessage, setSaveMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [pollFailures, setPollFailures] = useState(0);
+  const [referenceAssetIds, setReferenceAssetIds] = useState([]);
+  const [actorReferenceConsent, setActorReferenceConsent] = useState(false);
+  const [inspection, setInspection] = useState(null);
+  const [inspectionStatus, setInspectionStatus] = useState("");
+  const [inspectionBusy, setInspectionBusy] = useState(false);
+  const [creatorApproved, setCreatorApproved] = useState(false);
+  const inspectionStartedRef = useRef("");
   const savedTaskRef = useRef("");
   const savingTaskRef = useRef("");
 
   async function prepareVideo(nextPrompt, nextDuration, nextRatio) {
     if (!projectId || !nextPrompt.trim()) return;
-    setBusy(true); setError(""); setEstimate(null); setTask(null); setStatus(""); setSaveMessage("");
+    setBusy(true); setError(""); setEstimate(null); setTask(null); setStatus(""); setSaveMessage(""); setInspection(null); setInspectionStatus(""); setCreatorApproved(false);
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", {
-        body: { action: "video_generate", studioId: "film", projectId, promptText: nextPrompt.trim(), duration: nextDuration, ratio: nextRatio, confirmed: false, approvedCredits: 0 }
+        body: { action: "video_generate", studioId: "film", projectId, promptText: nextPrompt.trim(), duration: nextDuration, ratio: nextRatio, referenceAssetIds, confirmed: false, approvedCredits: 0 }
       });
       if (invokeError) throw invokeError;
       if (data?.requiresConfirmation) setEstimate(data);
@@ -48,10 +55,14 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
 
   async function approveAndGenerate() {
     if (!estimate || !projectId || busy) return;
+    if (referenceAssetIds.length && !actorReferenceConsent) {
+      setError("Please confirm that you have permission to use any real person's likeness shown in the selected reference images. You can also continue without reference images.");
+      return;
+    }
     setBusy(true); setError(""); setSaveMessage("");
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", {
-        body: { action: "video_generate", studioId: "film", projectId, promptText: prompt.trim(), duration, ratio, confirmed: true, approvedCredits: estimate.estimatedCredits }
+        body: { action: "video_generate", studioId: "film", projectId, promptText: prompt.trim(), duration, ratio, referenceAssetIds, confirmed: true, approvedCredits: estimate.estimatedCredits }
       });
       if (invokeError) throw invokeError;
       if (!data?.success || !data?.task?.id) throw new Error(data?.message || data?.error || "The video provider did not return a task.");
@@ -94,13 +105,74 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
   const outputUrl = (task?.result?.output || []).find(value => typeof value === "string" && /^https:\/\//i.test(value));
   const terminalStatus = String(task?.result?.runwayStatus || "").toUpperCase();
 
-  async function saveGeneratedVideo() {
-    if (!task?.id || savingTaskRef.current === task.id || savedTaskRef.current === task.id || terminalStatus !== "SUCCEEDED") return;
+  async function inspectGeneratedVideo() {
+    if (!outputUrl || !task?.id || inspectionBusy) return;
+    setInspectionBusy(true);
+    setInspectionStatus("Analysing 12 moments across the video, checking characters, action and continuity…");
+    setError("");
+    try {
+      const video = document.createElement("video");
+      video.crossOrigin = "anonymous";
+      video.muted = true;
+      video.preload = "auto";
+      video.src = outputUrl;
+      await new Promise((resolve, reject) => {
+        video.onloadedmetadata = resolve;
+        video.onerror = () => reject(new Error("The generated video could not be opened for analysis. The shot remains unreviewed."));
+        video.load();
+      });
+      if (!Number.isFinite(video.duration) || video.duration < 0.5) throw new Error("The generated video has no usable duration for analysis.");
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(1, 512 / (video.videoWidth || 512));
+      canvas.width = Math.max(1, Math.round((video.videoWidth || 960) * scale));
+      canvas.height = Math.max(1, Math.round((video.videoHeight || 540) * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("This browser could not prepare video frames for analysis.");
+      const frames = [];
+      const frameTimes = [];
+      for (let index = 0; index < 12; index += 1) {
+        const fraction = 0.04 + (0.92 * index / 11);
+        const time = Math.min(Math.max(0.05, video.duration * fraction), Math.max(0, video.duration - 0.05));
+        await new Promise((resolve, reject) => {
+          const onSeeked = () => { video.removeEventListener("error", onError); resolve(); };
+          const onError = () => { video.removeEventListener("seeked", onSeeked); reject(new Error("A video moment could not be sampled.")); };
+          video.addEventListener("seeked", onSeeked, { once: true });
+          video.addEventListener("error", onError, { once: true });
+          video.currentTime = time;
+        });
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        frames.push(canvas.toDataURL("image/jpeg", 0.55));
+        frameTimes.push(time);
+      }
+      const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", {
+        body: { action: "video_inspect", studioId: "film", projectId, taskId: task.id, frames, frameTimes }
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.success || !data?.inspection) throw new Error(data?.error || "The visual inspector did not return a report.");
+      setInspection(data.inspection);
+      setInspectionStatus(data.message || "Visual inspection complete.");
+      setTask(current => current?.id === task.id ? { ...current, status: data.inspection.verdict === "PASS" ? "completed" : "needs_review", result: { ...(current.result || {}), visualInspection: data.inspection } } : current);
+    } catch (err) {
+      setInspectionStatus("Inspection unavailable — this shot remains unreviewed. " + (err.message || "Frame inspection failed."));
+      setInspection({ verdict: "NEEDS_REVIEW", report: { limitations: ["Automated visual inspection could not complete. Creator review is required."] } });
+    } finally {
+      setInspectionBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (terminalStatus !== "SUCCEEDED" || !task?.id || !outputUrl || inspectionStartedRef.current === task.id) return;
+    inspectionStartedRef.current = task.id;
+    inspectGeneratedVideo();
+  }, [terminalStatus, task?.id, outputUrl]);
+
+  async function saveGeneratedVideo(forceCreatorApproval = false) {
+    if (!task?.id || savingTaskRef.current === task.id || savedTaskRef.current === task.id || terminalStatus !== "SUCCEEDED" || (inspection?.verdict !== "PASS" && !creatorApproved && !forceCreatorApproval)) return;
     savingTaskRef.current = task.id;
     setSaving(true); setSaveMessage(""); setError("");
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", {
-        body: { action: "video_save", studioId: "film", projectId, taskId: task.id }
+        body: { action: "video_save", studioId: "film", projectId, taskId: task.id, creatorApproved: forceCreatorApproval || creatorApproved, inspectionVerdict: inspection?.verdict || "UNAVAILABLE" }
       });
       if (invokeError) throw invokeError;
       if (!data?.success || !data?.saved) throw new Error(data?.error || "NYX could not save this video.");
@@ -115,17 +187,35 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
     }
   }
 
-  useEffect(() => {
-    if (terminalStatus === "SUCCEEDED" && task?.id && savedTaskRef.current !== task.id && savingTaskRef.current !== task.id) {
-      saveGeneratedVideo();
-    }
-  }, [terminalStatus, task?.id]);
-
   if (!request?.id) return null;
   return (
     <section className="nyx-film-inline-generator" aria-live="polite">
       <strong>NYX video creation</strong>
       <p>{prompt}</p>
+      {Array.isArray(assets) && assets.some(asset => asset.asset_type === "image" && asset.signedUrl) && (
+        <details className="nyx-media-approval">
+          <summary>Real actors, AI characters, animals & location references</summary>
+          <p>Select approved reference images for real actors, photorealistic AI characters, animals, costumes, props and locations. Up to 8 can guide this shot. For real actors, use their actual recorded footage in the edit to preserve their real performances; an AI reference image alone cannot guarantee an exact likeness.</p>
+          {assets.filter(asset => asset.asset_type === "image" && asset.signedUrl).map(asset => (
+            <label key={asset.id} style={{ display: "flex", alignItems: "center", gap: 8, margin: "8px 0" }}>
+              <input
+                type="checkbox"
+                checked={referenceAssetIds.includes(asset.id)}
+                disabled={!referenceAssetIds.includes(asset.id) && referenceAssetIds.length >= 8}
+                onChange={event => setReferenceAssetIds(current => event.target.checked ? [...current, asset.id].slice(0, 8) : current.filter(id => id !== asset.id))}
+              />
+              <img src={asset.signedUrl} alt="" style={{ width: 42, height: 42, objectFit: "cover", borderRadius: 6 }} />
+              <span>{asset.file_name}</span>
+            </label>
+          ))}
+          {referenceAssetIds.length > 0 && (
+            <label style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 10, color: "#d9cbe8", fontSize: 12 }}>
+              <input type="checkbox" checked={actorReferenceConsent} onChange={event => setActorReferenceConsent(event.target.checked)} />
+              <span>If any selected image shows a real, identifiable person, I have their permission to use their likeness in this project.</span>
+            </label>
+          )}
+        </details>
+      )}
       {estimate && (
         <div className="nyx-media-approval">
           <strong>Review before spending credits</strong>
@@ -146,12 +236,26 @@ export default function FilmChatVideoGenerator({ request, projectId, onSaveVideo
       )}
       {terminalStatus === "FAILED" && <p>Runway reported that this generation failed. Check the error before retrying; avoid submitting a duplicate render.</p>}
       {terminalStatus === "SUCCEEDED" && !outputUrl && <p>Runway marked this task complete but did not return a playable video link. NYX has not submitted another render, so you will not be charged twice by an automatic retry.</p>}
+      {inspectionStatus && (
+        <div className="nyx-media-approval" role="status">
+          <strong>Visual inspection · {inspection?.verdict || "IN PROGRESS"}</strong>
+          <p>{inspectionStatus}</p>
+          {inspection?.report?.defects?.length > 0 && <ul>{inspection.report.defects.map((defect, index) => <li key={index}>{String(defect)}</li>)}</ul>}
+          {inspection?.report?.limitations?.length > 0 && <small>{inspection.report.limitations.map(String).join(" · ")}</small>}
+          {inspection?.verdict === "NEEDS_REVIEW" && <button type="button" onClick={inspectGeneratedVideo} disabled={inspectionBusy}>{inspectionBusy ? "Inspecting…" : "Retry visual inspection"}</button>}
+        </div>
+      )}
       {outputUrl && (
         <div className="nyx-film-inline-preview">
           <strong>Your generated video</strong>
           <video src={outputUrl} controls playsInline preload="metadata" />
           <a href={outputUrl} target="_blank" rel="noreferrer">Open / download video</a>
-          <button type="button" onClick={saveGeneratedVideo} disabled={saving || savedTaskRef.current === task.id}>{saving ? "Saving securely…" : savedTaskRef.current === task.id ? "Saved to Project Files" : "Save to Project Files"}</button>
+          <button type="button" onClick={() => saveGeneratedVideo()} disabled={saving || savedTaskRef.current === task.id || (inspection?.verdict !== "PASS" && !creatorApproved)}>{saving ? "Saving securely…" : savedTaskRef.current === task.id ? "Saved to Project Files" : inspection?.verdict === "PASS" ? "Approve shot & save to Project Files" : "Awaiting visual approval"}</button>
+          {inspection?.verdict !== "PASS" && savedTaskRef.current !== task.id && (
+            <button type="button" onClick={() => { setCreatorApproved(true); saveGeneratedVideo(true); }} disabled={saving}>
+              I reviewed this shot — approve & save anyway
+            </button>
+          )}
           {saveMessage && <p>{saveMessage}</p>}
         </div>
       )}
