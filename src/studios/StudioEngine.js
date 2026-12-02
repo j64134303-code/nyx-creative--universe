@@ -112,7 +112,7 @@ export async function runStudioRequest({
     "- Coordinate with Film, Books & Storytelling, Animation, Games, Voice and Audio when relevant. Pass stable character names, identifiers, visual traits, voice traits and continuity rules into shared project context.",
     "- Do not claim an image, model, voice, animation or performance has been generated unless a connected tool actually produced it. Provide production-ready prompts and specifications when a renderer is unavailable.",
     "- Avoid defaulting to generic fantasy tropes. Make each character internally coherent, distinctive and specific to the creator's world."
-  ].join("\\n") : "";
+  ].join("\n") : "";
 
   const filmProductionDirective = studio.id === "film" ? [
     "FILM & VIDEO PRODUCTION DIRECTIVE:",
@@ -172,6 +172,8 @@ ${studio.production}
 ${universalResearchDirective}
 
 ${filmProductionDirective}
+
+${characterCreationDirective}
 
 STUDIO RULES:
 - Work as a specialist within this studio.
