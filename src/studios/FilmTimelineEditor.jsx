@@ -185,13 +185,25 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const timelineItems = useMemo(() => { let cursor = 0; return clips.map(clip => { const asset = assets.find(item => item.id === clip.id); const rate = asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1; const length = Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate; const item = { clip, start: cursor, end: cursor + length, length }; cursor += length; return item; }); }, [clips, assets]);
   const duration = timelineItems.reduce((maximum, item) => Math.max(maximum, item.end), 0);
   // Newly imported video assets enter the main picture timeline automatically.
-  // The first asset load is treated as restore, so existing project media is
-  // never duplicated when the editor opens.
+  // Restore saved edits first; if this is a fresh project, seed the timeline
+  // with existing project videos so imports remain visible after a reload.
   useEffect(() => {
-    if (!assetsReady) return;
+    if (!assetsReady || loadedStorageKey !== storageKey) return;
     const currentIds = new Set(assets.map(asset => asset.id));
     if (knownAssetIdsRef.current === null) {
       knownAssetIdsRef.current = currentIds;
+      const initialVideos = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl);
+      if (initialVideos.length) {
+        setClips(current => current.length ? current : initialVideos.map(asset => ({
+          id: asset.id,
+          segmentId: "import-" + asset.id,
+          start: 0,
+          end: 5,
+          transition: "fade",
+          audioEnabled: true,
+          audioVolume: 100
+        })));
+      }
       return;
     }
     const addedVideos = assets.filter(asset =>
@@ -214,7 +226,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         return additions.length ? [...current, ...additions] : current;
       });
     }
-  }, [assets]);
+  }, [assets, assetsReady, loadedStorageKey, storageKey]);
 
 
   useEffect(() => {
