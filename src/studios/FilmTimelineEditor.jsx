@@ -16,6 +16,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [audioSearchResults, setAudioSearchResults] = useState([]);
   const [audioSearching, setAudioSearching] = useState(false);
   const [audioImporting, setAudioImporting] = useState("");
+  const [autoAudioPending, setAutoAudioPending] = useState(false);
   const [audioSearchError, setAudioSearchError] = useState("");
   const [aspectRatio, setAspectRatio] = useState("9:16");
   const [resolution, setResolution] = useState("720");
@@ -225,7 +226,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setAudioTracks(current => [...current, track]);
       setMusicId(saved.id);
       setMessage("Audio imported to Project Files and added as background music at 35% volume with 0.5-second fades. Check the creator and licence details before publishing.");
-    } catch (importError) { setAudioSearchError(importError.message || "NYX could not import this audio."); }
+      return true;
+    } catch (importError) { setAudioSearchError(importError.message || "NYX could not import this audio."); return false; }
     finally { setAudioImporting(""); }
   }
 
@@ -657,12 +659,29 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (Number.isFinite(autoCommand.contrast)) setContrast(clamp(autoCommand.contrast, 50, 150));
     if (Number.isFinite(autoCommand.saturation)) setSaturation(clamp(autoCommand.saturation, 0, 200));
     if (autoCommand.resolution) setResolution(autoCommand.resolution);
+    const requestsLibraryAudio = /\\b(find|search|source|retrieve|add)\\b[\\s\\S]{0,90}\\b(background music|music|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps)\\b/i.test(prompt) && !/\\b(real released song|song by|track by|official recording|specific artist)\\b/i.test(prompt) && availableAudio.length === 0;
+    if (requestsLibraryAudio && onSaveAudio) {
+      setAutoAudioPending(true);
+      const audioQuery = String(autoCommand.prompt || "").replace(/[^a-z0-9\\s]/gi, " ").trim().slice(0, 200);
+      (async () => {
+        try {
+          const params = new URLSearchParams({ q: audioQuery, license_type: "commercial,modification", filter_dead: "true", page_size: "12", mature: "false" });
+          const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
+          if (!response.ok) throw new Error("The open audio library could not complete the automatic search.");
+          const data = await response.json();
+          const candidate = (Array.isArray(data.results) ? data.results : []).find(item => item.url && item.foreign_landing_url && item.license_url);
+          if (candidate) await importOpenverseAudio(candidate);
+          else setAudioSearchError("No suitable openly licensed audio was found. The video will continue without a new soundtrack.");
+        } catch (audioError) { setAudioSearchError(audioError.message || "Automatic audio search failed. The video will continue without a new soundtrack."); }
+        finally { setAutoAudioPending(false); }
+      })();
+    }
     setAutoExportId(autoCommand.id);
     setMessage("NYX is assembling your uploaded media and preparing the video preview…");
   }, [autoCommand?.id, assets]);
 
   useEffect(() => {
-    if (!autoExportId || !clips.length) return undefined;
+    if (!autoExportId || !clips.length || autoAudioPending) return undefined;
     const commandId = autoExportId;
     const timer = setTimeout(() => {
       setAutoExportId("");
@@ -671,7 +690,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       });
     }, 250);
     return () => clearTimeout(timer);
-  }, [autoExportId, clips]);
+  }, [autoExportId, clips, autoAudioPending]);
 
   return (
     <section className="nyx-timeline-editor" style={hidden ? { display: "none" } : undefined}>
