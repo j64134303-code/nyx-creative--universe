@@ -631,7 +631,7 @@ export default function StudioWorkspace({
         /\b(video|clip|scene|shot|montage|reel|trailer|footage|film|sequence)\b/.test(normalizedCreatorMessage) &&
         (!asksForRealMedia && !asksToUseOwnMedia || explicitlyRequestsAIGeneration);
       const isFilmEditRequest = studioId === "film" && (isVideoCreationRequest ||
-        /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|colour|color|music|audio|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage));
+        /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|colour|color|music|audio|slow|speed|zoom|crop|pan|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage));
       const hasVisualProjectAssets = requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
       const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVisualProjectAssets && !explicitlyRequestsAIGeneration;
       const isRunwayConnectionQuestion =
