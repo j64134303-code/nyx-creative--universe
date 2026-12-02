@@ -30,6 +30,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("");
   const [projectSaveStatus, setProjectSaveStatus] = useState("");
+  const [historyCount, setHistoryCount] = useState(0);
+  const [redoCount, setRedoCount] = useState(0);
   const [renderedUrl, setRenderedUrl] = useState("");
   const [renderedExtension, setRenderedExtension] = useState("webm");
   const [beatBpm, setBeatBpm] = useState(null);
@@ -57,6 +59,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (!historyRef.current.length) return;
     const previous = historyRef.current.pop();
     futureRef.current.push(snapshotEditorState());
+    setHistoryCount(historyRef.current.length); setRedoCount(futureRef.current.length);
     historyActionRef.current = true;
     lastSnapshotRef.current = previous;
     applyEditorSnapshot(previous);
@@ -65,6 +68,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (!futureRef.current.length) return;
     const next = futureRef.current.pop();
     historyRef.current.push(snapshotEditorState());
+    setHistoryCount(historyRef.current.length); setRedoCount(futureRef.current.length);
     historyActionRef.current = true;
     lastSnapshotRef.current = next;
     applyEditorSnapshot(next);
@@ -118,6 +122,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       historyRef.current.push(lastSnapshotRef.current);
       if (historyRef.current.length > 60) historyRef.current.shift();
       futureRef.current = [];
+      setHistoryCount(historyRef.current.length); setRedoCount(0);
       lastSnapshotRef.current = next;
     }
   }, [loadedStorageKey, storageKey, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation]);
@@ -825,7 +830,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         <span className="nyx-editor-ready">Browser render</span>
       </div>
       <p className="nyx-editor-help">Build a video timeline, mix separate music, dialogue and sound-effect tracks, add titles and colour looks, then export MP4 when your browser supports it or WebM otherwise.</p>
-      <div className="nyx-editor-history-controls"><button type="button" onClick={undoEditor} disabled={!historyRef.current.length}>↶ Undo</button><button type="button" onClick={redoEditor} disabled={!futureRef.current.length}>↷ Redo</button><small>Up to 60 editing steps</small></div>
+      <div className="nyx-editor-history-controls"><button type="button" onClick={undoEditor} disabled={!historyCount}>↶ Undo</button><button type="button" onClick={redoEditor} disabled={!redoCount}>↷ Redo</button><small>Up to 60 editing steps</small></div>
       <div className="nyx-editor-project-save"><button type="button" onClick={saveEditableProject} disabled={!projectId || !onSaveProject}>Save editable project to NYX</button>{projectSaveStatus && <small>{projectSaveStatus}</small>}</div>
       <div className="nyx-editor-export-options">
         <label>Frame <select value={aspectRatio} onChange={e => setAspectRatio(e.target.value)}><option value="9:16">Vertical · 9:16</option><option value="16:9">Landscape · 16:9</option><option value="1:1">Square · 1:1</option></select></label>
