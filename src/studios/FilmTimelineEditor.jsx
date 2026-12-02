@@ -495,7 +495,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setMusicId(saved.id);
       autoAudioStatusRef.current = "Audio found, imported into Project Files and added to the soundtrack. Check the creator and licence details before publishing.";
       setMessage(autoAudioStatusRef.current);
-      return true;
+      return saved;
     } catch (importError) {
       autoAudioStatusRef.current = "Audio retrieval failed: " + (importError.message || "NYX could not import this audio.");
       setAudioSearchError(importError.message || "NYX could not import this audio.");
@@ -544,8 +544,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   });
 
 
-  async function analyseAndSyncBeats(musicAssetId = musicId, clipsToSync = clips) {
-    const music = assets.find(asset => asset.id === musicAssetId);
+  async function analyseAndSyncBeats(musicAssetOrId = musicId, clipsToSync = clips) {
+    const music = musicAssetOrId && typeof musicAssetOrId === "object" ? musicAssetOrId : assets.find(asset => asset.id === musicAssetOrId);
     if (!music?.signedUrl) { setError("Choose an uploaded audio track first."); return; }
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) { setError("Audio analysis is not supported in this browser."); return; }
@@ -1118,8 +1118,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           if (!response.ok) throw new Error("The open audio library could not complete the automatic search.");
           const data = await response.json();
           const candidate = (Array.isArray(data.results) ? data.results : []).find(item => item.url && item.foreign_landing_url && item.license_url);
-          if (candidate) await importOpenverseAudio(candidate);
-          else {
+          if (candidate) {
+            const importedAudio = await importOpenverseAudio(candidate);
+            if (importedAudio && autoCommand.beatSync) {
+              setAutoBeatPending(true);
+              await analyseAndSyncBeats(importedAudio, nextClips);
+              setAutoBeatPending(false);
+            }
+          } else {
             autoAudioStatusRef.current = "No suitable openly licensed audio was found, so the edit will continue without adding a new soundtrack.";
             setAudioSearchError(autoAudioStatusRef.current);
           }
