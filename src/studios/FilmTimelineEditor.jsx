@@ -108,6 +108,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const storageKey = "nyx-film-timeline-v2-" + (projectId || "unassigned");
   const canvasRef = useRef(null);
   const previewVideoRef = useRef(null);
+  const cancelExportRef = useRef(false);
   const imageAssets = useMemo(() => assets.filter(a => a.asset_type === "image" && a.signedUrl), [assets]);
   const videoAssets = useMemo(() => assets.filter(a => a.asset_type === "video" && a.signedUrl), [assets]);
   const audioAssets = useMemo(() => assets.filter(a => a.asset_type === "audio" && a.signedUrl), [assets]);
@@ -492,6 +493,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const mimeType = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
     if (!mimeType) { setError("This browser cannot export a supported WebM video format."); return; }
 
+    cancelExportRef.current = false;
     setExporting(true); setProgress(0); setError(""); setMessage("Preparing your timeline…");
     let audioContext;
     let audioSources = [];
@@ -745,6 +747,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const started = performance.now();
         await new Promise(resolve => {
           const tick = now => {
+            if (cancelExportRef.current) { resolve(); return; }
             const local = Math.min(length, (now - started) / 1000);
 
             if (item.asset.asset_type === "video" && item.element.currentTime < item.clip.start + local) {
@@ -766,9 +769,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         });
         if (item.asset.asset_type === "video") item.element.pause();
         elapsedTotal += length;
+        if (cancelExportRef.current) break;
       }
       recorder.stop();
       await finished;
+      if (cancelExportRef.current) { setMessage("Export cancelled. Your editable project and source media are unchanged."); return; }
       const blob = new Blob(chunks, { type: mimeType });
       if (!blob.size) throw new Error("The export produced an empty file. Try a shorter edit.");
       const url = URL.createObjectURL(blob);
@@ -1092,7 +1097,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           </div>)}
           {!captions.length && <small>No timed captions added yet.</small>}
         </div>
-        <button type="button" onClick={exportVideo} disabled={exporting || !clips.length}>{exporting ? "Rendering video…" : "Render & export video"}</button>
+        <div className="nyx-editor-render-actions"><button type="button" onClick={exportVideo} disabled={exporting || !clips.length}>{exporting ? "Rendering video…" : "Render & export video"}</button>{exporting && <button type="button" onClick={() => { cancelExportRef.current = true; setMessage("Stopping the render safely…"); }}>Cancel render</button>}</div>
         {exporting && <div className="nyx-editor-progress"><span style={{ width: progress + "%" }} /></div>}
         {message && <p className="nyx-editor-message">{message}</p>}
         {error && <p className="nyx-media-error">{error}</p>}
