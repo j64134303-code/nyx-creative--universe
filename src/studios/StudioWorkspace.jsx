@@ -812,11 +812,20 @@ export default function StudioWorkspace({
             workspaceContext: workspaceContext + "\n\nFILM RESEARCH HANDOFF: Find relevant visual references, real footage/photo sources, and mood-matched music where requested. Clearly separate viewable references from assets licensed or permitted for reuse. Do not claim to download or analyse media."
           });
         }
-        const researchSources = filmResearch?.research?.sources || [];
-        // Import direct media files returned by live research; post pages remain references.
+        const allResearchSources = filmResearch?.research?.sources || [];
+        // Only Kenya/Nairobi Commons video files with explicit reuse metadata
+        // may enter the automatic real-footage import path.
+        const researchSources = allResearchSources.filter(source =>
+          source.platform === "Wikimedia Commons" &&
+          source.downloadUrl &&
+          /\b(kenya|kenyan|nairobi)\b/i.test((source.title || "") + " " + (source.description || "")) &&
+          /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(source.license || "") &&
+          Number(source.fileSizeBytes) > 0 &&
+          Number(source.fileSizeBytes) <= 50 * 1024 * 1024
+        );
         importedResearchSources = [];
         const importFailures = [];
-        for (const source of researchSources.filter(item => item.downloadUrl).slice(0, 5)) {
+        for (const source of researchSources.slice(0, 5)) {
           const alreadySaved = requestAssets.some(asset =>
             asset.metadata?.sourceUrl === source.url ||
             asset.metadata?.downloadUrl === source.downloadUrl
@@ -828,7 +837,10 @@ export default function StudioWorkspace({
               studioId: "film",
               url: source.downloadUrl,
               sourceUrl: source.url,
-              creator: source.creator || ""
+              creator: source.creator || "",
+              license: source.license || "",
+              licenseUrl: source.licenseUrl || "",
+              attribution: source.attribution || ""
             });
             importedResearchSources.push(source);
           } catch (importError) {
@@ -845,17 +857,22 @@ export default function StudioWorkspace({
         ).join("\n");
         const researchPrompt = [
           creatorMessage,
-          filmResearch?.response ? "NYX visual direction: " + filmResearch.response.slice(0, 420) : "",
-          sourceNotes ? "Research-informed visual references (use as creative context, not as claims of licensed footage): " + sourceNotes : ""
-        ].filter(Boolean).join("\n\n").slice(0, 1000);
+          filmResearch?.response ? "NYX visual direction: " + filmResearch.response.slice(0, 300) : "",
+          sourceNotes ? "Verified Kenya video files: " + sourceNotes : ""
+        ].filter(Boolean).join("\n\n").slice(0, 900);
         const researchStatus = filmResearch?.research?.available
-          ? "\n\n**Research & Discovery:** NYX found " + researchSources.length + " public source(s)." +
-            (importedResearchSources.length ? " Imported " + importedResearchSources.length + " directly downloadable video file(s) into Project Files." : " No direct downloadable video files were exposed by the search results.") +
-            (importFailures.length ? " Some direct downloads could not be retrieved: " + importFailures.slice(0, 2).join("; ") + "." : "") +
-            " Post pages remain references; creator reuse rights still need review."
-          : "\n\n**Research & Discovery:** Live search was unavailable. NYX has not found or imported external footage.";
+          ? "\n\nFootage found: " + researchSources.length + ". Imported: " + importedResearchSources.length + "."
+          : "\n\nFootage search is unavailable. Nothing was imported.";
+        const conciseFootageResponse = !projectForRequest
+          ? "Select a project first so NYX can save the footage. No clips were imported."
+          : importedResearchSources.length
+          ? "Imported " + importedResearchSources.length + " Kenya video clip(s) into Project Files. They have been added to the Film media library. Open the timeline to preview and arrange them."
+          : researchSources.length
+            ? "Found " + researchSources.length + " Kenya video file(s), but none could be imported. " + (importFailures[0] || "Check the source download permissions.")
+            : "No verified, reusable Kenya/Nairobi video files under 50 MB were found. No unrelated-country footage was imported.";
+
         output = {
-          response: (filmResearch?.response || "NYX prepared the video request.") + researchStatus + (
+          response: asksForRealMedia ? conciseFootageResponse : (filmResearch?.response || "NYX prepared the video request.") + researchStatus + (
             !projectForRequest
               ? "\n\nSelect a NYX project before editing so I can use and save its media."
               : !hasVisualProjectAssets && importedResearchSources.length === 0 && asksForRealMedia
@@ -868,7 +885,7 @@ export default function StudioWorkspace({
                       ? "\n\nYour researched visual direction is ready. Review the render estimate below before spending credits."
                       : "\n\nYour research references have been attached to this editing brief. NYX is preparing the edit."
           ),
-          sources: [...(filmResearch?.sources || []), ...researchSources],
+          sources: asksForRealMedia ? researchSources : [...(filmResearch?.sources || []), ...researchSources],
           research: filmResearch?.research || null,
           provider: filmResearch?.provider || "NYX Film + Research",
           deliverables: filmResearch?.deliverables || [],
