@@ -20,7 +20,7 @@ const SOURCES = [
 
 const TRANSITIONS = ["cut", "fade", "dissolve", "wipe", "zoom"];
 
-export default function FilmMediaWorkspace({ initialPrompt = "", projectId, projectAssets = [], onUpload, onSaveExport, onSendToChat }) {
+export default function FilmMediaWorkspace({ initialPrompt = "", projectId, projectAssets = [], onUpload, onSaveExport, onSaveAudio, onSendToChat }) {
   const [mode, setMode] = useState("destination");
   const [authenticity, setAuthenticity] = useState("real");
   const [destinations, setDestinations] = useState("");
@@ -493,7 +493,7 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
       </div>
 
 
-      <FilmTimelineEditor assets={mediaAssets} projectId={projectId} onSaveExport={onSaveExport} musicSettings={{ startAt: musicStart, fadeIn: musicFadeIn, fadeOut: musicFadeOut, volume: musicVolume }} />
+      <FilmTimelineEditor assets={mediaAssets} projectId={projectId} onSaveExport={onSaveExport} onSaveAudio={onSaveAudio} musicSettings={{ startAt: musicStart, fadeIn: musicFadeIn, fadeOut: musicFadeOut, volume: musicVolume }} />
 
       <div className="nyx-media-video-engine">
         <div className="nyx-media-assets-head"><div><strong>Generate a video with NYX</strong><small>Type what you want to see. NYX sends the approved prompt to its connected video engine.</small></div></div>
