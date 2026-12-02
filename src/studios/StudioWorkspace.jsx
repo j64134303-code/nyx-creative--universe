@@ -1766,7 +1766,7 @@ export default function StudioWorkspace({
               const item = {
                 id: "film-edit-result-" + result.id,
                 role: "assistant",
-                content: result.success ? "I've finished the edit. " + result.message : "I couldn't finish the edit. " + result.message,
+                content: result.success ? (result.videoUrl ? "I've finished the edit. " : "I've completed that production request. ") + result.message : "I couldn't complete that production request. " + result.message,
                 metadata: { provider: "NYX Film Editor", sources: [] }
               };
               setMessages(current => [...current, item]);
