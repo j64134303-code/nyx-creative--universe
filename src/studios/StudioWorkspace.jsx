@@ -905,7 +905,7 @@ export default function StudioWorkspace({
           if (importedResearchSources.length) {
             const refreshedAssets = await listProjectAssets({ projectId: projectForRequest });
             setProjectAssets(refreshedAssets);
-            output.response += "\\n\\nNYX imported " + importedResearchSources.length + " directly downloadable video file(s) into Project Files. Source links and creator details were preserved; reuse rights still need review.";
+            output.response += "\n\nNYX imported " + importedResearchSources.length + " directly downloadable video file(s) into Project Files. Source links and creator details were preserved; reuse rights still need review.";
           }
         }
       }
