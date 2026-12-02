@@ -500,3 +500,8 @@
 .nyx-editor-master-volume input{width:100%;accent-color:#a77bdb}
 .nyx-editor-audio-track-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .nyx-editor-audio-track-head b{margin-right:auto}
+
+.nyx-editor-overlay-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.nyx-editor-overlay-head span{display:flex;gap:5px}
+.nyx-editor-overlay-head button{border:1px solid #59416f;border-radius:6px;background:#1b1424;color:#eee4f8;padding:5px 7px;font-size:9px}
+.nyx-editor-overlay-head button:disabled{opacity:.35}
