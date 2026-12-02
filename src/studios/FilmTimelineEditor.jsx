@@ -316,7 +316,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }
   function addOverlayLayer(asset) {
     if (!asset?.signedUrl) return;
-    setOverlayLayers(current => [...current, { id: "overlay-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: asset.id, startAt: 0, endAt: Math.max(1, duration || 5), inPoint: 0, opacity: 100, scale: 45, x: 50, y: 50, rotation: 0, playbackRate: 1, blendMode: "source-over", blur: 0, motion: "none", chromaKey: false, keyColor: "green", keyTolerance: 80, keyframesEnabled: false, xFrom: 50, xTo: 50, yFrom: 50, yTo: 50, scaleFrom: 45, scaleTo: 45, opacityFrom: 100, opacityTo: 100, rotationFrom: 0, rotationTo: 0, easing: "ease-in-out" }].slice(0, 30));
+    setOverlayLayers(current => [...current, { id: "overlay-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: asset.id, startAt: 0, endAt: Math.max(1, duration || 5), inPoint: 0, opacity: 100, scale: 45, x: 50, y: 50, rotation: 0, playbackRate: 1, blendMode: "source-over", blur: 0, motion: "none", maskShape: "none", chromaKey: false, keyColor: "green", keyTolerance: 80, keyframesEnabled: false, xFrom: 50, xTo: 50, yFrom: 50, yTo: 50, scaleFrom: 45, scaleTo: 45, opacityFrom: 100, opacityTo: 100, rotationFrom: 0, rotationTo: 0, easing: "ease-in-out" }].slice(0, 30));
     setMessage("Added a new compositing layer. Adjust its timing, size, position and opacity below.");
   }
   function updateOverlay(id, key, value) {
@@ -658,6 +658,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           ctx.filter = Number(layer.blur) > 0 ? `blur(${clamp(layer.blur, 0, 24)}px)` : "none";
           ctx.translate(width * clamp(animatedX, -30, 130) / 100, height * clamp(animatedY, -30, 130) / 100);
           ctx.rotate(animatedRotation * Math.PI / 180);
+          if (layer.maskShape === "ellipse" || layer.maskShape === "circle") {
+            ctx.beginPath();
+            ctx.ellipse(0, 0, drawWidth / 2, layer.maskShape === "circle" ? Math.min(drawWidth, drawHeight) / 2 : drawHeight / 2, 0, 0, Math.PI * 2);
+            ctx.clip();
+          }
           const keyedSource = layer.chromaKey ? getChromaKeyCanvas(source, overlay.keyCanvas ||= document.createElement("canvas"), layer.keyColor, layer.keyTolerance) : source;
           ctx.drawImage(keyedSource, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
           ctx.restore();
@@ -948,6 +953,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               <label>Rotation · {layer.rotation}°<input type="range" min="-180" max="180" value={layer.rotation} onChange={e => updateOverlay(layer.id, "rotation", Number(e.target.value))} /></label>
               <label>Blend mode<select value={layer.blendMode || "source-over"} onChange={e => updateOverlay(layer.id, "blendMode", e.target.value)}><option value="source-over">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="overlay">Overlay</option><option value="lighten">Lighten</option><option value="darken">Darken</option><option value="difference">Difference</option></select></label>
               <label>Blur · {layer.blur || 0}px<input type="range" min="0" max="24" value={layer.blur || 0} onChange={e => updateOverlay(layer.id, "blur", Number(e.target.value))} /></label>
+              <label>Mask<select value={layer.maskShape || "none"} onChange={e => updateOverlay(layer.id, "maskShape", e.target.value)}><option value="none">No mask</option><option value="ellipse">Ellipse</option><option value="circle">Circle</option></select></label>
               <label>Motion<select value={layer.motion || "none"} onChange={e => updateOverlay(layer.id, "motion", e.target.value)}><option value="none">Static</option><option value="fade-in">Fade in</option><option value="fade-out">Fade out</option><option value="fade">Fade in & out</option><option value="slide-left">Slide from left</option><option value="slide-right">Slide from right</option><option value="zoom-in">Zoom in</option><option value="zoom-out">Zoom out</option></select></label>
               <label>Chroma key<select value={layer.chromaKey ? layer.keyColor : "off"} onChange={e => updateOverlay(layer.id, "chromaKey", e.target.value !== "off") || updateOverlay(layer.id, "keyColor", e.target.value === "off" ? "green" : e.target.value)}><option value="off">Off</option><option value="green">Green screen</option><option value="blue">Blue screen</option></select></label>
               {layer.chromaKey && <label>Key tolerance · {layer.keyTolerance}<input type="range" min="10" max="220" value={layer.keyTolerance} onChange={e => updateOverlay(layer.id, "keyTolerance", Number(e.target.value))} /></label>}
