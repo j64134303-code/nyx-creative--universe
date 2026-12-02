@@ -699,15 +699,15 @@ export default function StudioWorkspace({
       const hasVideoProjectAssets = requestAssets.some(asset => asset.asset_type === "video" && asset.signedUrl);
       const hasVisualProjectAssets = requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
       const isRealFootageOnlyRequest = studioId === "film" && !explicitlyRequestsAIGeneration && (
-        /\\breal[- ]footage\\b|\\bactual footage\\b|\\bexisting footage\\b|\\bsource videos?\\b/i.test(creatorMessage) ||
+        /\breal[- ]footage\b|\bactual footage\b|\bexisting footage\b|\bsource videos?\b/i.test(creatorMessage) ||
         explicitlyDeclinesAIGeneration
       );
-      const externalVideoLinkCount = (creatorMessage.match(/https?:\\/\\/(?:www\\.)?(?:youtube\\.com|youtu\\.be|facebook\\.com|instagram\\.com|tiktok\\.com|theguardian\\.com)[^\\s]*/gi) || []).length;
+      const externalVideoLinkCount = (creatorMessage.match(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|facebook\.com|instagram\.com|tiktok\.com|theguardian\.com)[^\s]*/gi) || []).length;
       const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVideoProjectAssets && !explicitlyRequestsAIGeneration;
       const shouldSearchAudioOnly = studioId === "film" && Boolean(projectForRequest) && !hasVisualProjectAssets &&
         /\b(find|search|source|retrieve|add|include|put|place|choose)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(creatorMessage);
       const isRunwayConnectionQuestion =
-        studioId === "film" &&
+        studioId === "film" && !isRealFootageOnlyRequest &&
         /runway|runaway/.test(normalizedCreatorMessage) &&
         /(check|connect|connection|connected|status|condition|authenticate|authentication|working|available)/.test(normalizedCreatorMessage);
 
