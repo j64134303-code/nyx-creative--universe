@@ -881,6 +881,33 @@ export default function StudioWorkspace({
           projectId: projectForRequest || null,
           workspaceContext
         });
+        if (studioId === "film" && asksForRealMedia && Array.isArray(output?.research?.sources)) {
+          const candidates = output.research.sources.filter(source => source.downloadUrl).slice(0, 5);
+          for (const source of candidates) {
+            const alreadySaved = requestAssets.some(asset =>
+              asset.metadata?.sourceUrl === source.url ||
+              asset.metadata?.downloadUrl === source.downloadUrl
+            );
+            if (alreadySaved) continue;
+            try {
+              await importDirectVideoUrl({
+                projectId: projectForRequest,
+                studioId: "film",
+                url: source.downloadUrl,
+                sourceUrl: source.url,
+                creator: source.creator || ""
+              });
+              importedResearchSources.push(source);
+            } catch {
+              // The source card remains available for the creator to open or retry.
+            }
+          }
+          if (importedResearchSources.length) {
+            const refreshedAssets = await listProjectAssets({ projectId: projectForRequest });
+            setProjectAssets(refreshedAssets);
+            output.response += "\\n\\nNYX imported " + importedResearchSources.length + " directly downloadable video file(s) into Project Files. Source links and creator details were preserved; reuse rights still need review.";
+          }
+        }
       }
 
       const assistantMessage = await saveStudioMessage({
