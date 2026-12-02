@@ -211,6 +211,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         ctx.filter = Number(layer.blur) > 0 ? `blur(${clamp(layer.blur, 0, 24)}px)` : "none";
         ctx.translate(width * clamp(previewX ?? 50, 0, 100) / 100, height * clamp(previewY ?? 50, 0, 100) / 100);
         ctx.rotate((Number(previewRotation) || 0) * Math.PI / 180);
+        if (layer.maskShape === "ellipse" || layer.maskShape === "circle") {
+          ctx.beginPath();
+          ctx.ellipse(0, 0, ow * scale / 2, layer.maskShape === "circle" ? Math.min(ow * scale, oh * scale) / 2 : oh * scale / 2, 0, 0, Math.PI * 2);
+          ctx.clip();
+        }
         const previewSource = layer.chromaKey ? getChromaKeyCanvas(overlay, previewItem.keyCanvas ||= document.createElement("canvas"), layer.keyColor, layer.keyTolerance) : overlay;
         ctx.drawImage(previewSource, -(ow * scale) / 2, -(oh * scale) / 2, ow * scale, oh * scale);
         ctx.restore();
