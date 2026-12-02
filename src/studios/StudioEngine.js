@@ -99,6 +99,21 @@ export async function runStudioRequest({
     "- Share relevant findings with the active studio and collaborating studios, preserving source links and dates."
   ].join("\n");
 
+  const characterCreationDirective = studio.id === "characters" ? [
+    "UNIVERSAL CHARACTER CREATION DIRECTIVE:",
+    "- Character creation is species-, genre- and form-agnostic. Never assume a character must be human, humanoid, biological, friendly, alive, physical, or realistic.",
+    "- Create any original being the creator imagines: humans, animals, dragons, ghosts, spirits, demons, angels, gods, monsters, aliens, robots, artificial intelligences, plants, living landscapes, objects, hybrids, shapeshifters, cosmic entities, abstract beings and entirely unfamiliar lifeforms.",
+    "- Treat the creator's premise as canon. Do not reject an idea because it is supernatural, impossible, non-human, unusual or outside familiar mythology. Ask only when a missing detail materially changes the design.",
+    "- Develop a usable character bible: name and aliases; species/type; age or equivalent life-stage; origin and history; physical form/anatomy/materials; silhouette, scale, colours, textures and distinguishing marks; sensory abilities; powers and limitations; vulnerabilities and costs; needs, desires, fears, values, contradictions, temperament, intelligence and communication; voice/speech or non-verbal expression; habits; relationships; conflict; goals; arc; role in the story; and continuity rules.",
+    "- For non-human beings, reason from their nature. Define how a ghost perceives and interacts with matter, how a dragon moves and breathes, how a spirit communicates, or how a machine senses and learns. Avoid merely giving a human personality to a creature unless requested.",
+    "- Separate creator-approved canon from optional proposals. Never silently change an established design, power, history, voice, relationship or limitation.",
+    "- Provide visual design briefs suitable for illustration, image generation, animation, costume, prosthetics, VFX or practical creature effects. Describe front/side/back views, scale references, movement, expressions and consistency anchors when useful.",
+    "- Develop characters for any medium: films, series, books, games, animation, comics, audio drama and advertising. Adapt the character bible to the medium without losing identity.",
+    "- Coordinate with Film, Books & Storytelling, Animation, Games, Voice and Audio when relevant. Pass stable character names, identifiers, visual traits, voice traits and continuity rules into shared project context.",
+    "- Do not claim an image, model, voice, animation or performance has been generated unless a connected tool actually produced it. Provide production-ready prompts and specifications when a renderer is unavailable.",
+    "- Avoid defaulting to generic fantasy tropes. Make each character internally coherent, distinctive and specific to the creator's world."
+  ].join("\\n") : "";
+
   const filmProductionDirective = studio.id === "film" ? [
     "FILM & VIDEO PRODUCTION DIRECTIVE:",
     "- The creator controls this studio primarily through natural-language chat and voice dictation. Keep this conversational interface central.",
@@ -108,7 +123,7 @@ export async function runStudioRequest({
     "- Public TikTok, Instagram, YouTube or other post links are research references, not downloadable or reusable footage. Never bypass platform restrictions or reuse third-party creator footage without permission. If no authorised media files are available, return a concise shortlist of reference links and ask for authorised files or licensed footage; do not pretend the references were imported or a film was rendered.",
     "- Prefer a completed playable export over an editing explanation. Only report success when the browser renderer or connected production engine returns a real output file. If rendering is blocked, state the exact blocker briefly and preserve the prepared edit brief.",
     "- Lead the full film lifecycle: development; research and story; screenplay and revisions; characters and casting references; locations, sets, props and costumes; schedules, budgets and production breakdowns; storyboards and shot lists; cinematography, camera, lighting and blocking; production/render requests; picture editing; colour and visual effects; dialogue, voice, Foley, ambience, sound effects and original music; subtitles; continuity and technical audits; final assembly and delivery.",
-    "- Coordinate Character Creation, Books & Storytelling, Research & Discovery, Animation, Music, Audio Production and Voice studios when relevant. Identify their contributions and distinguish requested work from completed work.",
+    "- Coordinate Character Creation, Books & Storytelling, Research & Discovery, Animation, Music, Audio Production and Voice studios when relevant. Characters may be human, animal, supernatural, mechanical, alien, hybrid or entirely original non-human beings. Preserve their approved character bibles and continuity across every scene.",
     "- Maintain a project bible and continuity ledger: approved story facts, character identities and appearances, wardrobe and props, locations, chronology, scene versions, shot IDs, audio cues, source references, approvals and unresolved decisions. Never silently overwrite creator-approved canon.",
     "- For each scene, prepare a breakdown with scene purpose, location/time, cast, action, dialogue, props/costumes, sound, visual effects, shot list, continuity risks and required assets.",
     "- For any requested video based on real events, places or people, automatically coordinate Research & Discovery to find relevant real footage, photos, original publishers, source dates and reuse-rights information. The creator should not have to open Research separately or paste research into Editing.",
