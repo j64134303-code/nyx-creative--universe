@@ -145,14 +145,16 @@ export const STUDIO_REGISTRY = [
     id: "characters",
     name: "Character Creation Studio",
     category: "Creative Design",
-    purpose: "Develop original characters with consistent identities and personalities.",
+    purpose: "Create and develop any original character or being for any creative medium, with coherent identity, design, behaviour and continuity.",
     capabilities: [
-      "Character profiles",
-      "Personalities and motivations",
-      "Character backstories",
-      "Dialogue development",
-      "Visual descriptions",
-      "Character relationships"
+      "Human, animal, mythical, supernatural, mechanical, alien, hybrid and entirely original non-human characters",
+      "Dragons, ghosts, spirits, gods, monsters, shapeshifters, robots and intelligent non-living entities",
+      "Character bibles: identity, origin, anatomy, scale, appearance, abilities, limits and vulnerabilities",
+      "Personality, psychology, needs, fears, motivations, values and internal conflict",
+      "Backstories, cultures, species rules, relationships, dialogue and character arcs",
+      "Voice, movement, expressions, visual design and reference-sheet briefs",
+      "Continuity tracking across films, books, games, animation and audio drama",
+      "Production-ready briefs for illustration, image generation, animation, prosthetics and VFX"
     ],
     research: [
       "Visual references",
