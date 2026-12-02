@@ -855,7 +855,7 @@ export default function StudioWorkspace({
         const brightnessMatch = creatorMessage.match(/\bbrightness\s*(?:to\s*)?(\d{2,3})\s*%/i);
         const contrastMatch = creatorMessage.match(/\bcontrast\s*(?:to\s*)?(\d{2,3})\s*%/i);
         const saturationMatch = creatorMessage.match(/\bsaturation\s*(?:to\s*)?(\d{1,3})\s*%/i);
-        const overlayRequested = /\b(overlay|picture.?in.?picture|logo|watermark|put .{1,40} over|place .{1,40} over|add .{1,40} over)\b/i.test(creatorMessage);
+        const overlayRequested = /\b(overlay|picture.?in.?picture|logo|watermark|layer|composite|put .{1,40} over|place .{1,40} over|add .{1,40} over|show .{1,40} above)\b/i.test(creatorMessage);
         const overlayOpacityMatch = creatorMessage.match(/\bopacity\s*(?:to\s*)?(\d{1,3})\s*%/i);
         const overlayScaleMatch = creatorMessage.match(/\b(?:overlay\s+)?(?:scale|size)\s*(?:to\s*)?(\d{1,3})\s*%/i);
         const overlayBlurMatch = creatorMessage.match(/\bblur\s*(?:to\s*)?(\d{1,2})\s*(?:px)?/i);
