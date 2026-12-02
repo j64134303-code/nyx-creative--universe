@@ -6,7 +6,7 @@ function drawTextOverlay(ctx, layer, width, height) {
   const text = String(layer.text || "").slice(0, 1200);
   if (!text) return;
   const fontSize = clamp(layer.fontSize ?? 54, 12, 240) * width / 720;
-  const lines = text.split("\\n").slice(0, 8);
+  const lines = text.split("\n").slice(0, 8);
   const lineHeight = fontSize * 1.2;
   const boxWidth = width * 0.9;
   const blockHeight = lines.length * lineHeight;
@@ -305,7 +305,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       cancelled = true;
       if (media instanceof HTMLVideoElement) { media.pause(); media.removeAttribute("src"); media.load(); }
       else if (media) media.onload = null;
-      previewOverlays.forEach(({ media: overlay }) => { if (overlay instanceof HTMLVideoElement) { overlay.pause(); overlay.removeAttribute("src"); overlay.load(); } else overlay.onload = null; });
+      previewOverlays.forEach(({ media: overlay }) => { if (overlay instanceof HTMLVideoElement) { overlay.pause(); overlay.removeAttribute("src"); overlay.load(); } else if (overlay) overlay.onload = null; });
     };
   }, [clips, timelineItems, overlayLayers, assets, aspectRatio, resolution, colour, brightness, contrast, saturation, title, subtitle, duration, playhead]);
 
