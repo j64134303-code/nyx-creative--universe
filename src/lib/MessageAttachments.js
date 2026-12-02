@@ -121,7 +121,7 @@ async function extractVideoFrames(file) {
         await video.play();
         const playbackTargets = targets;
         for (const target of playbackTargets) {
-          if (frames.length >= 3) break;
+          if (frames.length >= sampleCount) break;
           const deadline = Date.now() + 8000;
           while (video.currentTime < target && Date.now() < deadline) {
             await waitForPresentedFrame(video, 1500).catch(() => {});
