@@ -34,12 +34,13 @@ function mediaEmbed(url) {
 }
 
 export default function MediaSourceCard({ source, onImport, importing = false }) {
-  const media = mediaEmbed(source?.url || "");
+  const media = mediaEmbed(source?.downloadUrl || source?.url || "");
   return (
     <article style={{ margin: "10px 0", padding: 10, border: "1px solid #49315e", borderRadius: 12, background: "#17121f" }}>
       <strong style={{ display: "block", color: "#f3e8ff", fontSize: 12, marginBottom: 5 }}>{source.title || "External reference"}</strong>
       {source.platform && <span style={{ display: "block", marginBottom: 7, color: "#a78bfa", fontSize: 10 }}>{source.platform}{source.publishedDate ? " · " + source.publishedDate : ""}</span>}
       {source.description && <p style={{ margin: "0 0 9px", color: "#b9abc7", fontSize: 11, lineHeight: 1.45 }}>{source.description}</p>}
+      {source.license && <p style={{ margin: "0 0 8px", color: "#9fe2b5", fontSize: 10 }}>Licence: {source.license}{source.fileSizeBytes ? " · " + (source.fileSizeBytes / (1024 * 1024)).toFixed(1) + " MB" : ""}</p>}
       {media ? (
         <details style={{ marginTop: 8 }}>
           <summary style={{ color: "#d8b4fe", fontSize: 11, cursor: "pointer" }}>Preview external reference (not project footage)</summary>
