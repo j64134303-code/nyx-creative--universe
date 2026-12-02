@@ -553,20 +553,33 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     });
     setClips(nextClips);
     const availableAudio = assets.filter(asset => asset.asset_type === "audio" && asset.signedUrl);
-    const firstAudio = availableAudio.find(asset => /\b(music|song|soundtrack|beat|instrumental|bgm)\b/i.test(asset.file_name || "")) ||
-      (availableAudio.length === 1 ? availableAudio[0] : null);
-    setAudioTracks(firstAudio ? [{
-      id: "nyx-auto-music-" + autoCommand.id,
-      assetId: firstAudio.id,
-      type: "music",
+    const classifyAudio = asset => {
+      const name = String(asset.file_name || "").toLowerCase();
+      if (/\b(dialogue|voice.?over|voiceover|narration|speech|adr)\b/.test(name)) return "dialogue";
+      if (/\b(sfx|sound.?effect|foley|impact|whoosh|ambience|ambient|wind|rain|thunder|crowd|footsteps)\b/.test(name)) return "sfx";
+      if (/\b(music|song|soundtrack|score|beat|instrumental|bgm)\b/.test(name)) return "music";
+      return availableAudio.length === 1 ? "music" : "sfx";
+    };
+    const orderedAudio = availableAudio
+      .map(asset => ({ asset, type: classifyAudio(asset) }))
+      .sort((a, b) => ({ music: 0, dialogue: 1, sfx: 2 }[a.type] - ({ music: 0, dialogue: 1, sfx: 2 }[b.type]));
+    const nextAudioTracks = orderedAudio.slice(0, 8).map(({ asset, type }, index) => ({
+      id: "nyx-auto-audio-" + autoCommand.id + "-" + index,
+      assetId: asset.id,
+      type,
       startAt: 0,
       inPoint: 0,
       outPoint: null,
-      volume: clamp(autoCommand.musicVolume ?? 35, 0, 100),
-      fadeIn: 1.5,
-      fadeOut: 2
-    }] : []);
-    if (firstAudio) setMusicId(firstAudio.id);
+      volume: type === "music"
+        ? clamp(autoCommand.musicVolume ?? 32, 0, 100)
+        : type === "dialogue" ? 90 : 72,
+      fadeIn: type === "music" ? 1.5 : 0.15,
+      fadeOut: type === "music" ? 2 : 0.3
+    }));
+    setAudioTracks(nextAudioTracks);
+    const firstMusic = nextAudioTracks.find(track => track.type === "music");
+    if (firstMusic) setMusicId(firstMusic.assetId);
+    else setMusicId("");
     if (autoCommand.title) setTitle(autoCommand.title);
     if (autoCommand.subtitle) setSubtitle(autoCommand.subtitle);
     if (Array.isArray(autoCommand.captions)) setCaptions(autoCommand.captions.filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start && typeof item.text === "string").slice(0, 100));
