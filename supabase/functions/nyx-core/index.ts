@@ -128,6 +128,10 @@ type ResearchSource = {
   publishedDate?: string;
   verified: boolean;
   downloadUrl?: string;
+  license?: string;
+  licenseUrl?: string;
+  attribution?: string;
+  fileSizeBytes?: number;
 };
 
 type MemoryUpdate = {
@@ -2115,6 +2119,71 @@ function isLikelyPublicVideoPost(url: URL): boolean {
 }
 
 /**
+ * Search Wikimedia Commons directly for video files with machine-readable
+ * reuse terms. Search-result pages alone are not importable; only the original
+ * media URL is exposed when the file is under the current 50 MB project limit
+ * and the licence permits adaptation.
+ */
+async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
+  const query = "filetype:video " + safeString(message, 180);
+  const endpoint = new URL("https://commons.wikimedia.org/w/api.php");
+  endpoint.search = new URLSearchParams({
+    action: "query",
+    generator: "search",
+    gsrsearch: query,
+    gsrnamespace: "6",
+    gsrlimit: "10",
+    prop: "imageinfo",
+    iiprop: "url|size|mime|extmetadata",
+    iiurlwidth: "640",
+    format: "json",
+    origin: "*"
+  }).toString();
+
+  try {
+    const response = await fetch(endpoint.toString(), {
+      headers: { "User-Agent": "NYXCreativeStudio/1.0 (video research)" },
+      signal: AbortSignal.timeout(9000)
+    });
+    if (!response.ok) return [];
+    const payload = await response.json();
+    const pages = Object.values(payload?.query?.pages || {}) as Record<string, unknown>[];
+    return pages.flatMap((page): ResearchSource[] => {
+      const info = (page.imageinfo as Record<string, unknown>[] | undefined)?.[0];
+      if (!info || !String(info.mime || "").startsWith("video/")) return [];
+      const size = Number(info.size || 0);
+      const downloadUrl = safeString(info.url, 2000);
+      const descriptionUrl = safeString(info.descriptionurl, 2000);
+      const metadata = (info.extmetadata || {}) as Record<string, { value?: string }>;
+      const plain = (key: string) => String(metadata[key]?.value || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").trim();
+      const license = plain("LicenseShortName");
+      const licenseUrl = plain("LicenseUrl");
+      const artist = plain("Artist") || plain("Credit");
+      const title = safeString(page.title, 300).replace(/^File:/i, "");
+      const extensionAllowed = /.(webm|ogv|mp4|mov)(?:$)/i.test(new URL(downloadUrl).pathname);
+      const reusableForEditing = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license);
+      if (!descriptionUrl || !downloadUrl || !extensionAllowed || !size || size > 50 * 1024 * 1024 || !reusableForEditing) return [];
+      return [{
+        title,
+        url: descriptionUrl,
+        description: [plain("ImageDescription"), "Wikimedia Commons video file.", license ? "Licence: " + license : "", artist ? "Creator: " + artist : ""].filter(Boolean).join(" "),
+        platform: "Wikimedia Commons",
+        creator: artist || undefined,
+        verified: true,
+        downloadUrl,
+        license,
+        licenseUrl,
+        attribution: artist ? artist + " — " + title + " (" + license + ")" : title + " (" + license + ")",
+        fileSizeBytes: size
+      }];
+    }).slice(0, 8);
+  } catch (error) {
+    console.error("Wikimedia Commons video search failed:", error);
+    return [];
+  }
+}
+
+/**
  * Tavily provides live search results. Results are stored as unverified
  * references: a search result is not proof that every claim on a page is true.
  */
@@ -2196,7 +2265,10 @@ async function createResearchResult(
       ? payload.results
       : [];
 
-    const sources: ResearchSource[] = results
+    const commonsSources = context.studio.id === "film" && targetedMediaSearch
+      ? await searchCommonsVideos(context.message)
+      : [];
+    const tavilySources: ResearchSource[] = results
       .map((item: Record<string, unknown>) => {
         const rawUrl = safeString(item.url, 2000);
         let parsedUrl: URL;
@@ -2241,6 +2313,9 @@ async function createResearchResult(
       })
       .filter((item: ResearchSource | null): item is ResearchSource => Boolean(item))
       .slice(0, 8);
+    const sources = [...commonsSources, ...tavilySources]
+      .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
+      .slice(0, 12);
 
     if (sources.length === 0) return unavailable;
 
