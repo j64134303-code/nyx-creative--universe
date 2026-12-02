@@ -5002,7 +5002,7 @@ async function handleRunwayVideoAction(
 
     const action = body.action;
     const apiKey = Deno.env.get("RUNWAYML_API_SECRET");
-    if (!apiKey) {
+    if (!apiKey && action !== "video_inspect") {
       throw new Error("Runway is not configured. Add RUNWAYML_API_SECRET to Supabase Edge Function secrets.");
     }
     if (action === "video_check") {
@@ -5058,6 +5058,85 @@ async function handleRunwayVideoAction(
       "Content-Type": "application/json"
     };
 
+    if (action === "video_inspect") {
+      if (!GROQ_API_KEY) throw new Error("Visual inspection is not configured. Add GROQ_API_KEY to Supabase Edge Function secrets.");
+      const nyxTaskId = typeof body.taskId === "string" ? body.taskId.trim() : "";
+      if (!isValidUUID(nyxTaskId)) throw new Error("A valid NYX video task ID is required for visual inspection.");
+      const frames = Array.isArray(body.frames) ? body.frames.slice(0, 3) : [];
+      if (frames.length !== 3 || frames.some(frame => typeof frame !== "string" || !/^data:image\/(jpeg|png|webp);base64,/i.test(frame) || frame.length > 5_500_000)) {
+        throw new Error("Visual inspection needs three browser-captured JPG, PNG or WebP frames, each under 4 MB.");
+      }
+      const { data: savedTask, error: taskError } = await client
+        .from("nyx_studio_tasks")
+        .select("id, project_id, user_id, status, result, instructions")
+        .eq("id", nyxTaskId)
+        .eq("user_id", user.id)
+        .eq("studio_id", "film")
+        .single();
+      if (taskError || !savedTask || savedTask.user_id !== user.id) throw new Error("That video task was not found in your account.");
+      await verifyProjectOwnership(client, user.id, savedTask.project_id);
+      if (String(savedTask.result?.runwayStatus || "").toUpperCase() !== "SUCCEEDED") {
+        throw new Error("NYX can inspect only a video that the provider marked as successfully generated.");
+      }
+      const visionResponse = await fetchWithTimeout(GROQ_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + GROQ_API_KEY },
+        body: JSON.stringify({
+          model: "qwen/qwen3.8-27b",
+          messages: [{
+            role: "user",
+            content: [
+              { type: "text", text: "You are a film visual quality-control inspector. These are three chronological sampled frames from one generated shot. Inspect only visible evidence. Return strict JSON with keys verdict (PASS, NEEDS_REVIEW, or REJECTED), confidence (0-1), checks (array of objects with check, status PASS/FAIL/UNCERTAIN, evidence), defects (array of concrete visible defects), and limitations (array). Check human/animal anatomy and realism, identity consistency between frames, wardrobe/props, location/environment continuity, action plausibility, crowd gaze/blocking when visible, vehicle/object interaction when visible, framing and obvious generation artifacts. Do not infer unseen motion or claim a full-motion inspection: three still frames cannot prove movement between samples. Use NEEDS_REVIEW when a requirement cannot be verified. Use REJECTED only for clear visible contradictions or serious defects. If no approved visual brief is included, say identity and story matching cannot be fully verified. Approved brief: " + String(savedTask.instructions || "").slice(0, 3000) }
+              },
+              ...frames.map((url: string) => ({ type: "image_url", image_url: { url } }))
+            ]
+          }],
+          temperature: 0.1,
+          max_tokens: 1800,
+          response_format: { type: "json_object" }
+        })
+      }, 45000);
+      if (!visionResponse.ok) throw new Error("Groq visual inspection returned HTTP " + visionResponse.status + ".");
+      const visionPayload = await visionResponse.json();
+      const rawInspection = visionPayload?.choices?.[0]?.message?.content;
+      if (typeof rawInspection !== "string") throw new Error("The visual inspector did not return a structured report.");
+      let inspection: Record<string, unknown>;
+      try { inspection = JSON.parse(rawInspection); } catch { throw new Error("The visual inspector returned an unreadable report. The shot remains unreviewed."); }
+      const verdict = ["PASS", "NEEDS_REVIEW", "REJECTED"].includes(String(inspection.verdict))
+        ? String(inspection.verdict) : "NEEDS_REVIEW";
+      const savedResult = {
+        ...(savedTask.result ?? {}),
+        visualInspection: {
+          provider: "Groq Qwen vision",
+          model: "qwen/qwen3.8-27b",
+          inspectedAt: new Date().toISOString(),
+          sampledFrames: 3,
+          verdict,
+          report: inspection
+        }
+      };
+      const { error: updateError } = await client
+        .from("nyx_studio_tasks")
+        .update({
+          status: verdict === "PASS" ? "completed" : "needs_review",
+          result: savedResult,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", nyxTaskId)
+        .eq("user_id", user.id);
+      if (updateError) throw new Error("NYX inspected the video but could not save its quality report.");
+      return new Response(JSON.stringify({
+        success: true,
+        taskId: nyxTaskId,
+        inspection: savedResult.visualInspection,
+        message: verdict === "PASS"
+          ? "Visual sample inspection passed. Full-motion and creator review are still required."
+          : verdict === "REJECTED"
+            ? "Visual inspection found visible defects. Keep this shot out of the approved edit until corrected."
+            : "Visual inspection needs human review. This shot is not approved for final assembly."
+      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     if (action === "video_generate") {
       const prompt = typeof body.promptText === "string" ? body.promptText.trim() : "";
       const duration = Number(body.duration ?? 5);
@@ -5111,10 +5190,41 @@ async function handleRunwayVideoAction(
         throw new Error("NYX could not create a secure tracking record. The paid render was not submitted and no generation credits were requested.");
       }
 
+      const referenceIds = Array.isArray(body.referenceAssetIds)
+        ? [...new Set(body.referenceAssetIds.filter((value): value is string => typeof value === "string" && isValidUUID(value)))].slice(0, 8)
+        : [];
+      let references: Array<{ uri: string }> = [];
+      if (referenceIds.length) {
+        const { data: referenceAssets, error: referenceError } = await client
+          .from("nyx_project_assets")
+          .select("id, asset_type, storage_bucket, storage_path")
+          .in("id", referenceIds)
+          .eq("project_id", projectId)
+          .eq("user_id", user.id);
+        if (referenceError || !referenceAssets || referenceAssets.length !== referenceIds.length) {
+          throw new Error("NYX could not verify every selected character, animal or location reference image.");
+        }
+        if (referenceAssets.some(asset => asset.asset_type !== "image")) {
+          throw new Error("Only saved project images can be used as Kling visual references.");
+        }
+        references = await Promise.all(referenceAssets.map(async asset => {
+          const { data: signed, error: signedError } = await client.storage
+            .from(asset.storage_bucket || "nyx-project-assets")
+            .createSignedUrl(asset.storage_path, 600);
+          if (signedError || !signed?.signedUrl) throw new Error("NYX could not create a secure reference-image link.");
+          return { uri: signed.signedUrl };
+        }));
+      }
       const runwayResponse = await fetch("https://api.dev.runwayml.com/v1/text_to_video", {
         method: "POST",
         headers,
-        body: JSON.stringify({ model: "kling_4", promptText: prompt, ratio, duration }),
+        body: JSON.stringify({
+          model: "kling_4",
+          promptText: prompt,
+          ratio,
+          duration,
+          ...(references.length ? { references } : {})
+        }),
         signal: AbortSignal.timeout(45000)
       });
       const runwayData = await runwayResponse.json().catch(() => ({}));
