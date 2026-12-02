@@ -1719,7 +1719,16 @@ export default function StudioWorkspace({
                     <div className="nyx-history-label">{selected.title.toUpperCase()} · WORKSPACE</div>
                     <p>{selected.detail}</p>
                     {selected.tasks.map((task,index) => <p key={index}>• {task}</p>)}
-                    {productionStage === "production" && <FilmSceneShotManager projectId={projectId} onSendToChat={prompt => { setMessage(prompt); setHistoryOpen(false); }} />}
+                    {productionStage === "production" && <FilmSceneShotManager
+                      projectId={projectId}
+                      projectAssets={projectAssets}
+                      onSavePlan={async (file, metadata) => {
+                        await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
+                        const refreshed = await listProjectAssets({ projectId });
+                        setProjectAssets(refreshed);
+                      }}
+                      onSendToChat={prompt => { setMessage(prompt); setHistoryOpen(false); }}
+                    />}
                     <button type="button" className="nyx-history-new" onClick={() => { setMessage(selected.prompt); setHistoryOpen(false); }}>Work on this with NYX →</button>
                   </div>;
                 })()}
