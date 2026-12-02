@@ -2125,7 +2125,9 @@ function isLikelyPublicVideoPost(url: URL): boolean {
  * and the licence permits adaptation.
  */
 async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
-  const requestedTerms = ["Nairobi", "Kenya", "street", "demonstration", "protest", "crowd", "police", "march", "parliament", "traffic", "riot", "rally"]\n    .filter(term => new RegExp(term, "i").test(message));\n  const query = "filetype:video " + (requestedTerms.length ? requestedTerms.join(" ") : safeString(message, 100));
+  const requestedTerms = ["Nairobi", "Kenya", "street", "demonstration", "protest", "crowd", "police", "march", "parliament", "traffic", "riot", "rally"]
+    .filter(term => new RegExp(term, "i").test(message));
+  const query = "filetype:video " + (requestedTerms.length ? requestedTerms.join(" ") : safeString(message, 100));
   const endpoint = new URL("https://commons.wikimedia.org/w/api.php");
   endpoint.search = new URLSearchParams({
     action: "query",
