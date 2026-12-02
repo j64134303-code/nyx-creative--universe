@@ -177,12 +177,44 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const canvasRef = useRef(null);
   const previewVideoRef = useRef(null);
   const cancelExportRef = useRef(false);
+  const knownAssetIdsRef = useRef(null);
   const imageAssets = useMemo(() => assets.filter(a => a.asset_type === "image" && a.signedUrl), [assets]);
   const videoAssets = useMemo(() => assets.filter(a => a.asset_type === "video" && a.signedUrl), [assets]);
   const audioAssets = useMemo(() => assets.filter(a => a.asset_type === "audio" && a.signedUrl), [assets]);
   const playableAssets = useMemo(() => [...imageAssets, ...videoAssets], [imageAssets, videoAssets]);
   const timelineItems = useMemo(() => { let cursor = 0; return clips.map(clip => { const asset = assets.find(item => item.id === clip.id); const rate = asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1; const length = Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate; const item = { clip, start: cursor, end: cursor + length, length }; cursor += length; return item; }); }, [clips, assets]);
   const duration = timelineItems.reduce((maximum, item) => Math.max(maximum, item.end), 0);
+  // Newly imported video assets enter the main picture timeline automatically.
+  // The first asset load is treated as restore, so existing project media is
+  // never duplicated when the editor opens.
+  useEffect(() => {
+    const currentIds = new Set(assets.map(asset => asset.id));
+    if (knownAssetIdsRef.current === null) {
+      knownAssetIdsRef.current = currentIds;
+      return;
+    }
+    const addedVideos = assets.filter(asset =>
+      asset.asset_type === "video" && asset.signedUrl &&
+      !knownAssetIdsRef.current.has(asset.id)
+    );
+    knownAssetIdsRef.current = currentIds;
+    if (addedVideos.length) {
+      setClips(current => {
+        const existing = new Set(current.map(clip => clip.id));
+        const additions = addedVideos.filter(asset => !existing.has(asset.id)).map(asset => ({
+          id: asset.id,
+          segmentId: "import-" + asset.id,
+          start: 0,
+          end: 5,
+          transition: "fade",
+          audioEnabled: true,
+          audioVolume: 100
+        }));
+        return additions.length ? [...current, ...additions] : current;
+      });
+    }
+  }, [assets]);
+
 
   useEffect(() => {
     setLoadedStorageKey("");
