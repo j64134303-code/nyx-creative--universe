@@ -711,7 +711,7 @@ export default function StudioWorkspace({
       // as "do not use Runway" must never trigger a provider check.
       const isRunwayConnectionQuestion =
         studioId === "film" && !isRealFootageOnlyRequest && !explicitlyDeclinesAIGeneration &&
-        /(?:is\\s+runway\\s+connected|check\\s+runway(?:'s)?\\s+(?:connection|status|credentials)|runway\\s+(?:connection|status|credentials)\\s+(?:check|status))/i.test(creatorMessage);
+        /(?:is\s+runway\s+connected|check\s+runway(?:'s)?\s+(?:connection|status|credentials)|runway\s+(?:connection|status|credentials)\s+(?:check|status))/i.test(creatorMessage);
 
       if (isRunwayConnectionQuestion) {
         if (!projectForRequest) {
