@@ -2201,7 +2201,21 @@ async function createResearchResult(
     sources: []
   };
 
-  if (!requested || !TAVILY_API_KEY) return unavailable;
+  if (!requested) return unavailable;
+  if (!TAVILY_API_KEY) {
+    const commonsOnly = context.studio.id === "film"
+      ? await searchCommonsVideos(context.message)
+      : [];
+    if (!commonsOnly.length) return unavailable;
+    return {
+      requested: true,
+      available: true,
+      verified: true,
+      saved: false,
+      saveMessage: "Found licence-checked Wikimedia Commons video files. They are available to import, but research-source saving is unavailable because live web research is not configured.",
+      sources: commonsOnly
+    };
+  }
 
   const soundVideoSearch = /\b(find|search|locate|show|discover)\b[\s\S]{0,100}\b(videos?|posts?|reels?)\b[\s\S]{0,100}\b(using|with|under|to)\b[\s\S]{0,100}\b(sound|song|audio|track)\b/i.test(context.message) ||
     /\b(sound|song|audio|track)\b[\s\S]{0,100}\b(tiktok|instagram|reels?)\b[\s\S]{0,100}\b(videos?|posts?)\b/i.test(context.message);
