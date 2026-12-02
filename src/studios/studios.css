@@ -530,3 +530,9 @@
 .nyx-editor-render-actions button{border:1px solid #76539a;border-radius:8px;background:#2b1b3c;color:#fff;padding:10px 12px;font-size:11px}
 .nyx-editor-render-actions button+button{background:#3a2028;border-color:#7a3c4b}
 .nyx-editor-clip-controls label input[type=checkbox]{width:auto;accent-color:#a77bdb}
+
+.nyx-editor-text-layer-controls{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid #58416f;border-radius:8px;background:#120d1a}
+.nyx-editor-text-layer-controls label{display:flex;flex-direction:column;gap:4px;font-size:10px;color:#d0bfdc}
+.nyx-editor-text-layer-controls input,.nyx-editor-text-layer-controls textarea,.nyx-editor-text-layer-controls select{width:100%;min-width:0;box-sizing:border-box;background:#171020;color:#f4eafa;border:1px solid #49375a;border-radius:7px;padding:7px;font-size:11px}
+.nyx-editor-text-layer-controls input[type=color]{height:34px;padding:3px}
+.nyx-editor-text-layer-controls input[type=checkbox]{width:auto}
