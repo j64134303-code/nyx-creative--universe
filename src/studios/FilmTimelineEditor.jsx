@@ -287,7 +287,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         }
       }
       if (!prepared.length) throw new Error("No usable photos or videos were found in the timeline.");
-      const total = prepared.reduce((sum, item) => sum + (item.asset.asset_type === "image" ? item.clip.end - item.clip.start : item.clip.end - item.clip.start), 0);
+      const total = prepared.reduce((sum, item) => {
+        const sourceDuration = Math.max(0.5, item.clip.end - item.clip.start);
+        const rate = item.asset.asset_type === "video" ? clamp(item.clip.playbackRate || 1, 0.25, 4) : 1;
+        return sum + sourceDuration / rate;
+      }, 0);
       const effectiveAudioTracks = audioTracks.length ? audioTracks : (musicId ? [{ id: "legacy-music", assetId: musicId, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: Number(musicSettings.fadeIn) || 0, fadeOut: Number(musicSettings.fadeOut) || 0 }] : []);
       if (effectiveAudioTracks.length) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -425,8 +429,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       for (let index = 0; index < prepared.length; index++) {
         const item = prepared[index];
         const nextItem = prepared[index + 1];
-        const length = Math.max(0.5, item.clip.end - item.clip.start);
+        const playbackRate = item.asset.asset_type === "video" ? clamp(item.clip.playbackRate || 1, 0.25, 4) : 1;
+        const length = Math.max(0.5, (item.clip.end - item.clip.start) / playbackRate);
         if (item.asset.asset_type === "video") {
+          item.element.playbackRate = playbackRate;
           item.element.currentTime = item.clip.start;
           await new Promise(resolve => {
             if (item.element.readyState >= 2) resolve();
@@ -444,6 +450,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             }
             if (nextItem && nextItem.asset.asset_type === "video" && local > length - transitionSeconds && nextItem.element.paused) {
               nextItem.element.currentTime = nextItem.clip.start;
+              nextItem.element.playbackRate = clamp(nextItem.clip.playbackRate || 1, 0.25, 4);
               nextItem.element.play().catch(() => {});
             }
             const fade = nextItem && item.clip.transition !== "cut" ? clamp((local - (length - transitionSeconds)) / transitionSeconds, 0, 1) : 0;
@@ -523,6 +530,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         segmentId: "nyx-auto-" + autoCommand.id + "-" + index,
         start,
         end: start + Math.max(0.5, baseDuration - endTrim),
+        playbackRate: asset.asset_type === "video" ? clamp(autoCommand.playbackRate || 1, 0.25, 4) : 1,
         transition: index === 0 ? "cut" : (autoCommand.transition || "fade")
       };
     });
@@ -593,6 +601,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             <div className="nyx-editor-clip-controls">
               <label>In (s)<input type="number" min="0" step="0.1" value={clip.start} onChange={e => updateClip(segmentId, "start", Math.max(0, Number(e.target.value) || 0))} /></label>
               <label>Out (s)<input type="number" min={Number(clip.start) + 0.5} step="0.1" value={clip.end} onChange={e => updateClip(segmentId, "end", Math.max(Number(clip.start) + 0.5, Number(e.target.value) || 0.5))} /></label>
+              <label>Speed<select value={clip.playbackRate || 1} onChange={e => updateClip(segmentId, "playbackRate", Number(e.target.value))}><option value="0.25">0.25×</option><option value="0.5">0.5× slow</option><option value="0.75">0.75×</option><option value="1">1× normal</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
               <label>Transition<select value={clip.transition} onChange={e => updateClip(segmentId, "transition", e.target.value)}><option value="cut">Cut</option><option value="fade">Crossfade</option><option value="wipe">Wipe</option><option value="zoom">Zoom</option></select></label>
               <button type="button" onClick={() => moveClip(index, -1)} disabled={index === 0}>↑</button>
               <button type="button" onClick={() => moveClip(index, 1)} disabled={index === clips.length - 1}>↓</button>
