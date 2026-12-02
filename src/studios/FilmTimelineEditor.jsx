@@ -337,6 +337,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     let stream;
     let recorder;
     let raf = 0;
+    let overlayMedia = [];
     try {
       const width = Number(resolution);
       const height = aspectRatio === "16:9" ? Math.round(width * 9 / 16) : aspectRatio === "1:1" ? width : Math.round(width * 16 / 9);
@@ -344,7 +345,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       canvas.height = height;
       stream = canvas.captureStream(30);
       const prepared = [];
-      const preparedOverlays = [];
+      overlayMedia = [];
       for (const clip of clips) {
         const asset = assets.find(a => a.id === clip.id);
         if (!asset?.signedUrl) continue;
@@ -375,11 +376,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         if (asset.asset_type === "image") {
           const image = new Image(); image.crossOrigin = "anonymous"; image.src = asset.signedUrl;
           await (image.decode ? image.decode() : waitFor(image, "load"));
-          preparedOverlays.push({ layer, asset, element: image });
+          overlayMedia.push({ layer, asset, element: image });
         } else if (asset.asset_type === "video") {
           const video = document.createElement("video"); video.crossOrigin = "anonymous"; video.src = asset.signedUrl; video.preload = "auto"; video.muted = true; video.playsInline = true;
           await waitFor(video, "loadedmetadata");
-          preparedOverlays.push({ layer, asset, element: video, started: false });
+          overlayMedia.push({ layer, asset, element: video, started: false });
         }
       }
       const total = prepared.reduce((sum, item) => {
@@ -475,7 +476,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           }
           ctx.restore();
         }
-        preparedOverlays.forEach(overlay => {
+        overlayMedia.forEach(overlay => {
           const layer = overlay.layer;
           if (timelineTime < Number(layer.startAt || 0) || timelineTime >= Number(layer.endAt ?? total)) { if (overlay.element instanceof HTMLVideoElement && overlay.started) { overlay.element.pause(); overlay.started = false; } return; }
           if (overlay.element instanceof HTMLVideoElement && !overlay.started) {
@@ -616,7 +617,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     } finally {
       cancelAnimationFrame(raf);
       audioSources.forEach(source => { try { source.stop(); } catch {} });
-      overlayLayers.forEach(layer => { const asset = assets.find(item => item.id === layer.assetId); if (asset?.asset_type === "video") { const video = document.querySelectorAll("video"); void video; } });
+      overlayMedia.forEach(item => { if (item.element instanceof HTMLVideoElement) { item.element.pause(); item.element.removeAttribute("src"); item.element.load(); } });
       if (stream) stream.getTracks().forEach(track => track.stop());
       if (audioContext) await audioContext.close().catch(() => {});
       setExporting(false);
