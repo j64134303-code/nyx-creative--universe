@@ -5063,7 +5063,7 @@ async function handleRunwayVideoAction(
       const nyxTaskId = typeof body.taskId === "string" ? body.taskId.trim() : "";
       if (!isValidUUID(nyxTaskId)) throw new Error("A valid NYX video task ID is required for visual inspection.");
       const frames = Array.isArray(body.frames) ? body.frames.slice(0, 3) : [];
-      if (frames.length !== 3 || frames.some(frame => typeof frame !== "string" || !/^data:image\/(jpeg|png|webp);base64,/i.test(frame) || frame.length > 3_500_000)) {
+      if (frames.length !== 3 || frames.some(frame => typeof frame !== "string" || !/^data:image\/(jpeg|png|webp);base64,/i.test(frame) || frame.length > 1_500_000)) {
         throw new Error("Visual inspection needs three browser-captured JPG, PNG or WebP frames, each under 4 MB.");
       }
       const { data: savedTask, error: taskError } = await client
@@ -6078,11 +6078,11 @@ Deno.serve(async (request: Request): Promise<Response> => {
     request.headers.get("content-length") ?? "0"
   );
 
-  if (contentLength > 11_000_000) {
+  if (contentLength > 5_000_000) {
     return new Response(
       JSON.stringify({
         success: false,
-        error: "The request is too large. Visual inspection requests are limited to 11 MB."
+        error: "The request is too large. Visual inspection requests are limited to 5 MB."
       }),
       {
         status: 413,
