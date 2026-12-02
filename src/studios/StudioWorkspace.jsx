@@ -156,6 +156,7 @@ export default function StudioWorkspace({
   const [filmEditCommand, setFilmEditCommand] = useState(null);
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
+  const [showFilmTimeline, setShowFilmTimeline] = useState(false);
 
 
   const bottomRef = useRef(null);
@@ -683,6 +684,9 @@ export default function StudioWorkspace({
       const asksForRealMedia =
         /\b(real|actual|existing|public|news|archive)\b[\s-]{0,25}\b(footage|videos?|clips?|photos?|images?)\b/i.test(creatorMessage) ||
         /\b(research|find|search for|look for|discover|source|collect)\b[\s\S]{0,70}\b(videos?|clips?|footage|photos?|images?)\b/i.test(creatorMessage);
+      const isFootageDiscoveryRequest = studioId === "film" && asksForRealMedia &&
+        /\b(find|search|locate|discover|show|source|collect)\b/i.test(creatorMessage) &&
+        /\b(footage|videos?|clips?|demonstrations?|protests?|traffic|police|crowds?)\b/i.test(creatorMessage);
       const asksToUseOwnMedia = /\b(my|these|those|uploaded|attached|provided)\b[\s\S]{0,45}\b(photos?|pictures?|videos?|clips?|footage)\b/i.test(creatorMessage) ||
         /\b(using|with|from)\b[\s\S]{0,35}\b(my|these|those|uploaded|attached)\b/i.test(creatorMessage);
       // AI generation is opt-in only. Mentioning AI in a warning or a
@@ -884,30 +888,68 @@ export default function StudioWorkspace({
           workspaceContext
         });
         if (studioId === "film" && asksForRealMedia && Array.isArray(output?.research?.sources)) {
-          const candidates = output.research.sources.filter(source => source.downloadUrl).slice(0, 5);
-          for (const source of candidates) {
+          const allSources = output.research.sources;
+          const locationRequired = /\b(?:Kenya|Nairobi)\b/i.test(creatorMessage);
+          const relevantCommonsSources = allSources.filter(source => {
+            const sourceText = [source.title, source.description, source.url].filter(Boolean).join(" ");
+            const isCommons = source.platform === "Wikimedia Commons" || /commons\.wikimedia\.org/i.test(source.url || "");
+            return isCommons && (!locationRequired || /\b(?:Kenya|Nairobi)\b/i.test(sourceText));
+          });
+          const reusableCandidates = relevantCommonsSources.filter(source =>
+            source.downloadUrl &&
+            source.verified === true &&
+            Number(source.fileSizeBytes) > 0 &&
+            Number(source.fileSizeBytes) <= 50 * 1024 * 1024 &&
+            /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(source.license || "")
+          ).slice(0, 8);
+          const importFailures = [];
+          for (const source of reusableCandidates) {
             const alreadySaved = requestAssets.some(asset =>
               asset.metadata?.sourceUrl === source.url ||
               asset.metadata?.downloadUrl === source.downloadUrl
             );
-            if (alreadySaved) continue;
+            if (alreadySaved) {
+              importedResearchSources.push(source);
+              continue;
+            }
             try {
               await importDirectVideoUrl({
                 projectId: projectForRequest,
                 studioId: "film",
                 url: source.downloadUrl,
                 sourceUrl: source.url,
-                creator: source.creator || ""
+                creator: source.creator || "",
+                license: source.license || "",
+                licenseUrl: source.licenseUrl || "",
+                attribution: source.attribution || ""
               });
               importedResearchSources.push(source);
-            } catch {
-              // The source card remains available for the creator to open or retry.
+            } catch (importError) {
+              importFailures.push(importError.message || "Download failed");
             }
           }
           if (importedResearchSources.length) {
             const refreshedAssets = await listProjectAssets({ projectId: projectForRequest });
+            const confirmedSources = importedResearchSources.filter(source =>
+              refreshedAssets.some(asset =>
+                asset.metadata?.sourceUrl === source.url ||
+                asset.metadata?.downloadUrl === source.downloadUrl
+              )
+            );
+            importedResearchSources = confirmedSources;
             setProjectAssets(refreshedAssets);
-            output.response += "\n\nNYX imported " + importedResearchSources.length + " directly downloadable video file(s) into Project Files. Source links and creator details were preserved; reuse rights still need review.";
+            if (confirmedSources.length) setShowFilmTimeline(true);
+          }
+          if (isFootageDiscoveryRequest) {
+            output.sources = relevantCommonsSources;
+            output.response = importedResearchSources.length
+              ? importedResearchSources.length + " Kenya footage clip(s) imported. The Film timeline is open below."
+              : reusableCandidates.length
+                ? "Matching footage was found, but NYX could not save a playable project copy. No clips were added to the timeline."
+                : "No verified, reusable Kenya video files matching this search were found. No unrelated footage was imported.";
+            if (importFailures.length && !importedResearchSources.length) {
+              output.response += " " + importFailures[0].slice(0, 180);
+            }
           }
         }
       }
@@ -1123,7 +1165,8 @@ export default function StudioWorkspace({
       });
       const refreshed = await listProjectAssets({ projectId });
       setProjectAssets(refreshed);
-      setAssetNotice("Video imported to Project Files with its source and creator details.");
+      setShowFilmTimeline(true);
+      setAssetNotice("Video imported to Project Files and added to the Film timeline.");
     } catch (err) {
       setAssetError(err.message || "This source did not expose a downloadable video file.");
     } finally {
@@ -1915,12 +1958,18 @@ export default function StudioWorkspace({
           }}
           onSendToChat={prompt => handleSubmit(null, prompt)}
         />}
+        {studioId === "film" && projectId && projectAssets.some(asset => asset.asset_type === "video") && (
+          <button type="button" onClick={() => setShowFilmTimeline(value => !value)}
+            style={{ alignSelf: "stretch", margin: "8px 12px", padding: "10px 12px", border: "1px solid #68429a", borderRadius: 10, background: "#21172d", color: "#eadcff", fontWeight: 700 }}>
+            {showFilmTimeline ? "Hide editing timeline" : "Open editing timeline"}
+          </button>
+        )}
         {studioId === "film" && projectId && (
           <FilmTimelineEditor
             assets={projectAssets}
             assetsReady={!assetsLoading}
             projectId={projectId}
-            hidden
+            hidden={!showFilmTimeline}
             autoCommand={filmEditCommand}
             onSaveExport={async file => {
               await saveProjectAsset({
