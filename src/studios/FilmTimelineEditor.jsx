@@ -254,6 +254,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     try {
       const file = new File([JSON.stringify(project, null, 2)], "nyx-film-edit-project.json", { type: "application/json" });
       await onSaveProject(file, { createdBy: "nyx-film-editor-project", projectVersion: 1, projectId });
+      hasLocalSavedRef.current = true;
       setProjectSaveStatus("Editable timeline saved to this NYX project.");
     } catch (saveError) { setProjectSaveStatus(saveError.message || "Could not save the editable project."); }
   }
@@ -261,7 +262,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   useEffect(() => {
     if (!projectId || loadedStorageKey !== storageKey || hasLocalSavedRef.current) return;
     const snapshot = [...assets].filter(asset => asset.file_name === "nyx-film-edit-project.json" && asset.signedUrl).sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
-    if (!snapshot) return;
+    if (!snapshot) { hasLocalSavedRef.current = true; return; }
+    hasLocalSavedRef.current = true;
     let cancelled = false;
     fetch(snapshot.signedUrl).then(response => { if (!response.ok) throw new Error("Could not download the saved edit project."); return response.json(); }).then(saved => {
       if (cancelled || saved.version !== 1) return;
