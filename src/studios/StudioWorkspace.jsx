@@ -700,7 +700,7 @@ export default function StudioWorkspace({
       const hasVisualProjectAssets = requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
       const isRealFootageOnlyRequest = studioId === "film" && !explicitlyRequestsAIGeneration && (
         /\breal[- ]footage\b|\bactual footage\b|\bexisting footage\b|\bsource videos?\b/i.test(creatorMessage) ||
-        explicitlyDeclinesAIGeneration
+        (explicitlyDeclinesAIGeneration && (asksForRealMedia || asksToUseOwnMedia || isFilmEditRequest))
       );
       const externalVideoLinkCount = (creatorMessage.match(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|facebook\.com|instagram\.com|tiktok\.com|theguardian\.com)[^\s]*/gi) || []).length;
       const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVideoProjectAssets && !explicitlyRequestsAIGeneration;
@@ -1980,7 +1980,7 @@ export default function StudioWorkspace({
         <footer className="nyx-chat-composer">
           <form onSubmit={handleSubmit}>
             <AttachmentPicker files={stagedAttachments} onChange={setStagedAttachments} disabled={loading} />
-            {false && studioId === "film" && (
+            {studioId === "film" && (
               <div className="nyx-film-media-pickers" aria-label="Add media to film project">
                 <label className="nyx-chat-action" title="Choose photos from Gallery">
                   🖼
