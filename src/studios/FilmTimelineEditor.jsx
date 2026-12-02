@@ -111,6 +111,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [autoExportId, setAutoExportId] = useState("");
   const lastAutoCommandRef = useRef("");
   const hasLocalSavedRef = useRef(false);
+  const cloudRestoreStartedRef = useRef(false);
   const historyRef = useRef([]);
   const futureRef = useRef([]);
   const lastSnapshotRef = useRef(null);
@@ -323,13 +324,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }
 
   useEffect(() => {
-    if (!projectId || loadedStorageKey !== storageKey || hasLocalSavedRef.current) return;
+    if (!projectId || loadedStorageKey !== storageKey || hasLocalSavedRef.current || cloudRestoreStartedRef.current) return;
     const snapshot = [...assets].filter(asset => asset.file_name === "nyx-film-edit-project.json" && asset.signedUrl).sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
     if (!snapshot) return;
-    hasLocalSavedRef.current = true;
+    cloudRestoreStartedRef.current = true;
     let cancelled = false;
     fetch(snapshot.signedUrl).then(response => { if (!response.ok) throw new Error("Could not download the saved edit project."); return response.json(); }).then(saved => {
-      if (cancelled || saved.version !== 1) return;
+      if (cancelled || hasLocalSavedRef.current || saved.version !== 1) return;
+      hasLocalSavedRef.current = true;
       setClips(Array.isArray(saved.clips) ? saved.clips : []);
       setOverlayLayers(Array.isArray(saved.overlayLayers) ? saved.overlayLayers : []);
       setMusicId(saved.musicId || ""); setAudioTracks(Array.isArray(saved.audioTracks) ? saved.audioTracks : []);
@@ -337,8 +339,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (saved.aspectRatio) setAspectRatio(saved.aspectRatio); if (saved.resolution) setResolution(saved.resolution);
       if (saved.colour) setColour(saved.colour); setBrightness(clamp(saved.brightness ?? 100,50,150)); setContrast(clamp(saved.contrast ?? 100,50,150)); setSaturation(clamp(saved.saturation ?? 100,0,200)); setMasterVolume(clamp(saved.masterVolume ?? 100,0,150)); setFrameRate([24,25,30,60].includes(saved.frameRate) ? saved.frameRate : 30); setVideoBitrate([4,6,8,12].includes(saved.videoBitrate) ? saved.videoBitrate : 6);
       setMessage("Restored your saved Film edit from NYX Project Files.");
-    }).catch(() => {});
-    return () => { cancelled = true; };
+    }).catch(() => { cloudRestoreStartedRef.current = false; });
+    return () => { cancelled = true; if (!hasLocalSavedRef.current) cloudRestoreStartedRef.current = false; };
   }, [projectId, loadedStorageKey, storageKey, assets]);
 
   function addClip(asset) {
