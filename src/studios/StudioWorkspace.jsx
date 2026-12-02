@@ -151,6 +151,8 @@ export default function StudioWorkspace({
   const [assetNotice, setAssetNotice] = useState("");
   const [directVideoUrl, setDirectVideoUrl] = useState("");
   const [directVideoSourceUrl, setDirectVideoSourceUrl] = useState("");
+  const [showDirectVideoImport, setShowDirectVideoImport] = useState(false);
+  const [showFilmContinuity, setShowFilmContinuity] = useState(false);
   const [filmEditCommand, setFilmEditCommand] = useState(null);
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
@@ -1651,6 +1653,25 @@ export default function StudioWorkspace({
         .nyx-film-stage span { display: block; color: #a99bb7; font-size: 10px; line-height: 1.55; }
         .nyx-film-production-note { grid-column: 1 / -1; margin: 0; color: #a99bb7; font-size: 10px; line-height: 1.5; }
         @media (max-width: 390px) { .nyx-chat-header { gap: 7px; padding: 10px 11px; } .nyx-history-toggle { min-width: 64px !important; font-size: 12px !important; } .nyx-film-production-map-content { grid-template-columns: 1fr; } }
+/* Film chat composer: keep the message field visible; tools live in the + menu. */
+.nyx-chat-composer { position:relative; z-index:5; }
+.nyx-chat-composer form { display:flex; flex-direction:row; align-items:center; gap:7px; width:100%; min-width:0; }
+.nyx-chat-composer form > textarea { flex:1 1 auto; width:0; min-width:0; min-height:44px; max-height:110px; box-sizing:border-box; }
+.nyx-chat-composer .nyx-attachment-picker { position:relative; flex:0 0 40px; width:40px; min-width:40px; }
+.nyx-chat-composer .nyx-attachment-plus { width:40px; height:44px; border-radius:13px; }
+.nyx-chat-composer .nyx-chat-action { width:40px; height:44px; flex:0 0 40px; }
+.nyx-attachment-menu { position:absolute; z-index:30; bottom:calc(100% + 10px); left:0; width:min(260px, calc(100vw - 32px)); max-height:min(65vh,420px); overflow-y:auto; padding:7px; border:1px solid #59416f; border-radius:13px; background:#171020; box-shadow:0 12px 35px #0009; }
+.nyx-attachment-menu button,.nyx-attachment-menu-action { display:flex; align-items:center; gap:10px; width:100%; min-height:40px; box-sizing:border-box; padding:10px 11px; border:0; border-radius:8px; background:transparent; color:#eadcff; text-align:left; font:inherit; font-size:12px; }
+.nyx-attachment-menu button:active,.nyx-attachment-menu-action:active { background:#30203f; }
+.nyx-attachment-menu-divider { height:1px; margin:6px 4px; background:#49365f; }
+.nyx-attachment-staging { position:absolute; z-index:29; bottom:calc(100% + 9px); left:0; width:min(280px, calc(100vw - 32px)); max-height:38vh; overflow-y:auto; padding:8px; border:1px solid #49365f; border-radius:11px; background:#171020; box-shadow:0 10px 28px #0009; }
+.nyx-film-import-panel { display:flex; flex-direction:column; gap:8px; margin:0 12px 8px; padding:11px; border:1px solid #49365f; border-radius:12px; background:#100d18; }
+.nyx-film-import-heading { display:flex; align-items:center; justify-content:space-between; color:#eadcff; font-size:12px; }
+.nyx-film-import-heading button { border:0; background:transparent; color:#cdb9df; font-size:22px; }
+.nyx-film-import-panel input { width:100%; min-width:0; box-sizing:border-box; padding:10px; border:1px solid #49365f; border-radius:8px; background:#0b0712; color:white; font:inherit; font-size:11px; }
+.nyx-film-import-panel>button { border:1px solid #76539a; border-radius:8px; background:#6d28d9; color:white; padding:10px; font-size:11px; }
+.nyx-film-import-panel small { color:#a99bb7; font-size:9px; line-height:1.4; }
+@media(max-width:380px){ .nyx-chat-composer { padding-left:8px; padding-right:8px; } .nyx-chat-composer form { gap:5px; } .nyx-chat-composer .nyx-attachment-picker { flex-basis:36px; width:36px; min-width:36px; } .nyx-chat-composer .nyx-attachment-plus,.nyx-chat-composer .nyx-chat-action { width:36px; flex-basis:36px; } }
       `}</style>
 
       <header className="nyx-chat-header">
@@ -1798,7 +1819,7 @@ export default function StudioWorkspace({
 
 
       <div className="nyx-chat-content">
-        {studioId === "film" && <FilmContinuityManager
+        {studioId === "film" && showFilmContinuity && <FilmContinuityManager
           projectId={projectId}
           projectAssets={projectAssets}
           onSave={async (file, metadata) => {
@@ -1994,54 +2015,49 @@ export default function StudioWorkspace({
           <div className="nyx-chat-error" role="alert">{assetError}</div>
         )}
 
+        {studioId === "film" && showDirectVideoImport && (
+          <div className="nyx-film-import-panel">
+            <div className="nyx-film-import-heading">
+              <strong>Import downloadable video</strong>
+              <button type="button" onClick={() => setShowDirectVideoImport(false)} aria-label="Close video import">×</button>
+            </div>
+            <input aria-label="Direct video download URL" type="url" value={directVideoUrl} onChange={event => setDirectVideoUrl(event.target.value)} placeholder="Direct video-file URL…" disabled={assetBusy || !projectId} />
+            <input aria-label="Original source post URL" type="url" value={directVideoSourceUrl} onChange={event => setDirectVideoSourceUrl(event.target.value)} placeholder="Original post URL (for creator credit)" disabled={assetBusy || !projectId} />
+            <button type="button" onClick={handleDirectVideoImport} disabled={assetBusy || !projectId || !directVideoUrl.trim()}>{assetBusy ? "Importing…" : "Import to project"}</button>
+            <small>A post link alone is not a video file. Use an official creator-enabled download URL.</small>
+          </div>
+        )}
         <footer className="nyx-chat-composer">
           <form onSubmit={handleSubmit}>
-            <AttachmentPicker files={stagedAttachments} onChange={setStagedAttachments} disabled={loading} />
-            {studioId === "film" && (
-              <div className="nyx-direct-video-import" style={{ width: "100%", display: "grid", gap: 6, padding: "6px 2px" }}>
-                <div style={{ display: "grid", gap: 6 }}>
-                  <input aria-label="Direct video download URL" type="url" value={directVideoUrl} onChange={event => setDirectVideoUrl(event.target.value)} placeholder="Direct downloadable video-file URL…" disabled={assetBusy || !projectId} />
-                  <input aria-label="Original source post URL" type="url" value={directVideoSourceUrl} onChange={event => setDirectVideoSourceUrl(event.target.value)} placeholder="Original TikTok/post link (source credit)" disabled={assetBusy || !projectId} />
-                  <button type="button" onClick={() => handleDirectVideoImport()} disabled={assetBusy || !projectId || !directVideoUrl.trim()}>{assetBusy ? "Importing…" : "Import downloadable video"}</button>
-                  <small>Use a direct video-file URL from an official creator-enabled download. A post link or embed is not a video file.</small>
-                </div>
-              </div>
-            )}
-
-            {studioId === "film" && (
-              <div className="nyx-film-media-pickers" aria-label="Add media to film project">
-                <label className="nyx-chat-action" title="Choose photos from Gallery">
-                  🖼
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    hidden
-                    onChange={handleAssetUpload}
-                  />
-                </label>
-                <label className="nyx-chat-action" title="Choose video clips">
-                  🎬
-                  <input
-                    type="file"
-                    accept="video/*"
-                    multiple
-                    hidden
-                    onChange={handleAssetUpload}
-                  />
-                </label>
-                <label className="nyx-chat-action" title="Choose audio files">
-                  ♫
-                  <input
-                    type="file"
-                    accept="audio/*"
-                    multiple
-                    hidden
-                    onChange={handleAssetUpload}
-                  />
-                </label>
-              </div>
-            )}
+            <AttachmentPicker
+              files={stagedAttachments}
+              onChange={setStagedAttachments}
+              disabled={loading || assetBusy}
+              actions={studioId === "film" ? [
+                { label: "Upload photos to project", accept: "image/*", multiple: true, onChange: handleAssetUpload },
+                { label: "Upload videos to project", accept: "video/*", multiple: true, onChange: handleAssetUpload },
+                { label: "Upload music to project", accept: "audio/*", multiple: true, onChange: handleAssetUpload },
+                { label: "Import downloadable video URL", onClick: () => setShowDirectVideoImport(value => !value) },
+                { label: "New movie scene", onClick: () => setMessage("Develop the next movie scene. Continue from the established story, characters and continuity. Give me the scene in a production-ready format.") },
+                { label: "Storyboard & shot list", onClick: () => setMessage("Create a storyboard and numbered shot list for the selected movie scene, with camera framing, movement, lighting, blocking and continuity.") },
+                { label: "Director continuity bible", onClick: () => setShowFilmContinuity(value => !value) },
+                { label: "Film production stages", onClick: () => { setStudioMenuSection("production"); setHistoryOpen(true); } },
+                { label: "Project files", onClick: () => { setStudioMenuSection("projects"); setHistoryOpen(true); } }
+              ] : []}
+            />
+            <textarea
+              rows={1}
+              value={message}
+              onChange={event => setMessage(event.target.value)}
+              placeholder={studioId === "film" ? "Tell NYX what to create or edit…" : `Ask ${studio.name} anything…`}
+              disabled={loading}
+              onKeyDown={event => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  event.currentTarget.form.requestSubmit();
+                }
+              }}
+            />
             <button
               type="button"
               className="nyx-chat-action"
@@ -2052,24 +2068,6 @@ export default function StudioWorkspace({
             >
               {dictating ? "■" : "🎙"}
             </button>
-
-            <textarea
-              rows={1}
-              value={message}
-              onChange={event => setMessage(event.target.value)}
-              placeholder={`Ask ${studio.name} anything...`}
-              disabled={loading}
-              onKeyDown={event => {
-                if (
-                  event.key === "Enter" &&
-                  !event.shiftKey
-                ) {
-                  event.preventDefault();
-                  event.currentTarget.form.requestSubmit();
-                }
-              }}
-            />
-
             <button
               type="submit"
               className="nyx-chat-action send"
@@ -2080,11 +2078,7 @@ export default function StudioWorkspace({
               ➤
             </button>
           </form>
-
-          <p className="nyx-chat-hint">
-            Enter to send · Shift + Enter for a new line ·
-            Microphone uses voice dictation where supported
-          </p>
+          <p className="nyx-chat-hint">Enter to send · Shift + Enter for a new line · Microphone uses voice dictation where supported</p>
         </footer>
       </div>
     </main>

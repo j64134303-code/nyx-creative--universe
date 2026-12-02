@@ -10,7 +10,7 @@ function detectKind(file) {
   return "file";
 }
 
-export default function AttachmentPicker({ files = [], onChange, disabled = false }) {
+export default function AttachmentPicker({ files = [], onChange, disabled = false, actions = [] }) {
   const [open, setOpen] = useState(false);
   const [pickerError, setPickerError] = useState("");
   const photoRef = useRef(null);
@@ -74,6 +74,15 @@ export default function AttachmentPicker({ files = [], onChange, disabled = fals
         <button type="button" onClick={() => photoRef.current?.click()}><ImageIcon size={17} /> Photos</button>
         <button type="button" onClick={() => videoRef.current?.click()}><Video size={17} /> Videos</button>
         <button type="button" onClick={() => musicRef.current?.click()}><Music2 size={17} /> Music</button>
+        {actions.length > 0 && <div className="nyx-attachment-menu-divider" />}
+        {actions.map((action, index) => action.accept ? (
+          <label className="nyx-attachment-menu-action" key={action.label || index}>
+            <span>{action.label}</span>
+            <input hidden type="file" accept={action.accept} multiple={action.multiple !== false} onChange={event => { action.onChange?.(event); setOpen(false); }} />
+          </label>
+        ) : (
+          <button type="button" key={action.label || index} onClick={() => { action.onClick?.(); setOpen(false); }}>{action.label}</button>
+        ))}
       </div>}
       {pickerError && <div role="alert" className="nyx-attachment-error">{pickerError}</div>}
       {files.length > 0 && <div className="nyx-attachment-staging" aria-label="Attachments ready to send">
