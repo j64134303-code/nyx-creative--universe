@@ -110,6 +110,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [loadedStorageKey, setLoadedStorageKey] = useState("");
   const [autoExportId, setAutoExportId] = useState("");
   const lastAutoCommandRef = useRef("");
+  const autoAudioStatusRef = useRef("");
   const hasLocalSavedRef = useRef(false);
   const cloudRestoreStartedRef = useRef(false);
   const historyRef = useRef([]);
@@ -461,9 +462,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const track = { id: "openverse-" + item.id, assetId: saved.id, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: 0.5, fadeOut: 0.5 };
       setAudioTracks(current => [...current, track]);
       setMusicId(saved.id);
-      setMessage("Audio imported to Project Files and added as background music at 35% volume with 0.5-second fades. Check the creator and licence details before publishing.");
+      autoAudioStatusRef.current = "Audio found, imported into Project Files and added to the soundtrack. Check the creator and licence details before publishing.";
+      setMessage(autoAudioStatusRef.current);
       return true;
-    } catch (importError) { setAudioSearchError(importError.message || "NYX could not import this audio."); return false; }
+    } catch (importError) {
+      autoAudioStatusRef.current = "Audio retrieval failed: " + (importError.message || "NYX could not import this audio.");
+      setAudioSearchError(importError.message || "NYX could not import this audio.");
+      return false;
+    }
     finally { setAudioImporting(""); }
   }
 
@@ -890,7 +896,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           savedMessage = " Download succeeded, but saving to Project Files failed: " + (saveError.message || "upload error") + ". Keep the downloaded copy.";
         }
       }
-      const successMessage = "Your edited video has been exported as " + fileExtension.toUpperCase() + ". Open your phone Downloads to play or share it." + savedMessage;
+      const audioStatus = autoAudioStatusRef.current ? " " + autoAudioStatusRef.current : "";
+      const successMessage = "Your edited video has been exported as " + fileExtension.toUpperCase() + ". Open your phone Downloads to play or share it." + savedMessage + audioStatus;
       setMessage(successMessage);
       if (autoCommand?.id && autoExportId) onAutoResult?.({ id: autoCommand.id, success: true, message: successMessage, videoUrl: url, fileName, mimeType });
     } catch (err) {
@@ -1004,10 +1011,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (Number.isFinite(autoCommand.contrast)) setContrast(clamp(autoCommand.contrast, 50, 150));
     if (Number.isFinite(autoCommand.saturation)) setSaturation(clamp(autoCommand.saturation, 0, 200));
     if (autoCommand.resolution) setResolution(autoCommand.resolution);
-    const requestsLibraryAudio = /\b(find|search|source|retrieve|add)\b[\s\S]{0,90}\b(background music|music|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps)\b/i.test(prompt) && !/\b(real released song|song by|track by|official recording|specific artist)\b/i.test(prompt) && !availableAudio.some(asset => classifyAudio(asset) === "music");
+    autoAudioStatusRef.current = "";
+    const requestsLibraryAudio = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make)\b[\s\S]{0,100}\b(background music|music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(prompt) && !/\b(real released song|song by|track by|official recording|specific artist)\b/i.test(prompt);
     if (requestsLibraryAudio && onSaveAudio) {
       setAutoAudioPending(true);
-      const audioQuery = String(autoCommand.prompt || "").replace(/[^a-z0-9\s]/gi, " ").trim().slice(0, 200);
+      const audioQuery = String(autoCommand.prompt || "")
+        .replace(/\b(?:please\s+)?(?:find|search(?:\s+for)?|source|retrieve|add|include|put|place|choose|create|make)\b/gi, " ")
+        .replace(/\b(?:to|for|in|into)\s+(?:my\s+)?(?:film|video|movie|edit|montage|reel|scene)\b/gi, " ")
+        .replace(/[^a-z0-9\s]/gi, " ").replace(/\s+/g, " ").trim().slice(0, 160) || "cinematic background music sound effects";
       (async () => {
         try {
           const params = new URLSearchParams({ q: audioQuery, license_type: "commercial,modification", filter_dead: "true", page_size: "12", mature: "false" });
@@ -1016,8 +1027,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const data = await response.json();
           const candidate = (Array.isArray(data.results) ? data.results : []).find(item => item.url && item.foreign_landing_url && item.license_url);
           if (candidate) await importOpenverseAudio(candidate);
-          else setAudioSearchError("No suitable openly licensed audio was found. The video will continue without a new soundtrack.");
-        } catch (audioError) { setAudioSearchError(audioError.message || "Automatic audio search failed. The video will continue without a new soundtrack."); }
+          else {
+            autoAudioStatusRef.current = "No suitable openly licensed audio was found, so the edit will continue without adding a new soundtrack.";
+            setAudioSearchError(autoAudioStatusRef.current);
+          }
+        } catch (audioError) {
+          autoAudioStatusRef.current = "Audio search failed: " + (audioError.message || "The library could not be reached.") + " The edit will continue without new audio.";
+          setAudioSearchError(autoAudioStatusRef.current);
+        }
         finally { setAutoAudioPending(false); }
       })();
     }
