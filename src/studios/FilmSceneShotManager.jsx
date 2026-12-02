@@ -1,19 +1,22 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 const STATUSES = ["PROPOSED", "NEEDS CREATOR APPROVAL", "READY", "IN PROGRESS", "COMPLETED", "BLOCKED"];
 const makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const newShot = (n) => ({ id: makeId(), title: "Shot " + String(n).padStart(2, "0"), framing: "Wide", camera: "", movement: "Static", lens: "", duration: "", lighting: "", action: "", dialogue: "", sound: "", reference: "", status: "PROPOSED", notes: "" });
 
-export default function FilmSceneShotManager({ projectId, onSendToChat }) {
+export default function FilmSceneShotManager({ projectId, projectAssets = [], onSavePlan, onSendToChat }) {
   const storageKey = "nyx-film-scenes-" + (projectId || "unassigned");
   const [scenes, setScenes] = useState([]);
   const [activeSceneId, setActiveSceneId] = useState("");
   const [activeShotId, setActiveShotId] = useState("");
   const [loadedKey, setLoadedKey] = useState("");
+  const [saveStatus, setSaveStatus] = useState("");
+  const hasLocalScenesRef = useRef(false);
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
       const list = Array.isArray(saved) ? saved : [];
+      hasLocalScenesRef.current = list.length > 0;
       setScenes(list);
       setActiveSceneId(list[0]?.id || "");
     } catch { setScenes([]); setActiveSceneId(""); }
@@ -23,6 +26,20 @@ export default function FilmSceneShotManager({ projectId, onSendToChat }) {
     if (loadedKey !== storageKey) return;
     try { localStorage.setItem(storageKey, JSON.stringify(scenes)); } catch {}
   }, [scenes, storageKey, loadedKey]);
+
+  useEffect(() => {
+    if (!projectId || loadedKey !== storageKey || hasLocalScenesRef.current) return;
+    const snapshot = projectAssets.filter(asset => asset.file_name === "nyx-film-scene-shot-plan.json" && asset.signedUrl).sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
+    if (!snapshot) { hasLocalScenesRef.current = true; return; }
+    hasLocalScenesRef.current = true;
+    let cancelled = false;
+    fetch(snapshot.signedUrl).then(response => { if (!response.ok) throw new Error("Could not restore the saved scene plan."); return response.json(); }).then(saved => {
+      if (cancelled || !Array.isArray(saved.scenes)) return;
+      setScenes(saved.scenes); setActiveSceneId(saved.scenes[0]?.id || "");
+      setSaveStatus("Restored the scene and shot plan from NYX Project Files.");
+    }).catch(() => { hasLocalScenesRef.current = false; });
+    return () => { cancelled = true; };
+  }, [projectId, loadedKey, storageKey, projectAssets]);
 
   const scene = useMemo(() => scenes.find(item => item.id === activeSceneId) || null, [scenes, activeSceneId]);
   const shot = useMemo(() => scene?.shots?.find(item => item.id === activeShotId) || null, [scene, activeShotId]);
@@ -40,13 +57,24 @@ export default function FilmSceneShotManager({ projectId, onSendToChat }) {
     const item = newShot(scene.shots.length + 1);
     updateScene({ shots: [...scene.shots, item] }); setActiveShotId(item.id);
   }
+  async function savePlanToProject() {
+    if (!projectId || !onSavePlan) { setSaveStatus("Select a project to save this plan."); return; }
+    try {
+      const file = new File([JSON.stringify({ version: 1, projectId, savedAt: new Date().toISOString(), scenes }, null, 2)], "nyx-film-scene-shot-plan.json", { type: "application/json" });
+      await onSavePlan(file, { createdBy: "nyx-film-scene-shot-manager", projectVersion: 1 });
+      hasLocalScenesRef.current = true;
+      setSaveStatus("Scene and shot plan saved to NYX Project Files.");
+    } catch (error) { setSaveStatus(error.message || "Could not save the scene plan."); }
+  }
+
   function exportPlan() {
     const url = URL.createObjectURL(new Blob([JSON.stringify({ projectId: projectId || null, exportedAt: new Date().toISOString(), scenes }, null, 2)], { type: "application/json" }));
     const link = document.createElement("a"); link.href = url; link.download = "nyx-film-scene-shot-plan.json"; link.click(); URL.revokeObjectURL(url);
   }
 
   return <section className="nyx-scene-shot-manager">
-    <div className="nyx-scene-shot-heading"><div><strong>Scene & Shot Manager</strong><small>Build and track every scene and shot. Drafts save on this device.</small></div><button type="button" onClick={exportPlan} disabled={!scenes.length}>Export plan</button></div>
+    <div className="nyx-scene-shot-heading"><div><strong>Scene & Shot Manager</strong><small>Build and track every scene and shot. Drafts save on this device.</small></div><span><button type="button" onClick={exportPlan} disabled={!scenes.length}>Export plan</button><button type="button" onClick={savePlanToProject} disabled={!scenes.length || !projectId || !onSavePlan}>Save to NYX</button></span></div>
+    {saveStatus && <p className="nyx-film-production-note">{saveStatus}</p>}
     {!projectId && <p className="nyx-film-production-note">No project selected. This draft is saved locally under an unassigned workspace. Select a project to keep plans separate.</p>}
     <div className="nyx-scene-shot-columns">
       <aside className="nyx-scene-list"><div className="nyx-scene-list-top"><strong>Scenes ({scenes.length})</strong><button type="button" onClick={addScene}>＋ Scene</button></div>
