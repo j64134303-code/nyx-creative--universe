@@ -301,7 +301,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   function addClip(asset) {
     setClips(current => current.some(c => c.id === asset.id) ? current : [
       ...current,
-      { id: asset.id, segmentId: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), start: 0, end: asset.asset_type === "image" ? 4 : 5, transition: "fade" }
+      { id: asset.id, segmentId: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), start: 0, end: asset.asset_type === "image" ? 4 : 5, transition: "fade", audioEnabled: true, audioVolume: 100 }
     ]);
     setMessage("");
   }
@@ -523,7 +523,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           video.crossOrigin = "anonymous";
           video.src = asset.signedUrl;
           video.preload = "auto";
-          video.muted = true;
+          video.muted = false;
+          video.volume = 1;
           video.playsInline = true;
           await waitFor(video, "loadedmetadata");
           const max = Number.isFinite(video.duration) ? video.duration : 120;
@@ -552,7 +553,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         return sum + sourceDuration / rate;
       }, 0);
       const effectiveAudioTracks = audioTracks.length ? audioTracks : (musicId ? [{ id: "legacy-music", assetId: musicId, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: musicSettings.fadeIn == null ? 0.5 : Number(musicSettings.fadeIn), fadeOut: musicSettings.fadeOut == null ? 0.5 : Number(musicSettings.fadeOut) }] : []);
-      if (effectiveAudioTracks.length) {
+      const includeClipAudio = prepared.some(item => item.asset.asset_type === "video" && item.clip.audioEnabled !== false);
+      if (effectiveAudioTracks.length || includeClipAudio) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextClass) throw new Error("This browser does not support audio mixing for video export.");
         audioContext = new AudioContextClass();
@@ -595,6 +597,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           gain.connect(masterGain);
           source.start(startTime, offset, clipDuration);
           audioSources.push(source);
+        }
+        if (!soloActive) {
+          for (const item of prepared) {
+            if (item.asset.asset_type !== "video" || item.clip.audioEnabled === false) continue;
+            const videoSource = audioContext.createMediaElementSource(item.element);
+            const clipGain = audioContext.createGain(); clipGain.gain.value = clamp(item.clip.audioVolume ?? 100, 0, 100) / 100;
+            videoSource.connect(clipGain); clipGain.connect(masterGain);
+          }
         }
         destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
       }
@@ -856,7 +866,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         start,
         end: start + Math.max(0.5, baseDuration - endTrim),
         playbackRate: asset.asset_type === "video" ? clamp(autoCommand.playbackRate || 1, 0.25, 4) : 1,
-        transition: index === 0 ? "cut" : (autoCommand.transition || (cinematic ? "zoom" : "fade"))
+        transition: index === 0 ? "cut" : (autoCommand.transition || (cinematic ? "zoom" : "fade")),
+        audioEnabled: true, audioVolume: 100
       };
     });
     setClips(nextClips);
@@ -1016,6 +1027,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               <label>In (s)<input type="number" min="0" step="0.1" value={clip.start} onChange={e => updateClip(segmentId, "start", Math.max(0, Number(e.target.value) || 0))} /></label>
               <label>Out (s)<input type="number" min={Number(clip.start) + 0.5} step="0.1" value={clip.end} onChange={e => updateClip(segmentId, "end", Math.max(Number(clip.start) + 0.5, Number(e.target.value) || 0.5))} /></label>
               <label>Speed<select value={clip.playbackRate || 1} onChange={e => updateClip(segmentId, "playbackRate", Number(e.target.value))}><option value="0.25">0.25×</option><option value="0.5">0.5× slow</option><option value="0.75">0.75×</option><option value="1">1× normal</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+              {asset?.asset_type === "video" && <><label><input type="checkbox" checked={clip.audioEnabled !== false} onChange={e => updateClip(segmentId, "audioEnabled", e.target.checked)} /> Original clip audio</label><label>Clip volume · {clip.audioVolume ?? 100}%<input type="range" min="0" max="150" value={clip.audioVolume ?? 100} onChange={e => updateClip(segmentId, "audioVolume", Number(e.target.value))} /></label></>}
               <label>Transition<select value={clip.transition} onChange={e => updateClip(segmentId, "transition", e.target.value)}><option value="cut">Cut</option><option value="fade">Crossfade</option><option value="dissolve">Dissolve</option><option value="wipe">Wipe</option><option value="zoom">Zoom</option></select></label>
               <button type="button" onClick={() => moveClip(index, -1)} disabled={index === 0}>↑</button>
               <button type="button" onClick={() => moveClip(index, 1)} disabled={index === clips.length - 1}>↓</button>
