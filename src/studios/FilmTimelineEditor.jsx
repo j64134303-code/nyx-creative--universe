@@ -963,7 +963,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const promptWords = String(autoCommand.prompt || "").toLowerCase()
       .replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
       .filter(word => word.length > 3 && !["make", "film", "video", "with", "from", "that", "this", "into", "real", "footage", "clips"].includes(word));
-    const visualAssets = assets
+    const allVisualAssets = assets
       .filter(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl)
       .map(asset => {
         const fileName = String(asset.file_name || "").toLowerCase();
@@ -974,6 +974,19 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         String(a.asset.created_at || "").localeCompare(String(b.asset.created_at || "")))
       .slice(0, 24)
       .map(item => item.asset);
+    const overlayIntent = prompt.match(/\b(?:put|place|show|add|composite|layer)\s+(?:the\s+)?(.+?)\s+(?:over|above|on top of|in front of)\s+(?:the\s+)?(.+?)(?:[,.]|$)/i);
+    const overlayHintWords = String(overlayIntent?.[1] || "").toLowerCase().split(/[^a-z0-9]+/).filter(word => word.length > 2);
+    const multiOverlay = /\b(multiple|several|many|collage|layered composition|picture.?in.?picture)\b/i.test(prompt);
+    const overlayAssets = autoCommand.overlayRequested ? allVisualAssets
+      .map(asset => {
+        const name = String(asset.file_name || "").toLowerCase();
+        const hintScore = overlayHintWords.reduce((score, word) => score + (name.includes(word) ? 3 : 0), 0);
+        const taggedScore = /logo|watermark|overlay|graphic|sticker|badge|foreground|green.?screen|blue.?screen/.test(name) ? 5 : 0;
+        return { asset, score: hintScore + taggedScore };
+      }).filter(item => item.score > 0).sort((a,b) => b.score - a.score).slice(0, multiOverlay ? 4 : 1).map(item => item.asset) : [];
+    const overlayIds = new Set(overlayAssets.map(asset => asset.id));
+    const mainVisualAssets = allVisualAssets.filter(asset => !overlayIds.has(asset.id));
+    const visualAssets = mainVisualAssets.length ? mainVisualAssets : allVisualAssets;
     if (!visualAssets.length) {
       const audioOnlyRequest = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(prompt);
       if (audioOnlyRequest && onSaveAudio) {
@@ -1024,37 +1037,30 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       };
     });
     setClips(nextClips);
-    if (autoCommand.overlayRequested) {
-      const overlayCandidates = assets.filter(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl)
-        .map(asset => {
-          const name = String(asset.file_name || "").toLowerCase();
-          const score = promptWords.reduce((total, word) => total + (name.includes(word) ? 1 : 0), 0) + (/logo|watermark|overlay|graphic|sticker|badge/.test(name) ? 3 : 0);
-          return { asset, score };
-        }).filter(item => item.score > 0)
-        .sort((a,b) => b.score - a.score)[0]?.asset;
-      if (overlayCandidates) {
-        const editLength = nextClips.reduce((sum, clip) => sum + Math.max(0.5, clip.end - clip.start) / (clip.playbackRate || 1), 0);
-        setOverlayLayers(current => [...current, {
-          id: "nyx-auto-overlay-" + autoCommand.id,
-          assetId: overlayCandidates.id,
-          startAt: 0,
-          endAt: editLength,
-          inPoint: 0,
-          opacity: autoCommand.overlayOpacity ?? 100,
-          scale: autoCommand.overlayScale ?? 35,
-          x: autoCommand.overlayPosition?.x ?? 78,
-          y: autoCommand.overlayPosition?.y ?? 82,
-          rotation: 0,
-          playbackRate: 1,
-          blendMode: autoCommand.overlayBlendMode || "source-over",
-          blur: autoCommand.overlayBlur ?? 0,
-          effect: autoCommand.overlayEffect || "none",
-          chromaKey: Boolean(autoCommand.overlayChromaKey),
-          keyColor: autoCommand.overlayChromaKey || "green",
-          keyTolerance: 80,
-          motion: autoCommand.overlayMotion || "fade-in"
-        }].slice(0, 30));
-      }
+    if (overlayAssets.length) {
+      const editLength = nextClips.reduce((sum, clip) => sum + Math.max(0.5, clip.end - clip.start) / (clip.playbackRate || 1), 0);
+      const defaultPositions = [{ x: 28, y: 28 }, { x: 72, y: 28 }, { x: 28, y: 72 }, { x: 72, y: 72 }];
+      const newLayers = overlayAssets.map((asset, index) => ({
+        id: "nyx-auto-overlay-" + autoCommand.id + "-" + index,
+        assetId: asset.id,
+        startAt: 0,
+        endAt: editLength,
+        inPoint: 0,
+        opacity: autoCommand.overlayOpacity ?? 100,
+        scale: autoCommand.overlayScale ?? (overlayAssets.length > 1 ? 28 : 35),
+        x: autoCommand.overlayPosition?.x ?? (overlayAssets.length > 1 ? defaultPositions[index]?.x ?? 50 : 78),
+        y: autoCommand.overlayPosition?.y ?? (overlayAssets.length > 1 ? defaultPositions[index]?.y ?? 50 : 82),
+        rotation: 0,
+        playbackRate: 1,
+        blendMode: autoCommand.overlayBlendMode || "source-over",
+        blur: autoCommand.overlayBlur ?? 0,
+        effect: autoCommand.overlayEffect || "none",
+        chromaKey: Boolean(autoCommand.overlayChromaKey),
+        keyColor: autoCommand.overlayChromaKey || "green",
+        keyTolerance: 80,
+        motion: autoCommand.overlayMotion || "fade-in"
+      }));
+      setOverlayLayers(current => [...current, ...newLayers].slice(0, 30));
     }
     const availableAudio = assets.filter(asset => asset.asset_type === "audio" && asset.signedUrl);
     const classifyAudio = asset => {
