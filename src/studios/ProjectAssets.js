@@ -145,3 +145,23 @@ export async function deleteProjectAsset(asset) {
 
   if (deleteError) throw new Error(deleteError.message || "File removed, but its record could not be deleted.");
 }
+
+
+/** Import a direct creator-authorised video file URL; never resolve or scrape post pages. */
+export async function importDirectVideoUrl({ projectId, studioId = "film", url, sourceUrl = "", creator = "" }) {
+  let parsed;
+  try { parsed = new URL(String(url || "").trim()); } catch { throw new Error("Paste a direct video-file download URL, not a TikTok post link."); }
+  if (parsed.protocol !== "https:") throw new Error("Only secure HTTPS video downloads are supported.");
+  const host = parsed.hostname.toLowerCase();
+  const allowedHost = /(^|\\.)(tiktokcdn\\.com|tiktokv\\.com|byteoversea\\.com|ibytedtos\\.com)$/i.test(host);
+  const mediaPath = /\\.(mp4|webm|mov)(?:$)/i.test(parsed.pathname);
+  if (!allowedHost && !mediaPath) throw new Error("This is not a direct video-file URL. Use the creator-enabled official download link.");
+  const response = await fetch(parsed.toString(), { credentials: "omit" });
+  if (!response.ok) throw new Error("The video host did not allow NYX to retrieve this file (HTTP " + response.status + "). Use the platform's official Save video option, then import the saved file.");
+  const blob = await response.blob();
+  if (!blob.size || (!blob.type.startsWith("video/") && !mediaPath)) throw new Error("The retrieved file is not a recognised video.");
+  if (blob.size > MAX_FILE_BYTES) throw new Error("This video exceeds NYX's 50 MB project-file limit.");
+  const extension = /\\.(mp4|webm|mov)(?:$)/i.exec(parsed.pathname)?.[1] || (blob.type.includes("webm") ? "webm" : "mp4");
+  const file = new File([blob], "source-video-" + Date.now() + "." + extension, { type: blob.type || "video/" + extension });
+  return saveProjectAsset({ projectId, studioId, file, assetType: "video", metadata: { importedFrom: "direct-authorised-video-url", sourceUrl: String(sourceUrl || "").slice(0, 2000), downloadUrl: parsed.origin + parsed.pathname, creator: String(creator || "").slice(0, 200), sourceAttributionRequired: true } });
+}
