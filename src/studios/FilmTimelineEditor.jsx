@@ -143,6 +143,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     setLoadedStorageKey(storageKey);
   }, [storageKey]);
 
+  useEffect(() => { setPlayhead(current => clamp(current, 0, duration)); }, [duration]);
+
   useEffect(() => {
     if (loadedStorageKey !== storageKey) return;
     try {
@@ -322,7 +324,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const index = current.findIndex(c => (c.segmentId || c.id) === segmentId);
       if (index < 0) return current;
       const clip = current[index];
-      const midpoint = (Number(clip.start) + Number(clip.end)) / 2;
+      const item = timelineItems.find(entry => (entry.clip.segmentId || entry.clip.id) === segmentId);
+      const rate = assets.find(asset => asset.id === clip.id)?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
+      const midpoint = item && playhead > item.start && playhead < item.end
+        ? Number(clip.start) + (playhead - item.start) * rate
+        : (Number(clip.start) + Number(clip.end)) / 2;
       if (midpoint - Number(clip.start) < 0.25 || Number(clip.end) - midpoint < 0.25) return current;
       const makeId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
       const first = { ...clip, segmentId: makeId(), end: midpoint };
@@ -1022,7 +1028,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const asset = assets.find(a => a.id === clip.id);
           const segmentId = clip.segmentId || clip.id;
           return <div className="nyx-editor-clip" key={segmentId}>
-            <div><b>{index + 1}. {asset?.file_name || "Media clip"}</b><button type="button" onClick={() => splitClip(segmentId)} disabled={clip.end - clip.start < 0.5}>Split</button><button type="button" onClick={() => setClips(items => items.filter(item => (item.segmentId || item.id) !== segmentId))}>Remove</button></div>
+            <div><b>{index + 1}. {asset?.file_name || "Media clip"}</b><button type="button" onClick={() => splitClip(segmentId)} disabled={clip.end - clip.start < 0.5}>Split at playhead</button><button type="button" onClick={() => setClips(items => items.filter(item => (item.segmentId || item.id) !== segmentId))}>Remove</button></div>
             <div className="nyx-editor-clip-controls">
               <label>In (s)<input type="number" min="0" step="0.1" value={clip.start} onChange={e => updateClip(segmentId, "start", Math.max(0, Number(e.target.value) || 0))} /></label>
               <label>Out (s)<input type="number" min={Number(clip.start) + 0.5} step="0.1" value={clip.end} onChange={e => updateClip(segmentId, "end", Math.max(Number(clip.start) + 0.5, Number(e.target.value) || 0.5))} /></label>
