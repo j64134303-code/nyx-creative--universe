@@ -5063,7 +5063,7 @@ async function handleRunwayVideoAction(
       const nyxTaskId = typeof body.taskId === "string" ? body.taskId.trim() : "";
       if (!isValidUUID(nyxTaskId)) throw new Error("A valid NYX video task ID is required for visual inspection.");
       const frames = Array.isArray(body.frames) ? body.frames.slice(0, 12) : [];
-      if (frames.length < 6 || frames.length > 12 || frames.some(frame => typeof frame !== "string" || !/^data:image\\/(jpeg|png|webp);base64,/i.test(frame) || frame.length > 800_000)) {
+      if (frames.length < 6 || frames.length > 12 || frames.some(frame => typeof frame !== "string" || !/^data:image\/(jpeg|png|webp);base64,/i.test(frame) || frame.length > 800_000)) {
         throw new Error("Video analysis needs 6–12 chronological JPG, PNG or WebP samples, each under 800 KB.");
       }
       const frameTimes = Array.isArray(body.frameTimes)
