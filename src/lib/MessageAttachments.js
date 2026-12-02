@@ -86,17 +86,24 @@ async function extractVideoFrames(file) {
     }
     if (video.readyState < 2) await waitForMediaEvent(video, "loadeddata");
 
-    // Sample across the whole clip. Do not spend the three-frame vision
-    // budget on several nearly identical frames from the opening seconds.
+    // Adapt the number of samples to clip length and spread them evenly
+    // across the full duration. This gives longer clips a more useful
+    // chronological overview without flooding the upload with thumbnails.
     const duration = video.duration;
-    const targets = [...new Set([
-      duration * 0.1,
-      duration * 0.5,
-      duration * 0.9
-    ].map(value => Number(Math.max(0, Math.min(value, Math.max(0, duration - 0.05))).toFixed(2))))];
+    const sampleCount = duration <= 8 ? 4
+      : duration <= 20 ? 6
+      : duration <= 60 ? 8
+      : 10;
+    const targets = [...new Set(Array.from({ length: sampleCount }, (_, index) => {
+      const fraction = sampleCount === 1 ? 0.5 : index / (sampleCount - 1);
+      return Number(Math.max(0, Math.min(
+        duration * (0.05 + fraction * 0.9),
+        Math.max(0, duration - 0.05)
+      )).toFixed(2));
+    }))];
 
     for (const time of targets) {
-      if (frames.length >= 3) break;
+      if (frames.length >= sampleCount) break;
       try {
         await seekVideo(video, time);
         await addCurrentFrame();
@@ -107,7 +114,7 @@ async function extractVideoFrames(file) {
 
     // Some Android browsers expose metadata but fail to render after seeking.
     // A muted playback pass gives the decoder another path to present frames.
-    if (frames.length < 2) {
+    if (frames.length < Math.min(3, sampleCount)) {
       try {
         video.currentTime = 0;
         if (video.readyState < 2) await waitForMediaEvent(video, "loadeddata");
@@ -131,7 +138,7 @@ async function extractVideoFrames(file) {
       const detail = errors.length ? " " + errors.slice(0, 2).join(" ") : "";
       throw new Error("The browser decoded the file but could not capture a video frame." + detail);
     }
-    return frames.slice(0, 3);
+    return frames.slice(0, sampleCount);
   } finally {
     video.pause();
     video.removeAttribute("src");
