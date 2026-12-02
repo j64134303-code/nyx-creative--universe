@@ -30,8 +30,11 @@ const OPENROUTER_URL =
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_MESSAGE_LENGTH = 20_000;
-const MAX_HISTORY_MESSAGES = 8;
+const MAX_HISTORY_MESSAGES = 24;
 const MAX_HISTORY_MESSAGE_LENGTH = 6_000;
+const RECENT_HISTORY_MESSAGES = 8;
+const MAX_COMPACT_HISTORY_CHARS = 7_000;
+const MAX_COMPACT_HISTORY_MESSAGE_CHARS = 900;
 const MAX_PROJECT_ID_LENGTH = 128;
 const MAX_SELECTED_STUDIOS = 12;
 const MAX_DELIVERABLES = 20;
@@ -3963,15 +3966,62 @@ function buildNYXConversationMessages(
   memory: MemoryContext,
   research: ResearchResult
 ): NYXProviderMessage[] {
-  const systemContext = buildNYXContextPrompt(
+  let systemContext = buildNYXContextPrompt(
     context,
     orchestration,
     memory,
     research
   );
 
+  // Keep the full conversation in nyx_messages. Only compact the copy sent
+  // to the model: older turns become a bounded, role-labelled context digest,
+  // while the latest turns remain separate messages for conversational flow.
+  const splitAt = Math.max(
+    0,
+    context.history.length - RECENT_HISTORY_MESSAGES
+  );
+  const earlierHistory = context.history.slice(0, splitAt);
+  const recentHistory = context.history.slice(splitAt);
+
+  const compactedLines: string[] = [];
+  let remainingChars = MAX_COMPACT_HISTORY_CHARS;
+
+  // Work backwards so the most recent older decisions survive when the
+  // summary budget is reached, then restore chronological order for the model.
+  for (const message of [...earlierHistory].reverse()) {
+    const normalized = message.content.replace(/\s+/g, " ").trim();
+    if (!normalized || remainingChars <= 0) continue;
+
+    const allowance = Math.min(
+      MAX_COMPACT_HISTORY_MESSAGE_CHARS,
+      remainingChars - 32
+    );
+    if (allowance <= 0) break;
+
+    let compactContent = normalized;
+    if (compactContent.length > allowance) {
+      const tailLength = Math.min(120, Math.floor(allowance / 4));
+      const headLength = Math.max(0, allowance - tailLength - 24);
+      compactContent =
+        compactContent.slice(0, headLength) +
+        " …[older message shortened]… " +
+        compactContent.slice(-tailLength);
+    }
+
+    const line = message.role.toUpperCase() + ": " + compactContent;
+    if (line.length > remainingChars) continue;
+    compactedLines.unshift(line);
+    remainingChars -= line.length + 1;
+  }
+
+  if (compactedLines.length > 0) {
+    systemContext +=
+      "\n\nCOMPACTED EARLIER CONVERSATION (chronological; source messages remain saved in the conversation):\n" +
+      compactedLines.join("\n");
+  }
+
   const history: NYXProviderMessage[] =
-    context.history.map((message) => ({
+    recentHistory.map((message) => ({
       role: message.role,
       content: message.content
     }));

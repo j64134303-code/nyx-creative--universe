@@ -217,7 +217,9 @@ STUDIO RULES:
 
   const safeHistory = Array.isArray(history)
     ? history
-        .slice(-12)
+        // Keep a bounded working window. The backend compacts older turns
+        // into the system context and keeps the latest eight as separate turns.
+        .slice(-24)
         .map(item => ({
           role: item.role,
           content: String(item.content || item.text || "")
