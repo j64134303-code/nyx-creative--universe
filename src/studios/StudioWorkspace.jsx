@@ -1606,9 +1606,6 @@ export default function StudioWorkspace({
               {studioId === "film" && <button type="button" className={studioMenuSection === "production" ? "active" : ""} onClick={() => setStudioMenuSection("production")} aria-pressed={studioMenuSection === "production"}>
                 <span className="nyx-menu-item-icon">🎬</span><strong>Film Workspace</strong>
               </button>}
-              {studioId === "film" && <button type="button" className={studioMenuSection === "media" ? "active" : ""} onClick={() => setStudioMenuSection("media")} aria-pressed={studioMenuSection === "media"}>
-                <span className="nyx-menu-item-icon">▧</span><strong>Media & Montage</strong>
-              </button>}
             </nav>
             {studioMenuSection === "history" ? <>
               <button type="button" className="nyx-history-new" onClick={() => startNewThread("conversation")} disabled={threadLoading || loading}>＋ New chat</button>
@@ -1659,34 +1656,10 @@ export default function StudioWorkspace({
                 {!projectAssets.length && <span className="nyx-thread-meta">Project files you add in Studio workspace & tools will appear here.</span>}
               </>}
             </> : studioMenuSection === "media" ? (
-              <FilmMediaWorkspace
-                projectId={projectId}
-                projectAssets={projectAssets}
-                onUpload={handleAssetUpload}
-                onSaveExport={async file => {
-                  await saveProjectAsset({
-                    projectId,
-                    studioId: "film",
-                    file,
-                    assetType: "video",
-                    metadata: { createdBy: "film-timeline-editor", exportFormat: file.type }
-                  });
-                  const refreshed = await listProjectAssets({ projectId });
-                  setProjectAssets(refreshed);
-                }}
-                onSaveAudio={async (file, metadata) => {
-                  const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "audio", metadata });
-                  const refreshed = await listProjectAssets({ projectId });
-                  setProjectAssets(refreshed);
-                  return refreshed.find(asset => asset.id === saved.id) || null;
-                }}
-                onSaveProject={async (file, metadata) => {
-                  await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
-                  const refreshed = await listProjectAssets({ projectId });
-                  setProjectAssets(refreshed);
-                }}
-                onSendToChat={prompt => { setHistoryOpen(false); handleSubmit(null, prompt); }}
-              />
+              <div className="nyx-film-menu-checklist">
+                <div className="nyx-history-label">NYX CONVERSATIONAL PRODUCTION</div>
+                <p>Describe the film, edit, soundtrack, visual effects or changes in the chat. NYX handles the production workflow; you do not need to operate a manual timeline.</p>
+              </div>
             ) : (
               <div className="nyx-film-production-menu">
                 <div className="nyx-history-label">FILM PRODUCTION WORKSPACE</div>
@@ -1719,17 +1692,6 @@ export default function StudioWorkspace({
                     <div className="nyx-history-label">{selected.title.toUpperCase()} · WORKSPACE</div>
                     <p>{selected.detail}</p>
                     {selected.tasks.map((task,index) => <p key={index}>• {task}</p>)}
-                    {productionStage === "production" && <FilmSceneShotManager
-                      projectId={projectId}
-                      projectAssets={projectAssets}
-                      onSavePlan={async (file, metadata) => {
-                        await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
-                        const refreshed = await listProjectAssets({ projectId });
-                        setProjectAssets(refreshed);
-                      }}
-                      onSendToChat={prompt => { setMessage(prompt); setHistoryOpen(false); }}
-                    />}
-                    <button type="button" className="nyx-history-new" onClick={() => { setMessage(selected.prompt); setHistoryOpen(false); }}>Work on this with NYX →</button>
                   </div>;
                 })()}
                 <p className="nyx-film-production-note">Workflow statuses: PROPOSED · NEEDS CREATOR APPROVAL · READY · CONNECTED · IN PROGRESS · COMPLETED · BLOCKED. The built-in browser editor supports a primary video sequence, additional image/video compositing layers, layer transforms, opacity, blend modes, blur, green/blue chroma key, simple motion presets, split/trim/reorder, transitions, titles, timed captions, colour controls, separate audio tracks, master mix, undo/redo, editable project snapshots and browser export. Export uses MP4 only when supported by the browser, otherwise WebM. Advanced motion tracking, rotoscoping, node compositing, professional GPU effects and specialist codec pipelines still require additional engines. Plans and prompts are not rendered footage.</p>
