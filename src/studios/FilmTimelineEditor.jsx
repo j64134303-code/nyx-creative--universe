@@ -990,7 +990,26 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         .sort((a,b) => b.score - a.score)[0]?.asset;
       if (overlayCandidates) {
         const editLength = nextClips.reduce((sum, clip) => sum + Math.max(0.5, clip.end - clip.start) / (clip.playbackRate || 1), 0);
-        setOverlayLayers(current => [...current, { id: "nyx-auto-overlay-" + autoCommand.id, assetId: overlayCandidates.id, startAt: 0, endAt: editLength, inPoint: 0, opacity: 100, scale: 35, x: 78, y: 82, rotation: 0, playbackRate: 1, blendMode: "source-over", blur: 0, motion: "fade-in" }].slice(0, 30));
+        setOverlayLayers(current => [...current, {
+          id: "nyx-auto-overlay-" + autoCommand.id,
+          assetId: overlayCandidates.id,
+          startAt: 0,
+          endAt: editLength,
+          inPoint: 0,
+          opacity: autoCommand.overlayOpacity ?? 100,
+          scale: autoCommand.overlayScale ?? 35,
+          x: autoCommand.overlayPosition?.x ?? 78,
+          y: autoCommand.overlayPosition?.y ?? 82,
+          rotation: 0,
+          playbackRate: 1,
+          blendMode: autoCommand.overlayBlendMode || "source-over",
+          blur: autoCommand.overlayBlur ?? 0,
+          effect: autoCommand.overlayEffect || "none",
+          chromaKey: Boolean(autoCommand.overlayChromaKey),
+          keyColor: autoCommand.overlayChromaKey || "green",
+          keyTolerance: 80,
+          motion: autoCommand.overlayMotion || "fade-in"
+        }].slice(0, 30));
       }
     }
     const availableAudio = assets.filter(asset => asset.asset_type === "audio" && asset.signedUrl);
