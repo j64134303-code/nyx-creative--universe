@@ -1734,6 +1734,12 @@ export default function StudioWorkspace({
               const refreshed = await listProjectAssets({ projectId });
               setProjectAssets(refreshed);
             }}
+            onSaveAudio={async (file, metadata) => {
+              const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "audio", metadata });
+              const refreshed = await listProjectAssets({ projectId });
+              setProjectAssets(refreshed);
+              return refreshed.find(asset => asset.id === saved.id) || null;
+            }}
             onAutoResult={async result => {
               if (!result?.message) return;
               if (result.success && result.videoUrl) setFilmRenderedVideo({ url: result.videoUrl, fileName: result.fileName || "nyx-edited-video" });
