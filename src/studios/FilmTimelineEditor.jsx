@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
 
-export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, autoCommand = null, onAutoResult, hidden = false }) {
+export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onSaveProject, autoCommand = null, onAutoResult, hidden = false }) {
   const [clips, setClips] = useState([]);
   const [overlayLayers, setOverlayLayers] = useState([]);
   const [musicId, setMusicId] = useState("");
@@ -29,6 +29,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("");
+  const [projectSaveStatus, setProjectSaveStatus] = useState("");
   const [renderedUrl, setRenderedUrl] = useState("");
   const [renderedExtension, setRenderedExtension] = useState("webm");
   const [beatBpm, setBeatBpm] = useState(null);
@@ -138,6 +139,34 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       else if (media) media.onload = null;
     };
   }, [clips, assets, aspectRatio, resolution, colour, brightness, contrast, saturation, title, subtitle]);
+
+  async function saveEditableProject() {
+    if (!projectId || !onSaveProject) { setProjectSaveStatus("Cloud project saving is not connected."); return; }
+    const project = { version: 1, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, savedAt: new Date().toISOString() };
+    try {
+      const file = new File([JSON.stringify(project, null, 2)], "nyx-film-edit-project.json", { type: "application/json" });
+      await onSaveProject(file, { createdBy: "nyx-film-editor-project", projectVersion: 1, projectId });
+      setProjectSaveStatus("Editable timeline saved to this NYX project.");
+    } catch (saveError) { setProjectSaveStatus(saveError.message || "Could not save the editable project."); }
+  }
+
+  useEffect(() => {
+    if (!projectId || loadedStorageKey !== storageKey || localStorage.getItem(storageKey)) return;
+    const snapshot = [...assets].filter(asset => asset.file_name === "nyx-film-edit-project.json" && asset.signedUrl).sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
+    if (!snapshot) return;
+    let cancelled = false;
+    fetch(snapshot.signedUrl).then(response => { if (!response.ok) throw new Error("Could not download the saved edit project."); return response.json(); }).then(saved => {
+      if (cancelled || saved.version !== 1) return;
+      setClips(Array.isArray(saved.clips) ? saved.clips : []);
+      setOverlayLayers(Array.isArray(saved.overlayLayers) ? saved.overlayLayers : []);
+      setMusicId(saved.musicId || ""); setAudioTracks(Array.isArray(saved.audioTracks) ? saved.audioTracks : []);
+      setTitle(saved.title || ""); setSubtitle(saved.subtitle || ""); setCaptions(Array.isArray(saved.captions) ? saved.captions : []);
+      if (saved.aspectRatio) setAspectRatio(saved.aspectRatio); if (saved.resolution) setResolution(saved.resolution);
+      if (saved.colour) setColour(saved.colour); setBrightness(clamp(saved.brightness ?? 100,50,150)); setContrast(clamp(saved.contrast ?? 100,50,150)); setSaturation(clamp(saved.saturation ?? 100,0,200));
+      setMessage("Restored your saved Film edit from NYX Project Files.");
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [projectId, loadedStorageKey, storageKey, assets]);
 
   function addClip(asset) {
     setClips(current => current.some(c => c.id === asset.id) ? current : [
@@ -752,6 +781,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         <span className="nyx-editor-ready">Browser render</span>
       </div>
       <p className="nyx-editor-help">Build a video timeline, mix separate music, dialogue and sound-effect tracks, add titles and colour looks, then export MP4 when your browser supports it or WebM otherwise.</p>
+      <div className="nyx-editor-project-save"><button type="button" onClick={saveEditableProject} disabled={!projectId || !onSaveProject}>Save editable project to NYX</button>{projectSaveStatus && <small>{projectSaveStatus}</small>}</div>
       <div className="nyx-editor-export-options">
         <label>Frame <select value={aspectRatio} onChange={e => setAspectRatio(e.target.value)}><option value="9:16">Vertical · 9:16</option><option value="16:9">Landscape · 16:9</option><option value="1:1">Square · 1:1</option></select></label>
         <label>Resolution <select value={resolution} onChange={e => setResolution(e.target.value)}><option value="720">720 px</option><option value="1080">1080 px</option></select></label>
