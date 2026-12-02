@@ -818,8 +818,8 @@ export default function StudioWorkspace({
         const researchSources = allResearchSources.filter(source =>
           source.platform === "Wikimedia Commons" &&
           source.downloadUrl &&
-          /\\b(kenya|kenyan|nairobi)\\b/i.test((source.title || "") + " " + (source.description || "")) &&
-          /CC0|CC BY(?:-SA)? 4\\.0|CC BY(?:-SA)? 3\\.0|Public domain/i.test(source.license || "") &&
+          /\b(kenya|kenyan|nairobi)\b/i.test((source.title || "") + " " + (source.description || "")) &&
+          /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(source.license || "") &&
           Number(source.fileSizeBytes) > 0 &&
           Number(source.fileSizeBytes) <= 50 * 1024 * 1024
         );
