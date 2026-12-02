@@ -841,7 +841,14 @@ export default function StudioWorkspace({
         const trimStartSeconds = Number(creatorMessage.match(/\b(?:remove|cut|trim|skip)\s+(?:the\s+)?(?:first|opening)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\b/i)?.[1]) || 0;
         const trimEndSeconds = Number(creatorMessage.match(/\b(?:remove|cut|trim)\s+(?:the\s+)?(?:last|final|ending)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\b/i)?.[1]) || 0;
         const resolution = /\b1080(?:p)?\b/i.test(creatorMessage) ? "1080" : /\b720(?:p)?\b/i.test(creatorMessage) ? "720" : undefined;
-        const musicVolumeMatch = creatorMessage.match(/\b(?:music|audio)\s+(?:at|volume\s+to)\s*(\d{1,3})\s*%/i);
+        const musicVolumeMatch = creatorMessage.match(/\b(?:music|audio)\s+(?:(?:at|to)|volume\s+to)\s*(\d{1,3})\s*%/i);
+        const dialogueVolumeMatch = creatorMessage.match(/\b(?:dialogue|voice|narration)\s+(?:at|to|volume\s+to)\s*(\d{1,3})\s*%/i);
+        const sfxVolumeMatch = creatorMessage.match(/\b(?:sfx|sound effects?)\s+(?:at|to|volume\s+to)\s*(\d{1,3})\s*%/i);
+        const fadeInMatch = creatorMessage.match(/\b(?:fade in|fade-in)\s*(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)?/i);
+        const fadeOutMatch = creatorMessage.match(/\b(?:fade out|fade-out)\s*(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)?/i);
+        const muteDialogue = /\b(?:mute|silence|turn off)\s+(?:the\s+)?(?:dialogue|voice|narration)\b/i.test(creatorMessage);
+        const muteMusic = /\b(?:mute|silence|turn off)\s+(?:the\s+)?(?:music|soundtrack|score)\b/i.test(creatorMessage);
+        const muteSfx = /\b(?:mute|silence|turn off)\s+(?:the\s+)?(?:sfx|sound effects?)\b/i.test(creatorMessage);
         const brightnessMatch = creatorMessage.match(/\bbrightness\s*(?:to\s*)?(\d{2,3})\s*%/i);
         const contrastMatch = creatorMessage.match(/\bcontrast\s*(?:to\s*)?(\d{2,3})\s*%/i);
         const saturationMatch = creatorMessage.match(/\bsaturation\s*(?:to\s*)?(\d{1,3})\s*%/i);
@@ -866,6 +873,13 @@ export default function StudioWorkspace({
           trimEndSeconds: trimEndSeconds ? Math.min(120, trimEndSeconds) : undefined,
           playbackRate,
           musicVolume: musicVolumeMatch ? Math.min(100, Number(musicVolumeMatch[1])) : undefined,
+          dialogueVolume: dialogueVolumeMatch ? Math.min(100, Number(dialogueVolumeMatch[1])) : undefined,
+          sfxVolume: sfxVolumeMatch ? Math.min(100, Number(sfxVolumeMatch[1])) : undefined,
+          audioFadeIn: fadeInMatch ? Math.min(10, Number(fadeInMatch[1])) : undefined,
+          audioFadeOut: fadeOutMatch ? Math.min(10, Number(fadeOutMatch[1])) : undefined,
+          muteDialogue,
+          muteMusic,
+          muteSfx,
           brightness: brightnessMatch ? Math.max(50, Math.min(150, Number(brightnessMatch[1]))) : undefined,
           contrast: contrastMatch ? Math.max(50, Math.min(150, Number(contrastMatch[1]))) : undefined,
           saturation: saturationMatch ? Math.max(0, Math.min(200, Number(saturationMatch[1]))) : undefined,
