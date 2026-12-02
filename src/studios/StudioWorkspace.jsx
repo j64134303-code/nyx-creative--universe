@@ -843,6 +843,8 @@ export default function StudioWorkspace({
         const trimStartSeconds = Number(creatorMessage.match(/\b(?:remove|cut|trim|skip)\s+(?:the\s+)?(?:first|opening)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\b/i)?.[1]) || 0;
         const trimEndSeconds = Number(creatorMessage.match(/\b(?:remove|cut|trim)\s+(?:the\s+)?(?:last|final|ending)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\b/i)?.[1]) || 0;
         const resolution = /\b1080(?:p)?\b/i.test(creatorMessage) ? "1080" : /\b720(?:p)?\b/i.test(creatorMessage) ? "720" : undefined;
+        const frameRateMatch = creatorMessage.match(/\b(24|25|30|48|50|60)\s*fps\b/i);
+        const bitrateMatch = creatorMessage.match(/\b(?:bitrate|video bitrate|quality)\s*(?:to\s*)?(\d{1,2})\s*mbps\b/i);
         const musicVolumeMatch = creatorMessage.match(/\b(?:music|audio)\s+(?:(?:at|to)|volume\s+to)\s*(\d{1,3})\s*%/i);
         const dialogueVolumeMatch = creatorMessage.match(/\b(?:dialogue|voice|narration)\s+(?:at|to|volume\s+to)\s*(\d{1,3})\s*%/i);
         const sfxVolumeMatch = creatorMessage.match(/\b(?:sfx|sound effects?)\s+(?:at|to|volume\s+to)\s*(\d{1,3})\s*%/i);
@@ -879,6 +881,8 @@ export default function StudioWorkspace({
           aspectRatio,
           colour,
           resolution,
+          frameRate: frameRateMatch ? Number(frameRateMatch[1]) : undefined,
+          videoBitrate: bitrateMatch ? Math.max(4, Math.min(12, Number(bitrateMatch[1]))) : undefined,
           clipDuration: clipDuration ? Math.min(30, Math.max(1, clipDuration)) : undefined,
           trimStartSeconds: trimStartSeconds ? Math.min(120, trimStartSeconds) : undefined,
           trimEndSeconds: trimEndSeconds ? Math.min(120, trimEndSeconds) : undefined,
