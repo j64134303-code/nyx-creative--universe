@@ -1130,8 +1130,8 @@ function getSafeErrorMessage(
 ): string {
   if (error instanceof NYXProviderError) {
     const safeMessage = error.message
-      .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
-      .replace(/(api[_-]?key|secret|token)\\s*[:=]\\s*\\S+/gi, "$1=[redacted]")
+      .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+      .replace(/(api[_-]?key|secret|token)\s*[:=]\s*\S+/gi, "$1=[redacted]")
       .slice(0, 350);
     return `${error.provider} provider failed${error.status ? ` (HTTP ${error.status})` : ""}: ${safeMessage}`;
   }
@@ -1163,8 +1163,8 @@ function getSafeErrorMessage(
       message.toLowerCase().includes(fragment.toLowerCase())
     )) {
       return message
-        .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
-        .replace(/(api[_-]?key|secret|token)\\s*[:=]\\s*\\S+/gi, "$1=[redacted]")
+        .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+        .replace(/(api[_-]?key|secret|token)\s*[:=]\s*\S+/gi, "$1=[redacted]")
         .slice(0, 500);
     }
   }
