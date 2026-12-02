@@ -39,6 +39,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [loadedStorageKey, setLoadedStorageKey] = useState("");
   const [autoExportId, setAutoExportId] = useState("");
   const lastAutoCommandRef = useRef("");
+  const hasLocalSavedRef = useRef(false);
   const storageKey = "nyx-film-timeline-v2-" + (projectId || "unassigned");
   const canvasRef = useRef(null);
   const previewVideoRef = useRef(null);
@@ -51,6 +52,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   useEffect(() => {
     setLoadedStorageKey("");
     try {
+      hasLocalSavedRef.current = Boolean(localStorage.getItem(storageKey));
       const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
       setClips(Array.isArray(saved.clips) ? saved.clips : []);
       setOverlayLayers(Array.isArray(saved.overlayLayers) ? saved.overlayLayers.slice(0, 30) : []);
@@ -151,7 +153,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }
 
   useEffect(() => {
-    if (!projectId || loadedStorageKey !== storageKey || localStorage.getItem(storageKey)) return;
+    if (!projectId || loadedStorageKey !== storageKey || hasLocalSavedRef.current) return;
     const snapshot = [...assets].filter(asset => asset.file_name === "nyx-film-edit-project.json" && asset.signedUrl).sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
     if (!snapshot) return;
     let cancelled = false;
