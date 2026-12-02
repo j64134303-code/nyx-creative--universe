@@ -45,7 +45,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
   }
 
   useEffect(() => {
-    if (!request?.id || !request?.prompt) return;
+    if (request?.mode !== "ai-generation" || !request?.id || !request?.prompt) return;
     const nextPrompt = String(request.prompt);
     const nextDuration = durationFromPrompt(nextPrompt);
     const nextRatio = /\b(landscape|horizontal|16:9)\b/i.test(nextPrompt) ? "1280:720" : "720:1280";
@@ -187,7 +187,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
     }
   }
 
-  if (!request?.id) return null;
+  if (request?.mode !== "ai-generation" || !request?.id) return null;
   return (
     <section className="nyx-film-inline-generator" aria-live="polite">
       <strong>NYX video creation</strong>
