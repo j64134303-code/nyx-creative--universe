@@ -1664,6 +1664,7 @@ export default function StudioWorkspace({
 .nyx-attachment-menu button,.nyx-attachment-menu-action { display:flex; align-items:center; gap:10px; width:100%; min-height:40px; box-sizing:border-box; padding:10px 11px; border:0; border-radius:8px; background:transparent; color:#eadcff; text-align:left; font:inherit; font-size:12px; }
 .nyx-attachment-menu button:active,.nyx-attachment-menu-action:active { background:#30203f; }
 .nyx-attachment-menu-divider { height:1px; margin:6px 4px; background:#49365f; }
+.nyx-attachment-staging { position:absolute; z-index:29; bottom:calc(100% + 9px); left:0; width:min(280px, calc(100vw - 32px)); max-height:38vh; overflow-y:auto; padding:8px; border:1px solid #49365f; border-radius:11px; background:#171020; box-shadow:0 10px 28px #0009; }
 .nyx-film-import-panel { display:flex; flex-direction:column; gap:8px; margin:0 12px 8px; padding:11px; border:1px solid #49365f; border-radius:12px; background:#100d18; }
 .nyx-film-import-heading { display:flex; align-items:center; justify-content:space-between; color:#eadcff; font-size:12px; }
 .nyx-film-import-heading button { border:0; background:transparent; color:#cdb9df; font-size:22px; }
