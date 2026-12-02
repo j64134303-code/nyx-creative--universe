@@ -312,7 +312,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }
   function addOverlayLayer(asset) {
     if (!asset?.signedUrl) return;
-    setOverlayLayers(current => [...current, { id: "overlay-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: asset.id, startAt: 0, endAt: Math.max(1, duration || 5), inPoint: 0, opacity: 100, scale: 45, x: 50, y: 50, rotation: 0, playbackRate: 1, blendMode: "source-over", blur: 0, motion: "none", chromaKey: false, keyColor: "green", keyTolerance: 80 }].slice(0, 30));
+    setOverlayLayers(current => [...current, { id: "overlay-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: asset.id, startAt: 0, endAt: Math.max(1, duration || 5), inPoint: 0, opacity: 100, scale: 45, x: 50, y: 50, rotation: 0, playbackRate: 1, blendMode: "source-over", blur: 0, motion: "none", chromaKey: false, keyColor: "green", keyTolerance: 80, keyframesEnabled: false, xFrom: 50, xTo: 50, yFrom: 50, yTo: 50, scaleFrom: 45, scaleTo: 45, opacityFrom: 100, opacityTo: 100, rotationFrom: 0, rotationTo: 0, easing: "ease-in-out" }].slice(0, 30));
     setMessage("Added a new compositing layer. Adjust its timing, size, position and opacity below.");
   }
   function updateOverlay(id, key, value) {
@@ -634,16 +634,20 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const sh = source.videoHeight || source.naturalHeight || 1;
           if (!sw || !sh || (source instanceof HTMLVideoElement && source.readyState < 2)) return;
           const progress = clamp((timelineTime - Number(layer.startAt || 0)) / Math.max(0.1, Number(layer.endAt ?? total) - Number(layer.startAt || 0)), 0, 1);
+          const easing = layer.easing === "ease-in" ? progress * progress : layer.easing === "ease-out" ? 1 - (1 - progress) * (1 - progress) : layer.easing === "ease-in-out" ? progress * progress * (3 - 2 * progress) : progress;
+          const interpolate = (from, to) => Number(from ?? 0) + (Number(to ?? from ?? 0) - Number(from ?? 0)) * easing;
           const motion = layer.motion || "none";
-          const animatedScale = clamp(layer.scale ?? 45, 5, 200) * (motion === "zoom-in" ? 0.65 + progress * 0.35 : motion === "zoom-out" ? 1 - progress * 0.35 : 1);
-          const animatedOpacity = clamp(layer.opacity ?? 100, 0, 100) * (motion === "fade-in" ? progress : motion === "fade-out" ? 1 - progress : motion === "fade" ? Math.min(1, progress * 5, (1 - progress) * 5) : 1);
-          const animatedX = motion === "slide-left" ? -20 + 0.2 * progress * 100 + (Number(layer.x ?? 50) - 20) * progress : motion === "slide-right" ? 120 + (Number(layer.x ?? 50) - 120) * progress : Number(layer.x ?? 50);
+          const animatedScale = layer.keyframesEnabled ? clamp(interpolate(layer.scaleFrom, layer.scaleTo), 5, 200) : clamp(layer.scale ?? 45, 5, 200) * (motion === "zoom-in" ? 0.65 + progress * 0.35 : motion === "zoom-out" ? 1 - progress * 0.35 : 1);
+          const animatedOpacity = layer.keyframesEnabled ? clamp(interpolate(layer.opacityFrom, layer.opacityTo), 0, 100) : clamp(layer.opacity ?? 100, 0, 100) * (motion === "fade-in" ? progress : motion === "fade-out" ? 1 - progress : motion === "fade" ? Math.min(1, progress * 5, (1 - progress) * 5) : 1);
+          const animatedX = layer.keyframesEnabled ? interpolate(layer.xFrom, layer.xTo) : motion === "slide-left" ? -20 + 0.2 * progress * 100 + (Number(layer.x ?? 50) - 20) * progress : motion === "slide-right" ? 120 + (Number(layer.x ?? 50) - 120) * progress : Number(layer.x ?? 50);
+          const animatedY = layer.keyframesEnabled ? interpolate(layer.yFrom, layer.yTo) : Number(layer.y ?? 50);
+          const animatedRotation = layer.keyframesEnabled ? interpolate(layer.rotationFrom, layer.rotationTo) : Number(layer.rotation) || 0;
           const scale = Math.min(width / sw, height / sh) * animatedScale / 100;
           const drawWidth = sw * scale, drawHeight = sh * scale;
           ctx.save(); ctx.globalAlpha = animatedOpacity / 100; ctx.globalCompositeOperation = layer.blendMode || "source-over";
           ctx.filter = Number(layer.blur) > 0 ? `blur(${clamp(layer.blur, 0, 24)}px)` : "none";
-          ctx.translate(width * clamp(animatedX, -30, 130) / 100, height * clamp(layer.y ?? 50, 0, 100) / 100);
-          ctx.rotate((Number(layer.rotation) || 0) * Math.PI / 180);
+          ctx.translate(width * clamp(animatedX, -30, 130) / 100, height * clamp(animatedY, -30, 130) / 100);
+          ctx.rotate(animatedRotation * Math.PI / 180);
           const keyedSource = layer.chromaKey ? getChromaKeyCanvas(source, overlay.keyCanvas ||= document.createElement("canvas"), layer.keyColor, layer.keyTolerance) : source;
           ctx.drawImage(keyedSource, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
           ctx.restore();
@@ -937,6 +941,16 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               <label>Motion<select value={layer.motion || "none"} onChange={e => updateOverlay(layer.id, "motion", e.target.value)}><option value="none">Static</option><option value="fade-in">Fade in</option><option value="fade-out">Fade out</option><option value="fade">Fade in & out</option><option value="slide-left">Slide from left</option><option value="slide-right">Slide from right</option><option value="zoom-in">Zoom in</option><option value="zoom-out">Zoom out</option></select></label>
               <label>Chroma key<select value={layer.chromaKey ? layer.keyColor : "off"} onChange={e => updateOverlay(layer.id, "chromaKey", e.target.value !== "off") || updateOverlay(layer.id, "keyColor", e.target.value === "off" ? "green" : e.target.value)}><option value="off">Off</option><option value="green">Green screen</option><option value="blue">Blue screen</option></select></label>
               {layer.chromaKey && <label>Key tolerance · {layer.keyTolerance}<input type="range" min="10" max="220" value={layer.keyTolerance} onChange={e => updateOverlay(layer.id, "keyTolerance", Number(e.target.value))} /></label>}
+              <label className="nyx-editor-keyframe-toggle"><input type="checkbox" checked={Boolean(layer.keyframesEnabled)} onChange={e => updateOverlay(layer.id, "keyframesEnabled", e.target.checked)} /> Animate with keyframes</label>
+              {layer.keyframesEnabled && <div className="nyx-editor-keyframes">
+                <strong>Start → End keyframes · {layer.easing || "ease-in-out"}</strong>
+                <label>Easing<select value={layer.easing || "ease-in-out"} onChange={e => updateOverlay(layer.id, "easing", e.target.value)}><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="ease-in-out">Ease in & out</option></select></label>
+                {([["xFrom","xTo","Horizontal"],["yFrom","yTo","Vertical"],["scaleFrom","scaleTo","Scale"],["opacityFrom","opacityTo","Opacity"],["rotationFrom","rotationTo","Rotation"]]).map(([from,to,label]) => <div className="nyx-editor-keyframe-pair" key={from}>
+                  <b>{label}</b>
+                  <label>Start<input type="number" value={layer[from] ?? (label === "Scale" ? 45 : label === "Opacity" ? 100 : label === "Rotation" ? 0 : 50)} onChange={e => updateOverlay(layer.id, from, Number(e.target.value))} /></label>
+                  <label>End<input type="number" value={layer[to] ?? (label === "Scale" ? 45 : label === "Opacity" ? 100 : label === "Rotation" ? 0 : 50)} onChange={e => updateOverlay(layer.id, to, Number(e.target.value))} /></label>
+                </div>)}
+              </div>}
             </div>
             <button type="button" onClick={() => setOverlayLayers(current => current.filter(item => item.id !== layer.id))}>Remove layer</button>
           </div>;
