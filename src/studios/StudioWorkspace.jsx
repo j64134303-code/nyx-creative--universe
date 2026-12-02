@@ -1999,12 +1999,12 @@ export default function StudioWorkspace({
             <AttachmentPicker files={stagedAttachments} onChange={setStagedAttachments} disabled={loading} />
             {studioId === "film" && (
               <div className="nyx-direct-video-import" style={{ width: "100%", display: "grid", gap: 6, padding: "6px 2px" }}>
-                <form onSubmit={handleDirectVideoImport} style={{ display: "grid", gap: 6 }}>
+                <div style={{ display: "grid", gap: 6 }}>
                   <input aria-label="Direct video download URL" type="url" value={directVideoUrl} onChange={event => setDirectVideoUrl(event.target.value)} placeholder="Direct downloadable video-file URL…" disabled={assetBusy || !projectId} />
                   <input aria-label="Original source post URL" type="url" value={directVideoSourceUrl} onChange={event => setDirectVideoSourceUrl(event.target.value)} placeholder="Original TikTok/post link (source credit)" disabled={assetBusy || !projectId} />
-                  <button type="submit" disabled={assetBusy || !projectId || !directVideoUrl.trim()}>{assetBusy ? "Importing…" : "Import downloadable video"}</button>
+                  <button type="button" onClick={() => handleDirectVideoImport()} disabled={assetBusy || !projectId || !directVideoUrl.trim()}>{assetBusy ? "Importing…" : "Import downloadable video"}</button>
                   <small>Use a direct video-file URL from an official creator-enabled download. A post link or embed is not a video file.</small>
-                </form>
+                </div>
               </div>
             )}
 
