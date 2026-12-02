@@ -5234,7 +5234,7 @@ async function handleRunwayVideoAction(
           instructions: prompt,
           status: "queued",
           sequence_no: 0,
-          input_context: { provider: "runway", model: "kling_4", ratio, duration, approvedCredits, referenceAssetIds: referenceIds },
+          input_context: { provider: "runway", model: "kling_4", ratio, duration, approvedCredits },
           result: { status: "CREATING", estimatedCredits: expectedCredits }
         })
         .select("id, project_id, title, status, created_at, result")
