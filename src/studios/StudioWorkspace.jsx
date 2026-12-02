@@ -1665,6 +1665,12 @@ export default function StudioWorkspace({
                   const refreshed = await listProjectAssets({ projectId });
                   setProjectAssets(refreshed);
                 }}
+                onSaveAudio={async (file, metadata) => {
+                  const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "audio", metadata });
+                  const refreshed = await listProjectAssets({ projectId });
+                  setProjectAssets(refreshed);
+                  return refreshed.find(asset => asset.id === saved.id) || null;
+                }}
                 onSendToChat={prompt => { setHistoryOpen(false); handleSubmit(null, prompt); }}
               />
             ) : (
