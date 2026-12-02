@@ -110,6 +110,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [audioSearching, setAudioSearching] = useState(false);
   const [audioImporting, setAudioImporting] = useState("");
   const [autoAudioPending, setAutoAudioPending] = useState(false);
+  const [autoBeatPending, setAutoBeatPending] = useState(false);
   const [audioSearchError, setAudioSearchError] = useState("");
   const [aspectRatio, setAspectRatio] = useState("9:16");
   const [resolution, setResolution] = useState("720");
@@ -138,6 +139,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [autoExportId, setAutoExportId] = useState("");
   const lastAutoCommandRef = useRef("");
   const autoAudioStatusRef = useRef("");
+  const autoBeatStatusRef = useRef("");
   const hasLocalSavedRef = useRef(false);
   const cloudRestoreStartedRef = useRef(false);
   const historyRef = useRef([]);
@@ -542,8 +544,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   });
 
 
-  async function analyseAndSyncBeats() {
-    const music = assets.find(asset => asset.id === musicId);
+  async function analyseAndSyncBeats(musicAssetId = musicId, clipsToSync = clips) {
+    const music = assets.find(asset => asset.id === musicAssetId);
     if (!music?.signedUrl) { setError("Choose an uploaded audio track first."); return; }
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) { setError("Audio analysis is not supported in this browser."); return; }
@@ -578,7 +580,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (!Number.isFinite(bpm) || !bestLag || bestScore <= 0) throw new Error("NYX could not detect a reliable beat. You can still edit the clip timings manually.");
       setBeatBpm(bpm);
       const secondsPerBeat = 60 / bpm;
-      const beatAlignedClips = clips.map((clip, index) => {
+      const beatAlignedClips = clipsToSync.map((clip, index) => {
         const asset = assets.find(a => a.id === clip.id);
         const beatsPerClip = index === clips.length - 1 ? 4 : 2;
         const target = secondsPerBeat * beatsPerClip;
@@ -586,10 +588,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         return { ...clip, end: Number(clip.start) + Math.min(target, maxDuration), transition: "fade" };
       });
       setClips(beatAlignedClips);
-      setBeatMessage("Estimated " + bpm + " BPM. Clip lengths are aligned to 2-beat cuts (final clip 4 beats). Preview and adjust before export.");
+      const status = "Estimated " + bpm + " BPM and aligned the edit to 2-beat cuts (final clip 4 beats).";
+      setBeatMessage(status);
+      autoBeatStatusRef.current = status;
     } catch (err) {
-      setError(err.message || "NYX could not analyse this audio.");
-      setBeatMessage("");
+      const message = err.message || "NYX could not analyse this audio.";
+      setError(message);
+      setBeatMessage(message);
+      autoBeatStatusRef.current = "Beat synchronisation could not be completed: " + message;
     } finally {
       if (context) await context.close().catch(() => {});
       setAnalysingBeat(false);
@@ -931,7 +937,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         savedMessage += projectSaved ? " The editable timeline, layers, captions and audio mix were also saved to the project." : " The video export succeeded, but NYX could not save the editable project snapshot.";
       }
       const audioStatus = autoAudioStatusRef.current ? " " + autoAudioStatusRef.current : "";
-      const successMessage = "Your edited video has been exported as " + fileExtension.toUpperCase() + ". Open your phone Downloads to play or share it." + savedMessage + audioStatus;
+      const beatStatus = autoBeatStatusRef.current ? " " + autoBeatStatusRef.current : "";
+      const successMessage = "Your edited video has been exported as " + fileExtension.toUpperCase() + ". Open your phone Downloads to play or share it." + savedMessage + audioStatus + beatStatus;
       setMessage(successMessage);
       if (autoCommand?.id && autoExportId) onAutoResult?.({ id: autoCommand.id, success: true, message: successMessage, videoUrl: url, fileName, mimeType });
     } catch (err) {
@@ -1078,6 +1085,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const firstMusic = nextAudioTracks.find(track => track.type === "music");
     if (firstMusic) setMusicId(firstMusic.assetId);
     else setMusicId("");
+    if (autoCommand.beatSync) {
+      if (firstMusic) {
+        setAutoBeatPending(true);
+        analyseAndSyncBeats(firstMusic.assetId, nextClips).finally(() => setAutoBeatPending(false));
+      } else {
+        autoBeatStatusRef.current = "Beat synchronisation was requested, but no music track is available to analyse.";
+      }
+    }
     if (autoCommand.title) setTitle(autoCommand.title);
     if (autoCommand.subtitle) setSubtitle(autoCommand.subtitle);
     if (Array.isArray(autoCommand.captions)) setCaptions(autoCommand.captions.filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start && typeof item.text === "string").slice(0, 100).map((item, index) => ({ ...item, id: item.id || "caption-auto-" + autoCommand.id + "-" + index })));
@@ -1088,6 +1103,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (Number.isFinite(autoCommand.saturation)) setSaturation(clamp(autoCommand.saturation, 0, 200));
     if (autoCommand.resolution) setResolution(autoCommand.resolution);
     autoAudioStatusRef.current = "";
+    autoBeatStatusRef.current = "";
     const requestsLibraryAudio = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make)\b[\s\S]{0,100}\b(background music|music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(prompt) && !/\b(real released song|song by|track by|official recording|specific artist)\b/i.test(prompt);
     if (requestsLibraryAudio && onSaveAudio) {
       setAutoAudioPending(true);
@@ -1119,7 +1135,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }, [autoCommand?.id, assets]);
 
   useEffect(() => {
-    if (!autoExportId || !clips.length || autoAudioPending) return undefined;
+    if (!autoExportId || !clips.length || autoAudioPending || autoBeatPending) return undefined;
     const commandId = autoExportId;
     const timer = setTimeout(() => {
       setAutoExportId("");
@@ -1128,7 +1144,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       });
     }, 250);
     return () => clearTimeout(timer);
-  }, [autoExportId, clips, autoAudioPending]);
+  }, [autoExportId, clips, autoAudioPending, autoBeatPending]);
 
   return (
     <section className="nyx-timeline-editor" style={hidden ? { display: "none" } : undefined}>
