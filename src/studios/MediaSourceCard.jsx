@@ -37,19 +37,26 @@ export default function MediaSourceCard({ source }) {
   const media = mediaEmbed(source?.url || "");
   return (
     <article style={{ margin: "10px 0", padding: 10, border: "1px solid #49315e", borderRadius: 12, background: "#17121f" }}>
-      <strong style={{ display: "block", color: "#f3e8ff", fontSize: 12, marginBottom: 5 }}>{source.title || "Video source"}</strong>
+      <strong style={{ display: "block", color: "#f3e8ff", fontSize: 12, marginBottom: 5 }}>{source.title || "External reference"}</strong>
       {source.platform && <span style={{ display: "block", marginBottom: 7, color: "#a78bfa", fontSize: 10 }}>{source.platform}{source.publishedDate ? " · " + source.publishedDate : ""}</span>}
       {source.description && <p style={{ margin: "0 0 9px", color: "#b9abc7", fontSize: 11, lineHeight: 1.45 }}>{source.description}</p>}
-      {media?.type === "video" ? (
-        <video controls playsInline preload="metadata" src={media.url} style={{ display: "block", width: "100%", maxHeight: 360, borderRadius: 8, background: "#000" }} />
-      ) : media?.type === "iframe" ? (
-        <div style={{ position: "relative", width: "100%", aspectRatio: "9 / 16", maxHeight: 520, overflow: "hidden", borderRadius: 8, background: "#000" }}>
-          <iframe title={source.title || "Source video"} src={media.url} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ width: "100%", height: "100%", border: 0 }} />
-        </div>
+      {media ? (
+        <details style={{ marginTop: 8 }}>
+          <summary style={{ color: "#d8b4fe", fontSize: 11, cursor: "pointer" }}>Preview external reference (not project footage)</summary>
+          <div style={{ marginTop: 9 }}>
+            {media.type === "video" ? (
+              <video controls playsInline preload="none" src={media.url} style={{ display: "block", width: "100%", maxHeight: 360, borderRadius: 8, background: "#000" }} />
+            ) : (
+              <div style={{ position: "relative", width: "100%", aspectRatio: "9 / 16", maxHeight: 520, overflow: "hidden", borderRadius: 8, background: "#000" }}>
+                <iframe title={source.title || "External reference video"} src={media.url} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ width: "100%", height: "100%", border: 0 }} />
+              </div>
+            )}
+          </div>
+        </details>
       ) : (
-        <p style={{ margin: "0 0 8px", color: "#a99bb7", fontSize: 11 }}>This platform does not provide an embeddable preview for this result. Open the original post to watch it.</p>
+        <p style={{ margin: "0 0 8px", color: "#a99bb7", fontSize: 11 }}>No embeddable preview is available. Open the original source to view it.</p>
       )}
-      <a href={source.url} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 8, color: "#d8b4fe", fontSize: 11, overflowWrap: "anywhere" }}>Open original post / source ↗</a>
+      <a href={source.url} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 8, color: "#d8b4fe", fontSize: 11, overflowWrap: "anywhere" }}>Open original source ↗</a>
     </article>
   );
 }
