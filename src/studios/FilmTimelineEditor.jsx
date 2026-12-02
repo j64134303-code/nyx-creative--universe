@@ -562,7 +562,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     };
     const orderedAudio = availableAudio
       .map(asset => ({ asset, type: classifyAudio(asset) }))
-      .sort((a, b) => ({ music: 0, dialogue: 1, sfx: 2 }[a.type] - ({ music: 0, dialogue: 1, sfx: 2 }[b.type]));
+      .sort((a, b) => ({ music: 0, dialogue: 1, sfx: 2 }[a.type] || 0) - ({ music: 0, dialogue: 1, sfx: 2 }[b.type] || 0));
     const nextAudioTracks = orderedAudio.slice(0, 8).map(({ asset, type }, index) => ({
       id: "nyx-auto-audio-" + autoCommand.id + "-" + index,
       assetId: asset.id,
