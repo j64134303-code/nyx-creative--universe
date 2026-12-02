@@ -518,6 +518,7 @@ export default function StudioWorkspace({
 
     setMessage("");
     setError("");
+    if (studioId === "film") setFilmVideoRequest(null);
     setLoading(true);
     const previousMessages = messages;
 
@@ -679,14 +680,19 @@ export default function StudioWorkspace({
         /\b(research|find|search for|look for|discover|source|collect)\b[\s\S]{0,70}\b(videos?|clips?|footage|photos?|images?)\b/i.test(creatorMessage);
       const asksToUseOwnMedia = /\b(my|these|those|uploaded|attached|provided)\b[\s\S]{0,45}\b(photos?|pictures?|videos?|clips?|footage)\b/i.test(creatorMessage) ||
         /\b(using|with|from)\b[\s\S]{0,35}\b(my|these|those|uploaded|attached)\b/i.test(creatorMessage);
-      const explicitlyRequestsAIGeneration = /\b(ai|artificial intelligence|text.to.video|generate new scenes?|new ai footage|synthetic footage)\b/i.test(creatorMessage);
-      // Only prompt-led creation should launch a paid Runway generation.
-      // Editing requests and requests for real/creator-supplied footage must
-      // never be mistaken for permission to create synthetic footage.
+      // AI generation is opt-in only. Mentioning AI in a warning or a
+      // negative instruction must never create a paid generation task.
+      const explicitlyDeclinesAIGeneration = /\b(?:do not|don't|dont|never|no|without|cancel|stop|avoid|disable)\b[\s\S]{0,65}\b(?:ai|kling|synthetic|generated video|paid render|video generation)\b/i.test(creatorMessage) ||
+        (/\b(?:real|actual|existing)\s+(?:source\s+)?footage\b/i.test(creatorMessage) && /\b(?:only|exclusively|not ai|no ai)\b/i.test(creatorMessage));
+      const explicitlyRequestsAIGeneration = !explicitlyDeclinesAIGeneration && (
+        /\b(?:use|make|create|generate|render|produce)\b[\s\S]{0,35}\b(?:ai|artificial intelligence|synthetic)\b[\s\S]{0,30}\b(?:video|footage|scene|clip|shot)\b/i.test(creatorMessage) ||
+        /\b(?:ai|synthetic)\s+(?:video|footage|scene|clip|shot)\b/i.test(creatorMessage) && /\b(?:create|generate|make|render|produce)\b/i.test(creatorMessage)
+      );
+      // Only an explicit affirmative AI-generation request may launch Kling.
       const isVideoCreationRequest = studioId === "film" &&
+        explicitlyRequestsAIGeneration &&
         /\b(create|generate|make|render|produce|build)\b/.test(normalizedCreatorMessage) &&
-        /\b(video|clip|scene|shot|montage|reel|trailer|footage|film|sequence)\b/.test(normalizedCreatorMessage) &&
-        (!asksForRealMedia && !asksToUseOwnMedia || explicitlyRequestsAIGeneration);
+        /\b(video|clip|scene|shot|montage|reel|trailer|footage|film|sequence)\b/.test(normalizedCreatorMessage);
       const isFilmEditRequest = studioId === "film" && (isVideoCreationRequest ||
         /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|layer|composit(?:e|ing)|keyframe|chroma|mask|blend|opacity|colour|color|brightness|contrast|saturation|filter|effect|fade|dissolve|wipe|music|audio|soundtrack|score|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|dialogue|voiceover|narration|mute|volume|beat.?sync|bpm|synchroni[sz]e|sync|slow|speed|zoom|crop|pan|darken|lighten|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage) ||
         (asksForRealMedia && /\b(make|create|produce|build|assemble|edit|turn)\b[\s\S]{0,90}\b(film|video|montage|reel|trailer|sequence)\b/i.test(creatorMessage)));
@@ -829,13 +835,12 @@ export default function StudioWorkspace({
         metadata: { sources: output.sources || [], provider: output.provider || null, model: output.model || null, deliverables: output.deliverables || [], research: output.research || null }
       });
       setMessages(previous => [...previous, assistantMessage]);
-      if (isVideoCreationRequest) {
-        if (studioId === "film" && projectForRequest && (!hasVisualProjectAssets || explicitlyRequestsAIGeneration)) {
-          setFilmVideoRequest({
-            id: "film-video-" + Date.now().toString(36),
-            prompt: output.videoPrompt || creatorMessage
-          });
-        }
+      if (isVideoCreationRequest && studioId === "film" && projectForRequest) {
+        setFilmVideoRequest({
+          id: "film-video-" + Date.now().toString(36),
+          prompt: output.videoPrompt || creatorMessage,
+          mode: "ai-generation"
+        });
       }
       const asksForLocalEdit = shouldRenderUploadedMedia || shouldSearchAudioOnly;
       if (asksForLocalEdit) {
