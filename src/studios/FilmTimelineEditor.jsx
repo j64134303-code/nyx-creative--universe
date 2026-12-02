@@ -25,6 +25,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [brightness, setBrightness] = useState(100);
   const [contrast, setContrast] = useState(100);
   const [saturation, setSaturation] = useState(100);
+  const [masterVolume, setMasterVolume] = useState(100);
   const [transition, setTransition] = useState("fade");
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -53,7 +54,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     setTitle(snapshot.title || ""); setSubtitle(snapshot.subtitle || ""); setCaptions(snapshot.captions || []);
     setAspectRatio(snapshot.aspectRatio || "9:16"); setResolution(snapshot.resolution || "720");
     setColour(snapshot.colour || "natural"); setBrightness(snapshot.brightness ?? 100);
-    setContrast(snapshot.contrast ?? 100); setSaturation(snapshot.saturation ?? 100);
+    setContrast(snapshot.contrast ?? 100); setSaturation(snapshot.saturation ?? 100); setMasterVolume(snapshot.masterVolume ?? 100);
   }
   function undoEditor() {
     if (!historyRef.current.length) return;
@@ -100,6 +101,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setBrightness(clamp(saved.brightness ?? 100, 50, 150));
       setContrast(clamp(saved.contrast ?? 100, 50, 150));
       setSaturation(clamp(saved.saturation ?? 100, 0, 200));
+      setMasterVolume(clamp(saved.masterVolume ?? 100, 0, 150));
     } catch {
       setClips([]);
     }
@@ -109,9 +111,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   useEffect(() => {
     if (loadedStorageKey !== storageKey) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation }));
+      localStorage.setItem(storageKey, JSON.stringify({ clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume }));
     } catch {}
-  }, [loadedStorageKey, storageKey, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation]);
+  }, [loadedStorageKey, storageKey, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume]);
 
   useEffect(() => {
     if (loadedStorageKey !== storageKey) return;
@@ -125,7 +127,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setHistoryCount(historyRef.current.length); setRedoCount(0);
       lastSnapshotRef.current = next;
     }
-  }, [loadedStorageKey, storageKey, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation]);
+  }, [loadedStorageKey, storageKey, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -191,7 +193,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
 
   async function saveEditableProject() {
     if (!projectId || !onSaveProject) { setProjectSaveStatus("Cloud project saving is not connected."); return; }
-    const project = { version: 1, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, savedAt: new Date().toISOString() };
+    const project = { version: 1, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume, savedAt: new Date().toISOString() };
     try {
       const file = new File([JSON.stringify(project, null, 2)], "nyx-film-edit-project.json", { type: "application/json" });
       await onSaveProject(file, { createdBy: "nyx-film-editor-project", projectVersion: 1, projectId });
@@ -211,7 +213,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setMusicId(saved.musicId || ""); setAudioTracks(Array.isArray(saved.audioTracks) ? saved.audioTracks : []);
       setTitle(saved.title || ""); setSubtitle(saved.subtitle || ""); setCaptions(Array.isArray(saved.captions) ? saved.captions : []);
       if (saved.aspectRatio) setAspectRatio(saved.aspectRatio); if (saved.resolution) setResolution(saved.resolution);
-      if (saved.colour) setColour(saved.colour); setBrightness(clamp(saved.brightness ?? 100,50,150)); setContrast(clamp(saved.contrast ?? 100,50,150)); setSaturation(clamp(saved.saturation ?? 100,0,200));
+      if (saved.colour) setColour(saved.colour); setBrightness(clamp(saved.brightness ?? 100,50,150)); setContrast(clamp(saved.contrast ?? 100,50,150)); setSaturation(clamp(saved.saturation ?? 100,0,200)); setMasterVolume(clamp(saved.masterVolume ?? 100,0,150));
       setMessage("Restored your saved Film edit from NYX Project Files.");
     }).catch(() => {});
     return () => { cancelled = true; };
@@ -261,7 +263,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   function addAudioTrack(type = "music") {
     const firstAudio = audioAssets[0];
     if (!firstAudio) { setError("No audio file is available in this project yet. Search the sound library below or upload an audio file."); return; }
-    setAudioTracks(current => [...current, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: firstAudio.id, type, startAt: 0, inPoint: 0, outPoint: null, volume: type === "music" ? 35 : 85, fadeIn: type === "music" ? 0.5 : 0, fadeOut: type === "music" ? 0.5 : 0 }]);
+    setAudioTracks(current => [...current, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: firstAudio.id, type, startAt: 0, inPoint: 0, outPoint: null, volume: type === "music" ? 35 : 85, fadeIn: type === "music" ? 0.5 : 0, fadeOut: type === "music" ? 0.5 : 0, muted: false, solo: false }]);
     if (type === "music") setMusicId(firstAudio.id);
     setError("");
   }
@@ -473,7 +475,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         audioContext = new AudioContextClass();
         await audioContext.resume();
         const destination = audioContext.createMediaStreamDestination();
+        const masterGain = audioContext.createGain(); masterGain.gain.value = clamp(masterVolume, 0, 150) / 100; masterGain.connect(destination);
+        const soloActive = effectiveAudioTracks.some(track => track.solo);
         for (const track of effectiveAudioTracks) {
+          if (track.muted || (soloActive && !track.solo)) continue;
           const asset = assets.find(item => item.id === track.assetId);
           if (!asset?.signedUrl) continue;
           const response = await fetch(asset.signedUrl);
@@ -498,7 +503,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           }
           source.buffer = audioBuffer;
           source.connect(gain);
-          gain.connect(destination);
+          gain.connect(masterGain);
           source.start(startTime, offset, clipDuration);
           audioSources.push(source);
         }
@@ -916,6 +921,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         </div>
         <div className="nyx-editor-audio-mixer">
           <div className="nyx-editor-audio-heading"><strong>Audio mixer · Separate tracks</strong><small>{audioTracks.length} audio tracks</small></div>
+        <label className="nyx-editor-master-volume">Master output · {masterVolume}%<input type="range" min="0" max="150" value={masterVolume} onChange={e => setMasterVolume(Number(e.target.value))} /></label>
           <div className="nyx-editor-audio-add">
             <button type="button" onClick={() => addAudioTrack("music")} disabled={!audioAssets.length}>＋ Music</button>
             <button type="button" onClick={() => addAudioTrack("dialogue")} disabled={!audioAssets.length}>＋ Dialogue / voice</button>
@@ -927,6 +933,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             return <div className="nyx-editor-audio-track" key={track.id}>
               <div className="nyx-editor-audio-track-head">
                 <b>{index + 1}. {track.type === "sfx" ? "Sound effect" : track.type === "dialogue" ? "Dialogue / voice" : "Music"}</b>
+                <button type="button" onClick={() => updateAudioTrack(track.id, "muted", !track.muted)}>{track.muted ? "Unmute" : "Mute"}</button>
+                <button type="button" onClick={() => updateAudioTrack(track.id, "solo", !track.solo)}>{track.solo ? "Unsolo" : "Solo"}</button>
                 <button type="button" onClick={() => setAudioTracks(current => current.filter(item => item.id !== track.id))}>Remove</button>
               </div>
               <label>Audio file<select value={track.assetId} onChange={e => updateAudioTrack(track.id, "assetId", e.target.value)}>{audioAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.file_name}</option>)}</select></label>
