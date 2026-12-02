@@ -21,6 +21,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
   const [saving, setSaving] = useState(false);
   const [pollFailures, setPollFailures] = useState(0);
   const [referenceAssetIds, setReferenceAssetIds] = useState([]);
+  const [actorReferenceConsent, setActorReferenceConsent] = useState(false);
   const [inspection, setInspection] = useState(null);
   const [inspectionStatus, setInspectionStatus] = useState("");
   const [inspectionBusy, setInspectionBusy] = useState(false);
@@ -54,6 +55,10 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
 
   async function approveAndGenerate() {
     if (!estimate || !projectId || busy) return;
+    if (referenceAssetIds.length && !actorReferenceConsent) {
+      setError("Please confirm that you have permission to use any real person's likeness shown in the selected reference images. You can also continue without reference images.");
+      return;
+    }
     setBusy(true); setError(""); setSaveMessage("");
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", {
@@ -190,7 +195,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
       {Array.isArray(assets) && assets.some(asset => asset.asset_type === "image" && asset.signedUrl) && (
         <details className="nyx-media-approval">
           <summary>Real actors, AI characters, animals & location references</summary>
-          <p>Select approved reference images for real actors (with their permission), photorealistic AI characters, animals, costumes, props and locations. Up to 8 can guide this shot.</p>
+          <p>Select approved reference images for real actors, photorealistic AI characters, animals, costumes, props and locations. Up to 8 can guide this shot. For real actors, use their actual recorded footage in the edit to preserve their real performances; an AI reference image alone cannot guarantee an exact likeness.</p>
           {assets.filter(asset => asset.asset_type === "image" && asset.signedUrl).map(asset => (
             <label key={asset.id} style={{ display: "flex", alignItems: "center", gap: 8, margin: "8px 0" }}>
               <input
@@ -203,6 +208,12 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
               <span>{asset.file_name}</span>
             </label>
           ))}
+          {referenceAssetIds.length > 0 && (
+            <label style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 10, color: "#d9cbe8", fontSize: 12 }}>
+              <input type="checkbox" checked={actorReferenceConsent} onChange={event => setActorReferenceConsent(event.target.checked)} />
+              <span>If any selected image shows a real, identifiable person, I have their permission to use their likeness in this project.</span>
+            </label>
+          )}
         </details>
       )}
       {estimate && (
