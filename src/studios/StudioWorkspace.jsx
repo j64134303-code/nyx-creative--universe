@@ -806,6 +806,11 @@ export default function StudioWorkspace({
         const trimEndSeconds = Number(creatorMessage.match(/\b(?:remove|cut|trim)\s+(?:the\s+)?(?:last|final|ending)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\b/i)?.[1]) || 0;
         const resolution = /\b1080(?:p)?\b/i.test(creatorMessage) ? "1080" : /\b720(?:p)?\b/i.test(creatorMessage) ? "720" : undefined;
         const musicVolumeMatch = creatorMessage.match(/\b(?:music|audio)\s+(?:at|volume\s+to)\s*(\d{1,3})\s*%/i);
+        const explicitSpeed = Number(creatorMessage.match(/\b(0?\.\d+|[1-4](?:\.\d+)?)\s*x\b/i)?.[1]);
+        const playbackRate = /\b(?:slow motion|slow it down|half speed)\b/i.test(creatorMessage) ? 0.5 :
+          /\bquarter speed\b/i.test(creatorMessage) ? 0.25 :
+          /\bdouble speed|twice as fast\b/i.test(creatorMessage) ? 2 :
+          Number.isFinite(explicitSpeed) && explicitSpeed >= 0.25 && explicitSpeed <= 4 ? explicitSpeed : undefined;
         setFilmEditCommand({
           id: "film-edit-" + Date.now().toString(36),
           prompt: creatorMessage,
@@ -818,6 +823,7 @@ export default function StudioWorkspace({
           clipDuration: clipDuration ? Math.min(30, Math.max(1, clipDuration)) : undefined,
           trimStartSeconds: trimStartSeconds ? Math.min(120, trimStartSeconds) : undefined,
           trimEndSeconds: trimEndSeconds ? Math.min(120, trimEndSeconds) : undefined,
+          playbackRate,
           musicVolume: musicVolumeMatch ? Math.min(100, Number(musicVolumeMatch[1])) : undefined,
           transition: /\b(wipe|zoom)\b/i.test(creatorMessage) ? creatorMessage.match(/\b(wipe|zoom)\b/i)[1].toLowerCase() : "fade"
         });
