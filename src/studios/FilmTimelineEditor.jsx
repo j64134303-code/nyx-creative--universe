@@ -529,7 +529,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           video.crossOrigin = "anonymous";
           video.src = asset.signedUrl;
           video.preload = "auto";
-          video.muted = false;
+          video.muted = clip.audioEnabled === false;
           video.volume = 1;
           video.playsInline = true;
           await waitFor(video, "loadedmetadata");
@@ -570,6 +570,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const masterCompressor = audioContext.createDynamicsCompressor(); masterCompressor.threshold.value = -6; masterCompressor.knee.value = 10; masterCompressor.ratio.value = 8; masterCompressor.attack.value = 0.003; masterCompressor.release.value = 0.25;
         masterGain.connect(masterCompressor); masterCompressor.connect(destination);
         const soloActive = effectiveAudioTracks.some(track => track.solo);
+        if (soloActive) prepared.forEach(item => { if (item.asset.asset_type === "video") item.element.muted = true; });
         for (const track of effectiveAudioTracks) {
           if (track.muted || (soloActive && !track.solo)) continue;
           const asset = assets.find(item => item.id === track.assetId);
