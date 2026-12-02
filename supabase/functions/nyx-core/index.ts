@@ -1128,6 +1128,13 @@ async function buildRequestContext(
 function getSafeErrorMessage(
   error: unknown
 ): string {
+  if (error instanceof NYXProviderError) {
+    const safeMessage = error.message
+      .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+      .replace(/(api[_-]?key|secret|token)\s*[:=]\s*\S+/gi, "$1=[redacted]")
+      .slice(0, 350);
+    return `${error.provider} provider failed${error.status ? ` (HTTP ${error.status})` : ""}: ${safeMessage}`;
+  }
   if (error instanceof Error) {
     const message = error.message;
     const safeDiagnosticFragments = [
@@ -1156,8 +1163,8 @@ function getSafeErrorMessage(
       message.toLowerCase().includes(fragment.toLowerCase())
     )) {
       return message
-        .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
-        .replace(/(api[_-]?key|secret|token)\\s*[:=]\\s*\\S+/gi, "$1=[redacted]")
+        .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+        .replace(/(api[_-]?key|secret|token)\s*[:=]\s*\S+/gi, "$1=[redacted]")
         .slice(0, 500);
     }
   }
@@ -3624,7 +3631,10 @@ function canUseFallback(
   // A malformed or oversized request is unlikely to succeed unchanged elsewhere.
   // A 429 is different: it is provider-specific rate limiting, so try the
   // independently configured fallback provider rather than failing the request.
-  if (error.status === 400 || error.status === 413) return false;
+  if (error.status === 413) return false;
+  // HTTP 400 can be model/provider-specific (for example, an unsupported
+  // parameter or model capability). Try the independent fallback once;
+  // malformed/oversized local inputs are still bounded before this point.
   return true;
 }
 
