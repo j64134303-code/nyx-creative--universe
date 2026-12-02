@@ -12,6 +12,7 @@ export default function FilmSceneShotManager({ projectId, projectAssets = [], on
   const [loadedKey, setLoadedKey] = useState("");
   const [saveStatus, setSaveStatus] = useState("");
   const hasLocalScenesRef = useRef(false);
+  const cloudRestoreStartedRef = useRef(false);
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
@@ -24,21 +25,22 @@ export default function FilmSceneShotManager({ projectId, projectAssets = [], on
   }, [storageKey]);
   useEffect(() => {
     if (loadedKey !== storageKey) return;
-    try { localStorage.setItem(storageKey, JSON.stringify(scenes)); } catch {}
+    try { if (scenes.length) hasLocalScenesRef.current = true; localStorage.setItem(storageKey, JSON.stringify(scenes)); } catch {}
   }, [scenes, storageKey, loadedKey]);
 
   useEffect(() => {
-    if (!projectId || loadedKey !== storageKey || hasLocalScenesRef.current) return;
+    if (!projectId || loadedKey !== storageKey || hasLocalScenesRef.current || cloudRestoreStartedRef.current) return;
     const snapshot = projectAssets.filter(asset => asset.file_name === "nyx-film-scene-shot-plan.json" && asset.signedUrl).sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
     if (!snapshot) return;
-    hasLocalScenesRef.current = true;
+    cloudRestoreStartedRef.current = true;
     let cancelled = false;
     fetch(snapshot.signedUrl).then(response => { if (!response.ok) throw new Error("Could not restore the saved scene plan."); return response.json(); }).then(saved => {
-      if (cancelled || !Array.isArray(saved.scenes)) return;
+      if (cancelled || hasLocalScenesRef.current || !Array.isArray(saved.scenes)) return;
+      hasLocalScenesRef.current = true;
       setScenes(saved.scenes); setActiveSceneId(saved.scenes[0]?.id || "");
       setSaveStatus("Restored the scene and shot plan from NYX Project Files.");
-    }).catch(() => { hasLocalScenesRef.current = false; });
-    return () => { cancelled = true; };
+    }).catch(() => { cloudRestoreStartedRef.current = false; });
+    return () => { cancelled = true; if (!hasLocalScenesRef.current) cloudRestoreStartedRef.current = false; };
   }, [projectId, loadedKey, storageKey, projectAssets]);
 
   const scene = useMemo(() => scenes.find(item => item.id === activeSceneId) || null, [scenes, activeSceneId]);
