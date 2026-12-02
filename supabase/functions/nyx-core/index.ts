@@ -2125,7 +2125,7 @@ function isLikelyPublicVideoPost(url: URL): boolean {
  * and the licence permits adaptation.
  */
 async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
-  const query = "filetype:video " + safeString(message, 180);
+  const requestedTerms = ["Nairobi", "Kenya", "street", "demonstration", "protest", "crowd", "police", "march", "parliament", "traffic", "riot", "rally"]\n    .filter(term => new RegExp(term, "i").test(message));\n  const query = "filetype:video " + (requestedTerms.length ? requestedTerms.join(" ") : safeString(message, 100));
   const endpoint = new URL("https://commons.wikimedia.org/w/api.php");
   endpoint.search = new URLSearchParams({
     action: "query",
@@ -2160,7 +2160,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       const licenseUrl = plain("LicenseUrl");
       const artist = plain("Artist") || plain("Credit");
       const title = safeString(page.title, 300).replace(/^File:/i, "");
-      const extensionAllowed = /.(webm|ogv|mp4|mov)(?:$)/i.test(new URL(downloadUrl).pathname);
+      const extensionAllowed = /\\.(webm|ogv|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
       const reusableForEditing = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license);
       if (!descriptionUrl || !downloadUrl || !extensionAllowed || !size || size > 50 * 1024 * 1024 || !reusableForEditing) return [];
       return [{
