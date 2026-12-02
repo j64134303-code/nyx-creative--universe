@@ -314,14 +314,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }, [clips, timelineItems, overlayLayers, assets, aspectRatio, resolution, colour, brightness, contrast, saturation, title, subtitle, duration, playhead]);
 
   async function saveEditableProject() {
-    if (!projectId || !onSaveProject) { setProjectSaveStatus("Cloud project saving is not connected."); return; }
+    if (!projectId || !onSaveProject) { setProjectSaveStatus("Cloud project saving is not connected."); return false; }
     const project = { version: 1, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume, frameRate, videoBitrate, savedAt: new Date().toISOString() };
     try {
       const file = new File([JSON.stringify(project, null, 2)], "nyx-film-edit-project.json", { type: "application/json" });
       await onSaveProject(file, { createdBy: "nyx-film-editor-project", projectVersion: 1, projectId });
       hasLocalSavedRef.current = true;
       setProjectSaveStatus("Editable timeline saved to this NYX project.");
-    } catch (saveError) { setProjectSaveStatus(saveError.message || "Could not save the editable project."); }
+      return true;
+    } catch (saveError) { setProjectSaveStatus(saveError.message || "Could not save the editable project."); return false; }
   }
 
   useEffect(() => {
@@ -895,6 +896,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         } catch (saveError) {
           savedMessage = " Download succeeded, but saving to Project Files failed: " + (saveError.message || "upload error") + ". Keep the downloaded copy.";
         }
+      }
+      if (onSaveProject) {
+        const projectSaved = await saveEditableProject();
+        savedMessage += projectSaved ? " The editable timeline, layers, captions and audio mix were also saved to the project." : " The video export succeeded, but NYX could not save the editable project snapshot.";
       }
       const audioStatus = autoAudioStatusRef.current ? " " + autoAudioStatusRef.current : "";
       const successMessage = "Your edited video has been exported as " + fileExtension.toUpperCase() + ". Open your phone Downloads to play or share it." + savedMessage + audioStatus;
