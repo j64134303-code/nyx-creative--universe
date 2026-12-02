@@ -316,6 +316,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   function updateOverlay(id, key, value) {
     setOverlayLayers(current => current.map(layer => layer.id === id ? { ...layer, [key]: value } : layer));
   }
+  function moveOverlay(id, direction) {
+    setOverlayLayers(current => { const index = current.findIndex(layer => layer.id === id); const target = index + direction; if (index < 0 || target < 0 || target >= current.length) return current; const next = [...current]; [next[index], next[target]] = [next[target], next[index]]; return next; });
+  }
 
   function addAudioTrack(type = "music") {
     const firstAudio = audioAssets[0];
@@ -918,7 +921,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         {overlayLayers.map((layer, index) => {
           const asset = assets.find(item => item.id === layer.assetId);
           return <div className="nyx-editor-overlay-row" key={layer.id}>
-            <b>V{index + 2} · {asset?.file_name || "Media layer"}</b>
+            <div className="nyx-editor-overlay-head"><b>V{index + 2} · {asset?.file_name || "Media layer"}</b><span><button type="button" onClick={() => moveOverlay(layer.id, -1)} disabled={index === 0}>Move up</button><button type="button" onClick={() => moveOverlay(layer.id, 1)} disabled={index === overlayLayers.length - 1}>Move down</button></span></div>
             <div className="nyx-editor-overlay-grid">
               <label>Start (s)<input type="number" min="0" step="0.1" value={layer.startAt} onChange={e => updateOverlay(layer.id, "startAt", Math.max(0, Number(e.target.value) || 0))} /></label>
               <label>End (s)<input type="number" min="0.1" step="0.1" value={layer.endAt} onChange={e => updateOverlay(layer.id, "endAt", Math.max(Number(layer.startAt) + 0.1, Number(e.target.value) || 0.1))} /></label>
