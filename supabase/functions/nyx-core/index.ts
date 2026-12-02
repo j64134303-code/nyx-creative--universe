@@ -5102,6 +5102,61 @@ async function handleRunwayVideoAction(
       if (typeof rawInspection !== "string") throw new Error("The visual inspector did not return a structured report.");
       let inspection: Record<string, unknown>;
       try { inspection = JSON.parse(rawInspection); } catch { throw new Error("The visual inspector returned an unreadable report. The shot remains unreviewed."); }
+      let referenceComparison: Record<string, unknown> | null = null;
+      const referenceIds = Array.isArray(savedTask.input_context?.referenceAssetIds)
+        ? savedTask.input_context.referenceAssetIds.filter((value: unknown): value is string => typeof value === "string" && isValidUUID(value)).slice(0, 2)
+        : [];
+      if (referenceIds.length) {
+        try {
+          const { data: referenceAssets, error: referenceError } = await client
+            .from("nyx_project_assets")
+            .select("id, asset_type, storage_bucket, storage_path")
+            .in("id", referenceIds)
+            .eq("project_id", savedTask.project_id)
+            .eq("user_id", user.id);
+          if (referenceError || !referenceAssets || referenceAssets.length !== referenceIds.length) throw new Error("Saved reference images could not be verified.");
+          const referenceUrls = await Promise.all(referenceAssets.map(async asset => {
+            if (asset.asset_type !== "image") throw new Error("A saved reference is not an image.");
+            const { data: signed, error: signedError } = await client.storage
+              .from(asset.storage_bucket || "nyx-project-assets")
+              .createSignedUrl(asset.storage_path, 600);
+            if (signedError || !signed?.signedUrl) throw new Error("A reference image could not be opened.");
+            return signed.signedUrl;
+          }));
+          const comparisonResponse = await fetchWithTimeout(GROQ_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + GROQ_API_KEY },
+            body: JSON.stringify({
+              model: "qwen/qwen3.8-27b",
+              messages: [{
+                role: "user",
+                content: [
+                  { type: "text", text: "Compare the generated middle frame (first image) with the approved character, animal, prop or location reference images that follow. Identify only visible matching or conflicting features. Return strict JSON with keys verdict (PASS, NEEDS_REVIEW, REJECTED), matches (array), mismatches (array), limitations (array). Do not claim exact identity verification from a single frame. If the reference images show different subjects, state that comparison is ambiguous. Generated frame first; approved references follow." },
+                  { type: "image_url", image_url: { url: frames[1] } },
+                  ...referenceUrls.map((url: string) => ({ type: "image_url", image_url: { url } }))
+                ]
+              }],
+              temperature: 0.1,
+              max_tokens: 900,
+              response_format: { type: "json_object" }
+            })
+          }, 35000);
+          if (!comparisonResponse.ok) throw new Error("Reference comparison returned HTTP " + comparisonResponse.status + ".");
+          const comparisonPayload = await comparisonResponse.json();
+          const comparisonText = comparisonPayload?.choices?.[0]?.message?.content;
+          if (typeof comparisonText !== "string") throw new Error("Reference comparison returned no structured report.");
+          referenceComparison = JSON.parse(comparisonText);
+        } catch (referenceError) {
+          referenceComparison = {
+            verdict: "NEEDS_REVIEW",
+            limitations: [referenceError instanceof Error ? referenceError.message : "Reference comparison could not complete."]
+          };
+        }
+      }
+      if (referenceIds.length && referenceComparison?.verdict !== "PASS" && inspection.verdict === "PASS") {
+        inspection.verdict = "NEEDS_REVIEW";
+      }
+      inspection.referenceComparison = referenceComparison;
       const verdict = ["PASS", "NEEDS_REVIEW", "REJECTED"].includes(String(inspection.verdict))
         ? String(inspection.verdict) : "NEEDS_REVIEW";
       const savedResult = {
@@ -5179,7 +5234,7 @@ async function handleRunwayVideoAction(
           instructions: prompt,
           status: "queued",
           sequence_no: 0,
-          input_context: { provider: "runway", model: "kling_4", ratio, duration, approvedCredits },
+          input_context: { provider: "runway", model: "kling_4", ratio, duration, approvedCredits, referenceAssetIds: referenceIds },
           result: { status: "CREATING", estimatedCredits: expectedCredits }
         })
         .select("id, project_id, title, status, created_at, result")
