@@ -47,7 +47,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const futureRef = useRef([]);
   const lastSnapshotRef = useRef(null);
   const historyActionRef = useRef(false);
-  const snapshotEditorState = () => ({ clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation });
+  const snapshotEditorState = () => ({ clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume });
   function applyEditorSnapshot(snapshot) {
     setClips(snapshot.clips || []); setOverlayLayers(snapshot.overlayLayers || []);
     setMusicId(snapshot.musicId || ""); setAudioTracks(snapshot.audioTracks || []);
