@@ -1653,8 +1653,6 @@ export default function StudioWorkspace({
         .nyx-film-stage span { display: block; color: #a99bb7; font-size: 10px; line-height: 1.55; }
         .nyx-film-production-note { grid-column: 1 / -1; margin: 0; color: #a99bb7; font-size: 10px; line-height: 1.5; }
         @media (max-width: 390px) { .nyx-chat-header { gap: 7px; padding: 10px 11px; } .nyx-history-toggle { min-width: 64px !important; font-size: 12px !important; } .nyx-film-production-map-content { grid-template-columns: 1fr; } }
-      `}
-
 /* Film chat composer: keep the message field visible; tools live in the + menu. */
 .nyx-chat-composer { position:relative; z-index:5; }
 .nyx-chat-composer form { display:flex; flex-direction:row; align-items:center; gap:7px; width:100%; min-width:0; }
@@ -1673,8 +1671,7 @@ export default function StudioWorkspace({
 .nyx-film-import-panel>button { border:1px solid #76539a; border-radius:8px; background:#6d28d9; color:white; padding:10px; font-size:11px; }
 .nyx-film-import-panel small { color:#a99bb7; font-size:9px; line-height:1.4; }
 @media(max-width:380px){ .nyx-chat-composer { padding-left:8px; padding-right:8px; } .nyx-chat-composer form { gap:5px; } .nyx-chat-composer .nyx-attachment-picker { flex-basis:36px; width:36px; min-width:36px; } .nyx-chat-composer .nyx-attachment-plus,.nyx-chat-composer .nyx-chat-action { width:36px; flex-basis:36px; } }
-
-      </style>
+      `}</style>
 
       <header className="nyx-chat-header">
         <button type="button" className="nyx-history-toggle" onClick={() => { setStudioMenuSection("history"); setHistoryOpen(true); }} aria-label="Open studio menu">☰ Menu</button>
