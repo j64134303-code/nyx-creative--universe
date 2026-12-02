@@ -33,7 +33,7 @@ function mediaEmbed(url) {
   return null;
 }
 
-export default function MediaSourceCard({ source }) {
+export default function MediaSourceCard({ source, onImport, importing = false }) {
   const media = mediaEmbed(source?.url || "");
   return (
     <article style={{ margin: "10px 0", padding: 10, border: "1px solid #49315e", borderRadius: 12, background: "#17121f" }}>
@@ -57,6 +57,13 @@ export default function MediaSourceCard({ source }) {
         <p style={{ margin: "0 0 8px", color: "#a99bb7", fontSize: 11 }}>No embeddable preview is available. Open the original source to view it.</p>
       )}
       <a href={source.url} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 8, color: "#d8b4fe", fontSize: 11, overflowWrap: "anywhere" }}>Open original source ↗</a>
+      {source.downloadUrl && typeof onImport === "function" && (
+        <button type="button" onClick={() => onImport(source)} disabled={importing}
+          style={{ display: "block", marginTop: 9, padding: "8px 11px", border: "1px solid #8053b5", borderRadius: 9, background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700 }}>
+          {importing ? "Importing video…" : "Import downloadable video to Project Files"}
+        </button>
+      )}
+      {source.downloadUrl && <small style={{ display: "block", marginTop: 5, color: "#a99bb7", fontSize: 10 }}>Direct media file detected. NYX will preserve this source link and creator attribution.</small>}
     </article>
   );
 }
