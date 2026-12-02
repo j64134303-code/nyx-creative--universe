@@ -1,6 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
+function layerFilter(layer) {
+  const effects = { none: "", mono: "grayscale(1)", sepia: "sepia(0.85)", vivid: "saturate(1.6) contrast(1.12)", invert: "invert(1)", cool: "hue-rotate(165deg) saturate(1.15)" };
+  const blur = Number(layer.blur) > 0 ? "blur(" + clamp(layer.blur, 0, 24) + "px)" : "";
+  return [blur, effects[layer.effect] || ""].filter(Boolean).join(" ") || "none";
+}
+function applyLayerShadow(ctx, layer) {
+  if (!layer.shadowEnabled) return;
+  ctx.shadowColor = layer.shadowColor || "#000000";
+  ctx.shadowBlur = clamp(layer.shadowBlur ?? 18, 0, 80);
+  ctx.shadowOffsetX = clamp(layer.shadowX ?? 0, -80, 80);
+  ctx.shadowOffsetY = clamp(layer.shadowY ?? 8, -80, 80);
+}
+
 
 function drawTextOverlay(ctx, layer, width, height, timelineTime = 0, total = 0) {
   const text = String(layer.text || "").slice(0, 1200);
@@ -281,7 +294,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const previewRotation = layer.keyframesEnabled ? lerp(layer.rotationFrom, layer.rotationTo) : layer.rotation;
         const scale = Math.min(width / ow, height / oh) * clamp(previewScale ?? 45, 5, 200) / 100;
         ctx.save(); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = layer.blendMode || "source-over";
-        ctx.filter = Number(layer.blur) > 0 ? `blur(${clamp(layer.blur, 0, 24)}px)` : "none";
+        ctx.filter = layerFilter(layer);
+        applyLayerShadow(ctx, layer);
         ctx.translate(width * clamp(previewX ?? 50, 0, 100) / 100, height * clamp(previewY ?? 50, 0, 100) / 100);
         ctx.rotate((Number(previewRotation) || 0) * Math.PI / 180);
         if (layer.maskShape === "ellipse" || layer.maskShape === "circle") {
@@ -786,7 +800,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const scale = Math.min(width / sw, height / sh) * animatedScale / 100;
           const drawWidth = sw * scale, drawHeight = sh * scale;
           ctx.save(); ctx.globalAlpha = animatedOpacity / 100; ctx.globalCompositeOperation = layer.blendMode || "source-over";
-          ctx.filter = Number(layer.blur) > 0 ? `blur(${clamp(layer.blur, 0, 24)}px)` : "none";
+          ctx.filter = layerFilter(layer);
+        applyLayerShadow(ctx, layer);
           ctx.translate(width * clamp(animatedX, -30, 130) / 100, height * clamp(animatedY, -30, 130) / 100);
           ctx.rotate(animatedRotation * Math.PI / 180);
           if (layer.maskShape === "ellipse" || layer.maskShape === "circle") {
