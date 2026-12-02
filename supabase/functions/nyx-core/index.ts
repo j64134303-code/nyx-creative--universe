@@ -5391,6 +5391,11 @@ async function handleRunwayVideoAction(
       if (taskError || !savedTask) throw new Error("That video task was not found in your account.");
       await verifyProjectOwnership(client, user.id, savedTask.project_id);
 
+      const inspectionVerdict = String(savedTask.result?.visualInspection?.verdict || "UNREVIEWED");
+      if (inspectionVerdict !== "PASS" && body.creatorApproved !== true) {
+        throw new Error("This shot has not passed visual inspection. Review it and explicitly approve it before saving to the editable film timeline.");
+      }
+
       const runwayTaskId = savedTask.input_context?.runwayTaskId;
       if (typeof runwayTaskId !== "string") throw new Error("This task has no valid Runway reference.");
 
@@ -5473,7 +5478,13 @@ async function handleRunwayVideoAction(
           file_name: fileName,
           mime_type: mimeType,
           size_bytes: videoBytes.length,
-          metadata: { createdBy: "nyx-server-video-save", runwayTaskId, nyxTaskId }
+          metadata: {
+            createdBy: "nyx-server-video-save",
+            runwayTaskId,
+            nyxTaskId,
+            visualInspectionVerdict: inspectionVerdict,
+            creatorApproved: body.creatorApproved === true
+          }
         })
         .select("id, file_name, mime_type, size_bytes, created_at")
         .single();
