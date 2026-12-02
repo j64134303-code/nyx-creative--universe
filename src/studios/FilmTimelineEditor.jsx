@@ -301,7 +301,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }, [projectId, loadedStorageKey, storageKey, assets]);
 
   function addClip(asset) {
-    setClips(current => current.some(c => c.id === asset.id) ? current : [
+    setClips(current => [
       ...current,
       { id: asset.id, segmentId: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), start: 0, end: asset.asset_type === "image" ? 4 : 5, transition: "fade", audioEnabled: true, audioVolume: 100 }
     ]);
@@ -360,6 +360,16 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const target = audioTracks.find(track => track.id === id);
     if (target && (target.type === "music" || (key === "type" && value === "music")) && (key === "assetId" || key === "type")) setMusicId(key === "assetId" ? value : target.assetId);
   }
+  function duplicateClip(segmentId) {
+    setClips(current => {
+      const index = current.findIndex(clip => (clip.segmentId || clip.id) === segmentId);
+      if (index < 0) return current;
+      const source = current[index];
+      const duplicate = { ...source, segmentId: "duplicate-" + Date.now().toString(36) + Math.random().toString(36).slice(2,6) };
+      return [...current.slice(0,index+1), duplicate, ...current.slice(index+1)];
+    });
+  }
+
   function moveClip(index, direction) {
     setClips(current => {
       const next = [...current];
@@ -1017,7 +1027,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       <div className="nyx-editor-library">
         <strong>Available photos & videos</strong>
         {playableAssets.length === 0 && <small>Upload photos or videos to this project's media library first.</small>}
-        {playableAssets.map(asset => <button type="button" key={asset.id} onClick={() => addClip(asset)} disabled={clips.some(c => c.id === asset.id)}>＋ {asset.file_name}</button>)}
+        {playableAssets.map(asset => <button type="button" key={asset.id} onClick={() => addClip(asset)} >＋ {asset.file_name}</button>)}
       </div>
       <div className="nyx-editor-track">
         <strong>Timeline clips</strong>
@@ -1029,7 +1039,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const asset = assets.find(a => a.id === clip.id);
           const segmentId = clip.segmentId || clip.id;
           return <div className="nyx-editor-clip" key={segmentId}>
-            <div><b>{index + 1}. {asset?.file_name || "Media clip"}</b><button type="button" onClick={() => splitClip(segmentId)} disabled={clip.end - clip.start < 0.5}>Split at playhead</button><button type="button" onClick={() => setClips(items => items.filter(item => (item.segmentId || item.id) !== segmentId))}>Remove</button></div>
+            <div><b>{index + 1}. {asset?.file_name || "Media clip"}</b><button type="button" onClick={() => splitClip(segmentId)} disabled={clip.end - clip.start < 0.5}>Split at playhead</button><button type="button" onClick={() => duplicateClip(segmentId)}>Duplicate</button><button type="button" onClick={() => setClips(items => items.filter(item => (item.segmentId || item.id) !== segmentId))}>Remove</button></div>
             <div className="nyx-editor-clip-controls">
               <label>In (s)<input type="number" min="0" step="0.1" value={clip.start} onChange={e => updateClip(segmentId, "start", Math.max(0, Number(e.target.value) || 0))} /></label>
               <label>Out (s)<input type="number" min={Number(clip.start) + 0.5} step="0.1" value={clip.end} onChange={e => updateClip(segmentId, "end", Math.max(Number(clip.start) + 0.5, Number(e.target.value) || 0.5))} /></label>
