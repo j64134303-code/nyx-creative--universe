@@ -525,3 +525,8 @@
 .nyx-editor-track-visual-clip{position:absolute;top:2px;bottom:2px;min-width:3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-radius:3px;background:#684b8c;color:#fff;padding:3px 5px;box-sizing:border-box;font-size:8px}
 .nyx-editor-track-overlay-clip{background:#39766f}
 .nyx-editor-track-audio-clip{background:#87613d}
+
+.nyx-editor-render-actions{display:flex;flex-wrap:wrap;gap:7px}
+.nyx-editor-render-actions button{border:1px solid #76539a;border-radius:8px;background:#2b1b3c;color:#fff;padding:10px 12px;font-size:11px}
+.nyx-editor-render-actions button+button{background:#3a2028;border-color:#7a3c4b}
+.nyx-editor-clip-controls label input[type=checkbox]{width:auto;accent-color:#a77bdb}
