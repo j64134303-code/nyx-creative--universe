@@ -329,7 +329,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   function addAudioTrack(type = "music") {
     const firstAudio = audioAssets[0];
     if (!firstAudio) { setError("No audio file is available in this project yet. Search the sound library below or upload an audio file."); return; }
-    setAudioTracks(current => [...current, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: firstAudio.id, type, startAt: 0, inPoint: 0, outPoint: null, volume: type === "music" ? 35 : 85, fadeIn: type === "music" ? 0.5 : 0, fadeOut: type === "music" ? 0.5 : 0, muted: false, solo: false }]);
+    setAudioTracks(current => [...current, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: firstAudio.id, type, startAt: 0, inPoint: 0, outPoint: null, volume: type === "music" ? 35 : 85, fadeIn: type === "music" ? 0.5 : 0, fadeOut: type === "music" ? 0.5 : 0, muted: false, solo: false, pan: 0, bass: 0, treble: 0 }]);
     if (type === "music") setMusicId(firstAudio.id);
     setError("");
   }
@@ -541,7 +541,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         audioContext = new AudioContextClass();
         await audioContext.resume();
         const destination = audioContext.createMediaStreamDestination();
-        const masterGain = audioContext.createGain(); masterGain.gain.value = clamp(masterVolume, 0, 150) / 100; masterGain.connect(destination);
+        const masterGain = audioContext.createGain(); masterGain.gain.value = clamp(masterVolume, 0, 150) / 100;
+        const masterCompressor = audioContext.createDynamicsCompressor(); masterCompressor.threshold.value = -6; masterCompressor.knee.value = 10; masterCompressor.ratio.value = 8; masterCompressor.attack.value = 0.003; masterCompressor.release.value = 0.25;
+        masterGain.connect(masterCompressor); masterCompressor.connect(destination);
         const soloActive = effectiveAudioTracks.some(track => track.solo);
         for (const track of effectiveAudioTracks) {
           if (track.muted || (soloActive && !track.solo)) continue;
@@ -551,6 +553,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           if (!response.ok) throw new Error("NYX could not load audio: " + (asset.file_name || "selected track"));
           const audioBuffer = await audioContext.decodeAudioData(await response.arrayBuffer());
           const source = audioContext.createBufferSource();
+          const bass = audioContext.createBiquadFilter(); bass.type = "lowshelf"; bass.frequency.value = 180; bass.gain.value = clamp(track.bass ?? 0, -18, 18);
+          const treble = audioContext.createBiquadFilter(); treble.type = "highshelf"; treble.frequency.value = 4200; treble.gain.value = clamp(track.treble ?? 0, -18, 18);
+          const panner = audioContext.createStereoPanner ? audioContext.createStereoPanner() : null; if (panner) panner.pan.value = clamp(track.pan ?? 0, -1, 1);
           const gain = audioContext.createGain();
           const offset = clamp(track.inPoint || 0, 0, Math.max(0, audioBuffer.duration - 0.05));
           const available = Math.max(0.05, audioBuffer.duration - offset);
@@ -568,7 +573,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             gain.gain.linearRampToValueAtTime(0, startTime + clipDuration);
           }
           source.buffer = audioBuffer;
-          source.connect(gain);
+          source.connect(bass); bass.connect(treble);
+          if (panner) { treble.connect(panner); panner.connect(gain); } else treble.connect(gain);
           gain.connect(masterGain);
           source.start(startTime, offset, clipDuration);
           audioSources.push(source);
@@ -1027,6 +1033,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                 <label>Audio in (s)<input type="number" min="0" step="0.1" value={track.inPoint} onChange={e => updateAudioTrack(track.id, "inPoint", Math.max(0, Number(e.target.value) || 0))} /></label>
                 <label>Audio out (s)<input type="number" min="0" step="0.1" placeholder="Full file" value={track.outPoint ?? ""} onChange={e => updateAudioTrack(track.id, "outPoint", e.target.value === "" ? null : Math.max(0.1, Number(e.target.value) || 0.1))} /></label>
                 <label>Volume · {track.volume}%<input type="range" min="0" max="100" value={track.volume} onChange={e => updateAudioTrack(track.id, "volume", Number(e.target.value))} /></label>
+                <label>Pan · {Math.round((track.pan || 0) * 100)}<input type="range" min="-1" max="1" step="0.05" value={track.pan ?? 0} onChange={e => updateAudioTrack(track.id, "pan", Number(e.target.value))} /></label>
+                <label>Bass · {track.bass || 0} dB<input type="range" min="-18" max="18" value={track.bass || 0} onChange={e => updateAudioTrack(track.id, "bass", Number(e.target.value))} /></label>
+                <label>Treble · {track.treble || 0} dB<input type="range" min="-18" max="18" value={track.treble || 0} onChange={e => updateAudioTrack(track.id, "treble", Number(e.target.value))} /></label>
                 <label>Fade in (s)<input type="number" min="0" step="0.1" value={track.fadeIn} onChange={e => updateAudioTrack(track.id, "fadeIn", Math.max(0, Number(e.target.value) || 0))} /></label>
                 <label>Fade out (s)<input type="number" min="0" step="0.1" value={track.fadeOut} onChange={e => updateAudioTrack(track.id, "fadeOut", Math.max(0, Number(e.target.value) || 0))} /></label>
               </div>
