@@ -2,6 +2,43 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
 
+function drawTextOverlay(ctx, layer, width, height) {
+  const text = String(layer.text || "").slice(0, 1200);
+  if (!text) return;
+  const fontSize = clamp(layer.fontSize ?? 54, 12, 240) * width / 720;
+  const lines = text.split("\\n").slice(0, 8);
+  const lineHeight = fontSize * 1.2;
+  const boxWidth = width * 0.9;
+  const blockHeight = lines.length * lineHeight;
+  ctx.save();
+  ctx.globalAlpha = clamp(layer.opacity ?? 100, 0, 100) / 100;
+  ctx.globalCompositeOperation = layer.blendMode || "source-over";
+  ctx.translate(width * clamp(layer.x ?? 50, 0, 100) / 100, height * clamp(layer.y ?? 50, 0, 100) / 100);
+  ctx.rotate((Number(layer.rotation) || 0) * Math.PI / 180);
+  ctx.font = (layer.fontWeight || "700") + " " + fontSize + "px " + (layer.fontFamily || "Arial");
+  ctx.textAlign = layer.textAlign || "center";
+  ctx.textBaseline = "middle";
+  const textX = layer.textAlign === "left" ? -boxWidth / 2 : layer.textAlign === "right" ? boxWidth / 2 : 0;
+  if (layer.backgroundEnabled) {
+    ctx.fillStyle = layer.backgroundColor || "#000000";
+    ctx.globalAlpha *= clamp(layer.backgroundOpacity ?? 65, 0, 100) / 100;
+    ctx.fillRect(-boxWidth / 2, -blockHeight / 2 - 14, boxWidth, blockHeight + 28);
+    ctx.globalAlpha = clamp(layer.opacity ?? 100, 0, 100) / 100;
+  }
+  lines.forEach((line, index) => {
+    const y = (index - (lines.length - 1) / 2) * lineHeight;
+    if (Number(layer.outlineWidth) > 0) {
+      ctx.lineWidth = clamp(layer.outlineWidth, 0, 16) * width / 720;
+      ctx.strokeStyle = layer.outlineColor || "#000000";
+      ctx.lineJoin = "round";
+      ctx.strokeText(line, textX, y, boxWidth);
+    }
+    ctx.fillStyle = layer.color || "#ffffff";
+    ctx.fillText(line, textX, y, boxWidth);
+  });
+  ctx.restore();
+}
+
 function getChromaKeyCanvas(source, canvas, keyColor = "green", tolerance = 80) {
   const sourceWidth = source.videoWidth || source.naturalWidth || source.width || 0;
   const sourceHeight = source.videoHeight || source.naturalHeight || source.height || 0;
@@ -185,6 +222,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     let baseSource = null;
     let cancelled = false;
     const previewOverlays = overlayLayers.map(layer => {
+      if (layer.type === "text") return { layer, media: null };
       const overlayAsset = assets.find(item => item.id === layer.assetId);
       if (!overlayAsset?.signedUrl) return null;
       const overlayMedia = overlayAsset.asset_type === "image" ? new Image() : document.createElement("video");
@@ -212,6 +250,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       previewOverlays.forEach(previewItem => {
         const { layer, media: overlay } = previewItem;
         if (playhead < Number(layer.startAt || 0) || playhead >= Number(layer.endAt ?? duration)) return;
+        if (layer.type === "text") { drawTextOverlay(ctx, layer, width, height); return; }
         const ow = overlay.videoWidth || overlay.naturalWidth || 0, oh = overlay.videoHeight || overlay.naturalHeight || 0;
         if (!ow || !oh || (overlay instanceof HTMLVideoElement && overlay.readyState < 2)) return;
         const progress = clamp((playhead - Number(layer.startAt || 0)) / Math.max(0.1, Number(layer.endAt ?? duration) - Number(layer.startAt || 0)), 0, 1);
@@ -336,6 +375,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       return [...current.slice(0, index), first, second, ...current.slice(index + 1)];
     });
   }
+  function addTextLayer() {
+    setOverlayLayers(current => [...current, { id: "text-" + Date.now().toString(36), type: "text", text: "Your title", startAt: 0, endAt: Math.max(1, duration || 5), x: 50, y: 50, opacity: 100, rotation: 0, fontSize: 54, fontFamily: "Arial", fontWeight: "700", color: "#ffffff", outlineColor: "#000000", outlineWidth: 3, textAlign: "center", backgroundEnabled: false, backgroundColor: "#000000", backgroundOpacity: 65, blendMode: "source-over" }].slice(0, 30));
+  }
+
   function addOverlayLayer(asset) {
     if (!asset?.signedUrl) return;
     setOverlayLayers(current => [...current, { id: "overlay-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: asset.id, startAt: 0, endAt: Math.max(1, duration || 5), inPoint: 0, opacity: 100, scale: 45, x: 50, y: 50, rotation: 0, playbackRate: 1, blendMode: "source-over", blur: 0, motion: "none", maskShape: "none", chromaKey: false, keyColor: "green", keyTolerance: 80, keyframesEnabled: false, xFrom: 50, xTo: 50, yFrom: 50, yTo: 50, scaleFrom: 45, scaleTo: 45, opacityFrom: 100, opacityTo: 100, rotationFrom: 0, rotationTo: 0, easing: "ease-in-out" }].slice(0, 30));
@@ -551,6 +594,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       }
       if (!prepared.length) throw new Error("No usable photos or videos were found in the timeline.");
       for (const layer of overlayLayers) {
+        if (layer.type === "text") { overlayMedia.push({ layer, element: null }); continue; }
         const asset = assets.find(item => item.id === layer.assetId);
         if (!asset?.signedUrl) continue;
         if (asset.asset_type === "image") {
@@ -678,6 +722,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         overlayMedia.forEach(overlay => {
           const layer = overlay.layer;
           if (timelineTime < Number(layer.startAt || 0) || timelineTime >= Number(layer.endAt ?? total)) { if (overlay.element instanceof HTMLVideoElement && overlay.started) { overlay.element.pause(); overlay.started = false; } return; }
+          if (layer.type === "text") { drawTextOverlay(ctx, layer, width, height); return; }
           if (overlay.element instanceof HTMLVideoElement && !overlay.started) {
             overlay.element.currentTime = clamp(layer.inPoint || 0, 0, Math.max(0, overlay.element.duration - 0.05));
             overlay.element.playbackRate = clamp(layer.playbackRate || 1, 0.25, 4);
@@ -989,12 +1034,22 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       <div className="nyx-editor-compositing">
         <div><strong>Compositing · Video & graphics layers</strong><small>{overlayLayers.length} overlay layers · layered above the main edit</small></div>
         <p>Add another image, logo, green-screen element or video on top of your main footage. Set when it appears, its size, position, rotation and opacity.</p>
-        <div className="nyx-editor-overlay-library">{playableAssets.map(asset => <button type="button" key={asset.id} onClick={() => addOverlayLayer(asset)} disabled={overlayLayers.length >= 30}>＋ Layer {asset.file_name}</button>)}</div>
+        <div className="nyx-editor-overlay-library"><button type="button" onClick={addTextLayer} disabled={overlayLayers.length >= 30}>＋ Text layer</button>{playableAssets.map(asset => <button type="button" key={asset.id} onClick={() => addOverlayLayer(asset)} disabled={overlayLayers.length >= 30}>＋ Layer {asset.file_name}</button>)}</div>
         {overlayLayers.map((layer, index) => {
           const asset = assets.find(item => item.id === layer.assetId);
           return <div className="nyx-editor-overlay-row" key={layer.id}>
-            <div className="nyx-editor-overlay-head"><b>V{index + 2} · {asset?.file_name || "Media layer"}</b><span><button type="button" onClick={() => moveOverlay(layer.id, -1)} disabled={index === 0}>Move up</button><button type="button" onClick={() => moveOverlay(layer.id, 1)} disabled={index === overlayLayers.length - 1}>Move down</button></span></div>
-            <div className="nyx-editor-overlay-grid">
+            <div className="nyx-editor-overlay-head"><b>V{index + 2} · {layer.type === "text" ? "Text: " + String(layer.text || "Untitled").slice(0, 32) : asset?.file_name || "Media layer"}</b><span><button type="button" onClick={() => moveOverlay(layer.id, -1)} disabled={index === 0}>Move up</button><button type="button" onClick={() => moveOverlay(layer.id, 1)} disabled={index === overlayLayers.length - 1}>Move down</button></span></div>
+            {layer.type === "text" && <div className="nyx-editor-text-layer-controls">
+              <label>Text<textarea rows={3} value={layer.text || ""} onChange={e => updateOverlay(layer.id, "text", e.target.value)} /></label>
+              <label>Font size<input type="number" min="12" max="240" value={layer.fontSize || 54} onChange={e => updateOverlay(layer.id, "fontSize", clamp(e.target.value, 12, 240))} /></label>
+              <label>Text colour<input type="color" value={layer.color || "#ffffff"} onChange={e => updateOverlay(layer.id, "color", e.target.value)} /></label>
+              <label>Outline colour<input type="color" value={layer.outlineColor || "#000000"} onChange={e => updateOverlay(layer.id, "outlineColor", e.target.value)} /></label>
+              <label>Outline width<input type="range" min="0" max="16" value={layer.outlineWidth ?? 3} onChange={e => updateOverlay(layer.id, "outlineWidth", Number(e.target.value))} /></label>
+              <label>Alignment<select value={layer.textAlign || "center"} onChange={e => updateOverlay(layer.id, "textAlign", e.target.value)}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+              <label><input type="checkbox" checked={Boolean(layer.backgroundEnabled)} onChange={e => updateOverlay(layer.id, "backgroundEnabled", e.target.checked)} /> Background panel</label>
+              {layer.backgroundEnabled && <label>Panel colour<input type="color" value={layer.backgroundColor || "#000000"} onChange={e => updateOverlay(layer.id, "backgroundColor", e.target.value)} /></label>}
+            </div>}
+            {layer.type !== "text" && <div className="nyx-editor-overlay-grid">
               <label>Start (s)<input type="number" min="0" step="0.1" value={layer.startAt} onChange={e => updateOverlay(layer.id, "startAt", Math.max(0, Number(e.target.value) || 0))} /></label>
               <label>End (s)<input type="number" min="0.1" step="0.1" value={layer.endAt} onChange={e => updateOverlay(layer.id, "endAt", Math.max(Number(layer.startAt) + 0.1, Number(e.target.value) || 0.1))} /></label>
               <label>Scale · {layer.scale}%<input type="range" min="5" max="200" value={layer.scale} onChange={e => updateOverlay(layer.id, "scale", Number(e.target.value))} /></label>
@@ -1018,7 +1073,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                   <label>End<input type="number" value={layer[to] ?? (label === "Scale" ? 45 : label === "Opacity" ? 100 : label === "Rotation" ? 0 : 50)} onChange={e => updateOverlay(layer.id, to, Number(e.target.value))} /></label>
                 </div>)}
               </div>}
-            </div>
+            </div>}
             <button type="button" onClick={() => setOverlayLayers(current => current.filter(item => item.id !== layer.id))}>Remove layer</button>
           </div>;
         })}
