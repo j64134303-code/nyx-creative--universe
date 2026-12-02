@@ -2426,6 +2426,10 @@ function formatResearchContext(
     lines.push(`Original post URL: ${source.url}`);
     lines.push(`Search-result excerpt (not a video transcript or verification): ${source.description}`);
     lines.push(`Page inspected: ${source.verified ? "Yes — publisher page text was retrieved; factual claims are not independently corroborated." : "No — search-result candidate only; page text was unavailable."}`);
+    lines.push(`Direct downloadable video file: ${source.downloadUrl ? "Yes — original media URL returned by the source API." : "No — reference only; no direct file URL was exposed."}`);
+    if (source.license) lines.push(`Reuse licence: ${source.license}`);
+    if (source.licenseUrl) lines.push(`Licence terms: ${source.licenseUrl}`);
+    if (source.attribution) lines.push(`Required attribution: ${source.attribution}`);
   }
 
   return lines.join("\n");
