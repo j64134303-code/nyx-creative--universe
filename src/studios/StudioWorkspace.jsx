@@ -844,6 +844,11 @@ export default function StudioWorkspace({
         const trimEndSeconds = Number(creatorMessage.match(/\b(?:remove|cut|trim)\s+(?:the\s+)?(?:last|final|ending)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\b/i)?.[1]) || 0;
         const resolution = /\b1080(?:p)?\b/i.test(creatorMessage) ? "1080" : /\b720(?:p)?\b/i.test(creatorMessage) ? "720" : undefined;
         const musicVolumeMatch = creatorMessage.match(/\b(?:music|audio)\s+(?:at|volume\s+to)\s*(\d{1,3})\s*%/i);
+        const brightnessMatch = creatorMessage.match(/\bbrightness\s*(?:to\s*)?(\d{2,3})\s*%/i);
+        const contrastMatch = creatorMessage.match(/\bcontrast\s*(?:to\s*)?(\d{2,3})\s*%/i);
+        const saturationMatch = creatorMessage.match(/\bsaturation\s*(?:to\s*)?(\d{1,3})\s*%/i);
+        const overlayRequested = /\b(overlay|picture.?in.?picture|logo|watermark|put .{1,40} over|place .{1,40} over|add .{1,40} over)\b/i.test(creatorMessage);
+        const requestedTransition = creatorMessage.match(/\b(cut|fade|dissolve|wipe|zoom)\b/i)?.[1]?.toLowerCase();
         const explicitSpeed = Number(creatorMessage.match(/\b(0?\.\d+|[1-4](?:\.\d+)?)\s*x\b/i)?.[1]);
         const playbackRate = /\b(?:slow motion|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed)\b/i.test(creatorMessage) ? 0.5 :
           /\bquarter speed\b/i.test(creatorMessage) ? 0.25 :
@@ -863,7 +868,11 @@ export default function StudioWorkspace({
           trimEndSeconds: trimEndSeconds ? Math.min(120, trimEndSeconds) : undefined,
           playbackRate,
           musicVolume: musicVolumeMatch ? Math.min(100, Number(musicVolumeMatch[1])) : undefined,
-          transition: /\b(wipe|zoom)\b/i.test(creatorMessage) ? creatorMessage.match(/\b(wipe|zoom)\b/i)[1].toLowerCase() : "fade"
+          brightness: brightnessMatch ? Math.max(50, Math.min(150, Number(brightnessMatch[1]))) : undefined,
+          contrast: contrastMatch ? Math.max(50, Math.min(150, Number(contrastMatch[1]))) : undefined,
+          saturation: saturationMatch ? Math.max(0, Math.min(200, Number(saturationMatch[1]))) : undefined,
+          overlayRequested,
+          transition: requestedTransition || "fade"
         });
       }
       setConversations(items => items.map(item => item.id === threadId ? { ...item, title: activeTitle, updated_at: new Date().toISOString() } : item));
