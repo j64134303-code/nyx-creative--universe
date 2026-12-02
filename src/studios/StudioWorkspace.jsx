@@ -670,6 +670,8 @@ export default function StudioWorkspace({
         (asksForRealMedia && /\b(make|create|produce|build|assemble|edit|turn)\b[\s\S]{0,90}\b(film|video|montage|reel|trailer|sequence)\b/i.test(creatorMessage)));
       const hasVisualProjectAssets = requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
       const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVisualProjectAssets && !explicitlyRequestsAIGeneration;
+      const shouldSearchAudioOnly = studioId === "film" && Boolean(projectForRequest) && !hasVisualProjectAssets &&
+        /\b(find|search|source|retrieve|add|include|put|place|choose)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(creatorMessage);
       const isRunwayConnectionQuestion =
         studioId === "film" &&
         /runway|runaway/.test(normalizedCreatorMessage) &&
@@ -813,7 +815,7 @@ export default function StudioWorkspace({
           });
         }
       }
-      const asksForLocalEdit = shouldRenderUploadedMedia;
+      const asksForLocalEdit = shouldRenderUploadedMedia || shouldSearchAudioOnly;
       if (asksForLocalEdit) {
         const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim();
         const aspectRatio = /\b(landscape|horizontal|16:9)\b/i.test(creatorMessage) ? "16:9" :
@@ -1730,7 +1732,7 @@ export default function StudioWorkspace({
       )}
 
       <div className="nyx-chat-content">
-        {studioId === "film" && projectId && projectAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl) && (
+        {studioId === "film" && projectId && (
           <FilmTimelineEditor
             assets={projectAssets}
             projectId={projectId}
