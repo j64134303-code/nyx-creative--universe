@@ -485,3 +485,8 @@
 .nyx-editor-overlay-grid label{display:flex;flex-direction:column;gap:4px;font-size:9px;color:#c8b7d7}
 .nyx-editor-overlay-grid input{width:100%;min-width:0;box-sizing:border-box}
 .nyx-editor-overlay-grid input[type=range]{accent-color:#a77bdb}
+
+.nyx-editor-project-save{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0}
+.nyx-editor-project-save button{border:1px solid #78539b;border-radius:8px;background:#241832;color:#fff;padding:9px 12px;font-size:11px}
+.nyx-editor-project-save small{font-size:10px;color:#c9b4df}
+.nyx-editor-overlay-grid select{width:100%;min-width:0;box-sizing:border-box;background:#171020;color:#f1e7fb;border:1px solid #49375a;border-radius:7px;padding:7px;font-size:10px}
