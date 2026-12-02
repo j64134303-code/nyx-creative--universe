@@ -2162,7 +2162,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       const licenseUrl = plain("LicenseUrl");
       const artist = plain("Artist") || plain("Credit");
       const title = safeString(page.title, 300).replace(/^File:/i, "");
-      const extensionAllowed = /\\.(webm|ogv|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
+      const extensionAllowed = /\.(webm|ogv|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
       const reusableForEditing = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license);
       if (!descriptionUrl || !downloadUrl || !extensionAllowed || !size || size > 50 * 1024 * 1024 || !reusableForEditing) return [];
       return [{
