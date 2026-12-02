@@ -94,7 +94,7 @@ function getChromaKeyCanvas(source, canvas, keyColor = "green", tolerance = 80) 
   }
 }
 
-export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onSaveProject, autoCommand = null, onAutoResult, hidden = false }) {
+export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onSaveProject, autoCommand = null, onAutoResult, hidden = false, assetsReady = true }) {
   const [clips, setClips] = useState([]);
   const [overlayLayers, setOverlayLayers] = useState([]);
   const [musicId, setMusicId] = useState("");
@@ -188,6 +188,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   // The first asset load is treated as restore, so existing project media is
   // never duplicated when the editor opens.
   useEffect(() => {
+    if (!assetsReady) return;
     const currentIds = new Set(assets.map(asset => asset.id));
     if (knownAssetIdsRef.current === null) {
       knownAssetIdsRef.current = currentIds;
