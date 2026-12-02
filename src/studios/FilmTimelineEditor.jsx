@@ -173,7 +173,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }
   function addOverlayLayer(asset) {
     if (!asset?.signedUrl) return;
-    setOverlayLayers(current => [...current, { id: "overlay-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: asset.id, startAt: 0, endAt: Math.max(1, duration || 5), inPoint: 0, opacity: 100, scale: 45, x: 50, y: 50, rotation: 0, playbackRate: 1 }].slice(0, 30));
+    setOverlayLayers(current => [...current, { id: "overlay-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: asset.id, startAt: 0, endAt: Math.max(1, duration || 5), inPoint: 0, opacity: 100, scale: 45, x: 50, y: 50, rotation: 0, playbackRate: 1, blendMode: "source-over", blur: 0, motion: "none" }].slice(0, 30));
     setMessage("Added a new compositing layer. Adjust its timing, size, position and opacity below.");
   }
   function updateOverlay(id, key, value) {
@@ -488,10 +488,16 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const sw = source.videoWidth || source.naturalWidth || 1;
           const sh = source.videoHeight || source.naturalHeight || 1;
           if (!sw || !sh || (source instanceof HTMLVideoElement && source.readyState < 2)) return;
-          const scale = Math.min(width / sw, height / sh) * clamp(layer.scale ?? 45, 5, 200) / 100;
+          const progress = clamp((timelineTime - Number(layer.startAt || 0)) / Math.max(0.1, Number(layer.endAt ?? total) - Number(layer.startAt || 0)), 0, 1);
+          const motion = layer.motion || "none";
+          const animatedScale = clamp(layer.scale ?? 45, 5, 200) * (motion === "zoom-in" ? 0.65 + progress * 0.35 : motion === "zoom-out" ? 1 - progress * 0.35 : 1);
+          const animatedOpacity = clamp(layer.opacity ?? 100, 0, 100) * (motion === "fade-in" ? progress : motion === "fade-out" ? 1 - progress : motion === "fade" ? Math.min(1, progress * 5, (1 - progress) * 5) : 1);
+          const animatedX = motion === "slide-left" ? -20 + 0.2 * progress * 100 + (Number(layer.x ?? 50) - 20) * progress : motion === "slide-right" ? 120 + (Number(layer.x ?? 50) - 120) * progress : Number(layer.x ?? 50);
+          const scale = Math.min(width / sw, height / sh) * animatedScale / 100;
           const drawWidth = sw * scale, drawHeight = sh * scale;
-          ctx.save(); ctx.globalAlpha = clamp(layer.opacity ?? 100, 0, 100) / 100;
-          ctx.translate(width * clamp(layer.x ?? 50, 0, 100) / 100, height * clamp(layer.y ?? 50, 0, 100) / 100);
+          ctx.save(); ctx.globalAlpha = animatedOpacity / 100; ctx.globalCompositeOperation = layer.blendMode || "source-over";
+          ctx.filter = Number(layer.blur) > 0 ? `blur(${clamp(layer.blur, 0, 24)}px)` : "none";
+          ctx.translate(width * clamp(animatedX, -30, 130) / 100, height * clamp(layer.y ?? 50, 0, 100) / 100);
           ctx.rotate((Number(layer.rotation) || 0) * Math.PI / 180);
           ctx.drawImage(source, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
           ctx.restore();
@@ -778,6 +784,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               <label>Horizontal · {layer.x}%<input type="range" min="0" max="100" value={layer.x} onChange={e => updateOverlay(layer.id, "x", Number(e.target.value))} /></label>
               <label>Vertical · {layer.y}%<input type="range" min="0" max="100" value={layer.y} onChange={e => updateOverlay(layer.id, "y", Number(e.target.value))} /></label>
               <label>Rotation · {layer.rotation}°<input type="range" min="-180" max="180" value={layer.rotation} onChange={e => updateOverlay(layer.id, "rotation", Number(e.target.value))} /></label>
+              <label>Blend mode<select value={layer.blendMode || "source-over"} onChange={e => updateOverlay(layer.id, "blendMode", e.target.value)}><option value="source-over">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="overlay">Overlay</option><option value="lighten">Lighten</option><option value="darken">Darken</option><option value="difference">Difference</option></select></label>
+              <label>Blur · {layer.blur || 0}px<input type="range" min="0" max="24" value={layer.blur || 0} onChange={e => updateOverlay(layer.id, "blur", Number(e.target.value))} /></label>
+              <label>Motion<select value={layer.motion || "none"} onChange={e => updateOverlay(layer.id, "motion", e.target.value)}><option value="none">Static</option><option value="fade-in">Fade in</option><option value="fade-out">Fade out</option><option value="fade">Fade in & out</option><option value="slide-left">Slide from left</option><option value="slide-right">Slide from right</option><option value="zoom-in">Zoom in</option><option value="zoom-out">Zoom out</option></select></label>
             </div>
             <button type="button" onClick={() => setOverlayLayers(current => current.filter(item => item.id !== layer.id))}>Remove layer</button>
           </div>;
