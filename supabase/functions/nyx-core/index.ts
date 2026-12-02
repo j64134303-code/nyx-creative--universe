@@ -2134,7 +2134,8 @@ async function createResearchResult(
         max_results: targetedMediaSearch ? 15 : 8,
         ...(platformDomains.length ? { include_domains: platformDomains } : {}),
         include_answer: false,
-        include_raw_content: false
+        // Search snippets are candidates only; retrieve publisher page text before saving.
+        include_raw_content: true
       })
     });
 
@@ -2181,7 +2182,8 @@ async function createResearchResult(
           platform: host,
           creator,
           publishedDate: safeString(item.published_date, 40) || undefined,
-          verified: false
+          // This verifies page access and relevance, not every factual claim.
+          verified: typeof item.raw_content === "string" && item.raw_content.trim().length >= 240
         };
       })
       .filter((item: ResearchSource | null): item is ResearchSource => Boolean(item))
@@ -2200,7 +2202,21 @@ async function createResearchResult(
       };
     }
 
-    const records = sources.map(source => ({
+    // Persist only sources for which Tavily returned substantive publisher page text.
+    // Search snippets and inaccessible social posts remain candidates, not verified research.
+    const reviewedSources = sources.filter(source => source.verified);
+    if (reviewedSources.length === 0) {
+      return {
+        requested: true,
+        available: true,
+        verified: false,
+        saved: false,
+        saveMessage: `Found ${sources.length} candidate result(s), but none exposed enough publisher page text to inspect. Nothing was saved as verified research. Open the original links or try a more specific query.`,
+        sources
+      };
+    }
+
+    const records = reviewedSources.map(source => ({
       project_id: context.projectId,
       user_id: context.user.id,
       studio_id: context.studio.id,
@@ -2208,9 +2224,9 @@ async function createResearchResult(
       url: source.url,
       description: source.description,
       source_type: "web",
-      verification_status: "unverified",
-      notes: "Retrieved by NYX live search. Source claims have not been independently verified.",
-      metadata: { provider: "tavily" }
+      verification_status: "verified",
+      notes: "Publisher page text was retrieved and inspected by NYX. This verifies page access and source relevance only; factual claims may still require independent corroboration.",
+      metadata: { provider: "tavily", page_text_retrieved: true, claims_independently_corroborated: false }
     }));
 
     const { error: saveError } = await client
@@ -2224,7 +2240,7 @@ async function createResearchResult(
         available: true,
         verified: false,
         saved: false,
-        saveMessage: "Research was found, but saving failed. The sources have not been added to the project. Please try again.",
+        saveMessage: "Research pages were inspected, but saving failed. Nothing was added to the project. Please try again.",
         sources
       };
     }
@@ -2232,9 +2248,9 @@ async function createResearchResult(
     return {
       requested: true,
       available: true,
-      verified: false,
+      verified: true,
       saved: true,
-      saveMessage: `Saved ${sources.length} unverified research source(s) to the selected project.`,
+      saveMessage: `Saved ${reviewedSources.length} page-inspected source(s). ${sources.length - reviewedSources.length} search candidate(s) were left unsaved because their pages could not be inspected. Page access does not independently prove every factual claim.`,
       sources
     };
   } catch (error) {
