@@ -103,7 +103,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
   async function inspectGeneratedVideo() {
     if (!outputUrl || !task?.id || inspectionBusy) return;
     setInspectionBusy(true);
-    setInspectionStatus("Sampling three moments for visual quality inspection…");
+    setInspectionStatus("Analysing 12 moments across the video, checking characters, action and continuity…");
     setError("");
     try {
       const video = document.createElement("video");
@@ -113,30 +113,34 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
       video.src = outputUrl;
       await new Promise((resolve, reject) => {
         video.onloadedmetadata = resolve;
-        video.onerror = () => reject(new Error("The generated video could not be opened for frame inspection. The shot remains unreviewed."));
+        video.onerror = () => reject(new Error("The generated video could not be opened for analysis. The shot remains unreviewed."));
         video.load();
       });
-      if (!Number.isFinite(video.duration) || video.duration < 0.5) throw new Error("The generated video has no usable duration for inspection.");
+      if (!Number.isFinite(video.duration) || video.duration < 0.5) throw new Error("The generated video has no usable duration for analysis.");
       const canvas = document.createElement("canvas");
-      const scale = Math.min(1, 640 / (video.videoWidth || 640));
+      const scale = Math.min(1, 512 / (video.videoWidth || 512));
       canvas.width = Math.max(1, Math.round((video.videoWidth || 960) * scale));
       canvas.height = Math.max(1, Math.round((video.videoHeight || 540) * scale));
       const context = canvas.getContext("2d");
-      if (!context) throw new Error("This browser could not prepare video frames for inspection.");
+      if (!context) throw new Error("This browser could not prepare video frames for analysis.");
       const frames = [];
-      for (const fraction of [0.15, 0.5, 0.85]) {
+      const frameTimes = [];
+      for (let index = 0; index < 12; index += 1) {
+        const fraction = 0.04 + (0.92 * index / 11);
+        const time = Math.min(Math.max(0.05, video.duration * fraction), Math.max(0, video.duration - 0.05));
         await new Promise((resolve, reject) => {
           const onSeeked = () => { video.removeEventListener("error", onError); resolve(); };
-          const onError = () => { video.removeEventListener("seeked", onSeeked); reject(new Error("A video frame could not be sampled.")); };
+          const onError = () => { video.removeEventListener("seeked", onSeeked); reject(new Error("A video moment could not be sampled.")); };
           video.addEventListener("seeked", onSeeked, { once: true });
           video.addEventListener("error", onError, { once: true });
-          video.currentTime = Math.min(Math.max(0.1, video.duration * fraction), Math.max(0, video.duration - 0.1));
+          video.currentTime = time;
         });
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
-        frames.push(canvas.toDataURL("image/jpeg", 0.68));
+        frames.push(canvas.toDataURL("image/jpeg", 0.55));
+        frameTimes.push(time);
       }
       const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", {
-        body: { action: "video_inspect", studioId: "film", projectId, taskId: task.id, frames }
+        body: { action: "video_inspect", studioId: "film", projectId, taskId: task.id, frames, frameTimes }
       });
       if (invokeError) throw invokeError;
       if (!data?.success || !data?.inspection) throw new Error(data?.error || "The visual inspector did not return a report.");
@@ -185,8 +189,8 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
       <p>{prompt}</p>
       {Array.isArray(assets) && assets.some(asset => asset.asset_type === "image" && asset.signedUrl) && (
         <details className="nyx-media-approval">
-          <summary>Character, animal & location reference images</summary>
-          <p>Select approved project images to guide visual consistency. Up to 8 can be sent with this shot.</p>
+          <summary>Real actors, AI characters, animals & location references</summary>
+          <p>Select approved reference images for real actors (with their permission), photorealistic AI characters, animals, costumes, props and locations. Up to 8 can guide this shot.</p>
           {assets.filter(asset => asset.asset_type === "image" && asset.signedUrl).map(asset => (
             <label key={asset.id} style={{ display: "flex", alignItems: "center", gap: 8, margin: "8px 0" }}>
               <input
