@@ -2229,6 +2229,9 @@ async function createResearchResult(
       /\b(video|film|montage|reel|trailer|footage|clip|sequence)\b/i.test(context.message) ||
       /\b(real|public|news|archive|historical)\b[\s\S]{0,80}\b(footage|videos?|clips?|photos?|images?)\b/i.test(context.message));
   const targetedMediaSearch = soundVideoSearch || publicVideoSearch || filmFootageSearch;
+  const commonsSources = context.studio.id === "film" && targetedMediaSearch
+    ? await searchCommonsVideos(context.message)
+    : [];
   // Search broadly by default. Restrict to a single platform only when the
   // creator explicitly says "only" or "exclusively" that platform.
   const onlyPlatform = context.message.match(/\b(?:only|exclusively|just)\s+(?:on\s+)?(tiktok|instagram|youtube|facebook|pinterest|threads|x)\b/i)?.[1]?.toLowerCase();
@@ -2273,7 +2276,11 @@ async function createResearchResult(
 
     if (!response.ok) {
       console.error("Tavily research request failed:", response.status);
-      return unavailable;
+      return commonsSources.length ? {
+        requested: true, available: true, verified: true, saved: false,
+        saveMessage: "Found licence-checked Wikimedia Commons video files. Additional web search was unavailable.",
+        sources: commonsSources
+      } : unavailable;
     }
 
     const payload = await response.json();
@@ -2281,9 +2288,6 @@ async function createResearchResult(
       ? payload.results
       : [];
 
-    const commonsSources = context.studio.id === "film" && targetedMediaSearch
-      ? await searchCommonsVideos(context.message)
-      : [];
     const tavilySources: ResearchSource[] = results
       .map((item: Record<string, unknown>) => {
         const rawUrl = safeString(item.url, 2000);
@@ -2399,7 +2403,11 @@ async function createResearchResult(
     };
   } catch (error) {
     console.error("NYX live research failed:", error);
-    return unavailable;
+    return commonsSources.length ? {
+      requested: true, available: true, verified: true, saved: false,
+      saveMessage: "Found licence-checked Wikimedia Commons video files. Additional web search was unavailable.",
+      sources: commonsSources
+    } : unavailable;
   } finally {
     clearTimeout(timeout);
   }
