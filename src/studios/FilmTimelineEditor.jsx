@@ -54,6 +54,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [contrast, setContrast] = useState(100);
   const [saturation, setSaturation] = useState(100);
   const [masterVolume, setMasterVolume] = useState(100);
+  const [playhead, setPlayhead] = useState(0);
   const [transition, setTransition] = useState("fade");
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -109,7 +110,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const videoAssets = useMemo(() => assets.filter(a => a.asset_type === "video" && a.signedUrl), [assets]);
   const audioAssets = useMemo(() => assets.filter(a => a.asset_type === "audio" && a.signedUrl), [assets]);
   const playableAssets = useMemo(() => [...imageAssets, ...videoAssets], [imageAssets, videoAssets]);
-  const duration = clips.reduce((sum, clip) => sum + Math.max(0.5, clip.end - clip.start), 0);
+  const timelineItems = useMemo(() => { let cursor = 0; return clips.map(clip => { const asset = assets.find(item => item.id === clip.id); const rate = asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1; const length = Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate; const item = { clip, start: cursor, end: cursor + length, length }; cursor += length; return item; }); }, [clips, assets]);
+  const duration = timelineItems.reduce((maximum, item) => Math.max(maximum, item.end), 0);
 
   useEffect(() => {
     setLoadedStorageKey("");
@@ -167,8 +169,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     canvas.height = height;
     ctx.fillStyle = "#050408";
     ctx.fillRect(0, 0, width, height);
-    const clip = clips[0];
+    const timelineItem = timelineItems.find(item => playhead >= item.start && playhead < item.end) || timelineItems[timelineItems.length - 1];
+    const clip = timelineItem?.clip;
     const asset = clip && assets.find(item => item.id === clip.id);
+    const previewSourceTime = clip ? Number(clip.start) + Math.max(0, playhead - (timelineItem?.start || 0)) * (asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1) : 0;
     if (!asset?.signedUrl) return undefined;
     let media;
     let baseSource = null;
@@ -197,15 +201,17 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       ctx.filter = "none";
       previewOverlays.forEach(previewItem => {
         const { layer, media: overlay } = previewItem;
-        if (Number(layer.startAt || 0) > 0 || Number(layer.endAt ?? duration) <= 0) return;
+        if (playhead < Number(layer.startAt || 0) || playhead >= Number(layer.endAt ?? duration)) return;
         const ow = overlay.videoWidth || overlay.naturalWidth || 0, oh = overlay.videoHeight || overlay.naturalHeight || 0;
         if (!ow || !oh || (overlay instanceof HTMLVideoElement && overlay.readyState < 2)) return;
-        const progress = 0;
-        const alpha = clamp(layer.keyframesEnabled ? layer.opacityFrom : layer.opacity, 0, 100) / 100 * (layer.motion === "fade-in" || layer.motion === "fade" ? progress : 1);
-        const previewScale = layer.keyframesEnabled ? layer.scaleFrom : layer.scale;
-        const previewX = layer.keyframesEnabled ? layer.xFrom : layer.x;
-        const previewY = layer.keyframesEnabled ? layer.yFrom : layer.y;
-        const previewRotation = layer.keyframesEnabled ? layer.rotationFrom : layer.rotation;
+        const progress = clamp((playhead - Number(layer.startAt || 0)) / Math.max(0.1, Number(layer.endAt ?? duration) - Number(layer.startAt || 0)), 0, 1);
+        const eased = layer.easing === "ease-in" ? progress * progress : layer.easing === "ease-out" ? 1 - (1 - progress) * (1 - progress) : layer.easing === "ease-in-out" ? progress * progress * (3 - 2 * progress) : progress;
+        const lerp = (from, to) => Number(from ?? 0) + (Number(to ?? from ?? 0) - Number(from ?? 0)) * eased;
+        const alpha = clamp(layer.keyframesEnabled ? lerp(layer.opacityFrom, layer.opacityTo) : layer.opacity, 0, 100) / 100 * (layer.motion === "fade-in" ? progress : layer.motion === "fade-out" ? 1-progress : layer.motion === "fade" ? Math.min(1,progress*5,(1-progress)*5) : 1);
+        const previewScale = layer.keyframesEnabled ? lerp(layer.scaleFrom, layer.scaleTo) : layer.scale * (layer.motion === "zoom-in" ? 0.65 + progress * 0.35 : layer.motion === "zoom-out" ? 1 - progress * 0.35 : 1);
+        const previewX = layer.keyframesEnabled ? lerp(layer.xFrom, layer.xTo) : layer.x;
+        const previewY = layer.keyframesEnabled ? lerp(layer.yFrom, layer.yTo) : layer.y;
+        const previewRotation = layer.keyframesEnabled ? lerp(layer.rotationFrom, layer.rotationTo) : layer.rotation;
         const scale = Math.min(width / ow, height / oh) * clamp(previewScale ?? 45, 5, 200) / 100;
         ctx.save(); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = layer.blendMode || "source-over";
         ctx.filter = Number(layer.blur) > 0 ? `blur(${clamp(layer.blur, 0, 24)}px)` : "none";
@@ -241,11 +247,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       media.muted = true;
       media.playsInline = true;
       media.preload = "auto";
-      media.onloadedmetadata = () => {
-        if (Number(clip.start) > 0) media.currentTime = Number(clip.start);
-        else if (media.readyState >= 2) draw(media);
-      };
-      media.onloadeddata = () => { if (Number(clip.start) <= 0) draw(media); };
+      media.onloadedmetadata = () => { media.currentTime = clamp(previewSourceTime, 0, Math.max(0, media.duration - 0.05)); };
+      media.onloadeddata = () => { if (Math.abs(media.currentTime - previewSourceTime) < 0.15) draw(media); };
       media.onseeked = () => draw(media);
       media.src = asset.signedUrl;
     }
@@ -255,7 +258,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       else if (media) media.onload = null;
       previewOverlays.forEach(({ media: overlay }) => { if (overlay instanceof HTMLVideoElement) { overlay.pause(); overlay.removeAttribute("src"); overlay.load(); } else overlay.onload = null; });
     };
-  }, [clips, overlayLayers, assets, aspectRatio, resolution, colour, brightness, contrast, saturation, title, subtitle, duration]);
+  }, [clips, timelineItems, overlayLayers, assets, aspectRatio, resolution, colour, brightness, contrast, saturation, title, subtitle, duration, playhead]);
 
   async function saveEditableProject() {
     if (!projectId || !onSaveProject) { setProjectSaveStatus("Cloud project saving is not connected."); return; }
@@ -936,6 +939,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         <label>Saturation · {saturation}%<input type="range" min="0" max="200" value={saturation} onChange={event => setSaturation(Number(event.target.value))} /></label>
         <button type="button" onClick={() => { setBrightness(100); setContrast(100); setSaturation(100); setColour("natural"); }}>Reset colour</button>
       </div>
+      <div className="nyx-editor-timeline-ruler"><div><strong>Timeline playhead</strong><small>{playhead.toFixed(2)}s / {duration.toFixed(2)}s</small></div><input type="range" min="0" max={Math.max(0.1, duration)} step="0.05" value={Math.min(playhead, duration)} onChange={e => setPlayhead(Number(e.target.value))} disabled={!clips.length} /></div>
       <div className="nyx-editor-preview">
         <canvas ref={canvasRef} width="360" height="640" aria-label="Video render canvas" />
         <small className="nyx-editor-preview-note">Frame preview · the full sequence is shown in the rendered video preview after export.</small>
@@ -985,6 +989,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       </div>
       <div className="nyx-editor-track">
         <strong>Timeline clips</strong>
+        <div className="nyx-editor-track-visual"><div className="nyx-editor-track-visual-label">V1 · Main picture</div><div className="nyx-editor-track-visual-lane">{timelineItems.map((item,index) => <div key={item.clip.segmentId || item.clip.id} className="nyx-editor-track-visual-clip" style={{ left: `${duration ? item.start / duration * 100 : 0}%`, width: `${duration ? item.length / duration * 100 : 0}%` }} title={`Clip ${index+1}: ${item.start.toFixed(1)}–${item.end.toFixed(1)}s`}>{index+1}</div>)}</div></div>
         {!clips.length && <small>Your clips will appear here in playback order.</small>}
         {clips.map((clip, index) => {
           const asset = assets.find(a => a.id === clip.id);
