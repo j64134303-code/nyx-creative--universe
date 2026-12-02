@@ -478,6 +478,23 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     setCaptions(current => current.map(item => item.id === id ? { ...item, [key]: key === "start" || key === "end" ? Math.max(0, Number(value) || 0) : value } : item));
   }
 
+  function exportCaptionsSrt() {
+    if (!captions.length) return;
+    const formatTime = seconds => {
+      const totalMs = Math.max(0, Math.round(Number(seconds || 0) * 1000));
+      const hours = Math.floor(totalMs / 3600000);
+      const minutes = Math.floor((totalMs % 3600000) / 60000);
+      const wholeSeconds = Math.floor((totalMs % 60000) / 1000);
+      const ms = totalMs % 1000;
+      return [hours, minutes, wholeSeconds].map(value => String(value).padStart(2, "0")).join(":") + "," + String(ms).padStart(3, "0");
+    };
+    const content = [...captions].sort((a,b) => a.start - b.start).map((caption,index) =>
+      (index + 1) + "\n" + formatTime(caption.start) + " --> " + formatTime(caption.end) + "\n" + String(caption.text || "").trim()
+    ).join("\n\n");
+    const url = URL.createObjectURL(new Blob([content], { type: "application/x-subrip;charset=utf-8" }));
+    const link = document.createElement("a"); link.href = url; link.download = "nyx-captions.srt"; link.click(); URL.revokeObjectURL(url);
+  }
+
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const waitFor = (element, eventName) => new Promise((resolve, reject) => {
     if ((eventName === "canplay" && element.readyState >= 3) || (eventName === "loadedmetadata" && element.readyState >= 1) || (eventName === "load" && element.complete)) { resolve(); return; }
@@ -1185,7 +1202,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         <label>On-screen title<input value={title} onChange={e => setTitle(e.target.value)} placeholder="Optional video title" /></label>
         <label>Subtitle / lower caption<input value={subtitle} onChange={e => setSubtitle(e.target.value)} placeholder="Optional subtitle or caption" /></label>
         <div className="nyx-editor-captions">
-          <strong>Timed subtitles & captions</strong>
+          <div className="nyx-editor-caption-heading"><strong>Timed subtitles & captions</strong><button type="button" onClick={exportCaptionsSrt} disabled={!captions.length}>Download SRT</button></div>
           <p>Add each caption with its start and end time. Captions are burned into the exported video at the selected times.</p>
           <textarea value={captionDraft} onChange={event => setCaptionDraft(event.target.value)} rows={2} placeholder="Type a subtitle or caption…" />
           <div className="nyx-editor-caption-add">
