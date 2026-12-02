@@ -1116,7 +1116,10 @@ export default function StudioWorkspace({
         studioId: "film",
         url: source.downloadUrl,
         sourceUrl: source.url || "",
-        creator: source.creator || ""
+        creator: source.creator || "",
+        license: source.license || "",
+        licenseUrl: source.licenseUrl || "",
+        attribution: source.attribution || ""
       });
       const refreshed = await listProjectAssets({ projectId });
       setProjectAssets(refreshed);
