@@ -851,6 +851,7 @@ export default function StudioWorkspace({
         const muteDialogue = /\b(?:mute|silence|turn off)\s+(?:the\s+)?(?:dialogue|voice|narration)\b/i.test(creatorMessage);
         const muteMusic = /\b(?:mute|silence|turn off)\s+(?:the\s+)?(?:music|soundtrack|score)\b/i.test(creatorMessage);
         const muteSfx = /\b(?:mute|silence|turn off)\s+(?:the\s+)?(?:sfx|sound effects?)\b/i.test(creatorMessage);
+        const beatSync = /\b(?:sync|synchroni[sz]e|align|cut)\b[\s\S]{0,45}\b(?:to|with|on)\s+(?:the\s+)?beat\b|\bbeatsync\b|\bbeat[- ]sync\b/i.test(creatorMessage);
         const brightnessMatch = creatorMessage.match(/\bbrightness\s*(?:to\s*)?(\d{2,3})\s*%/i);
         const contrastMatch = creatorMessage.match(/\bcontrast\s*(?:to\s*)?(\d{2,3})\s*%/i);
         const saturationMatch = creatorMessage.match(/\bsaturation\s*(?:to\s*)?(\d{1,3})\s*%/i);
@@ -890,6 +891,7 @@ export default function StudioWorkspace({
           muteDialogue,
           muteMusic,
           muteSfx,
+          beatSync,
           brightness: brightnessMatch ? Math.max(50, Math.min(150, Number(brightnessMatch[1]))) : undefined,
           contrast: contrastMatch ? Math.max(50, Math.min(150, Number(contrastMatch[1]))) : undefined,
           saturation: saturationMatch ? Math.max(0, Math.min(200, Number(saturationMatch[1]))) : undefined,
