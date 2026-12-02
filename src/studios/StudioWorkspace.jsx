@@ -15,7 +15,7 @@ import {
   editStudioMessage,
   updateStudioConversationProject
 } from "./StudioEngine";
-import { deleteProjectAsset, listProjectAssets, saveProjectAsset } from "./ProjectAssets";
+import { deleteProjectAsset, importDirectVideoUrl, listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import "./studios.css";
 import MessageContent from "../components/MessageContent";
 import FilmTimelineEditor from "./FilmTimelineEditor";
@@ -149,6 +149,8 @@ export default function StudioWorkspace({
   const [assetBusy, setAssetBusy] = useState(false);
   const [assetError, setAssetError] = useState("");
   const [assetNotice, setAssetNotice] = useState("");
+  const [directVideoUrl, setDirectVideoUrl] = useState("");
+  const [directVideoSourceUrl, setDirectVideoSourceUrl] = useState("");
   const [filmEditCommand, setFilmEditCommand] = useState(null);
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
@@ -1028,6 +1030,18 @@ export default function StudioWorkspace({
     }
   }
 
+  async function handleDirectVideoImport(event) {
+    event?.preventDefault?.();
+    if (!projectId || assetBusy || !directVideoUrl.trim()) return;
+    setAssetBusy(true); setAssetError(""); setAssetNotice("");
+    try {
+      await importDirectVideoUrl({ projectId, studioId: "film", url: directVideoUrl, sourceUrl: directVideoSourceUrl });
+      const refreshed = await listProjectAssets({ projectId });
+      setProjectAssets(refreshed); setDirectVideoUrl(""); setDirectVideoSourceUrl("");
+      setAssetNotice("Video imported to Project Files. It is now available in the Film timeline media library.");
+    } catch (err) { setAssetError(err.message || "NYX could not import this video URL."); }
+    finally { setAssetBusy(false); }
+  }
   async function handleAssetDelete(asset) {
     if (!asset || assetBusy) return;
     setAssetBusy(true);
@@ -1797,6 +1811,7 @@ export default function StudioWorkspace({
         {studioId === "film" && projectId && (
           <FilmTimelineEditor
             assets={projectAssets}
+            assetsReady={!assetsLoading}
             projectId={projectId}
             hidden
             autoCommand={filmEditCommand}
@@ -1982,6 +1997,17 @@ export default function StudioWorkspace({
         <footer className="nyx-chat-composer">
           <form onSubmit={handleSubmit}>
             <AttachmentPicker files={stagedAttachments} onChange={setStagedAttachments} disabled={loading} />
+            {studioId === "film" && (
+              <div className="nyx-direct-video-import" style={{ width: "100%", display: "grid", gap: 6, padding: "6px 2px" }}>
+                <div style={{ display: "grid", gap: 6 }}>
+                  <input aria-label="Direct video download URL" type="url" value={directVideoUrl} onChange={event => setDirectVideoUrl(event.target.value)} placeholder="Direct downloadable video-file URL…" disabled={assetBusy || !projectId} />
+                  <input aria-label="Original source post URL" type="url" value={directVideoSourceUrl} onChange={event => setDirectVideoSourceUrl(event.target.value)} placeholder="Original TikTok/post link (source credit)" disabled={assetBusy || !projectId} />
+                  <button type="button" onClick={() => handleDirectVideoImport()} disabled={assetBusy || !projectId || !directVideoUrl.trim()}>{assetBusy ? "Importing…" : "Import downloadable video"}</button>
+                  <small>Use a direct video-file URL from an official creator-enabled download. A post link or embed is not a video file.</small>
+                </div>
+              </div>
+            )}
+
             {studioId === "film" && (
               <div className="nyx-film-media-pickers" aria-label="Add media to film project">
                 <label className="nyx-chat-action" title="Choose photos from Gallery">
