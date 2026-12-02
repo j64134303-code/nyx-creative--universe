@@ -848,7 +848,7 @@ export default function StudioWorkspace({
         const contrastMatch = creatorMessage.match(/\bcontrast\s*(?:to\s*)?(\d{2,3})\s*%/i);
         const saturationMatch = creatorMessage.match(/\bsaturation\s*(?:to\s*)?(\d{1,3})\s*%/i);
         const overlayRequested = /\b(overlay|picture.?in.?picture|logo|watermark|put .{1,40} over|place .{1,40} over|add .{1,40} over)\b/i.test(creatorMessage);
-        const requestedTransition = creatorMessage.match(/\b(cut|fade|dissolve|wipe|zoom)\b/i)?.[1]?.toLowerCase();
+        const requestedTransition = creatorMessage.match(/\b(?:transition|transitions|between clips)[^.\n]{0,35}\b(cut|fade|dissolve|wipe|zoom)\b/i)?.[1]?.toLowerCase() || creatorMessage.match(/\b(cut|fade|dissolve|wipe|zoom)\s+transition\b/i)?.[1]?.toLowerCase();
         const explicitSpeed = Number(creatorMessage.match(/\b(0?\.\d+|[1-4](?:\.\d+)?)\s*x\b/i)?.[1]);
         const playbackRate = /\b(?:slow motion|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed)\b/i.test(creatorMessage) ? 0.5 :
           /\bquarter speed\b/i.test(creatorMessage) ? 0.25 :
