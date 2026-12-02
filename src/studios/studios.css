@@ -505,3 +505,12 @@
 .nyx-editor-overlay-head span{display:flex;gap:5px}
 .nyx-editor-overlay-head button{border:1px solid #59416f;border-radius:6px;background:#1b1424;color:#eee4f8;padding:5px 7px;font-size:9px}
 .nyx-editor-overlay-head button:disabled{opacity:.35}
+
+.nyx-editor-keyframe-toggle{display:flex;align-items:center;gap:7px;color:#e0d0f0;font-size:10px}
+.nyx-editor-keyframes{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid #59436e;border-radius:8px;background:#120d1a}
+.nyx-editor-keyframes>strong{font-size:10px;color:#eadcff}
+.nyx-editor-keyframes>label{display:flex;flex-direction:column;gap:4px;font-size:9px;color:#c9b7d8}
+.nyx-editor-keyframe-pair{display:grid;grid-template-columns:1fr 1fr;gap:7px;align-items:center}
+.nyx-editor-keyframe-pair>b{grid-column:1/-1;font-size:9px;color:#bda6d3}
+.nyx-editor-keyframe-pair label{display:flex;flex-direction:column;gap:3px;font-size:9px;color:#c9b7d8}
+.nyx-editor-keyframe-pair input{width:100%;min-width:0;box-sizing:border-box}
