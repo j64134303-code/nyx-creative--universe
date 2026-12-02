@@ -1041,6 +1041,12 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             <div className="nyx-editor-overlay-head"><b>V{index + 2} · {layer.type === "text" ? "Text: " + String(layer.text || "Untitled").slice(0, 32) : asset?.file_name || "Media layer"}</b><span><button type="button" onClick={() => moveOverlay(layer.id, -1)} disabled={index === 0}>Move up</button><button type="button" onClick={() => moveOverlay(layer.id, 1)} disabled={index === overlayLayers.length - 1}>Move down</button></span></div>
             {layer.type === "text" && <div className="nyx-editor-text-layer-controls">
               <label>Text<textarea rows={3} value={layer.text || ""} onChange={e => updateOverlay(layer.id, "text", e.target.value)} /></label>
+              <label>Start (s)<input type="number" min="0" step="0.1" value={layer.startAt} onChange={e => updateOverlay(layer.id, "startAt", Math.max(0, Number(e.target.value) || 0))} /></label>
+              <label>End (s)<input type="number" min="0.1" step="0.1" value={layer.endAt} onChange={e => updateOverlay(layer.id, "endAt", Math.max(Number(layer.startAt) + 0.1, Number(e.target.value) || 0.1))} /></label>
+              <label>Horizontal · {layer.x}%<input type="range" min="0" max="100" value={layer.x} onChange={e => updateOverlay(layer.id, "x", Number(e.target.value))} /></label>
+              <label>Vertical · {layer.y}%<input type="range" min="0" max="100" value={layer.y} onChange={e => updateOverlay(layer.id, "y", Number(e.target.value))} /></label>
+              <label>Opacity · {layer.opacity}%<input type="range" min="0" max="100" value={layer.opacity} onChange={e => updateOverlay(layer.id, "opacity", Number(e.target.value))} /></label>
+              <label>Rotation · {layer.rotation}°<input type="range" min="-180" max="180" value={layer.rotation} onChange={e => updateOverlay(layer.id, "rotation", Number(e.target.value))} /></label>
               <label>Font size<input type="number" min="12" max="240" value={layer.fontSize || 54} onChange={e => updateOverlay(layer.id, "fontSize", clamp(e.target.value, 12, 240))} /></label>
               <label>Text colour<input type="color" value={layer.color || "#ffffff"} onChange={e => updateOverlay(layer.id, "color", e.target.value)} /></label>
               <label>Outline colour<input type="color" value={layer.outlineColor || "#000000"} onChange={e => updateOverlay(layer.id, "outlineColor", e.target.value)} /></label>
