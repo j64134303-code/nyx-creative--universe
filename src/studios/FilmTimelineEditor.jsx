@@ -2,13 +2,21 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
 
-export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, autoCommand = null, onAutoResult, hidden = false }) {
+export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, autoCommand = null, onAutoResult, hidden = false }) {
   const [clips, setClips] = useState([]);
   const [musicId, setMusicId] = useState("");
   const [audioTracks, setAudioTracks] = useState([]);
   const [title, setTitle] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [captions, setCaptions] = useState([]);
+  const [captionDraft, setCaptionDraft] = useState("");
+  const [captionStart, setCaptionStart] = useState(0);
+  const [captionEnd, setCaptionEnd] = useState(3);
+  const [audioSearchQuery, setAudioSearchQuery] = useState("");
+  const [audioSearchResults, setAudioSearchResults] = useState([]);
+  const [audioSearching, setAudioSearching] = useState(false);
+  const [audioImporting, setAudioImporting] = useState("");
+  const [audioSearchError, setAudioSearchError] = useState("");
   const [aspectRatio, setAspectRatio] = useState("9:16");
   const [resolution, setResolution] = useState("720");
   const [colour, setColour] = useState("natural");
@@ -156,8 +164,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }
   function addAudioTrack(type = "music") {
     const firstAudio = audioAssets[0];
-    if (!firstAudio) { setError("Upload an audio file to this project first."); return; }
-    setAudioTracks(current => [...current, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: firstAudio.id, type, startAt: 0, inPoint: 0, outPoint: null, volume: type === "music" ? 35 : 85, fadeIn: 0, fadeOut: 0 }]);
+    if (!firstAudio) { setError("No audio file is available in this project yet. Search the sound library below or upload an audio file."); return; }
+    setAudioTracks(current => [...current, { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: firstAudio.id, type, startAt: 0, inPoint: 0, outPoint: null, volume: type === "music" ? 35 : 85, fadeIn: type === "music" ? 0.5 : 0, fadeOut: type === "music" ? 0.5 : 0 }]);
     if (type === "music") setMusicId(firstAudio.id);
     setError("");
   }
@@ -175,6 +183,60 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       return next;
     });
   }
+  async function searchOpenverseAudio() {
+    const query = audioSearchQuery.trim();
+    if (query.length < 2) { setAudioSearchError("Enter at least two words or characters to search."); return; }
+    setAudioSearching(true); setAudioSearchError(""); setAudioSearchResults([]);
+    try {
+      const params = new URLSearchParams({ q: query, license_type: "commercial,modification", filter_dead: "true", page_size: "12", mature: "false" });
+      const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error(response.status === 429 ? "The open audio library is busy. Wait a moment and search again." : "The audio library could not complete this search.");
+      const data = await response.json();
+      const results = Array.isArray(data.results) ? data.results.filter(item => item.url && item.foreign_landing_url && item.license_url) : [];
+      setAudioSearchResults(results);
+      if (!results.length) setAudioSearchError("No importable matches were returned. Try a shorter or more specific search.");
+    } catch (searchError) { setAudioSearchError(searchError.message || "Audio search failed."); }
+    finally { setAudioSearching(false); }
+  }
+
+  async function importOpenverseAudio(item) {
+    if (!onSaveAudio) { setAudioSearchError("Project audio saving is not connected in this workspace yet."); return; }
+    setAudioImporting(item.id); setAudioSearchError("");
+    try {
+      const response = await fetch(item.url, { mode: "cors" });
+      if (!response.ok) throw new Error("The source did not allow the audio file to be retrieved. Open its source page to review it or use another result.");
+      const blob = await response.blob();
+      if (!blob.size) throw new Error("The source returned an empty audio file.");
+      if (blob.size > 50 * 1024 * 1024) throw new Error("This audio file is larger than NYX’s 50 MB project-file limit.");
+      const extension = String(item.filetype || "mp3").replace(/[^a-z0-9]/gi, "").toLowerCase() || "mp3";
+      const safeTitle = String(item.title || "openverse-audio").replace(/[^a-z0-9_-]+/gi, "-").slice(0, 70) || "openverse-audio";
+      const mimeType = blob.type && blob.type.startsWith("audio/") ? blob.type : (extension === "wav" ? "audio/wav" : extension === "ogg" ? "audio/ogg" : "audio/mpeg");
+      const file = new File([blob], safeTitle + "." + extension, { type: mimeType });
+      const metadata = { createdBy: "nyx-openverse-audio-search", provider: item.provider || item.source || "Openverse", sourceUrl: item.foreign_landing_url, mediaUrl: item.url, title: item.title || "", creator: item.creator || "", creatorUrl: item.creator_url || "", license: item.license || "", licenseVersion: item.license_version || "", licenseUrl: item.license_url || "", attribution: item.attribution || "", commercialUseFiltered: true, modificationUseFiltered: true };
+      const saved = await onSaveAudio(file, metadata);
+      if (!saved?.id) throw new Error("The audio downloaded, but NYX did not return a saved project-file record.");
+      const track = { id: "openverse-" + item.id, assetId: saved.id, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: 0.5, fadeOut: 0.5 };
+      setAudioTracks(current => [...current, track]);
+      setMusicId(saved.id);
+      setMessage("Audio imported to Project Files and added as background music at 35% volume with 0.5-second fades. Check the creator and licence details before publishing.");
+    } catch (importError) { setAudioSearchError(importError.message || "NYX could not import this audio."); }
+    finally { setAudioImporting(""); }
+  }
+
+  function addCaption() {
+    const text = captionDraft.trim();
+    const start = Math.max(0, Number(captionStart) || 0);
+    const end = Math.max(start + 0.1, Number(captionEnd) || start + 0.1);
+    if (!text) { setError("Write the caption text first."); return; }
+    setCaptions(current => [...current, { id: "caption-" + Date.now().toString(36), start, end, text }].sort((a, b) => a.start - b.start).slice(0, 100));
+    setCaptionDraft("");
+    setError("");
+  }
+
+  function updateCaption(id, key, value) {
+    setCaptions(current => current.map(item => item.id === id ? { ...item, [key]: key === "start" || key === "end" ? Math.max(0, Number(value) || 0) : value } : item));
+  }
+
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const waitFor = (element, eventName) => new Promise((resolve, reject) => {
     if ((eventName === "canplay" && element.readyState >= 3) || (eventName === "loadedmetadata" && element.readyState >= 1) || (eventName === "load" && element.complete)) { resolve(); return; }
@@ -292,7 +354,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const rate = item.asset.asset_type === "video" ? clamp(item.clip.playbackRate || 1, 0.25, 4) : 1;
         return sum + sourceDuration / rate;
       }, 0);
-      const effectiveAudioTracks = audioTracks.length ? audioTracks : (musicId ? [{ id: "legacy-music", assetId: musicId, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: Number(musicSettings.fadeIn) || 0, fadeOut: Number(musicSettings.fadeOut) || 0 }] : []);
+      const effectiveAudioTracks = audioTracks.length ? audioTracks : (musicId ? [{ id: "legacy-music", assetId: musicId, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: musicSettings.fadeIn == null ? 0.5 : Number(musicSettings.fadeIn), fadeOut: musicSettings.fadeOut == null ? 0.5 : Number(musicSettings.fadeOut) }] : []);
       if (effectiveAudioTracks.length) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextClass) throw new Error("This browser does not support audio mixing for video export.");
@@ -404,7 +466,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           const maxWidth = width * 0.88;
-          const words = captionText.split(/\\s+/);
+          const words = captionText.split(/\s+/);
           const lines = [];
           let line = "";
           for (const word of words) {
@@ -573,8 +635,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       volume: type === "music"
         ? clamp(autoCommand.musicVolume ?? 32, 0, 100)
         : type === "dialogue" ? 90 : 72,
-      fadeIn: type === "music" ? 1.5 : 0.15,
-      fadeOut: type === "music" ? 2 : 0.3
+      fadeIn: type === "music" ? 0.5 : 0.15,
+      fadeOut: type === "music" ? 0.5 : 0.3
     }));
     setAudioTracks(nextAudioTracks);
     const firstMusic = nextAudioTracks.find(track => track.type === "music");
@@ -616,6 +678,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       </div>
       <div className="nyx-editor-preview">
         <canvas ref={canvasRef} width="360" height="640" aria-label="Video render canvas" />
+        <small className="nyx-editor-preview-note">Frame preview · the full sequence is shown in the rendered video preview after export.</small>
       </div>
       <div className="nyx-editor-library">
         <strong>Available photos & videos</strong>
@@ -634,15 +697,30 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               <label>In (s)<input type="number" min="0" step="0.1" value={clip.start} onChange={e => updateClip(segmentId, "start", Math.max(0, Number(e.target.value) || 0))} /></label>
               <label>Out (s)<input type="number" min={Number(clip.start) + 0.5} step="0.1" value={clip.end} onChange={e => updateClip(segmentId, "end", Math.max(Number(clip.start) + 0.5, Number(e.target.value) || 0.5))} /></label>
               <label>Speed<select value={clip.playbackRate || 1} onChange={e => updateClip(segmentId, "playbackRate", Number(e.target.value))}><option value="0.25">0.25×</option><option value="0.5">0.5× slow</option><option value="0.75">0.75×</option><option value="1">1× normal</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
-              <label>Transition<select value={clip.transition} onChange={e => updateClip(segmentId, "transition", e.target.value)}><option value="cut">Cut</option><option value="fade">Crossfade</option><option value="wipe">Wipe</option><option value="zoom">Zoom</option></select></label>
+              <label>Transition<select value={clip.transition} onChange={e => updateClip(segmentId, "transition", e.target.value)}><option value="cut">Cut</option><option value="fade">Crossfade</option><option value="dissolve">Dissolve</option><option value="wipe">Wipe</option><option value="zoom">Zoom</option></select></label>
               <button type="button" onClick={() => moveClip(index, -1)} disabled={index === 0}>↑</button>
               <button type="button" onClick={() => moveClip(index, 1)} disabled={index === clips.length - 1}>↓</button>
             </div>
           </div>;
         })}
       </div>
-      {renderedUrl && <div className="nyx-editor-output"><strong>Latest rendered video</strong><video src={renderedUrl} controls playsInline /><a href={renderedUrl} download={`nyx-edited-video.${renderedExtension}`}>Download edited video</a></div>}
+      {renderedUrl && <div className="nyx-editor-output"><strong>Latest rendered video · full-sequence playback</strong><video src={renderedUrl} controls playsInline /><a href={renderedUrl} download={`nyx-edited-video.${renderedExtension}`}>Download edited video</a></div>}
       <div className="nyx-editor-export">
+        <div className="nyx-editor-audio-search">
+          <strong>Find music & sound effects</strong>
+          <p>Search openly licensed audio. NYX filters for licences allowing commercial use and adaptation, shows the creator and licence, then imports the selected file into this project.</p>
+          <div className="nyx-editor-audio-search-row">
+            <input value={audioSearchQuery} onChange={event => setAudioSearchQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") searchOpenverseAudio(); }} placeholder="e.g. dragon roar, ancient wind, dark orchestral music" aria-label="Search music and sound effects" />
+            <button type="button" onClick={searchOpenverseAudio} disabled={audioSearching}>{audioSearching ? "Searching…" : "Search audio"}</button>
+          </div>
+          {audioSearchError && <p className="nyx-media-error">{audioSearchError}</p>}
+          {audioSearchResults.map(item => <div className="nyx-editor-audio-result" key={item.id}>
+            <div><b>{item.title || "Untitled audio"}</b><small>{item.creator || "Creator not listed"} · {item.provider || item.source || "Openverse"} · {String(item.license || "").toUpperCase()}{item.license_version ? " " + item.license_version : ""}</small></div>
+            <audio controls preload="none" src={item.url}>Audio preview is not supported by this browser.</audio>
+            <div className="nyx-editor-audio-result-links"><a href={item.foreign_landing_url} target="_blank" rel="noreferrer">Original source</a><a href={item.license_url} target="_blank" rel="noreferrer">Licence details</a><button type="button" onClick={() => importOpenverseAudio(item)} disabled={Boolean(audioImporting)}>{audioImporting === item.id ? "Importing…" : "Import & add to timeline"}</button></div>
+            {item.attribution && <small className="nyx-editor-attribution">{item.attribution}</small>}
+          </div>)}
+        </div>
         <div className="nyx-editor-audio-mixer">
           <div className="nyx-editor-audio-heading"><strong>Audio mixer · Separate tracks</strong><small>{audioTracks.length} audio tracks</small></div>
           <div className="nyx-editor-audio-add">
@@ -677,6 +755,23 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         {beatMessage && <p className="nyx-editor-message">{beatMessage}</p>}
         <label>On-screen title<input value={title} onChange={e => setTitle(e.target.value)} placeholder="Optional video title" /></label>
         <label>Subtitle / lower caption<input value={subtitle} onChange={e => setSubtitle(e.target.value)} placeholder="Optional subtitle or caption" /></label>
+        <div className="nyx-editor-captions">
+          <strong>Timed subtitles & captions</strong>
+          <p>Add each caption with its start and end time. Captions are burned into the exported video at the selected times.</p>
+          <textarea value={captionDraft} onChange={event => setCaptionDraft(event.target.value)} rows={2} placeholder="Type a subtitle or caption…" />
+          <div className="nyx-editor-caption-add">
+            <label>Start (seconds)<input type="number" min="0" step="0.1" value={captionStart} onChange={event => setCaptionStart(event.target.value)} /></label>
+            <label>End (seconds)<input type="number" min="0.1" step="0.1" value={captionEnd} onChange={event => setCaptionEnd(event.target.value)} /></label>
+            <button type="button" onClick={addCaption}>＋ Add caption</button>
+          </div>
+          {captions.map((caption, index) => <div className="nyx-editor-caption-row" key={caption.id || index}>
+            <textarea rows={2} value={caption.text} onChange={event => updateCaption(caption.id, "text", event.target.value)} aria-label="Caption text" />
+            <label>Start<input type="number" min="0" step="0.1" value={caption.start} onChange={event => updateCaption(caption.id, "start", event.target.value)} /></label>
+            <label>End<input type="number" min="0.1" step="0.1" value={caption.end} onChange={event => updateCaption(caption.id, "end", event.target.value)} /></label>
+            <button type="button" onClick={() => setCaptions(current => current.filter(item => item.id !== caption.id))}>Remove</button>
+          </div>)}
+          {!captions.length && <small>No timed captions added yet.</small>}
+        </div>
         <button type="button" onClick={exportVideo} disabled={exporting || !clips.length}>{exporting ? "Rendering video…" : "Render & export video"}</button>
         {exporting && <div className="nyx-editor-progress"><span style={{ width: progress + "%" }} /></div>}
         {message && <p className="nyx-editor-message">{message}</p>}
