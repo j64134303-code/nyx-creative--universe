@@ -659,10 +659,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (Number.isFinite(autoCommand.contrast)) setContrast(clamp(autoCommand.contrast, 50, 150));
     if (Number.isFinite(autoCommand.saturation)) setSaturation(clamp(autoCommand.saturation, 0, 200));
     if (autoCommand.resolution) setResolution(autoCommand.resolution);
-    const requestsLibraryAudio = /\\b(find|search|source|retrieve|add)\\b[\\s\\S]{0,90}\\b(background music|music|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps)\\b/i.test(prompt) && !/\\b(real released song|song by|track by|official recording|specific artist)\\b/i.test(prompt) && availableAudio.length === 0;
+    const requestsLibraryAudio = /\b(find|search|source|retrieve|add)\b[\s\S]{0,90}\b(background music|music|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps)\b/i.test(prompt) && !/\b(real released song|song by|track by|official recording|specific artist)\b/i.test(prompt) && availableAudio.length === 0;
     if (requestsLibraryAudio && onSaveAudio) {
       setAutoAudioPending(true);
-      const audioQuery = String(autoCommand.prompt || "").replace(/[^a-z0-9\\s]/gi, " ").trim().slice(0, 200);
+      const audioQuery = String(autoCommand.prompt || "").replace(/[^a-z0-9\s]/gi, " ").trim().slice(0, 200);
       (async () => {
         try {
           const params = new URLSearchParams({ q: audioQuery, license_type: "commercial,modification", filter_dead: "true", page_size: "12", mature: "false" });
