@@ -5062,10 +5062,13 @@ async function handleRunwayVideoAction(
       if (!GROQ_API_KEY) throw new Error("Visual inspection is not configured. Add GROQ_API_KEY to Supabase Edge Function secrets.");
       const nyxTaskId = typeof body.taskId === "string" ? body.taskId.trim() : "";
       if (!isValidUUID(nyxTaskId)) throw new Error("A valid NYX video task ID is required for visual inspection.");
-      const frames = Array.isArray(body.frames) ? body.frames.slice(0, 3) : [];
-      if (frames.length !== 3 || frames.some(frame => typeof frame !== "string" || !/^data:image\/(jpeg|png|webp);base64,/i.test(frame) || frame.length > 1_500_000)) {
-        throw new Error("Visual inspection needs three browser-captured JPG, PNG or WebP frames, each under 4 MB.");
+      const frames = Array.isArray(body.frames) ? body.frames.slice(0, 12) : [];
+      if (frames.length < 6 || frames.length > 12 || frames.some(frame => typeof frame !== "string" || !/^data:image\\/(jpeg|png|webp);base64,/i.test(frame) || frame.length > 800_000)) {
+        throw new Error("Video analysis needs 6–12 chronological JPG, PNG or WebP samples, each under 800 KB.");
       }
+      const frameTimes = Array.isArray(body.frameTimes)
+        ? body.frameTimes.slice(0, frames.length).map((value: unknown) => typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(86400, value)) : null)
+        : [];
       const { data: savedTask, error: taskError } = await client
         .from("nyx_studio_tasks")
         .select("id, project_id, user_id, status, result, instructions")
@@ -5078,30 +5081,64 @@ async function handleRunwayVideoAction(
       if (String(savedTask.result?.runwayStatus || "").toUpperCase() !== "SUCCEEDED") {
         throw new Error("NYX can inspect only a video that the provider marked as successfully generated.");
       }
-      const visionResponse = await fetchWithTimeout(GROQ_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + GROQ_API_KEY },
-        body: JSON.stringify({
-          model: "qwen/qwen3.8-27b",
-          messages: [{
-            role: "user",
-            content: [
-              { type: "text", text: "You are a film visual quality-control inspector. These are three chronological sampled frames from one generated shot. Inspect only visible evidence. Return strict JSON with keys verdict (PASS, NEEDS_REVIEW, or REJECTED), confidence (0-1), checks (array of objects with check, status PASS/FAIL/UNCERTAIN, evidence), defects (array of concrete visible defects), and limitations (array). Check human/animal anatomy and realism, identity consistency between frames, wardrobe/props, location/environment continuity, action plausibility, crowd gaze/blocking when visible, vehicle/object interaction when visible, framing and obvious generation artifacts. Do not infer unseen motion or claim a full-motion inspection: three still frames cannot prove movement between samples. Use NEEDS_REVIEW when a requirement cannot be verified. Use REJECTED only for clear visible contradictions or serious defects. If no approved visual brief is included, say identity and story matching cannot be fully verified. Approved brief: " + String(savedTask.instructions || "").slice(0, 3000) }
-              },
-              ...frames.map((url: string) => ({ type: "image_url", image_url: { url } }))
-            ]
-          }],
-          temperature: 0.1,
-          max_tokens: 1800,
-          response_format: { type: "json_object" }
-        })
-      }, 45000);
-      if (!visionResponse.ok) throw new Error("Groq visual inspection returned HTTP " + visionResponse.status + ".");
-      const visionPayload = await visionResponse.json();
-      const rawInspection = visionPayload?.choices?.[0]?.message?.content;
-      if (typeof rawInspection !== "string") throw new Error("The visual inspector did not return a structured report.");
-      let inspection: Record<string, unknown>;
-      try { inspection = JSON.parse(rawInspection); } catch { throw new Error("The visual inspector returned an unreadable report. The shot remains unreviewed."); }
+      const analysisWindows: Array<Record<string, unknown>> = [];
+      for (let offset = 0; offset < frames.length; offset += 3) {
+        const windowFrames = frames.slice(offset, offset + 3);
+        const windowNumber = Math.floor(offset / 3) + 1;
+        const timeLabels = windowFrames.map((_: string, index: number) => {
+          const seconds = frameTimes[offset + index];
+          return seconds === null || seconds === undefined ? "sample " + (offset + index + 1) : "at " + seconds.toFixed(1) + " seconds";
+        });
+        const visionResponse = await fetchWithTimeout(GROQ_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + GROQ_API_KEY },
+          body: JSON.stringify({
+            model: "qwen/qwen3.8-27b",
+            messages: [{
+              role: "user",
+              content: [
+                { type: "text", text: "You are NYX's professional film-footage analyst. These are chronological samples " + (offset + 1) + "–" + (offset + windowFrames.length) + " from a real video, in timeline order (" + timeLabels.join(", ") + "). Analyse what is visibly supported. Return strict JSON with keys verdict (PASS, NEEDS_REVIEW, REJECTED), confidence (0-1), sceneDescription, peopleAndCharacters (array), animals (array), actionsAndMovement (array), continuity (array), audioNotProvided (boolean), checks (array of objects with check, status PASS/FAIL/UNCERTAIN, evidence), defects (array), and limitations (array). Inspect human realism and anatomy, face/appearance consistency, clothing, props, animal anatomy/behaviour, location/weather/lighting, screen direction, body movement/action progression between sampled moments, crowd blocking, vehicle/object interactions, camera framing, and visible AI artifacts. Distinguish actual recorded people from synthetic-looking imagery only when visibly clear; do not claim identity verification or identify a real person. Do not invent dialogue or sounds. These are sampled frames, not continuous footage: explicitly state that subtle motion, lip sync, sound, and events between samples cannot be fully verified. Use NEEDS_REVIEW if important evidence is insufficient; REJECTED only for clear serious visible defects. Creator brief: " + String(savedTask.instructions || "").slice(0, 3000) }
+                ,
+                ...windowFrames.map((url: string) => ({ type: "image_url", image_url: { url } }))
+              ]
+            }],
+            temperature: 0.1,
+            max_tokens: 1800,
+            response_format: { type: "json_object" }
+          })
+        }, 45000);
+        if (!visionResponse.ok) throw new Error("Groq video analysis window " + windowNumber + " returned HTTP " + visionResponse.status + ".");
+        const visionPayload = await visionResponse.json();
+        const rawInspection = visionPayload?.choices?.[0]?.message?.content;
+        if (typeof rawInspection !== "string") throw new Error("The video analyst returned no structured report for window " + windowNumber + ".");
+        let windowReport: Record<string, unknown>;
+        try { windowReport = JSON.parse(rawInspection); } catch { throw new Error("The video analyst returned an unreadable report for window " + windowNumber + "."); }
+        analysisWindows.push({ window: windowNumber, firstFrame: offset + 1, lastFrame: offset + windowFrames.length, times: timeLabels, ...windowReport });
+      }
+      const windowVerdicts = analysisWindows.map(item => String(item.verdict || "NEEDS_REVIEW"));
+      const aggregateVerdict = windowVerdicts.includes("REJECTED")
+        ? "REJECTED"
+        : windowVerdicts.includes("NEEDS_REVIEW") || windowVerdicts.some(value => value !== "PASS")
+          ? "NEEDS_REVIEW" : "PASS";
+      const inspection: Record<string, unknown> = {
+        verdict: aggregateVerdict,
+        confidence: analysisWindows.length
+          ? analysisWindows.reduce((sum, item) => sum + (typeof item.confidence === "number" ? item.confidence : 0), 0) / analysisWindows.length
+          : 0,
+        checks: analysisWindows.flatMap(item => Array.isArray(item.checks) ? item.checks : []),
+        defects: analysisWindows.flatMap(item => Array.isArray(item.defects) ? item.defects : []),
+        limitations: [
+          "Analysis uses " + frames.length + " evenly spaced video samples in " + analysisWindows.length + " temporal windows, not continuous frame-by-frame playback.",
+          "Fast action, exact movement between samples, lip-sync, dialogue accuracy and audio quality require dedicated motion/audio analysis and human review.",
+          ...analysisWindows.flatMap(item => Array.isArray(item.limitations) ? item.limitations : [])
+        ],
+        sceneDescriptions: analysisWindows.map(item => item.sceneDescription).filter(Boolean),
+        peopleAndCharacters: analysisWindows.flatMap(item => Array.isArray(item.peopleAndCharacters) ? item.peopleAndCharacters : []),
+        animals: analysisWindows.flatMap(item => Array.isArray(item.animals) ? item.animals : []),
+        actionsAndMovement: analysisWindows.flatMap(item => Array.isArray(item.actionsAndMovement) ? item.actionsAndMovement : []),
+        continuity: analysisWindows.flatMap(item => Array.isArray(item.continuity) ? item.continuity : []),
+        analysisWindows
+      };
       let referenceComparison: Record<string, unknown> | null = null;
       const referenceIds = Array.isArray(savedTask.input_context?.referenceAssetIds)
         ? savedTask.input_context.referenceAssetIds.filter((value: unknown): value is string => typeof value === "string" && isValidUUID(value)).slice(0, 2)
@@ -5132,7 +5169,7 @@ async function handleRunwayVideoAction(
                 role: "user",
                 content: [
                   { type: "text", text: "Compare the generated middle frame (first image) with the approved character, animal, prop or location reference images that follow. Identify only visible matching or conflicting features. Return strict JSON with keys verdict (PASS, NEEDS_REVIEW, REJECTED), matches (array), mismatches (array), limitations (array). Do not claim exact identity verification from a single frame. If the reference images show different subjects, state that comparison is ambiguous. Generated frame first; approved references follow." },
-                  { type: "image_url", image_url: { url: frames[1] } },
+                  { type: "image_url", image_url: { url: frames[Math.floor(frames.length / 2)] } },
                   ...referenceUrls.map((url: string) => ({ type: "image_url", image_url: { url } }))
                 ]
               }],
@@ -5165,7 +5202,9 @@ async function handleRunwayVideoAction(
           provider: "Groq Qwen vision",
           model: "qwen/qwen3.8-27b",
           inspectedAt: new Date().toISOString(),
-          sampledFrames: 3,
+          sampledFrames: frames.length,
+          analysisWindows: analysisWindows.length,
+          analysisType: "multi-window-temporal-sample",
           verdict,
           report: inspection
         }
@@ -5185,7 +5224,7 @@ async function handleRunwayVideoAction(
         taskId: nyxTaskId,
         inspection: savedResult.visualInspection,
         message: verdict === "PASS"
-          ? "Visual sample inspection passed. Full-motion and creator review are still required."
+          ? "Multi-window video analysis passed its sampled-frame checks. Continuous motion, audio and creator review are still required."
           : verdict === "REJECTED"
             ? "Visual inspection found visible defects. Keep this shot out of the approved edit until corrected."
             : "Visual inspection needs human review. This shot is not approved for final assembly."
