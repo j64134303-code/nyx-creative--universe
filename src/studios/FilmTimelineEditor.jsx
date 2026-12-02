@@ -156,8 +156,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   useEffect(() => {
     setLoadedStorageKey("");
     try {
-      hasLocalSavedRef.current = Boolean(localStorage.getItem(storageKey));
-      const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      const localSnapshot = JSON.parse(localStorage.getItem(storageKey) || "null");
+      hasLocalSavedRef.current = Boolean(localSnapshot && ((localSnapshot.clips || []).length || (localSnapshot.overlayLayers || []).length || (localSnapshot.audioTracks || []).length || localSnapshot.title || localSnapshot.subtitle || (localSnapshot.captions || []).length));
+      const saved = localSnapshot || {};
       setClips(Array.isArray(saved.clips) ? saved.clips : []);
       setOverlayLayers(Array.isArray(saved.overlayLayers) ? saved.overlayLayers.slice(0, 30) : []);
       setMusicId(typeof saved.musicId === "string" ? saved.musicId : "");
