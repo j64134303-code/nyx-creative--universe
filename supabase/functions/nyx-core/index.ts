@@ -3989,7 +3989,7 @@ function buildNYXConversationMessages(
   // Work backwards so the most recent older decisions survive when the
   // summary budget is reached, then restore chronological order for the model.
   for (const message of [...earlierHistory].reverse()) {
-    const normalized = message.content.replace(/\\s+/g, " ").trim();
+    const normalized = message.content.replace(/\s+/g, " ").trim();
     if (!normalized || remainingChars <= 0) continue;
 
     const allowance = Math.min(
@@ -4016,8 +4016,8 @@ function buildNYXConversationMessages(
 
   if (compactedLines.length > 0) {
     systemContext +=
-      "\\n\\nCOMPACTED EARLIER CONVERSATION (chronological; source messages remain saved in the conversation):\\n" +
-      compactedLines.join("\\n");
+      "\n\nCOMPACTED EARLIER CONVERSATION (chronological; source messages remain saved in the conversation):\n" +
+      compactedLines.join("\n");
   }
 
   const history: NYXProviderMessage[] =
