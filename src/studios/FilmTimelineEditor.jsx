@@ -186,6 +186,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   useEffect(() => {
     if (loadedStorageKey !== storageKey) return;
     try {
+      if (clips.length || overlayLayers.length || audioTracks.length || title || subtitle || captions.length) hasLocalSavedRef.current = true;
       localStorage.setItem(storageKey, JSON.stringify({ clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume, frameRate, videoBitrate }));
     } catch {}
   }, [loadedStorageKey, storageKey, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume, frameRate, videoBitrate]);
