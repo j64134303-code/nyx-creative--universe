@@ -706,10 +706,12 @@ export default function StudioWorkspace({
       const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVideoProjectAssets && !explicitlyRequestsAIGeneration;
       const shouldSearchAudioOnly = studioId === "film" && Boolean(projectForRequest) && !hasVisualProjectAssets &&
         /\b(find|search|source|retrieve|add|include|put|place|choose)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(creatorMessage);
+      // Only treat a message as a Runway status question when the creator
+      // directly asks about Runway's connection. A negative instruction such
+      // as "do not use Runway" must never trigger a provider check.
       const isRunwayConnectionQuestion =
-        studioId === "film" && !isRealFootageOnlyRequest &&
-        /runway|runaway/.test(normalizedCreatorMessage) &&
-        /(check|connect|connection|connected|status|condition|authenticate|authentication|working|available)/.test(normalizedCreatorMessage);
+        studioId === "film" && !isRealFootageOnlyRequest && !explicitlyDeclinesAIGeneration &&
+        /(?:is\\s+runway\\s+connected|check\\s+runway(?:'s)?\\s+(?:connection|status|credentials)|runway\\s+(?:connection|status|credentials)\\s+(?:check|status))/i.test(creatorMessage);
 
       if (isRunwayConnectionQuestion) {
         if (!projectForRequest) {
@@ -785,7 +787,7 @@ export default function StudioWorkspace({
           ? ` I can see ${externalVideoLinkCount} video reference link(s), but links are not editable video files.`
           : "";
         output = {
-          response: "I understand — this is a real-footage edit, not an AI-generation job. I haven't downloaded or imported any footage, and I won't contact Runway or Kling or spend generation credits." + sourceNote + " Please attach the actual video files to this project. Once they're uploaded, I'll check which files open, build the edit from those files, and show you a playable preview before export. I won't invent timestamps or claim an edit is complete.",
+          response: "These are reference links, not editable footage." + sourceNote + " Upload the actual video files. I won't use Runway/Kling, generate footage, or spend credits.",
           sources: [],
           provider: "NYX",
           deliverables: []
