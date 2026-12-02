@@ -11,8 +11,9 @@ export const STUDIO_REGISTRY = [
       "Storyboards, shot lists, schedules, budgets and call-sheet planning",
       "Cinematography, camera, lens, lighting and blocking plans",
       "Video production, reference management, render tracking and version control",
-      "Picture editing, sequencing, trimming, transitions, colour and visual effects",
-      "Dialogue, voice, Foley, ambience, sound effects, music and audio post-production",
+      "Picture editing, multi-layer compositing, clip transforms, opacity, blend modes, motion presets, trimming, splitting and transitions",
+      "Colour correction, grading controls, titles, timed captions, audio mixing, dialogue, Foley, ambience and sound design",
+      "Editable project snapshots, local autosave, undo/redo, preview, render and export delivery",
       "Continuity, story, visual, audio, technical, rights and delivery audits",
       "Subtitles, trailers, promotional assets and final delivery planning"
     ],
@@ -24,7 +25,7 @@ export const STUDIO_REGISTRY = [
       "Cinematography techniques"
     ],
     collaborators: ["characters", "books", "research", "animation", "audio", "music", "voice"],
-    production: "Planning and creative development are available in NYX. Actual image/video rendering, timeline editing, audio rendering/mixing and final media export require connected services or editing software; never report these as completed until verified."
+    production: "Film development, project planning, a browser-based multi-track timeline, layered image/video compositing, basic motion and blend effects, audio mixing, captions, local autosave, undo/redo and browser export are built into NYX. Advanced GPU effects, professional colour scopes, motion tracking, keying/rotoscoping, high-end codec pipelines and AI image/video generation require compatible connected engines. Verify every render and export before reporting completion."
   },
   {
     id: "music",
