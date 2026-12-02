@@ -30,7 +30,7 @@ export default function FilmSceneShotManager({ projectId, projectAssets = [], on
   useEffect(() => {
     if (!projectId || loadedKey !== storageKey || hasLocalScenesRef.current) return;
     const snapshot = projectAssets.filter(asset => asset.file_name === "nyx-film-scene-shot-plan.json" && asset.signedUrl).sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
-    if (!snapshot) { hasLocalScenesRef.current = true; return; }
+    if (!snapshot) return;
     hasLocalScenesRef.current = true;
     let cancelled = false;
     fetch(snapshot.signedUrl).then(response => { if (!response.ok) throw new Error("Could not restore the saved scene plan."); return response.json(); }).then(saved => {
