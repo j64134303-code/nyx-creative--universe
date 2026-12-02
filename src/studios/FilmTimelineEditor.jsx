@@ -324,7 +324,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   useEffect(() => {
     if (!projectId || loadedStorageKey !== storageKey || hasLocalSavedRef.current) return;
     const snapshot = [...assets].filter(asset => asset.file_name === "nyx-film-edit-project.json" && asset.signedUrl).sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
-    if (!snapshot) { hasLocalSavedRef.current = true; return; }
+    if (!snapshot) return;
     hasLocalSavedRef.current = true;
     let cancelled = false;
     fetch(snapshot.signedUrl).then(response => { if (!response.ok) throw new Error("Could not download the saved edit project."); return response.json(); }).then(saved => {
