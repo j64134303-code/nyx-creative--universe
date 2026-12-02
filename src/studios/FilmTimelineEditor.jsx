@@ -2,19 +2,34 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
 
-function drawTextOverlay(ctx, layer, width, height) {
+function drawTextOverlay(ctx, layer, width, height, timelineTime = 0, total = 0) {
   const text = String(layer.text || "").slice(0, 1200);
-  if (!text) return;
-  const fontSize = clamp(layer.fontSize ?? 54, 12, 240) * width / 720;
+  const startAt = Number(layer.startAt || 0);
+  const endAt = Number(layer.endAt ?? total ?? 0);
+  if (!text || timelineTime < startAt || timelineTime >= endAt) return;
+  const progress = clamp((timelineTime - startAt) / Math.max(0.1, endAt - startAt), 0, 1);
+  const easing = layer.easing === "ease-in" ? progress * progress : layer.easing === "ease-out" ? 1 - (1 - progress) * (1 - progress) : layer.easing === "ease-in-out" ? progress * progress * (3 - 2 * progress) : progress;
+  const interpolate = (from, to, fallback) => Number(from ?? fallback) + (Number(to ?? from ?? fallback) - Number(from ?? fallback)) * easing;
+  const motion = layer.motion || "none";
+  const animatedScale = layer.keyframesEnabled ? clamp(interpolate(layer.scaleFrom, layer.scaleTo, 100), 5, 300) : (motion === "zoom-in" ? 65 + progress * 35 : motion === "zoom-out" ? 100 - progress * 35 : 100);
+  const animatedOpacity = layer.keyframesEnabled ? clamp(interpolate(layer.opacityFrom, layer.opacityTo, 100), 0, 100) : clamp(layer.opacity ?? 100, 0, 100) * (motion === "fade-in" ? progress : motion === "fade-out" ? 1 - progress : motion === "fade" ? Math.min(1, progress * 5, (1 - progress) * 5) : 1);
+  const animatedX = layer.keyframesEnabled ? interpolate(layer.xFrom, layer.xTo, layer.x ?? 50) : motion === "slide-left" ? -20 + (Number(layer.x ?? 50) + 20) * progress : motion === "slide-right" ? 120 + (Number(layer.x ?? 50) - 120) * progress : Number(layer.x ?? 50);
+  const animatedY = layer.keyframesEnabled ? interpolate(layer.yFrom, layer.yTo, layer.y ?? 50) : Number(layer.y ?? 50);
+  const animatedRotation = layer.keyframesEnabled ? interpolate(layer.rotationFrom, layer.rotationTo, layer.rotation ?? 0) : Number(layer.rotation) || 0;
+  const fontSize = clamp(layer.fontSize ?? 54, 12, 240) * width / 720 * animatedScale / 100;
   const lines = text.split("\n").slice(0, 8);
   const lineHeight = fontSize * 1.2;
   const boxWidth = width * 0.9;
   const blockHeight = lines.length * lineHeight;
   ctx.save();
-  ctx.globalAlpha = clamp(layer.opacity ?? 100, 0, 100) / 100;
+  ctx.globalAlpha = animatedOpacity / 100;
   ctx.globalCompositeOperation = layer.blendMode || "source-over";
-  ctx.translate(width * clamp(layer.x ?? 50, 0, 100) / 100, height * clamp(layer.y ?? 50, 0, 100) / 100);
-  ctx.rotate((Number(layer.rotation) || 0) * Math.PI / 180);
+  const effects = { none: "", mono: "grayscale(1)", sepia: "sepia(0.85)", vivid: "saturate(1.6) contrast(1.12)", invert: "invert(1)", cool: "hue-rotate(165deg) saturate(1.15)" };
+  const blurFilter = Number(layer.blur) > 0 ? "blur(" + clamp(layer.blur, 0, 24) + "px)" : "";
+  ctx.filter = [blurFilter, effects[layer.effect] || ""].filter(Boolean).join(" ") || "none";
+  if (layer.shadowEnabled) { ctx.shadowColor = layer.shadowColor || "#000000"; ctx.shadowBlur = clamp(layer.shadowBlur ?? 18, 0, 80); ctx.shadowOffsetX = clamp(layer.shadowX ?? 0, -80, 80); ctx.shadowOffsetY = clamp(layer.shadowY ?? 8, -80, 80); }
+  ctx.translate(width * clamp(animatedX, -30, 130) / 100, height * clamp(animatedY, -30, 130) / 100);
+  ctx.rotate(animatedRotation * Math.PI / 180);
   ctx.font = (layer.fontWeight || "700") + " " + fontSize + "px " + (layer.fontFamily || "Arial");
   ctx.textAlign = layer.textAlign || "center";
   ctx.textBaseline = "middle";
@@ -23,7 +38,7 @@ function drawTextOverlay(ctx, layer, width, height) {
     ctx.fillStyle = layer.backgroundColor || "#000000";
     ctx.globalAlpha *= clamp(layer.backgroundOpacity ?? 65, 0, 100) / 100;
     ctx.fillRect(-boxWidth / 2, -blockHeight / 2 - 14, boxWidth, blockHeight + 28);
-    ctx.globalAlpha = clamp(layer.opacity ?? 100, 0, 100) / 100;
+    ctx.globalAlpha = animatedOpacity / 100;
   }
   lines.forEach((line, index) => {
     const y = (index - (lines.length - 1) / 2) * lineHeight;
@@ -38,7 +53,6 @@ function drawTextOverlay(ctx, layer, width, height) {
   });
   ctx.restore();
 }
-
 function getChromaKeyCanvas(source, canvas, keyColor = "green", tolerance = 80) {
   const sourceWidth = source.videoWidth || source.naturalWidth || source.width || 0;
   const sourceHeight = source.videoHeight || source.naturalHeight || source.height || 0;
@@ -254,7 +268,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       previewOverlays.forEach(previewItem => {
         const { layer, media: overlay } = previewItem;
         if (playhead < Number(layer.startAt || 0) || playhead >= Number(layer.endAt ?? duration)) return;
-        if (layer.type === "text") { drawTextOverlay(ctx, layer, width, height); return; }
+        if (layer.type === "text") { drawTextOverlay(ctx, layer, width, height, playhead, duration); return; }
         const ow = overlay.videoWidth || overlay.naturalWidth || 0, oh = overlay.videoHeight || overlay.naturalHeight || 0;
         if (!ow || !oh || (overlay instanceof HTMLVideoElement && overlay.readyState < 2)) return;
         const progress = clamp((playhead - Number(layer.startAt || 0)) / Math.max(0.1, Number(layer.endAt ?? duration) - Number(layer.startAt || 0)), 0, 1);
@@ -382,7 +396,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     });
   }
   function addTextLayer() {
-    setOverlayLayers(current => [...current, { id: "text-" + Date.now().toString(36), type: "text", text: "Your title", startAt: 0, endAt: Math.max(1, duration || 5), x: 50, y: 50, opacity: 100, rotation: 0, fontSize: 54, fontFamily: "Arial", fontWeight: "700", color: "#ffffff", outlineColor: "#000000", outlineWidth: 3, textAlign: "center", backgroundEnabled: false, backgroundColor: "#000000", backgroundOpacity: 65, blendMode: "source-over" }].slice(0, 30));
+    setOverlayLayers(current => [...current, { id: "text-" + Date.now().toString(36), type: "text", text: "Your title", startAt: 0, endAt: Math.max(1, duration || 5), x: 50, y: 50, opacity: 100, rotation: 0, fontSize: 54, fontFamily: "Arial", fontWeight: "700", color: "#ffffff", outlineColor: "#000000", outlineWidth: 3, textAlign: "center", backgroundEnabled: false, backgroundColor: "#000000", backgroundOpacity: 65, blendMode: "source-over", blur: 0, effect: "none", shadowEnabled: false, shadowColor: "#000000", shadowBlur: 18, shadowX: 0, shadowY: 8, motion: "none", keyframesEnabled: false, xFrom: 50, xTo: 50, yFrom: 50, yTo: 50, scaleFrom: 100, scaleTo: 100, opacityFrom: 100, opacityTo: 100, rotationFrom: 0, rotationTo: 0, easing: "ease-in-out" }].slice(0, 30));
   }
 
   function addOverlayLayer(asset) {
@@ -750,7 +764,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         overlayMedia.forEach(overlay => {
           const layer = overlay.layer;
           if (timelineTime < Number(layer.startAt || 0) || timelineTime >= Number(layer.endAt ?? total)) { if (overlay.element instanceof HTMLVideoElement && overlay.started) { overlay.element.pause(); overlay.started = false; } return; }
-          if (layer.type === "text") { drawTextOverlay(ctx, layer, width, height); return; }
+          if (layer.type === "text") { drawTextOverlay(ctx, layer, width, height, timelineTime, total); return; }
           if (overlay.element instanceof HTMLVideoElement && !overlay.started) {
             overlay.element.currentTime = clamp(layer.inPoint || 0, 0, Math.max(0, overlay.element.duration - 0.05));
             overlay.element.playbackRate = clamp(layer.playbackRate || 1, 0.25, 4);
@@ -1108,6 +1122,12 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               <label>Outline colour<input type="color" value={layer.outlineColor || "#000000"} onChange={e => updateOverlay(layer.id, "outlineColor", e.target.value)} /></label>
               <label>Outline width<input type="range" min="0" max="16" value={layer.outlineWidth ?? 3} onChange={e => updateOverlay(layer.id, "outlineWidth", Number(e.target.value))} /></label>
               <label>Alignment<select value={layer.textAlign || "center"} onChange={e => updateOverlay(layer.id, "textAlign", e.target.value)}><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
+              <label>Text motion<select value={layer.motion || "none"} onChange={e => updateOverlay(layer.id, "motion", e.target.value)}><option value="none">Static</option><option value="fade-in">Fade in</option><option value="fade-out">Fade out</option><option value="fade">Fade in & out</option><option value="slide-left">Slide from left</option><option value="slide-right">Slide from right</option><option value="zoom-in">Zoom in</option><option value="zoom-out">Zoom out</option></select></label>
+              <label>Blur · {layer.blur || 0}px<input type="range" min="0" max="24" value={layer.blur || 0} onChange={e => updateOverlay(layer.id, "blur", Number(e.target.value))} /></label>
+              <label>Text effect<select value={layer.effect || "none"} onChange={e => updateOverlay(layer.id, "effect", e.target.value)}><option value="none">Original</option><option value="mono">Black & white</option><option value="sepia">Sepia</option><option value="vivid">Vivid</option><option value="invert">Invert</option><option value="cool">Cool shift</option></select></label>
+              <label><input type="checkbox" checked={Boolean(layer.shadowEnabled)} onChange={e => updateOverlay(layer.id, "shadowEnabled", e.target.checked)} /> Drop shadow</label>
+              <label className="nyx-editor-keyframe-toggle"><input type="checkbox" checked={Boolean(layer.keyframesEnabled)} onChange={e => updateOverlay(layer.id, "keyframesEnabled", e.target.checked)} /> Animate text with keyframes</label>
+              {layer.keyframesEnabled && <div className="nyx-editor-keyframes">{([["xFrom","xTo","Horizontal"],["yFrom","yTo","Vertical"],["scaleFrom","scaleTo","Scale"],["opacityFrom","opacityTo","Opacity"],["rotationFrom","rotationTo","Rotation"]]).map(([from,to,label]) => <div className="nyx-editor-keyframe-pair" key={from}><b>{label}</b><label>Start<input type="number" value={layer[from] ?? 50} onChange={e => updateOverlay(layer.id, from, Number(e.target.value))} /></label><label>End<input type="number" value={layer[to] ?? 50} onChange={e => updateOverlay(layer.id, to, Number(e.target.value))} /></label></div>)}</div>}
               <label><input type="checkbox" checked={Boolean(layer.backgroundEnabled)} onChange={e => updateOverlay(layer.id, "backgroundEnabled", e.target.checked)} /> Background panel</label>
               {layer.backgroundEnabled && <label>Panel colour<input type="color" value={layer.backgroundColor || "#000000"} onChange={e => updateOverlay(layer.id, "backgroundColor", e.target.value)} /></label>}
             </div>}
