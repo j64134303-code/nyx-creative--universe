@@ -1671,6 +1671,11 @@ export default function StudioWorkspace({
                   setProjectAssets(refreshed);
                   return refreshed.find(asset => asset.id === saved.id) || null;
                 }}
+                onSaveProject={async (file, metadata) => {
+                  await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
+                  const refreshed = await listProjectAssets({ projectId });
+                  setProjectAssets(refreshed);
+                }}
                 onSendToChat={prompt => { setHistoryOpen(false); handleSubmit(null, prompt); }}
               />
             ) : (
@@ -1739,6 +1744,11 @@ export default function StudioWorkspace({
               const refreshed = await listProjectAssets({ projectId });
               setProjectAssets(refreshed);
               return refreshed.find(asset => asset.id === saved.id) || null;
+            }}
+            onSaveProject={async (file, metadata) => {
+              await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
+              const refreshed = await listProjectAssets({ projectId });
+              setProjectAssets(refreshed);
             }}
             onAutoResult={async result => {
               if (!result?.message) return;
