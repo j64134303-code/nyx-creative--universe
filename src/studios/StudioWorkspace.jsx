@@ -1916,6 +1916,7 @@ export default function StudioWorkspace({
             <FilmChatVideoGenerator
               request={filmVideoRequest}
               projectId={projectId}
+              assets={projectAssets}
               onSaveVideo={async () => {
                 const refreshed = await listProjectAssets({ projectId });
                 setProjectAssets(refreshed);
