@@ -20,6 +20,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [aspectRatio, setAspectRatio] = useState("9:16");
   const [resolution, setResolution] = useState("720");
   const [colour, setColour] = useState("natural");
+  const [brightness, setBrightness] = useState(100);
+  const [contrast, setContrast] = useState(100);
+  const [saturation, setSaturation] = useState(100);
   const [transition, setTransition] = useState("fade");
   const [exporting, setExporting] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -55,6 +58,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setAspectRatio(["9:16", "16:9", "1:1"].includes(saved.aspectRatio) ? saved.aspectRatio : "9:16");
       setResolution(["720", "1080"].includes(saved.resolution) ? saved.resolution : "720");
       setColour(["natural", "warm", "cool", "mono", "vivid"].includes(saved.colour) ? saved.colour : "natural");
+      setBrightness(clamp(saved.brightness ?? 100, 50, 150));
+      setContrast(clamp(saved.contrast ?? 100, 50, 150));
+      setSaturation(clamp(saved.saturation ?? 100, 0, 200));
     } catch {
       setClips([]);
     }
@@ -64,9 +70,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   useEffect(() => {
     if (loadedStorageKey !== storageKey) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ clips, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour }));
+      localStorage.setItem(storageKey, JSON.stringify({ clips, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation }));
     } catch {}
-  }, [loadedStorageKey, storageKey, clips, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour]);
+  }, [loadedStorageKey, storageKey, clips, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -91,7 +97,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const dw = sw * scale;
       const dh = sh * scale;
       const filters = { natural: "none", warm: "sepia(0.22) saturate(1.12)", cool: "saturate(0.92) hue-rotate(12deg)", mono: "grayscale(1)", vivid: "saturate(1.35) contrast(1.08)" };
-      ctx.filter = filters[colour] || "none";
+      ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", `brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`].filter(Boolean).join(" ");
       ctx.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh);
       ctx.filter = "none";
       if (title.trim() || subtitle.trim()) {
@@ -128,7 +134,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (media instanceof HTMLVideoElement) { media.pause(); media.removeAttribute("src"); media.load(); }
       else if (media) media.onload = null;
     };
-  }, [clips, assets, aspectRatio, resolution, colour, title, subtitle]);
+  }, [clips, assets, aspectRatio, resolution, colour, brightness, contrast, saturation, title, subtitle]);
 
   function addClip(asset) {
     setClips(current => current.some(c => c.id === asset.id) ? current : [
@@ -412,7 +418,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const dw = sourceWidth * scale;
         const dh = sourceHeight * scale;
         const filters = { natural: "none", warm: "sepia(0.22) saturate(1.12)", cool: "saturate(0.92) hue-rotate(12deg)", mono: "grayscale(1)", vivid: "saturate(1.35) contrast(1.08)" };
-        ctx.filter = filters[colour] || "none";
+        ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", `brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`].filter(Boolean).join(" ");
         ctx.globalAlpha = 1;
         ctx.drawImage(element, (width - dw) / 2, (height - dh) / 2, dw, dh);
         ctx.filter = "none";
@@ -647,6 +653,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (Array.isArray(autoCommand.captions)) setCaptions(autoCommand.captions.filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start && typeof item.text === "string").slice(0, 100).map((item, index) => ({ ...item, id: item.id || "caption-auto-" + autoCommand.id + "-" + index })));
     if (autoCommand.aspectRatio) setAspectRatio(autoCommand.aspectRatio);
     if (autoCommand.colour) setColour(autoCommand.colour);
+    if (Number.isFinite(autoCommand.brightness)) setBrightness(clamp(autoCommand.brightness, 50, 150));
+    if (Number.isFinite(autoCommand.contrast)) setContrast(clamp(autoCommand.contrast, 50, 150));
+    if (Number.isFinite(autoCommand.saturation)) setSaturation(clamp(autoCommand.saturation, 0, 200));
     if (autoCommand.resolution) setResolution(autoCommand.resolution);
     setAutoExportId(autoCommand.id);
     setMessage("NYX is assembling your uploaded media and preparing the video preview…");
@@ -675,6 +684,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         <label>Frame <select value={aspectRatio} onChange={e => setAspectRatio(e.target.value)}><option value="9:16">Vertical · 9:16</option><option value="16:9">Landscape · 16:9</option><option value="1:1">Square · 1:1</option></select></label>
         <label>Resolution <select value={resolution} onChange={e => setResolution(e.target.value)}><option value="720">720 px</option><option value="1080">1080 px</option></select></label>
         <label>Colour <select value={colour} onChange={e => setColour(e.target.value)}><option value="natural">Natural</option><option value="warm">Warm</option><option value="cool">Cool</option><option value="mono">Black & white</option><option value="vivid">Vivid</option></select></label>
+      </div>
+      <div className="nyx-editor-colour-controls">
+        <strong>Colour grading controls</strong>
+        <label>Brightness · {brightness}%<input type="range" min="50" max="150" value={brightness} onChange={event => setBrightness(Number(event.target.value))} /></label>
+        <label>Contrast · {contrast}%<input type="range" min="50" max="150" value={contrast} onChange={event => setContrast(Number(event.target.value))} /></label>
+        <label>Saturation · {saturation}%<input type="range" min="0" max="200" value={saturation} onChange={event => setSaturation(Number(event.target.value))} /></label>
+        <button type="button" onClick={() => { setBrightness(100); setContrast(100); setSaturation(100); setColour("natural"); }}>Reset colour</button>
       </div>
       <div className="nyx-editor-preview">
         <canvas ref={canvasRef} width="360" height="640" aria-label="Video render canvas" />
