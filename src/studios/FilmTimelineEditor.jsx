@@ -182,8 +182,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (!overlayAsset?.signedUrl) return null;
       const overlayMedia = overlayAsset.asset_type === "image" ? new Image() : document.createElement("video");
       overlayMedia.crossOrigin = "anonymous";
-      if (overlayMedia instanceof HTMLVideoElement) { overlayMedia.muted = true; overlayMedia.playsInline = true; overlayMedia.preload = "auto"; overlayMedia.onloadeddata = () => { if (baseSource) draw(baseSource); }; }
-      else overlayMedia.onload = () => { if (baseSource) draw(baseSource); };
+      if (overlayMedia instanceof HTMLVideoElement) {
+        overlayMedia.muted = true; overlayMedia.playsInline = true; overlayMedia.preload = "auto";
+        overlayMedia.onloadedmetadata = () => { const offset = Math.max(0, playhead - Number(layer.startAt || 0)); overlayMedia.currentTime = clamp(Number(layer.inPoint || 0) + offset * clamp(layer.playbackRate || 1, 0.25, 4), 0, Math.max(0, overlayMedia.duration - 0.05)); };
+        overlayMedia.onseeked = () => { if (baseSource) draw(baseSource); };
+      } else overlayMedia.onload = () => { if (baseSource) draw(baseSource); };
       overlayMedia.src = overlayAsset.signedUrl;
       return { layer, media: overlayMedia };
     }).filter(Boolean);
@@ -990,6 +993,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       <div className="nyx-editor-track">
         <strong>Timeline clips</strong>
         <div className="nyx-editor-track-visual"><div className="nyx-editor-track-visual-label">V1 · Main picture</div><div className="nyx-editor-track-visual-lane">{timelineItems.map((item,index) => <div key={item.clip.segmentId || item.clip.id} className="nyx-editor-track-visual-clip" style={{ left: `${duration ? item.start / duration * 100 : 0}%`, width: `${duration ? item.length / duration * 100 : 0}%` }} title={`Clip ${index+1}: ${item.start.toFixed(1)}–${item.end.toFixed(1)}s`}>{index+1}</div>)}</div></div>
+        {overlayLayers.map((layer,index) => <div className="nyx-editor-track-visual" key={layer.id}><div className="nyx-editor-track-visual-label">V{index+2} · Overlay</div><div className="nyx-editor-track-visual-lane">{duration > 0 && <div className="nyx-editor-track-visual-clip nyx-editor-track-overlay-clip" style={{ left: (clamp(layer.startAt || 0,0,duration)/duration*100) + "%", width: (Math.max(0,Math.min(duration,Number(layer.endAt ?? duration))-Math.max(0,Number(layer.startAt || 0)))/duration*100) + "%" }}>{assets.find(asset => asset.id === layer.assetId)?.file_name || "Overlay"}</div>}</div></div>)}
+        {audioTracks.map((track,index) => <div className="nyx-editor-track-visual" key={track.id}><div className="nyx-editor-track-visual-label">A{index+1} · {track.type}</div><div className="nyx-editor-track-visual-lane">{duration > 0 && <div className="nyx-editor-track-visual-clip nyx-editor-track-audio-clip" style={{ left: (clamp(track.startAt || 0,0,duration)/duration*100) + "%", width: (Math.max(0,duration-clamp(track.startAt || 0,0,duration))/duration*100) + "%" }}>{assets.find(asset => asset.id === track.assetId)?.file_name || "Audio"}</div>}</div></div>)}
         {!clips.length && <small>Your clips will appear here in playback order.</small>}
         {clips.map((clip, index) => {
           const asset = assets.find(a => a.id === clip.id);
