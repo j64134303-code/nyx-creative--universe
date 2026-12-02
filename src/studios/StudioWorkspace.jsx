@@ -34,6 +34,7 @@ const QUICK_IDEAS = {
   ],
   film: [
     "Develop a film concept and story bible with me",
+    "Research real footage and assemble it into a cinematic film",
     "Create a real-footage travel montage with a real artist song",
     "Turn my photos and clips into a music-led video",
     "Find a real released song that fits my film",
@@ -569,6 +570,40 @@ export default function StudioWorkspace({
         if (attachmentMetaError) throw new Error("Files uploaded, but NYX could not save their message details: " + attachmentMetaError.message);
         userMessage.metadata = { ...(userMessage.metadata || {}), attachments: uploadedAttachments.map(file => ({ ...file, status: "Uploaded", preview: file.url })) };
         setMessages(previous => previous.map(item => item.id === userMessage.id ? { ...item, metadata: userMessage.metadata } : item));
+
+        // Also copy creator-supplied media into the Film project so the
+        // hidden one-command renderer can use stable project asset URLs.
+        if (studioId === "film" && projectForRequest) {
+          const mediaFiles = stagedAttachments
+            .map(item => item?.file)
+            .filter(file => file && /^(image|video|audio)\//i.test(file.type || ""));
+          const savedNames = [];
+          const skippedNames = [];
+          for (const file of mediaFiles) {
+            if (file.size > 50 * 1024 * 1024) {
+              skippedNames.push(file.name + " (over 50 MB)");
+              continue;
+            }
+            try {
+              await saveProjectAsset({
+                projectId: projectForRequest,
+                studioId: "film",
+                file,
+                assetType: file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : "audio",
+                metadata: { uploadedFrom: "film-chat", sourceMessageId: userMessage.id }
+              });
+              savedNames.push(file.name);
+            } catch (assetSaveError) {
+              skippedNames.push(file.name + " (could not add to project media)");
+            }
+          }
+          if (savedNames.length || skippedNames.length) {
+            setAssetNotice(
+              (savedNames.length ? savedNames.length + " media file(s) added to the Film project. " : "") +
+              (skippedNames.length ? "Not added: " + skippedNames.join(", ") + "." : "")
+            );
+          }
+        }
         setStagedAttachments([]);
       }
       // Keep the latest uploaded chat media available to follow-up questions.
@@ -619,7 +654,9 @@ export default function StudioWorkspace({
 
       let output;
       const normalizedCreatorMessage = creatorMessage.toLowerCase();
-      const asksForRealMedia = /\b(real|actual|existing|public|news|archive)\b[\s-]{0,25}\b(footage|videos?|clips?|photos?|images?)\b/i.test(creatorMessage);
+      const asksForRealMedia =
+        /\b(real|actual|existing|public|news|archive)\b[\s-]{0,25}\b(footage|videos?|clips?|photos?|images?)\b/i.test(creatorMessage) ||
+        /\b(research|find|search for|look for|discover|source|collect)\b[\s\S]{0,70}\b(videos?|clips?|footage|photos?|images?)\b/i.test(creatorMessage);
       const asksToUseOwnMedia = /\b(my|these|those|uploaded|attached|provided)\b[\s\S]{0,45}\b(photos?|pictures?|videos?|clips?|footage)\b/i.test(creatorMessage) ||
         /\b(using|with|from)\b[\s\S]{0,35}\b(my|these|those|uploaded|attached)\b/i.test(creatorMessage);
       const explicitlyRequestsAIGeneration = /\b(ai|artificial intelligence|text.to.video|generate new scenes?|new ai footage|synthetic footage)\b/i.test(creatorMessage);
