@@ -696,8 +696,14 @@ export default function StudioWorkspace({
       const isFilmEditRequest = studioId === "film" && (isVideoCreationRequest ||
         /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|layer|composit(?:e|ing)|keyframe|chroma|mask|blend|opacity|colour|color|brightness|contrast|saturation|filter|effect|fade|dissolve|wipe|music|audio|soundtrack|score|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|dialogue|voiceover|narration|mute|volume|beat.?sync|bpm|synchroni[sz]e|sync|slow|speed|zoom|crop|pan|darken|lighten|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage) ||
         (asksForRealMedia && /\b(make|create|produce|build|assemble|edit|turn)\b[\s\S]{0,90}\b(film|video|montage|reel|trailer|sequence)\b/i.test(creatorMessage)));
+      const hasVideoProjectAssets = requestAssets.some(asset => asset.asset_type === "video" && asset.signedUrl);
       const hasVisualProjectAssets = requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
-      const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVisualProjectAssets && !explicitlyRequestsAIGeneration;
+      const isRealFootageOnlyRequest = studioId === "film" && !explicitlyRequestsAIGeneration && (
+        /\\breal[- ]footage\\b|\\bactual footage\\b|\\bexisting footage\\b|\\bsource videos?\\b/i.test(creatorMessage) ||
+        explicitlyDeclinesAIGeneration
+      );
+      const externalVideoLinkCount = (creatorMessage.match(/https?:\\/\\/(?:www\\.)?(?:youtube\\.com|youtu\\.be|facebook\\.com|instagram\\.com|tiktok\\.com|theguardian\\.com)[^\\s]*/gi) || []).length;
+      const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVideoProjectAssets && !explicitlyRequestsAIGeneration;
       const shouldSearchAudioOnly = studioId === "film" && Boolean(projectForRequest) && !hasVisualProjectAssets &&
         /\b(find|search|source|retrieve|add|include|put|place|choose)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(creatorMessage);
       const isRunwayConnectionQuestion =
@@ -774,6 +780,16 @@ export default function StudioWorkspace({
             };
           }
         }
+      } else if (isRealFootageOnlyRequest && !hasVideoProjectAssets) {
+        const sourceNote = externalVideoLinkCount
+          ? ` I can see ${externalVideoLinkCount} video reference link(s), but links are not editable video files.`
+          : "";
+        output = {
+          response: "I understand — this is a real-footage edit, not an AI-generation job. I haven't downloaded or imported any footage, and I won't contact Runway or Kling or spend generation credits." + sourceNote + " Please attach the actual video files to this project. Once they're uploaded, I'll check which files open, build the edit from those files, and show you a playable preview before export. I won't invent timestamps or claim an edit is complete.",
+          sources: [],
+          provider: "NYX",
+          deliverables: []
+        };
       } else if (isFilmEditRequest) {
         let filmResearch = null;
         if (projectForRequest) {
@@ -1889,16 +1905,16 @@ export default function StudioWorkspace({
               ))}
 
               {item.sources?.length > 0 && (
-                <div className="nyx-chat-sources">
-                  <strong>Research sources</strong>
+                <details className="nyx-chat-sources">
+                  <summary>Sources ({item.sources.filter(source => source.url).length})</summary>
 
                   {item.sources.map((source, index) => (
                     source.url ? <MediaSourceCard key={index} source={source} /> : null
                   ))}
-                </div>
+                </details>
               )}
 
-              {item.provider && (
+              {item.provider && studioId !== "film" && (
                 <small>Processed by {item.provider}</small>
               )}
               {activeConversationId && (
