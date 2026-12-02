@@ -860,11 +860,13 @@ export default function StudioWorkspace({
               ? "\n\nSelect a NYX project before editing so I can use and save its media."
               : !hasVisualProjectAssets && importedResearchSources.length === 0 && asksForRealMedia
                 ? "\n\nReview the video sources below. NYX imported any direct downloadable files it could access; other posts must be saved through their platform's official download option before they can be edited."
-                : !hasVisualProjectAssets && !isVideoCreationRequest
+                : !hasVisualProjectAssets && importedResearchSources.length === 0 && !isVideoCreationRequest
                   ? "\n\nNo editable video files are in Project Files yet. NYX has shown the research results, but it cannot edit a post page as if it were a video file."
-                  : !hasVisualProjectAssets
-                    ? "\n\nYour researched visual direction is ready. Review the render estimate below before spending credits."
-                    : "\n\nYour research references have been attached to this editing brief. NYX is preparing the edit."
+                  : importedResearchSources.length > 0
+                    ? "\n\nNYX imported " + importedResearchSources.length + " directly downloadable video file(s) into Project Files. They are now available to the Film timeline for editing."
+                    : !hasVisualProjectAssets
+                      ? "\n\nYour researched visual direction is ready. Review the render estimate below before spending credits."
+                      : "\n\nYour research references have been attached to this editing brief. NYX is preparing the edit."
           ),
           sources: [...(filmResearch?.sources || []), ...researchSources],
           research: filmResearch?.research || null,
