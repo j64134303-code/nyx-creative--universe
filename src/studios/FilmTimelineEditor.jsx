@@ -990,24 +990,26 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (!visualAssets.length) {
       const audioOnlyRequest = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(prompt);
       if (audioOnlyRequest && onSaveAudio) {
-        try {
-          autoAudioStatusRef.current = "";
-          const audioQuery = String(autoCommand.prompt || "")
-            .replace(/\b(?:please\s+)?(?:find|search(?:\s+for)?|source|retrieve|add|include|put|place|choose|create|make)\b/gi, " ")
-            .replace(/\b(?:to|for|in|into)\s+(?:my\s+)?(?:film|video|movie|edit|montage|reel|scene)\b/gi, " ")
-            .replace(/[^a-z0-9\s]/gi, " ").replace(/\s+/g, " ").trim().slice(0, 160) || "cinematic background music sound effects";
-          const params = new URLSearchParams({ q: audioQuery, license_type: "commercial,modification", filter_dead: "true", page_size: "12", mature: "false" });
-          const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
-          if (!response.ok) throw new Error("The open audio library could not complete this search.");
-          const data = await response.json();
-          const candidate = (Array.isArray(data.results) ? data.results : []).find(item => item.url && item.foreign_landing_url && item.license_url);
-          if (!candidate) throw new Error("No suitable openly licensed audio was found. Try a more specific sound or soundtrack description.");
-          const imported = await importOpenverseAudio(candidate);
-          if (!imported) throw new Error(autoAudioStatusRef.current || "NYX could not import the selected audio.");
-          onAutoResult?.({ id: autoCommand.id, success: true, message: "I found and saved the audio in this project's Files and added it to the project soundtrack. " + autoAudioStatusRef.current + " No video footage was available yet, so I have not rendered a video." });
-        } catch (audioError) {
-          onAutoResult?.({ id: autoCommand.id, success: false, message: audioError.message || "NYX could not complete the audio search." });
-        }
+        (async () => {
+          try {
+            autoAudioStatusRef.current = "";
+            const audioQuery = String(autoCommand.prompt || "")
+              .replace(/\b(?:please\s+)?(?:find|search(?:\s+for)?|source|retrieve|add|include|put|place|choose|create|make)\b/gi, " ")
+              .replace(/\b(?:to|for|in|into)\s+(?:my\s+)?(?:film|video|movie|edit|montage|reel|scene)\b/gi, " ")
+              .replace(/[^a-z0-9\s]/gi, " ").replace(/\s+/g, " ").trim().slice(0, 160) || "cinematic background music sound effects";
+            const params = new URLSearchParams({ q: audioQuery, license_type: "commercial,modification", filter_dead: "true", page_size: "12", mature: "false" });
+            const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
+            if (!response.ok) throw new Error("The open audio library could not complete this search.");
+            const data = await response.json();
+            const candidate = (Array.isArray(data.results) ? data.results : []).find(item => item.url && item.foreign_landing_url && item.license_url);
+            if (!candidate) throw new Error("No suitable openly licensed audio was found. Try a more specific sound or soundtrack description.");
+            const imported = await importOpenverseAudio(candidate);
+            if (!imported) throw new Error(autoAudioStatusRef.current || "NYX could not import the selected audio.");
+            onAutoResult?.({ id: autoCommand.id, success: true, message: "I found and saved the audio in this project's Files and added it to the project soundtrack. " + autoAudioStatusRef.current + " No video footage was available yet, so I have not rendered a video." });
+          } catch (audioError) {
+            onAutoResult?.({ id: autoCommand.id, success: false, message: audioError.message || "NYX could not complete the audio search." });
+          }
+        })();
         return;
       }
       onAutoResult?.({ id: autoCommand.id, success: false, message: "I couldn't find photos or videos in this NYX project. I can still source audio, but I need authorised footage or a connected video-generation engine before I can render the film." });
