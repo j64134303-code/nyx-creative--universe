@@ -853,6 +853,14 @@ export default function StudioWorkspace({
         const contrastMatch = creatorMessage.match(/\bcontrast\s*(?:to\s*)?(\d{2,3})\s*%/i);
         const saturationMatch = creatorMessage.match(/\bsaturation\s*(?:to\s*)?(\d{1,3})\s*%/i);
         const overlayRequested = /\b(overlay|picture.?in.?picture|logo|watermark|put .{1,40} over|place .{1,40} over|add .{1,40} over)\b/i.test(creatorMessage);
+        const overlayOpacityMatch = creatorMessage.match(/\bopacity\s*(?:to\s*)?(\d{1,3})\s*%/i);
+        const overlayScaleMatch = creatorMessage.match(/\b(?:overlay\s+)?(?:scale|size)\s*(?:to\s*)?(\d{1,3})\s*%/i);
+        const overlayBlurMatch = creatorMessage.match(/\bblur\s*(?:to\s*)?(\d{1,2})\s*(?:px)?/i);
+        const overlayPosition = /\btop left\b/i.test(creatorMessage) ? { x: 22, y: 18 } : /\btop right\b/i.test(creatorMessage) ? { x: 78, y: 18 } : /\bbottom left\b/i.test(creatorMessage) ? { x: 22, y: 82 } : /\bbottom right\b/i.test(creatorMessage) ? { x: 78, y: 82 } : /\bcentre|center\b/i.test(creatorMessage) ? { x: 50, y: 50 } : undefined;
+        const overlayMotion = /\bslide (?:in )?from left\b/i.test(creatorMessage) ? "slide-left" : /\bslide (?:in )?from right\b/i.test(creatorMessage) ? "slide-right" : /\bzoom in\b/i.test(creatorMessage) ? "zoom-in" : /\bzoom out\b/i.test(creatorMessage) ? "zoom-out" : /\bfade in\b/i.test(creatorMessage) ? "fade-in" : /\bfade out\b/i.test(creatorMessage) ? "fade-out" : undefined;
+        const overlayEffect = /\bsepia\b/i.test(creatorMessage) ? "sepia" : /\bblack and white|monochrome\b/i.test(creatorMessage) ? "mono" : /\bvivid|vibrant\b/i.test(creatorMessage) ? "vivid" : /\binvert\b/i.test(creatorMessage) ? "invert" : /\bcool shift\b/i.test(creatorMessage) ? "cool" : undefined;
+        const overlayBlendMode = /\bscreen blend\b/i.test(creatorMessage) ? "screen" : /\bmultiply blend\b/i.test(creatorMessage) ? "multiply" : /\boverlay blend\b/i.test(creatorMessage) ? "overlay" : /\blighten blend\b/i.test(creatorMessage) ? "lighten" : /\bdarken blend\b/i.test(creatorMessage) ? "darken" : /\bdifference blend\b/i.test(creatorMessage) ? "difference" : undefined;
+        const overlayChromaKey = /\bgreen screen|key out green\b/i.test(creatorMessage) ? "green" : /\bblue screen|key out blue\b/i.test(creatorMessage) ? "blue" : undefined;
         const requestedTransition = creatorMessage.match(/\b(?:transition|transitions|between clips)[^.\n]{0,35}\b(cut|fade|dissolve|wipe|zoom)\b/i)?.[1]?.toLowerCase() || creatorMessage.match(/\b(cut|fade|dissolve|wipe|zoom)\s+transition\b/i)?.[1]?.toLowerCase();
         const explicitSpeed = Number(creatorMessage.match(/\b(0?\.\d+|[1-4](?:\.\d+)?)\s*x\b/i)?.[1]);
         const playbackRate = /\b(?:slow motion|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed)\b/i.test(creatorMessage) ? 0.5 :
@@ -884,6 +892,14 @@ export default function StudioWorkspace({
           contrast: contrastMatch ? Math.max(50, Math.min(150, Number(contrastMatch[1]))) : undefined,
           saturation: saturationMatch ? Math.max(0, Math.min(200, Number(saturationMatch[1]))) : undefined,
           overlayRequested,
+          overlayOpacity: overlayOpacityMatch ? Math.max(0, Math.min(100, Number(overlayOpacityMatch[1]))) : undefined,
+          overlayScale: overlayScaleMatch ? Math.max(5, Math.min(200, Number(overlayScaleMatch[1]))) : undefined,
+          overlayBlur: overlayBlurMatch ? Math.max(0, Math.min(24, Number(overlayBlurMatch[1]))) : undefined,
+          overlayPosition,
+          overlayMotion,
+          overlayEffect,
+          overlayBlendMode,
+          overlayChromaKey,
           transition: requestedTransition || "fade"
         });
       }
