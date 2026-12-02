@@ -2125,64 +2125,89 @@ function isLikelyPublicVideoPost(url: URL): boolean {
  * and the licence permits adaptation.
  */
 async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
-  const requestedTerms = ["Nairobi", "Kenya", "street", "demonstration", "protest", "crowd", "police", "march", "parliament", "traffic", "riot", "rally"]
-    .filter(term => new RegExp(term, "i").test(message));
-  const query = "filetype:video " + (requestedTerms.length ? requestedTerms.join(" OR ") : safeString(message, 100));
-  const endpoint = new URL("https://commons.wikimedia.org/w/api.php");
-  endpoint.search = new URLSearchParams({
-    action: "query",
-    generator: "search",
-    gsrsearch: query,
-    gsrnamespace: "6",
-    gsrlimit: "10",
-    prop: "imageinfo",
-    iiprop: "url|size|mime|extmetadata",
-    iiurlwidth: "640",
-    format: "json",
-    origin: "*"
-  }).toString();
+  const isKenyaRequest = /\b(?:Kenya|Nairobi)\b/i.test(message);
+  const searchQueries = isKenyaRequest
+    ? [
+        "filetype:video Nairobi traffic",
+        "filetype:video Nairobi street",
+        "filetype:video Kenya protest",
+        "filetype:video Kenya demonstration",
+        "filetype:video Kenya police"
+      ]
+    : ["filetype:video " + safeString(message, 100)];
 
-  try {
-    const response = await fetch(endpoint.toString(), {
-      headers: { "User-Agent": "NYXCreativeStudio/1.0 (video research)" },
-      signal: AbortSignal.timeout(9000)
-    });
-    if (!response.ok) return [];
-    const payload = await response.json();
-    const pages = Object.values(payload?.query?.pages || {}) as Record<string, unknown>[];
-    return pages.flatMap((page): ResearchSource[] => {
-      const info = (page.imageinfo as Record<string, unknown>[] | undefined)?.[0];
-      if (!info || !String(info.mime || "").startsWith("video/")) return [];
-      const size = Number(info.size || 0);
-      const downloadUrl = safeString(info.url, 2000);
-      const descriptionUrl = safeString(info.descriptionurl, 2000);
-      const metadata = (info.extmetadata || {}) as Record<string, { value?: string }>;
-      const plain = (key: string) => String(metadata[key]?.value || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").trim();
-      const license = plain("LicenseShortName");
-      const licenseUrl = plain("LicenseUrl");
-      const artist = plain("Artist") || plain("Credit");
-      const title = safeString(page.title, 300).replace(/^File:/i, "");
-      const extensionAllowed = /\.(webm|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
-      const reusableForEditing = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license);
-      if (!descriptionUrl || !downloadUrl || !extensionAllowed || !size || size > 50 * 1024 * 1024 || !reusableForEditing) return [];
-      return [{
-        title,
-        url: descriptionUrl,
-        description: [plain("ImageDescription"), "Wikimedia Commons video file.", license ? "Licence: " + license : "", artist ? "Creator: " + artist : ""].filter(Boolean).join(" "),
-        platform: "Wikimedia Commons",
-        creator: artist || undefined,
-        verified: true,
-        downloadUrl,
-        license,
-        licenseUrl,
-        attribution: artist ? artist + " — " + title + " (" + license + ")" : title + " (" + license + ")",
-        fileSizeBytes: size
-      }];
-    }).slice(0, 8);
-  } catch (error) {
-    console.error("Wikimedia Commons video search failed:", error);
-    return [];
-  }
+  const pagesByTitle = new Map<string, Record<string, unknown>>();
+  await Promise.all(searchQueries.map(async (query) => {
+    const endpoint = new URL("https://commons.wikimedia.org/w/api.php");
+    endpoint.search = new URLSearchParams({
+      action: "query",
+      generator: "search",
+      gsrsearch: query,
+      gsrnamespace: "6",
+      gsrlimit: "10",
+      prop: "imageinfo",
+      iiprop: "url|size|mime|extmetadata",
+      format: "json",
+      origin: "*"
+    }).toString();
+
+    try {
+      const response = await fetch(endpoint.toString(), {
+        headers: { "User-Agent": "NYXCreativeStudio/1.0 (video research)" },
+        signal: AbortSignal.timeout(9000)
+      });
+      if (!response.ok) return;
+      const payload = await response.json();
+      const pages = Object.values(payload?.query?.pages || {}) as Record<string, unknown>[];
+      for (const page of pages) {
+        const title = safeString(page.title, 300);
+        if (title) pagesByTitle.set(title.toLowerCase(), page);
+      }
+    } catch (error) {
+      console.error("Wikimedia Commons video search failed for query:", query, error);
+    }
+  }));
+
+  const results = [...pagesByTitle.values()].flatMap((page): ResearchSource[] => {
+    const info = (page.imageinfo as Record<string, unknown>[] | undefined)?.[0];
+    if (!info || !String(info.mime || "").startsWith("video/")) return [];
+    const size = Number(info.size || 0);
+    const downloadUrl = safeString(info.url, 2000);
+    const descriptionUrl = safeString(info.descriptionurl, 2000);
+    const metadata = (info.extmetadata || {}) as Record<string, { value?: string }>;
+    const plain = (key: string) => String(metadata[key]?.value || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#0*39;/g, "'").trim();
+    const license = plain("LicenseShortName");
+    const licenseUrl = plain("LicenseUrl");
+    const artist = plain("Artist") || plain("Credit");
+    const title = safeString(page.title, 300).replace(/^File:/i, "");
+    const description = plain("ImageDescription");
+    const searchableText = title + " " + description;
+    const extensionAllowed = /\.(webm|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
+    const reusableForEditing = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license);
+    const locationMatches = !isKenyaRequest || /\b(?:Kenya|Nairobi)\b/i.test(searchableText);
+    const topicMatches = /\b(?:street|traffic|road|city|market|protest|demonstrat|crowd|police|march|rally|parliament)\b/i.test(searchableText);
+    if (!descriptionUrl || !downloadUrl || !extensionAllowed || !size || size > 50 * 1024 * 1024 || !reusableForEditing || !locationMatches || !topicMatches) return [];
+    return [{
+      title,
+      url: descriptionUrl,
+      description: [description, "Wikimedia Commons video file.", "Licence: " + license, artist ? "Creator: " + artist : ""].filter(Boolean).join(" "),
+      platform: "Wikimedia Commons",
+      creator: artist || undefined,
+      verified: true,
+      downloadUrl,
+      license,
+      licenseUrl,
+      attribution: artist ? artist + " — " + title + " (" + license + ")" : title + " (" + license + ")",
+      fileSizeBytes: size
+    }];
+  });
+
+  const seenDownloads = new Set<string>();
+  return results.filter(source => {
+    if (seenDownloads.has(source.downloadUrl || "")) return false;
+    seenDownloads.add(source.downloadUrl || "");
+    return true;
+  }).slice(0, 8);
 }
 
 /**
