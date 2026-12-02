@@ -1077,6 +1077,27 @@ export default function StudioWorkspace({
     } catch (err) { setAssetError(err.message || "NYX could not import this video URL."); }
     finally { setAssetBusy(false); }
   }
+
+  async function handleResearchSourceImport(source) {
+    if (!projectId || assetBusy || !source?.downloadUrl) return;
+    setAssetBusy(true); setAssetError(""); setAssetNotice("");
+    try {
+      await importDirectVideoUrl({
+        projectId,
+        studioId: "film",
+        url: source.downloadUrl,
+        sourceUrl: source.url || "",
+        creator: source.creator || ""
+      });
+      const refreshed = await listProjectAssets({ projectId });
+      setProjectAssets(refreshed);
+      setAssetNotice("Video imported to Project Files with its source and creator details.");
+    } catch (err) {
+      setAssetError(err.message || "This source did not expose a downloadable video file.");
+    } finally {
+      setAssetBusy(false);
+    }
+  }
   async function handleAssetDelete(asset) {
     if (!asset || assetBusy) return;
     setAssetBusy(true);
@@ -1980,7 +2001,7 @@ export default function StudioWorkspace({
                   <summary>Sources ({item.sources.filter(source => source.url).length})</summary>
 
                   {item.sources.map((source, index) => (
-                    source.url ? <MediaSourceCard key={index} source={source} /> : null
+                    source.url ? <MediaSourceCard key={index} source={source} onImport={handleResearchSourceImport} importing={assetBusy} /> : null
                   ))}
                 </details>
               )}
