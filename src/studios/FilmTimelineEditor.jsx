@@ -510,13 +510,30 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   useEffect(() => {
     if (!autoCommand?.id || lastAutoCommandRef.current === autoCommand.id) return;
     lastAutoCommandRef.current = autoCommand.id;
-    const visualAssets = assets.filter(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
+    const promptWords = String(autoCommand.prompt || "").toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
+      .filter(word => word.length > 3 && !["make", "film", "video", "with", "from", "that", "this", "into", "real", "footage", "clips"].includes(word));
+    const visualAssets = assets
+      .filter(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl)
+      .map(asset => {
+        const fileName = String(asset.file_name || "").toLowerCase();
+        const relevance = promptWords.reduce((score, word) => score + (fileName.includes(word) ? 1 : 0), 0);
+        return { asset, relevance };
+      })
+      .sort((a, b) => b.relevance - a.relevance ||
+        String(a.asset.created_at || "").localeCompare(String(b.asset.created_at || "")))
+      .slice(0, 24)
+      .map(item => item.asset);
     if (!visualAssets.length) {
       onAutoResult?.({ id: autoCommand.id, success: false, message: "I couldn't find uploaded photos or videos in the selected NYX project. Add your footage first, then ask me to edit it." });
       return;
     }
+    const prompt = String(autoCommand.prompt || "").toLowerCase();
+    const fastPaced = /energetic|exciting|fast.?paced|action|beat.?sync|quick cuts/.test(prompt);
+    const cinematic = /cinematic|documentary|travel film|film look|storytelling/.test(prompt);
+    const defaultClipDuration = fastPaced ? 2.8 : cinematic ? 5.5 : 4;
     const nextClips = visualAssets.map((asset, index) => {
-      const baseDuration = clamp(autoCommand.clipDuration || (asset.asset_type === "image" ? 4 : 5), 1, 30);
+      const baseDuration = clamp(autoCommand.clipDuration || (asset.asset_type === "image" ? defaultClipDuration : Math.max(defaultClipDuration, 5)), 1, 30);
       // Conversational trim commands apply to the opening of the first clip
       // and the ending of the final clip; intermediate clips stay untouched.
       const start = asset.asset_type === "video" && index === 0
@@ -531,11 +548,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         start,
         end: start + Math.max(0.5, baseDuration - endTrim),
         playbackRate: asset.asset_type === "video" ? clamp(autoCommand.playbackRate || 1, 0.25, 4) : 1,
-        transition: index === 0 ? "cut" : (autoCommand.transition || "fade")
+        transition: index === 0 ? "cut" : (autoCommand.transition || (cinematic ? "zoom" : "fade"))
       };
     });
     setClips(nextClips);
-    const firstAudio = assets.find(asset => asset.asset_type === "audio" && asset.signedUrl);
+    const availableAudio = assets.filter(asset => asset.asset_type === "audio" && asset.signedUrl);
+    const firstAudio = availableAudio.find(asset => /\b(music|song|soundtrack|beat|instrumental|bgm)\b/i.test(asset.file_name || "")) ||
+      (availableAudio.length === 1 ? availableAudio[0] : null);
     setAudioTracks(firstAudio ? [{
       id: "nyx-auto-music-" + autoCommand.id,
       assetId: firstAudio.id,
