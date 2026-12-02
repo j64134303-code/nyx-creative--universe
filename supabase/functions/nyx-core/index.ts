@@ -127,6 +127,7 @@ type ResearchSource = {
   creator?: string;
   publishedDate?: string;
   verified: boolean;
+  downloadUrl?: string;
 };
 
 type MemoryUpdate = {
@@ -2063,6 +2064,42 @@ function buildResearchInstructions(
    3. RESEARCH RESULT DEFAULT
 ------------------------- */
 
+function isDirectVideoDownloadUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" || url.username || url.password) return false;
+    const host = url.hostname.toLowerCase();
+    const trustedVideoHost = /(^|\.)(tiktokcdn\.com|tiktokv\.com|byteoversea\.com|ibytedtos\.com)$/i.test(host);
+    return trustedVideoHost || /\.(mp4|webm|mov)(?:$)/i.test(url.pathname);
+  } catch {
+    return false;
+  }
+}
+
+function extractDirectVideoUrl(item: Record<string, unknown>): string | undefined {
+  const candidates = [safeString(item.url, 2000)];
+  const rawContent = typeof item.raw_content === "string" ? item.raw_content.slice(0, 50000) : "";
+  for (const match of rawContent.matchAll(/https:\/\/[^\s"'<>]+/g)) {
+    candidates.push(match[0].replace(/[),.;\]}]+$/, ""));
+    if (candidates.length >= 40) break;
+  }
+  return candidates.find(isDirectVideoDownloadUrl);
+}
+
+function isLikelyVideoLibraryPage(url: URL): boolean {
+  const host = url.hostname.replace(/^www\./i, "").toLowerCase();
+  const path = url.pathname.toLowerCase();
+  return (
+    (host.endsWith("pexels.com") && path.includes("/video/")) ||
+    (host.endsWith("pixabay.com") && path.includes("/videos/")) ||
+    (host.endsWith("coverr.co") && path.includes("/videos/")) ||
+    (host.endsWith("mixkit.co") && path.includes("/free-stock-video/")) ||
+    (host.endsWith("videvo.net") && path.includes("/video/")) ||
+    (host === "commons.wikimedia.org" && path.startsWith("/wiki/file:")) ||
+    (host === "archive.org" && path.startsWith("/details/"))
+  );
+}
+
 function isLikelyPublicVideoPost(url: URL): boolean {
   const host = url.hostname.replace(/^www\./i, "").toLowerCase();
   const path = url.pathname;
@@ -2107,18 +2144,18 @@ async function createResearchResult(
       /\b(video|film|montage|reel|trailer|footage|clip|sequence)\b/i.test(context.message) ||
       /\b(real|public|news|archive|historical)\b[\s\S]{0,80}\b(footage|videos?|clips?|photos?|images?)\b/i.test(context.message));
   const targetedMediaSearch = soundVideoSearch || publicVideoSearch || filmFootageSearch;
-  const platformDomains = targetedMediaSearch
-    ? [
-        /tiktok/i.test(context.message) ? "tiktok.com" : null,
-        /instagram/i.test(context.message) ? "instagram.com" : null,
-        /youtube/i.test(context.message) ? "youtube.com" : null,
-        /twitter|\bx\b/i.test(context.message) ? "x.com" : null,
-        /twitter|\bx\b/i.test(context.message) ? "twitter.com" : null,
-        /pinterest/i.test(context.message) ? "pinterest.com" : null,
-        /facebook/i.test(context.message) ? "facebook.com" : null,
-        /threads/i.test(context.message) ? "threads.net" : null
-      ].filter((domain): domain is string => Boolean(domain))
-    : [];
+  // Search broadly by default. Restrict to a single platform only when the
+  // creator explicitly says "only" or "exclusively" that platform.
+  const onlyPlatform = context.message.match(/\b(?:only|exclusively|just)\s+(?:on\s+)?(tiktok|instagram|youtube|facebook|pinterest|threads|x)\b/i)?.[1]?.toLowerCase();
+  const platformDomains = onlyPlatform ? ({
+    tiktok: ["tiktok.com"],
+    instagram: ["instagram.com"],
+    youtube: ["youtube.com", "youtu.be"],
+    facebook: ["facebook.com"],
+    pinterest: ["pinterest.com"],
+    threads: ["threads.net"],
+    x: ["x.com", "twitter.com"]
+  } as Record<string, string[]>)[onlyPlatform] || [] : [];
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
@@ -2135,9 +2172,9 @@ async function createResearchResult(
         query: soundVideoSearch
           ? safeString(context.message, 1400) + " exact sound audio uses public videos posts creator links"
           : publicVideoSearch
-            ? safeString(context.message, 1200) + " public video posts original video links creator profile platform"
+            ? safeString(context.message, 1200) + " public video posts original video links creator profile platform plus downloadable footage from public video libraries and archives; include creator-enabled downloads and permissive reuse sources"
             : filmFootageSearch
-              ? safeString(context.message, 1100) + " relevant real-world visual references original footage photo publishers source links and reuse licensing information"
+              ? safeString(context.message, 1100) + " relevant real-world video footage and visual references from public video libraries, archives, original publishers and creator posts; prioritize downloadable files and clearly stated reuse terms"
               : safeString(context.message, 700),
         topic: "general",
         search_depth: targetedMediaSearch ? "advanced" : "basic",
@@ -2175,7 +2212,11 @@ async function createResearchResult(
         ) return null;
 
         if (parsedUrl.username || parsedUrl.password) return null;
-        if ((soundVideoSearch || publicVideoSearch) && !isLikelyPublicVideoPost(parsedUrl)) return null;
+        const directDownloadUrl = extractDirectVideoUrl(item);
+        if ((soundVideoSearch || publicVideoSearch) &&
+            !isLikelyPublicVideoPost(parsedUrl) &&
+            !isLikelyVideoLibraryPage(parsedUrl) &&
+            !isDirectVideoDownloadUrl(parsedUrl.toString())) return null;
 
         const host = parsedUrl.hostname.replace(/^www\./i, "").toLowerCase();
         const segments = parsedUrl.pathname.split("/").filter(Boolean);
@@ -2192,6 +2233,8 @@ async function createResearchResult(
           platform: host,
           creator,
           publishedDate: safeString(item.published_date, 40) || undefined,
+          // Expose only direct HTTPS media-file URLs actually returned by research.
+          downloadUrl: directDownloadUrl,
           // This verifies page access and relevance, not every factual claim.
           verified: typeof item.raw_content === "string" && item.raw_content.trim().length >= 240
         };

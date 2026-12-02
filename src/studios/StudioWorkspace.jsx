@@ -678,6 +678,7 @@ export default function StudioWorkspace({
       ].filter(Boolean).join("\n\n");
 
       let output;
+      let importedResearchSources = [];
       const normalizedCreatorMessage = creatorMessage.toLowerCase();
       const asksForRealMedia =
         /\b(real|actual|existing|public|news|archive)\b[\s-]{0,25}\b(footage|videos?|clips?|photos?|images?)\b/i.test(creatorMessage) ||
@@ -786,7 +787,7 @@ export default function StudioWorkspace({
             };
           }
         }
-      } else if (isRealFootageOnlyRequest && !hasVideoProjectAssets) {
+      } else if (isRealFootageOnlyRequest && !hasVideoProjectAssets && !asksForRealMedia) {
         const sourceNote = externalVideoLinkCount
           ? ` I can see ${externalVideoLinkCount} video reference link(s), but links are not editable video files.`
           : "";
@@ -812,6 +813,33 @@ export default function StudioWorkspace({
           });
         }
         const researchSources = filmResearch?.research?.sources || [];
+        // Import direct media files returned by live research; post pages remain references.
+        importedResearchSources = [];
+        const importFailures = [];
+        for (const source of researchSources.filter(item => item.downloadUrl).slice(0, 5)) {
+          const alreadySaved = requestAssets.some(asset =>
+            asset.metadata?.sourceUrl === source.url ||
+            asset.metadata?.downloadUrl === source.downloadUrl
+          );
+          if (alreadySaved) continue;
+          try {
+            await importDirectVideoUrl({
+              projectId: projectForRequest,
+              studioId: "film",
+              url: source.downloadUrl,
+              sourceUrl: source.url,
+              creator: source.creator || ""
+            });
+            importedResearchSources.push(source);
+          } catch (importError) {
+            importFailures.push(source.title + ": " + (importError.message || "download unavailable"));
+          }
+        }
+        if (importedResearchSources.length) {
+          const refreshedAssets = await listProjectAssets({ projectId: projectForRequest });
+          setProjectAssets(refreshedAssets);
+          requestAssets = refreshedAssets;
+        }
         const sourceNotes = researchSources.slice(0, 5).map(source =>
           [source.title, source.description].filter(Boolean).join(" — ")
         ).join("\n");
@@ -821,17 +849,24 @@ export default function StudioWorkspace({
           sourceNotes ? "Research-informed visual references (use as creative context, not as claims of licensed footage): " + sourceNotes : ""
         ].filter(Boolean).join("\n\n").slice(0, 1000);
         const researchStatus = filmResearch?.research?.available
-          ? "\n\n**Research & Discovery:** NYX found " + researchSources.length + " public reference source(s). They are reference links only; reuse rights have not been confirmed."
-          : "\n\n**Research & Discovery:** Live sources were not available for this request, so no external footage or music references are being claimed.";
+          ? "\n\n**Research & Discovery:** NYX found " + researchSources.length + " public source(s)." +
+            (importedResearchSources.length ? " Imported " + importedResearchSources.length + " directly downloadable video file(s) into Project Files." : " No direct downloadable video files were exposed by the search results.") +
+            (importFailures.length ? " Some direct downloads could not be retrieved: " + importFailures.slice(0, 2).join("; ") + "." : "") +
+            " Post pages remain references; creator reuse rights still need review."
+          : "\n\n**Research & Discovery:** Live search was unavailable. NYX has not found or imported external footage.";
         output = {
           response: (filmResearch?.response || "NYX prepared the video request.") + researchStatus + (
             !projectForRequest
               ? "\n\nSelect a NYX project before editing so I can use and save its media."
-              : !hasVisualProjectAssets && !isVideoCreationRequest
-                ? "\n\nI can't find any photos or videos in this project's media library yet. Attach your footage and send the edit request again."
-                : !hasVisualProjectAssets
-                  ? "\n\nYour researched visual direction is ready. Review the render estimate below before spending credits."
-                  : "\n\nYour research references have been attached to this editing brief. NYX is preparing the edit."
+              : !hasVisualProjectAssets && importedResearchSources.length === 0 && asksForRealMedia
+                ? "\n\nReview the video sources below. NYX imported any direct downloadable files it could access; other posts must be saved through their platform's official download option before they can be edited."
+                : !hasVisualProjectAssets && importedResearchSources.length === 0 && !isVideoCreationRequest
+                  ? "\n\nNo editable video files are in Project Files yet. NYX has shown the research results, but it cannot edit a post page as if it were a video file."
+                  : importedResearchSources.length > 0
+                    ? "\n\nNYX imported " + importedResearchSources.length + " directly downloadable video file(s) into Project Files. They are now available to the Film timeline for editing."
+                    : !hasVisualProjectAssets
+                      ? "\n\nYour researched visual direction is ready. Review the render estimate below before spending credits."
+                      : "\n\nYour research references have been attached to this editing brief. NYX is preparing the edit."
           ),
           sources: [...(filmResearch?.sources || []), ...researchSources],
           research: filmResearch?.research || null,
@@ -848,6 +883,33 @@ export default function StudioWorkspace({
           projectId: projectForRequest || null,
           workspaceContext
         });
+        if (studioId === "film" && asksForRealMedia && Array.isArray(output?.research?.sources)) {
+          const candidates = output.research.sources.filter(source => source.downloadUrl).slice(0, 5);
+          for (const source of candidates) {
+            const alreadySaved = requestAssets.some(asset =>
+              asset.metadata?.sourceUrl === source.url ||
+              asset.metadata?.downloadUrl === source.downloadUrl
+            );
+            if (alreadySaved) continue;
+            try {
+              await importDirectVideoUrl({
+                projectId: projectForRequest,
+                studioId: "film",
+                url: source.downloadUrl,
+                sourceUrl: source.url,
+                creator: source.creator || ""
+              });
+              importedResearchSources.push(source);
+            } catch {
+              // The source card remains available for the creator to open or retry.
+            }
+          }
+          if (importedResearchSources.length) {
+            const refreshedAssets = await listProjectAssets({ projectId: projectForRequest });
+            setProjectAssets(refreshedAssets);
+            output.response += "\n\nNYX imported " + importedResearchSources.length + " directly downloadable video file(s) into Project Files. Source links and creator details were preserved; reuse rights still need review.";
+          }
+        }
       }
 
       const assistantMessage = await saveStudioMessage({
@@ -864,7 +926,7 @@ export default function StudioWorkspace({
           mode: "ai-generation"
         });
       }
-      const asksForLocalEdit = shouldRenderUploadedMedia || shouldSearchAudioOnly;
+      const asksForLocalEdit = shouldRenderUploadedMedia || importedResearchSources.length > 0 || (shouldSearchAudioOnly && !asksForRealMedia);
       if (asksForLocalEdit) {
         const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim();
         const aspectRatio = /\b(landscape|horizontal|16:9)\b/i.test(creatorMessage) ? "16:9" :
@@ -1043,6 +1105,27 @@ export default function StudioWorkspace({
       setAssetNotice("Video imported to Project Files. It is now available in the Film timeline media library.");
     } catch (err) { setAssetError(err.message || "NYX could not import this video URL."); }
     finally { setAssetBusy(false); }
+  }
+
+  async function handleResearchSourceImport(source) {
+    if (!projectId || assetBusy || !source?.downloadUrl) return;
+    setAssetBusy(true); setAssetError(""); setAssetNotice("");
+    try {
+      await importDirectVideoUrl({
+        projectId,
+        studioId: "film",
+        url: source.downloadUrl,
+        sourceUrl: source.url || "",
+        creator: source.creator || ""
+      });
+      const refreshed = await listProjectAssets({ projectId });
+      setProjectAssets(refreshed);
+      setAssetNotice("Video imported to Project Files with its source and creator details.");
+    } catch (err) {
+      setAssetError(err.message || "This source did not expose a downloadable video file.");
+    } finally {
+      setAssetBusy(false);
+    }
   }
   async function handleAssetDelete(asset) {
     if (!asset || assetBusy) return;
@@ -1947,7 +2030,7 @@ export default function StudioWorkspace({
                   <summary>Sources ({item.sources.filter(source => source.url).length})</summary>
 
                   {item.sources.map((source, index) => (
-                    source.url ? <MediaSourceCard key={index} source={source} /> : null
+                    source.url ? <MediaSourceCard key={index} source={source} onImport={handleResearchSourceImport} importing={assetBusy} /> : null
                   ))}
                 </details>
               )}
