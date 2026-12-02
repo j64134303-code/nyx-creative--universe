@@ -2,6 +2,34 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
 
+function getChromaKeyCanvas(source, canvas, keyColor = "green", tolerance = 80) {
+  const sourceWidth = source.videoWidth || source.naturalWidth || source.width || 0;
+  const sourceHeight = source.videoHeight || source.naturalHeight || source.height || 0;
+  if (!sourceWidth || !sourceHeight) return source;
+  const width = Math.min(1280, sourceWidth);
+  const height = Math.max(1, Math.round(sourceHeight * width / sourceWidth));
+  if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  context.clearRect(0, 0, width, height);
+  context.drawImage(source, 0, 0, width, height);
+  try {
+    const frame = context.getImageData(0, 0, width, height);
+    const pixels = frame.data;
+    const target = keyColor === "blue" ? [0, 80, 255] : [0, 255, 0];
+    const limit = clamp(tolerance, 10, 220);
+    for (let index = 0; index < pixels.length; index += 4) {
+      const dr = pixels[index] - target[0], dg = pixels[index + 1] - target[1], db = pixels[index + 2] - target[2];
+      const distance = Math.sqrt(dr * dr + dg * dg + db * db);
+      if (distance < limit) pixels[index + 3] = 0;
+      else if (distance < limit + 35) pixels[index + 3] = Math.round(pixels[index + 3] * (distance - limit) / 35);
+    }
+    context.putImageData(frame, 0, 0);
+    return canvas;
+  } catch {
+    return source;
+  }
+}
+
 export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onSaveProject, autoCommand = null, onAutoResult, hidden = false }) {
   const [clips, setClips] = useState([]);
   const [overlayLayers, setOverlayLayers] = useState([]);
@@ -167,7 +195,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", `brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`].filter(Boolean).join(" ");
       ctx.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh);
       ctx.filter = "none";
-      previewOverlays.forEach(({ layer, media: overlay }) => {
+      previewOverlays.forEach(previewItem => {
+        const { layer, media: overlay } = previewItem;
         if (Number(layer.startAt || 0) > 0 || Number(layer.endAt ?? duration) <= 0) return;
         const ow = overlay.videoWidth || overlay.naturalWidth || 0, oh = overlay.videoHeight || overlay.naturalHeight || 0;
         if (!ow || !oh || (overlay instanceof HTMLVideoElement && overlay.readyState < 2)) return;
@@ -178,7 +207,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         ctx.filter = Number(layer.blur) > 0 ? `blur(${clamp(layer.blur, 0, 24)}px)` : "none";
         ctx.translate(width * clamp(layer.x ?? 50, 0, 100) / 100, height * clamp(layer.y ?? 50, 0, 100) / 100);
         ctx.rotate((Number(layer.rotation) || 0) * Math.PI / 180);
-        ctx.drawImage(overlay, -(ow * scale) / 2, -(oh * scale) / 2, ow * scale, oh * scale);
+        const previewSource = layer.chromaKey ? getChromaKeyCanvas(overlay, previewItem.keyCanvas ||= document.createElement("canvas"), layer.keyColor, layer.keyTolerance) : overlay;
+        ctx.drawImage(previewSource, -(ow * scale) / 2, -(oh * scale) / 2, ow * scale, oh * scale);
         ctx.restore();
       });
       if (title.trim() || subtitle.trim()) {
@@ -280,7 +310,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }
   function addOverlayLayer(asset) {
     if (!asset?.signedUrl) return;
-    setOverlayLayers(current => [...current, { id: "overlay-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: asset.id, startAt: 0, endAt: Math.max(1, duration || 5), inPoint: 0, opacity: 100, scale: 45, x: 50, y: 50, rotation: 0, playbackRate: 1, blendMode: "source-over", blur: 0, motion: "none" }].slice(0, 30));
+    setOverlayLayers(current => [...current, { id: "overlay-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), assetId: asset.id, startAt: 0, endAt: Math.max(1, duration || 5), inPoint: 0, opacity: 100, scale: 45, x: 50, y: 50, rotation: 0, playbackRate: 1, blendMode: "source-over", blur: 0, motion: "none", chromaKey: false, keyColor: "green", keyTolerance: 80 }].slice(0, 30));
     setMessage("Added a new compositing layer. Adjust its timing, size, position and opacity below.");
   }
   function updateOverlay(id, key, value) {
@@ -609,7 +639,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           ctx.filter = Number(layer.blur) > 0 ? `blur(${clamp(layer.blur, 0, 24)}px)` : "none";
           ctx.translate(width * clamp(animatedX, -30, 130) / 100, height * clamp(layer.y ?? 50, 0, 100) / 100);
           ctx.rotate((Number(layer.rotation) || 0) * Math.PI / 180);
-          ctx.drawImage(source, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+          const keyedSource = layer.chromaKey ? getChromaKeyCanvas(source, overlay.keyCanvas ||= document.createElement("canvas"), layer.keyColor, layer.keyTolerance) : source;
+          ctx.drawImage(keyedSource, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
           ctx.restore();
         });
         if (title.trim() || subtitle.trim()) {
@@ -899,6 +930,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               <label>Blend mode<select value={layer.blendMode || "source-over"} onChange={e => updateOverlay(layer.id, "blendMode", e.target.value)}><option value="source-over">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="overlay">Overlay</option><option value="lighten">Lighten</option><option value="darken">Darken</option><option value="difference">Difference</option></select></label>
               <label>Blur · {layer.blur || 0}px<input type="range" min="0" max="24" value={layer.blur || 0} onChange={e => updateOverlay(layer.id, "blur", Number(e.target.value))} /></label>
               <label>Motion<select value={layer.motion || "none"} onChange={e => updateOverlay(layer.id, "motion", e.target.value)}><option value="none">Static</option><option value="fade-in">Fade in</option><option value="fade-out">Fade out</option><option value="fade">Fade in & out</option><option value="slide-left">Slide from left</option><option value="slide-right">Slide from right</option><option value="zoom-in">Zoom in</option><option value="zoom-out">Zoom out</option></select></label>
+              <label>Chroma key<select value={layer.chromaKey ? layer.keyColor : "off"} onChange={e => updateOverlay(layer.id, "chromaKey", e.target.value !== "off") || updateOverlay(layer.id, "keyColor", e.target.value === "off" ? "green" : e.target.value)}><option value="off">Off</option><option value="green">Green screen</option><option value="blue">Blue screen</option></select></label>
+              {layer.chromaKey && <label>Key tolerance · {layer.keyTolerance}<input type="range" min="10" max="220" value={layer.keyTolerance} onChange={e => updateOverlay(layer.id, "keyTolerance", Number(e.target.value))} /></label>}
             </div>
             <button type="button" onClick={() => setOverlayLayers(current => current.filter(item => item.id !== layer.id))}>Remove layer</button>
           </div>;
