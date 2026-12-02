@@ -976,7 +976,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       .map(item => item.asset);
     const overlayIntent = prompt.match(/\b(?:put|place|show|add|composite|layer)\s+(?:the\s+)?(.+?)\s+(?:over|above|on top of|in front of)\s+(?:the\s+)?(.+?)(?:[,.]|$)/i);
     const overlayHintWords = String(overlayIntent?.[1] || "").toLowerCase().split(/[^a-z0-9]+/).filter(word => word.length > 2);
-    const multiOverlay = /\b(multiple|several|many|collage|layered composition|picture.?in.?picture)\b/i.test(prompt);
+    const multiOverlay = /\b(multiple|several|many|collage|layered composition|picture.?in.?picture)\b/i.test(prompt) || overlayHintWords.length > 1;
     const overlayAssets = autoCommand.overlayRequested ? allVisualAssets
       .map(asset => {
         const name = String(asset.file_name || "").toLowerCase();
