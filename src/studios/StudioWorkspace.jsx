@@ -20,6 +20,7 @@ import "./studios.css";
 import MessageContent from "../components/MessageContent";
 import FilmTimelineEditor from "./FilmTimelineEditor";
 import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
+import FilmContinuityManager from "./FilmContinuityManager";
 import MediaSourceCard from "./MediaSourceCard";
 import AttachmentPicker from "../components/AttachmentPicker";
 import { uploadMessageAttachments, attachmentDisplay, refreshMessageAttachments } from "../lib/MessageAttachments";
@@ -634,8 +635,29 @@ export default function StudioWorkspace({
         setProjectAssets(requestAssets);
       }
 
+      let continuityBibleContext = "";
+      if (studioId === "film" && projectForRequest) {
+        const continuityAsset = requestAssets
+          .filter(asset => asset.file_name === "nyx-film-continuity-bible.json" && asset.signedUrl)
+          .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
+        if (continuityAsset) {
+          try {
+            const continuityResponse = await fetch(continuityAsset.signedUrl);
+            if (!continuityResponse.ok) throw new Error("Could not read continuity bible.");
+            const continuityPayload = await continuityResponse.json();
+            if (continuityPayload?.bible && typeof continuityPayload.bible === "object") {
+              continuityBibleContext = "APPROVED / CREATOR-AUTHORED FILM CONTINUITY BIBLE (source of truth; do not alter without explicit approval):\\n" + JSON.stringify(continuityPayload.bible).slice(0, 10000);
+            }
+          } catch (continuityError) {
+            setAssetNotice("The saved continuity bible could not be loaded for this request. Refresh Project Files and retry before production.");
+            throw new Error("NYX could not load the project's continuity bible. No production request was started.");
+          }
+        }
+      }
+
       const workspaceContext = [
         studio.purpose,
+        continuityBibleContext,
         contextDraft ? "CREATOR-EDITED WORKSPACE CONTEXT:\n" + contextDraft : "",
         requestAssets.length
           ? [
@@ -1737,7 +1759,18 @@ export default function StudioWorkspace({
         </div>
       )}
 
+
       <div className="nyx-chat-content">
+        {studioId === "film" && <FilmContinuityManager
+          projectId={projectId}
+          projectAssets={projectAssets}
+          onSave={async (file, metadata) => {
+            await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
+            const refreshed = await listProjectAssets({ projectId });
+            setProjectAssets(refreshed);
+          }}
+          onSendToChat={prompt => handleSubmit(null, prompt)}
+        />}
         {studioId === "film" && projectId && (
           <FilmTimelineEditor
             assets={projectAssets}
