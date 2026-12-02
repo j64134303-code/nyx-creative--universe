@@ -1110,6 +1110,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (Number.isFinite(autoCommand.contrast)) setContrast(clamp(autoCommand.contrast, 50, 150));
     if (Number.isFinite(autoCommand.saturation)) setSaturation(clamp(autoCommand.saturation, 0, 200));
     if (autoCommand.resolution) setResolution(autoCommand.resolution);
+    if (Number.isFinite(autoCommand.frameRate)) setFrameRate(clamp(autoCommand.frameRate, 24, 60));
+    if (Number.isFinite(autoCommand.videoBitrate)) setVideoBitrate(clamp(autoCommand.videoBitrate, 4, 12));
     autoAudioStatusRef.current = "";
     autoBeatStatusRef.current = "";
     const requestsLibraryAudio = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make)\b[\s\S]{0,100}\b(background music|music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(prompt) && !/\b(real released song|song by|track by|official recording|specific artist)\b/i.test(prompt);
