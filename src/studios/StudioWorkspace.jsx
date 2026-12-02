@@ -863,7 +863,9 @@ export default function StudioWorkspace({
         const researchStatus = filmResearch?.research?.available
           ? "\n\nFootage found: " + researchSources.length + ". Imported: " + importedResearchSources.length + "."
           : "\n\nFootage search is unavailable. Nothing was imported.";
-        const conciseFootageResponse = importedResearchSources.length
+        const conciseFootageResponse = !projectForRequest
+          ? "Select a project first so NYX can save the footage. No clips were imported."
+          : importedResearchSources.length
           ? "Imported " + importedResearchSources.length + " Kenya video clip(s) into Project Files. They have been added to the Film media library. Open the timeline to preview and arrange them."
           : researchSources.length
             ? "Found " + researchSources.length + " Kenya video file(s), but none could be imported. " + (importFailures[0] || "Check the source download permissions.")
