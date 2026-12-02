@@ -31,7 +31,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
 
   async function prepareVideo(nextPrompt, nextDuration, nextRatio) {
     if (!projectId || !nextPrompt.trim()) return;
-    setBusy(true); setError(""); setEstimate(null); setTask(null); setStatus(""); setSaveMessage("");
+    setBusy(true); setError(""); setEstimate(null); setTask(null); setStatus(""); setSaveMessage(""); setInspection(null); setInspectionStatus(""); setCreatorApproved(false);
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", {
         body: { action: "video_generate", studioId: "film", projectId, promptText: nextPrompt.trim(), duration: nextDuration, ratio: nextRatio, referenceAssetIds, confirmed: false, approvedCredits: 0 }
