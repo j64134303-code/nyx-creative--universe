@@ -443,3 +443,30 @@
 .nyx-chat-composer .nyx-attachment-picker { flex:0 0 auto; }
 .nyx-chat-composer .nyx-attachment-plus { width:36px; height:36px; }
 .nyx-chat-message .nyx-message-attachment { margin:8px 0; }
+
+
+/* NYX Film Studio: licensed audio discovery and timed subtitle editing */
+.nyx-editor-audio-search,.nyx-editor-captions{display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid #49365f;border-radius:12px;background:#100d18}
+.nyx-editor-audio-search>strong,.nyx-editor-captions>strong{font-size:12px;color:#eadcff}
+.nyx-editor-audio-search p,.nyx-editor-captions p{margin:0;color:#b9a9c7;font-size:10px;line-height:1.5}
+.nyx-editor-audio-search-row{display:flex;gap:7px;min-width:0}
+.nyx-editor-audio-search-row input,.nyx-editor-captions textarea,.nyx-editor-caption-row textarea{width:100%;min-width:0;border:1px solid #40344f;border-radius:8px;background:#0b0811;color:#fff;padding:9px;font:inherit;font-size:11px}
+.nyx-editor-audio-search-row button,.nyx-editor-caption-add button,.nyx-editor-caption-row button{flex:0 0 auto;border:1px solid #76539a;border-radius:8px;background:#34204b;color:#fff;padding:9px 10px;font-size:10px;font-weight:700}
+.nyx-editor-audio-result{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid #3b2d4b;border-radius:9px;background:#0b0712}
+.nyx-editor-audio-result>div:first-child{display:flex;flex-direction:column;gap:3px}
+.nyx-editor-audio-result b{font-size:11px;overflow-wrap:anywhere}
+.nyx-editor-audio-result small,.nyx-editor-attribution{font-size:9px;color:#aa9bb9;overflow-wrap:anywhere}
+.nyx-editor-audio-result audio{width:100%;height:36px}
+.nyx-editor-audio-result-links{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.nyx-editor-audio-result-links a{color:#d6b7ff;font-size:10px}
+.nyx-editor-audio-result-links button{border:1px solid #76539a;border-radius:8px;background:#34204b;color:#fff;padding:8px 9px;font-size:10px}
+.nyx-editor-caption-add,.nyx-editor-caption-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
+.nyx-editor-caption-add label,.nyx-editor-caption-row label{display:flex;flex-direction:column;gap:5px;color:#b9a9c7;font-size:9px}
+.nyx-editor-caption-add input,.nyx-editor-caption-row input{width:100%;min-width:0;border:1px solid #40344f;border-radius:7px;background:#0b0811;color:#fff;padding:8px;font:inherit;font-size:10px}
+.nyx-editor-caption-add button{grid-column:1/-1}
+.nyx-editor-caption-row{padding:8px 0;border-top:1px solid #30263d}
+.nyx-editor-caption-row textarea{grid-column:1/-1}
+.nyx-editor-caption-row button{grid-column:1/-1}
+.nyx-editor-preview{flex-wrap:wrap}
+.nyx-editor-preview-note{width:100%;text-align:center;color:#a99bb7;font-size:9px}
+@media(max-width:390px){.nyx-editor-audio-search-row{flex-direction:column}.nyx-editor-audio-search-row button{width:100%}}
