@@ -118,7 +118,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
       });
       if (!Number.isFinite(video.duration) || video.duration < 0.5) throw new Error("The generated video has no usable duration for inspection.");
       const canvas = document.createElement("canvas");
-      const scale = Math.min(1, 960 / (video.videoWidth || 960));
+      const scale = Math.min(1, 640 / (video.videoWidth || 640));
       canvas.width = Math.max(1, Math.round((video.videoWidth || 960) * scale));
       canvas.height = Math.max(1, Math.round((video.videoHeight || 540) * scale));
       const context = canvas.getContext("2d");
@@ -133,7 +133,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
           video.currentTime = Math.min(Math.max(0.1, video.duration * fraction), Math.max(0, video.duration - 0.1));
         });
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
-        frames.push(canvas.toDataURL("image/jpeg", 0.78));
+        frames.push(canvas.toDataURL("image/jpeg", 0.68));
       }
       const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", {
         body: { action: "video_inspect", studioId: "film", projectId, taskId: task.id, frames }
