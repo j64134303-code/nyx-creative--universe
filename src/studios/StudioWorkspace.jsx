@@ -1811,6 +1811,7 @@ export default function StudioWorkspace({
         {studioId === "film" && projectId && (
           <FilmTimelineEditor
             assets={projectAssets}
+            assetsReady={!assetsLoading}
             projectId={projectId}
             hidden
             autoCommand={filmEditCommand}
