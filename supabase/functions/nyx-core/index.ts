@@ -5370,10 +5370,21 @@ async function handleRunwayVideoAction(
 async function analyzeNYXAttachments(attachments: NYXAttachment[]): Promise<string> {
   if (!attachments.length) return "";
   const notes: string[] = [];
-  const imageInputs = [
-    ...attachments.filter(item => item.kind === "image").map(item => ({ url: item.url, label: item.name })),
-    ...attachments.filter(item => item.kind === "video").flatMap(item => item.frames.map(frame => ({ url: frame.url, label: item.name + " at " + frame.seconds + "s" })))
-  ];
+  // Keep video frames in chronological order so the vision model can
+  // compare moments across a clip. Still images are included after video
+  // frames when both kinds are attached.
+  const videoInputs = attachments.filter(item => item.kind === "video")
+    .flatMap(item => [...item.frames]
+      .sort((a, b) => a.seconds - b.seconds)
+      .map(frame => ({
+        url: frame.url,
+        label: item.name + " at " + frame.seconds + "s",
+        seconds: frame.seconds,
+        mediaKind: "video"
+      })));
+  const stillInputs = attachments.filter(item => item.kind === "image")
+    .map(item => ({ url: item.url, label: item.name, mediaKind: "image" }));
+  const imageInputs = [...videoInputs, ...stillInputs];
   for (const video of attachments.filter(item => item.kind === "video")) {
     if (!video.frames.length) {
       notes.push("VIDEO VISUAL ANALYSIS UNAVAILABLE — " + video.name + ": no video preview frames reached NYX. " +
@@ -5381,7 +5392,7 @@ async function analyzeNYXAttachments(attachments: NYXAttachment[]): Promise<stri
         "The original video was attached, but its visual contents cannot be described from the video URL alone.");
     }
   }
-  const images = imageInputs.slice(0, 3);
+  const images = imageInputs.slice(0, 10);
   if (images.length && GROQ_API_KEY) {
     try {
       const response = await fetchWithTimeout(GROQ_URL, {
@@ -5390,11 +5401,11 @@ async function analyzeNYXAttachments(attachments: NYXAttachment[]): Promise<stri
         body: JSON.stringify({
           model: "qwen/qwen3.8-27b",
           messages: [{ role: "user", content: [
-            { type: "text", text: "Analyze these creator-provided images and video keyframes carefully. Describe visible content, text, setting, objects, composition and relevant details. The source labels and order are: " + images.map(item => item.label).join("; ") + ". Do not infer identity or facts not visible. Label uncertainty." },
+            { type: "text", text: "Analyze these creator-provided images and video keyframes carefully. For each video, the frames are sampled in chronological order across the clip. Describe the visible content, setting, objects, composition and any changes from one timestamp to the next. Build a concise timestamped visual timeline, noting when the scene or action changes and when it remains static. Distinguish what is directly visible in sampled frames from motion you cannot verify between them. Do not infer identity or facts not visible. Label uncertainty. Source labels and order: " + images.map(item => item.label).join("; ") },
             ...images.map(item => ({ type: "image_url", image_url: { url: item.url } }))
           ] }],
           temperature: 0.2,
-          max_tokens: 1200
+          max_tokens: 2200
         })
       }, 30000);
       if (!response.ok) throw new Error("Vision model returned HTTP " + response.status);
@@ -5407,7 +5418,7 @@ async function analyzeNYXAttachments(attachments: NYXAttachment[]): Promise<stri
   } else if (images.length) {
     notes.push("IMAGE ANALYSIS UNAVAILABLE: Groq is not configured. The files are attached, but their visual contents were not analyzed.");
   }
-  if (imageInputs.length > images.length) notes.push((imageInputs.length - images.length) + " additional image/video frame(s) were not analyzed because the vision model accepts up to 3 images per request.");
+  if (imageInputs.length > images.length) notes.push((imageInputs.length - images.length) + " additional image/video frame(s) were not analyzed because the vision model accepts up to 10 images per request.");
   for (const item of attachments.filter(file => file.kind === "audio" || file.kind === "video")) {
     if (!GROQ_API_KEY) {
       notes.push(item.name + ": audio transcription unavailable because Groq is not configured.");
