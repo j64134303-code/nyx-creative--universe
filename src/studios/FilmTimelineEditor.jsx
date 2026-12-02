@@ -143,9 +143,21 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const asset = clip && assets.find(item => item.id === clip.id);
     if (!asset?.signedUrl) return undefined;
     let media;
+    let baseSource = null;
     let cancelled = false;
+    const previewOverlays = overlayLayers.map(layer => {
+      const overlayAsset = assets.find(item => item.id === layer.assetId);
+      if (!overlayAsset?.signedUrl) return null;
+      const overlayMedia = overlayAsset.asset_type === "image" ? new Image() : document.createElement("video");
+      overlayMedia.crossOrigin = "anonymous";
+      if (overlayMedia instanceof HTMLVideoElement) { overlayMedia.muted = true; overlayMedia.playsInline = true; overlayMedia.preload = "auto"; overlayMedia.onloadeddata = () => { if (baseSource) draw(baseSource); }; }
+      else overlayMedia.onload = () => { if (baseSource) draw(baseSource); };
+      overlayMedia.src = overlayAsset.signedUrl;
+      return { layer, media: overlayMedia };
+    }).filter(Boolean);
     const draw = source => {
       if (cancelled) return;
+      baseSource = source;
       const sw = source.videoWidth || source.naturalWidth || width;
       const sh = source.videoHeight || source.naturalHeight || height;
       const scale = Math.max(width / sw, height / sh);
@@ -155,6 +167,20 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", `brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`].filter(Boolean).join(" ");
       ctx.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh);
       ctx.filter = "none";
+      previewOverlays.forEach(({ layer, media: overlay }) => {
+        if (Number(layer.startAt || 0) > 0 || Number(layer.endAt ?? duration) <= 0) return;
+        const ow = overlay.videoWidth || overlay.naturalWidth || 0, oh = overlay.videoHeight || overlay.naturalHeight || 0;
+        if (!ow || !oh || (overlay instanceof HTMLVideoElement && overlay.readyState < 2)) return;
+        const progress = 0;
+        const alpha = clamp(layer.opacity ?? 100, 0, 100) / 100 * (layer.motion === "fade-in" || layer.motion === "fade" ? progress : 1);
+        const scale = Math.min(width / ow, height / oh) * clamp(layer.scale ?? 45, 5, 200) / 100;
+        ctx.save(); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = layer.blendMode || "source-over";
+        ctx.filter = Number(layer.blur) > 0 ? `blur(${clamp(layer.blur, 0, 24)}px)` : "none";
+        ctx.translate(width * clamp(layer.x ?? 50, 0, 100) / 100, height * clamp(layer.y ?? 50, 0, 100) / 100);
+        ctx.rotate((Number(layer.rotation) || 0) * Math.PI / 180);
+        ctx.drawImage(overlay, -(ow * scale) / 2, -(oh * scale) / 2, ow * scale, oh * scale);
+        ctx.restore();
+      });
       if (title.trim() || subtitle.trim()) {
         const band = Math.round(height * 0.16);
         ctx.fillStyle = "rgba(0,0,0,.46)";
@@ -188,8 +214,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       cancelled = true;
       if (media instanceof HTMLVideoElement) { media.pause(); media.removeAttribute("src"); media.load(); }
       else if (media) media.onload = null;
+      previewOverlays.forEach(({ media: overlay }) => { if (overlay instanceof HTMLVideoElement) { overlay.pause(); overlay.removeAttribute("src"); overlay.load(); } else overlay.onload = null; });
     };
-  }, [clips, assets, aspectRatio, resolution, colour, brightness, contrast, saturation, title, subtitle]);
+  }, [clips, overlayLayers, assets, aspectRatio, resolution, colour, brightness, contrast, saturation, title, subtitle, duration]);
 
   async function saveEditableProject() {
     if (!projectId || !onSaveProject) { setProjectSaveStatus("Cloud project saving is not connected."); return; }
