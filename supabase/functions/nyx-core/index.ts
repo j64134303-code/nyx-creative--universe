@@ -2551,7 +2551,7 @@ async function createResearchResult(
     return openMediaSources.length ? {
       requested: true, available: true, verified: true, saved: false,
       saveMessage: "Found licence-checked public archive video files. Additional web search was unavailable.",
-      sources: commonsSources
+      sources: openMediaSources
     } : unavailable;
   } finally {
     clearTimeout(timeout);
