@@ -6096,6 +6096,87 @@ async function handleRunwayVideoAction(
       });
     }
 
+    if (action === "image_save") {
+      const nyxTaskId = typeof body.taskId === "string" ? body.taskId.trim() : "";
+      if (!isValidUUID(nyxTaskId)) throw new Error("A valid NYX image task ID is required.");
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!serviceRoleKey) throw new Error("Secure server-side project saving is not configured. No image was saved.");
+      const admin = createClient(SUPABASE_URL, serviceRoleKey, {
+        auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
+      });
+      const { data: savedTask, error: taskError } = await client
+        .from("nyx_studio_tasks")
+        .select("id, project_id, user_id, input_context, result")
+        .eq("id", nyxTaskId)
+        .eq("user_id", user.id)
+        .eq("studio_id", "film")
+        .single();
+      if (taskError || !savedTask || savedTask.input_context?.model !== "gen4_image_turbo") {
+        throw new Error("That generated image task was not found in your account.");
+      }
+      await verifyProjectOwnership(client, user.id, savedTask.project_id);
+      const runwayTaskId = savedTask.input_context?.runwayTaskId;
+      if (typeof runwayTaskId !== "string") throw new Error("This image task has no valid Runway reference.");
+      const { data: existingAsset, error: existingError } = await admin
+        .from("nyx_project_assets")
+        .select("id, file_name, mime_type, size_bytes, created_at")
+        .eq("project_id", savedTask.project_id)
+        .eq("user_id", user.id)
+        .eq("studio_id", "film")
+        .eq("metadata->>runwayTaskId", runwayTaskId)
+        .maybeSingle();
+      if (existingError) throw new Error("NYX could not check whether this image was already saved.");
+      if (existingAsset) {
+        return new Response(JSON.stringify({ success: true, saved: true, asset: existingAsset, alreadySaved: true }), {
+          status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" }
+        });
+      }
+      const providerResponse = await fetch("https://api.dev.runwayml.com/v1/tasks/" + encodeURIComponent(runwayTaskId), {
+        method: "GET", headers, signal: AbortSignal.timeout(20000)
+      });
+      const providerData = await providerResponse.json().catch(() => ({}));
+      if (!providerResponse.ok || String(providerData.status || "").toUpperCase() !== "SUCCEEDED") {
+        throw new Error("Runway has not confirmed a completed image. Nothing was saved.");
+      }
+      const outputUrl = Array.isArray(providerData.output)
+        ? providerData.output.find((value: unknown) => typeof value === "string" && /^https:\/\//i.test(value))
+        : null;
+      if (typeof outputUrl !== "string") throw new Error("Runway did not return a downloadable image.");
+      const parsed = new URL(outputUrl);
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new Error("Runway returned an unsafe image download address.");
+      const downloadResponse = await fetch(outputUrl, { signal: AbortSignal.timeout(60000) });
+      if (!downloadResponse.ok) throw new Error("NYX could not download the completed image.");
+      const bytes = new Uint8Array(await downloadResponse.arrayBuffer());
+      if (!bytes.length || bytes.length > 20 * 1024 * 1024) throw new Error("The generated image is empty or exceeds NYX's 20 MB image limit.");
+      const mimeType = (downloadResponse.headers.get("content-type") || "image/png").split(";")[0];
+      if (!["image/png", "image/jpeg", "image/webp"].includes(mimeType)) throw new Error("Runway returned an unsupported image format.");
+      const extension = mimeType === "image/jpeg" ? "jpg" : mimeType === "image/webp" ? "webp" : "png";
+      const fileName = "nyx-generated-" + nyxTaskId + "." + extension;
+      const storagePath = user.id + "/" + savedTask.project_id + "/" + crypto.randomUUID() + "-" + fileName;
+      const { error: uploadError } = await admin.storage.from("nyx-project-assets").upload(storagePath, bytes, { contentType: mimeType, upsert: false });
+      if (uploadError) throw new Error("The image downloaded, but NYX could not store it: " + uploadError.message);
+      const { data: asset, error: recordError } = await admin.from("nyx_project_assets").insert({
+        project_id: savedTask.project_id,
+        user_id: user.id,
+        studio_id: "film",
+        asset_type: "image",
+        storage_bucket: "nyx-project-assets",
+        storage_path: storagePath,
+        file_name: fileName,
+        mime_type: mimeType,
+        size_bytes: bytes.length,
+        metadata: { createdBy: "nyx-server-image-save", runwayTaskId, nyxTaskId, generationModel: "gen4_image_turbo" }
+      }).select("id, file_name, mime_type, size_bytes, created_at").single();
+      if (recordError || !asset) {
+        await admin.storage.from("nyx-project-assets").remove([storagePath]);
+        throw new Error("The image reached storage, but its Project Files record could not be created.");
+      }
+      return new Response(JSON.stringify({
+        success: true, saved: true, asset,
+        message: "Generated image downloaded and saved securely to this NYX project's Files."
+      }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     if (action === "video_save") {
       const nyxTaskId = typeof body.taskId === "string" ? body.taskId.trim() : "";
       if (!isValidUUID(nyxTaskId)) throw new Error("A valid NYX video task ID is required.");
