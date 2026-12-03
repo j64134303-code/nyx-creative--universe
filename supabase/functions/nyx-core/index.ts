@@ -134,6 +134,8 @@ type ResearchSource = {
   fileSizeBytes?: number;
   locationEvidence?: string;
   contentEvidence?: string;
+  reuseStatus?: "reuse-cleared" | "permission-required" | "reference-only" | "unverified";
+  filmingLocationStatus?: "verified" | "unverified" | "not-applicable";
 };
 
 type MemoryUpdate = {
@@ -2308,6 +2310,8 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       platform: "Wikimedia Commons", creator: artist || undefined,
       verified: !isKenyaRequest || Boolean(locationEvidence),
       downloadUrl, license, licenseUrl, locationEvidence, contentEvidence,
+      reuseStatus: "reuse-cleared",
+      filmingLocationStatus: isKenyaRequest ? (locationEvidence ? "verified" : "unverified") : "not-applicable",
       attribution: artist ? artist + " — " + title + " (" + license + ")" : title + " (" + license + ")",
       fileSizeBytes: size
     });
@@ -2411,6 +2415,8 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         publishedDate: safeString(metadata.date || doc.year || "", 40) || undefined,
         verified: !isKenyaRequest || Boolean(locationEvidence),
         downloadUrl, license, licenseUrl, locationEvidence, contentEvidence,
+        reuseStatus: "reuse-cleared",
+        filmingLocationStatus: isKenyaRequest ? (locationEvidence ? "verified" : "unverified") : "not-applicable",
         attribution: [creator, title, license, pageUrl].filter(Boolean).join(" — "),
         fileSizeBytes: size
       } as ResearchSource;
@@ -2454,9 +2460,9 @@ async function createResearchResult(
     return {
       requested: true,
       available: true,
-      verified: archiveResults.some(source => source.verified),
+      verified: archiveResults.some(source => source.verified && source.filmingLocationStatus === "verified"),
       saved: false,
-      saveMessage: "Archive searches completed. Candidate records are listed separately from location-verified files; live web research is not configured, so broader web leads could not be checked.",
+      saveMessage: "Archive searches completed. Candidate records are listed separately from location-verified files; live web research is not configured, so broadcaster and publisher reference leads could not be checked.",
       sources: archiveResults
     };
   }
@@ -2526,7 +2532,7 @@ async function createResearchResult(
       console.error("Tavily research request failed:", response.status);
       return openMediaSources.length ? {
         requested: true, available: true, verified: true, saved: false,
-        saveMessage: "Found licence-checked public archive video files. Additional web search was unavailable.",
+        saveMessage: "Found archive candidates. Additional broadcaster and publisher reference search was unavailable.",
         sources: openMediaSources
       } : unavailable;
     }
@@ -2553,8 +2559,10 @@ async function createResearchResult(
 
         if (parsedUrl.username || parsedUrl.password) return null;
         const directDownloadUrl = extractDirectVideoUrl(item);
-        if ((soundVideoSearch || publicVideoSearch) &&
-            !isLikelyPublicVideoPost(parsedUrl) &&
+        // For documentary/news-footage research, keep publisher and broadcaster
+        // pages as reference leads even when they are not direct video posts.
+        // Direct-file and reuse checks happen later, before any import.
+        if (soundVideoSearch && !isLikelyPublicVideoPost(parsedUrl) &&
             !isLikelyVideoLibraryPage(parsedUrl) &&
             !isDirectVideoDownloadUrl(parsedUrl.toString())) return null;
 
@@ -2566,17 +2574,24 @@ async function createResearchResult(
         else if (host === "x.com" || host === "twitter.com") creator = segments[0] ? "@" + segments[0] : undefined;
         else if (host.endsWith("youtube.com") && segments[0]?.startsWith("@")) creator = segments[0];
 
+        const title = safeString(item.title, 300) || parsedUrl.hostname;
+        const description = safeString(item.content, 1200);
+        const pageText = safeString(item.raw_content, 5000);
+        const kenyaRequest = /\\b(kenya|kenyan)\\b/i.test(context.message);
+        const eventPattern = /\\b(protest|protests|demonstration|march|rally|riot|unrest|clash|police|tear gas|arrest|strike|protester)\\b/i;
+        const kenyaTopicEvidence = kenyaRequest && eventPattern.test(title + " " + description + " " + pageText)
+          ? "Publisher/search page discusses Kenyan protest or public-unrest footage; actual video segment and filming location still require review."
+          : "";
+        const pageInspected = pageText.trim().length >= 240;
+        const directFile = Boolean(directDownloadUrl && isDirectVideoDownloadUrl(directDownloadUrl));
         return {
-          title: safeString(item.title, 300) || parsedUrl.hostname,
-          url: parsedUrl.toString(),
-          description: safeString(item.content, 1200),
-          platform: host,
-          creator,
+          title, url: parsedUrl.toString(), description, platform: host, creator,
           publishedDate: safeString(item.published_date, 40) || undefined,
-          // Expose only direct HTTPS media-file URLs actually returned by research.
-          downloadUrl: directDownloadUrl,
-          // This verifies page access and relevance, not every factual claim.
-          verified: typeof item.raw_content === "string" && item.raw_content.trim().length >= 240
+          downloadUrl: directFile ? directDownloadUrl : undefined,
+          verified: pageInspected,
+          contentEvidence: kenyaTopicEvidence || undefined,
+          filmingLocationStatus: kenyaRequest ? "unverified" : "not-applicable",
+          reuseStatus: "reference-only"
         };
       })
       .filter((item: ResearchSource | null): item is ResearchSource => Boolean(item))
