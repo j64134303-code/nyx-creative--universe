@@ -2132,7 +2132,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
     "clip", "clips", "film", "movie", "edit", "editing", "create", "make",
     "produce", "assemble", "use", "using", "for", "with", "and", "the", "a",
     "an", "to", "of", "in", "on", "about", "my", "this", "that", "into",
-    "cinematic", "seconds", "second", "minute", "minutes"
+    "cinematic", "music", "song", "soundtrack", "score", "audio", "track", "sad", "rage", "dark", "angry", "powerful", "emotional", "moody", "epic", "seconds", "second", "minute", "minutes"
   ]);
   const terms = message.toLowerCase()
     .replace(/https?:\/\/\S+/g, " ")
@@ -2219,7 +2219,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
     "clip", "clips", "film", "films", "movie", "movies", "edit", "editing",
     "create", "make", "produce", "assemble", "use", "using", "for", "with",
     "and", "the", "a", "an", "to", "of", "in", "on", "about", "my", "this",
-    "that", "into", "cinematic", "seconds", "second", "minute", "minutes"
+    "that", "into", "cinematic", "music", "song", "soundtrack", "score", "audio", "track", "sad", "rage", "dark", "angry", "powerful", "emotional", "moody", "epic", "seconds", "second", "minute", "minutes"
   ]);
   const terms = message.toLowerCase()
     .replace(/https?:\/\/\S+/g, " ")
@@ -2421,9 +2421,9 @@ async function createResearchResult(
 
     if (!response.ok) {
       console.error("Tavily research request failed:", response.status);
-      return commonsSources.length ? {
+      return openMediaSources.length ? {
         requested: true, available: true, verified: true, saved: false,
-        saveMessage: "Found licence-checked Wikimedia Commons video files. Additional web search was unavailable.",
+        saveMessage: "Found licence-checked public archive video files. Additional web search was unavailable.",
         sources: openMediaSources
       } : unavailable;
     }
@@ -2548,9 +2548,9 @@ async function createResearchResult(
     };
   } catch (error) {
     console.error("NYX live research failed:", error);
-    return commonsSources.length ? {
+    return openMediaSources.length ? {
       requested: true, available: true, verified: true, saved: false,
-      saveMessage: "Found licence-checked Wikimedia Commons video files. Additional web search was unavailable.",
+      saveMessage: "Found licence-checked public archive video files. Additional web search was unavailable.",
       sources: commonsSources
     } : unavailable;
   } finally {
