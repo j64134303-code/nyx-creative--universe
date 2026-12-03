@@ -772,12 +772,29 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         }
       }
       const total = prepared.reduce((sum, item) => {
-        const sourceDuration = Math.max(0.5, item.clip.end - item.clip.start);
+        const sourceDuration = Math.max(0.05, item.clip.end - item.clip.start);
         const rate = item.asset.asset_type === "video" ? clamp(item.clip.playbackRate || 1, 0.25, 4) : 1;
         return sum + sourceDuration / rate;
       }, 0);
-      if (total < MIN_EXPORT_SECONDS) {
-        throw new Error("NYX requires at least 3 minutes (180 seconds) of real timeline content before export. Add more suitable footage or use longer source segments. NYX will not loop or duplicate clips to fake the duration.");
+      const uniqueSourceRanges = new Map();
+      prepared.filter(item => item.asset.asset_type === "video").forEach(item => {
+        const ranges = uniqueSourceRanges.get(item.asset.id) || [];
+        ranges.push({ start: Number(item.clip.start), end: Number(item.clip.end), rate: clamp(item.clip.playbackRate || 1, 0.25, 4) });
+        uniqueSourceRanges.set(item.asset.id, ranges);
+      });
+      let uniquePlayableVideoSeconds = 0;
+      uniqueSourceRanges.forEach(ranges => {
+        ranges.sort((a, b) => a.start - b.start);
+        let start = null, end = null, rate = 1;
+        ranges.forEach(range => {
+          if (start === null) { start = range.start; end = range.end; rate = range.rate; }
+          else if (range.start <= end) { end = Math.max(end, range.end); rate = Math.max(rate, range.rate); }
+          else { uniquePlayableVideoSeconds += (end - start) / rate; start = range.start; end = range.end; rate = range.rate; }
+        });
+        if (start !== null) uniquePlayableVideoSeconds += (end - start) / rate;
+      });
+      if (uniquePlayableVideoSeconds < MIN_EXPORT_SECONDS) {
+        throw new Error("NYX requires at least 3 minutes (180 seconds) of unique, playable video footage before export. Still images and repeated or overlapping sections of the same source do not count toward this minimum. Add more verified footage or use longer source segments.");
       }
       const effectiveAudioTracks = audioTracks.length ? audioTracks : (musicId ? [{ id: "legacy-music", assetId: musicId, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: musicSettings.fadeIn == null ? 0.5 : Number(musicSettings.fadeIn), fadeOut: musicSettings.fadeOut == null ? 0.5 : Number(musicSettings.fadeOut) }] : []);
       const includeClipAudio = prepared.some(item => item.asset.asset_type === "video" && item.clip.audioEnabled !== false);
