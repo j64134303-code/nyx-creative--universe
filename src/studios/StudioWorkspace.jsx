@@ -2020,7 +2020,6 @@ export default function StudioWorkspace({
             assets={projectAssets}
             assetsReady={!assetsLoading}
             projectId={projectId}
-            hidden
             autoCommand={filmEditCommand}
             onSaveExport={async file => {
               await saveProjectAsset({

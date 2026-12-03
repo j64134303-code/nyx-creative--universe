@@ -10,6 +10,7 @@ test("Film Studio mounts footage retrieval and the conversational timeline edito
   assert.match(workspace, /import FilmTimelineEditor from "\.\/FilmTimelineEditor"/);
   assert.match(workspace, /<VideoRetrievalEngine projectId=\{projectId\}/);
   assert.match(workspace, /<FilmTimelineEditor[\s\S]*?autoCommand=\{filmEditCommand\}/);
+  assert.doesNotMatch(workspace, /<FilmTimelineEditor[\s\S]*?hidden\s+autoCommand=\{filmEditCommand\}/);
   assert.match(workspace, /onSaveExport=\{async file =>/);
 });
 
