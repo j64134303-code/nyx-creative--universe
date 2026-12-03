@@ -2169,7 +2169,7 @@ function buildBroadMediaSearchTerms(message: string, limit = 8): string[] {
 const KENYA_RECORDING_LOCATIONS = [
   "kenya","mombasa","kwale","kilifi","tana river","lamu","taita taveta","garissa",
   "wajir","mandera","marsabit","isiolo","meru","tharaka nithi","embu","kitui",
-  "machakos","makueni","nyandarua","nyeri","kirinyaga","muranga","kiambu","turkana",
+  "machakos","makueni","nyandarua","nyeri","kirinyaga","muranga","murang a","kiambu","turkana",
   "west pokot","samburu","trans nzoia","uasin gishu","elgeyo marakwet","nandi",
   "baringo","laikipia","nakuru","narok","kajiado","kericho","bomet","kakamega",
   "vihiga","bungoma","busia","siaya","kisumu","homa bay","migori","kisii","nyamira","nairobi"
@@ -2232,7 +2232,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
         const title = safeString(page.title, 300).replace(/^File:/i, "");
         const description = plain("ImageDescription");
         const searchable = (title + " " + description).toLowerCase();
-        const contentMatch = topicTerms.find(word => searchable.includes(word));
+        const contentMatch = topicTerms.find(word => searchable.includes(word) || (word.endsWith("s") && searchable.includes(word.slice(0, -1))));
         const contentEvidence = contentMatch ? "Source title/description metadata matches topic: " + contentMatch + "." : "";
         const locationFields = [plain("Location"), plain("LocationCreated"), plain("LocationOfCreation"), plain("RecordingLocation"), plain("LocationShot")].filter(Boolean);
         const locationEvidence = isKenyaRequest ? findKenyaRecordingLocationEvidence(locationFields, isKenyaWide) : "";
@@ -2336,7 +2336,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         const description = safeString(metadata.description || doc.description, 1000);
         const creator = safeString(metadata.creator || doc.creator, 200);
         const searchable = (title + " " + description + " " + safeString(metadata.subject, 500)).toLowerCase();
-        const matchingTerms = topicTerms.filter(term => searchable.includes(term));
+        const matchingTerms = topicTerms.filter(term => searchable.includes(term) || (term.endsWith("s") && searchable.includes(term.slice(0, -1))));
         const contentEvidence = matchingTerms.length ? "Catalogue metadata matches: " + matchingTerms.join(", ") + "." : "";
         const recordingLocationFields = [metadata.location_created, metadata.locationcreated, metadata.recording_location, metadata.locationscreated, metadata.location, metadata.spatial];
         const locationEvidence = isKenyaRequest ? findKenyaRecordingLocationEvidence(recordingLocationFields, isKenyaWide) : "";
