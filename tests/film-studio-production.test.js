@@ -24,7 +24,12 @@ test("footage retrieval resolves Internet Archive metadata and direct video file
   assert.match(retrieval, /function archiveLicense/);
   assert.match(retrieval, /https:\/\/archive\.org\/download\//);
   assert.match(retrieval, /reuseStatus !== "reuse-cleared"/);
-  assert.match(retrieval, /filmingLocationStatus !== "verified"/);
+  assert.match(retrieval, /filmingLocationStatus === "unverified"/);
+  assert.match(retrieval, /locationRequired = Boolean\(requestedPlace\)/);
+  assert.match(retrieval, /location metadata is not required for this search/);
+  assert.match(retrieval, /hasVideoSignature/);
+  assert.match(retrieval, /const mimeType = blob\.type/);
+  assert.match(retrieval, /45_000|45000/);
 });
 
 test("Film timeline renders media through MediaRecorder and saves project exports", async () => {
@@ -75,7 +80,7 @@ test("Kenya Finance Bill retrieval surfaces five event-matched playable publishe
   assert.match(retrieval, /function isRelevantKenyaProtestRecord/);
   assert.match(retrieval, /const titleText = plain\(title\)\.toLowerCase\(\)/);
   assert.match(retrieval, /explicitEventDescription/);
-  assert.match(retrieval, /join\(" AND "\)/);
+  assert.match(retrieval, /join\(" OR "\)/);
   assert.match(retrieval, /reuseStatus: "reference-only"/);
   assert.match(retrieval, /permission required for reuse/);
 });

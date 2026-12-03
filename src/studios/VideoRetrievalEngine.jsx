@@ -74,19 +74,23 @@ function locationEvidence(meta = {}, query = "") {
     meta.Country?.value, meta.Coverage?.value, meta.Spatial?.value
   ].flat().map(plain).filter(Boolean).join(" ");
   const queryText = String(query || "").trim();
-  const locationCue = queryText.match(/\b(?:in|at|near|around|across|from)\s+(?:the\s+)?([a-z][a-z\s'-]{1,45}?)(?=\s+(?:during|between|throughout|for|about|with|using|from|on|in)\b|[,.;]|$)/i);
+  const locationCue = queryText.match(/\b(?:in|at|near|around|across|from)\s+(?:the\s+)?([a-z][a-z\s'-]{1,35}?)(?=\s+(?:during|between|throughout|for|about|with|using|from|on|filmed|recorded|shot|in|at|near|20\d{2}|19\d{2})\b|[,.;]|$)/i);
   const requestedPlace = locationCue?.[1]?.trim().replace(/\s+/g, " ") || "";
   const locationText = declaredLocation.toLowerCase();
+  const locationRequired = Boolean(requestedPlace);
   const hasLocation = Boolean(declaredLocation || gpsVerified);
-  const matchesRequestedLocation = !requestedPlace || Boolean(locationText && locationText.includes(requestedPlace.toLowerCase()));
-  const verified = hasLocation && matchesRequestedLocation;
+  const matchesRequestedLocation = !locationRequired || Boolean(locationText && locationText.includes(requestedPlace.toLowerCase()));
+  const verified = !locationRequired || (hasLocation && matchesRequestedLocation);
   return {
     verified,
+    required: locationRequired,
     evidence: gpsVerified
       ? "The source includes recording GPS coordinates."
       : declaredLocation
         ? (matchesRequestedLocation ? "The source supplies explicit filming-location metadata: " + declaredLocation.slice(0, 180) : "The source location metadata does not match the requested place.")
-        : "The source does not provide recording GPS or explicit location metadata."
+        : locationRequired
+          ? "A location was requested, but the source does not provide matching filming-location metadata."
+          : "No specific filming location was requested; location metadata is not required for this search."
   };
 }
 function archiveLicense(meta = {}) {
@@ -125,16 +129,6 @@ function gpsDecimal(value, reference = "") {
   if (numbers[0] < 0 || /[SW]/i.test(reference + " " + raw)) result = -Math.abs(result);
   return Number.isFinite(result) ? result : null;
 }
-function verifiedKenyaLocation(meta = {}) {
-  const lat = gpsDecimal(meta.GPSLatitude?.value, meta.GPSLatitudeRef?.value);
-  const lon = gpsDecimal(meta.GPSLongitude?.value, meta.GPSLongitudeRef?.value);
-  const gpsVerified = lat !== null && lon !== null && lat >= -4.8 && lat <= 5.5 && lon >= 33.8 && lon <= 42.2;
-  const declaredLocation = [meta.Location?.value, meta.ObjectLocation?.value, meta.City?.value, meta.Subregion?.value, meta.Country?.value].map(plain).filter(Boolean).join(" ");
-  // Accept explicit source location metadata as well as GPS; descriptions alone do not qualify.
-  const metadataVerified = Boolean(declaredLocation && looksLikeKenyaEvidence(declaredLocation));
-  return { verified: gpsVerified || metadataVerified, evidence: gpsVerified ? "Embedded recording GPS coordinates fall within Kenya." : metadataVerified ? "The source explicitly identifies a Kenyan location in its location metadata." : "No GPS or explicit Kenyan filming-location metadata was supplied." };
-}
-
 export default function VideoRetrievalEngine({ projectId, onImported }) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState([]);
@@ -173,16 +167,17 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
           sourceUrl: "https://commons.wikimedia.org/wiki/" + encodeURIComponent(page.title.replace(/ /g, "_")),
           creator: plain(meta.Artist?.value || ""), license: license.name, licenseUrl: license.url,
           reuseStatus: license.status,
-          filmingLocationStatus: locationEvidence(meta, q).verified ? "verified" : "unverified",
+          filmingLocationStatus: locationEvidence(meta, q).required ? (locationEvidence(meta, q).verified ? "verified" : "unverified") : "not-required",
           locationEvidence: locationEvidence(meta, q).evidence,
           contentEvidence: description.slice(0, 500), size: Number(info.size || 0),
           mime: info.mime || "video/*"
         };
       }).filter(Boolean).filter(item => !kenyaProtestSearch || isRelevantKenyaProtestRecord(item.title, item.description));
 
-      const iaQuery = kenyaProtestSearch
-        ? 'mediatype:movies AND (title:"Kenya" OR description:"Kenya") AND (title:"protest" OR description:"protest" OR title:"Finance Bill" OR description:"Finance Bill" OR title:"anti-tax" OR description:"anti-tax" OR title:"Occupy Parliament" OR description:"Occupy Parliament")'
-        : "mediatype:movies AND " + q.split(/\s+/).filter(Boolean).slice(0, 5).map(word => '(title:"' + word.replace(/[^\w-]/g, "") + '" OR description:"' + word.replace(/[^\w-]/g, "") + '")').join(" AND ");
+      const iaTerms = kenyaProtestSearch
+        ? ["Kenya", "protest", "Finance Bill", "anti-tax", "Occupy Parliament"]
+        : q.split(/\s+/).map(word => word.replace(/[^\w-]/g, "")).filter(word => word.length > 2).slice(0, 8);
+      const iaQuery = "mediatype:movies AND (" + iaTerms.map(word => '(title:"' + word + '" OR description:"' + word + '")').join(" OR ") + ")";
       const iaParams = new URLSearchParams({
         q: iaQuery,
         fl: "identifier,title,creator,date,description", rows: "20", page: "1", output: "json"
@@ -209,7 +204,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
                 sourceUrl: "https://archive.org/details/" + encodeURIComponent(doc.identifier),
                 previewUrl: directUrl || "https://archive.org/embed/" + encodeURIComponent(doc.identifier),
                 downloadUrl: directUrl, license: license.name, licenseUrl: license.url,
-                reuseStatus: license.status, filmingLocationStatus: loc.verified ? "verified" : "unverified",
+                reuseStatus: license.status, filmingLocationStatus: loc.required ? (loc.verified ? "verified" : "unverified") : "not-required",
                 locationEvidence: loc.evidence, contentEvidence: plain(doc.description || meta.description || "").slice(0, 500),
                 size: Number(file?.size || 0), mime: file?.format || "video/*"
               };
@@ -233,8 +228,8 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
       const combined = [...trustedEventVideos, ...commons, ...archive].filter((item, index, all) => all.findIndex(other => other.id === item.id) === index).slice(0, 40);
       setItems(combined);
       setNotice(combined.length
-        ? "Found " + combined.length + " relevant video candidates. Publisher-hosted previews can be watched here; reuse and editing require permission. Open-licence files are importable only after licence, location and file checks."
-        : "No matching direct video files were returned. Try a broader subject, place or event term.");
+        ? "Found " + combined.length + " video candidates. Check each preview and source. Only files with a compatible reuse licence and a verified direct video download can be imported."
+        : "No matching video candidates were returned. Try a broader subject, place or event term.");
     } catch (err) {
       setError(err.message || "Video search failed.");
     } finally { setBusy(false); }
@@ -242,20 +237,36 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
 
   async function importVideo(item) {
     if (!projectId) { setError("Select a saved NYX project before importing footage."); return; }
-    if (item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus !== "verified") {
-      setError("Import requires a direct video file, a compatible reuse licence and verified recording-location metadata. This source remains preview-only.");
+    if (item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus === "unverified") {
+      setError("Import requires a direct video file, a compatible reuse licence and matching location evidence when a place was requested. This source remains preview-only.");
       return;
     }
     if (item.size > MAX_BYTES) { setError("This file exceeds NYX's 50 MB project upload limit."); return; }
     setImporting(item.id); setError(""); setNotice("");
     try {
-      const response = await fetch(item.downloadUrl, { method: "GET", credentials: "omit" });
-      if (!response.ok) throw new Error("The source refused the file download (HTTP " + response.status + ").");
-      const blob = await response.blob();
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 45000);
+      let response;
+      let blob;
+      try {
+        response = await fetch(item.downloadUrl, { method: "GET", credentials: "omit", signal: controller.signal });
+        if (!response.ok) throw new Error("The source refused the file download (HTTP " + response.status + ").");
+        const declaredSize = Number(response.headers.get("content-length") || 0);
+        if (declaredSize > MAX_BYTES) throw new Error("This file exceeds NYX's 50 MB project upload limit.");
+        blob = await response.blob();
+      } finally {
+        clearTimeout(timeoutId);
+      }
       if (!blob.size || blob.size > MAX_BYTES) throw new Error("The retrieved video is empty or exceeds the 50 MB import limit.");
-      if (!blob.type.startsWith("video/")) throw new Error("The source did not return a recognised video file.");
+      const signature = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+      const ascii = String.fromCharCode(...signature);
+      const isHtml = /^\s*</.test(ascii) || /^\s*\{/.test(ascii);
+      const hasVideoSignature = ascii.includes("ftyp") || ascii.startsWith("OggS") || ascii.startsWith("RIFF") || ascii.startsWith("FLV") ||
+        (signature[0] === 0x1a && signature[1] === 0x45 && signature[2] === 0xdf && signature[3] === 0xa3);
+      if (isHtml || (!blob.type.startsWith("video/") && !hasVideoSignature)) throw new Error("The source returned a webpage or an unrecognised file, not a video.");
       const extension = /\.(mp4|webm|ogv|ogg|mov|m4v)(?:$|[?#])/i.exec(item.downloadUrl)?.[1] || "mp4";
-      const file = new File([blob], item.title.replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + "." + extension, { type: blob.type });
+      const mimeType = blob.type || (extension === "webm" ? "video/webm" : extension === "ogv" || extension === "ogg" ? "video/ogg" : extension === "mov" ? "video/quicktime" : "video/mp4");
+      const file = new File([blob], item.title.replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + "." + extension, { type: mimeType });
       const saved = await saveProjectAsset({
         projectId, studioId: "film", file, assetType: "video",
         metadata: {
@@ -269,7 +280,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
       onImported?.(saved);
       setNotice("Imported " + item.title + " into this project's media library.");
     } catch (err) {
-      setError(err.message || "NYX could not retrieve this video file. The source may block browser downloads.");
+      setError(err.name === "AbortError" ? "The video download timed out after 45 seconds. No file was saved." : (err.message || "NYX could not retrieve this video file. The source may block browser downloads."));
     } finally { setImporting(""); }
   }
 
@@ -299,7 +310,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
               <a href={item.sourceUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Open original source ↗</a>
               {item.licenseUrl && <a href={item.licenseUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Licence details ↗</a>}
             </div>
-            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus !== "verified" || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus !== "verified" ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : item.reuseStatus === "reuse-cleared" && item.downloadUrl && item.filmingLocationStatus === "verified" ? "Retrieve & import to Project Files" : "Preview only — rights, file or location not verified"}</button>
+            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus === "unverified" || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus === "unverified" ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : item.reuseStatus === "reuse-cleared" && item.downloadUrl && item.filmingLocationStatus !== "unverified" ? "Retrieve & import to Project Files" : "Preview only — rights, file or requested location not verified"}</button>
           </article>
         ))}
       </div>
