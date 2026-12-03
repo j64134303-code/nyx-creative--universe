@@ -69,8 +69,8 @@ function getCorsHeaders(origin: string | null): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": allowedOrigin,
     "Access-Control-Allow-Headers":
-      "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
   };
@@ -6590,6 +6590,12 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   // Handle browser preflight requests
   if (request.method === "OPTIONS") {
+    console.log("NYX CORE CORS preflight:", JSON.stringify({
+      origin,
+      requestedMethod: request.headers.get("access-control-request-method"),
+      requestedHeaders: request.headers.get("access-control-request-headers"),
+      allowedOrigin: corsHeaders["Access-Control-Allow-Origin"]
+    }));
     return new Response(null, {
       status: 204,
       headers: corsHeaders
