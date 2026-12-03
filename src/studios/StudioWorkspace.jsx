@@ -860,6 +860,13 @@ export default function StudioWorkspace({
           Number(source.fileSizeBytes) > 0 &&
           Number(source.fileSizeBytes) <= 50 * 1024 * 1024
         );
+        // Newsrooms, broadcasters and international publishers can contain
+        // genuine Kenya footage even when published abroad. Keep these as
+        // reference leads, never as automatically reusable/editable files.
+        const referenceLeads = allResearchSources.filter(source =>
+          Boolean(source.contentEvidence) &&
+          !researchSources.some(eligible => eligible.url === source.url)
+        );
         importedResearchSources = [];
         const importFailures = [];
         for (const source of researchSources.slice(0, 5)) {
@@ -891,16 +898,17 @@ export default function StudioWorkspace({
           setProjectAssets(refreshedAssets);
           requestAssets = refreshedAssets;
         }
-        const sourceNotes = researchSources.slice(0, 5).map(source =>
-          [source.title, source.description].filter(Boolean).join(" — ")
-        ).join("\n");
+        const sourceNotes = [
+          ...researchSources.slice(0, 5).map(source => "[LICENSED FILE] " + [source.title, source.description].filter(Boolean).join(" — ")),
+          ...referenceLeads.slice(0, 12).map(source => "[REFERENCE ONLY — RIGHTS/LOCATION REVIEW] " + [source.title, source.description].filter(Boolean).join(" — "))
+        ].join("\n");
         const researchPrompt = [
           creatorMessage,
           filmResearch?.response ? "NYX visual direction: " + filmResearch.response.slice(0, 300) : "",
           sourceNotes ? "Verified downloadable video files: " + sourceNotes : ""
         ].filter(Boolean).join("\n\n").slice(0, 900);
         const researchStatus = filmResearch?.research?.available
-          ? "\n\nFootage found: " + researchSources.length + ". Imported: " + importedResearchSources.length + "."
+          ? "\n\nReuse-cleared footage candidates: " + researchSources.length + ". International/news/reference leads requiring location, segment and rights review: " + referenceLeads.length + ". Imported: " + importedResearchSources.length + "."
           : "\n\nFootage search is unavailable. Nothing was imported.";
         const conciseFootageResponse = !projectForRequest
           ? "Select a project first so NYX can save the footage. No clips were imported."
@@ -914,7 +922,7 @@ export default function StudioWorkspace({
                 : "") +
               (invalidPreviouslyImported.length
                 ? invalidPreviouslyImported.length + " previously imported unqualified clip(s) were removed from this project. "
-                : "") + "Nothing new was imported.";
+                : "") + "Nothing new was imported." + (referenceLeads.length ? " NYX also found " + referenceLeads.length + " international/news reference lead(s) that may contain Kenyan footage. Open them for review; they are not cleared for reuse or import." : " No separate international/news reference leads were returned.");
         const honestMediaStatus = asksForAudioTrack
           ? " Soundtrack: no verified audio file was retrieved or added. The current automatic importer handles video files only; no soundtrack sync or completed edit is being claimed."
           : "";
@@ -933,7 +941,7 @@ export default function StudioWorkspace({
                       ? "\n\nYour researched visual direction is ready. Review the render estimate below before spending credits."
                       : "\n\nYour research references have been attached to this editing brief. NYX is preparing the edit."
           ),
-          sources: asksForRealMedia ? researchSources : [...(filmResearch?.sources || []), ...researchSources],
+          sources: asksForRealMedia ? [...researchSources, ...referenceLeads] : [...(filmResearch?.sources || []), ...researchSources, ...referenceLeads],
           research: filmResearch?.research || null,
           provider: filmResearch?.provider || "NYX Film + Research",
           deliverables: filmResearch?.deliverables || [],
@@ -949,7 +957,16 @@ export default function StudioWorkspace({
           workspaceContext
         });
         if (studioId === "film" && asksForRealMedia && Array.isArray(output?.research?.sources)) {
-          const candidates = output.research.sources.filter(source => source.downloadUrl).slice(0, 5);
+          const candidates = output.research.sources.filter(source =>
+            ["Wikimedia Commons", "Internet Archive"].includes(source.platform) &&
+            source.verified === true &&
+            (!/\b(kenya|kenyan)\b/i.test(finalCreatorMessage) || Boolean(source.locationEvidence)) &&
+            Boolean(source.contentEvidence) &&
+            source.downloadUrl &&
+            /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(source.license || "") &&
+            !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(source.license || "") &&
+            Number(source.fileSizeBytes) > 0 && Number(source.fileSizeBytes) <= 50 * 1024 * 1024
+          ).slice(0, 5);
           for (const source of candidates) {
             const alreadySaved = requestAssets.some(asset =>
               asset.metadata?.sourceUrl === source.url ||
