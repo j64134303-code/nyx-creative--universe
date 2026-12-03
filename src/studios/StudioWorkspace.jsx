@@ -822,10 +822,19 @@ export default function StudioWorkspace({
           });
         }
         const allResearchSources = filmResearch?.research?.sources || [];
-        // Any project may import a relevant, direct video file from an
-        // inspected public archive when its reuse licence and size are clear.
+        const requiresKenyaLocationEvidence = /\b(kenya|kenyan)\b/i.test(finalCreatorMessage);
+        const archiveCandidates = allResearchSources.filter(source =>
+          ["Wikimedia Commons", "Internet Archive"].includes(source.platform)
+        );
+        // A Kenya mention in a headline is not filming-location proof.
+        const rejectedForLocation = requiresKenyaLocationEvidence
+          ? archiveCandidates.filter(source => !source.locationEvidence).length
+          : 0;
         const researchSources = allResearchSources.filter(source =>
           ["Wikimedia Commons", "Internet Archive"].includes(source.platform) &&
+          source.verified === true &&
+          (!requiresKenyaLocationEvidence || Boolean(source.locationEvidence)) &&
+          Boolean(source.contentEvidence) &&
           source.downloadUrl &&
           /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(source.license || "") &&
           !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(source.license || "") &&
@@ -849,7 +858,9 @@ export default function StudioWorkspace({
               creator: source.creator || "",
               license: source.license || "",
               licenseUrl: source.licenseUrl || "",
-              attribution: source.attribution || ""
+              attribution: source.attribution || "",
+              locationEvidence: source.locationEvidence || "",
+              contentEvidence: source.contentEvidence || ""
             });
             importedResearchSources.push(source);
           } catch (importError) {
@@ -875,10 +886,13 @@ export default function StudioWorkspace({
         const conciseFootageResponse = !projectForRequest
           ? "Select a project first so NYX can save the footage. No clips were imported."
           : importedResearchSources.length
-          ? "Imported " + importedResearchSources.length + " video clip(s) into Project Files. They have been added to the Film media library. Open the timeline to preview and arrange them."
+          ? "Imported " + importedResearchSources.length + " location-qualified video file(s) into Project Files. Download and storage succeeded; open each preview to confirm playback."
           : researchSources.length
-            ? "Found " + researchSources.length + " reusable video file(s), but none could be imported. " + (importFailures[0] || "Check the source download permissions.")
-            : "No verified, reusable video files relevant to this project under 50 MB were found. No unrelated footage was imported.";
+            ? "Found " + researchSources.length + " location-qualified reusable video file(s), but none could be imported. " + (importFailures[0] || "Check the source download permissions.")
+            : "No video files met the strict filming-location and topic checks. " +
+              (requiresKenyaLocationEvidence && rejectedForLocation
+                ? rejectedForLocation + " archive candidate(s) were rejected because their recording-location metadata did not prove they were filmed in Kenya. "
+                : "") + "Nothing was imported.";
         const honestMediaStatus = asksForAudioTrack
           ? " Soundtrack: no verified audio file was retrieved or added. The current automatic importer handles video files only; no soundtrack sync or completed edit is being claimed."
           : "";
