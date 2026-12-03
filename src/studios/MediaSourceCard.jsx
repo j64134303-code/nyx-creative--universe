@@ -35,15 +35,17 @@ function mediaEmbed(url) {
 
 export default function MediaSourceCard({ source, onImport, importing = false }) {
   const media = mediaEmbed(source?.previewUrl || source?.downloadUrl || source?.url || "");
-  const canImport = Boolean(
+  const hasReusableLicense = Boolean(
     source?.downloadUrl &&
     source?.reuseStatus === "reuse-cleared" &&
     source?.verified === true &&
-    source?.filmingLocationStatus !== "unverified" &&
     source?.license &&
     /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(source.license) &&
     !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(source.license)
   );
+  const canImport = source?.mediaType === "image"
+    ? hasReusableLicense
+    : hasReusableLicense && source?.filmingLocationStatus !== "unverified";
   return (
     <article style={{ margin: "10px 0", padding: 10, border: "1px solid #49315e", borderRadius: 12, background: "#17121f" }}>
       <strong style={{ display: "block", color: "#f3e8ff", fontSize: 12, marginBottom: 5 }}>{source.title || "External reference"}</strong>
@@ -54,7 +56,10 @@ export default function MediaSourceCard({ source, onImport, importing = false })
         {source.reuseStatus === "reuse-cleared" ? "Reuse licence identified" : "Preview only · reuse permission not established"}
         {source.filmingLocationStatus === "unverified" ? " · filming location unverified" : ""}
       </p>
-      {media ? (
+      {source.mediaType === "image" && source.previewUrl ? (
+        <img src={source.previewUrl} alt={source.title || "Film visual reference"} loading="lazy"
+          style={{ display: "block", width: "100%", maxHeight: 320, objectFit: "contain", borderRadius: 8, background: "#08080d", marginTop: 8 }} />
+      ) : media ? (
         <details style={{ marginTop: 8 }}>
           <summary style={{ color: "#d8b4fe", fontSize: 11, cursor: "pointer" }}>Play video preview (external source · not project footage)</summary>
           <div style={{ marginTop: 9 }}>
@@ -74,10 +79,10 @@ export default function MediaSourceCard({ source, onImport, importing = false })
       {canImport && typeof onImport === "function" && (
         <button type="button" onClick={() => onImport(source)} disabled={importing}
           style={{ display: "block", marginTop: 9, padding: "8px 11px", border: "1px solid #8053b5", borderRadius: 9, background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700 }}>
-          {importing ? "Importing video…" : "Import downloadable video to Project Files"}
+          {importing ? "Importing…" : source.mediaType === "image" ? "Import reusable image to Project Files" : "Import downloadable video to Project Files"}
         </button>
       )}
-      {source.previewUrl && <small style={{ display: "block", marginTop: 5, color: "#a99bb7", fontSize: 10 }}>Direct video file available for preview. Previewing does not grant reuse permission.</small>}
+      {source.previewUrl && <small style={{ display: "block", marginTop: 5, color: "#a99bb7", fontSize: 10 }}>{source.mediaType === "image" ? "Image preview from the original source. Check the licence and attribution before reuse." : "Direct video file available for preview. Previewing does not grant reuse permission."}</small>}
       {source.downloadUrl && !canImport && <small style={{ display: "block", marginTop: 5, color: "#f0c58b", fontSize: 10 }}>Import disabled until licence and filming-location checks pass.</small>}
     </article>
   );

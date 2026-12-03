@@ -23,6 +23,7 @@ import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
 import FilmContinuityManager from "./FilmContinuityManager";
 import MediaSourceCard from "./MediaSourceCard";
 import VideoRetrievalEngine from "./VideoRetrievalEngine";
+import { searchFilmVisualReferences, importFilmImageReference } from "./FilmVisualResearch";
 import AttachmentPicker from "../components/AttachmentPicker";
 import { uploadMessageAttachments, attachmentDisplay, refreshMessageAttachments } from "../lib/MessageAttachments";
 
@@ -1004,6 +1005,26 @@ export default function StudioWorkspace({
         }
       }
 
+      // Film chat visual research: find scene-matched still photographs and landmarks
+      // in the same conversation as footage and written research.
+      const asksForFilmVisualResearch = studioId === "film" &&
+        /\b(research|find|search|look for|discover|gather|collect|show|identify|locate)\b/i.test(finalCreatorMessage) &&
+        /\b(images?|photos?|pictures?|visual references?|scenarios?|scenes?|shots?|locations?|landmarks?|attractions?|sites?|riots?|protests?|crowds?|streets?|buildings?|historical details?)\b/i.test(finalCreatorMessage);
+      if (asksForFilmVisualResearch) {
+        try {
+          const visualSources = await searchFilmVisualReferences(finalCreatorMessage);
+          const existing = Array.isArray(output.sources) ? output.sources : [];
+          output.sources = [...existing, ...visualSources]
+            .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
+            .slice(0, 45);
+          output.response += visualSources.length
+            ? "\n\nVisual references: NYX found " + visualSources.length + " scene-related image candidate(s) from Wikimedia Commons. Preview them below; only images with a compatible licence and direct file are eligible for import."
+            : "\n\nVisual references: the image search returned no matching Commons photographs. No images were imported.";
+        } catch (visualError) {
+          output.response += "\n\nVisual image search could not be completed: " + (visualError?.message || "source unavailable") + ". The written research and any video results are still shown above.";
+        }
+      }
+
       const assistantMessage = await saveStudioMessage({
         conversationId: threadId,
         role: "assistant",
@@ -1210,6 +1231,13 @@ export default function StudioWorkspace({
     if (!projectId || assetBusy || !source?.downloadUrl) return;
     setAssetBusy(true); setAssetError(""); setAssetNotice("");
     try {
+      if (source.mediaType === "image") {
+        await importFilmImageReference({ projectId, source });
+        const refreshed = await listProjectAssets({ projectId });
+        setProjectAssets(refreshed);
+        setAssetNotice("Image imported to Project Files with its source and creator details.");
+        return;
+      }
       await importDirectVideoUrl({
         projectId,
         studioId: "film",
@@ -2151,7 +2179,7 @@ export default function StudioWorkspace({
 
               {item.sources?.length > 0 && (
                 <details className="nyx-chat-sources" open={studioId === "film" && item.sources.some(source => source.previewUrl || source.downloadUrl || /youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|x\.com/i.test(source.url || ""))}>
-                  <summary>Video sources & playable previews ({item.sources.filter(source => source.url).length})</summary>
+                  <summary>Research sources, images & playable previews ({item.sources.filter(source => source.url).length})</summary>
 
                   {item.sources.map((source, index) => (
                     source.url ? <MediaSourceCard key={index} source={source} onImport={handleResearchSourceImport} importing={assetBusy} /> : null
