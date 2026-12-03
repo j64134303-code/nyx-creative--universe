@@ -997,7 +997,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const promptWords = String(autoCommand.prompt || "").toLowerCase()
       .replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
       .filter(word => word.length > 3 && !["make", "film", "video", "with", "from", "that", "this", "into", "real", "footage", "clips"].includes(word));
-    const requiresRealFootage = /\breal[- ]footage\b|\bactual footage\b|\bexisting footage\b|\bsource videos?\b|\b(real|actual|existing)\s+(video|videos|clips|footage)\b/i.test(prompt);
+    const requiresRealFootage = /\breal[- ]footage\b|\bactual footage\b|\bexisting footage\b|\bsource videos?\b|\bvideo footage\b|\b(retrieve|find|search|source|use)\b[\s\S]{0,60}\bvideos?\b/i.test(prompt);
     const allVisualAssets = assets
       .filter(asset => (requiresRealFootage ? asset.asset_type === "video" : ["image", "video"].includes(asset.asset_type)) && asset.signedUrl)
       .map(asset => {
