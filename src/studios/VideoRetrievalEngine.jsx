@@ -129,16 +129,6 @@ function gpsDecimal(value, reference = "") {
   if (numbers[0] < 0 || /[SW]/i.test(reference + " " + raw)) result = -Math.abs(result);
   return Number.isFinite(result) ? result : null;
 }
-function verifiedKenyaLocation(meta = {}) {
-  const lat = gpsDecimal(meta.GPSLatitude?.value, meta.GPSLatitudeRef?.value);
-  const lon = gpsDecimal(meta.GPSLongitude?.value, meta.GPSLongitudeRef?.value);
-  const gpsVerified = lat !== null && lon !== null && lat >= -4.8 && lat <= 5.5 && lon >= 33.8 && lon <= 42.2;
-  const declaredLocation = [meta.Location?.value, meta.ObjectLocation?.value, meta.City?.value, meta.Subregion?.value, meta.Country?.value].map(plain).filter(Boolean).join(" ");
-  // Accept explicit source location metadata as well as GPS; descriptions alone do not qualify.
-  const metadataVerified = Boolean(declaredLocation && looksLikeKenyaEvidence(declaredLocation));
-  return { verified: gpsVerified || metadataVerified, evidence: gpsVerified ? "Embedded recording GPS coordinates fall within Kenya." : metadataVerified ? "The source explicitly identifies a Kenyan location in its location metadata." : "No GPS or explicit Kenyan filming-location metadata was supplied." };
-}
-
 export default function VideoRetrievalEngine({ projectId, onImported }) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState([]);
@@ -257,20 +247,23 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 45000);
       let response;
+      let blob;
       try {
         response = await fetch(item.downloadUrl, { method: "GET", credentials: "omit", signal: controller.signal });
+        if (!response.ok) throw new Error("The source refused the file download (HTTP " + response.status + ").");
+        const declaredSize = Number(response.headers.get("content-length") || 0);
+        if (declaredSize > MAX_BYTES) throw new Error("This file exceeds NYX's 50 MB project upload limit.");
+        blob = await response.blob();
       } finally {
         clearTimeout(timeoutId);
       }
-      if (!response.ok) throw new Error("The source refused the file download (HTTP " + response.status + ").");
-      const declaredSize = Number(response.headers.get("content-length") || 0);
-      if (declaredSize > MAX_BYTES) throw new Error("This file exceeds NYX's 50 MB project upload limit.");
-      const blob = await response.blob();
       if (!blob.size || blob.size > MAX_BYTES) throw new Error("The retrieved video is empty or exceeds the 50 MB import limit.");
       const signature = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
       const ascii = String.fromCharCode(...signature);
-      const hasVideoSignature = ascii.includes("ftyp") || ascii.startsWith("webm") || ascii.startsWith("OggS") || ascii.startsWith("RIFF");
-      if (!blob.type.startsWith("video/") && !hasVideoSignature) throw new Error("The source returned a webpage or an unrecognised file, not a video.");
+      const isHtml = /^\s*</.test(ascii) || /^\s*\{/.test(ascii);
+      const hasVideoSignature = ascii.includes("ftyp") || ascii.startsWith("OggS") || ascii.startsWith("RIFF") || ascii.startsWith("FLV") ||
+        (signature[0] === 0x1a && signature[1] === 0x45 && signature[2] === 0xdf && signature[3] === 0xa3);
+      if (isHtml || (!blob.type.startsWith("video/") && !hasVideoSignature)) throw new Error("The source returned a webpage or an unrecognised file, not a video.");
       const extension = /\.(mp4|webm|ogv|ogg|mov|m4v)(?:$|[?#])/i.exec(item.downloadUrl)?.[1] || "mp4";
       const file = new File([blob], item.title.replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + "." + extension, { type: blob.type });
       const saved = await saveProjectAsset({
