@@ -2597,12 +2597,16 @@ async function createResearchResult(
 
         if (parsedUrl.username || parsedUrl.password) return null;
         const directDownloadUrl = extractDirectVideoUrl(item);
-        // For documentary/news-footage research, keep publisher and broadcaster
-        // pages as reference leads even when they are not direct video posts.
-        // Direct-file and reuse checks happen later, before any import.
-        if (soundVideoSearch && !isLikelyPublicVideoPost(parsedUrl) &&
-            !isLikelyVideoLibraryPage(parsedUrl) &&
-            !isDirectVideoDownloadUrl(parsedUrl.toString())) return null;
+        const directFile = Boolean(directDownloadUrl && isDirectVideoDownloadUrl(directDownloadUrl));
+        const playablePost = isLikelyPublicVideoPost(parsedUrl);
+        const videoLibraryPage = isLikelyVideoLibraryPage(parsedUrl);
+
+        // A footage request must return an actual video post, a direct video
+        // file, or a dedicated video-library item. News articles, explainers,
+        // research papers and generic publisher pages are not footage and must
+        // never be presented as playable video results.
+        if (targetedMediaSearch && !directFile && !playablePost && !videoLibraryPage) return null;
+        if (soundVideoSearch && !playablePost && !videoLibraryPage && !directFile) return null;
 
         const host = parsedUrl.hostname.replace(/^www\./i, "").toLowerCase();
         const segments = parsedUrl.pathname.split("/").filter(Boolean);
