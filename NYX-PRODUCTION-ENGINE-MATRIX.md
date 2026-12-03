@@ -1,7 +1,7 @@
 # NYX production engine and readiness matrix
 
 Last source audit: 2026-12-03
-Audited branch: main at 404b52e155f57929f2719cbb77be6529d636a920
+Current main commit at update: 89f47bbc9065c2bfb26e81da7a66987658d0ea1d
 
 This file records what the repository actually implements. A provider name in code is not proof that its credentials are configured, its account is active, or a workflow has passed an end-to-end test.
 
@@ -9,7 +9,7 @@ This file records what the repository actually implements. A provider name in co
 
 | Capability | Current implementation found | Status / remaining proof |
 |---|---|---|
-| Web application | React 19 + Vite 6, Cloudflare Pages deployment configuration | Build is tested; production deployment of the latest main SHA must be confirmed separately |
+| Web application | React 19 + Vite 6, Cloudflare Pages deployment configuration | Build is tested. Latest main commit has a successful Pages deployment check and unique preview URL; custom production domain alias still needs verification |
 | Authentication | Supabase Auth session and user checks | Code present; multi-account isolation and recovery need end-to-end tests |
 | Database | Supabase tables and RLS migrations | Migrations exist; deployed schema and every RLS policy need verification against live project |
 | Project assets | Supabase Storage bucket `nyx-project-assets`, signed URLs, owner checks, 50 MB app limit | Code present; real upload/download/delete and storage policy tests required |
@@ -33,7 +33,7 @@ This file records what the repository actually implements. A provider name in co
 | Character visual rendering | Character bibles and production briefs; no image-generation provider found | Text workflow exists; visual rendering is not connected |
 | Animation / 3D / game builds | Planning workflows in studio registry; no connected render/build engine found | Planning only until a real engine and build pipeline are integrated |
 | Social publishing | TikTok OAuth/account/publish Edge Functions and account UI | Integration code exists; requires TikTok credentials, app review/scopes and real creator-account tests |
-| NYX social network | No complete feed, follow, likes, comments, reposts, inbox and notification backend identified in the audited migration set | NOT VERIFIED / likely incomplete; needs dedicated schema, RLS and two-account tests |
+| NYX social network | Reels route in `App.jsx` is an empty-state placeholder; no inbox/profile feed implementation or social tables were found in the audited migrations | NOT IMPLEMENTED as a functioning social network; needs schema, RLS, feed UI and two-account tests |
 
 ## Secrets and external account dependencies found in source
 
@@ -51,19 +51,19 @@ Secrets read by Edge Functions:
 
 Secret presence is not verified by this source audit. Do not put provider secrets in Vite/client-side environment variables or commit them to Git.
 
-## Deployment automation found
+## Deployment automation and verified runs
 
-- `deploy-nyx-core.yml` deploys `nyx-core` when its source changes on main.
+- `deploy-nyx-core.yml` now runs on every push to main, checks `SUPABASE_ACCESS_TOKEN`, serializes deployments and deploys `nyx-core`.
+- The deployment workflow completed successfully for main commit `89f47bb` (GitHub Actions run 47090488540).
 - `deploy-tiktok-functions.yml` deploys TikTok functions when Supabase function sources/config change on main.
 - `deploy.yml` deploys the older `nyx-intelligence` function, not `nyx-core`.
-- `nyx-quality-check.yml` previously ran only `npm run build`; this change adds automated studio-registry tests.
-
-The Cloudflare bot comment on PR #30 confirms a successful *preview* deployment for commit 9c6bc93. It does not prove that the merged main commit 404b52e is live on the production domain.
+- `nyx-quality-check.yml` now runs Node tests for the twelve-studio registry and collaboration graph before the Vite build. The test and build workflow passed for main commit `89f47bb` (run 47090488568).
+- Cloudflare Pages reports a successful deployment check for main commit `89f47bb` at `https://9d5a8e13.nyx-creative--universe.pages.dev`. This is a unique Pages deployment URL; the custom production domain `https://nyx-creative--universe.pages.dev/` has not yet been verified against that exact build.
 
 ## Release gate
 
 NYX is not production-approved until:
-1. Production Pages deployment is confirmed against the latest main commit.
+1. The custom production Pages domain is confirmed against the latest main commit.
 2. Supabase Edge Functions and migrations are confirmed deployed.
 3. Provider credentials are tested with read-only health checks.
 4. Every studio passes a real workflow test, including save/reopen and error recovery.
