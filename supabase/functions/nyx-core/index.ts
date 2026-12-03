@@ -2236,7 +2236,8 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
         const contentEvidence = contentMatch ? "Source title/description metadata matches topic: " + contentMatch + "." : "";
         const locationFields = [plain("Location"), plain("LocationCreated"), plain("LocationOfCreation"), plain("RecordingLocation"), plain("LocationShot")].filter(Boolean);
         const locationEvidence = isKenyaRequest ? findKenyaRecordingLocationEvidence(locationFields, isKenyaWide) : "";
-        const relevant = Boolean(contentEvidence) && (!isKenyaRequest || Boolean(locationEvidence));
+        const relevant = Boolean(contentEvidence);
+        const locationQualified = !isKenyaRequest || Boolean(locationEvidence);
         const extensionAllowed = /\.(webm|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
         const reusableForEditing = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) &&
           !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
@@ -2249,7 +2250,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
           description: [description, "Wikimedia Commons video.", "Licence: " + license,
             artist ? "Creator: " + artist : ""].filter(Boolean).join(" "),
           platform: "Wikimedia Commons", creator: artist || undefined,
-          verified: Boolean(contentEvidence) && (!isKenyaRequest || Boolean(locationEvidence)),
+          verified: locationQualified,
           downloadUrl, license, licenseUrl, locationEvidence, contentEvidence,
           attribution: artist ? artist + " — " + title + " (" + license + ")" : title + " (" + license + ")",
           fileSizeBytes: size
@@ -2339,7 +2340,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         const contentEvidence = matchingTerms.length ? "Catalogue metadata matches: " + matchingTerms.join(", ") + "." : "";
         const recordingLocationFields = [metadata.location_created, metadata.locationcreated, metadata.recording_location, metadata.locationscreated, metadata.location, metadata.spatial];
         const locationEvidence = isKenyaRequest ? findKenyaRecordingLocationEvidence(recordingLocationFields, isKenyaWide) : "";
-        if (!contentEvidence || (isKenyaRequest && !locationEvidence)) return null;
+        if (!contentEvidence) return null;
         const downloadUrl = "https://archive.org/download/" +
           encodeURIComponent(identifier) + "/" + encodeURIComponent(fileName);
         const pageUrl = "https://archive.org/details/" + encodeURIComponent(identifier);
@@ -2355,7 +2356,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
           platform: "Internet Archive",
           creator: creator || undefined,
           publishedDate: safeString(metadata.date || doc.year || "", 40) || undefined,
-          verified: true,
+          verified: !isKenyaRequest || Boolean(locationEvidence),
           downloadUrl,
           license,
           licenseUrl,
