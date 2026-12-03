@@ -1045,6 +1045,11 @@ export default function StudioWorkspace({
         const clipDuration = Number(creatorMessage.match(/\b(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\s*(?:each|per photo|per image|per clip)\b/i)?.[1]) || undefined;
         const trimStartSeconds = Number(creatorMessage.match(/\b(?:remove|cut|trim|skip)\s+(?:the\s+)?(?:first|opening)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\b/i)?.[1]) || 0;
         const trimEndSeconds = Number(creatorMessage.match(/\b(?:remove|cut|trim)\s+(?:the\s+)?(?:last|final|ending)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\b/i)?.[1]) || 0;
+        const splitAtMatch = creatorMessage.match(/\b(?:split|cut)\s+(?:the\s+)?(?:clip|video|timeline)\s+(?:at|on)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\b/i);
+        const splitAtSeconds = splitAtMatch ? Math.max(0, Math.min(3600, Number(splitAtMatch[1]))) : undefined;
+        const reorderClips = /\b(reverse|reorder|reverse the clips)\b/i.test(creatorMessage) ? "reverse" :
+          /\b(?:move|put)\s+(?:the\s+)?(?:last|final)\s+clip\s+(?:first|at the beginning)\b/i.test(creatorMessage) ? "last-first" :
+          /\b(?:move|put)\s+(?:the\s+)?(?:first|opening)\s+clip\s+(?:last|at the end)\b/i.test(creatorMessage) ? "first-last" : undefined;
         const resolution = /\b1080(?:p)?\b/i.test(creatorMessage) ? "1080" : /\b720(?:p)?\b/i.test(creatorMessage) ? "720" : undefined;
         const frameRateMatch = creatorMessage.match(/\b(24|25|30|48|50|60)\s*fps\b/i);
         const bitrateMatch = creatorMessage.match(/\b(?:bitrate|video bitrate|quality)\s*(?:to\s*)?(\d{1,2})\s*mbps\b/i);
@@ -1089,6 +1094,8 @@ export default function StudioWorkspace({
           clipDuration: clipDuration ? Math.min(30, Math.max(1, clipDuration)) : undefined,
           trimStartSeconds: trimStartSeconds ? Math.min(120, trimStartSeconds) : undefined,
           trimEndSeconds: trimEndSeconds ? Math.min(120, trimEndSeconds) : undefined,
+          splitAtSeconds,
+          reorderClips,
           playbackRate,
           musicVolume: musicVolumeMatch ? Math.min(100, Number(musicVolumeMatch[1])) : undefined,
           dialogueVolume: dialogueVolumeMatch ? Math.min(100, Number(dialogueVolumeMatch[1])) : undefined,
