@@ -2230,6 +2230,25 @@ function findKenyaRecordingLocationEvidence(values: unknown[], requireCounty = f
     ? "Recording-location metadata identifies Kenya; county unspecified."
     : "";
 }
+function isKenyaEventMediaRelevant(
+  searchableValue: string,
+  message: string,
+  hasRecordingLocation: boolean
+): boolean {
+  const searchable = searchableValue.toLowerCase().replace(/[^a-z0-9]+/g, " ");
+  const normalizedMessage = message.toLowerCase();
+  const eventPattern = /\b(protest|protests|protester|protesters|demonstration|demonstrations|march|marches|rally|rallies|riot|riots|unrest|clash|clashes|police|tear gas|water cannon|arrest|arrests|strike|finance bill|tax hike)\b/i;
+  if (!eventPattern.test(searchable)) return false;
+  const financeBillRequest = /finance\s*bill|anti.?finance|tax.?hike|tax.?bill|finance.?bill.?2024/i.test(normalizedMessage);
+  if (financeBillRequest) {
+    const financeBillEvidence = /finance\s*bill|anti.?finance|tax.?hike|tax.?bill|finance.?bill.?2024|proposed.?tax/i.test(searchable);
+    const KenyaEvidence = /\bkenya\b|\bnairobi\b|\bmombasa\b|\bkisumu\b|\bnakuru\b|\beldoret\b/i.test(searchable);
+    return financeBillEvidence && (hasRecordingLocation || KenyaEvidence);
+  }
+  const KenyaEvidence = /\bkenya\b|\bkenyan\b|\bnairobi\b|\bmombasa\b|\bkisumu\b|\bnakuru\b|\beldoret\b/i.test(searchable);
+  return hasRecordingLocation || KenyaEvidence;
+}
+
 async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
   const terms = buildBroadMediaSearchTerms(message, 8);
   if (!terms.length) return [];
@@ -2297,10 +2316,15 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       plain("ObjectLocation"), ...coordinateFields
     ].filter(Boolean);
     const locationEvidence = isKenyaRequest ? findKenyaRecordingLocationEvidence(locationFields, isKenyaWide) : "";
+    const kenyaRelevant = !isKenyaRequest || isKenyaEventMediaRelevant(
+      title + " " + description,
+      message,
+      Boolean(locationEvidence)
+    );
     const extensionAllowed = /\.(webm|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
     const reusableForEditing = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) &&
       !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
-    if (!contentEvidence || !descriptionUrl || !downloadUrl || !extensionAllowed ||
+    if (!contentEvidence || !kenyaRelevant || !descriptionUrl || !downloadUrl || !extensionAllowed ||
         !size || size > 50 * 1024 * 1024) continue;
     const pageId = Number(page.pageid || 0);
     if (!pageId) continue;
@@ -2410,7 +2434,12 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         doc.location, doc.spatial
       ];
       const locationEvidence = isKenyaRequest ? findKenyaRecordingLocationEvidence(recordingLocationFields, isKenyaWide) : "";
-      if (!contentEvidence) return null;
+      const kenyaRelevant = !isKenyaRequest || isKenyaEventMediaRelevant(
+        title + " " + description + " " + subjects,
+        message,
+        Boolean(locationEvidence)
+      );
+      if (!contentEvidence || !kenyaRelevant) return null;
       const downloadUrl = "https://archive.org/download/" + encodeURIComponent(identifier) + "/" + encodeURIComponent(fileName);
       const pageUrl = "https://archive.org/details/" + encodeURIComponent(identifier);
       return {
@@ -2590,9 +2619,12 @@ async function createResearchResult(
         const kenyaMentionPattern = /\b(kenya|kenyan|nairobi|mombasa|kisumu|nakuru|eldoret|kakamega|nyeri|thika|malindi|garissa|kitale|machakos|meru|naivasha|kiambu|bungoma|kisii|migori|busia|siaya|lamu|kilifi|kericho|narok|kajiado|kitui|wajir|mandera|marsabit|isiolo|embu|muranga|murang'a|turkana|lodwar|kapenguria|maralal|voi|taveta|wote|nyahururu|nanyuki|kerugoya|chuka|iten|kapsabet|kabarnet|bomet|vihiga|nyamira|homa bay|trans nzoia|uasin gishu|west pokot|taita taveta|tana river|tharaka nithi|elgeyo marakwet)\b/i;
         const eventPattern = /\b(protest|protests|demonstration|march|rally|riot|unrest|clash|police|tear gas|arrest|strike|protester)\b/i;
         const pageMentionsKenya = kenyaMentionPattern.test(title + " " + description + " " + pageText);
-        const kenyaTopicEvidence = kenyaRequest && pageMentionsKenya && eventPattern.test(title + " " + description + " " + pageText)
-          ? "Publisher/search page mentions Kenya or a Kenyan location and a protest/public-unrest topic; actual video segment and filming location still require review."
+        const searchablePage = title + " " + description + " " + pageText;
+        const kenyaTopicEvidence = kenyaRequest && pageMentionsKenya &&
+          isKenyaEventMediaRelevant(searchablePage, context.message, false)
+          ? "Publisher page text connects this source to a Kenya protest/public-unrest event; the exact footage segment and filming location still require review."
           : "";
+        if (kenyaRequest && !kenyaTopicEvidence) return null;
         const pageInspected = pageText.trim().length >= 240;
         const directFile = Boolean(directDownloadUrl && isDirectVideoDownloadUrl(directDownloadUrl));
         return {
