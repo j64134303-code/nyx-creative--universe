@@ -1,6 +1,26 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
 const MIN_EXPORT_SECONDS = 180;
+function readVideoDuration(url) {
+  return new Promise((resolve, reject) => {
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.muted = true;
+    video.onloadedmetadata = () => {
+      const duration = Number(video.duration);
+      video.removeAttribute("src");
+      video.load();
+      if (Number.isFinite(duration) && duration > 0) resolve(duration);
+      else reject(new Error("The video has no readable duration."));
+    };
+    video.onerror = () => {
+      video.removeAttribute("src");
+      video.load();
+      reject(new Error("NYX could not read this video's duration."));
+    };
+    video.src = url;
+  });
+}
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
 function layerFilter(layer) {
   const effects = { none: "", mono: "grayscale(1)", sepia: "sepia(0.85)", vivid: "saturate(1.6) contrast(1.12)", invert: "invert(1)", cool: "hue-rotate(165deg) saturate(1.15)" };
@@ -97,6 +117,7 @@ function getChromaKeyCanvas(source, canvas, keyColor = "green", tolerance = 80) 
 
 export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onSaveProject, autoCommand = null, onAutoResult, hidden = false, assetsReady = true }) {
   const [clips, setClips] = useState([]);
+  const [verifiedVideoDurations, setVerifiedVideoDurations] = useState({});
   const [overlayLayers, setOverlayLayers] = useState([]);
   const [musicId, setMusicId] = useState("");
   const [audioTracks, setAudioTracks] = useState([]);
@@ -183,11 +204,24 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const videoAssets = useMemo(() => assets.filter(a => a.asset_type === "video" && a.signedUrl), [assets]);
   const audioAssets = useMemo(() => assets.filter(a => a.asset_type === "audio" && a.signedUrl), [assets]);
   const playableAssets = useMemo(() => [...imageAssets, ...videoAssets], [imageAssets, videoAssets]);
-  const timelineItems = useMemo(() => { let cursor = 0; return clips.map(clip => { const asset = assets.find(item => item.id === clip.id); const rate = asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1; const length = Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate; const item = { clip, start: cursor, end: cursor + length, length }; cursor += length; return item; }); }, [clips, assets]);
+  const timelineItems = useMemo(() => { let cursor = 0; return clips.map(clip => { const asset = assets.find(item => item.id === clip.id); const rate = asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1; const sourceDuration = asset?.asset_type === "video" ? Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || 0) : Infinity; const sourceStart = asset?.asset_type === "video" ? clamp(clip.start, 0, sourceDuration) : Number(clip.start); const sourceEnd = asset?.asset_type === "video" ? clamp(clip.end, sourceStart, sourceDuration) : Number(clip.end); const length = Math.max(0, sourceEnd - sourceStart) / rate; const item = { clip, start: cursor, end: cursor + length, length }; cursor += length; return item; }); }, [clips, assets, verifiedVideoDurations]);
   const duration = timelineItems.reduce((maximum, item) => Math.max(maximum, item.end), 0);
-  // Newly imported video assets enter the main picture timeline automatically.
-  // The first asset load is treated as restore, so existing project media is
-  // never duplicated when the editor opens.
+  // Read actual media metadata. Unknown durations are never replaced with a
+  // guessed 180-second segment.
+  useEffect(() => {
+    let cancelled = false;
+    videoAssets.forEach(asset => {
+      if (Number(verifiedVideoDurations[asset.id]) > 0 || Number(asset.metadata?.durationSeconds) > 0) return;
+      readVideoDuration(asset.signedUrl).then(duration => {
+        if (!cancelled) setVerifiedVideoDurations(current => ({ ...current, [asset.id]: duration }));
+      }).catch(() => {
+        if (!cancelled) setVerifiedVideoDurations(current => ({ ...current, [asset.id]: 0 }));
+      });
+    });
+    return () => { cancelled = true; };
+  }, [videoAssets, verifiedVideoDurations]);
+
+  // New uploads are added only after their real source duration is known.
   useEffect(() => {
     if (!assetsReady) return;
     const currentIds = new Set(assets.map(asset => asset.id));
@@ -197,9 +231,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     const addedVideos = assets.filter(asset =>
       asset.asset_type === "video" && asset.signedUrl &&
-      !knownAssetIdsRef.current.has(asset.id)
+      !knownAssetIdsRef.current.has(asset.id) &&
+      Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds) > 0
     );
-    knownAssetIdsRef.current = currentIds;
+    knownAssetIdsRef.current = new Set([...knownAssetIdsRef.current, ...currentIds]);
     if (addedVideos.length) {
       setClips(current => {
         const existing = new Set(current.map(clip => clip.id));
@@ -207,9 +242,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           id: asset.id,
           segmentId: "import-" + asset.id,
           start: 0,
-          end: Number(asset.metadata?.durationSeconds) > 0
-            ? Number(asset.metadata.durationSeconds)
-            : Math.ceil(180 / Math.max(1, addedVideos.length)),
+          end: Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds),
           transition: "fade",
           audioEnabled: true,
           audioVolume: 100
@@ -217,7 +250,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         return additions.length ? [...current, ...additions] : current;
       });
     }
-  }, [assets]);
+  }, [assets, assetsReady, verifiedVideoDurations]);
 
 
   useEffect(() => {
@@ -411,10 +444,23 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     return () => { cancelled = true; if (!hasLocalSavedRef.current) cloudRestoreStartedRef.current = false; };
   }, [projectId, loadedStorageKey, storageKey, assets]);
 
-  function addClip(asset) {
+  async function addClip(asset) {
+    let end = 4;
+    if (asset.asset_type === "video") {
+      end = Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds);
+      if (!(end > 0)) {
+        try {
+          end = await readVideoDuration(asset.signedUrl);
+          setVerifiedVideoDurations(current => ({ ...current, [asset.id]: end }));
+        } catch {
+          setError("NYX cannot add this video yet because its real duration could not be read. Re-upload the file or choose another video.");
+          return;
+        }
+      }
+    }
     setClips(current => [
       ...current,
-      { id: asset.id, segmentId: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), start: 0, end: asset.asset_type === "image" ? 4 : (Number(asset.metadata?.durationSeconds) > 0 ? Number(asset.metadata.durationSeconds) : 180), transition: "fade", audioEnabled: true, audioVolume: 100 }
+      { id: asset.id, segmentId: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), start: 0, end, transition: "fade", audioEnabled: true, audioVolume: 100 }
     ]);
     setMessage("");
   }
@@ -692,9 +738,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           video.volume = 1;
           video.playsInline = true;
           await waitFor(video, "loadedmetadata");
-          const max = Number.isFinite(video.duration) ? video.duration : 120;
-          const start = clamp(clip.start, 0, Math.max(0, max - 0.5));
-          const end = clamp(clip.end, start + 0.5, max);
+          const max = Number(video.duration);
+          if (!Number.isFinite(max) || max <= 0.5) {
+            video.removeAttribute("src");
+            video.load();
+            throw new Error("NYX could not verify the real duration of “" + (asset.file_name || "a selected video") + "”. It cannot count toward the 3-minute minimum until its media metadata is readable.");
+          }
+          const start = clamp(clip.start, 0, Math.max(0, max - 0.05));
+          const end = clamp(clip.end, start + 0.05, max);
+          if (end - start < 0.05) throw new Error("A selected video has no usable source segment. Adjust its trim points or re-import it.");
           prepared.push({ clip: { ...clip, start, end }, asset, element: video });
         }
       }
