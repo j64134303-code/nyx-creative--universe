@@ -2137,17 +2137,17 @@ function buildBroadMediaSearchTerms(message: string, limit = 8): string[] {
     "minute", "minutes", "not", "just", "only", "across", "throughout",
     "nationwide", "countrywide", "counties", "county"
   ]);
-  const nationwide = /\\b(kenya|kenyan)\\b/i.test(message) &&
-    /\\b(not just|not only|across|throughout|nationwide|countrywide|all counties|across the country)\\b/i.test(message);
+  const nationwide = /\b(kenya|kenyan)\b/i.test(message) &&
+    /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|across the country)\b/i.test(message);
   const KenyanCities = new Set([
     "nairobi", "mombasa", "kisumu", "nakuru", "eldoret", "thika", "nyeri",
     "meru", "garissa", "kakamega", "kisii", "kitale", "malindi", "naivasha",
     "machakos", "embu", "nanyuki", "voi", "bungoma", "kericho", "migori"
   ]);
   const terms = message.toLowerCase()
-    .replace(/https?:\\/\\/\\S+/g, " ")
-    .replace(/[^a-z0-9\\s-]/g, " ")
-    .split(/\\s+/)
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .split(/\s+/)
     .filter(word => word.length > 2 && !stopWords.has(word) &&
       !(nationwide && KenyanCities.has(word)))
     .slice(0, limit);
