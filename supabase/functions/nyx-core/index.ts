@@ -6638,6 +6638,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     );
   }
 
+  let isVideoAction = false;
   try {
     const body: unknown = await request.json();
 
@@ -6657,7 +6658,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
       );
     }
 
-    if (typeof body.action === "string" && body.action.startsWith("video_")) {
+    isVideoAction = typeof body.action === "string" && body.action.startsWith("video_");
+    if (isVideoAction) {
       return await handleRunwayVideoAction(request, body);
     }
 
@@ -6666,9 +6668,6 @@ Deno.serve(async (request: Request): Promise<Response> => {
   } catch (error) {
     console.error("NYX CORE HTTP error:", error);
 
-    const isVideoAction =
-      typeof body.action === "string" &&
-      body.action.startsWith("video_");
     const safeVideoError = error instanceof Error
       ? error.message
       : "NYX could not complete the video-production request.";
