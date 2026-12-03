@@ -55,7 +55,7 @@ export default function MediaSourceCard({ source, onImport, importing = false })
         {source.filmingLocationStatus === "unverified" ? " · filming location unverified" : ""}
       </p>
       {media ? (
-        <details open style={{ marginTop: 8 }}>
+        <details style={{ marginTop: 8 }}>
           <summary style={{ color: "#d8b4fe", fontSize: 11, cursor: "pointer" }}>Play video preview (external source · not project footage)</summary>
           <div style={{ marginTop: 9 }}>
             {media.type === "video" ? (
