@@ -18,7 +18,18 @@ export default function EngineConnectionsPanel({ user }) {
     if (!user) { setError("Sign in to check your NYX connections."); return; }
     setBusy(true); setError("");
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", { body: { action: "engine_status" } });
+      // Resolve the active Supabase session and explicitly attach its JWT.
+      // This keeps the read-only engine check on the same authenticated path
+      // used by NYX studio requests.
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData?.session?.access_token;
+      if (!accessToken) throw new Error("Your session has expired. Sign in again, then retry the connection check.");
+
+      const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", {
+        body: { action: "engine_status" },
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
       if (invokeError) throw invokeError;
       if (!data?.success || !Array.isArray(data.engines)) throw new Error(data?.error || "NYX could not read the engine connection status.");
       setEngines(data.engines); setCheckedAt(data.checkedAt || new Date().toISOString());
