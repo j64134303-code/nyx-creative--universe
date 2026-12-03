@@ -990,7 +990,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }
 
   useEffect(() => {
-    if (!autoCommand?.id || lastAutoCommandRef.current === autoCommand.id) return;
+    // The editor mounts before the project asset query necessarily finishes.
+    // Keep the one-shot command pending until signed media URLs are ready.
+    if (!assetsReady || !autoCommand?.id || lastAutoCommandRef.current === autoCommand.id) return;
     lastAutoCommandRef.current = autoCommand.id;
     const prompt = String(autoCommand.prompt || "").toLowerCase();
     const promptWords = String(autoCommand.prompt || "").toLowerCase()
@@ -1147,7 +1149,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (Number.isFinite(autoCommand.videoBitrate)) setVideoBitrate(clamp(autoCommand.videoBitrate, 4, 12));
     autoAudioStatusRef.current = "";
     autoBeatStatusRef.current = "";
-    const requestsLibraryAudio = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make)\b[\s\S]{0,100}\b(background music|music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(prompt) && !/\b(real released song|song by|track by|official recording|specific artist)\b/i.test(prompt);
+    const requestsLibraryAudio = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make|use)\b[\s\S]{0,100}\b(background music|music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(prompt) && !/\b(real released song|song by|track by|official recording|specific artist)\b/i.test(prompt);
     if (requestsLibraryAudio && onSaveAudio) {
       setAutoAudioPending(true);
       const audioQuery = String(autoCommand.prompt || "")
@@ -1181,7 +1183,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     setAutoExportId(autoCommand.id);
     setMessage("NYX is assembling your uploaded media and preparing the video preview…");
-  }, [autoCommand?.id, assets]);
+  }, [autoCommand?.id, assets, assetsReady]);
 
   useEffect(() => {
     if (!autoExportId || !clips.length || autoAudioPending || autoBeatPending) return undefined;
