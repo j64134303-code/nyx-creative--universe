@@ -20,6 +20,7 @@ import "./studios.css";
 import MessageContent from "../components/MessageContent";
 import FilmTimelineEditor from "./FilmTimelineEditor";
 import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
+import FilmChatImageGenerator from "./FilmChatImageGenerator";
 import FilmContinuityManager from "./FilmContinuityManager";
 import MediaSourceCard from "./MediaSourceCard";
 import VideoRetrievalEngine from "./VideoRetrievalEngine";
@@ -157,6 +158,7 @@ export default function StudioWorkspace({
   const [filmEditCommand, setFilmEditCommand] = useState(null);
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
+  const [filmImageRequest, setFilmImageRequest] = useState(null);
 
 
   const bottomRef = useRef(null);
@@ -698,12 +700,19 @@ export default function StudioWorkspace({
         /\b(?:use|make|create|generate|render|produce)\b[\s\S]{0,35}\b(?:ai|artificial intelligence|synthetic)\b[\s\S]{0,30}\b(?:video|footage|scene|clip|shot)\b/i.test(creatorMessage) ||
         /\b(?:ai|synthetic)\s+(?:video|footage|scene|clip|shot)\b/i.test(creatorMessage) && /\b(?:create|generate|make|render|produce)\b/i.test(creatorMessage)
       );
+      // A direct visual-asset request is routed to the image generator, not to text-only chat.
+      const isImageCreationRequest = studioId === "film" &&
+        !explicitlyDeclinesAIGeneration &&
+        /\b(create|generate|make|design|render|draw)\b/i.test(creatorMessage) &&
+        /\b(image|picture|portrait|character|animal|creature|location|landscape|environment|prop|visual|concept art|costume)\b/i.test(creatorMessage) &&
+        !/\b(video|trailer|reel|footage|montage|clip|sequence)\b/i.test(creatorMessage);
       // Only an explicit affirmative AI-generation request may launch Kling.
       const isVideoCreationRequest = studioId === "film" &&
         explicitlyRequestsAIGeneration &&
         /\b(create|generate|make|render|produce|build)\b/.test(normalizedCreatorMessage) &&
         /\b(video|clip|scene|shot|montage|reel|trailer|footage|film|sequence)\b/.test(normalizedCreatorMessage);
       const isFilmEditRequest = studioId === "film" && (
+        isImageCreationRequest ||
         isVideoCreationRequest ||
         // A request to find/source real footage is itself an executable
         // film workflow. Route it through live research and the import path,
@@ -720,7 +729,7 @@ export default function StudioWorkspace({
       );
       const externalVideoLinkCount = (creatorMessage.match(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|facebook\.com|instagram\.com|tiktok\.com|theguardian\.com)[^\s]*/gi) || []).length;
       // Photos and videos are both valid visual timelines; do not block image-led films.
-      const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVisualProjectAssets && !explicitlyRequestsAIGeneration;
+      const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVisualProjectAssets && !explicitlyRequestsAIGeneration && !isImageCreationRequest;
       const asksForAudioTrack = studioId === "film" &&
         /\b(find|search|source|retrieve|download|fetch|obtain|add|include|use)\b[\s\S]{0,100}\b(music|soundtrack|score|song|track|audio)\b/i.test(creatorMessage);
       const shouldSearchAudioOnly = studioId === "film" && Boolean(projectForRequest) && !hasVisualProjectAssets &&
@@ -1018,6 +1027,14 @@ export default function StudioWorkspace({
           mode: "ai-generation"
         });
       }
+      if (isImageCreationRequest && studioId === "film" && projectForRequest) {
+        setFilmImageRequest({
+          id: "film-image-" + Date.now().toString(36),
+          prompt: creatorMessage,
+          mode: "image-generation"
+        });
+      }
+
       const asksForLocalEdit = shouldRenderUploadedMedia || importedResearchSources.length > 0 || (shouldSearchAudioOnly && !asksForRealMedia);
       if (asksForLocalEdit) {
         const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim();
@@ -2184,6 +2201,18 @@ export default function StudioWorkspace({
               projectId={projectId}
               assets={projectAssets}
               onSaveVideo={async () => {
+                const refreshed = await listProjectAssets({ projectId });
+                setProjectAssets(refreshed);
+              }}
+            />
+          )}
+
+          {studioId === "film" && filmImageRequest && (
+            <FilmChatImageGenerator
+              request={filmImageRequest}
+              projectId={projectId}
+              assets={projectAssets}
+              onSaveImage={async () => {
                 const refreshed = await listProjectAssets({ projectId });
                 setProjectAssets(refreshed);
               }}
