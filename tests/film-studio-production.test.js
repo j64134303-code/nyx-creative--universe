@@ -66,6 +66,8 @@ test("Kenya Finance Bill retrieval surfaces five event-matched playable publishe
   assert.match(retrieval, /youtube-nocookie\.com\/embed\//);
   assert.match(retrieval, /function isKenyaProtestQuery/);
   assert.match(retrieval, /function isRelevantKenyaProtestRecord/);
+  assert.match(retrieval, /const titleText = plain\(title\)\.toLowerCase\(\)/);
+  assert.match(retrieval, /explicitEventDescription/);
   assert.match(retrieval, /join\(" AND "\)/);
   assert.match(retrieval, /reuseStatus: "reference-only"/);
   assert.match(retrieval, /permission required for reuse/);
