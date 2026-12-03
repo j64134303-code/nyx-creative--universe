@@ -652,7 +652,10 @@ export default function StudioWorkspace({
             if (!continuityResponse.ok) throw new Error("Could not read continuity bible.");
             const continuityPayload = await continuityResponse.json();
             if (continuityPayload?.bible && typeof continuityPayload.bible === "object") {
-              continuityBibleContext = "APPROVED / CREATOR-AUTHORED FILM CONTINUITY BIBLE (source of truth; do not alter without explicit approval):\n" + JSON.stringify(continuityPayload.bible).slice(0, 10000);
+              const canonApproved = continuityPayload.approvalState === "creator-approved";
+              continuityBibleContext = (canonApproved
+                ? "CREATOR-APPROVED FILM CONTINUITY BIBLE (binding project canon; do not alter without explicit approval):\\n"
+                : "UNAPPROVED FILM CONTINUITY DRAFT (reference only; do not treat as canon or override creator instructions):\\n") + JSON.stringify(continuityPayload.bible).slice(0, 10000);
             }
           } catch (continuityError) {
             setAssetNotice("The saved continuity bible could not be loaded for this request. Refresh Project Files and retry before production.");
