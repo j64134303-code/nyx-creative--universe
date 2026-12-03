@@ -9,7 +9,7 @@ function licenseDetails(meta = {}) {
   const name = plain(meta.LicenseShortName?.value || meta.License?.value || "");
   const url = plain(meta.LicenseUrl?.value || "");
   const key = (name + " " + url).toLowerCase();
-  const allowed = /\bcc0\b|public domain|\bcc-by(?:-sa)?\b|creative commons attribution/i.test(key) &&
+  const allowed = /\bcc[\s-]?0\b|public domain|\bcc[\s-]?by(?:[\s-]?sa)?\b|creative commons attribution/i.test(key) &&
     !/non.?commercial|no.?derivatives|\bnd\b|\bnc\b/.test(key);
   return { name: name || "Licence not established", url, cleared: allowed };
 }
