@@ -2237,6 +2237,7 @@ function isKenyaEventMediaRelevant(
 ): boolean {
   const searchable = searchableValue.toLowerCase().replace(/[^a-z0-9]+/g, " ");
   const normalizedMessage = message.toLowerCase();
+  const eventPattern = /\b(protest|protests|protester|protesters|demonstration|demonstrations|march|marches|rally|rallies|riot|riots|unrest|clash|clashes|police|tear gas|water cannon|arrest|arrests|strike|finance bill|tax hike)\b/i;
   if (!eventPattern.test(searchable)) return false;
   const financeBillRequest = /finance\s*bill|anti.?finance|tax.?hike|tax.?bill|finance.?bill.?2024/i.test(normalizedMessage);
   if (financeBillRequest) {
@@ -2616,7 +2617,6 @@ async function createResearchResult(
         const pageText = safeString(item.raw_content, 5000);
         const kenyaRequest = /\b(kenya|kenyan)\b/i.test(context.message);
         const kenyaMentionPattern = /\b(kenya|kenyan|nairobi|mombasa|kisumu|nakuru|eldoret|kakamega|nyeri|thika|malindi|garissa|kitale|machakos|meru|naivasha|kiambu|bungoma|kisii|migori|busia|siaya|lamu|kilifi|kericho|narok|kajiado|kitui|wajir|mandera|marsabit|isiolo|embu|muranga|murang'a|turkana|lodwar|kapenguria|maralal|voi|taveta|wote|nyahururu|nanyuki|kerugoya|chuka|iten|kapsabet|kabarnet|bomet|vihiga|nyamira|homa bay|trans nzoia|uasin gishu|west pokot|taita taveta|tana river|tharaka nithi|elgeyo marakwet)\b/i;
-        const eventPattern = /\b(protest|protests|demonstration|march|rally|riot|unrest|clash|police|tear gas|arrest|strike|protester)\b/i;
         const pageMentionsKenya = kenyaMentionPattern.test(title + " " + description + " " + pageText);
         const searchablePage = title + " " + description + " " + pageText;
         const kenyaTopicEvidence = kenyaRequest && pageMentionsKenya &&
