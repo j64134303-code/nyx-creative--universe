@@ -2168,6 +2168,16 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
   const isKenyaWide = /\\b(kenya|kenyan)\\b/i.test(message) &&
     /\\b(not just|not only|across|throughout|nationwide|countrywide|all counties|across the country)\\b/i.test(message);
   const topicTerms = terms.filter(term => !["kenya", "kenyan"].includes(term));
+  const kenyaLocations = [
+    "kenya", "kenyan", "mombasa", "kwale", "kilifi", "tana river", "lamu",
+    "taita taveta", "garissa", "wajir", "mandera", "marsabit", "isiolo",
+    "meru", "tharaka nithi", "embu", "kitui", "machakos", "makueni",
+    "nyandarua", "nyeri", "kirinyaga", "muranga", "kiambu", "turkana",
+    "west pokot", "samburu", "trans nzoia", "uasin gishu", "elgeyo marakwet",
+    "nandi", "baringo", "laikipia", "nakuru", "narok", "kajiado", "kericho",
+    "bomet", "kakamega", "vihiga", "bungoma", "busia", "siaya", "kisumu",
+    "homa bay", "migori", "kisii", "nyamira", "nairobi"
+  ];
   const searchTerms = [...new Set([
     phrase + " filetype:video",
     (isKenyaWide ? "Kenya " : "") + topicTerms.slice(0, 3).join(" ") + " filetype:video",
@@ -2206,7 +2216,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
         const title = safeString(page.title, 300).replace(/^File:/i, "");
         const description = plain("ImageDescription");
         const searchable = (title + " " + description).toLowerCase();
-        const relevant = terms.some(word => searchable.includes(word));
+        const relevant = topicTerms.some(word => searchable.includes(word)) && (!isKenyaWide || kenyaLocations.some(place => searchable.includes(place)));
         const extensionAllowed = /\.(webm|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
         const reusableForEditing = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) &&
           !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
@@ -2241,6 +2251,19 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
 async function searchInternetArchiveVideos(message: string): Promise<ResearchSource[]> {
   const terms = buildBroadMediaSearchTerms(message, 8);
   if (!terms.length) return [];
+  const isKenyaWide = /\\b(kenya|kenyan)\\b/i.test(message) &&
+    /\\b(not just|not only|across|throughout|nationwide|countrywide|all counties|across the country)\\b/i.test(message);
+  const topicTerms = terms.filter(term => !["kenya", "kenyan"].includes(term));
+  const kenyaLocations = [
+    "kenya", "kenyan", "mombasa", "kwale", "kilifi", "tana river", "lamu",
+    "taita taveta", "garissa", "wajir", "mandera", "marsabit", "isiolo",
+    "meru", "tharaka nithi", "embu", "kitui", "machakos", "makueni",
+    "nyandarua", "nyeri", "kirinyaga", "muranga", "kiambu", "turkana",
+    "west pokot", "samburu", "trans nzoia", "uasin gishu", "elgeyo marakwet",
+    "nandi", "baringo", "laikipia", "nakuru", "narok", "kajiado", "kericho",
+    "bomet", "kakamega", "vihiga", "bungoma", "busia", "siaya", "kisumu",
+    "homa bay", "migori", "kisii", "nyamira", "nairobi"
+  ];
 
   const query = "mediatype:movies AND (" +
     terms.map(term => `title:${term} OR description:${term} OR subject:${term}`).join(" OR ") +
@@ -2301,8 +2324,8 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         const description = safeString(metadata.description || doc.description, 1000);
         const creator = safeString(metadata.creator || doc.creator, 200);
         const searchable = (title + " " + description + " " + safeString(metadata.subject, 500)).toLowerCase();
-        const matchingTerms = terms.filter(term => searchable.includes(term));
-        if (!matchingTerms.length) return null;
+        const matchingTerms = topicTerms.filter(term => searchable.includes(term));
+        if (!matchingTerms.length || (isKenyaWide && !kenyaLocations.some(place => searchable.includes(place)))) return null;
         const downloadUrl = "https://archive.org/download/" +
           encodeURIComponent(identifier) + "/" + encodeURIComponent(fileName);
         const pageUrl = "https://archive.org/details/" + encodeURIComponent(identifier);
