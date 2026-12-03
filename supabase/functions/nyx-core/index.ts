@@ -2578,9 +2578,11 @@ async function createResearchResult(
         const description = safeString(item.content, 1200);
         const pageText = safeString(item.raw_content, 5000);
         const kenyaRequest = /\b(kenya|kenyan)\b/i.test(context.message);
+        const kenyaMentionPattern = /\b(kenya|kenyan|nairobi|mombasa|kisumu|nakuru|eldoret|kakamega|nyeri|thika|malindi|garissa|kitale|machakos|meru|naivasha|kiambu|bungoma|kisii|migori|busia|siaya|lamu|kilifi|kericho|narok|kajiado|kitui|wajir|mandera|marsabit|isiolo|embu|muranga|murang'a|turkana|lodwar|kapenguria|maralal|voi|taveta|wote|nyahururu|nanyuki|kerugoya|chuka|iten|kapsabet|kabarnet|bomet|vihiga|nyamira|homa bay|trans nzoia|uasin gishu|west pokot|taita taveta|tana river|tharaka nithi|elgeyo marakwet)\b/i;
         const eventPattern = /\b(protest|protests|demonstration|march|rally|riot|unrest|clash|police|tear gas|arrest|strike|protester)\b/i;
-        const kenyaTopicEvidence = kenyaRequest && eventPattern.test(title + " " + description + " " + pageText)
-          ? "Publisher/search page discusses Kenyan protest or public-unrest footage; actual video segment and filming location still require review."
+        const pageMentionsKenya = kenyaMentionPattern.test(title + " " + description + " " + pageText);
+        const kenyaTopicEvidence = kenyaRequest && pageMentionsKenya && eventPattern.test(title + " " + description + " " + pageText)
+          ? "Publisher/search page mentions Kenya or a Kenyan location and a protest/public-unrest topic; actual video segment and filming location still require review."
           : "";
         const pageInspected = pageText.trim().length >= 240;
         const directFile = Boolean(directDownloadUrl && isDirectVideoDownloadUrl(directDownloadUrl));
