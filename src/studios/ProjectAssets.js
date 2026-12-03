@@ -148,7 +148,7 @@ export async function deleteProjectAsset(asset) {
 
 
 /** Import a direct creator-authorised video file URL; never resolve or scrape post pages. */
-export async function importDirectVideoUrl({ projectId, studioId = "film", url, sourceUrl = "", creator = "", license = "", licenseUrl = "", attribution = "" }) {
+export async function importDirectVideoUrl({ projectId, studioId = "film", url, sourceUrl = "", creator = "", license = "", licenseUrl = "", attribution = "", locationEvidence = "", contentEvidence = "" }) {
   let parsed;
   try { parsed = new URL(String(url || "").trim()); } catch { throw new Error("Paste a direct video-file download URL, not a TikTok post link."); }
   if (parsed.protocol !== "https:") throw new Error("Only secure HTTPS video downloads are supported.");
@@ -169,7 +169,7 @@ export async function importDirectVideoUrl({ projectId, studioId = "film", url, 
     if (blob.size > MAX_FILE_BYTES) throw new Error("This video exceeds NYX's 50 MB project-file limit.");
     const extension = /\.(mp4|webm|mov)(?:$)/i.exec(parsed.pathname)?.[1] || (blob.type.includes("webm") ? "webm" : "mp4");
     const file = new File([blob], "source-video-" + Date.now() + "." + extension, { type: blob.type || "video/" + extension });
-    return await saveProjectAsset({ projectId, studioId, file, assetType: "video", metadata: { importedFrom: "direct-authorised-video-url", sourceUrl: String(sourceUrl || "").slice(0, 2000), downloadUrl: parsed.origin + parsed.pathname, creator: String(creator || "").slice(0, 200), license: String(license || "").slice(0, 200), licenseUrl: String(licenseUrl || "").slice(0, 1000), attribution: String(attribution || "").slice(0, 1000), sourceAttributionRequired: true } });
+    return await saveProjectAsset({ projectId, studioId, file, assetType: "video", metadata: { importedFrom: "direct-authorised-video-url", sourceUrl: String(sourceUrl || "").slice(0, 2000), downloadUrl: parsed.origin + parsed.pathname, creator: String(creator || "").slice(0, 200), license: String(license || "").slice(0, 200), licenseUrl: String(licenseUrl || "").slice(0, 1000), attribution: String(attribution || "").slice(0, 1000), locationEvidence: String(locationEvidence || "").slice(0, 500), contentEvidence: String(contentEvidence || "").slice(0, 500), sourceAttributionRequired: true } });
   } catch (error) {
     if (error?.name === "AbortError") throw new Error("The video download timed out after 45 seconds. No file was saved; try a smaller clip or another source.");
     throw error;
