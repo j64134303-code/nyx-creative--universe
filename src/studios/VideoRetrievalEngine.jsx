@@ -31,10 +31,14 @@ function gpsDecimal(value, reference = "") {
   if (numbers[0] < 0 || /[SW]/i.test(reference + " " + raw)) result = -Math.abs(result);
   return Number.isFinite(result) ? result : null;
 }
-function verifiedKenyaGps(meta = {}) {
+function verifiedKenyaLocation(meta = {}) {
   const lat = gpsDecimal(meta.GPSLatitude?.value, meta.GPSLatitudeRef?.value);
   const lon = gpsDecimal(meta.GPSLongitude?.value, meta.GPSLongitudeRef?.value);
-  return lat !== null && lon !== null && lat >= -4.8 && lat <= 5.5 && lon >= 33.8 && lon <= 42.2;
+  const gpsVerified = lat !== null && lon !== null && lat >= -4.8 && lat <= 5.5 && lon >= 33.8 && lon <= 42.2;
+  const declaredLocation = [meta.Location?.value, meta.ObjectLocation?.value, meta.City?.value, meta.Subregion?.value, meta.Country?.value].map(plain).filter(Boolean).join(" ");
+  // Accept explicit source location metadata as well as GPS; descriptions alone do not qualify.
+  const metadataVerified = Boolean(declaredLocation && looksLikeKenyaEvidence(declaredLocation));
+  return { verified: gpsVerified || metadataVerified, evidence: gpsVerified ? "Embedded recording GPS coordinates fall within Kenya." : metadataVerified ? "The source explicitly identifies a Kenyan location in its location metadata." : "No GPS or explicit Kenyan filming-location metadata was supplied." };
 }
 
 export default function VideoRetrievalEngine({ projectId, onImported }) {
@@ -70,14 +74,12 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
         const evidence = title + " " + description;
         return {
           id: "commons:" + page.pageid, provider: "Wikimedia Commons", title, description,
-          previewUrl: info.thumburl || info.url, downloadUrl: info.url,
+          previewUrl: info.url, posterUrl: info.thumburl || "", downloadUrl: info.url,
           sourceUrl: "https://commons.wikimedia.org/wiki/" + encodeURIComponent(page.title.replace(/ /g, "_")),
           creator: plain(meta.Artist?.value || ""), license: license.name, licenseUrl: license.url,
           reuseStatus: license.status,
-          filmingLocationStatus: verifiedKenyaGps(meta) ? "verified" : "unverified",
-          locationEvidence: verifiedKenyaGps(meta)
-            ? "Geotagged recording coordinates fall within Kenya."
-            : "No geotagged recording coordinates verify that this footage was filmed in Kenya.",
+          filmingLocationStatus: verifiedKenyaLocation(meta).verified ? "verified" : "unverified",
+          locationEvidence: verifiedKenyaLocation(meta).evidence,
           contentEvidence: description.slice(0, 500), size: Number(info.size || 0),
           mime: info.mime || "video/*"
         };
@@ -117,7 +119,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
   async function importVideo(item) {
     if (!projectId) { setError("Select a saved NYX project before importing footage."); return; }
     if (item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus !== "verified") {
-      setError("Import requires both a compatible reuse licence and verified Kenyan filming-location metadata. This source remains preview-only.");
+      setError("Import requires a compatible reuse licence and explicit Kenyan filming-location evidence in source metadata. This source remains preview-only.");
       return;
     }
     if (item.size > MAX_BYTES) { setError("This file exceeds NYX's 50 MB project upload limit."); return; }
