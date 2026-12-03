@@ -2191,7 +2191,127 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       console.error("Wikimedia Commons query failed:", term, error);
     }
   }
+
   return [...collected.values()].slice(0, 8);
+}
+
+/**
+ * Search Internet Archive's public catalogue for topic-matched film/video
+ * files. A catalogue page is not enough: import candidates are returned only
+ * after the item's metadata exposes a direct video file, an adaptation-
+ * permitted licence/public-domain statement, and a file size within NYX's
+ * current 50 MB project limit.
+ */
+async function searchInternetArchiveVideos(message: string): Promise<ResearchSource[]> {
+  const stopWords = new Set([
+    "retrieve", "find", "search", "source", "download", "fetch", "obtain", "pull",
+    "real", "actual", "playable", "downloadable", "video", "videos", "footage",
+    "clip", "clips", "film", "films", "movie", "movies", "edit", "editing",
+    "create", "make", "produce", "assemble", "use", "using", "for", "with",
+    "and", "the", "a", "an", "to", "of", "in", "on", "about", "my", "this",
+    "that", "into", "cinematic", "seconds", "second", "minute", "minutes"
+  ]);
+  const terms = message.toLowerCase()
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .split(/\s+/)
+    .filter(word => word.length > 2 && !stopWords.has(word))
+    .slice(0, 8);
+  if (!terms.length) return [];
+
+  const query = "mediatype:movies AND (" +
+    terms.map(term => `title:${term} OR description:${term} OR subject:${term}`).join(" OR ") +
+    ")";
+  const searchUrl = new URL("https://archive.org/advancedsearch.php");
+  searchUrl.search = new URLSearchParams({
+    q: query,
+    fl: "identifier,title,description,creator,year",
+    rows: "12",
+    page: "1",
+    output: "json"
+  }).toString();
+
+  try {
+    const response = await fetch(searchUrl.toString(), { signal: AbortSignal.timeout(9000) });
+    if (!response.ok) return [];
+    const payload = await response.json();
+    const docs = Array.isArray(payload?.response?.docs) ? payload.response.docs : [];
+    const candidates = docs.slice(0, 10);
+
+    const inspected = await Promise.all(candidates.map(async (doc: Record<string, unknown>) => {
+      const identifier = safeString(doc.identifier, 180);
+      if (!/^[a-zA-Z0-9._-]+$/.test(identifier)) return null;
+      try {
+        const metadataResponse = await fetch(
+          "https://archive.org/metadata/" + encodeURIComponent(identifier),
+          { signal: AbortSignal.timeout(7000) }
+        );
+        if (!metadataResponse.ok) return null;
+        const metadataPayload = await metadataResponse.json();
+        const metadata = metadataPayload?.metadata || {};
+        const rightsText = [
+          metadata.licenseurl, metadata.license, metadata.rights, metadata.description
+        ].flat().join(" ");
+        const licenseUrl = safeString(metadata.licenseurl || "", 1000);
+        const license = /creativecommons\.org\/publicdomain\/zero|\bcc0\b/i.test(rightsText)
+          ? "CC0"
+          : /creativecommons\.org\/licenses\/by-sa\/4\.[0-9]|\bCC BY-SA 4\.[0-9]/i.test(rightsText)
+            ? "CC BY-SA 4.0"
+            : /creativecommons\.org\/licenses\/by\/4\.[0-9]|\bCC BY 4\.[0-9]/i.test(rightsText)
+              ? "CC BY 4.0"
+              : /public domain/i.test(rightsText) ? "Public Domain" : "";
+        if (!license || /\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(rightsText)) return null;
+
+        const files = Array.isArray(metadataPayload?.files) ? metadataPayload.files : [];
+        const mediaFile = files.find((file: Record<string, unknown>) => {
+          const name = safeString(file.name, 500);
+          const size = Number(file.size || 0);
+          const format = safeString(file.format, 100);
+          return /\.(mp4|webm|mov)$/i.test(name) &&
+            size > 0 && size <= 50 * 1024 * 1024 &&
+            (/video|mpeg4|h\.264/i.test(format) || /\.(mp4|webm|mov)$/i.test(name));
+        });
+        if (!mediaFile) return null;
+        const fileName = safeString(mediaFile.name, 500);
+        const size = Number(mediaFile.size || 0);
+        const title = safeString(metadata.title || doc.title, 300) || identifier;
+        const description = safeString(metadata.description || doc.description, 1000);
+        const creator = safeString(metadata.creator || doc.creator, 200);
+        const searchable = (title + " " + description + " " + safeString(metadata.subject, 500)).toLowerCase();
+        const matchingTerms = terms.filter(term => searchable.includes(term));
+        if (!matchingTerms.length) return null;
+        const downloadUrl = "https://archive.org/download/" +
+          encodeURIComponent(identifier) + "/" + encodeURIComponent(fileName);
+        const pageUrl = "https://archive.org/details/" + encodeURIComponent(identifier);
+        return {
+          title,
+          url: pageUrl,
+          description: [
+            description,
+            "Internet Archive video file; catalogue metadata inspected.",
+            "Licence/rights: " + license,
+            creator ? "Creator: " + creator : ""
+          ].filter(Boolean).join(" "),
+          platform: "Internet Archive",
+          creator: creator || undefined,
+          publishedDate: safeString(metadata.date || doc.year || "", 40) || undefined,
+          verified: true,
+          downloadUrl,
+          license,
+          licenseUrl,
+          attribution: [creator, title, license, pageUrl].filter(Boolean).join(" — "),
+          fileSizeBytes: size
+        } as ResearchSource;
+      } catch (error) {
+        console.error("Internet Archive item metadata unavailable:", identifier, error);
+        return null;
+      }
+    }));
+    return inspected.filter((source): source is ResearchSource => Boolean(source)).slice(0, 6);
+  } catch (error) {
+    console.error("Internet Archive video search failed:", error);
+    return [];
+  }
 }
 
 /**
@@ -2215,7 +2335,7 @@ async function createResearchResult(
   if (!requested) return unavailable;
   if (!TAVILY_API_KEY) {
     const commonsOnly = context.studio.id === "film"
-      ? await searchCommonsVideos(context.message)
+      ? [...await searchCommonsVideos(context.message), ...await searchInternetArchiveVideos(context.message)]
       : [];
     if (!commonsOnly.length) return unavailable;
     return {
@@ -2238,9 +2358,15 @@ async function createResearchResult(
       /\b(video|film|montage|reel|trailer|footage|clip|sequence)\b/i.test(context.message) ||
       /\b(real|public|news|archive|historical)\b[\s\S]{0,80}\b(footage|videos?|clips?|photos?|images?)\b/i.test(context.message));
   const targetedMediaSearch = soundVideoSearch || publicVideoSearch || filmFootageSearch;
-  const commonsSources = context.studio.id === "film" && targetedMediaSearch
-    ? await searchCommonsVideos(context.message)
-    : [];
+  const [commonsSources, archiveSources] = context.studio.id === "film" && targetedMediaSearch
+    ? await Promise.all([
+        searchCommonsVideos(context.message),
+        searchInternetArchiveVideos(context.message)
+      ])
+    : [[], []];
+  const openMediaSources = [...commonsSources, ...archiveSources]
+    .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
+    .slice(0, 12);
   // Search broadly by default. Restrict to a single platform only when the
   // creator explicitly says "only" or "exclusively" that platform.
   const onlyPlatform = context.message.match(/\b(?:only|exclusively|just)\s+(?:on\s+)?(tiktok|instagram|youtube|facebook|pinterest|threads|x)\b/i)?.[1]?.toLowerCase();
@@ -2288,7 +2414,7 @@ async function createResearchResult(
       return commonsSources.length ? {
         requested: true, available: true, verified: true, saved: false,
         saveMessage: "Found licence-checked Wikimedia Commons video files. Additional web search was unavailable.",
-        sources: commonsSources
+        sources: openMediaSources
       } : unavailable;
     }
 
