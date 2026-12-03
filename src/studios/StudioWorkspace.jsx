@@ -681,8 +681,9 @@ export default function StudioWorkspace({
       let importedResearchSources = [];
       const normalizedCreatorMessage = creatorMessage.toLowerCase();
       const asksForRealMedia =
-        /\b(real|actual|existing|public|news|archive)\b[\s-]{0,25}\b(footage|videos?|clips?|photos?|images?)\b/i.test(creatorMessage) ||
-        /\b(research|find|search for|look for|discover|source|collect)\b[\s\S]{0,70}\b(videos?|clips?|footage|photos?|images?)\b/i.test(creatorMessage);
+        /\b(real|actual|existing|public|news|archive|playable|downloadable)\b[\s,\-\w]{0,45}\b(footage|videos?|clips?|photos?|images?)\b/i.test(creatorMessage) ||
+        /\b(research|find|search for|look for|discover|source|collect|retrieve|download|fetch|obtain|pull)\b[\s\S]{0,100}\b(videos?|clips?|footage|photos?|images?)\b/i.test(creatorMessage) ||
+        /\b(videos?|clips?|footage|photos?|images?)\b[\s\S]{0,70}\b(retrieve|download|fetch|find|source|collect)\b/i.test(creatorMessage);
       const asksToUseOwnMedia = /\b(my|these|those|uploaded|attached|provided)\b[\s\S]{0,45}\b(photos?|pictures?|videos?|clips?|footage)\b/i.test(creatorMessage) ||
         /\b(using|with|from)\b[\s\S]{0,35}\b(my|these|those|uploaded|attached)\b/i.test(creatorMessage);
       // AI generation is opt-in only. Mentioning AI in a warning or a
@@ -715,6 +716,8 @@ export default function StudioWorkspace({
       );
       const externalVideoLinkCount = (creatorMessage.match(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|facebook\.com|instagram\.com|tiktok\.com|theguardian\.com)[^\s]*/gi) || []).length;
       const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVideoProjectAssets && !explicitlyRequestsAIGeneration;
+      const asksForAudioTrack = studioId === "film" &&
+        /\b(find|search|source|retrieve|download|fetch|obtain|add|include|use)\b[\s\S]{0,100}\b(music|soundtrack|score|song|track|audio)\b/i.test(creatorMessage);
       const shouldSearchAudioOnly = studioId === "film" && Boolean(projectForRequest) && !hasVisualProjectAssets &&
         /\b(find|search|source|retrieve|add|include|put|place|choose)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(creatorMessage);
       // Only treat a message as a Runway status question when the creator
@@ -819,13 +822,13 @@ export default function StudioWorkspace({
           });
         }
         const allResearchSources = filmResearch?.research?.sources || [];
-        // Only Kenya/Nairobi Commons video files with explicit reuse metadata
-        // may enter the automatic real-footage import path.
+        // Any project may import a relevant, direct video file from an
+        // inspected public archive when its reuse licence and size are clear.
         const researchSources = allResearchSources.filter(source =>
-          source.platform === "Wikimedia Commons" &&
+          ["Wikimedia Commons", "Internet Archive"].includes(source.platform) &&
           source.downloadUrl &&
-          /\b(kenya|kenyan|nairobi)\b/i.test((source.title || "") + " " + (source.description || "")) &&
           /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(source.license || "") &&
+          !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(source.license || "") &&
           Number(source.fileSizeBytes) > 0 &&
           Number(source.fileSizeBytes) <= 50 * 1024 * 1024
         );
@@ -864,7 +867,7 @@ export default function StudioWorkspace({
         const researchPrompt = [
           creatorMessage,
           filmResearch?.response ? "NYX visual direction: " + filmResearch.response.slice(0, 300) : "",
-          sourceNotes ? "Verified Kenya video files: " + sourceNotes : ""
+          sourceNotes ? "Verified downloadable video files: " + sourceNotes : ""
         ].filter(Boolean).join("\n\n").slice(0, 900);
         const researchStatus = filmResearch?.research?.available
           ? "\n\nFootage found: " + researchSources.length + ". Imported: " + importedResearchSources.length + "."
@@ -872,13 +875,16 @@ export default function StudioWorkspace({
         const conciseFootageResponse = !projectForRequest
           ? "Select a project first so NYX can save the footage. No clips were imported."
           : importedResearchSources.length
-          ? "Imported " + importedResearchSources.length + " Kenya video clip(s) into Project Files. They have been added to the Film media library. Open the timeline to preview and arrange them."
+          ? "Imported " + importedResearchSources.length + " video clip(s) into Project Files. They have been added to the Film media library. Open the timeline to preview and arrange them."
           : researchSources.length
-            ? "Found " + researchSources.length + " Kenya video file(s), but none could be imported. " + (importFailures[0] || "Check the source download permissions.")
-            : "No verified, reusable Kenya/Nairobi video files under 50 MB were found. No unrelated-country footage was imported.";
+            ? "Found " + researchSources.length + " reusable video file(s), but none could be imported. " + (importFailures[0] || "Check the source download permissions.")
+            : "No verified, reusable video files relevant to this project under 50 MB were found. No unrelated footage was imported.";
+        const honestMediaStatus = asksForAudioTrack
+          ? " Soundtrack: no verified audio file was retrieved or added. The current automatic importer handles video files only; no soundtrack sync or completed edit is being claimed."
+          : "";
 
         output = {
-          response: asksForRealMedia ? conciseFootageResponse : (filmResearch?.response || "NYX prepared the video request.") + researchStatus + (
+          response: asksForRealMedia ? conciseFootageResponse + honestMediaStatus : (filmResearch?.response || "NYX prepared the video request.") + researchStatus + (
             !projectForRequest
               ? "\n\nSelect a NYX project before editing so I can use and save its media."
               : !hasVisualProjectAssets && importedResearchSources.length === 0 && asksForRealMedia
