@@ -6902,8 +6902,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
       return await handleEngineStatusRequest(request);
     }
 
-    isMediaGenerationAction = typeof body.action === "string" && (body.action.startsWith("video_") || body.action.startsWith("image_"));
-    if (isMediaGenerationAction) {
+    isVideoAction = typeof body.action === "string" && (body.action.startsWith("video_") || body.action.startsWith("image_"));
+    if (isVideoAction) {
       return await handleRunwayVideoAction(request, body);
     }
 
