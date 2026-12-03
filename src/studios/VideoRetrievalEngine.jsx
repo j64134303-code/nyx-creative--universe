@@ -21,6 +21,22 @@ function looksLikeKenyaEvidence(text) {
   return /\b(kenya|nairobi|mombasa|kisumu|nakuru|eldoret|kiambu|nyeri|kakamega|garissa|meru|machakos|kilifi|nyandarua|bungoma|kericho|kisii|thika|naivasha|kitengela|voi|malindi|lamu|embu|nanyuki|isiolo|mandera|wajir|turkana|narok|bomet|migori|homa bay|busia|siaya|trans nzoia|uasin gishu|murang'a|kirinyaga|laikipia|taita taveta|kwale|tana river|samburu|marsabit|west pokot|baringo|nyamira|kajiado|makueni|kitui|tharaka nithi|embu|nyeri)\b/i.test(text);
 }
 
+function gpsDecimal(value, reference = "") {
+  const raw = plain(value);
+  const numbers = raw.match(/-?\d+(?:\.\d+)?/g)?.map(Number) || [];
+  if (!numbers.length) return null;
+  let result = numbers.length >= 3
+    ? Math.abs(numbers[0]) + Math.abs(numbers[1]) / 60 + Math.abs(numbers[2]) / 3600
+    : numbers[0];
+  if (numbers[0] < 0 || /[SW]/i.test(reference + " " + raw)) result = -Math.abs(result);
+  return Number.isFinite(result) ? result : null;
+}
+function verifiedKenyaGps(meta = {}) {
+  const lat = gpsDecimal(meta.GPSLatitude?.value, meta.GPSLatitudeRef?.value);
+  const lon = gpsDecimal(meta.GPSLongitude?.value, meta.GPSLongitudeRef?.value);
+  return lat !== null && lon !== null && lat >= -4.8 && lat <= 5.5 && lon >= 33.8 && lon <= 42.2;
+}
+
 export default function VideoRetrievalEngine({ projectId, onImported }) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState([]);
@@ -57,7 +73,11 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
           previewUrl: info.thumburl || info.url, downloadUrl: info.url,
           sourceUrl: "https://commons.wikimedia.org/wiki/" + encodeURIComponent(page.title.replace(/ /g, "_")),
           creator: plain(meta.Artist?.value || ""), license: license.name, licenseUrl: license.url,
-          reuseStatus: license.status, locationEvidence: looksLikeKenyaEvidence(evidence) ? "Recording location mentioned in file metadata; verify before use." : "",
+          reuseStatus: license.status,
+          filmingLocationStatus: verifiedKenyaGps(meta) ? "verified" : "unverified",
+          locationEvidence: verifiedKenyaGps(meta)
+            ? "Geotagged recording coordinates fall within Kenya."
+            : "No geotagged recording coordinates verify that this footage was filmed in Kenya.",
           contentEvidence: description.slice(0, 500), size: Number(info.size || 0),
           mime: info.mime || "video/*"
         };
@@ -96,8 +116,8 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
 
   async function importVideo(item) {
     if (!projectId) { setError("Select a saved NYX project before importing footage."); return; }
-    if (item.reuseStatus !== "reuse-cleared" || !item.downloadUrl) {
-      setError("This source is preview-only. NYX will not import it without a documented compatible reuse licence.");
+    if (item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus !== "verified") {
+      setError("Import requires both a compatible reuse licence and verified Kenyan filming-location metadata. This source remains preview-only.");
       return;
     }
     if (item.size > MAX_BYTES) { setError("This file exceeds NYX's 50 MB project upload limit."); return; }
@@ -143,7 +163,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
             <div style={{ fontWeight: 700, fontSize: 13 }}>{item.title}</div>
             <div style={{ color: "#bcaecb", fontSize: 10, margin: "3px 0 7px" }}>{item.provider} · {item.license} · {item.reuseStatus === "reuse-cleared" ? "Licence appears compatible" : "Reference only"}</div>
             {item.previewUrl && <div style={{ aspectRatio: "16 / 9", background: "#000", borderRadius: 7, overflow: "hidden" }}>
-              {item.downloadUrl ? <video src={item.previewUrl} controls playsInline preload="metadata" style={{ width: "100%", height: "100%" }} /> : <iframe title={item.title} src={item.previewUrl} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen style={{ width: "100%", height: "100%", border: 0 }} />}
+              {item.downloadUrl ? <video src={item.previewUrl} poster={item.posterUrl || undefined} controls playsInline preload="metadata" style={{ width: "100%", height: "100%" }} /> : <iframe title={item.title} src={item.previewUrl} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen style={{ width: "100%", height: "100%", border: 0 }} />}
             </div>}
             {item.description && <p style={{ color: "#c9bdd4", fontSize: 11 }}>{item.description.slice(0, 420)}</p>}
             {item.locationEvidence && <p style={{ color: "#a9d8b4", fontSize: 10 }}>{item.locationEvidence}</p>}
@@ -151,7 +171,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
               <a href={item.sourceUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Open original source ↗</a>
               {item.licenseUrl && <a href={item.licenseUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Licence details ↗</a>}
             </div>
-            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : item.reuseStatus === "reuse-cleared" && item.downloadUrl ? "Retrieve & import to Project Files" : "Import unavailable — rights not cleared"}</button>
+            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus !== "verified" || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus !== "verified" ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : item.reuseStatus === "reuse-cleared" && item.downloadUrl ? "Retrieve & import to Project Files" : "Import unavailable — rights not cleared"}</button>
           </article>
         ))}
       </div>
