@@ -4,6 +4,27 @@ import { saveProjectAsset } from "./ProjectAssets";
 const MAX_BYTES = 50 * 1024 * 1024;
 const VIDEO_EXT = /\.(mp4|webm|ogv|ogg|mov|m4v)(?:$|[?#])/i;
 const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
+function readBlobVideoDuration(blob) {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(blob);
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    const finish = (error, duration) => {
+      video.removeAttribute("src");
+      video.load();
+      URL.revokeObjectURL(objectUrl);
+      if (error) reject(error);
+      else resolve(duration);
+    };
+    video.onloadedmetadata = () => {
+      const duration = Number(video.duration);
+      if (Number.isFinite(duration) && duration > 0) finish(null, duration);
+      else finish(new Error("The downloaded video has no readable duration."));
+    };
+    video.onerror = () => finish(new Error("NYX could not read the downloaded video's duration."));
+    video.src = objectUrl;
+  });
+}
 
 // AP Archive publisher-hosted previews for documented June 2024 Kenya anti-tax protests.
 // These are watchable previews, not files licensed for downloading or reuse.
@@ -136,6 +157,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [importing, setImporting] = useState("");
+  const [reviewedItems, setReviewedItems] = useState(() => new Set());
 
   async function search() {
     if (!query.trim()) { setError("Describe the footage you want NYX to find."); return; }
@@ -264,6 +286,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
       const hasVideoSignature = ascii.includes("ftyp") || ascii.startsWith("OggS") || ascii.startsWith("RIFF") || ascii.startsWith("FLV") ||
         (signature[0] === 0x1a && signature[1] === 0x45 && signature[2] === 0xdf && signature[3] === 0xa3);
       if (isHtml || (!blob.type.startsWith("video/") && !hasVideoSignature)) throw new Error("The source returned a webpage or an unrecognised file, not a video.");
+      const durationSeconds = await readBlobVideoDuration(blob);
       const extension = /\.(mp4|webm|ogv|ogg|mov|m4v)(?:$|[?#])/i.exec(item.downloadUrl)?.[1] || "mp4";
       const mimeType = blob.type || (extension === "webm" ? "video/webm" : extension === "ogv" || extension === "ogg" ? "video/ogg" : extension === "mov" ? "video/quicktime" : "video/mp4");
       const file = new File([blob], item.title.replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + "." + extension, { type: mimeType });
@@ -274,7 +297,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
           sourceUrl: item.sourceUrl, creator: item.creator, license: item.license,
           licenseUrl: item.licenseUrl, attribution: [item.creator, item.title, item.license, item.sourceUrl].filter(Boolean).join(" — "),
           locationEvidence: item.locationEvidence, contentEvidence: item.contentEvidence,
-          sourceAttributionRequired: true, retrievalVerified: true
+          sourceAttributionRequired: true, retrievalVerified: true, durationSeconds
         }
       });
       onImported?.(saved);
@@ -305,7 +328,9 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
             {item.date && <p style={{ color: "#a995bd", fontSize: 10, margin: "4px 0" }}>Recorded: {item.date}</p>}
             {item.description && <p style={{ color: "#c9bdd4", fontSize: 11 }}>{item.description.slice(0, 420)}</p>}
             {item.warning && <p role="note" style={{ color: "#ffbd8a", fontSize: 10 }}>{item.warning}</p>}
-            {item.locationEvidence && <p style={{ color: "#a9d8b4", fontSize: 10 }}>{item.locationEvidence}</p>}
+            {item.locationEvidence && <p style={{ color: item.filmingLocationStatus === "verified" || item.filmingLocationStatus === "source-described" ? "#c4b2db" : "#ffbd8a", fontSize: 10 }}>{item.filmingLocationStatus === "source-described" ? "Location described by publisher — manual verification needed. " : item.filmingLocationStatus === "verified" ? "Location metadata verified. " : "Location not verified. "}{item.locationEvidence}</p>}
+            <button type="button" onClick={() => setReviewedItems(current => { const next = new Set(current); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next; })} style={{ marginTop: 4, padding: "6px 9px", borderRadius: 7, border: "1px solid #59436f", background: reviewedItems.has(item.id) ? "#2a2034" : "#171020", color: "#d9c8ea", fontSize: 10 }}>{reviewedItems.has(item.id) ? "Marked reviewed ✓" : "Mark preview manually reviewed"}</button>
+            {reviewedItems.has(item.id) && <p style={{ color: "#c5b2d8", fontSize: 10 }}>Manual review recorded for this session only. It does not grant reuse permission or unlock importing.</p>}
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 11, marginTop: 8 }}>
               <a href={item.sourceUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Open original source ↗</a>
               {item.licenseUrl && <a href={item.licenseUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Licence details ↗</a>}
