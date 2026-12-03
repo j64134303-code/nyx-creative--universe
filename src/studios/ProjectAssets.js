@@ -156,12 +156,24 @@ export async function importDirectVideoUrl({ projectId, studioId = "film", url, 
   const allowedHost = /(^|\.)(tiktokcdn\.com|tiktokv\.com|byteoversea\.com|ibytedtos\.com)$/i.test(host);
   const mediaPath = /\.(mp4|webm|mov)(?:$)/i.test(parsed.pathname);
   if (!allowedHost && !mediaPath) throw new Error("This is not a direct video-file URL. Use the creator-enabled official download link.");
-  const response = await fetch(parsed.toString(), { credentials: "omit" });
-  if (!response.ok) throw new Error("The video host did not allow NYX to retrieve this file (HTTP " + response.status + "). Use the platform's official Save video option, then import the saved file.");
-  const blob = await response.blob();
-  if (!blob.size || (!blob.type.startsWith("video/") && !mediaPath)) throw new Error("The retrieved file is not a recognised video.");
-  if (blob.size > MAX_FILE_BYTES) throw new Error("This video exceeds NYX's 50 MB project-file limit.");
-  const extension = /\.(mp4|webm|mov)(?:$)/i.exec(parsed.pathname)?.[1] || (blob.type.includes("webm") ? "webm" : "mp4");
-  const file = new File([blob], "source-video-" + Date.now() + "." + extension, { type: blob.type || "video/" + extension });
-  return saveProjectAsset({ projectId, studioId, file, assetType: "video", metadata: { importedFrom: "direct-authorised-video-url", sourceUrl: String(sourceUrl || "").slice(0, 2000), downloadUrl: parsed.origin + parsed.pathname, creator: String(creator || "").slice(0, 200), license: String(license || "").slice(0, 200), licenseUrl: String(licenseUrl || "").slice(0, 1000), attribution: String(attribution || "").slice(0, 1000), sourceAttributionRequired: true } });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 45000);
+  let response;
+  try {
+    response = await fetch(parsed.toString(), { credentials: "omit", signal: controller.signal });
+    if (!response.ok) throw new Error("The video host refused the download (HTTP " + response.status + ").");
+    const declaredSize = Number(response.headers.get("content-length") || 0);
+    if (declaredSize > MAX_FILE_BYTES) throw new Error("This video exceeds NYX's 50 MB project-file limit.");
+    const blob = await response.blob();
+    if (!blob.size || (!blob.type.startsWith("video/") && !mediaPath)) throw new Error("The retrieved file is not a recognised video.");
+    if (blob.size > MAX_FILE_BYTES) throw new Error("This video exceeds NYX's 50 MB project-file limit.");
+    const extension = /\.(mp4|webm|mov)(?:$)/i.exec(parsed.pathname)?.[1] || (blob.type.includes("webm") ? "webm" : "mp4");
+    const file = new File([blob], "source-video-" + Date.now() + "." + extension, { type: blob.type || "video/" + extension });
+    return await saveProjectAsset({ projectId, studioId, file, assetType: "video", metadata: { importedFrom: "direct-authorised-video-url", sourceUrl: String(sourceUrl || "").slice(0, 2000), downloadUrl: parsed.origin + parsed.pathname, creator: String(creator || "").slice(0, 200), license: String(license || "").slice(0, 200), licenseUrl: String(licenseUrl || "").slice(0, 1000), attribution: String(attribution || "").slice(0, 1000), sourceAttributionRequired: true } });
+  } catch (error) {
+    if (error?.name === "AbortError") throw new Error("The video download timed out after 45 seconds. No file was saved; try a smaller clip or another source.");
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
