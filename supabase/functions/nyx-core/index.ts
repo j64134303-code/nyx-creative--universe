@@ -2629,7 +2629,6 @@ async function createResearchResult(
           : "";
         if (kenyaRequest && !kenyaTopicEvidence) return null;
         const pageInspected = pageText.trim().length >= 240;
-        const directFile = Boolean(directDownloadUrl && isDirectVideoDownloadUrl(directDownloadUrl));
         return {
           title, url: parsedUrl.toString(), description, platform: host, creator,
           publishedDate: safeString(item.published_date, 40) || undefined,
