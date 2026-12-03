@@ -128,6 +128,7 @@ type ResearchSource = {
   publishedDate?: string;
   verified: boolean;
   downloadUrl?: string;
+  previewUrl?: string;
   license?: string;
   licenseUrl?: string;
   attribution?: string;
@@ -2300,17 +2301,21 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
     const reusableForEditing = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) &&
       !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
     if (!contentEvidence || !descriptionUrl || !downloadUrl || !extensionAllowed ||
-        !size || size > 50 * 1024 * 1024 || !reusableForEditing) continue;
+        !size || size > 50 * 1024 * 1024) continue;
     const pageId = Number(page.pageid || 0);
     if (!pageId) continue;
     collected.set(pageId, {
       title, url: descriptionUrl,
-      description: [description, "Wikimedia Commons video.", "Licence: " + license,
+      description: [description, "Wikimedia Commons video file; direct preview available.",
+        license ? "Licence: " + license : "Reuse licence not established.",
         artist ? "Creator: " + artist : ""].filter(Boolean).join(" "),
       platform: "Wikimedia Commons", creator: artist || undefined,
       verified: !isKenyaRequest || Boolean(locationEvidence),
-      downloadUrl, license, licenseUrl, locationEvidence, contentEvidence,
-      reuseStatus: "reuse-cleared",
+      previewUrl: downloadUrl,
+      downloadUrl: reusableForEditing ? downloadUrl : undefined,
+      license: license || undefined, licenseUrl: licenseUrl || undefined,
+      locationEvidence, contentEvidence,
+      reuseStatus: reusableForEditing ? "reuse-cleared" : "reference-only",
       filmingLocationStatus: isKenyaRequest ? (locationEvidence ? "verified" : "unverified") : "not-applicable",
       attribution: artist ? artist + " — " + title + " (" + license + ")" : title + " (" + license + ")",
       fileSizeBytes: size
@@ -2379,7 +2384,8 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
           : /creativecommons\.org\/licenses\/by\/4\.[0-9]|\bCC BY 4\.[0-9]/i.test(rightsText)
             ? "CC BY 4.0"
             : /public domain/i.test(rightsText) ? "Public Domain" : "";
-      if (!license || /\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(rightsText)) return null;
+      const reusableForEditing = Boolean(license) &&
+        !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(rightsText);
       const files = Array.isArray(metadataPayload?.files) ? metadataPayload.files : [];
       const mediaFiles = files.filter((file: Record<string, unknown>) => {
         const name = safeString(file.name, 500);
@@ -2414,8 +2420,11 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         platform: "Internet Archive", creator: creator || undefined,
         publishedDate: safeString(metadata.date || doc.year || "", 40) || undefined,
         verified: !isKenyaRequest || Boolean(locationEvidence),
-        downloadUrl, license, licenseUrl, locationEvidence, contentEvidence,
-        reuseStatus: "reuse-cleared",
+        previewUrl: downloadUrl,
+        downloadUrl: reusableForEditing ? downloadUrl : undefined,
+        license: license || undefined, licenseUrl: licenseUrl || undefined,
+        locationEvidence, contentEvidence,
+        reuseStatus: reusableForEditing ? "reuse-cleared" : "reference-only",
         filmingLocationStatus: isKenyaRequest ? (locationEvidence ? "verified" : "unverified") : "not-applicable",
         attribution: [creator, title, license, pageUrl].filter(Boolean).join(" — "),
         fileSizeBytes: size
