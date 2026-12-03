@@ -132,6 +132,8 @@ type ResearchSource = {
   licenseUrl?: string;
   attribution?: string;
   fileSizeBytes?: number;
+  locationEvidence?: string;
+  contentEvidence?: string;
 };
 
 type MemoryUpdate = {
@@ -2160,28 +2162,42 @@ function buildBroadMediaSearchTerms(message: string, limit = 8): string[] {
   return [...new Set(expanded)].slice(0, 12);
 }
 
+/**
+ * Location proof is accepted only from fields explicitly describing recording
+ * location. Headlines and general descriptions mentioning Kenya do not count.
+ */
+const KENYA_RECORDING_LOCATIONS = [
+  "kenya","mombasa","kwale","kilifi","tana river","lamu","taita taveta","garissa",
+  "wajir","mandera","marsabit","isiolo","meru","tharaka nithi","embu","kitui",
+  "machakos","makueni","nyandarua","nyeri","kirinyaga","muranga","murang a","kiambu","turkana",
+  "west pokot","samburu","trans nzoia","uasin gishu","elgeyo marakwet","nandi",
+  "baringo","laikipia","nakuru","narok","kajiado","kericho","bomet","kakamega",
+  "vihiga","bungoma","busia","siaya","kisumu","homa bay","migori","kisii","nyamira","nairobi"
+];
+function findKenyaRecordingLocationEvidence(values: unknown[], requireCounty = false): string {
+  const text = " " + values.flatMap(value => Array.isArray(value) ? value : [value])
+    .map(value => typeof value === "string" ? value : value && typeof value === "object" ? JSON.stringify(value) : "")
+    .join(" ").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
+  const county = KENYA_RECORDING_LOCATIONS.filter(name => name !== "kenya")
+    .find(name => text.includes(" " + name + " "));
+  if (county) return "Recording-location metadata identifies county/location: " + county + ".";
+  return !requireCounty && text.includes(" kenya ")
+    ? "Recording-location metadata identifies Kenya; county unspecified."
+    : "";
+}
+
 async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
   // Search the creator's actual subject, not a hard-coded country or test.
   const terms = buildBroadMediaSearchTerms(message, 6);
   if (!terms.length) return [];
   const phrase = terms.slice(0, 6).join(" ");
-  const isKenyaWide = /\b(kenya|kenyan)\b/i.test(message) &&
-    /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|across the country)\b/i.test(message);
+  const isKenyaRequest = /\b(kenya|kenyan)\b/i.test(message);
+  const isKenyaWide = isKenyaRequest && /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|across the country)\b/i.test(message);
   const topicTerms = terms.filter(term => !["kenya", "kenyan"].includes(term));
-  const kenyaLocations = [
-    "kenya", "kenyan", "mombasa", "kwale", "kilifi", "tana river", "lamu",
-    "taita taveta", "garissa", "wajir", "mandera", "marsabit", "isiolo",
-    "meru", "tharaka nithi", "embu", "kitui", "machakos", "makueni",
-    "nyandarua", "nyeri", "kirinyaga", "muranga", "kiambu", "turkana",
-    "west pokot", "samburu", "trans nzoia", "uasin gishu", "elgeyo marakwet",
-    "nandi", "baringo", "laikipia", "nakuru", "narok", "kajiado", "kericho",
-    "bomet", "kakamega", "vihiga", "bungoma", "busia", "siaya", "kisumu",
-    "homa bay", "migori", "kisii", "nyamira", "nairobi"
-  ];
   const searchTerms = [...new Set([
     phrase + " filetype:video",
-    (isKenyaWide ? "Kenya " : "") + topicTerms.slice(0, 3).join(" ") + " filetype:video",
-    ...(isKenyaWide ? ["Kenya protests filetype:video", "Kenya demonstrations filetype:video", "Kenya unrest filetype:video"] : [])
+    (isKenyaRequest ? "Kenya " : "") + topicTerms.slice(0, 3).join(" ") + " filetype:video",
+    ...(isKenyaRequest ? ["Kenya protests filetype:video", "Kenya demonstrations filetype:video", "Kenya unrest filetype:video"] : [])
   ])].filter(term => !term.startsWith(" filetype"));
   const endpoint = "https://commons.wikimedia.org/w/api.php";
   const headers = { "User-Agent": "NYXCreativeStudio/1.0 (video research)" };
@@ -2216,7 +2232,12 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
         const title = safeString(page.title, 300).replace(/^File:/i, "");
         const description = plain("ImageDescription");
         const searchable = (title + " " + description).toLowerCase();
-        const relevant = topicTerms.some(word => searchable.includes(word)) && (!isKenyaWide || kenyaLocations.some(place => searchable.includes(place)));
+        const contentMatch = topicTerms.find(word => searchable.includes(word) || (word.endsWith("s") && searchable.includes(word.slice(0, -1))));
+        const contentEvidence = contentMatch ? "Source title/description metadata matches topic: " + contentMatch + "." : "";
+        const locationFields = [plain("Location"), plain("LocationCreated"), plain("LocationOfCreation"), plain("RecordingLocation"), plain("LocationShot")].filter(Boolean);
+        const locationEvidence = isKenyaRequest ? findKenyaRecordingLocationEvidence(locationFields, isKenyaWide) : "";
+        const relevant = Boolean(contentEvidence);
+        const locationQualified = !isKenyaRequest || Boolean(locationEvidence);
         const extensionAllowed = /\.(webm|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
         const reusableForEditing = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) &&
           !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
@@ -2229,7 +2250,8 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
           description: [description, "Wikimedia Commons video.", "Licence: " + license,
             artist ? "Creator: " + artist : ""].filter(Boolean).join(" "),
           platform: "Wikimedia Commons", creator: artist || undefined,
-          verified: true, downloadUrl, license, licenseUrl,
+          verified: locationQualified,
+          downloadUrl, license, licenseUrl, locationEvidence, contentEvidence,
           attribution: artist ? artist + " — " + title + " (" + license + ")" : title + " (" + license + ")",
           fileSizeBytes: size
         });
@@ -2251,19 +2273,9 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
 async function searchInternetArchiveVideos(message: string): Promise<ResearchSource[]> {
   const terms = buildBroadMediaSearchTerms(message, 8);
   if (!terms.length) return [];
-  const isKenyaWide = /\b(kenya|kenyan)\b/i.test(message) &&
-    /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|across the country)\b/i.test(message);
+  const isKenyaRequest = /\b(kenya|kenyan)\b/i.test(message);
+  const isKenyaWide = isKenyaRequest && /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|across the country)\b/i.test(message);
   const topicTerms = terms.filter(term => !["kenya", "kenyan"].includes(term));
-  const kenyaLocations = [
-    "kenya", "kenyan", "mombasa", "kwale", "kilifi", "tana river", "lamu",
-    "taita taveta", "garissa", "wajir", "mandera", "marsabit", "isiolo",
-    "meru", "tharaka nithi", "embu", "kitui", "machakos", "makueni",
-    "nyandarua", "nyeri", "kirinyaga", "muranga", "kiambu", "turkana",
-    "west pokot", "samburu", "trans nzoia", "uasin gishu", "elgeyo marakwet",
-    "nandi", "baringo", "laikipia", "nakuru", "narok", "kajiado", "kericho",
-    "bomet", "kakamega", "vihiga", "bungoma", "busia", "siaya", "kisumu",
-    "homa bay", "migori", "kisii", "nyamira", "nairobi"
-  ];
 
   const query = "mediatype:movies AND (" +
     terms.map(term => `title:${term} OR description:${term} OR subject:${term}`).join(" OR ") +
@@ -2324,8 +2336,11 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         const description = safeString(metadata.description || doc.description, 1000);
         const creator = safeString(metadata.creator || doc.creator, 200);
         const searchable = (title + " " + description + " " + safeString(metadata.subject, 500)).toLowerCase();
-        const matchingTerms = topicTerms.filter(term => searchable.includes(term));
-        if (!matchingTerms.length || (isKenyaWide && !kenyaLocations.some(place => searchable.includes(place)))) return null;
+        const matchingTerms = topicTerms.filter(term => searchable.includes(term) || (term.endsWith("s") && searchable.includes(term.slice(0, -1))));
+        const contentEvidence = matchingTerms.length ? "Catalogue metadata matches: " + matchingTerms.join(", ") + "." : "";
+        const recordingLocationFields = [metadata.location_created, metadata.locationcreated, metadata.recording_location, metadata.locationscreated, metadata.location, metadata.spatial];
+        const locationEvidence = isKenyaRequest ? findKenyaRecordingLocationEvidence(recordingLocationFields, isKenyaWide) : "";
+        if (!contentEvidence) return null;
         const downloadUrl = "https://archive.org/download/" +
           encodeURIComponent(identifier) + "/" + encodeURIComponent(fileName);
         const pageUrl = "https://archive.org/details/" + encodeURIComponent(identifier);
@@ -2341,10 +2356,12 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
           platform: "Internet Archive",
           creator: creator || undefined,
           publishedDate: safeString(metadata.date || doc.year || "", 40) || undefined,
-          verified: true,
+          verified: !isKenyaRequest || Boolean(locationEvidence),
           downloadUrl,
           license,
           licenseUrl,
+          locationEvidence,
+          contentEvidence,
           attribution: [creator, title, license, pageUrl].filter(Boolean).join(" — "),
           fileSizeBytes: size
         } as ResearchSource;
