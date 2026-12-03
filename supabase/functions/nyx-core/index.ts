@@ -2165,8 +2165,8 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
   const terms = buildBroadMediaSearchTerms(message, 6);
   if (!terms.length) return [];
   const phrase = terms.slice(0, 6).join(" ");
-  const isKenyaWide = /\\b(kenya|kenyan)\\b/i.test(message) &&
-    /\\b(not just|not only|across|throughout|nationwide|countrywide|all counties|across the country)\\b/i.test(message);
+  const isKenyaWide = /\b(kenya|kenyan)\b/i.test(message) &&
+    /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|across the country)\b/i.test(message);
   const topicTerms = terms.filter(term => !["kenya", "kenyan"].includes(term));
   const kenyaLocations = [
     "kenya", "kenyan", "mombasa", "kwale", "kilifi", "tana river", "lamu",
@@ -2251,8 +2251,8 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
 async function searchInternetArchiveVideos(message: string): Promise<ResearchSource[]> {
   const terms = buildBroadMediaSearchTerms(message, 8);
   if (!terms.length) return [];
-  const isKenyaWide = /\\b(kenya|kenyan)\\b/i.test(message) &&
-    /\\b(not just|not only|across|throughout|nationwide|countrywide|all counties|across the country)\\b/i.test(message);
+  const isKenyaWide = /\b(kenya|kenyan)\b/i.test(message) &&
+    /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|across the country)\b/i.test(message);
   const topicTerms = terms.filter(term => !["kenya", "kenyan"].includes(term));
   const kenyaLocations = [
     "kenya", "kenyan", "mombasa", "kwale", "kilifi", "tana river", "lamu",
