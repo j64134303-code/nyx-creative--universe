@@ -5,6 +5,45 @@ const MAX_BYTES = 50 * 1024 * 1024;
 const VIDEO_EXT = /\.(mp4|webm|ogv|ogg|mov|m4v)(?:$|[?#])/i;
 const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
 
+// AP Archive publisher-hosted previews for documented June 2024 Kenya anti-tax protests.
+// These are watchable previews, not files licensed for downloading or reuse.
+const KENYA_PROTEST_VIDEO_SOURCES = [
+  { id: "ap-kenya-20240620", videoId: "omr7vQ05tpY", title: "Police deploy tear gas as Kenyans protest against proposed Finance Bill", date: "20 June 2024", description: "AP Archive footage from Nairobi: police firing tear gas, protesters running, and demonstrators speaking against the proposed tax hikes.", sourceUrl: "https://www.youtube.com/watch?v=omr7vQ05tpY" },
+  { id: "ap-kenya-20240625-1", videoId: "EW3QrABDEZo", title: "Police in Kenya use tear gas at protest against proposed new taxes", date: "25 June 2024", description: "AP Archive footage from Nairobi showing protesters, police lines, tear gas and demonstrators being moved away.", sourceUrl: "https://www.youtube.com/watch?v=EW3QrABDEZo" },
+  { id: "ap-kenya-20240625-2", videoId: "MI8KgHkmQcY", title: "Police in Nairobi disperse protest against proposed finance bill", date: "25 June 2024", description: "AP Archive footage from Nairobi's central business district, including protesters, police, tear gas and water cannon.", sourceUrl: "https://www.youtube.com/watch?v=MI8KgHkmQcY" },
+  { id: "ap-kenya-20240625-3", videoId: "kGWQINrf-OU", title: "Police in Nairobi disperse protest against proposed finance bill that will raise taxes", date: "25 June 2024", description: "AP Archive footage from Nairobi showing police and protesters, tear gas, placards and water cannon.", sourceUrl: "https://www.youtube.com/watch?v=kGWQINrf-OU" },
+  { id: "ap-kenya-20240625-4", videoId: "mC9dFlaYVPk", title: "Protests break out in Kenya over controversial new finance bill", date: "25 June 2024", description: "AP Archive footage near Parliament Road. This version includes graphic aftermath imagery; review before playback or inclusion in an edit.", sourceUrl: "https://www.youtube.com/watch?v=mC9dFlaYVPk", warning: "Graphic aftermath imagery is included in this source." }
+];
+
+function isKenyaProtestQuery(value = "") {
+  const text = String(value).toLowerCase();
+  return /\bkenya\b/.test(text) && /(finance\s*bill|anti.?tax|protest|occupy parliament|reject finance bill)/.test(text);
+}
+
+function curatedKenyaProtestVideos() {
+  return KENYA_PROTEST_VIDEO_SOURCES.map(item => ({
+    ...item,
+    provider: "AP Archive · YouTube",
+    previewUrl: "https://www.youtube-nocookie.com/embed/" + item.videoId,
+    downloadUrl: "",
+    creator: "Associated Press",
+    license: "Publisher preview · permission required for reuse",
+    licenseUrl: "https://www.ap.org/content/",
+    reuseStatus: "reference-only",
+    filmingLocationStatus: "source-described",
+    locationEvidence: "AP Archive's published video description identifies the footage as Nairobi, Kenya; this is not a reuse licence or embedded GPS verification.",
+    contentEvidence: item.description,
+    size: 0,
+    mime: "video/youtube"
+  }));
+}
+
+function isRelevantKenyaProtestRecord(title = "", description = "") {
+  const text = (String(title) + " " + String(description)).toLowerCase();
+  return /\bkenya\b/.test(text) && /(finance\s*bill|anti.?tax|protest|occupy parliament|reject finance bill)/.test(text);
+}
+
+
 function plain(value) {
   return String(value || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#\d+;/g, " ").replace(/\s+/g, " ").trim();
 }
@@ -100,6 +139,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
     if (!query.trim()) { setError("Describe the footage you want NYX to find."); return; }
     setBusy(true); setError(""); setNotice(""); setItems([]);
     const q = query.trim();
+    const kenyaProtestSearch = isKenyaProtestQuery(q);
     try {
       const params = new URLSearchParams({
         action: "query", generator: "search", gsrsearch: "filetype:video " + q,
@@ -130,10 +170,13 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
           contentEvidence: description.slice(0, 500), size: Number(info.size || 0),
           mime: info.mime || "video/*"
         };
-      }).filter(Boolean);
+      }).filter(Boolean).filter(item => !kenyaProtestSearch || isRelevantKenyaProtestRecord(item.title, item.description));
 
+      const iaQuery = kenyaProtestSearch
+        ? 'mediatype:movies AND (title:"Kenya" OR description:"Kenya") AND (title:"protest" OR description:"protest" OR title:"Finance Bill" OR description:"Finance Bill" OR title:"anti-tax" OR description:"anti-tax" OR title:"Occupy Parliament" OR description:"Occupy Parliament")'
+        : "mediatype:movies AND " + q.split(/\s+/).filter(Boolean).slice(0, 5).map(word => '(title:"' + word.replace(/[^\w-]/g, "") + '" OR description:"' + word.replace(/[^\w-]/g, "") + '")').join(" AND ");
       const iaParams = new URLSearchParams({
-        q: "mediatype:movies AND (" + q.split(/\s+/).filter(Boolean).slice(0, 8).map(word => "title:" + word.replace(/[^\w-]/g, "")).join(" OR ") + ")",
+        q: iaQuery,
         fl: "identifier,title,creator,date,description", rows: "20", page: "1", output: "json"
       });
       let archive = [];
@@ -141,7 +184,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
         const iaResponse = await fetch("https://archive.org/advancedsearch.php?" + iaParams.toString(), { headers: { "Accept": "application/json" } });
         if (iaResponse.ok) {
           const iaPayload = await iaResponse.json();
-          const records = (iaPayload?.response?.docs || []).slice(0, 12);
+          const records = (iaPayload?.response?.docs || []).filter(doc => !kenyaProtestSearch || isRelevantKenyaProtestRecord(doc.title, doc.description)).slice(0, 12);
           archive = (await Promise.all(records.map(async doc => {
             try {
               const metadataResponse = await fetch("https://archive.org/metadata/" + encodeURIComponent(doc.identifier), { headers: { "Accept": "application/json" } });
@@ -178,10 +221,11 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
         }
       } catch { /* Commons results remain useful if Internet Archive is unavailable. */ }
 
-      const combined = [...commons, ...archive].slice(0, 40);
+      const trustedEventVideos = kenyaProtestSearch ? curatedKenyaProtestVideos() : [];
+      const combined = [...trustedEventVideos, ...commons, ...archive].filter((item, index, all) => all.findIndex(other => other.id === item.id) === index).slice(0, 40);
       setItems(combined);
       setNotice(combined.length
-        ? "Found " + combined.length + " video candidates. Direct files are importable only when the source licence and recording-location metadata pass checks; other records remain preview-only."
+        ? "Found " + combined.length + " relevant video candidates. Publisher-hosted previews can be watched here; reuse and editing require permission. Open-licence files are importable only after licence, location and file checks."
         : "No matching direct video files were returned. Try a broader subject, place or event term.");
     } catch (err) {
       setError(err.message || "Video search failed.");
@@ -224,7 +268,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
   return (
     <section className="nyx-video-retrieval" style={{ margin: "18px 0", padding: 14, border: "1px solid #4b3563", borderRadius: 12, background: "#120d1b", color: "#f5efff" }}>
       <div style={{ fontWeight: 800, fontSize: 16 }}>NYX Video Retrieval Engine</div>
-      <p style={{ color: "#bcaecb", fontSize: 12, margin: "5px 0 12px" }}>Searches Wikimedia Commons and Internet Archive for playable footage and direct video files. Checks item-level licence and recording-location metadata before enabling imports.</p>
+      <p style={{ color: "#bcaecb", fontSize: 12, margin: "5px 0 12px" }}>Finds event-matched publisher video previews alongside Wikimedia Commons and Internet Archive files. Preview access does not grant reuse rights; imports stay locked until licence, location and file checks pass.</p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") search(); }} placeholder="e.g. Kenya Finance Bill protests Nairobi 2024" aria-label="Video search terms" style={{ flex: "1 1 220px", minWidth: 0, padding: 11, borderRadius: 8, border: "1px solid #57436c", background: "#0b0712", color: "#fff" }} />
         <button type="button" onClick={search} disabled={busy} style={{ padding: "10px 14px", borderRadius: 8, border: 0, background: "#7045a0", color: "#fff", fontWeight: 700 }}>{busy ? "Searching…" : "Find videos"}</button>
@@ -237,9 +281,11 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
             <div style={{ fontWeight: 700, fontSize: 13 }}>{item.title}</div>
             <div style={{ color: "#bcaecb", fontSize: 10, margin: "3px 0 7px" }}>{item.provider} · {item.license} · {item.reuseStatus === "reuse-cleared" ? "Licence appears compatible" : "Reference only"}</div>
             {item.previewUrl && <div style={{ aspectRatio: "16 / 9", background: "#000", borderRadius: 7, overflow: "hidden" }}>
-              {item.downloadUrl ? <video src={item.previewUrl} poster={item.posterUrl || undefined} controls playsInline preload="metadata" style={{ width: "100%", height: "100%" }} /> : <iframe title={item.title} src={item.previewUrl} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen style={{ width: "100%", height: "100%", border: 0 }} />}
+              {item.downloadUrl ? <video src={item.previewUrl} poster={item.posterUrl || undefined} controls playsInline preload="metadata" style={{ width: "100%", height: "100%" }} /> : <iframe title={item.title} src={item.previewUrl} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen style={{ width: "100%", height: "100%", border: 0 }} />}
             </div>}
+            {item.date && <p style={{ color: "#a995bd", fontSize: 10, margin: "4px 0" }}>Recorded: {item.date}</p>}
             {item.description && <p style={{ color: "#c9bdd4", fontSize: 11 }}>{item.description.slice(0, 420)}</p>}
+            {item.warning && <p role="note" style={{ color: "#ffbd8a", fontSize: 10 }}>{item.warning}</p>}
             {item.locationEvidence && <p style={{ color: "#a9d8b4", fontSize: 10 }}>{item.locationEvidence}</p>}
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 11, marginTop: 8 }}>
               <a href={item.sourceUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Open original source ↗</a>
