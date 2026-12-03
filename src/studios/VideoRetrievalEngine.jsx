@@ -1,0 +1,160 @@
+import React, { useState } from "react";
+import { saveProjectAsset } from "./ProjectAssets";
+
+const MAX_BYTES = 50 * 1024 * 1024;
+const VIDEO_EXT = /\.(mp4|webm|ogv|ogg|mov|m4v)(?:$|[?#])/i;
+const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
+
+function plain(value) {
+  return String(value || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#\d+;/g, " ").replace(/\s+/g, " ").trim();
+}
+function licenseState(meta = {}) {
+  const name = plain(meta.LicenseShortName?.value || meta.License?.value || "");
+  const url = plain(meta.LicenseUrl?.value || "");
+  const key = (name + " " + url).toLowerCase();
+  if (/\b(cc0|public domain|pd-old|cc-by(?:-|\s)|cc by|cc-by-sa|cc by-sa)\b/.test(key) && !/non.?commercial|no.?derivatives|\bnd\b|\bnc\b/.test(key)) {
+    return { status: "reuse-cleared", name: name || "Open licence", url };
+  }
+  return { status: "reference-only", name: name || "Licence not established", url };
+}
+function looksLikeKenyaEvidence(text) {
+  return /\b(kenya|nairobi|mombasa|kisumu|nakuru|eldoret|kiambu|nyeri|kakamega|garissa|meru|machakos|kilifi|nyandarua|bungoma|kericho|kisii|thika|naivasha|kitengela|voi|malindi|lamu|embu|nanyuki|isiolo|mandera|wajir|turkana|narok|bomet|migori|homa bay|busia|siaya|trans nzoia|uasin gishu|murang'a|kirinyaga|laikipia|taita taveta|kwale|tana river|samburu|marsabit|west pokot|baringo|nyamira|kajiado|makueni|kitui|tharaka nithi|embu|nyeri)\b/i.test(text);
+}
+
+export default function VideoRetrievalEngine({ projectId, onImported }) {
+  const [query, setQuery] = useState("");
+  const [items, setItems] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [importing, setImporting] = useState("");
+
+  async function search() {
+    if (!query.trim()) { setError("Describe the footage you want NYX to find."); return; }
+    setBusy(true); setError(""); setNotice(""); setItems([]);
+    const q = query.trim();
+    try {
+      const params = new URLSearchParams({
+        action: "query", generator: "search", gsrsearch: "filetype:video " + q,
+        gsrnamespace: "6", gsrlimit: "30", prop: "imageinfo|categories",
+        iiprop: "url|extmetadata", iiurlwidth: "640", cllimit: "30",
+        format: "json", origin: "*"
+      });
+      const response = await fetch(COMMONS_API + "?" + params.toString(), { headers: { "Accept": "application/json" } });
+      if (!response.ok) throw new Error("Wikimedia Commons search returned HTTP " + response.status + ".");
+      const payload = await response.json();
+      const pages = Object.values(payload?.query?.pages || {});
+      const commons = pages.map(page => {
+        const info = page.imageinfo?.[0];
+        if (!info?.url || !VIDEO_EXT.test(info.url)) return null;
+        const meta = info.extmetadata || {};
+        const title = String(page.title || "").replace(/^File:/, "");
+        const description = plain(meta.ImageDescription?.value || meta.ObjectName?.value || "");
+        const license = licenseState(meta);
+        const evidence = title + " " + description;
+        return {
+          id: "commons:" + page.pageid, provider: "Wikimedia Commons", title, description,
+          previewUrl: info.thumburl || info.url, downloadUrl: info.url,
+          sourceUrl: "https://commons.wikimedia.org/wiki/" + encodeURIComponent(page.title.replace(/ /g, "_")),
+          creator: plain(meta.Artist?.value || ""), license: license.name, licenseUrl: license.url,
+          reuseStatus: license.status, locationEvidence: looksLikeKenyaEvidence(evidence) ? "Recording location mentioned in file metadata; verify before use." : "",
+          contentEvidence: description.slice(0, 500), size: Number(info.size || 0),
+          mime: info.mime || "video/*"
+        };
+      }).filter(Boolean);
+
+      const iaParams = new URLSearchParams({
+        q: "mediatype:movies AND (" + q.split(/\s+/).filter(Boolean).slice(0, 8).map(word => "title:" + word.replace(/[^\w-]/g, "")).join(" OR ") + ")",
+        fl: "identifier,title,creator,date,description", rows: "20", page: "1", output: "json"
+      });
+      let archive = [];
+      try {
+        const iaResponse = await fetch("https://archive.org/advancedsearch.php?" + iaParams.toString(), { headers: { "Accept": "application/json" } });
+        if (iaResponse.ok) {
+          const iaPayload = await iaResponse.json();
+          archive = (iaPayload?.response?.docs || []).map(doc => ({
+            id: "ia:" + doc.identifier, provider: "Internet Archive", title: plain(doc.title || doc.identifier),
+            description: plain(doc.description || "").slice(0, 500), creator: plain(doc.creator || ""),
+            sourceUrl: "https://archive.org/details/" + encodeURIComponent(doc.identifier),
+            previewUrl: "https://archive.org/embed/" + encodeURIComponent(doc.identifier),
+            downloadUrl: "", license: "Check item-level rights", licenseUrl: "",
+            reuseStatus: "reference-only", locationEvidence: looksLikeKenyaEvidence([doc.title, doc.description].join(" ")) ? "Kenya mentioned in item metadata; recording location still requires verification." : "",
+            contentEvidence: plain(doc.description || "").slice(0, 500), size: 0, mime: "video/*"
+          }));
+        }
+      } catch { /* Commons results remain useful if Internet Archive is unavailable. */ }
+
+      const combined = [...commons, ...archive].slice(0, 40);
+      setItems(combined);
+      setNotice(combined.length
+        ? "Found " + combined.length + " video candidates. Only Commons files with an explicit compatible licence are eligible for import; Archive items remain reference-only until their item-level rights are checked."
+        : "No matching direct video files were returned. Try a broader subject, place or event term.");
+    } catch (err) {
+      setError(err.message || "Video search failed.");
+    } finally { setBusy(false); }
+  }
+
+  async function importVideo(item) {
+    if (!projectId) { setError("Select a saved NYX project before importing footage."); return; }
+    if (item.reuseStatus !== "reuse-cleared" || !item.downloadUrl) {
+      setError("This source is preview-only. NYX will not import it without a documented compatible reuse licence.");
+      return;
+    }
+    if (item.size > MAX_BYTES) { setError("This file exceeds NYX's 50 MB project upload limit."); return; }
+    setImporting(item.id); setError(""); setNotice("");
+    try {
+      const response = await fetch(item.downloadUrl, { method: "GET", credentials: "omit" });
+      if (!response.ok) throw new Error("The source refused the file download (HTTP " + response.status + ").");
+      const blob = await response.blob();
+      if (!blob.size || blob.size > MAX_BYTES) throw new Error("The retrieved video is empty or exceeds the 50 MB import limit.");
+      if (!blob.type.startsWith("video/")) throw new Error("The source did not return a recognised video file.");
+      const extension = /\.(mp4|webm|ogv|ogg|mov|m4v)(?:$|[?#])/i.exec(item.downloadUrl)?.[1] || "mp4";
+      const file = new File([blob], item.title.replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + "." + extension, { type: blob.type });
+      const saved = await saveProjectAsset({
+        projectId, studioId: "film", file, assetType: "video",
+        metadata: {
+          importedFrom: "nyx-video-retrieval-engine", provider: item.provider,
+          sourceUrl: item.sourceUrl, creator: item.creator, license: item.license,
+          licenseUrl: item.licenseUrl, attribution: [item.creator, item.title, item.license, item.sourceUrl].filter(Boolean).join(" — "),
+          locationEvidence: item.locationEvidence, contentEvidence: item.contentEvidence,
+          sourceAttributionRequired: true, retrievalVerified: true
+        }
+      });
+      onImported?.(saved);
+      setNotice("Imported " + item.title + " into this project's media library.");
+    } catch (err) {
+      setError(err.message || "NYX could not retrieve this video file. The source may block browser downloads.");
+    } finally { setImporting(""); }
+  }
+
+  return (
+    <section className="nyx-video-retrieval" style={{ margin: "18px 0", padding: 14, border: "1px solid #4b3563", borderRadius: 12, background: "#120d1b", color: "#f5efff" }}>
+      <div style={{ fontWeight: 800, fontSize: 16 }}>NYX Video Retrieval Engine</div>
+      <p style={{ color: "#bcaecb", fontSize: 12, margin: "5px 0 12px" }}>Searches Wikimedia Commons for direct video files and Internet Archive for playable records. Checks licence evidence before enabling imports.</p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") search(); }} placeholder="e.g. Kenya Finance Bill protests Nairobi 2024" aria-label="Video search terms" style={{ flex: "1 1 220px", minWidth: 0, padding: 11, borderRadius: 8, border: "1px solid #57436c", background: "#0b0712", color: "#fff" }} />
+        <button type="button" onClick={search} disabled={busy} style={{ padding: "10px 14px", borderRadius: 8, border: 0, background: "#7045a0", color: "#fff", fontWeight: 700 }}>{busy ? "Searching…" : "Find videos"}</button>
+      </div>
+      {error && <p role="alert" style={{ color: "#ffaaa8", fontSize: 12 }}>{error}</p>}
+      {notice && <p role="status" style={{ color: "#c9b6df", fontSize: 12 }}>{notice}</p>}
+      <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
+        {items.map(item => (
+          <article key={item.id} style={{ padding: 10, borderRadius: 9, background: "#1b1425", border: "1px solid #382847" }}>
+            <div style={{ fontWeight: 700, fontSize: 13 }}>{item.title}</div>
+            <div style={{ color: "#bcaecb", fontSize: 10, margin: "3px 0 7px" }}>{item.provider} · {item.license} · {item.reuseStatus === "reuse-cleared" ? "Licence appears compatible" : "Reference only"}</div>
+            {item.previewUrl && <div style={{ aspectRatio: "16 / 9", background: "#000", borderRadius: 7, overflow: "hidden" }}>
+              {item.downloadUrl ? <video src={item.previewUrl} controls playsInline preload="metadata" style={{ width: "100%", height: "100%" }} /> : <iframe title={item.title} src={item.previewUrl} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen style={{ width: "100%", height: "100%", border: 0 }} />}
+            </div>}
+            {item.description && <p style={{ color: "#c9bdd4", fontSize: 11 }}>{item.description.slice(0, 420)}</p>}
+            {item.locationEvidence && <p style={{ color: "#a9d8b4", fontSize: 10 }}>{item.locationEvidence}</p>}
+            <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 11, marginTop: 8 }}>
+              <a href={item.sourceUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Open original source ↗</a>
+              {item.licenseUrl && <a href={item.licenseUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Licence details ↗</a>}
+            </div>
+            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : item.reuseStatus === "reuse-cleared" && item.downloadUrl ? "Retrieve & import to Project Files" : "Import unavailable — rights not cleared"}</button>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
