@@ -2179,7 +2179,7 @@ export default function StudioWorkspace({
 
               {item.sources?.length > 0 && (
                 <details className="nyx-chat-sources" open={studioId === "film" && item.sources.some(source => source.previewUrl || source.downloadUrl || /youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|x\.com/i.test(source.url || ""))}>
-                  <summary>Video sources & playable previews ({item.sources.filter(source => source.url).length})</summary>
+                  <summary>Research sources, images & playable previews ({item.sources.filter(source => source.url).length})</summary>
 
                   {item.sources.map((source, index) => (
                     source.url ? <MediaSourceCard key={index} source={source} onImport={handleResearchSourceImport} importing={assetBusy} /> : null
