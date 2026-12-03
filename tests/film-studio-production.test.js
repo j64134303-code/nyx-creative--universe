@@ -44,7 +44,7 @@ test("film continuity drafts are never labelled approved without creator approva
   const manager = await read("../src/studios/FilmContinuityManager.jsx");
   assert.match(workspace, /continuityPayload\.approvalState === "creator-approved"/);
   assert.match(workspace, /UNAPPROVED FILM CONTINUITY DRAFT/);
-  assert.match(manager, /approvalState: "draft"/);
+  assert.match(manager, /useState\("draft"\)/);
   assert.match(manager, /Approve as project canon/);
   assert.match(manager, /Editing any section revokes approval/);
 });
