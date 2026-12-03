@@ -665,7 +665,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       overlayMedia = [];
       for (const clip of clips) {
         const asset = assets.find(a => a.id === clip.id);
-        if (!asset?.signedUrl) continue;
+        if (!asset) {
+          throw new Error("A timeline clip is missing from this project's media library. Remove it or re-import the original file before exporting.");
+        }
+        if (!asset.signedUrl) {
+          throw new Error("NYX cannot access “" + (asset.file_name || "a selected clip") + "”. Wait for the project media to finish loading, then try again.");
+        }
+        if (!["image", "video"].includes(asset.asset_type)) {
+          throw new Error("“" + (asset.file_name || "A selected file") + "” is not a supported visual clip. Add a photo or video to the timeline.");
+        }
         if (asset.asset_type === "image") {
           const img = new Image();
           img.crossOrigin = "anonymous";

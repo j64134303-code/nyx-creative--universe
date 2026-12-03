@@ -8,6 +8,9 @@ test("Film Studio mounts footage retrieval and the conversational timeline edito
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /import VideoRetrievalEngine from "\.\/VideoRetrievalEngine"/);
   assert.match(workspace, /import FilmTimelineEditor from "\.\/FilmTimelineEditor"/);
+  assert.match(workspace, /className="nyx-film-production-workspace"/);
+  assert.match(workspace, /Production workspace[\s\S]*Footage · storyboard · editing · sound · subtitles · export/);
+  assert.ok(workspace.indexOf('className="nyx-film-production-workspace"') < workspace.indexOf('<section className="nyx-chat-scroll">'), "the optional production workspace must sit within the studio above the conversation, without replacing it");
   assert.match(workspace, /<VideoRetrievalEngine projectId=\{projectId\}/);
   assert.match(workspace, /<FilmTimelineEditor[\s\S]*?autoCommand=\{filmEditCommand\}/);
   assert.doesNotMatch(workspace, /<FilmTimelineEditor[\s\S]*?hidden\s+autoCommand=\{filmEditCommand\}/);
@@ -28,6 +31,9 @@ test("Film timeline renders media through MediaRecorder and saves project export
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /canvas\.captureStream\(frameRate\)/);
   assert.match(editor, /new MediaRecorder\(stream/);
+  assert.match(editor, /A timeline clip is missing from this project's media library/);
+  assert.match(editor, /NYX cannot access/);
+  assert.match(editor, /!\["image", "video"\]\.includes\(asset\.asset_type\)/);
   assert.match(editor, /await onSaveExport\(new File\(/);
   assert.match(editor, /saveEditableProject\(\)/);
   assert.match(editor, /onAutoResult\?\.\(\{ id: autoCommand\.id, success: true/);

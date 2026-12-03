@@ -2004,69 +2004,91 @@ export default function StudioWorkspace({
 
 
       <div className="nyx-chat-content">
-        {studioId === "film" && showFilmContinuity && <FilmContinuityManager
-          projectId={projectId}
-          projectAssets={projectAssets}
-          onSave={async (file, metadata) => {
-            await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
-            const refreshed = await listProjectAssets({ projectId });
-            setProjectAssets(refreshed);
-          }}
-          onSendToChat={prompt => handleSubmit(null, prompt)}
-        />}
-        {studioId === "film" && projectId && <VideoRetrievalEngine projectId={projectId} onImported={async () => { const refreshed = await listProjectAssets({ projectId }); setProjectAssets(refreshed); }} />}
         {studioId === "film" && projectId && (
-          <FilmTimelineEditor
-            assets={projectAssets}
-            assetsReady={!assetsLoading}
-            projectId={projectId}
-            autoCommand={filmEditCommand}
-            onSaveExport={async file => {
-              await saveProjectAsset({
-                projectId,
-                studioId: "film",
-                file,
-                assetType: "video",
-                metadata: { createdBy: "nyx-conversational-film-editor", exportFormat: file.type }
-              });
-              const refreshed = await listProjectAssets({ projectId });
-              setProjectAssets(refreshed);
+          <details
+            className="nyx-film-production-workspace"
+            style={{
+              flex: "0 0 auto",
+              maxHeight: "48%",
+              overflowY: "auto",
+              margin: "8px 12px 0",
+              border: "1px solid #392849",
+              borderRadius: 13,
+              background: "#100d18",
+              color: "#f5f0ff"
             }}
-            onSaveAudio={async (file, metadata) => {
-              const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "audio", metadata });
-              const refreshed = await listProjectAssets({ projectId });
-              setProjectAssets(refreshed);
-              return refreshed.find(asset => asset.id === saved.id) || null;
-            }}
-            onSaveProject={async (file, metadata) => {
-              await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
-              const refreshed = await listProjectAssets({ projectId });
-              setProjectAssets(refreshed);
-            }}
-            onAutoResult={async result => {
-              if (!result?.message) return;
-              if (result.success && result.videoUrl) setFilmRenderedVideo({ url: result.videoUrl, fileName: result.fileName || "nyx-edited-video" });
-              const item = {
-                id: "film-edit-result-" + result.id,
-                role: "assistant",
-                content: result.success ? (result.videoUrl ? "I've finished the edit. " : "I've completed that production request. ") + result.message : "I couldn't complete that production request. " + result.message,
-                metadata: { provider: "NYX Film Editor", sources: [] }
-              };
-              setMessages(current => [...current, item]);
-              if (activeConversationId) {
-                try {
-                  await saveStudioMessage({
-                    conversationId: activeConversationId,
-                    role: "assistant",
-                    content: item.content,
-                    metadata: { provider: "NYX Film Editor", sources: [], filmEditCommandId: result.id }
+          >
+            <summary style={{ cursor: "pointer", padding: "12px 14px", color: "#d8b4fe", fontSize: 12, fontWeight: 750 }}>
+              Production workspace
+              <span style={{ display: "block", marginTop: 4, color: "#a99bb7", fontSize: 10, fontWeight: 400 }}>
+                Footage · storyboard · editing · sound · subtitles · export
+              </span>
+            </summary>
+            <div style={{ padding: "0 10px 12px" }}>
+              {showFilmContinuity && <FilmContinuityManager
+                projectId={projectId}
+                projectAssets={projectAssets}
+                onSave={async (file, metadata) => {
+                  await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
+                  const refreshed = await listProjectAssets({ projectId });
+                  setProjectAssets(refreshed);
+                }}
+                onSendToChat={prompt => handleSubmit(null, prompt)}
+              />}
+              <VideoRetrievalEngine projectId={projectId} onImported={async () => { const refreshed = await listProjectAssets({ projectId }); setProjectAssets(refreshed); }} />
+              <FilmTimelineEditor
+                assets={projectAssets}
+                assetsReady={!assetsLoading}
+                projectId={projectId}
+                autoCommand={filmEditCommand}
+                onSaveExport={async file => {
+                  await saveProjectAsset({
+                    projectId,
+                    studioId: "film",
+                    file,
+                    assetType: "video",
+                    metadata: { createdBy: "nyx-conversational-film-editor", exportFormat: file.type }
                   });
-                } catch (saveError) {
-                  setError("The edit completed, but its chat result could not be saved: " + (saveError.message || "save error"));
-                }
-              }
-            }}
-          />
+                  const refreshed = await listProjectAssets({ projectId });
+                  setProjectAssets(refreshed);
+                }}
+                onSaveAudio={async (file, metadata) => {
+                  const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "audio", metadata });
+                  const refreshed = await listProjectAssets({ projectId });
+                  setProjectAssets(refreshed);
+                  return refreshed.find(asset => asset.id === saved.id) || null;
+                }}
+                onSaveProject={async (file, metadata) => {
+                  await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
+                  const refreshed = await listProjectAssets({ projectId });
+                  setProjectAssets(refreshed);
+                }}
+                onAutoResult={async result => {
+                  if (!result?.message) return;
+                  if (result.success && result.videoUrl) setFilmRenderedVideo({ url: result.videoUrl, fileName: result.fileName || "nyx-edited-video" });
+                  const item = {
+                    id: "film-edit-result-" + result.id,
+                    role: "assistant",
+                    content: result.success ? (result.videoUrl ? "I've finished the edit. " : "I've completed that production request. ") + result.message : "I couldn't complete that production request. " + result.message,
+                    metadata: { provider: "NYX Film Editor", sources: [] }
+                  };
+                  setMessages(current => [...current, item]);
+                  if (activeConversationId) {
+                    try {
+                      await saveStudioMessage({
+                        conversationId: activeConversationId,
+                        role: "assistant",
+                        content: item.content,
+                        metadata: { provider: "NYX Film Editor", sources: [], filmEditCommandId: result.id }
+                      });
+                    } catch (saveError) {
+                      setError("The edit completed, but its chat result could not be saved: " + (saveError.message || "save error"));
+                    }
+                  }
+                }}
+              />
+            </div>
+          </details>
         )}
         <section className="nyx-chat-scroll">
           {messages.length === 0 && (
