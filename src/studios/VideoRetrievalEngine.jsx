@@ -17,8 +17,56 @@ function licenseState(meta = {}) {
   }
   return { status: "reference-only", name: name || "Licence not established", url };
 }
-function looksLikeKenyaEvidence(text) {
-  return /\b(kenya|nairobi|mombasa|kisumu|nakuru|eldoret|kiambu|nyeri|kakamega|garissa|meru|machakos|kilifi|nyandarua|bungoma|kericho|kisii|thika|naivasha|kitengela|voi|malindi|lamu|embu|nanyuki|isiolo|mandera|wajir|turkana|narok|bomet|migori|homa bay|busia|siaya|trans nzoia|uasin gishu|murang'a|kirinyaga|laikipia|taita taveta|kwale|tana river|samburu|marsabit|west pokot|baringo|nyamira|kajiado|makueni|kitui|tharaka nithi|embu|nyeri)\b/i.test(text);
+function locationEvidence(meta = {}, query = "") {
+  const lat = gpsDecimal(meta.GPSLatitude?.value, meta.GPSLatitudeRef?.value);
+  const lon = gpsDecimal(meta.GPSLongitude?.value, meta.GPSLongitudeRef?.value);
+  const gpsVerified = lat !== null && lon !== null && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+  const declaredLocation = [
+    meta.Location?.value, meta.ObjectLocation?.value, meta.City?.value,
+    meta.Subregion?.value, meta.State?.value, meta.Province?.value,
+    meta.Country?.value, meta.Coverage?.value, meta.Spatial?.value
+  ].flat().map(plain).filter(Boolean).join(" ");
+  const queryWords = String(query || "").toLowerCase().match(/[a-z]{4,}/g) || [];
+  const locationWords = declaredLocation.toLowerCase().match(/[a-z]{4,}/g) || [];
+  const requestedLocation = queryWords.some(word =>
+    /\b(in|at|near|around|across|from)\s+/i.test(query) && locationWords.includes(word)
+  );
+  const hasLocation = Boolean(declaredLocation || gpsVerified);
+  const matchesRequestedLocation = !requestedLocation || locationWords.some(word => queryWords.includes(word));
+  const verified = hasLocation && matchesRequestedLocation;
+  return {
+    verified,
+    evidence: gpsVerified
+      ? "The source includes recording GPS coordinates."
+      : declaredLocation
+        ? (matchesRequestedLocation ? "The source supplies explicit filming-location metadata: " + declaredLocation.slice(0, 180) : "The source location metadata does not match the requested place.")
+        : "The source does not provide recording GPS or explicit location metadata."
+  };
+}
+function archiveLicense(meta = {}) {
+  const url = plain(meta.licenseurl || meta.license || "");
+  const rights = plain(meta.rights || "");
+  const key = (url + " " + rights).toLowerCase();
+  const allowed = /creativecommons\.org\/(licenses\/(by|by-sa)\/|publicdomain\/(mark|zero)\/)|creativecommons\.org\/publicdomain\/zero/i.test(key) ||
+    /public domain|cc0|creative commons attribution(?:-sharealike)?/i.test(rights);
+  const prohibited = /non.?commercial|no.?derivatives|\bnd\b|\bnc\b/i.test(key);
+  return {
+    status: allowed && !prohibited ? "reuse-cleared" : "reference-only",
+    name: rights || (url ? url : "Licence not established"),
+    url: url.startsWith("http") ? url : ""
+  };
+}
+function archiveVideoFile(files = []) {
+  const candidates = files.filter(file => {
+    const name = String(file.name || "");
+    const format = String(file.format || "").toLowerCase();
+    const isVideo = VIDEO_EXT.test(name) || /mpeg|matroska|webm|quicktime|video/i.test(format);
+    const privateFile = file.private === "true" || file.private === true;
+    const size = Number(file.size || 0);
+    return isVideo && !privateFile && size > 0 && size <= MAX_BYTES && !/thumb|sample|_meta|\.xml$/i.test(name);
+  });
+  candidates.sort((a, b) => Number(a.size || 0) - Number(b.size || 0));
+  return candidates[0] || null;
 }
 
 function gpsDecimal(value, reference = "") {
@@ -78,8 +126,8 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
           sourceUrl: "https://commons.wikimedia.org/wiki/" + encodeURIComponent(page.title.replace(/ /g, "_")),
           creator: plain(meta.Artist?.value || ""), license: license.name, licenseUrl: license.url,
           reuseStatus: license.status,
-          filmingLocationStatus: verifiedKenyaLocation(meta).verified ? "verified" : "unverified",
-          locationEvidence: verifiedKenyaLocation(meta).evidence,
+          filmingLocationStatus: locationEvidence(meta, q).verified ? "verified" : "unverified",
+          locationEvidence: locationEvidence(meta, q).evidence,
           contentEvidence: description.slice(0, 500), size: Number(info.size || 0),
           mime: info.mime || "video/*"
         };
@@ -94,22 +142,47 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
         const iaResponse = await fetch("https://archive.org/advancedsearch.php?" + iaParams.toString(), { headers: { "Accept": "application/json" } });
         if (iaResponse.ok) {
           const iaPayload = await iaResponse.json();
-          archive = (iaPayload?.response?.docs || []).map(doc => ({
-            id: "ia:" + doc.identifier, provider: "Internet Archive", title: plain(doc.title || doc.identifier),
-            description: plain(doc.description || "").slice(0, 500), creator: plain(doc.creator || ""),
-            sourceUrl: "https://archive.org/details/" + encodeURIComponent(doc.identifier),
-            previewUrl: "https://archive.org/embed/" + encodeURIComponent(doc.identifier),
-            downloadUrl: "", license: "Check item-level rights", licenseUrl: "",
-            reuseStatus: "reference-only", locationEvidence: looksLikeKenyaEvidence([doc.title, doc.description].join(" ")) ? "Kenya mentioned in item metadata; recording location still requires verification." : "",
-            contentEvidence: plain(doc.description || "").slice(0, 500), size: 0, mime: "video/*"
-          }));
+          const records = (iaPayload?.response?.docs || []).slice(0, 12);
+          archive = (await Promise.all(records.map(async doc => {
+            try {
+              const metadataResponse = await fetch("https://archive.org/metadata/" + encodeURIComponent(doc.identifier), { headers: { "Accept": "application/json" } });
+              if (!metadataResponse.ok) throw new Error("Metadata unavailable");
+              const metadataPayload = await metadataResponse.json();
+              const meta = metadataPayload?.metadata || {};
+              const file = archiveVideoFile(metadataPayload?.files || []);
+              const license = archiveLicense(meta);
+              const loc = locationEvidence(meta, q);
+              const directUrl = file ? "https://archive.org/download/" + encodeURIComponent(doc.identifier) + "/" + file.name.split("/").map(encodeURIComponent).join("/") : "";
+              return {
+                id: "ia:" + doc.identifier, provider: "Internet Archive", title: plain(doc.title || doc.identifier),
+                description: plain(doc.description || meta.description || "").slice(0, 500), creator: plain(doc.creator || meta.creator || ""),
+                sourceUrl: "https://archive.org/details/" + encodeURIComponent(doc.identifier),
+                previewUrl: directUrl || "https://archive.org/embed/" + encodeURIComponent(doc.identifier),
+                downloadUrl: directUrl, license: license.name, licenseUrl: license.url,
+                reuseStatus: license.status, filmingLocationStatus: loc.verified ? "verified" : "unverified",
+                locationEvidence: loc.evidence, contentEvidence: plain(doc.description || meta.description || "").slice(0, 500),
+                size: Number(file?.size || 0), mime: file?.format || "video/*"
+              };
+            } catch {
+              return {
+                id: "ia:" + doc.identifier, provider: "Internet Archive", title: plain(doc.title || doc.identifier),
+                description: plain(doc.description || "").slice(0, 500), creator: plain(doc.creator || ""),
+                sourceUrl: "https://archive.org/details/" + encodeURIComponent(doc.identifier),
+                previewUrl: "https://archive.org/embed/" + encodeURIComponent(doc.identifier),
+                downloadUrl: "", license: "Item-level rights not verified", licenseUrl: "",
+                reuseStatus: "reference-only", filmingLocationStatus: "unverified",
+                locationEvidence: "The item's recording location could not be verified.",
+                contentEvidence: plain(doc.description || "").slice(0, 500), size: 0, mime: "video/*"
+              };
+            }
+          }))).filter(Boolean);
         }
       } catch { /* Commons results remain useful if Internet Archive is unavailable. */ }
 
       const combined = [...commons, ...archive].slice(0, 40);
       setItems(combined);
       setNotice(combined.length
-        ? "Found " + combined.length + " video candidates. Only Commons files with an explicit compatible licence are eligible for import; Archive items remain reference-only until their item-level rights are checked."
+        ? "Found " + combined.length + " video candidates. Direct files are importable only when the source licence and recording-location metadata pass checks; other records remain preview-only."
         : "No matching direct video files were returned. Try a broader subject, place or event term.");
     } catch (err) {
       setError(err.message || "Video search failed.");
@@ -119,7 +192,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
   async function importVideo(item) {
     if (!projectId) { setError("Select a saved NYX project before importing footage."); return; }
     if (item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus !== "verified") {
-      setError("Import requires a compatible reuse licence and explicit Kenyan filming-location evidence in source metadata. This source remains preview-only.");
+      setError("Import requires a direct video file, a compatible reuse licence and verified recording-location metadata. This source remains preview-only.");
       return;
     }
     if (item.size > MAX_BYTES) { setError("This file exceeds NYX's 50 MB project upload limit."); return; }
@@ -152,7 +225,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
   return (
     <section className="nyx-video-retrieval" style={{ margin: "18px 0", padding: 14, border: "1px solid #4b3563", borderRadius: 12, background: "#120d1b", color: "#f5efff" }}>
       <div style={{ fontWeight: 800, fontSize: 16 }}>NYX Video Retrieval Engine</div>
-      <p style={{ color: "#bcaecb", fontSize: 12, margin: "5px 0 12px" }}>Searches Wikimedia Commons for direct video files and Internet Archive for playable records. Checks licence evidence before enabling imports.</p>
+      <p style={{ color: "#bcaecb", fontSize: 12, margin: "5px 0 12px" }}>Searches Wikimedia Commons and Internet Archive for playable footage and direct video files. Checks item-level licence and recording-location metadata before enabling imports.</p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") search(); }} placeholder="e.g. Kenya Finance Bill protests Nairobi 2024" aria-label="Video search terms" style={{ flex: "1 1 220px", minWidth: 0, padding: 11, borderRadius: 8, border: "1px solid #57436c", background: "#0b0712", color: "#fff" }} />
         <button type="button" onClick={search} disabled={busy} style={{ padding: "10px 14px", borderRadius: 8, border: 0, background: "#7045a0", color: "#fff", fontWeight: 700 }}>{busy ? "Searching…" : "Find videos"}</button>
@@ -173,7 +246,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
               <a href={item.sourceUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Open original source ↗</a>
               {item.licenseUrl && <a href={item.licenseUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Licence details ↗</a>}
             </div>
-            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus !== "verified" || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus !== "verified" ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : item.reuseStatus === "reuse-cleared" && item.downloadUrl && item.filmingLocationStatus === "verified" ? "Retrieve & import to Project Files" : "Preview only — rights or location not verified"}</button>
+            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus !== "verified" || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus !== "verified" ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : item.reuseStatus === "reuse-cleared" && item.downloadUrl && item.filmingLocationStatus === "verified" ? "Retrieve & import to Project Files" : "Preview only — rights, file or location not verified"}</button>
           </article>
         ))}
       </div>
