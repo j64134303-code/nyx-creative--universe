@@ -2577,8 +2577,8 @@ async function createResearchResult(
         const title = safeString(item.title, 300) || parsedUrl.hostname;
         const description = safeString(item.content, 1200);
         const pageText = safeString(item.raw_content, 5000);
-        const kenyaRequest = /\\b(kenya|kenyan)\\b/i.test(context.message);
-        const eventPattern = /\\b(protest|protests|demonstration|march|rally|riot|unrest|clash|police|tear gas|arrest|strike|protester)\\b/i;
+        const kenyaRequest = /\b(kenya|kenyan)\b/i.test(context.message);
+        const eventPattern = /\b(protest|protests|demonstration|march|rally|riot|unrest|clash|police|tear gas|arrest|strike|protester)\b/i;
         const kenyaTopicEvidence = kenyaRequest && eventPattern.test(title + " " + description + " " + pageText)
           ? "Publisher/search page discusses Kenyan protest or public-unrest footage; actual video segment and filming location still require review."
           : "";
