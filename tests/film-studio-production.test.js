@@ -59,3 +59,14 @@ test("Film Studio chat commands can split and reorder timeline clips", async () 
   assert.match(editor, /autoCommand\.reorderClips === "reverse"/);
   assert.match(editor, /nyx-auto-split-/);
 });
+
+test("Kenya Finance Bill retrieval surfaces five event-matched playable publisher previews", async () => {
+  const retrieval = await read("../src/studios/VideoRetrievalEngine.jsx");
+  assert.equal((retrieval.match(/videoId:/g) || []).length, 5);
+  assert.match(retrieval, /youtube-nocookie\.com\/embed\//);
+  assert.match(retrieval, /function isKenyaProtestQuery/);
+  assert.match(retrieval, /function isRelevantKenyaProtestRecord/);
+  assert.match(retrieval, /join\(" AND "\)/);
+  assert.match(retrieval, /reuseStatus: "reference-only"/);
+  assert.match(retrieval, /permission required for reuse/);
+});
