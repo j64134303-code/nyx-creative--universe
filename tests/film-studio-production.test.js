@@ -48,3 +48,14 @@ test("film continuity drafts are never labelled approved without creator approva
   assert.match(manager, /Approve as project canon/);
   assert.match(manager, /Editing any section revokes approval/);
 });
+
+test("Film Studio chat commands can split and reorder timeline clips", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(workspace, /const splitAtMatch = creatorMessage\.match/);
+  assert.match(workspace, /splitAtSeconds,/);
+  assert.match(workspace, /reorderClips,/);
+  assert.match(editor, /Number\.isFinite\(autoCommand\.splitAtSeconds\)/);
+  assert.match(editor, /autoCommand\.reorderClips === "reverse"/);
+  assert.match(editor, /nyx-auto-split-/);
+});
