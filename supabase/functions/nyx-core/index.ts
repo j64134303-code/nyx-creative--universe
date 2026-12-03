@@ -2442,17 +2442,22 @@ async function createResearchResult(
 
   if (!requested) return unavailable;
   if (!TAVILY_API_KEY) {
-    const commonsOnly = context.studio.id === "film"
-      ? [...await searchCommonsVideos(context.message), ...await searchInternetArchiveVideos(context.message)]
-      : [];
-    if (!commonsOnly.length) return unavailable;
+    const [commonsOnly, archiveOnly] = context.studio.id === "film"
+      ? await Promise.all([
+          searchCommonsVideos(context.message),
+          searchInternetArchiveVideos(context.message)
+        ])
+      : [[], []];
+    const archiveResults = [...commonsOnly, ...archiveOnly]
+      .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index);
+    if (!archiveResults.length) return unavailable;
     return {
       requested: true,
       available: true,
-      verified: true,
+      verified: archiveResults.some(source => source.verified),
       saved: false,
-      saveMessage: "Found licence-checked Wikimedia Commons video files. They are available to import, but research-source saving is unavailable because live web research is not configured.",
-      sources: commonsOnly
+      saveMessage: "Archive searches completed. Candidate records are listed separately from location-verified files; live web research is not configured, so broader web leads could not be checked.",
+      sources: archiveResults
     };
   }
 
@@ -2474,7 +2479,7 @@ async function createResearchResult(
     : [[], []];
   const openMediaSources = [...commonsSources, ...archiveSources]
     .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
-    .slice(0, 12);
+    .slice(0, 30);
   // Search broadly by default. Restrict to a single platform only when the
   // creator explicitly says "only" or "exclusively" that platform.
   const onlyPlatform = context.message.match(/\b(?:only|exclusively|just)\s+(?:on\s+)?(tiktok|instagram|youtube|facebook|pinterest|threads|x)\b/i)?.[1]?.toLowerCase();
@@ -2505,11 +2510,11 @@ async function createResearchResult(
           : publicVideoSearch
             ? safeString(context.message, 1200) + " public video posts original video links creator profile platform plus downloadable footage from public video libraries and archives; include creator-enabled downloads and permissive reuse sources"
             : filmFootageSearch
-              ? safeString(context.message, 1100) + " relevant real-world video footage and visual references from public video libraries, archives, original publishers and creator posts; prioritize downloadable files and clearly stated reuse terms"
+              ? safeString(context.message, 1100) + " Search every named county separately and use event synonyms: demonstrations, marches, rallies, clashes, police response, tear gas, arrests, strikes, civil unrest and crowd gatherings. Search Wikimedia Commons, Internet Archive, YouTube Creative Commons CC BY videos, public broadcaster archives, county and national government media libraries, human-rights and civil-society archives, university collections, independent publishers and creator-owned footage. Find the original recording location, not merely stories about Kenya. Record exact county, creator, publication date, original source, licence terms, attribution requirements, direct playable file URL and file size. Separate licensed downloadable files from view-only leads and copyrighted news footage; never imply a licence or download permission that is not documented."
               : safeString(context.message, 700),
         topic: "general",
         search_depth: targetedMediaSearch ? "advanced" : "basic",
-        max_results: targetedMediaSearch ? 15 : 8,
+        max_results: targetedMediaSearch ? 25 : 8,
         ...(platformDomains.length ? { include_domains: platformDomains } : {}),
         include_answer: false,
         // Search snippets are candidates only; retrieve publisher page text before saving.
@@ -2575,10 +2580,10 @@ async function createResearchResult(
         };
       })
       .filter((item: ResearchSource | null): item is ResearchSource => Boolean(item))
-      .slice(0, 8);
-    const sources = [...commonsSources, ...tavilySources]
+      .slice(0, 25);
+    const sources = [...commonsSources, ...archiveSources, ...tavilySources]
       .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
-      .slice(0, 12);
+      .slice(0, 30);
 
     if (sources.length === 0) return unavailable;
 
