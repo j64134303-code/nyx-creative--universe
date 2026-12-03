@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = path => readFile(new URL(path, import.meta.url), "utf8");
+
+test("Film Studio mounts footage retrieval and the conversational timeline editor", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /import VideoRetrievalEngine from "\.\/VideoRetrievalEngine"/);
+  assert.match(workspace, /import FilmTimelineEditor from "\.\/FilmTimelineEditor"/);
+  assert.match(workspace, /<VideoRetrievalEngine projectId=\{projectId\}/);
+  assert.match(workspace, /<FilmTimelineEditor[\s\S]*?autoCommand=\{filmEditCommand\}/);
+  assert.match(workspace, /onSaveExport=\{async file =>/);
+});
+
+test("footage retrieval resolves Internet Archive metadata and direct video files", async () => {
+  const retrieval = await read("../src/studios/VideoRetrievalEngine.jsx");
+  assert.match(retrieval, /https:\/\/archive\.org\/metadata\//);
+  assert.match(retrieval, /function archiveVideoFile/);
+  assert.match(retrieval, /function archiveLicense/);
+  assert.match(retrieval, /https:\/\/archive\.org\/download\//);
+  assert.match(retrieval, /reuseStatus !== "reuse-cleared"/);
+  assert.match(retrieval, /filmingLocationStatus !== "verified"/);
+});
+
+test("Film timeline renders media through MediaRecorder and saves project exports", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /canvas\.captureStream\(frameRate\)/);
+  assert.match(editor, /new MediaRecorder\(stream/);
+  assert.match(editor, /await onSaveExport\(new File\(/);
+  assert.match(editor, /saveEditableProject\(\)/);
+  assert.match(editor, /onAutoResult\?\.\(\{ id: autoCommand\.id, success: true/);
+});
+
+test("project media imports enforce owner checks and the file-size ceiling", async () => {
+  const assets = await read("../src/studios/ProjectAssets.js");
+  assert.match(assets, /MAX_FILE_BYTES = 50 \* 1024 \* 1024/);
+  assert.match(assets, /supabase\.auth\.getUser\(\)/);
+  assert.match(assets, /assertProjectOwner\(projectId, user\.id\)/);
+});
+
+test("film continuity drafts are never labelled approved without creator approval", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const manager = await read("../src/studios/FilmContinuityManager.jsx");
+  assert.match(workspace, /continuityPayload\.approvalState === "creator-approved"/);
+  assert.match(workspace, /UNAPPROVED FILM CONTINUITY DRAFT/);
+  assert.match(manager, /useState\("draft"\)/);
+  assert.match(manager, /Approve as project canon/);
+  assert.match(manager, /Editing any section revokes approval/);
+});

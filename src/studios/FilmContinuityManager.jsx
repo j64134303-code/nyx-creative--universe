@@ -16,6 +16,7 @@ const FILE_NAME = "nyx-film-continuity-bible.json";
 
 export default function FilmContinuityManager({ projectId, projectAssets = [], onSave, onSendToChat }) {
   const [bible, setBible] = useState(EMPTY);
+  const [approvalState, setApprovalState] = useState("draft");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const storageKey = "nyx-film-continuity-" + (projectId || "unassigned");
@@ -23,10 +24,12 @@ export default function FilmContinuityManager({ projectId, projectAssets = [], o
   useEffect(() => {
     let active = true;
     setBible(EMPTY);
+    setApprovalState("draft");
     setStatus("");
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
       if (saved && typeof saved === "object") setBible({ ...EMPTY, ...saved });
+      setApprovalState(localStorage.getItem(storageKey + "-approval") === "creator-approved" ? "creator-approved" : "draft");
     } catch {}
     const asset = projectAssets
       .filter(item => item.file_name === FILE_NAME && item.signedUrl)
@@ -37,9 +40,16 @@ export default function FilmContinuityManager({ projectId, projectAssets = [], o
         .then(saved => {
           if (!active || !saved || typeof saved !== "object" || !saved.bible) return;
           const restored = { ...EMPTY, ...saved.bible };
+          const restoredApproval = saved.approvalState === "creator-approved" ? "creator-approved" : "draft";
           setBible(restored);
-          try { localStorage.setItem(storageKey, JSON.stringify(restored)); } catch {}
-          setStatus("Restored the approved continuity bible from Project Files.");
+          setApprovalState(restoredApproval);
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(restored));
+            localStorage.setItem(storageKey + "-approval", restoredApproval);
+          } catch {}
+          setStatus(restoredApproval === "creator-approved"
+            ? "Restored the creator-approved continuity bible from Project Files."
+            : "Restored an unapproved continuity draft from Project Files.");
         })
         .catch(() => {});
     }
@@ -54,7 +64,17 @@ export default function FilmContinuityManager({ projectId, projectAssets = [], o
       try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch {}
       return next;
     });
-    setStatus("Draft updated on this device. Save to NYX to sync it with the project.");
+    setApprovalState("draft");
+    try { localStorage.setItem(storageKey + "-approval", "draft"); } catch {}
+    setStatus("Draft changed. Re-approve and save it before NYX treats it as project canon.");
+  }
+
+  function setApproval(nextState) {
+    setApprovalState(nextState);
+    try { localStorage.setItem(storageKey + "-approval", nextState); } catch {}
+    setStatus(nextState === "creator-approved"
+      ? "Approved on this device. Save the bible to sync this approval to Project Files."
+      : "Approval revoked. Save the bible to sync the change.");
   }
 
   async function save() {
@@ -69,12 +89,14 @@ export default function FilmContinuityManager({ projectId, projectAssets = [], o
         version: 1,
         projectId,
         savedAt: new Date().toISOString(),
-        approvalState: "creator-authored-reference-needs-explicit-approval",
+        approvalState,
         bible
       };
       const file = new File([JSON.stringify(payload, null, 2)], FILE_NAME, { type: "application/json" });
-      await onSave(file, { createdBy: "nyx-film-continuity-manager", version: 1 });
-      setStatus("Continuity bible saved to NYX Project Files. Treat its contents as the source of truth; proposed changes still need your approval.");
+      await onSave(file, { createdBy: "nyx-film-continuity-manager", version: 1, approvalState });
+      setStatus(approvalState === "creator-approved"
+        ? "Creator-approved continuity bible saved to NYX Project Files."
+        : "Unapproved continuity draft saved to NYX Project Files. NYX must not treat it as canon.");
     } catch (error) {
       setStatus(error?.message || "Could not save the continuity bible.");
     } finally {
@@ -106,11 +128,14 @@ export default function FilmContinuityManager({ projectId, projectAssets = [], o
         <textarea value={bible[key]} onChange={event => update(key, event.target.value)} rows={key === "masterVision" ? 3 : 4} placeholder={hint} style={{ boxSizing: "border-box", width: "100%", resize: "vertical", borderRadius: 9, padding: 10, color: "#f2eafa", background: "#100a18", border: "1px solid #49365b", font: "inherit", fontSize: 12, lineHeight: 1.5 }} />
       </label>)}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
+        <button type="button" onClick={() => setApproval(approvalState === "creator-approved" ? "draft" : "creator-approved")} disabled={busy || completedSections === 0} style={{ border: "1px solid #8053b5", borderRadius: 9, padding: "9px 13px", background: approvalState === "creator-approved" ? "#34204b" : "transparent", color: "#fff", fontWeight: 700 }}>
+          {approvalState === "creator-approved" ? "Revoke canon approval" : "Approve as project canon"}
+        </button>
         <button type="button" onClick={save} disabled={busy || !projectId || completedSections === 0} style={{ border: 0, borderRadius: 9, padding: "9px 13px", background: "#7650a2", color: "white", fontWeight: 700, opacity: busy || !projectId || completedSections === 0 ? .5 : 1 }}>{busy ? "Saving…" : "Save continuity bible to NYX"}</button>
-        <button type="button" onClick={() => onSendToChat?.("Use the saved Director Continuity Bible as the governing source of truth for this project. Audit the screenplay, scenes and shots against it. Identify missing or conflicting information; do not invent or alter approved canon. Do not start a paid generation. " + JSON.stringify(bible))} disabled={completedSections === 0} style={{ border: "1px solid #604879", borderRadius: 9, padding: "9px 13px", background: "transparent", color: "#e8d9f5" }}>Ask NYX to audit this bible</button>
+        <button type="button" onClick={() => onSendToChat?.("Audit the saved Director Continuity Bible. Its approval state is " + approvalState + ". Treat it as binding canon only if it is creator-approved. Identify missing or conflicting information; do not invent or alter approved canon. Do not start a paid generation. " + JSON.stringify(bible))} disabled={completedSections === 0}>Ask NYX to audit this bible</button>
       </div>
-      {status && <p role="status" style={{ fontSize: 12, color: "#cdb9df", marginBottom: 0 }}>{status}</p>}
-      <p style={{ fontSize: 11, color: "#a995ba", marginBottom: 0 }}>Creator-authored content is stored as a project reference. NYX must not treat an unapproved draft as canon. Visual identity checks require reference-aware media inspection; text instructions alone cannot guarantee identical generated faces.</p>
+      <p role="status" style={{ fontSize: 12, color: "#cdb9df", marginBottom: 0 }}>{status || (approvalState === "creator-approved" ? "Creator-approved canon. Save to sync approval." : "Draft — not approved as project canon.")}</p>
+      <p style={{ fontSize: 11, color: "#a995ba", marginBottom: 0 }}>Only your explicit approval makes this bible canon. Editing any section revokes approval until you approve it again. Visual identity checks still require reference-aware media inspection.</p>
     </div>
   </details>;
 }
