@@ -15,6 +15,7 @@ import Home from "./Home";
 import StudioWorkspace from "./studios/StudioWorkspace";
 import MessageContent from "./components/MessageContent";
 import TikTokAccountPanel from "./components/TikTokAccountPanel";
+import EngineConnectionsPanel from "./components/EngineConnectionsPanel";
 import AttachmentPicker from "./components/AttachmentPicker";
 import { uploadMessageAttachments, attachmentDisplay } from "./lib/MessageAttachments";
 
@@ -1358,6 +1359,7 @@ export default function App() {
           </div>
 
           <TikTokAccountPanel user={user} />
+          <EngineConnectionsPanel user={user} />
 
           {!user && (
             <>
