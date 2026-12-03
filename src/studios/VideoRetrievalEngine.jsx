@@ -39,8 +39,16 @@ function curatedKenyaProtestVideos() {
 }
 
 function isRelevantKenyaProtestRecord(title = "", description = "") {
-  const text = (String(title) + " " + String(description)).toLowerCase();
-  return /\bkenya\b/.test(text) && /(finance\s*bill|anti.?tax|protest|occupy parliament|reject finance bill)/.test(text);
+  // Search-result descriptions can contain unrelated links, hashtags and quoted posts.
+  // Require the event itself to be identified in the title; never let a stray word
+  // buried in a long description make an unrelated video look relevant.
+  const titleText = plain(title).toLowerCase();
+  const descriptionText = plain(description).toLowerCase();
+  const kenyaInTitle = /\bkenya\b/.test(titleText);
+  const eventInTitle = /(finance\s*bill|anti.?tax|protest|occupy parliament|reject finance bill)/.test(titleText);
+  const explicitEventDescription = /\bkenya\b/.test(descriptionText) &&
+    /(finance\s*bill|reject finance bill|occupy parliament|anti.?tax protests?)/.test(descriptionText);
+  return kenyaInTitle && eventInTitle || explicitEventDescription;
 }
 
 
