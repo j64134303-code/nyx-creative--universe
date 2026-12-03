@@ -200,6 +200,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const previewVideoRef = useRef(null);
   const cancelExportRef = useRef(false);
   const knownAssetIdsRef = useRef(null);
+  const pendingAutoAssetIdsRef = useRef(new Set());
   const imageAssets = useMemo(() => assets.filter(a => a.asset_type === "image" && a.signedUrl), [assets]);
   const videoAssets = useMemo(() => assets.filter(a => a.asset_type === "video" && a.signedUrl), [assets]);
   const audioAssets = useMemo(() => assets.filter(a => a.asset_type === "audio" && a.signedUrl), [assets]);
@@ -211,7 +212,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   useEffect(() => {
     let cancelled = false;
     videoAssets.forEach(asset => {
-      if (Number(verifiedVideoDurations[asset.id]) > 0 || Number(asset.metadata?.durationSeconds) > 0) return;
+      if (Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) || Number(asset.metadata?.durationSeconds) > 0) return;
       readVideoDuration(asset.signedUrl).then(duration => {
         if (!cancelled) setVerifiedVideoDurations(current => ({ ...current, [asset.id]: duration }));
       }).catch(() => {
@@ -229,12 +230,17 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       knownAssetIdsRef.current = currentIds;
       return;
     }
+    assets.forEach(asset => {
+      if (!knownAssetIdsRef.current.has(asset.id) && asset.asset_type === "video" && asset.signedUrl) {
+        pendingAutoAssetIdsRef.current.add(asset.id);
+      }
+    });
+    knownAssetIdsRef.current = currentIds;
     const addedVideos = assets.filter(asset =>
-      asset.asset_type === "video" && asset.signedUrl &&
-      !knownAssetIdsRef.current.has(asset.id) &&
+      pendingAutoAssetIdsRef.current.has(asset.id) &&
       Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds) > 0
     );
-    knownAssetIdsRef.current = new Set([...knownAssetIdsRef.current, ...currentIds]);
+    addedVideos.forEach(asset => pendingAutoAssetIdsRef.current.delete(asset.id));
     if (addedVideos.length) {
       setClips(current => {
         const existing = new Set(current.map(clip => clip.id));
