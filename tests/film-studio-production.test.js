@@ -79,3 +79,22 @@ test("Kenya Finance Bill retrieval surfaces five event-matched playable publishe
   assert.match(retrieval, /reuseStatus: "reference-only"/);
   assert.match(retrieval, /permission required for reuse/);
 });
+
+
+test("Film Studio chat can generate, track and save AI-created visual assets", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const generator = await read("../src/studios/FilmChatImageGenerator.jsx");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /isImageCreationRequest/);
+  assert.match(workspace, /setFilmImageRequest/);
+  assert.match(workspace, /<FilmChatImageGenerator/);
+  assert.match(generator, /action: "image_generate"/);
+  assert.match(generator, /requiresConfirmation/);
+  assert.match(generator, /action: "video_status"/);
+  assert.match(generator, /action: "image_save"/);
+  assert.match(core, /POST|api\.dev\.runwayml\.com\/v1\/text_to_image/);
+  assert.match(core, /task_type: "runway_image_generation"/);
+  assert.match(core, /action === "image_save"/);
+  assert.match(core, /createdBy: "nyx-server-image-save"/);
+  assert.match(core, /body\.action\.startsWith\("image_"/);
+});
