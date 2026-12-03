@@ -715,7 +715,8 @@ export default function StudioWorkspace({
         (explicitlyDeclinesAIGeneration && (asksForRealMedia || asksToUseOwnMedia || isFilmEditRequest))
       );
       const externalVideoLinkCount = (creatorMessage.match(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|facebook\.com|instagram\.com|tiktok\.com|theguardian\.com)[^\s]*/gi) || []).length;
-      const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVideoProjectAssets && !explicitlyRequestsAIGeneration;
+      // Photos and videos are both valid visual timelines; do not block image-led films.
+      const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVisualProjectAssets && !explicitlyRequestsAIGeneration;
       const asksForAudioTrack = studioId === "film" &&
         /\b(find|search|source|retrieve|download|fetch|obtain|add|include|use)\b[\s\S]{0,100}\b(music|soundtrack|score|song|track|audio)\b/i.test(creatorMessage);
       const shouldSearchAudioOnly = studioId === "film" && Boolean(projectForRequest) && !hasVisualProjectAssets &&
@@ -979,7 +980,12 @@ export default function StudioWorkspace({
                 studioId: "film",
                 url: source.downloadUrl,
                 sourceUrl: source.url,
-                creator: source.creator || ""
+                creator: source.creator || "",
+                license: source.license || "",
+                licenseUrl: source.licenseUrl || "",
+                attribution: source.attribution || "",
+                locationEvidence: source.locationEvidence || "",
+                contentEvidence: source.contentEvidence || ""
               });
               importedResearchSources.push(source);
             } catch {
