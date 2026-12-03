@@ -830,6 +830,25 @@ export default function StudioWorkspace({
         const rejectedForLocation = requiresKenyaLocationEvidence
           ? archiveCandidates.filter(source => !source.locationEvidence).length
           : 0;
+        // Audit only previously imported files that match one of these exact
+        // source records. Remove a stale import when its source has no Kenya
+        // recording-location proof; leave unrelated project media untouched.
+        const invalidPreviouslyImported = requiresKenyaLocationEvidence
+          ? requestAssets.filter(asset =>
+              archiveCandidates.some(source =>
+                asset.metadata?.sourceUrl === source.url ||
+                asset.metadata?.downloadUrl === source.downloadUrl
+              ) && !asset.metadata?.locationEvidence
+            )
+          : [];
+        for (const asset of invalidPreviouslyImported) {
+          await deleteProjectAsset(asset);
+        }
+        if (invalidPreviouslyImported.length) {
+          const cleanedAssets = await listProjectAssets({ projectId: projectForRequest });
+          setProjectAssets(cleanedAssets);
+          requestAssets = cleanedAssets;
+        }
         const researchSources = allResearchSources.filter(source =>
           ["Wikimedia Commons", "Internet Archive"].includes(source.platform) &&
           source.verified === true &&
@@ -892,7 +911,10 @@ export default function StudioWorkspace({
             : "No video files met the strict filming-location and topic checks. " +
               (requiresKenyaLocationEvidence && rejectedForLocation
                 ? rejectedForLocation + " archive candidate(s) were rejected because their recording-location metadata did not prove they were filmed in Kenya. "
-                : "") + "Nothing was imported.";
+                : "") +
+              (invalidPreviouslyImported.length
+                ? invalidPreviouslyImported.length + " previously imported unqualified clip(s) were removed from this project. "
+                : "") + "Nothing new was imported.";
         const honestMediaStatus = asksForAudioTrack
           ? " Soundtrack: no verified audio file was retrieved or added. The current automatic importer handles video files only; no soundtrack sync or completed edit is being claimed."
           : "";
