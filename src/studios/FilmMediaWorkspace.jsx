@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import FilmTimelineEditor from "./FilmTimelineEditor";
+import VideoRetrievalEngine from "./VideoRetrievalEngine";
 
 /**
  * Rights-aware media sourcing and a lightweight, exportable montage edit plan.
@@ -432,6 +433,8 @@ export default function FilmMediaWorkspace({ initialPrompt = "", projectId, proj
         </div>
         <button className="nyx-media-submit" type="submit">Prepare montage with NYX →</button>
       </form>
+
+      <VideoRetrievalEngine projectId={projectId} onImported={() => onSaveProject?.()} />
 
       <div className="nyx-media-assets">
         <div className="nyx-media-assets-head">

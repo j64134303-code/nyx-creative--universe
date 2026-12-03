@@ -22,6 +22,7 @@ import FilmTimelineEditor from "./FilmTimelineEditor";
 import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
 import FilmContinuityManager from "./FilmContinuityManager";
 import MediaSourceCard from "./MediaSourceCard";
+import VideoRetrievalEngine from "./VideoRetrievalEngine";
 import AttachmentPicker from "../components/AttachmentPicker";
 import { uploadMessageAttachments, attachmentDisplay, refreshMessageAttachments } from "../lib/MessageAttachments";
 
@@ -2003,6 +2004,7 @@ export default function StudioWorkspace({
           }}
           onSendToChat={prompt => handleSubmit(null, prompt)}
         />}
+        {studioId === "film" && projectId && <VideoRetrievalEngine projectId={projectId} onImported={async () => { const refreshed = await listProjectAssets({ projectId }); setProjectAssets(refreshed); }} />}
         {studioId === "film" && projectId && (
           <FilmTimelineEditor
             assets={projectAssets}
