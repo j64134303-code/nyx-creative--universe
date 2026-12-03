@@ -9,7 +9,7 @@ test("Film Studio mounts footage retrieval and the conversational timeline edito
   assert.match(workspace, /import VideoRetrievalEngine from "\.\/VideoRetrievalEngine"/);
   assert.match(workspace, /import FilmTimelineEditor from "\.\/FilmTimelineEditor"/);
   assert.match(workspace, /className="nyx-film-production-workspace"/);
-  assert.match(workspace, /Production workspace[\\s\\S]*Footage · storyboard · editing · sound · subtitles · export/);
+  assert.match(workspace, /Production workspace[\s\S]*Footage · storyboard · editing · sound · subtitles · export/);
   assert.ok(workspace.indexOf('className="nyx-film-production-workspace"') < workspace.indexOf('<section className="nyx-chat-scroll">'), "the optional production workspace must sit within the studio above the conversation, without replacing it");
   assert.match(workspace, /<VideoRetrievalEngine projectId=\{projectId\}/);
   assert.match(workspace, /<FilmTimelineEditor[\s\S]*?autoCommand=\{filmEditCommand\}/);
