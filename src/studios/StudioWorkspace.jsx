@@ -704,6 +704,9 @@ export default function StudioWorkspace({
         explicitlyRequestsAIGeneration &&
         /\b(create|generate|make|render|produce|build)\b/.test(normalizedCreatorMessage) &&
         /\b(video|clip|scene|shot|montage|reel|trailer|footage|film|sequence)\b/.test(normalizedCreatorMessage);
+      const isTextOnlyProductionRequest = studioId === "film" &&
+        /\btext[- ]only\b/i.test(creatorMessage) &&
+        /\b(?:do not|don't|dont|without|no)\b[\s\S]{0,80}\b(?:search|retrieve|download|load|import)\b[\s\S]{0,50}\b(?:media|video|footage|files?)\b/i.test(creatorMessage);
       const isFilmEditRequest = studioId === "film" && (
         isVideoCreationRequest ||
         // A request to find/source real footage is itself an executable
@@ -812,7 +815,7 @@ export default function StudioWorkspace({
           provider: "NYX",
           deliverables: []
         };
-      } else if (isFilmEditRequest) {
+      } else if (isFilmEditRequest && !isTextOnlyProductionRequest) {
         let filmResearch = null;
         if (projectForRequest) {
           // Film creation automatically runs the same live Research & Discovery
@@ -1007,7 +1010,7 @@ export default function StudioWorkspace({
 
       // Film chat visual research: find scene-matched still photographs and landmarks
       // in the same conversation as footage and written research.
-      const asksForFilmVisualResearch = studioId === "film" &&
+      const asksForFilmVisualResearch = studioId === "film" && !isTextOnlyProductionRequest &&
         /\b(research|find|search|look for|discover|gather|collect|show|identify|locate)\b/i.test(finalCreatorMessage) &&
         /\b(images?|photos?|pictures?|visual references?|scenarios?|scenes?|shots?|locations?|landmarks?|attractions?|sites?|riots?|protests?|crowds?|streets?|buildings?|historical details?)\b/i.test(finalCreatorMessage);
       if (asksForFilmVisualResearch) {
@@ -1023,6 +1026,46 @@ export default function StudioWorkspace({
         } catch (visualError) {
           output.response += "\n\nVisual image search could not be completed: " + (visualError?.message || "source unavailable") + ". The written research and any video results are still shown above.";
         }
+      }
+
+      // Text-only Film & Video production is independent of footage retrieval.
+      // Save the generated production dossier as a real project asset when requested.
+      if (studioId === "film" && isTextOnlyProductionRequest && projectForRequest) {
+        const deliverableDocs = Array.isArray(output.deliverables)
+          ? output.deliverables.filter(item => typeof item?.content === "string" && item.content.trim())
+          : [];
+        const docsToSave = deliverableDocs.length
+          ? deliverableDocs.map((item, index) => ({
+              name: String(item.title || "film-production-deliverable-" + (index + 1))
+                .replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + ".md",
+              content: item.content,
+              type: item.type || "production-document"
+            }))
+          : [{
+              name: "nyx-film-production-dossier.md",
+              content: String(output.response || "").trim(),
+              type: "production-dossier"
+            }];
+        let savedDocs = 0;
+        for (const doc of docsToSave) {
+          if (!doc.content) continue;
+          try {
+            const file = new File([doc.content], doc.name, { type: "text/markdown;charset=utf-8" });
+            await saveProjectAsset({
+              projectId: projectForRequest,
+              studioId: "film",
+              file,
+              assetType: "document",
+              metadata: { createdBy: "nyx-text-only-film-production", deliverableType: doc.type }
+            });
+            savedDocs += 1;
+          } catch (saveError) {
+            console.error("NYX film document save failed:", saveError);
+          }
+        }
+        output.response += savedDocs
+          ? "\n\nSaved " + savedDocs + " text production document(s) to this NYX project's Files."
+          : "\n\nThe text production response was generated, but NYX could not save it to Project Files.";
       }
 
       const assistantMessage = await saveStudioMessage({
