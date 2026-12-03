@@ -24,7 +24,11 @@ test("footage retrieval resolves Internet Archive metadata and direct video file
   assert.match(retrieval, /function archiveLicense/);
   assert.match(retrieval, /https:\/\/archive\.org\/download\//);
   assert.match(retrieval, /reuseStatus !== "reuse-cleared"/);
-  assert.match(retrieval, /filmingLocationStatus !== "verified"/);
+  assert.match(retrieval, /filmingLocationStatus === "unverified"/);
+  assert.match(retrieval, /locationRequired = Boolean\(requestedPlace\)/);
+  assert.match(retrieval, /location metadata is not required for this search/);
+  assert.match(retrieval, /hasVideoSignature/);
+  assert.match(retrieval, /45_000|45000/);
 });
 
 test("Film timeline renders media through MediaRecorder and saves project exports", async () => {
