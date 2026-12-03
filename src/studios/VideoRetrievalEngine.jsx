@@ -265,7 +265,8 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
         (signature[0] === 0x1a && signature[1] === 0x45 && signature[2] === 0xdf && signature[3] === 0xa3);
       if (isHtml || (!blob.type.startsWith("video/") && !hasVideoSignature)) throw new Error("The source returned a webpage or an unrecognised file, not a video.");
       const extension = /\.(mp4|webm|ogv|ogg|mov|m4v)(?:$|[?#])/i.exec(item.downloadUrl)?.[1] || "mp4";
-      const file = new File([blob], item.title.replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + "." + extension, { type: blob.type });
+      const mimeType = blob.type || (extension === "webm" ? "video/webm" : extension === "ogv" || extension === "ogg" ? "video/ogg" : extension === "mov" ? "video/quicktime" : "video/mp4");
+      const file = new File([blob], item.title.replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + "." + extension, { type: mimeType });
       const saved = await saveProjectAsset({
         projectId, studioId: "film", file, assetType: "video",
         metadata: {
