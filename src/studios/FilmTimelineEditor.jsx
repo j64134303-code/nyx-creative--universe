@@ -1060,7 +1060,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const fastPaced = /energetic|exciting|fast.?paced|action|beat.?sync|quick cuts/.test(prompt);
     const cinematic = /cinematic|documentary|travel film|film look|storytelling/.test(prompt);
     const defaultClipDuration = fastPaced ? 2.8 : cinematic ? 5.5 : 4;
-    const nextClips = visualAssets.map((asset, index) => {
+    let nextClips = visualAssets.map((asset, index) => {
       const baseDuration = clamp(autoCommand.clipDuration || (asset.asset_type === "image" ? defaultClipDuration : Math.max(defaultClipDuration, 5)), 1, 30);
       // Conversational trim commands apply to the opening of the first clip
       // and the ending of the final clip; intermediate clips stay untouched.
@@ -1080,6 +1080,30 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         audioEnabled: true, audioVolume: 100
       };
     });
+    if (autoCommand.reorderClips === "reverse") nextClips = [...nextClips].reverse();
+    if (autoCommand.reorderClips === "last-first" && nextClips.length > 1) nextClips = [nextClips[nextClips.length - 1], ...nextClips.slice(0, -1)];
+    if (autoCommand.reorderClips === "first-last" && nextClips.length > 1) nextClips = [...nextClips.slice(1), nextClips[0]];
+    if (Number.isFinite(autoCommand.splitAtSeconds)) {
+      let elapsed = 0;
+      const splitIndex = nextClips.findIndex(clip => {
+        const asset = visualAssets.find(item => item.id === clip.id);
+        const rate = asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
+        const length = Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate;
+        const contains = autoCommand.splitAtSeconds > elapsed + 0.25 && autoCommand.splitAtSeconds < elapsed + length - 0.25;
+        if (!contains) elapsed += length;
+        return contains;
+      });
+      if (splitIndex >= 0) {
+        const clip = nextClips[splitIndex];
+        const asset = visualAssets.find(item => item.id === clip.id);
+        const rate = asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
+        const splitSourceTime = Number(clip.start) + (autoCommand.splitAtSeconds - elapsed) * rate;
+        const splitId = "nyx-auto-split-" + autoCommand.id;
+        const first = { ...clip, segmentId: splitId + "-a", end: splitSourceTime };
+        const second = { ...clip, segmentId: splitId + "-b", start: splitSourceTime, transition: "cut" };
+        nextClips = [...nextClips.slice(0, splitIndex), first, second, ...nextClips.slice(splitIndex + 1)];
+      }
+    }
     setClips(nextClips);
     if (overlayAssets.length) {
       const editLength = nextClips.reduce((sum, clip) => sum + Math.max(0.5, clip.end - clip.start) / (clip.playbackRate || 1), 0);
