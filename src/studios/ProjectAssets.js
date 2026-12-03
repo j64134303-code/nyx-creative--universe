@@ -176,7 +176,4 @@ export async function importDirectVideoUrl({ projectId, studioId = "film", url, 
   } finally {
     clearTimeout(timeoutId);
   }
-  const extension = /\.(mp4|webm|mov)(?:$)/i.exec(parsed.pathname)?.[1] || (blob.type.includes("webm") ? "webm" : "mp4");
-  const file = new File([blob], "source-video-" + Date.now() + "." + extension, { type: blob.type || "video/" + extension });
-  return saveProjectAsset({ projectId, studioId, file, assetType: "video", metadata: { importedFrom: "direct-authorised-video-url", sourceUrl: String(sourceUrl || "").slice(0, 2000), downloadUrl: parsed.origin + parsed.pathname, creator: String(creator || "").slice(0, 200), license: String(license || "").slice(0, 200), licenseUrl: String(licenseUrl || "").slice(0, 1000), attribution: String(attribution || "").slice(0, 1000), sourceAttributionRequired: true } });
 }
