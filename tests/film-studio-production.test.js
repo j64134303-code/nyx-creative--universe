@@ -28,6 +28,7 @@ test("footage retrieval resolves Internet Archive metadata and direct video file
   assert.match(retrieval, /locationRequired = Boolean\(requestedPlace\)/);
   assert.match(retrieval, /location metadata is not required for this search/);
   assert.match(retrieval, /hasVideoSignature/);
+  assert.match(retrieval, /const mimeType = blob\\.type/);
   assert.match(retrieval, /45_000|45000/);
 });
 
