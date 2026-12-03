@@ -705,7 +705,7 @@ export default function StudioWorkspace({
         !explicitlyDeclinesAIGeneration &&
         /\b(create|generate|make|design|render|draw)\b/i.test(creatorMessage) &&
         /\b(image|picture|portrait|character|animal|creature|location|landscape|environment|prop|visual|concept art|costume)\b/i.test(creatorMessage) &&
-        !/\b(video|film|movie|trailer|reel|footage|montage|clip|sequence)\b/i.test(creatorMessage);
+        !/\b(video|trailer|reel|footage|montage|clip|sequence)\b/i.test(creatorMessage);
       // Only an explicit affirmative AI-generation request may launch Kling.
       const isVideoCreationRequest = studioId === "film" &&
         explicitlyRequestsAIGeneration &&
