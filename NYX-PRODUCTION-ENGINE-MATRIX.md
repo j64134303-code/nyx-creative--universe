@@ -1,7 +1,7 @@
 # NYX production engine and readiness matrix
 
 Last source audit: 2026-12-03
-Current main commit at update: 89f47bbc9065c2bfb26e81da7a66987658d0ea1d
+Current main commit at update: 2120d4fd05a008cc10c17bb273df74f7ad4c6be3
 
 This file records what the repository actually implements. A provider name in code is not proof that its credentials are configured, its account is active, or a workflow has passed an end-to-end test.
 
@@ -13,11 +13,11 @@ This file records what the repository actually implements. A provider name in co
 | Authentication | Supabase Auth session and user checks | Code present; multi-account isolation and recovery need end-to-end tests |
 | Database | Supabase tables and RLS migrations | Migrations exist; deployed schema and every RLS policy need verification against live project |
 | Project assets | Supabase Storage bucket `nyx-project-assets`, signed URLs, owner checks, 50 MB app limit | Code present; real upload/download/delete and storage policy tests required |
-| AI conversation | Groq primary and OpenRouter fallback in `nyx-core` | Code present; secret validity, quotas, failover and latency require live checks |
+| AI conversation | Groq primary and OpenRouter fallback in `nyx-core` | Code present; Account now has an authenticated engine-status panel that reports secret presence only. Secret validity, quotas, failover and latency still require live checks |
 | Research | Tavily search when configured; Commons, Internet Archive and Openverse API calls in dedicated workflows | Not a general-purpose browser/search engine for every source; credentials and source quality require tests |
 | Speech transcription | Groq Whisper large-v3-turbo used for audio/video attachment transcription | STT path exists; no equivalent complete speech input/output test recorded |
 | Text-to-speech / voice rendering | No TTS provider integration found in the audited source | NOT IMPLEMENTED as a rendered output |
-| Usage and cost controls | Paid Runway generation requires explicit creator confirmation and records a task first | Verify current provider pricing, actual account balance and edge cases before launch |
+| Usage and cost controls | Paid Runway generation requires explicit creator confirmation and records a task first | Verify current provider pricing, actual account balance and edge cases before launch |\n| Engine diagnostics | Authenticated `engine_status` action in `nyx-core`, displayed in Account | Deployed on main commit `2120d4f`; reports presence only and never exposes secret values or starts paid generation |
 
 ## Creative engines
 
@@ -54,7 +54,7 @@ Secret presence is not verified by this source audit. Do not put provider secret
 ## Deployment automation and verified runs
 
 - `deploy-nyx-core.yml` now runs on every push to main, checks `SUPABASE_ACCESS_TOKEN`, serializes deployments and deploys `nyx-core`.
-- The deployment workflow completed successfully for main commit `89f47bb` (GitHub Actions run 47090488540).
+- The deployment workflow completed successfully for main commit `89f47bb` (GitHub Actions run 47090488540).\n- NYX CORE was redeployed successfully after the video-handler fix (main commit `e21cab5`, run 47093198762) and after adding engine diagnostics (main commit `2120d4f`, run 47093614470).\n- TikTok OAuth and publishing Edge Functions were redeployed successfully after the video-handler fix (run 47093198700).
 - `deploy-tiktok-functions.yml` deploys TikTok functions when Supabase function sources/config change on main.
 - `deploy.yml` deploys the older `nyx-intelligence` function, not `nyx-core`.
 - `nyx-quality-check.yml` now runs Node tests for the twelve-studio registry and collaboration graph before the Vite build. The test and build workflow passed for main commit `89f47bb` (run 47090488568).
