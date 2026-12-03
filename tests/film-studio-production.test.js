@@ -28,6 +28,9 @@ test("Film timeline renders media through MediaRecorder and saves project export
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /canvas\.captureStream\(frameRate\)/);
   assert.match(editor, /new MediaRecorder\(stream/);
+  assert.match(editor, /A timeline clip is missing from this project's media library/);
+  assert.match(editor, /NYX cannot access/);
+  assert.match(editor, /!\["image", "video"\]\.includes\(asset\.asset_type\)/);
   assert.match(editor, /await onSaveExport\(new File\(/);
   assert.match(editor, /saveEditableProject\(\)/);
   assert.match(editor, /onAutoResult\?\.\(\{ id: autoCommand\.id, success: true/);
