@@ -993,13 +993,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     // The editor mounts before the project asset query necessarily finishes.
     // Keep the one-shot command pending until signed media URLs are ready.
     if (!assetsReady || !autoCommand?.id || lastAutoCommandRef.current === autoCommand.id) return;
-    lastAutoCommandRef.current = autoCommand.id;
     const prompt = String(autoCommand.prompt || "").toLowerCase();
     const promptWords = String(autoCommand.prompt || "").toLowerCase()
       .replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
       .filter(word => word.length > 3 && !["make", "film", "video", "with", "from", "that", "this", "into", "real", "footage", "clips"].includes(word));
+    const requiresRealFootage = /\\breal[- ]footage\\b|\\bactual footage\\b|\\bexisting footage\\b|\\bsource videos?\\b/i.test(prompt);
     const allVisualAssets = assets
-      .filter(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl)
+      .filter(asset => (requiresRealFootage ? asset.asset_type === "video" : ["image", "video"].includes(asset.asset_type)) && asset.signedUrl)
       .map(asset => {
         const fileName = String(asset.file_name || "").toLowerCase();
         const relevance = promptWords.reduce((score, word) => score + (fileName.includes(word) ? 1 : 0), 0);
@@ -1025,6 +1025,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (!visualAssets.length) {
       const audioOnlyRequest = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(prompt);
       if (audioOnlyRequest && onSaveAudio) {
+        lastAutoCommandRef.current = autoCommand.id;
         (async () => {
           try {
             autoAudioStatusRef.current = "";
@@ -1047,9 +1048,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         })();
         return;
       }
-      onAutoResult?.({ id: autoCommand.id, success: false, message: "I couldn't find photos or videos in this NYX project. I can still source audio, but I need authorised footage or a connected video-generation engine before I can render the film." });
+      // Keep the command pending. When the retrieval engine imports verified
+      // footage and refreshes project assets, this effect runs again and starts
+      // the edit automatically instead of permanently consuming the command.
+      setMessage(requiresRealFootage
+        ? "NYX is waiting for verified real video footage to arrive in Project Files. It will assemble the edit as soon as footage is imported."
+        : "NYX is waiting for usable photos or videos in Project Files. It will assemble the edit as soon as media is imported.");
       return;
     }
+    lastAutoCommandRef.current = autoCommand.id;
     const fastPaced = /energetic|exciting|fast.?paced|action|beat.?sync|quick cuts/.test(prompt);
     const cinematic = /cinematic|documentary|travel film|film look|storytelling/.test(prompt);
     const defaultClipDuration = fastPaced ? 2.8 : cinematic ? 5.5 : 4;
