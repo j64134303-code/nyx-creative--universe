@@ -26,13 +26,12 @@ function locationEvidence(meta = {}, query = "") {
     meta.Subregion?.value, meta.State?.value, meta.Province?.value,
     meta.Country?.value, meta.Coverage?.value, meta.Spatial?.value
   ].flat().map(plain).filter(Boolean).join(" ");
-  const queryWords = String(query || "").toLowerCase().match(/[a-z]{4,}/g) || [];
-  const locationWords = declaredLocation.toLowerCase().match(/[a-z]{4,}/g) || [];
-  const requestedLocation = queryWords.some(word =>
-    /\b(in|at|near|around|across|from)\s+/i.test(query) && locationWords.includes(word)
-  );
+  const queryText = String(query || "").trim();
+  const locationCue = queryText.match(/\b(?:in|at|near|around|across|from)\s+(?:the\s+)?([a-z][a-z\s'-]{1,45}?)(?=\s+(?:during|between|throughout|for|about|with|using|from|on|in)\b|[,.;]|$)/i);
+  const requestedPlace = locationCue?.[1]?.trim().replace(/\s+/g, " ") || "";
+  const locationText = declaredLocation.toLowerCase();
   const hasLocation = Boolean(declaredLocation || gpsVerified);
-  const matchesRequestedLocation = !requestedLocation || locationWords.some(word => queryWords.includes(word));
+  const matchesRequestedLocation = !requestedPlace || Boolean(locationText && locationText.includes(requestedPlace.toLowerCase()));
   const verified = hasLocation && matchesRequestedLocation;
   return {
     verified,
