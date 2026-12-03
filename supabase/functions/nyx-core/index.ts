@@ -2239,14 +2239,14 @@ function isKenyaEventMediaRelevant(
   const normalizedMessage = message.toLowerCase();
   const eventPattern = /\b(protest|protests|protester|protesters|demonstration|demonstrations|march|marches|rally|rallies|riot|riots|unrest|clash|clashes|police|tear gas|water cannon|arrest|arrests|strike|finance bill|tax hike)\b/i;
   if (!eventPattern.test(searchable)) return false;
+  const hasKenyaPlaceMention = [...KENYA_RECORDING_LOCATIONS, ...Object.keys(KENYA_LOCATION_ALIASES)]
+    .some(place => searchable.includes(place.toLowerCase()));
   const financeBillRequest = /finance\s*bill|anti.?finance|tax.?hike|tax.?bill|finance.?bill.?2024/i.test(normalizedMessage);
   if (financeBillRequest) {
     const financeBillEvidence = /finance\s*bill|anti.?finance|tax.?hike|tax.?bill|finance.?bill.?2024|proposed.?tax/i.test(searchable);
-    const KenyaEvidence = /\bkenya\b|\bnairobi\b|\bmombasa\b|\bkisumu\b|\bnakuru\b|\beldoret\b/i.test(searchable);
-    return financeBillEvidence && (hasRecordingLocation || KenyaEvidence);
+    return financeBillEvidence && (hasRecordingLocation || hasKenyaPlaceMention);
   }
-  const KenyaEvidence = /\bkenya\b|\bkenyan\b|\bnairobi\b|\bmombasa\b|\bkisumu\b|\bnakuru\b|\beldoret\b/i.test(searchable);
-  return hasRecordingLocation || KenyaEvidence;
+  return hasRecordingLocation || hasKenyaPlaceMention;
 }
 
 async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
