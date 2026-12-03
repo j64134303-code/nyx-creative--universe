@@ -2132,7 +2132,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
     "clip", "clips", "film", "movie", "edit", "editing", "create", "make",
     "produce", "assemble", "use", "using", "for", "with", "and", "the", "a",
     "an", "to", "of", "in", "on", "about", "my", "this", "that", "into",
-    "cinematic", "music", "song", "soundtrack", "score", "audio", "track", "sad", "rage", "dark", "angry", "powerful", "emotional", "moody", "epic", "seconds", "second", "minute", "minutes"
+    "cinematic", "documentary", "documentaries", "music", "song", "soundtrack", "score", "audio", "track", "sad", "rage", "dark", "angry", "powerful", "emotional", "moody", "epic", "seconds", "second", "minute", "minutes"
   ]);
   const terms = message.toLowerCase()
     .replace(/https?:\/\/\S+/g, " ")
@@ -2142,11 +2142,10 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
     .slice(0, 6);
   if (!terms.length) return [];
   const phrase = terms.join(" ");
-  const searchTerms = [
+  const searchTerms = [...new Set([
     phrase + " filetype:video",
-    phrase + " footage filetype:video",
-    terms.slice(0, 3).join(" ") + " video filetype:video"
-  ];
+    terms[0] + " filetype:video"
+  ])];
   const endpoint = "https://commons.wikimedia.org/w/api.php";
   const headers = { "User-Agent": "NYXCreativeStudio/1.0 (video research)" };
   const collected = new Map<number, ResearchSource>();
@@ -2219,7 +2218,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
     "clip", "clips", "film", "films", "movie", "movies", "edit", "editing",
     "create", "make", "produce", "assemble", "use", "using", "for", "with",
     "and", "the", "a", "an", "to", "of", "in", "on", "about", "my", "this",
-    "that", "into", "cinematic", "music", "song", "soundtrack", "score", "audio", "track", "sad", "rage", "dark", "angry", "powerful", "emotional", "moody", "epic", "seconds", "second", "minute", "minutes"
+    "that", "into", "cinematic", "documentary", "documentaries", "music", "song", "soundtrack", "score", "audio", "track", "sad", "rage", "dark", "angry", "powerful", "emotional", "moody", "epic", "seconds", "second", "minute", "minutes"
   ]);
   const terms = message.toLowerCase()
     .replace(/https?:\/\/\S+/g, " ")
@@ -2246,7 +2245,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
     if (!response.ok) return [];
     const payload = await response.json();
     const docs = Array.isArray(payload?.response?.docs) ? payload.response.docs : [];
-    const candidates = docs.slice(0, 10);
+    const candidates = docs.slice(0, 6);
 
     const inspected = await Promise.all(candidates.map(async (doc: Record<string, unknown>) => {
       const identifier = safeString(doc.identifier, 180);
@@ -2254,7 +2253,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
       try {
         const metadataResponse = await fetch(
           "https://archive.org/metadata/" + encodeURIComponent(identifier),
-          { signal: AbortSignal.timeout(7000) }
+          { signal: AbortSignal.timeout(5000) }
         );
         if (!metadataResponse.ok) return null;
         const metadataPayload = await metadataResponse.json();
