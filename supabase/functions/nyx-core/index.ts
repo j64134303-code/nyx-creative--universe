@@ -6212,6 +6212,39 @@ async function analyzeNYXAttachments(attachments: NYXAttachment[]): Promise<stri
   return notes.length ? "\n\nATTACHED MEDIA ANALYSIS (only report what these results actually establish):\n" + notes.join("\n\n") : "";
 }
 
+async function handleEngineStatusRequest(request: Request): Promise<Response> {
+  const corsHeaders = getCorsHeaders(request.headers.get("origin"));
+  try {
+    validateEnvironment();
+    if (!validateRequestOrigin(request)) throw new Error("This application origin is not allowed.");
+    await authenticateRequest(request);
+    const runwayConfigured = Boolean(Deno.env.get("RUNWAYML_API_SECRET"));
+    const tiktokConfigured = Boolean(Deno.env.get("TIKTOK_CLIENT_KEY") && Deno.env.get("TIKTOK_CLIENT_SECRET") && Deno.env.get("TIKTOK_TOKEN_ENCRYPTION_KEY"));
+    const engines = [
+      { id: "nyx-ai-groq", name: "NYX AI — Groq", category: "AI", status: GROQ_API_KEY ? "configured_unverified" : "missing_credentials", note: GROQ_API_KEY ? "API key is present; live model request not tested by this check." : "Add GROQ_API_KEY to Supabase Edge Function secrets." },
+      { id: "nyx-ai-openrouter", name: "NYX AI — OpenRouter fallback", category: "AI", status: OPENROUTER_API_KEY ? "configured_unverified" : "missing_credentials", note: OPENROUTER_API_KEY ? "API key is present; live model request not tested by this check." : "Add OPENROUTER_API_KEY to Supabase Edge Function secrets." },
+      { id: "research-tavily", name: "Web research — Tavily", category: "Research", status: TAVILY_API_KEY ? "configured_unverified" : "missing_credentials", note: TAVILY_API_KEY ? "API key is present; a live search has not been run." : "Add TAVILY_API_KEY to enable Tavily-backed search." },
+      { id: "video-runway", name: "AI video generation — Runway", category: "Media", status: runwayConfigured ? "configured_unverified" : "missing_credentials", note: runwayConfigured ? "Secret is present; use Film Studio's read-only Runway connection check to verify it. Generation is not tested here." : "Add RUNWAYML_API_SECRET. Paid generations still require your approval." },
+      { id: "tiktok", name: "TikTok account connection and publishing", category: "Publishing", status: tiktokConfigured ? "configured_unverified" : "missing_credentials", note: tiktokConfigured ? "OAuth secrets are present; connect a creator account in Account and complete TikTok authorization." : "Requires TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET and TIKTOK_TOKEN_ENCRYPTION_KEY, plus TikTok app permissions." },
+      { id: "speech-transcription", name: "Speech transcription — Groq Whisper", category: "Audio", status: GROQ_API_KEY ? "configured_unverified" : "missing_credentials", note: GROQ_API_KEY ? "Uses the Groq key; a live transcription has not been tested." : "Requires GROQ_API_KEY." },
+      { id: "video-editor", name: "Browser video editor and export", category: "Media", status: "built_in_unverified", note: "Editor code exists; real mobile MP4 export and long-file reliability still need device testing." },
+      { id: "image-generation", name: "Image generation", category: "Media", status: "not_implemented", note: "No image-generation provider is connected in the current application." },
+      { id: "music-generation", name: "Original music and beat generation", category: "Audio", status: "not_implemented", note: "No music-generation provider is connected. Audio discovery and mixing imported files are separate capabilities." },
+      { id: "text-to-speech", name: "Narration and audiobook text-to-speech", category: "Audio", status: "not_implemented", note: "No rendered TTS provider is connected." },
+      { id: "animation-render", name: "Animation rendering", category: "Media", status: "not_implemented", note: "Animation planning exists; no render engine is connected." },
+      { id: "game-build", name: "Game build and runtime", category: "Interactive", status: "not_implemented", note: "Game design workflows exist; no build/runtime service is connected." },
+      { id: "nyx-social", name: "NYX Reels social network", category: "Social", status: "not_implemented", note: "The Reels screen is still a placeholder; feed, follows, comments, likes and messaging are not backed by a social database." }
+    ];
+    return new Response(JSON.stringify({ success: true, checkedAt: new Date().toISOString(), verification: "secret_presence_only", engines }), {
+      status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" }
+    });
+  } catch (error) {
+    return new Response(JSON.stringify({ success: false, error: getSafeErrorMessage(error) }), {
+      status: 401, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" }
+    });
+  }
+}
+
 async function handleNYXRequest(
   request: Request,
   body: Record<string, unknown>
@@ -6656,6 +6689,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
           }
         }
       );
+    }
+
+    if (body.action === "engine_status") {
+      return await handleEngineStatusRequest(request);
     }
 
     isVideoAction = typeof body.action === "string" && body.action.startsWith("video_");
