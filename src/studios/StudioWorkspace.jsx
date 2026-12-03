@@ -698,9 +698,15 @@ export default function StudioWorkspace({
         explicitlyRequestsAIGeneration &&
         /\b(create|generate|make|render|produce|build)\b/.test(normalizedCreatorMessage) &&
         /\b(video|clip|scene|shot|montage|reel|trailer|footage|film|sequence)\b/.test(normalizedCreatorMessage);
-      const isFilmEditRequest = studioId === "film" && (isVideoCreationRequest ||
+      const isFilmEditRequest = studioId === "film" && (
+        isVideoCreationRequest ||
+        // A request to find/source real footage is itself an executable
+        // film workflow. Route it through live research and the import path,
+        // even when the wording does not also say "edit", "montage" or "make".
+        asksForRealMedia ||
         /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|layer|composit(?:e|ing)|keyframe|chroma|mask|blend|opacity|colour|color|brightness|contrast|saturation|filter|effect|fade|dissolve|wipe|music|audio|soundtrack|score|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|dialogue|voiceover|narration|mute|volume|beat.?sync|bpm|synchroni[sz]e|sync|slow|speed|zoom|crop|pan|darken|lighten|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage) ||
-        (asksForRealMedia && /\b(make|create|produce|build|assemble|edit|turn)\b[\s\S]{0,90}\b(film|video|montage|reel|trailer|sequence)\b/i.test(creatorMessage)));
+        (asksForRealMedia && /\b(make|create|produce|build|assemble|edit|turn)\b[\s\S]{0,90}\b(film|video|montage|reel|trailer|sequence)\b/i.test(creatorMessage))
+      );
       const hasVideoProjectAssets = requestAssets.some(asset => asset.asset_type === "video" && asset.signedUrl);
       const hasVisualProjectAssets = requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
       const isRealFootageOnlyRequest = studioId === "film" && !explicitlyRequestsAIGeneration && (
