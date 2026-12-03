@@ -2237,7 +2237,6 @@ function isKenyaEventMediaRelevant(
 ): boolean {
   const searchable = searchableValue.toLowerCase().replace(/[^a-z0-9]+/g, " ");
   const normalizedMessage = message.toLowerCase();
-  const eventPattern = /\b(protest|protests|protester|protesters|demonstration|demonstrations|march|marches|rally|rallies|riot|riots|unrest|clash|clashes|police|tear gas|water cannon|arrest|arrests|strike|finance bill|tax hike)\b/i;
   if (!eventPattern.test(searchable)) return false;
   const financeBillRequest = /finance\s*bill|anti.?finance|tax.?hike|tax.?bill|finance.?bill.?2024/i.test(normalizedMessage);
   if (financeBillRequest) {
