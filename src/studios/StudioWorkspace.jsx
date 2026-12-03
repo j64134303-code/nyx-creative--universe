@@ -960,11 +960,11 @@ export default function StudioWorkspace({
           const candidates = output.research.sources.filter(source =>
             ["Wikimedia Commons", "Internet Archive"].includes(source.platform) &&
             source.verified === true &&
-            (!/\\b(kenya|kenyan)\\b/i.test(finalCreatorMessage) || Boolean(source.locationEvidence)) &&
+            (!/\b(kenya|kenyan)\b/i.test(finalCreatorMessage) || Boolean(source.locationEvidence)) &&
             Boolean(source.contentEvidence) &&
             source.downloadUrl &&
-            /CC0|CC BY(?:-SA)? 4\\.0|CC BY(?:-SA)? 3\\.0|Public domain/i.test(source.license || "") &&
-            !/\\b(nc|non.?commercial|no.?derivatives|nd)\\b/i.test(source.license || "") &&
+            /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(source.license || "") &&
+            !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(source.license || "") &&
             Number(source.fileSizeBytes) > 0 && Number(source.fileSizeBytes) <= 50 * 1024 * 1024
           ).slice(0, 5);
           for (const source of candidates) {
