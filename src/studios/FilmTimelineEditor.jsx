@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
+const MIN_EXPORT_SECONDS = 180;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
 function layerFilter(layer) {
   const effects = { none: "", mono: "grayscale(1)", sepia: "sepia(0.85)", vivid: "saturate(1.6) contrast(1.12)", invert: "invert(1)", cool: "hue-rotate(165deg) saturate(1.15)" };
@@ -206,7 +207,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           id: asset.id,
           segmentId: "import-" + asset.id,
           start: 0,
-          end: 5,
+          end: Number(asset.metadata?.durationSeconds) > 0
+            ? Number(asset.metadata.durationSeconds)
+            : Math.ceil(180 / Math.max(1, addedVideos.length)),
           transition: "fade",
           audioEnabled: true,
           audioVolume: 100
@@ -411,7 +414,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   function addClip(asset) {
     setClips(current => [
       ...current,
-      { id: asset.id, segmentId: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), start: 0, end: asset.asset_type === "image" ? 4 : 5, transition: "fade", audioEnabled: true, audioVolume: 100 }
+      { id: asset.id, segmentId: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), start: 0, end: asset.asset_type === "image" ? 4 : (Number(asset.metadata?.durationSeconds) > 0 ? Number(asset.metadata.durationSeconds) : 180), transition: "fade", audioEnabled: true, audioVolume: 100 }
     ]);
     setMessage("");
   }
@@ -715,6 +718,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const rate = item.asset.asset_type === "video" ? clamp(item.clip.playbackRate || 1, 0.25, 4) : 1;
         return sum + sourceDuration / rate;
       }, 0);
+      if (total < MIN_EXPORT_SECONDS) {
+        throw new Error("NYX requires at least 3 minutes (180 seconds) of real timeline content before export. Add more suitable footage or use longer source segments. NYX will not loop or duplicate clips to fake the duration.");
+      }
       const effectiveAudioTracks = audioTracks.length ? audioTracks : (musicId ? [{ id: "legacy-music", assetId: musicId, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: musicSettings.fadeIn == null ? 0.5 : Number(musicSettings.fadeIn), fadeOut: musicSettings.fadeOut == null ? 0.5 : Number(musicSettings.fadeOut) }] : []);
       const includeClipAudio = prepared.some(item => item.asset.asset_type === "video" && item.clip.audioEnabled !== false);
       if (effectiveAudioTracks.length || includeClipAudio) {
@@ -1068,8 +1074,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const fastPaced = /energetic|exciting|fast.?paced|action|beat.?sync|quick cuts/.test(prompt);
     const cinematic = /cinematic|documentary|travel film|film look|storytelling/.test(prompt);
     const defaultClipDuration = fastPaced ? 2.8 : cinematic ? 5.5 : 4;
+    const targetSecondsPerSource = Math.ceil(180 / Math.max(1, visualAssets.length));
     let nextClips = visualAssets.map((asset, index) => {
-      const baseDuration = clamp(autoCommand.clipDuration || (asset.asset_type === "image" ? defaultClipDuration : Math.max(defaultClipDuration, 5)), 1, 30);
+      const sourceDuration = Number(asset.metadata?.durationSeconds || asset.metadata?.duration || 0);
+      const baseDuration = clamp(
+        autoCommand.clipDuration ||
+          (asset.asset_type === "image" ? defaultClipDuration : (sourceDuration > 0 ? sourceDuration : Math.max(defaultClipDuration, targetSecondsPerSource))),
+        1,
+        1800
+      );
       // Conversational trim commands apply to the opening of the first clip
       // and the ending of the final clip; intermediate clips stay untouched.
       const start = asset.asset_type === "video" && index === 0
