@@ -193,10 +193,19 @@ export function interpolateMotionCompensatedFrames(previous, current, width, hei
     const b = data[(y1 * width + x0) * 4 + channel] * (1 - fx) + data[(y1 * width + x1) * 4 + channel] * fx;
     return a * (1 - fy) + b * fy;
   };
+  const vectorAt = (x, y) => {
+    const gridX = Math.max(0, Math.min(columns - 1, x * columns / width - 0.5));
+    const gridY = Math.max(0, Math.min(rows - 1, y * rows / height - 0.5));
+    const x0 = Math.floor(gridX), y0 = Math.floor(gridY);
+    const x1 = Math.min(columns - 1, x0 + 1), y1 = Math.min(rows - 1, y0 + 1);
+    const fx = gridX - x0, fy = gridY - y0;
+    const a = vectors[y0 * columns + x0], b = vectors[y0 * columns + x1];
+    const c = vectors[y1 * columns + x0], d = vectors[y1 * columns + x1];
+    const blend = key => (a[key] * (1-fx) + b[key] * fx) * (1-fy) + (c[key] * (1-fx) + d[key] * fx) * fy;
+    return { x: blend("x"), y: blend("y") };
+  };
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    const gx = Math.min(columns - 1, Math.floor(x * columns / width));
-    const gy = Math.min(rows - 1, Math.floor(y * rows / height));
-    const vector = vectors[gy * columns + gx];
+    const vector = vectorAt(x, y);
     const previousX = x - vector.x * p, previousY = y - vector.y * p;
     const currentX = x + vector.x * (1 - p), currentY = y + vector.y * (1 - p);
     const i = (y * width + x) * 4;
