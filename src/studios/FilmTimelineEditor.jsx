@@ -1271,9 +1271,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                 const previousFrame = new Uint8ClampedArray(item.opticalFlowPrevious);
                 const nextFrame = new Uint8ClampedArray(currentFrame.data);
                 const sourceTime = Number(item.element?.currentTime || 0);
+                const inferenceStartedAt = performance.now();
                 item.rifePending = true;
                 rifeInterpolator.interpolate(previousFrame, nextFrame, flowWidth, flowHeight, 0.5).then(interpolated => {
                   const currentTime = Number(item.element?.currentTime || 0);
+                  if (performance.now() - inferenceStartedAt > 180) { item.rifeFailed = true; return; }
                   if (!interpolated || Math.abs(currentTime - sourceTime) > 0.2) return;
                   const rifeCanvas = item.rifeCanvas ||= document.createElement("canvas");
                   rifeCanvas.width = flowWidth; rifeCanvas.height = flowHeight;
@@ -1282,7 +1284,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                   rifeImage.data.set(interpolated.data);
                   rifeContext.putImageData(rifeImage, 0, 0);
                   item.rifeSourceTime = sourceTime;
-                  item.rifeReadyUntil = performance.now() + 40;
+                  item.rifeReadyUntil = performance.now() + 65;
                 }).catch(() => { item.rifeFailed = true; }).finally(() => { item.rifePending = false; });
               } else if (changed && item.opticalFlowPrevious && (!rifeInterpolator || item.rifeFailed)) {
                 const interpolated = interpolateMotionCompensatedFrames(item.opticalFlowPrevious, currentFrame.data, flowWidth, flowHeight, 0.5, { columns: 16, rows: 9, radius: 6, patch: 3 });
@@ -1292,7 +1294,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                 const fallbackImage = fallbackContext.createImageData(flowWidth, flowHeight);
                 fallbackImage.data.set(interpolated.data);
                 fallbackContext.putImageData(fallbackImage, 0, 0);
-                item.opticalFlowFallbackUntil = performance.now() + 40;
+                item.opticalFlowFallbackUntil = performance.now() + 65;
               }
               if (changed || !item.opticalFlowPrevious) item.opticalFlowPrevious = new Uint8ClampedArray(currentFrame.data);
               const frameTime = Number(item.element?.currentTime || 0);
