@@ -1117,11 +1117,16 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           ctx.save();
           ctx.globalAlpha = alpha;
           const effectFilters = { vintage: "sepia(0.38) contrast(1.12) saturate(0.82)", noir: "grayscale(1) contrast(1.25)", dreamy: "blur(0.6px) saturate(1.15)", invert: "invert(1)", sepia: "sepia(1)" };
-          ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", effectFilters[clip.clipEffect] || "", `brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`, Number(clip.blur) > 0 ? `blur(${clamp(clip.blur, 0, 20)}px)` : ""].filter(Boolean).join(" ");
+          const temperature = clamp(clip.colourTemperature || 0, -100, 100);
+          const tint = clamp(clip.tint || 0, -100, 100);
+          const highlight = clamp(clip.highlights || 0, -100, 100);
+          const shadow = clamp(clip.shadows || 0, -100, 100);
+          ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", effectFilters[clip.clipEffect] || "", `brightness(${clamp(brightness + shadow * 0.18 + highlight * 0.08, 40, 180)}%)`, `contrast(${clamp(contrast + Math.abs(highlight) * 0.08, 40, 180)}%)`, `saturate(${saturation}%)`, temperature > 0 ? `sepia(${temperature / 700})` : temperature < 0 ? `hue-rotate(${temperature * -0.18}deg)` : "", tint ? `hue-rotate(${tint * 0.12}deg)` : "", Number(clip.blur) > 0 ? `blur(${clamp(clip.blur, 0, 20)}px)` : ""].filter(Boolean).join(" ");
           ctx.translate(width / 2 + width * clamp(Number(clip.panX) || 0, -100, 100) / 100, height / 2 + height * clamp(Number(clip.panY) || 0, -100, 100) / 100);
           ctx.rotate((Number(clip.rotation) || 0) * Math.PI / 180);
           ctx.scale(clip.mirrorX ? -1 : 1, clip.mirrorY ? -1 : 1);
-          ctx.drawImage(target, -dw / 2, -dh / 2, dw, dh);
+          const keyedTarget = clip.chromaKeyColor ? getChromaKeyCanvas(target, item.keyCanvas ||= document.createElement("canvas"), clip.chromaKeyColor, 80) : target;
+          ctx.drawImage(keyedTarget, -dw / 2, -dh / 2, dw, dh);
           ctx.restore();
         };
         drawClipImage(element, item.clip, 1);
@@ -1253,18 +1258,21 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const length = Math.max(0.5, (item.clip.end - item.clip.start) / playbackRate);
         if (item.asset.asset_type === "video") {
           item.element.playbackRate = clipRateAtProgress(item.clip, 0);
-          const needsSeek = Math.abs(Number(item.element.currentTime || 0) - Number(item.clip.start || 0)) > 0.05;
-          item.element.currentTime = item.clip.start;
+          const freezeOffset = Number.isFinite(item.clip.freezeFrameAt) ? clamp(item.clip.freezeFrameAt, 0, Math.max(0, Number(item.clip.end) - Number(item.clip.start) - 0.05)) : 0;
+          const initialSourceTime = item.clip.freezeFrame ? Number(item.clip.start) + freezeOffset : Number(item.clip.start);
+          const needsSeek = Math.abs(Number(item.element.currentTime || 0) - initialSourceTime) > 0.05;
+          item.element.currentTime = initialSourceTime;
           if (needsSeek) await waitFor(item.element, "seeked", 90000);
           if (item.element.readyState < 3) await waitFor(item.element, "canplay", 90000);
-          await item.element.play();
+          if (item.clip.freezeFrame) item.element.pause();
+          else await item.element.play();
         }
         const started = performance.now();
         await new Promise(resolve => {
           const tick = now => {
             if (cancelExportRef.current) { resolve(); return; }
             const local = Math.min(length, (now - started) / 1000);
-            if (item.asset.asset_type === "video") item.element.playbackRate = clipRateAtProgress(item.clip, local / Math.max(0.05, length));
+            if (item.asset.asset_type === "video" && !item.clip.freezeFrame) item.element.playbackRate = clipRateAtProgress(item.clip, local / Math.max(0.05, length));
 
             if (item.asset.asset_type === "video" && item.element.currentTime < item.clip.start + local) {
               // Video playback advances independently; this guard only keeps the timeline clock monotonic.
@@ -1593,7 +1601,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         transition: index === 0 ? "cut" : (autoCommand.transition || (cinematic
           ? (index % 3 === 1 ? "dissolve" : index % 3 === 2 ? "fade" : "zoom")
           : fastPaced ? (index % 3 === 1 ? "wipe" : "cut") : "fade")),
-        zoom: autoCommand.zoom || 1,
+        zoom: autoCommand.autoReframe ? Math.max(Number(autoCommand.zoom) || 1, 1.08) : (autoCommand.zoom || 1),
+        autoReframe: Boolean(autoCommand.autoReframe),
+        freezeFrame: Boolean(autoCommand.freezeFrame),
+        freezeFrameAt: Number.isFinite(autoCommand.freezeFrameAt) ? autoCommand.freezeFrameAt : null,
+        chromaKeyColor: autoCommand.chromaKeyColor || "",
+        colourTemperature: Number(autoCommand.colourTemperature) || 0,
+        tint: Number(autoCommand.tint) || 0,
+        highlights: Number(autoCommand.highlights) || 0,
+        shadows: Number(autoCommand.shadows) || 0,
         panX: autoCommand.panX || 0,
         panY: autoCommand.panY || 0,
         rotation: autoCommand.rotation || 0,
