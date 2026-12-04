@@ -1154,7 +1154,22 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               item.stabilizationOffset = { x: averageX - state.pathX, y: averageY - state.pathY };
             } catch { item.stabilizationOffset = { x: 0, y: 0 }; }
           }
-          const crop = clip.autoReframe ? (clip.reframeCrop || calculateReframeCrop(sourceWidth, sourceHeight, width / height)) : null;
+          if (clip.motionTrack && target.videoWidth && typeof window !== "undefined" && typeof window.FaceDetector === "function") {
+            const now = performance.now();
+            if (!item.faceDetector) { try { item.faceDetector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 5 }); } catch {} }
+            if (item.faceDetector && now - (item.lastFaceDetectAt || 0) > 250 && !item.faceDetectPending) {
+              item.lastFaceDetectAt = now; item.faceDetectPending = true;
+              item.faceDetector.detect(target).then(faces => {
+                const boxes = (faces || []).map(face => face.boundingBox).filter(Boolean);
+                if (boxes.length) {
+                  const left = Math.min(...boxes.map(box => box.x)), top = Math.min(...boxes.map(box => box.y));
+                  const right = Math.max(...boxes.map(box => box.x + box.width)), bottom = Math.max(...boxes.map(box => box.y + box.height));
+                  item.motionCrop = calculateReframeCrop(sourceWidth, sourceHeight, width / height, { x: left, y: top, width: right - left, height: bottom - top });
+                }
+              }).catch(() => {}).finally(() => { item.faceDetectPending = false; });
+            }
+          }
+          const crop = (clip.autoReframe || clip.motionTrack) ? (item.motionCrop || clip.reframeCrop || calculateReframeCrop(sourceWidth, sourceHeight, width / height)) : null;
           let keyedTarget = target;
           if (clip.backgroundRemoval && target.videoWidth) {
             try {
