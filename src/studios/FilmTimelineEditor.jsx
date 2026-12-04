@@ -778,16 +778,25 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (!Number.isFinite(bpm) || !bestLag || bestScore <= 0) throw new Error("NYX could not detect a reliable beat. You can still edit the clip timings manually.");
       setBeatBpm(bpm);
       const secondsPerBeat = 60 / bpm;
+      let timelineCursor = 0;
       const beatAlignedClips = clipsToSync.map((clip, index) => {
         const asset = assets.find(a => a.id === clip.id);
-        const beatsPerClip = index === clipsToSync.length - 1 ? 4 : 2;
-        const target = secondsPerBeat * beatsPerClip;
+        const rate = asset?.asset_type === "video" ? clipAverageRate(clip) : 1;
         const sourceLength = Math.max(0.5, Number(clip.end) - Number(clip.start));
+        const timelineLength = sourceLength / rate;
+        const snappedTimelineLength = Math.max(secondsPerBeat, Math.round(timelineLength / secondsPerBeat) * secondsPerBeat);
+        const snappedSourceLength = snappedTimelineLength * rate;
         const maxDuration = asset?.asset_type === "image" ? 120 : sourceLength;
-        return { ...clip, end: Number(clip.start) + Math.min(target, maxDuration), transition: index === 0 ? "cut" : "fade" };
+        const adjustedLength = Math.min(maxDuration, Math.max(0.5, snappedSourceLength));
+        timelineCursor += adjustedLength / rate;
+        return {
+          ...clip,
+          end: Number(clip.start) + adjustedLength,
+          transition: index === 0 ? "cut" : index % 3 === 1 ? "dissolve" : index % 3 === 2 ? "fade" : "wipe"
+        };
       });
       setClips(beatAlignedClips);
-      const status = "Estimated " + bpm + " BPM and aligned the edit to 2-beat cuts (final clip 4 beats).";
+      const status = "Estimated " + bpm + " BPM. Clip boundaries were nudged to the nearest beat without shortening the edit to a few beats; total runtime remains approximately " + timelineCursor.toFixed(1) + " seconds.";
       setBeatMessage(status);
       autoBeatStatusRef.current = status;
     } catch (err) {
@@ -1676,6 +1685,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             const imported = await importOpenverseAudio(candidate, task.type, task.startAt);
             if (!imported) throw new Error(autoAudioStatusRef.current || "The audio file could not be imported.");
             importedCount += 1;
+            if (task.type === "music") {
+              await analyseAndSyncBeats(imported, nextClips);
+            }
           } catch (audioError) {
             failures.push(task.type + ": " + (audioError.message || "unavailable"));
           }
