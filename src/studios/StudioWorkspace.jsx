@@ -1230,8 +1230,8 @@ export default function StudioWorkspace({
         const tintMatch = creatorMessage.match(/\btint\s+(-?\d{1,3})\b/i);
         const highlightsMatch = creatorMessage.match(/\bhighlights?\s+(-?\d{1,3})\b/i);
         const shadowsMatch = creatorMessage.match(/\bshadows?\s+(-?\d{1,3})\b/i);
-        const keyframeMatch = creatorMessage.match(/\\b(zoom|rotation|rotate|pan\\s*x|pan\\s*y|brightness|contrast|saturation|temperature|warmth|tint|highlights?|shadows?|opacity)\\s+from\\s+(-?\\d+(?:\\.\\d+)?)\\s*%?\\s+to\\s+(-?\\d+(?:\\.\\d+)?)\\s*%?\\s+over\\s+(\\d+(?:\\.\\d+)?)\\s*(?:s|sec|seconds?)\\b/i);
-        const keyframeEasing = /\\bease[ -]?in[ -]?out\\b/i.test(creatorMessage) ? "ease-in-out" : /\\bease[ -]?in\\b/i.test(creatorMessage) ? "ease-in" : /\\bease[ -]?out\\b/i.test(creatorMessage) ? "ease-out" : "linear";
+        const keyframeMatch = creatorMessage.match(/\b(zoom|rotation|rotate|pan\s*x|pan\s*y|brightness|contrast|saturation|temperature|warmth|tint|highlights?|shadows?|opacity)\s+from\s+(-?\d+(?:\.\d+)?)\s*%?\s+to\s+(-?\d+(?:\.\d+)?)\s*%?\s+over\s+(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)\b/i);
+        const keyframeEasing = /\bease[ -]?in[ -]?out\b/i.test(creatorMessage) ? "ease-in-out" : /\bease[ -]?in\b/i.test(creatorMessage) ? "ease-in" : /\bease[ -]?out\b/i.test(creatorMessage) ? "ease-out" : "linear";
         const keyframeProperty = keyframeMatch ? ({ rotate: "rotation", "pan x": "panX", "pan y": "panY", temperature: "colourTemperature", warmth: "colourTemperature", highlights: "highlights", highlight: "highlights", shadows: "shadows", shadow: "shadows" }[keyframeMatch[1].toLowerCase()] || keyframeMatch[1].toLowerCase()) : null;
         const keyframeScale = keyframeProperty === "zoom" ? 0.01 : 1;
         const motionKeyframes = keyframeMatch ? {
