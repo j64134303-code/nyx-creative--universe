@@ -1140,6 +1140,16 @@ export default function StudioWorkspace({
         const overlayChromaKey = /\bgreen screen|key out green\b/i.test(creatorMessage) ? "green" : /\bblue screen|key out blue\b/i.test(creatorMessage) ? "blue" : undefined;
         const requestedTransition = creatorMessage.match(/\b(?:transition|transitions|between clips)[^.\n]{0,35}\b(cut|fade|dissolve|wipe|zoom)\b/i)?.[1]?.toLowerCase() || creatorMessage.match(/\b(cut|fade|dissolve|wipe|zoom)\s+transition\b/i)?.[1]?.toLowerCase();
         const explicitSpeed = Number(creatorMessage.match(/\b(0?\.\d+|[1-4](?:\.\d+)?)\s*x\b/i)?.[1]);
+        const zoomLevel = /\bzoom\s+(?:right )?in\b/i.test(creatorMessage) ? 1.2 : /\bzoom\s+out\b/i.test(creatorMessage) ? 0.85 : Number(creatorMessage.match(/\bzoom\s+(\d{2,3})\s*%/i)?.[1]) / 100;
+        const panX = /\bpan\s+left\b/i.test(creatorMessage) ? -12 : /\bpan\s+right\b/i.test(creatorMessage) ? 12 : 0;
+        const panY = /\bpan\s+up\b/i.test(creatorMessage) ? -12 : /\bpan\s+down\b/i.test(creatorMessage) ? 12 : 0;
+        const rotationMatch = creatorMessage.match(/\b(?:rotate|rotation)\s+(?:to\s+)?(-?\d{1,3})\s*(?:degrees?|°)?/i);
+        const clipRotation = rotationMatch ? Math.max(-180, Math.min(180, Number(rotationMatch[1]))) : 0;
+        const clipBlurMatch = creatorMessage.match(/\b(?:blur|soften)\s+(?:the\s+)?(?:footage|video|clip)?\s*(\d{1,2})\s*(?:px)?/i);
+        const clipBlur = clipBlurMatch ? Math.max(0, Math.min(20, Number(clipBlurMatch[1]))) : undefined;
+        const fitMode = /\b(?:fit|contain|show the whole frame)\b/i.test(creatorMessage) ? "contain" : /\b(?:fill frame|fill screen|crop to fill)\b/i.test(creatorMessage) ? "cover" : undefined;
+        const mirrorX = /\b(?:mirror|flip)\s+(?:it\s+)?horizontally\b|\bhorizontal mirror\b/i.test(creatorMessage);
+        const mirrorY = /\b(?:mirror|flip)\s+(?:it\s+)?vertically\b|\bvertical mirror\b/i.test(creatorMessage);
         const playbackRate = /\b(?:slow motion|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed)\b/i.test(creatorMessage) ? 0.5 :
           /\bquarter speed\b/i.test(creatorMessage) ? 0.25 :
           /\bdouble speed|twice as fast\b/i.test(creatorMessage) ? 2 :
@@ -1161,6 +1171,14 @@ export default function StudioWorkspace({
           splitAtSeconds,
           reorderClips,
           playbackRate,
+          zoom: Number.isFinite(zoomLevel) ? Math.max(0.5, Math.min(3, zoomLevel)) : undefined,
+          panX: panX || undefined,
+          panY: panY || undefined,
+          rotation: clipRotation || undefined,
+          blur: clipBlur,
+          fitMode,
+          mirrorX: mirrorX || undefined,
+          mirrorY: mirrorY || undefined,
           musicVolume: musicVolumeMatch ? Math.min(100, Number(musicVolumeMatch[1])) : undefined,
           dialogueVolume: dialogueVolumeMatch ? Math.min(100, Number(dialogueVolumeMatch[1])) : undefined,
           sfxVolume: sfxVolumeMatch ? Math.min(100, Number(sfxVolumeMatch[1])) : undefined,
