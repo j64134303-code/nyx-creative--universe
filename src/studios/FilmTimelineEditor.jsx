@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { estimateFrameTranslation, calculateReframeCrop, createPersonSegmenter, personBoundsFromMask, applyPersonMaskToImageData, extractPersonSegmentation, interpolateMotionCompensatedFrames, evaluateKeyframeCurves } from "./FilmAdvancedEffects";
+import { estimateFrameTranslation, estimateRobustCameraMotion, trackVisualSubject, calculateReframeCrop, createPersonSegmenter, personBoundsFromMask, applyPersonMaskToImageData, extractPersonSegmentation, interpolateMotionCompensatedFrames, evaluateKeyframeCurves } from "./FilmAdvancedEffects";
 
 const MIN_EXPORT_SECONDS = 180;
 function readVideoDuration(url) {
@@ -247,6 +247,7 @@ async function mergeNarrationWavChunks(chunks) {
 
 export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onSaveProject, onGenerateNarration, onTranscribeMedia, onSearchMusic, autoCommand = null, onAutoResult, hidden = false, assetsReady = true }) {
   const [clips, setClips] = useState([]);
+  const [keyframeProperty, setKeyframeProperty] = useState("zoom");
   const [verifiedVideoDurations, setVerifiedVideoDurations] = useState({});
   const [overlayLayers, setOverlayLayers] = useState([]);
   const [musicId, setMusicId] = useState("");
@@ -651,6 +652,27 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }));
   }
 
+  function setClipKeyframeFromGraph(segmentId, event) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (event.clientX - bounds.left) / Math.max(1, bounds.width)));
+    const y = Math.max(0, Math.min(1, 1 - (event.clientY - bounds.top) / Math.max(1, bounds.height)));
+    const ranges = { zoom: [0.5, 3], rotation: [-180, 180], panX: [-100, 100], panY: [-100, 100], opacity: [0, 100], brightness: [40, 180], contrast: [40, 180], saturation: [0, 220] };
+    const [minimum, maximum] = ranges[keyframeProperty] || [0, 100];
+    const clip = clips.find(item => (item.segmentId || item.id) === segmentId);
+    const duration = Math.max(0.5, Number(clip?.end) - Number(clip?.start));
+    const time = Math.round(x * duration * 100) / 100;
+    const value = Math.round((minimum + y * (maximum - minimum)) * 100) / 100;
+    setClips(current => current.map(item => {
+      if ((item.segmentId || item.id) !== segmentId) return item;
+      const frames = [...(item.motionKeyframes?.[keyframeProperty] || [])];
+      const nearest = frames.findIndex(frame => Math.abs(Number(frame.time) - time) < 0.12);
+      const nextFrame = { time, value, easing: "ease-in-out" };
+      if (nearest >= 0) frames[nearest] = nextFrame; else frames.push(nextFrame);
+      frames.sort((a, b) => a.time - b.time);
+      return { ...item, motionKeyframes: { ...(item.motionKeyframes || {}), [keyframeProperty]: frames } };
+    }));
+  }
+
   function splitClip(segmentId) {
     setClips(current => {
       const index = current.findIndex(c => (c.segmentId || c.id) === segmentId);
@@ -956,8 +978,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       let personSegmenter = null;
       let imagePersonSegmenter = null;
       let lastSegmentationTimestamp = 0;
-      const needsVideoPersonVision = clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "video") && (clip.autoReframe || clip.motionTrack || clip.backgroundRemoval));
-      const needsImagePersonVision = clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "image") && (clip.autoReframe || clip.motionTrack || clip.backgroundRemoval));
+      const needsVideoPersonVision = clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "video") && (clip.autoReframe || clip.backgroundRemoval));
+      const needsImagePersonVision = clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "image") && (clip.autoReframe || clip.backgroundRemoval));
       if (needsVideoPersonVision || needsImagePersonVision) setMessage("Loading on-device subject tools…");
       if (needsVideoPersonVision) personSegmenter = await createPersonSegmenter("VIDEO");
       if (needsImagePersonVision) imagePersonSegmenter = await createPersonSegmenter("IMAGE");
@@ -1135,8 +1157,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               const pixels = stabilizationContext.getImageData(0, 0, 96, 54).data;
               const state = item.stabilizationState ||= { previous: null, pathX: 0, pathY: 0, history: [] };
               if (state.previous) {
-                const shift = estimateFrameTranslation(state.previous, pixels, 96, 54, { radius: 6, step: 4, patch: 2 });
-                if (shift.confidence > 0.12) { state.pathX += shift.x; state.pathY += shift.y; }
+                const shift = estimateRobustCameraMotion(state.previous, pixels, 96, 54, { columns: 5, rows: 4 });
+                if (shift.confidence > 0.25) { state.pathX += shift.x; state.pathY += shift.y; }
               }
               state.previous = new Uint8ClampedArray(pixels);
               state.history.push({ x: state.pathX, y: state.pathY });
@@ -1164,6 +1186,23 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               });
             }
           }
+          if (clip.motionTrack && target.videoWidth) {
+            try {
+              const trackCanvas = item.trackCanvas ||= document.createElement("canvas");
+              trackCanvas.width = 160; trackCanvas.height = 90;
+              const trackContext = trackCanvas.getContext("2d", { willReadFrequently: true });
+              trackContext.drawImage(target, 0, 0, 160, 90);
+              const trackFrame = trackContext.getImageData(0, 0, 160, 90).data;
+              if (!item.visualSubject) item.visualSubject = { x: 0.5, y: 0.5, width: 0.28, height: 0.36 };
+              if (item.trackPrevious) {
+                const tracked = trackVisualSubject(item.trackPrevious, trackFrame, 160, 90, item.visualSubject, { radius: 14, patchRadius: 6 });
+                if (tracked && !tracked.lost) item.visualSubject = tracked;
+              }
+              item.trackPrevious = new Uint8ClampedArray(trackFrame);
+              const subject = item.visualSubject;
+              if (subject.confidence !== 0 || !item.trackedBounds) item.trackedBounds = { x: Math.max(0, (subject.x - subject.width / 2) * sourceWidth), y: Math.max(0, (subject.y - subject.height / 2) * sourceHeight), width: subject.width * sourceWidth, height: subject.height * sourceHeight };
+            } catch { /* Keep the last reliable subject position. */ }
+          }
           if (clip.opticalFlow && target.videoWidth && clipAverageRate(clip) < 1) {
             try {
               const flowSource = item.flowSourceCanvas ||= document.createElement("canvas");
@@ -1180,13 +1219,16 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                 changed = difference / Math.max(1, samples) > 1.5;
               }
               if (changed) {
-                const interpolated = interpolateMotionCompensatedFrames(item.opticalFlowPrevious, currentFrame.data, flowWidth, flowHeight, 0.5);
+                const interpolated = interpolateMotionCompensatedFrames(item.opticalFlowPrevious, currentFrame.data, flowWidth, flowHeight, 0.5, { columns: 12, rows: 7, radius: 6, patch: 3 });
                 const flowCanvas = item.opticalFlowCanvas ||= document.createElement("canvas");
-                flowCanvas.width = flowWidth; flowCanvas.height = flowHeight;
-                const flowOutput = flowCanvas.getContext("2d");
+                flowCanvas.width = sourceWidth; flowCanvas.height = sourceHeight;
+                const flowSmallCanvas = item.opticalFlowSmallCanvas ||= document.createElement("canvas");
+                flowSmallCanvas.width = flowWidth; flowSmallCanvas.height = flowHeight;
+                const flowOutput = flowSmallCanvas.getContext("2d");
                 const frame = flowOutput.createImageData(flowWidth, flowHeight);
                 frame.data.set(interpolated.data);
                 flowOutput.putImageData(frame, 0, 0);
+                flowCanvas.getContext("2d").drawImage(flowSmallCanvas, 0, 0, sourceWidth, sourceHeight);
                 item.opticalFlowPending = true;
               }
               if (changed || !item.opticalFlowPrevious) item.opticalFlowPrevious = new Uint8ClampedArray(currentFrame.data);
@@ -1197,7 +1239,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             } catch { /* If frame interpolation is unsupported, render the original source frame. */ }
           }
           const crop = (clip.autoReframe || clip.motionTrack)
-            ? calculateReframeCrop(sourceWidth, sourceHeight, width / height, item.personBounds || null)
+            ? calculateReframeCrop(sourceWidth, sourceHeight, width / height, item.personBounds || item.trackedBounds || null)
             : null;
           let keyedTarget = target;
           if (clip.backgroundRemoval && item.personMask) {
@@ -1230,6 +1272,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           ctx.translate(width / 2 + width * clamp(Number(clip.panX) || 0, -100, 100) / 100 + (item.stabilizationOffset?.x || 0) * width / 96, height / 2 + height * clamp(Number(clip.panY) || 0, -100, 100) / 100 + (item.stabilizationOffset?.y || 0) * height / 54);
           ctx.rotate((Number(clip.rotation) || 0) * Math.PI / 180);
           ctx.scale(clip.mirrorX ? -1 : 1, clip.mirrorY ? -1 : 1);
+          if (clip.stabilize) ctx.scale(1.08, 1.08);
           if (clip.chromaKeyColor) keyedTarget = getChromaKeyCanvas(keyedTarget, item.keyCanvas ||= document.createElement("canvas"), clip.chromaKeyColor, 80);
           const keyedWidth = keyedTarget.videoWidth || keyedTarget.naturalWidth || keyedTarget.width || sourceWidth;
           const keyedHeight = keyedTarget.videoHeight || keyedTarget.naturalHeight || keyedTarget.height || sourceHeight;
@@ -2236,6 +2279,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               <label>Transition<select value={clip.transition} onChange={e => updateClip(segmentId, "transition", e.target.value)}><option value="cut">Cut</option><option value="fade">Crossfade</option><option value="dissolve">Dissolve</option><option value="wipe">Wipe</option><option value="zoom">Zoom</option></select></label>
               <button type="button" onClick={() => moveClip(index, -1)} disabled={index === 0}>↑</button>
               <button type="button" onClick={() => moveClip(index, 1)} disabled={index === clips.length - 1}>↓</button>
+            </div>
+            <div className="nyx-keyframe-editor" style={{ marginTop: 10, padding: 10, border: "1px solid rgba(170,130,220,.25)", borderRadius: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}><strong>Motion graph</strong><select aria-label="Keyframe property" value={keyframeProperty} onChange={event => setKeyframeProperty(event.target.value)}><option value="zoom">Zoom</option><option value="rotation">Rotation</option><option value="panX">Pan X</option><option value="panY">Pan Y</option><option value="opacity">Opacity</option><option value="brightness">Brightness</option><option value="contrast">Contrast</option><option value="saturation">Saturation</option></select><small>Tap the graph to add or move a keyframe</small></div>
+              {(() => { const frames = clip.motionKeyframes?.[keyframeProperty] || []; const duration = Math.max(.5, Number(clip.end) - Number(clip.start)); const range = ({zoom:[.5,3],rotation:[-180,180],panX:[-100,100],panY:[-100,100],opacity:[0,100],brightness:[40,180],contrast:[40,180],saturation:[0,220]})[keyframeProperty] || [0,100]; const point = frame => `${Math.max(0,Math.min(100,Number(frame.time)/duration*100))},${100-Math.max(0,Math.min(100,(Number(frame.value)-range[0])/(range[1]-range[0])*100))}`; return <svg viewBox="0 0 100 100" role="img" aria-label={`${keyframeProperty} animation curve`} onPointerDown={event => setClipKeyframeFromGraph(segmentId,event)} style={{ width: "100%", height: 120, display: "block", touchAction: "none", background: "rgba(8,5,15,.8)", borderRadius: 8, marginTop: 8 }}><path d="M0 0V100H100" fill="none" stroke="rgba(190,170,220,.35)" strokeWidth=".7"/><path d={frames.length > 1 ? `M${frames.map(point).join(" L")}` : "M0 50 L100 50"} fill="none" stroke="#b99aff" strokeWidth="2"/>{frames.map((frame,index)=><circle key={`${frame.time}-${index}`} cx={Math.max(0,Math.min(100,Number(frame.time)/duration*100))} cy={100-Math.max(0,Math.min(100,(Number(frame.value)-range[0])/(range[1]-range[0])*100))} r="3.2" fill="#fff" stroke="#9a6cff" strokeWidth="1.5"/> )}</svg>; })()}
+              <small>{(clip.motionKeyframes?.[keyframeProperty] || []).length} keyframes · clip-local time</small>
             </div>
           </div>;
         })}

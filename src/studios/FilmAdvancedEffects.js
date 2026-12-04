@@ -234,3 +234,66 @@ export function evaluateKeyframeCurves(clip, timeSeconds = 0) {
   }
   return result;
 }
+
+
+// Track a user-selected visual region even when it is not a person.
+// The caller supplies the initial normalized subject rectangle; matching is
+// performed on luminance patches with a confidence gate to avoid wild jumps.
+export function trackVisualSubject(previous, current, width, height, subject, options = {}) {
+  if (!previous || !current || previous.length !== current.length || !width || !height) return null;
+  const radius = Math.max(2, Math.min(24, Math.floor(options.radius || 12)));
+  const patchRadius = Math.max(2, Math.min(12, Math.floor(options.patchRadius || 5)));
+  const cx = Math.round((Number(subject?.x) || 0.5) * width);
+  const cy = Math.round((Number(subject?.y) || 0.5) * height);
+  const toLum = (data, x, y) => {
+    const i = (Math.max(0, Math.min(height - 1, y)) * width + Math.max(0, Math.min(width - 1, x))) * 4;
+    return data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+  };
+  let best = { x: 0, y: 0, error: Infinity }, second = Infinity;
+  for (let dy = -radius; dy <= radius; dy += 2) for (let dx = -radius; dx <= radius; dx += 2) {
+    let error = 0, count = 0;
+    for (let py = -patchRadius; py <= patchRadius; py += 2) for (let px = -patchRadius; px <= patchRadius; px += 2) {
+      error += Math.abs(toLum(previous, cx + px, cy + py) - toLum(current, cx + dx + px, cy + dy + py));
+      count++;
+    }
+    error /= Math.max(1, count);
+    if (error < best.error) { second = best.error; best = { x: dx, y: dy, error }; }
+    else if (error < second) second = error;
+  }
+  const confidence = Math.max(0, Math.min(1, (second - best.error) / Math.max(8, second)));
+  if (!Number.isFinite(best.error) || best.error > 52 || confidence < 0.025) return { ...subject, confidence: 0, lost: true };
+  const nextX = Math.max(0.08, Math.min(0.92, cx / width + best.x / width));
+  const nextY = Math.max(0.08, Math.min(0.92, cy / height + best.y / height));
+  return { ...subject, x: nextX, y: nextY, confidence, lost: false };
+}
+
+// Robust multi-region camera motion estimate. Median displacement rejects
+// moving foreground objects and isolated bad matches.
+export function estimateRobustCameraMotion(previous, current, width, height, options = {}) {
+  if (!previous || !current || previous.length !== current.length) return { x: 0, y: 0, confidence: 0 };
+  const columns = Math.max(3, Math.min(8, options.columns || 5));
+  const rows = Math.max(3, Math.min(6, options.rows || 4));
+  const vectors = [];
+  const lum = (data, x, y) => {
+    const i = (Math.max(0, Math.min(height - 1, y)) * width + Math.max(0, Math.min(width - 1, x))) * 4;
+    return data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+  };
+  for (let gy = 0; gy < rows; gy++) for (let gx = 0; gx < columns; gx++) {
+    const cx = Math.round((gx + 0.5) * width / columns), cy = Math.round((gy + 0.5) * height / rows);
+    let bestX = 0, bestY = 0, best = Infinity;
+    for (let dy = -8; dy <= 8; dy += 2) for (let dx = -8; dx <= 8; dx += 2) {
+      let error = 0, count = 0;
+      for (let py = -3; py <= 3; py += 3) for (let px = -3; px <= 3; px += 3) {
+        error += Math.abs(lum(previous, cx + px, cy + py) - lum(current, cx + dx + px, cy + dy + py)); count++;
+      }
+      error /= count;
+      if (error < best) { best = error; bestX = dx; bestY = dy; }
+    }
+    if (best < 42) vectors.push({ x: bestX, y: bestY, error: best });
+  }
+  if (vectors.length < 4) return { x: 0, y: 0, confidence: 0 };
+  const median = values => { const a = [...values].sort((x,y)=>x-y); return a[Math.floor(a.length/2)]; };
+  const x = median(vectors.map(v=>v.x)), y = median(vectors.map(v=>v.y));
+  const inliers = vectors.filter(v => Math.hypot(v.x-x, v.y-y) <= 4);
+  return { x, y, confidence: inliers.length / vectors.length, inliers: inliers.length };
+}
