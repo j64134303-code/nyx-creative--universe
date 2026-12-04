@@ -1163,7 +1163,7 @@ export default function StudioWorkspace({
           mode: "ai-generation"
         });
       }
-      const asksForLocalEdit = isDirectTimelineEdit || shouldRenderUploadedMedia || importedResearchSources.length > 0 || (shouldSearchAudioOnly && !asksForRealMedia);
+      const asksForLocalEdit = isDirectTimelineEdit || shouldRenderUploadedMedia || importedResearchSources.length > 0 || (asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets && !explicitlyRequestsAIGeneration) || (shouldSearchAudioOnly && !asksForRealMedia);
       if (asksForLocalEdit) {
         const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim();
         const aspectRatio = /\b(landscape|horizontal|16:9)\b/i.test(creatorMessage) ? "16:9" :
