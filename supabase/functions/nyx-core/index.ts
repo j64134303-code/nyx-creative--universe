@@ -6747,7 +6747,8 @@ async function handleFilmTranscriptionRequest(request: Request, body: Record<str
   const mediaResponse = await fetch(parsedUrl.toString(), { signal: AbortSignal.timeout(45000) });
   if (!mediaResponse.ok) throw new Error("NYX could not retrieve the selected media for transcription (HTTP " + mediaResponse.status + ").");
   const mediaBlob = await mediaResponse.blob();
-  if (!mediaBlob.size || mediaBlob.size > 50_000_000) throw new Error("Transcription media must be between 1 byte and 50 MB.");
+  if (!mediaBlob.size) throw new Error("The selected media file is empty.");
+  if (mediaBlob.size > 25_000_000) throw new Error("This source is " + (mediaBlob.size / 1_000_000).toFixed(1) + " MB. Groq's current free-tier transcription upload limit is 25 MB. NYX must extract and compress the audio track before transcribing this file.");
   const filename = typeof body.fileName === "string" ? body.fileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) : "film-source.mp4";
   const form = new FormData();
   form.append("file", mediaBlob, filename);
