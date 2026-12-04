@@ -6585,10 +6585,10 @@ async function handleNYXRequest(
 // ============================================
 
 
-function filmJsonResponse(data: unknown, status = 200): Response {
+function filmJsonResponse(data: unknown, request: Request, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json" }
+    headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" }
   });
 }
 
@@ -6684,7 +6684,7 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
       mimeType: speechResponse.headers.get("content-type") || "audio/wav"
     });
   }
-  return filmJsonResponse({ success: true, script, voice, direction, chunks: audioChunks });
+  return filmJsonResponse({ success: true, script, voice, direction, chunks: audioChunks }, request);
 }
 
 async function handleFilmTranscriptionRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
@@ -6727,7 +6727,7 @@ async function handleFilmTranscriptionRequest(request: Request, body: Record<str
     end: Math.max(0, Number(segment.end) || 0),
     text: String(segment.text || "").trim()
   })).filter((segment: { start: number; end: number; text: string }) => segment.end > segment.start && segment.text) : [];
-  return filmJsonResponse({ success: true, text: String(result?.text || ""), segments });
+  return filmJsonResponse({ success: true, text: String(result?.text || ""), segments }, request);
 }
 
 Deno.serve(async (request: Request): Promise<Response> => {
@@ -6852,7 +6852,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       return await handleFilmTranscriptionRequest(request, body);
     }
 
-    isVideoAction = typeof body.action === "string" && body.action.startsWith("video_");
+    isVideoAction = typeof body.action === "string" && (body.action.startsWith("video_") || body.action === "film_narration" || body.action === "film_transcribe");
     if (isVideoAction) {
       return await handleRunwayVideoAction(request, body);
     }
