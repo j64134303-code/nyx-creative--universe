@@ -1222,6 +1222,9 @@ export default function StudioWorkspace({
         const chromaKeyColor = /\b(?:remove|key out)\s+(?:the\s+)?blue\s+(?:screen|background)\b/i.test(creatorMessage) ? "blue" :
           /\b(?:remove|key out)\s+(?:the\s+)?green\s+(?:screen|background)\b/i.test(creatorMessage) ? "green" : undefined;
         const autoReframe = /\b(?:auto.?reframe|reframe for|reframe to|make it vertical|make it portrait|fit for tiktok|fit for reels)\b/i.test(creatorMessage);
+        const stabilize = /\b(?:stabilize|stabilise|reduce camera shake|steady the footage)\b/i.test(creatorMessage);
+        const motionTrack = /\b(?:motion tracking|track the subject|follow the subject|track the person|follow the person|track the face|follow the face)\b/i.test(creatorMessage);
+        const backgroundRemoval = /\b(?:remove the background|remove background|background removal|cut out the person|isolate the person)\b/i.test(creatorMessage);
         const colourTemperatureMatch = creatorMessage.match(/\b(?:temperature|warmth)\s+(-?\d{1,3})\b/i);
         const tintMatch = creatorMessage.match(/\btint\s+(-?\d{1,3})\b/i);
         const highlightsMatch = creatorMessage.match(/\bhighlights?\s+(-?\d{1,3})\b/i);
@@ -1262,6 +1265,9 @@ export default function StudioWorkspace({
           freezeFrameAt: freezeFrameMatch ? Math.max(0, Number(freezeFrameMatch[1])) : undefined,
           chromaKeyColor,
           autoReframe: autoReframe || undefined,
+          stabilize: stabilize || undefined,
+          motionTrack: motionTrack || undefined,
+          backgroundRemoval: backgroundRemoval || undefined,
           colourTemperature: colourTemperatureMatch ? Math.max(-100, Math.min(100, Number(colourTemperatureMatch[1]))) : undefined,
           tint: tintMatch ? Math.max(-100, Math.min(100, Number(tintMatch[1]))) : undefined,
           highlights: highlightsMatch ? Math.max(-100, Math.min(100, Number(highlightsMatch[1]))) : undefined,
