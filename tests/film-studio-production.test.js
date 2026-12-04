@@ -334,3 +334,13 @@ test("Automatic Film assembly keeps full source files in Project Files until the
   assert.match(editor, /const MIN_EXPORT_SECONDS = 15/);
   assert.match(editor, /wantsCaptions = .*kenya.*wantsNarration/s);
 });
+
+
+test("Visual scene analysis falls back to OpenRouter free vision when Groq is rate limited", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const handler = core.slice(core.indexOf("async function handleFilmShotAnalysisRequest"), core.indexOf("\nasync function ", core.indexOf("async function handleFilmShotAnalysisRequest") + 10));
+  assert.match(handler, /response\.status === 429 && OPENROUTER_API_KEY/);
+  assert.match(handler, /OPENROUTER_URL/);
+  assert.match(handler, /OPENROUTER_MODEL \|\| "openrouter\/free"/);
+  assert.match(handler, /analysisModel = OPENROUTER_MODEL/);
+});
