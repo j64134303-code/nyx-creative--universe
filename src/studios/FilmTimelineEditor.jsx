@@ -206,7 +206,7 @@ async function mergeNarrationWavChunks(chunks) {
   }
 }
 
-export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onSaveProject, onGenerateNarration, onTranscribeMedia, autoCommand = null, onAutoResult, hidden = false, assetsReady = true }) {
+export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onSaveProject, onGenerateNarration, onTranscribeMedia, onSearchMusic, autoCommand = null, onAutoResult, hidden = false, assetsReady = true }) {
   const [clips, setClips] = useState([]);
   const [verifiedVideoDurations, setVerifiedVideoDurations] = useState({});
   const [overlayLayers, setOverlayLayers] = useState([]);
@@ -232,6 +232,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [captionStatus, setCaptionStatus] = useState("");
   const [autoBeatPending, setAutoBeatPending] = useState(false);
   const [audioSearchError, setAudioSearchError] = useState("");
+  const [musicResearchResults, setMusicResearchResults] = useState([]);
+  const [musicResearchStatus, setMusicResearchStatus] = useState("");
   const [aspectRatio, setAspectRatio] = useState("9:16");
   const [resolution, setResolution] = useState("720");
   const [colour, setColour] = useState("natural");
@@ -1647,7 +1649,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const namedSongUnavailable = namedSongRequest && wantsMusic;
     const requestsLibraryAudio = wantsSoundEffects || (wantsMusic && !namedSongRequest);
     if (namedSongRequest && wantsMusic) {
-      autoAudioStatusRef.current = "A specific released song or cover was requested. NYX will not replace it with generic music; add an authorized recording or a cleared source.";
+      autoAudioStatusRef.current = "NYX is searching for the exact requested song or cover. It will not substitute generic music.";
     }
     if (requestsLibraryAudio && onSaveAudio) {
       setAutoAudioPending(true);
@@ -1657,6 +1659,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         return sum + Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate;
       }, 0);
       const audioTasks = [];
+      if (namedSongRequest && wantsMusic) {
+        audioTasks.push({ type: "named-song", query: /coldplay|the scientist/i.test(prompt) ? "Coldplay The Scientist male vocal cover" : String(autoCommand.prompt || prompt).slice(0, 180), startAt: 0 });
+      }
       if (wantsMusic && !namedSongRequest) {
         const musicQuery = /dark|emotional|sad|sorrow|rage/i.test(prompt)
           ? "dark emotional cinematic orchestral background music"
@@ -1678,6 +1683,20 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const failures = [];
         for (const task of audioTasks) {
           try {
+            if (task.type === "named-song") {
+              setMusicResearchStatus("Searching the exact requested recording and male-vocal covers…");
+              const discovery = onSearchMusic ? await onSearchMusic({ query: task.query }) : null;
+              const found = Array.isArray(discovery?.results) ? discovery.results : [];
+              setMusicResearchResults(found);
+              if (found.length) {
+                autoAudioStatusRef.current = "NYX found " + found.length + " possible source listing(s) for the requested song. Review the source links below; listing pages are not permission to download or publish.";
+                setMusicResearchStatus("NYX found possible source listings. No recording was imported because reuse permission has not been verified.");
+              } else {
+                autoAudioStatusRef.current = "NYX searched for the exact requested song or cover but found no source listings. It did not substitute another song.";
+                setMusicResearchStatus("No matching source listings were returned. No substitute song was added.");
+              }
+              continue;
+            }
             const params = new URLSearchParams({ q: task.query, license_type: "commercial,modification", filter_dead: "true", page_size: "12", mature: "false" });
             const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
             if (!response.ok) throw new Error("Open audio search returned HTTP " + response.status + ".");
@@ -1893,6 +1912,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             <button type="button" onClick={searchOpenverseAudio} disabled={audioSearching}>{audioSearching ? "Searching…" : "Search audio"}</button>
           </div>
           {audioSearchError && <p className="nyx-media-error">{audioSearchError}</p>}
+          {musicResearchStatus && <p className="nyx-editor-attribution">{musicResearchStatus}</p>}
+          {musicResearchResults.map((item, index) => <div className="nyx-editor-audio-result" key={item.url || index}>
+            <div><b>{item.title || "Music source"}</b><small>{item.domain || "External source"} · Source discovery only · reuse permission not verified</small><p>{item.description || ""}</p></div>
+            <div className="nyx-editor-audio-result-links"><a href={item.url} target="_blank" rel="noreferrer">Open source listing</a></div>
+          </div>)}
           {audioSearchResults.map(item => <div className="nyx-editor-audio-result" key={item.id}>
             <div><b>{item.title || "Untitled audio"}</b><small>{item.creator || "Creator not listed"} · {item.provider || item.source || "Openverse"} · {String(item.license || "").toUpperCase()}{item.license_version ? " " + item.license_version : ""}</small></div>
             <audio controls preload="none" src={item.url}>Audio preview is not supported by this browser.</audio>
