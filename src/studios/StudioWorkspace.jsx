@@ -1217,6 +1217,16 @@ export default function StudioWorkspace({
           /\binvert(?:ed)? colours?|negative effect\b/i.test(creatorMessage) ? "invert" :
           /\bsepia\b/i.test(creatorMessage) ? "sepia" : undefined;
         const vignette = /\bvignette|darken the edges|dark edges\b/i.test(creatorMessage);
+        const stabilize = /\b(?:stabilize|stabilise|reduce camera shake|steady the footage)\b/i.test(creatorMessage);
+        const autoReframe = /\b(?:auto.?reframe|reframe automatically|keep the subject centered|center the subject)\b/i.test(creatorMessage);
+        const motionTrack = /\b(?:track the face|face tracking|follow the face|track the subject|follow the subject)\b/i.test(creatorMessage);
+        const backgroundRemoval = /\b(?:remove the green screen|key out green|remove the blue screen|key out blue)\b/i.test(creatorMessage);
+        const backgroundKey = /\b(?:blue screen|key out blue)\b/i.test(creatorMessage) ? "blue" : "green";
+        const freezeMatch = creatorMessage.match(/\b(?:freeze|hold) (?:the )?(?:last )?frame(?: for)? (\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\b/i);
+        const freezeFrameDuration = freezeMatch ? Math.max(0.5, Math.min(10, Number(freezeMatch[1]))) : undefined;
+        const warmthMatch = creatorMessage.match(/\b(?:warmth|temperature)\s*(?:to|at)?\s*(-?\d{1,3})\b/i);
+        const tintMatch = creatorMessage.match(/\btint\s*(?:to|at)?\s*(-?\d{1,3})\b/i);
+        const fadeMatch = creatorMessage.match(/\b(?:film )?fade\s*(?:to|at)?\s*(\d{1,2})\s*%/i);
         const playbackRate = /\b(?:slow motion|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed)\b/i.test(creatorMessage) ? 0.5 :
           /\bquarter speed\b/i.test(creatorMessage) ? 0.25 :
           /\bdouble speed|twice as fast\b/i.test(creatorMessage) ? 2 :
@@ -1249,6 +1259,15 @@ export default function StudioWorkspace({
           mirrorY: mirrorY || undefined,
           clipEffect,
           vignette: vignette || undefined,
+          stabilize,
+          autoReframe,
+          motionTrack,
+          backgroundRemoval,
+          backgroundKey,
+          freezeFrameDuration,
+          warmth: warmthMatch ? Math.max(-100, Math.min(100, Number(warmthMatch[1]))) : undefined,
+          tint: tintMatch ? Math.max(-100, Math.min(100, Number(tintMatch[1]))) : undefined,
+          fade: fadeMatch ? Math.max(0, Math.min(40, Number(fadeMatch[1]))) : undefined,
           musicVolume: musicVolumeMatch ? Math.min(100, Number(musicVolumeMatch[1])) : undefined,
           dialogueVolume: dialogueVolumeMatch ? Math.min(100, Number(dialogueVolumeMatch[1])) : undefined,
           sfxVolume: sfxVolumeMatch ? Math.min(100, Number(sfxVolumeMatch[1])) : undefined,
