@@ -824,7 +824,7 @@ export default function StudioWorkspace({
         };
       } else if (isDirectTimelineEdit) {
         output = {
-          response: "NYX is applying your instructions directly to the existing timeline. Editing, requested audio tasks, project save and export will run independently of the creative AI service.",
+          response: "NYX is completing your requested edit. It will show the finished results or the exact error preventing a task.",
           sources: [],
           provider: "NYX Film Editor",
           deliverables: []
