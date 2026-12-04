@@ -1244,7 +1244,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           id: "nyx-voice-caption-" + Date.now().toString(36) + "-" + index,
           start: cursor + (dialogueMode ? 3.2 : 0),
           end: cursor + decoded.duration + (dialogueMode ? 3.2 : 0),
-          text: chunk.speaker ? chunk.speaker + ": " + text
+          text: chunk.speaker ? chunk.speaker + ": " + text : text
         });
         cursor += decoded.duration;
       }
