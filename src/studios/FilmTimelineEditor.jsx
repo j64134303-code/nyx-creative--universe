@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { estimateFrameTranslation, calculateReframeCrop, createPersonSegmenter, personBoundsFromMask, applyPersonMaskToImageData, extractPersonSegmentation, interpolateMotionCompensatedFrames, evaluateKeyframeCurves } from "./FilmAdvancedEffects";
+import { estimateFrameTranslation, estimateRobustCameraMotion, trackVisualSubject, calculateReframeCrop, createPersonSegmenter, personBoundsFromMask, applyPersonMaskToImageData, extractPersonSegmentation, interpolateMotionCompensatedFrames, evaluateKeyframeCurves } from "./FilmAdvancedEffects";
 
 const MIN_EXPORT_SECONDS = 180;
 function readVideoDuration(url) {
@@ -956,7 +956,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       let personSegmenter = null;
       let imagePersonSegmenter = null;
       let lastSegmentationTimestamp = 0;
-      const needsVideoPersonVision = clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "video") && (clip.autoReframe || clip.motionTrack || clip.backgroundRemoval));
+      const needsVideoPersonVision = clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "video") && (clip.autoReframe || clip.backgroundRemoval));
       const needsImagePersonVision = clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "image") && (clip.autoReframe || clip.motionTrack || clip.backgroundRemoval));
       if (needsVideoPersonVision || needsImagePersonVision) setMessage("Loading on-device subject tools…");
       if (needsVideoPersonVision) personSegmenter = await createPersonSegmenter("VIDEO");
@@ -1135,8 +1135,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               const pixels = stabilizationContext.getImageData(0, 0, 96, 54).data;
               const state = item.stabilizationState ||= { previous: null, pathX: 0, pathY: 0, history: [] };
               if (state.previous) {
-                const shift = estimateFrameTranslation(state.previous, pixels, 96, 54, { radius: 6, step: 4, patch: 2 });
-                if (shift.confidence > 0.12) { state.pathX += shift.x; state.pathY += shift.y; }
+                const shift = estimateRobustCameraMotion(state.previous, pixels, 96, 54, { columns: 5, rows: 4 });
+                if (shift.confidence > 0.25) { state.pathX += shift.x; state.pathY += shift.y; }
               }
               state.previous = new Uint8ClampedArray(pixels);
               state.history.push({ x: state.pathX, y: state.pathY });
@@ -1164,6 +1164,23 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               });
             }
           }
+          if (clip.motionTrack && target.videoWidth) {
+            try {
+              const trackCanvas = item.trackCanvas ||= document.createElement("canvas");
+              trackCanvas.width = 160; trackCanvas.height = 90;
+              const trackContext = trackCanvas.getContext("2d", { willReadFrequently: true });
+              trackContext.drawImage(target, 0, 0, 160, 90);
+              const trackFrame = trackContext.getImageData(0, 0, 160, 90).data;
+              if (!item.visualSubject) item.visualSubject = { x: 0.5, y: 0.5, width: 0.28, height: 0.36 };
+              if (item.trackPrevious) {
+                const tracked = trackVisualSubject(item.trackPrevious, trackFrame, 160, 90, item.visualSubject, { radius: 14, patchRadius: 6 });
+                if (tracked && !tracked.lost) item.visualSubject = tracked;
+              }
+              item.trackPrevious = new Uint8ClampedArray(trackFrame);
+              const subject = item.visualSubject;
+              if (subject.confidence !== 0 || !item.trackedBounds) item.trackedBounds = { x: Math.max(0, (subject.x - subject.width / 2) * sourceWidth), y: Math.max(0, (subject.y - subject.height / 2) * sourceHeight), width: subject.width * sourceWidth, height: subject.height * sourceHeight };
+            } catch { /* Keep the last reliable subject position. */ }
+          }
           if (clip.opticalFlow && target.videoWidth && clipAverageRate(clip) < 1) {
             try {
               const flowSource = item.flowSourceCanvas ||= document.createElement("canvas");
@@ -1180,7 +1197,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                 changed = difference / Math.max(1, samples) > 1.5;
               }
               if (changed) {
-                const interpolated = interpolateMotionCompensatedFrames(item.opticalFlowPrevious, currentFrame.data, flowWidth, flowHeight, 0.5);
+                const interpolated = interpolateMotionCompensatedFrames(item.opticalFlowPrevious, currentFrame.data, flowWidth, flowHeight, 0.5, { columns: 12, rows: 7, radius: 6, patch: 3 });
                 const flowCanvas = item.opticalFlowCanvas ||= document.createElement("canvas");
                 flowCanvas.width = flowWidth; flowCanvas.height = flowHeight;
                 const flowOutput = flowCanvas.getContext("2d");
@@ -1197,7 +1214,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             } catch { /* If frame interpolation is unsupported, render the original source frame. */ }
           }
           const crop = (clip.autoReframe || clip.motionTrack)
-            ? calculateReframeCrop(sourceWidth, sourceHeight, width / height, item.personBounds || null)
+            ? calculateReframeCrop(sourceWidth, sourceHeight, width / height, item.personBounds || item.trackedBounds || null)
             : null;
           let keyedTarget = target;
           if (clip.backgroundRemoval && item.personMask) {
