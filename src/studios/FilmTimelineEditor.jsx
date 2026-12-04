@@ -1203,22 +1203,45 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
   }
 
-  async function createNarrationTrack(brief, voice = narrationVoice, direction = "serious") {
+  async function createNarrationTrack(brief, voice = narrationVoice, direction = "serious", dialogueMode = false) {
     if (!onGenerateNarration || !onSaveAudio) throw new Error("NYX narration generation and project audio saving are not connected.");
-    setNarrationStatus("Writing and generating the narration…");
-    const result = await onGenerateNarration({ prompt: String(brief || "").slice(0, 3000), voice, direction });
+    setNarrationStatus(dialogueMode ? "Creating the two-speaker exchange and documentary narration…" : "Writing and generating the narration…");
+    const result = await onGenerateNarration({ prompt: String(brief || "").slice(0, 3000), voice, direction, dialogueMode });
     if (!result?.success || !Array.isArray(result.chunks)) throw new Error("The narration service did not return playable speech.");
     const wav = await mergeNarrationWavChunks(result.chunks);
-    const file = new File([wav], "nyx-generated-narration.wav", { type: "audio/wav" });
+    const file = new File([wav], "nyx-generated-dialogue-and-narration.wav", { type: "audio/wav" });
     const saved = await onSaveAudio(file, {
       createdBy: "nyx-groq-narration",
       provider: "Groq Orpheus",
       voice: result.voice || voice,
       direction: result.direction || direction,
+      dialogueMode: Boolean(result.dialogueMode),
       script: result.script || "",
       licenceNote: "AI-generated speech. Review the provider terms before commercial distribution."
     });
     if (!saved?.id) throw new Error("Narration audio was generated but could not be saved to this project's media library.");
+    const captionContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!captionContextClass) throw new Error("Speech was generated, but this browser cannot time its subtitles.");
+    const captionContext = new captionContextClass();
+    const voiceCaptions = [];
+    try {
+      let cursor = 0;
+      for (let index = 0; index < result.chunks.length; index += 1) {
+        const chunk = result.chunks[index];
+        const bytes = base64AudioBytes(chunk.audioBase64);
+        const decoded = await captionContext.decodeAudioData(bytes.buffer.slice(0));
+        const text = String(chunk.text || "").trim();
+        if (text) voiceCaptions.push({
+          id: "nyx-voice-caption-" + Date.now().toString(36) + "-" + index,
+          start: cursor,
+          end: cursor + decoded.duration,
+          text: chunk.speaker ? chunk.speaker + ": " + text : text
+        });
+        cursor += decoded.duration;
+      }
+    } finally {
+      await captionContext.close().catch(() => {});
+    }
     setAudioTracks(current => [...current, {
       id: "nyx-narration-" + Date.now().toString(36),
       assetId: saved.id,
@@ -1230,9 +1253,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       fadeIn: 0.12,
       fadeOut: 0.35
     }]);
+    if (voiceCaptions.length) setCaptions(current => [...current.filter(item => !String(item.id || "").startsWith("nyx-voice-caption-")), ...voiceCaptions]);
     setNarrationScript(result.script || "");
     setNarrationBrief(result.script || "");
-    setNarrationStatus("Narration generated, saved to Project Files and added to the Dialogue track.");
+    setNarrationStatus(dialogueMode
+      ? "Two distinct speakers and the documentary narration were generated, saved and added to the Dialogue track. Matching timed subtitles were added."
+      : "Narration generated, saved to Project Files and added to the Dialogue track. Matching timed subtitles were added.");
+    setCaptionStatus(voiceCaptions.length + " timed dialogue/narration subtitle segments generated.");
     return result;
   }
 
@@ -1619,7 +1646,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         return sum + Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate;
       }, 0);
       const audioTasks = [];
-      if (wantsMusic) {
+      if (wantsMusic && !namedSongRequest) {
         const musicQuery = /dark|emotional|sad|sorrow|rage/i.test(prompt)
           ? "dark emotional cinematic orchestral background music"
           : /comedy|funny|meme/i.test(prompt)
@@ -1629,11 +1656,12 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       }
       if (wantsSoundEffects) {
         if (/siren/i.test(prompt)) audioTasks.push({ type: "sfx", query: "police siren distant emergency ambience sound effect", startAt: 0 });
+        if (/gunshot|gunfire|shots/i.test(prompt)) audioTasks.push({ type: "sfx", query: "distant cinematic gunfire sound effect", startAt: 1.5 });
         if (/crowd|protest/i.test(prompt)) audioTasks.push({ type: "sfx", query: "large crowd ambience chanting street demonstration sound effect", startAt: 0 });
         audioTasks.push({ type: "sfx", query: "cinematic whoosh transition sweep sound effect", startAt: Math.max(0, editRuntime * 0.34) });
         audioTasks.push({ type: "sfx", query: "cinematic impact boom hit stinger sound effect", startAt: Math.max(0, editRuntime * 0.68) });
       }
-      if (!audioTasks.length) audioTasks.push({ type: "music", query: "cinematic film background music", startAt: 0 });
+      if (!audioTasks.length && wantsMusic && !namedSongRequest) audioTasks.push({ type: "music", query: "cinematic film background music", startAt: 0 });
       (async () => {
         let importedCount = 0;
         const failures = [];
@@ -1660,7 +1688,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         }
       })().finally(() => setAutoAudioPending(false));
     }
-    const wantsNarration = /\b(narration|voice.?over|voiceover|spoken introduction|male voice|female voice|deep voice)\b/i.test(prompt);
+    const wantsDialogue = /\b(two people|two speakers|dialogue|conversation|one asks|someone asks)\b/i.test(prompt);
+    const wantsNarration = /\b(narration|voice.?over|voiceover|spoken introduction|male voice|female voice|deep voice|dialogue|conversation|two people)\b/i.test(prompt);
     if (wantsNarration) {
       if (onGenerateNarration && onSaveAudio) {
         setAutoVoicePending(true);
@@ -1668,7 +1697,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const direction = /rage|defiant|anger|determined/i.test(prompt) ? "determined"
           : /sad|sorrow|grief|emotional/i.test(prompt) ? "somber"
           : /suspense|mystery|tense/i.test(prompt) ? "building suspense" : "serious";
-        createNarrationTrack(String(autoCommand.narrationScript || autoCommand.prompt || ""), voice, direction)
+        createNarrationTrack(String(autoCommand.narrationScript || autoCommand.prompt || ""), voice, direction, wantsDialogue)
           .catch(error => {
             const message = error.message || "NYX could not generate narration.";
             setNarrationStatus(message);
@@ -1684,7 +1713,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       }
     }
     const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt);
-    if (wantsCaptions) {
+    if (wantsCaptions && wantsNarration) {
+      setCaptionStatus("NYX will time subtitles directly to the generated dialogue and narration audio.");
+    } else if (wantsCaptions) {
       if (onTranscribeMedia) {
         setAutoCaptionPending(true);
         createCaptionsFromTimeline(nextClips, autoCommand.id)
