@@ -6837,8 +6837,8 @@ async function handleFilmShotAnalysisRequest(request: Request, body: Record<stri
   });
   let analysisModel = "qwen/qwen3.8-27b";
   if (response.status === 429 && OPENROUTER_API_KEY) {
-    const groqLimit = (await response.text().catch(() => "")).slice(0, 240);
-    console.warn("NYX vision model rate-limited; switching to the configured free multimodal fallback.");
+    await response.text().catch(() => "");
+    console.warn("NYX vision model rate-limited; switching to OpenRouter free multimodal fallback.");
     response = await fetch(OPENROUTER_URL, {
       method: "POST",
       headers: {
@@ -6847,10 +6847,10 @@ async function handleFilmShotAnalysisRequest(request: Request, body: Record<stri
         "HTTP-Referer": "https://nyx-creative--universe.pages.dev",
         "X-Title": "NYX Creative Universe"
       },
-      body: JSON.stringify({ temperature: 0.1, response_format: { type: "json_object" }, messages: visionRequest.messages, model: OPENROUTER_MODEL || "openrouter/free", max_tokens: 900 }),
+      body: JSON.stringify({ temperature: 0.1, response_format: { type: "json_object" }, messages: visionRequest.messages, model: "openrouter/free", max_tokens: 900 }),
       signal: AbortSignal.timeout(45000)
     });
-    analysisModel = OPENROUTER_MODEL || "openrouter/free";
+    analysisModel = "openrouter/free";
     if (!response.ok) {
       const fallbackDetail = await response.text().catch(() => "");
       throw new Error("NYX scene analysis hit Groq's rate limit and the free OpenRouter vision fallback also failed (HTTP " + response.status + "). " + fallbackDetail.slice(0, 220));
