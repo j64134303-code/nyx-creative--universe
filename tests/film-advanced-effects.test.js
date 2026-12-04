@@ -46,7 +46,7 @@ test("person mask bounds detect the foreground subject", () => {
 
 test("person segmentation extraction returns mask and bounds", () => {
   const data = new Uint8Array(16);
-  data[5] = data[6] = data[9] = data[10] = 1;
+  data[5] = data[6] = data[9] = data[10] = data[13] = data[14] = 1;
   const result = extractPersonSegmentation({categoryMask:{width:4,height:4,getAsUint8Array:()=>data}});
   assert.ok(result);
   assert.equal(result.mask[5], 1);
