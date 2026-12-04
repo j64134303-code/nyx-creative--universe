@@ -44,7 +44,7 @@ async function getFilmFunctionError(error, fallback) {
       }
     } catch { /* Keep the SDK error when the response body is unavailable. */ }
   }
-  return String(detail).replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]").slice(0, 500);
+  return String(detail).replace(/Bearer\s+\S+/gi, "Bearer [redacted]").slice(0, 500);
 }
 
 const QUICK_IDEAS = {
