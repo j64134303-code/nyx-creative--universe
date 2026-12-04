@@ -6,7 +6,7 @@ function frame(width, height, offsetX = 0, offsetY = 0) {
   const data = new Uint8ClampedArray(width * height * 4);
   for (let y=0;y<height;y++) for(let x=0;x<width;x++) {
     const xx=x-offsetX, yy=y-offsetY;
-    const value=((Math.floor(xx/4)+Math.floor(yy/4))%2===0)?220:25;
+    const value=((xx*37+yy*61+xx*yy*7)%251+251)%251;
     const i=(y*width+x)*4; data[i]=value;data[i+1]=value;data[i+2]=value;data[i+3]=255;
   }
   return data;
