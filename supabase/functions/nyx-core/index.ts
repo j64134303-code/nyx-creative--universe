@@ -6636,7 +6636,7 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
         temperature: 0.65,
         max_tokens: 700,
         messages: [
-          { role: "system", content: "You are NYX's documentary voiceover writer. Write original, fact-conscious narration for the requested film. Do not invent facts, statistics, locations, quotes or events. Use only facts stated in the brief. Write natural spoken sentences, emotionally expressive but not melodramatic. Return only the narration script, without headings, stage directions, bullets or production notes. Aim for 60 to 90 seconds unless the brief requests another duration." },
+          { role: "system", content: "You are NYX's documentary voiceover writer. Write original, fact-conscious narration for the requested film. Do not invent facts, statistics, locations, quotes or events. Use only facts stated in the brief. Preserve any exact quoted line or on-screen question in the brief word-for-word in the spoken script. Write natural spoken sentences, emotionally expressive but not melodramatic. Return only the narration script, without headings, stage directions, bullets or production notes. Aim for 60 to 90 seconds unless the brief requests another duration." },
           { role: "user", content: brief }
         ]
       }),
