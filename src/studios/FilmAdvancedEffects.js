@@ -95,24 +95,37 @@ export function interpolateFrameBlend(previousAlpha, progress) {
   return { previous: 1 - p, current: p, enabled: Number(previousAlpha) > 0 && p > 0 && p < 1 };
 }
 
-let personSegmenterPromise;
-export async function createPersonSegmenter() {
-  if (!personSegmenterPromise) {
-    personSegmenterPromise = (async () => {
+const personSegmenterPromises = new Map();
+export async function createPersonSegmenter(runningMode = "VIDEO") {
+  const mode = runningMode === "IMAGE" ? "IMAGE" : "VIDEO";
+  if (!personSegmenterPromises.has(mode)) {
+    const promise = (async () => {
       const { FilesetResolver, ImageSegmenter } = await import("@mediapipe/tasks-vision");
       const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm");
-      return ImageSegmenter.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: "https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Square/resolve/main/selfie_segmenter.tflite",
-          delegate: "GPU"
-        },
-        runningMode: "VIDEO",
-        outputCategoryMask: true,
-        outputConfidenceMasks: true
-      });
-    })().catch(error => { personSegmenterPromise = null; throw error; });
+      const modelAssetPath = "https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Square/resolve/main/selfie_segmenter.tflite";
+      const options = { baseOptions: { modelAssetPath, delegate: "GPU" }, runningMode: mode, outputCategoryMask: true, outputConfidenceMasks: true };
+      try { return await ImageSegmenter.createFromOptions(vision, options); }
+      catch (gpuError) {
+        return ImageSegmenter.createFromOptions(vision, { ...options, baseOptions: { modelAssetPath, delegate: "CPU" } });
+      }
+    })().catch(error => { personSegmenterPromises.delete(mode); throw error; });
+    personSegmenterPromises.set(mode, promise);
   }
-  return personSegmenterPromise;
+  return personSegmenterPromises.get(mode);
+}
+
+export function extractPersonSegmentation(result) {
+  const category = result?.categoryMask;
+  const categoryData = category?.getAsUint8Array?.();
+  if (!categoryData || !category.width || !category.height) return null;
+  const confidenceMask = result?.confidenceMasks?.[1];
+  const confidence = confidenceMask?.getAsFloat32Array?.();
+  return {
+    mask: confidence || Float32Array.from(categoryData, value => value === 1 ? 1 : 0),
+    width: confidenceMask?.width || category.width,
+    height: confidenceMask?.height || category.height,
+    bounds: personBoundsFromMask(categoryData, category.width, category.height)
+  };
 }
 
 export function personBoundsFromMask(mask, width, height) {
