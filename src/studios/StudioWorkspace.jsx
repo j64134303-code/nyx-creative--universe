@@ -1217,6 +1217,15 @@ export default function StudioWorkspace({
           /\binvert(?:ed)? colours?|negative effect\b/i.test(creatorMessage) ? "invert" :
           /\bsepia\b/i.test(creatorMessage) ? "sepia" : undefined;
         const vignette = /\bvignette|darken the edges|dark edges\b/i.test(creatorMessage);
+        const freezeFrameMatch = creatorMessage.match(/\bfreeze(?:\s+the)?\s+frame(?:\s+at)?\s+(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)\b/i);
+        const freezeFrame = /\b(?:freeze|hold)\s+(?:the\s+)?(?:last\s+)?frame\b/i.test(creatorMessage);
+        const chromaKeyColor = /\b(?:remove|key out)\s+(?:the\s+)?blue\s+(?:screen|background)\b/i.test(creatorMessage) ? "blue" :
+          /\b(?:remove|key out)\s+(?:the\s+)?green\s+(?:screen|background)\b/i.test(creatorMessage) ? "green" : undefined;
+        const autoReframe = /\b(?:auto.?reframe|reframe for|reframe to|make it vertical|make it portrait|fit for tiktok|fit for reels)\b/i.test(creatorMessage);
+        const colourTemperatureMatch = creatorMessage.match(/\b(?:temperature|warmth)\s+(-?\d{1,3})\b/i);
+        const tintMatch = creatorMessage.match(/\btint\s+(-?\d{1,3})\b/i);
+        const highlightsMatch = creatorMessage.match(/\bhighlights?\s+(-?\d{1,3})\b/i);
+        const shadowsMatch = creatorMessage.match(/\bshadows?\s+(-?\d{1,3})\b/i);
         const playbackRate = /\b(?:slow motion|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed)\b/i.test(creatorMessage) ? 0.5 :
           /\bquarter speed\b/i.test(creatorMessage) ? 0.25 :
           /\bdouble speed|twice as fast\b/i.test(creatorMessage) ? 2 :
@@ -1249,6 +1258,14 @@ export default function StudioWorkspace({
           mirrorY: mirrorY || undefined,
           clipEffect,
           vignette: vignette || undefined,
+          freezeFrame: freezeFrame || undefined,
+          freezeFrameAt: freezeFrameMatch ? Math.max(0, Number(freezeFrameMatch[1])) : undefined,
+          chromaKeyColor,
+          autoReframe: autoReframe || undefined,
+          colourTemperature: colourTemperatureMatch ? Math.max(-100, Math.min(100, Number(colourTemperatureMatch[1]))) : undefined,
+          tint: tintMatch ? Math.max(-100, Math.min(100, Number(tintMatch[1]))) : undefined,
+          highlights: highlightsMatch ? Math.max(-100, Math.min(100, Number(highlightsMatch[1]))) : undefined,
+          shadows: shadowsMatch ? Math.max(-100, Math.min(100, Number(shadowsMatch[1]))) : undefined,
           musicVolume: musicVolumeMatch ? Math.min(100, Number(musicVolumeMatch[1])) : undefined,
           dialogueVolume: dialogueVolumeMatch ? Math.min(100, Number(dialogueVolumeMatch[1])) : undefined,
           sfxVolume: sfxVolumeMatch ? Math.min(100, Number(sfxVolumeMatch[1])) : undefined,
