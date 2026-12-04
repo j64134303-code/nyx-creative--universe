@@ -1369,7 +1369,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (Number.isFinite(autoCommand.videoBitrate)) setVideoBitrate(clamp(autoCommand.videoBitrate, 4, 12));
     autoAudioStatusRef.current = "";
     autoBeatStatusRef.current = "";
-    const wantsMusic = /\b(background music|music|soundtrack|score|song|instrumental)\b/i.test(prompt);
+    const wantsMusic = /\b(background music|music|soundtrack|score|song|instrumental|cover|released track)\b/i.test(prompt);
     const wantsSoundEffects = /\b(sound effects?|sfx|foley|ambience|ambient|whoosh|impact|riser|stinger|sirens?|crowd sounds?|footsteps|explosion|thunder|wind|rain)\b/i.test(prompt);
     const namedSongRequest = /\b(real released song|song by|track by|official recording|specific artist|cover of|coldplay|the scientist)\b/i.test(prompt);
     const requestsLibraryAudio = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make|use|design|build)\b[\s\S]{0,100}\b(background music|music|soundtrack|score|song|sound effects?|sfx|foley|ambience|ambient|whoosh|impact|riser|stinger|sirens?|crowd sounds?|footsteps|explosion|thunder|wind|rain)\b/i.test(prompt) && !namedSongRequest;
