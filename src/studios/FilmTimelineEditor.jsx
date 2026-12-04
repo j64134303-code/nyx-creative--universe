@@ -422,7 +422,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const timelineItem = timelineItems.find(item => playhead >= item.start && playhead < item.end) || timelineItems[timelineItems.length - 1];
     const clip = timelineItem?.clip;
     const asset = clip && assets.find(item => item.id === clip.id);
-    const previewSourceTime = clip ? Number(clip.start) + Math.max(0, playhead - (timelineItem?.start || 0)) * (asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1) : 0;
+    const previewSourceTime = clip ? Number(clip.start) + Math.max(0, playhead - (timelineItem?.start || 0)) * (asset?.asset_type === "video" ? clipAverageRate(clip) : 1) : 0;
     if (!asset?.signedUrl) return undefined;
     let media;
     let baseSource = null;
@@ -586,7 +586,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (index < 0) return current;
       const clip = current[index];
       const item = timelineItems.find(entry => (entry.clip.segmentId || entry.clip.id) === segmentId);
-      const rate = assets.find(asset => asset.id === clip.id)?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
+      const rate = assets.find(asset => asset.id === clip.id)?.asset_type === "video" ? clipAverageRate(clip) : 1;
       const midpoint = item && playhead > item.start && playhead < item.end
         ? Number(clip.start) + (playhead - item.start) * rate
         : (Number(clip.start) + Number(clip.end)) / 2;
@@ -1112,7 +1112,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       for (let index = 0; index < prepared.length; index++) {
         const item = prepared[index];
         const nextItem = prepared[index + 1];
-        const playbackRate = item.asset.asset_type === "video" ? clamp(item.clip.playbackRate || 1, 0.25, 4) : 1;
+        const playbackRate = item.asset.asset_type === "video" ? clipAverageRate(item.clip) : 1;
         const length = Math.max(0.5, (item.clip.end - item.clip.start) / playbackRate);
         if (item.asset.asset_type === "video") {
           item.element.playbackRate = clipRateAtProgress(item.clip, 0);
@@ -1245,7 +1245,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     for (const clip of clipsToCaption || []) {
       const asset = assets.find(item => item.id === clip.id);
       if (!asset) continue;
-      const rate = asset.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
+      const rate = asset.asset_type === "video" ? clipAverageRate(clip) : 1;
       const clipLength = Math.max(0.5, (Number(clip.end) - Number(clip.start)) / rate);
       if (asset.asset_type === "video" && asset.signedUrl) {
         let transcript = transcriptCache.get(asset.id);
@@ -1429,7 +1429,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     setClips(nextClips);
     if (overlayAssets.length) {
-      const editLength = nextClips.reduce((sum, clip) => sum + Math.max(0.5, clip.end - clip.start) / (clip.playbackRate || 1), 0);
+      const editLength = nextClips.reduce((sum, clip) => sum + Math.max(0.5, clip.end - clip.start) / clipAverageRate(clip), 0);
       const defaultPositions = [{ x: 28, y: 28 }, { x: 72, y: 28 }, { x: 28, y: 72 }, { x: 72, y: 72 }];
       const newLayers = overlayAssets.map((asset, index) => ({
         id: "nyx-auto-overlay-" + autoCommand.id + "-" + index,
@@ -1465,7 +1465,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       let cursor = 0;
       const memeLayers = nextClips.slice(0, -1).map((clip, index) => {
         const sourceAsset = visualAssets.find(asset => asset.id === clip.id);
-        const rate = sourceAsset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
+        const rate = sourceAsset?.asset_type === "video" ? clipAverageRate(clip) : 1;
         cursor += Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate;
         if ((index + 1) % 2 !== 0) return null;
         const memeAsset = memeAssets.length ? memeAssets[index % memeAssets.length] : null;
