@@ -346,8 +346,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const canvasRef = useRef(null);
   const previewVideoRef = useRef(null);
   const cancelExportRef = useRef(false);
-  const knownAssetIdsRef = useRef(null);
-  const pendingAutoAssetIdsRef = useRef(new Set());
   const imageAssets = useMemo(() => assets.filter(a => a.asset_type === "image" && a.signedUrl), [assets]);
   const videoAssets = useMemo(() => assets.filter(a => a.asset_type === "video" && a.signedUrl), [assets]);
   const audioAssets = useMemo(() => assets.filter(a => a.asset_type === "audio" && a.signedUrl), [assets]);
