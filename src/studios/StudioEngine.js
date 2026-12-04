@@ -357,6 +357,34 @@ export async function listStudioConversations({ studioId }) {
   return Array.isArray(data) ? data : [];
 }
 
+function sanitizeUnicodeString(value) {
+  const input = String(value ?? "");
+  let output = "";
+  for (let index = 0; index < input.length; index += 1) {
+    const code = input.charCodeAt(index);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = input.charCodeAt(index + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        output += input[index] + input[index + 1];
+        index += 1;
+      }
+      continue;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) continue;
+    output += input[index];
+  }
+  return output;
+}
+
+function sanitizeJsonValue(value) {
+  if (typeof value === "string") return sanitizeUnicodeString(value);
+  if (Array.isArray(value)) return value.map(sanitizeJsonValue);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [sanitizeUnicodeString(key), sanitizeJsonValue(item)]));
+  }
+  return value;
+}
+
 export async function createStudioConversation({
   studioId, projectId = null, title = "New conversation",
   conversationType = "conversation", context = {}
@@ -368,9 +396,9 @@ export async function createStudioConversation({
       user_id: user.id,
       studio_id: studioId,
       project_id: projectId,
-      title,
+      title: sanitizeUnicodeString(title),
       conversation_type: conversationType,
-      context
+      context: sanitizeJsonValue(context)
     })
     .select("id, title, studio_id, project_id, conversation_type, context, created_at, updated_at")
     .single();
@@ -414,12 +442,15 @@ export async function saveStudioMessage({ conversationId, role, content, metadat
       conversation_id: conversationId,
       user_id: user.id,
       role,
-      content,
-      metadata
+      content: sanitizeUnicodeString(content),
+      metadata: sanitizeJsonValue(metadata)
     })
     .select("id, role, content, metadata, created_at")
     .single();
-  if (error || !data) throw new Error("NYX could not save a message to this conversation.");
+  if (error || !data) {
+    const detail = [error?.message, error?.details, error?.hint, error?.code].filter(Boolean).join(" | ");
+    throw new Error("NYX could not save a message to this conversation." + (detail ? " " + detail : ""));
+  }
   await supabase.from("nyx_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
   return {
     id: data.id,
