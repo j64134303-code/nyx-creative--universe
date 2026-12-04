@@ -4122,7 +4122,7 @@ async function runNYXIntelligence(
       // window once instead of sending the same oversized request to the
       // free OpenRouter pool, which can stall the whole Edge Function.
       if (error instanceof NYXProviderError && error.status === 429) {
-        const retryMatch = error.message.match(/try again in\\s+([\\d.]+)\\s*s/i);
+        const retryMatch = error.message.match(/try again in\s+([\d.]+)\s*s/i);
         const requestedWait = retryMatch ? Number(retryMatch[1]) * 1000 : 3000;
         const waitMs = Math.min(Math.max(Math.ceil(requestedWait) + 300, 1000), 10_000);
 
