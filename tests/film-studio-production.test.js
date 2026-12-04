@@ -157,7 +157,7 @@ test("Chat-directed Film edits preserve the existing timeline order and source r
   assert.match(editor, /const orderedVisualAssets = preservedTimelineClips\.length/);
   assert.match(editor, /const existingClip = preservedTimelineClips\.find/);
   assert.match(editor, /preservedEnd !== null/);
-  assert.match(editor, /verifiedVideoDurations, clips\]/);
+  assert.match(editor, /verifiedVideoDurations, clips, autoShotAnalysisCommandId, autoShotWindows\]/);
 });
 
 test("Film transitions render each incoming clip with its own framing settings", async () => {
