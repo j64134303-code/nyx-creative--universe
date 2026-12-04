@@ -259,7 +259,7 @@ test("Film chat routes advanced editor commands and maps freeze, chroma key, ref
   assert.match(workspace, /colourTemperature:/);
   assert.match(editor, /freezeFrameAt/);
   assert.match(editor, /if \(item\.clip\.freezeFrame\) item\.element\.pause\(\)/);
-  assert.match(editor, /getChromaKeyCanvas\(target, item\.keyCanvas/);
+  assert.match(editor, /getChromaKeyCanvas\(keyedTarget, item\.keyCanvas/);
   assert.match(editor, /colourTemperature/);
   assert.match(editor, /autoReframe/);
   assert.match(workspace, /const stabilize =/);
