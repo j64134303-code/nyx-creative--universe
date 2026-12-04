@@ -147,7 +147,7 @@ export async function deleteProjectAsset(asset) {
 }
 
 
-/** Import a direct creator-authorised video file URL; never resolve or scrape post pages. */
+/** Import a direct downloadable video file; never resolve or scrape player/post pages. */
 export async function importDirectVideoUrl({ projectId, studioId = "film", url, sourceUrl = "", sourceTitle = "", description = "", creator = "", license = "", licenseUrl = "", attribution = "", locationEvidence = "", contentEvidence = "" }) {
   let parsed;
   try { parsed = new URL(String(url || "").trim()); } catch { throw new Error("Paste a direct video-file download URL, not a TikTok post link."); }
@@ -175,7 +175,7 @@ export async function importDirectVideoUrl({ projectId, studioId = "film", url, 
     const extension = /\.(mp4|webm|mov)(?:$)/i.exec(parsed.pathname)?.[1] || (responseType.includes("webm") ? "webm" : "mp4");
     const inferredMime = extension.toLowerCase() === "webm" ? "video/webm" : extension.toLowerCase() === "mov" ? "video/quicktime" : "video/mp4";
     const file = new File([blob], "source-video-" + Date.now() + "." + extension, { type: responseType.startsWith("video/") ? responseType : inferredMime });
-    return await saveProjectAsset({ projectId, studioId, file, assetType: "video", metadata: { importedFrom: "direct-authorised-video-url", sourceUrl: String(sourceUrl || "").slice(0, 2000), sourceTitle: String(sourceTitle || "").slice(0, 300), description: String(description || "").slice(0, 1200), downloadUrl: parsed.origin + parsed.pathname, creator: String(creator || "").slice(0, 200), license: String(license || "").slice(0, 200), licenseUrl: String(licenseUrl || "").slice(0, 1000), attribution: String(attribution || "").slice(0, 1000), locationEvidence: String(locationEvidence || "").slice(0, 500), contentEvidence: String(contentEvidence || "").slice(0, 500), sourceAttributionRequired: true, draftUseOnly: !/CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license), publicationReuseStatus: /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) ? "source-licence-cleared" : "permission-not-established" } });
+    return await saveProjectAsset({ projectId, studioId, file, assetType: "video", metadata: { importedFrom: "direct-download-video-url", sourceUrl: String(sourceUrl || "").slice(0, 2000), sourceTitle: String(sourceTitle || "").slice(0, 300), description: String(description || "").slice(0, 1200), downloadUrl: parsed.origin + parsed.pathname, creator: String(creator || "").slice(0, 200), license: String(license || "").slice(0, 200), licenseUrl: String(licenseUrl || "").slice(0, 1000), attribution: String(attribution || "").slice(0, 1000), locationEvidence: String(locationEvidence || "").slice(0, 500), contentEvidence: String(contentEvidence || "").slice(0, 500), sourceAttributionRequired: true, draftUseOnly: !/CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license), publicationReuseStatus: /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) ? "source-licence-cleared" : "permission-not-established", privateDraftNotice: /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) ? "" : "Imported for private working-draft editing only. Public reuse permission is not established; verify rights before publication." } });
   } catch (error) {
     if (error?.name === "AbortError") throw new Error("The video download timed out after 45 seconds. No file was saved; try a smaller clip or another source.");
     throw error;
