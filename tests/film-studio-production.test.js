@@ -98,3 +98,20 @@ test("Film Studio searches named song and cover sources through authenticated NY
   assert.match(core, /api\.tavily\.com\/search/);
   assert.match(core, /listing or preview does not grant permission/);
 });
+
+
+test("Film chat commands control framing, transforms, and export rendering", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(workspace, /const zoomLevel =/);
+  assert.match(workspace, /const panX =/);
+  assert.match(workspace, /const clipRotation =/);
+  assert.match(workspace, /const fitMode =/);
+  assert.match(workspace, /mirrorX:/);
+  assert.match(editor, /zoom: autoCommand\.zoom \|\| 1/);
+  assert.match(editor, /panX: autoCommand\.panX \|\| 0/);
+  assert.match(editor, /ctx\.rotate\(\(Number\(item\.clip\.rotation\)/);
+  assert.match(editor, /item\.clip\.fitMode === "contain"/);
+  assert.match(editor, /item\.clip\.mirrorX \? -1 : 1/);
+  assert.match(editor, /item\.clip\.blur/);
+});
