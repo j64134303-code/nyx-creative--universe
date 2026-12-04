@@ -12,6 +12,7 @@ test("full-film prompts default to a three-minute target and parse explicit dura
   assert.equal(inferTargetRuntime("Create a film from these clips", 600), 180);
   assert.equal(inferTargetRuntime("Make it at least 3 minutes", 600), 180);
   assert.equal(inferTargetRuntime("Create a 45 second reel", 600), 45);
+  assert.equal(inferTargetRuntime("Make a 60-second vertical film", 600), 60);
 });
 
 test("automatic director cuts long sources into short shots and interleaves source clips", () => {
