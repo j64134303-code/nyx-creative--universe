@@ -265,9 +265,11 @@ test("Film chat routes advanced editor commands and maps freeze, chroma key, ref
   assert.match(workspace, /const stabilize =/);
   assert.match(workspace, /const motionTrack =/);
   assert.match(workspace, /const backgroundRemoval =/);
+  assert.match(workspace, /const opticalFlow =/);
   assert.match(editor, /estimateFrameTranslation/);
   assert.match(editor, /personSegmenter.segmentForVideo/);
   assert.match(editor, /applyPersonMaskToImageData/);
+  assert.match(editor, /interpolateMotionCompensatedFrames/);
 });
 
 
