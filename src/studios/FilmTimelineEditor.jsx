@@ -3,7 +3,7 @@ import { estimateFrameTranslation, estimateRobustCameraMotion, trackVisualSubjec
 import { createRifeInterpolator } from "./FilmRifeInterpolation";
 import { analyzeVideoShotWindows, buildAutomaticEditPlan } from "./FilmAutoDirector";
 
-const MIN_EXPORT_SECONDS = 180;
+const MIN_EXPORT_SECONDS = 15;
 function readVideoDuration(url) {
   return new Promise((resolve, reject) => {
     const video = document.createElement("video");
@@ -369,41 +369,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     return () => { cancelled = true; };
   }, [videoAssets, verifiedVideoDurations]);
 
-  // New uploads are added only after their real source duration is known.
-  useEffect(() => {
-    if (!assetsReady) return;
-    const currentIds = new Set(assets.map(asset => asset.id));
-    if (knownAssetIdsRef.current === null) {
-      knownAssetIdsRef.current = currentIds;
-      return;
-    }
-    assets.forEach(asset => {
-      if (!knownAssetIdsRef.current.has(asset.id) && asset.asset_type === "video" && asset.signedUrl) {
-        pendingAutoAssetIdsRef.current.add(asset.id);
-      }
-    });
-    knownAssetIdsRef.current = currentIds;
-    const addedVideos = assets.filter(asset =>
-      pendingAutoAssetIdsRef.current.has(asset.id) &&
-      Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds) > 0
-    );
-    addedVideos.forEach(asset => pendingAutoAssetIdsRef.current.delete(asset.id));
-    if (addedVideos.length) {
-      setClips(current => {
-        const existing = new Set(current.map(clip => clip.id));
-        const additions = addedVideos.filter(asset => !existing.has(asset.id)).map(asset => ({
-          id: asset.id,
-          segmentId: "import-" + asset.id,
-          start: 0,
-          end: Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds),
-          transition: "fade",
-          audioEnabled: true,
-          audioVolume: 100
-        }));
-        return additions.length ? [...current, ...additions] : current;
-      });
-    }
-  }, [assets, assetsReady, verifiedVideoDurations]);
+  // Imported footage stays in Project Files until the Auto Director has
+  // analysed it and selected short, relevant shots. Never dump full source
+  // videos onto the edit timeline as a fallback when automatic editing fails.
 
 
   // Clean an already-saved mix as soon as its project media is available.
@@ -1115,7 +1083,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         if (start !== null) uniquePlayableVideoSeconds += (end - start) / rate;
       });
       if (uniquePlayableVideoSeconds < MIN_EXPORT_SECONDS) {
-        throw new Error("NYX requires at least 3 minutes (180 seconds) of unique, playable video footage before export. Still images and repeated or overlapping sections of the same source do not count toward this minimum. Add more verified footage or use longer source segments.");
+        throw new Error("NYX requires at least 15 seconds of unique, playable video footage before export. Still images and repeated or overlapping sections of the same source do not count toward this minimum.");
       }
       const effectiveAudioTracks = audioTracks.length ? audioTracks : (musicId ? [{ id: "legacy-music", assetId: musicId, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: musicSettings.fadeIn == null ? 0.5 : Number(musicSettings.fadeIn), fadeOut: musicSettings.fadeOut == null ? 0.5 : Number(musicSettings.fadeOut) }] : []);
       const includeClipAudio = prepared.some(item => item.asset.asset_type === "video" && item.clip.audioEnabled !== false);
@@ -1764,7 +1732,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const prompt = String(autoCommand.prompt || "").toLowerCase();
     const wantsDialogue = /\b(two people|two speakers|dialogue|conversation|one asks|someone asks)\b/i.test(prompt);
     const wantsNarration = /\b(narration|voice.?over|voiceover|spoken introduction|male voice|female voice|deep voice|dialogue|conversation|two people)\b/i.test(prompt);
-    const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt);
+    const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt) || (/\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt) && wantsNarration);
     const isKenyaFilm = /\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt);
     const kenyaNarrationScript = "Why don't you support the existing government? In June 2024, Kenyans took to the streets in demonstrations over the Finance Bill. Across Kenya, people made their concerns heard. Behind every crowd were individuals, families, hopes, and futures. A camera can record a street, a chant, a moment of fear, or a moment of determination. But no single frame can tell the whole story. This is more than a sequence of images. It is a record of people demanding to be heard. The question is not whether every person stood in the same place or carried the same experience. The question is whether their voices mattered. When the streets grow quiet, the memories remain. The questions remain. And the responsibility to listen remains. Kenya's story belongs to its people. These are the voices they could not silence.";
     const promptWords = String(autoCommand.prompt || "").toLowerCase()
