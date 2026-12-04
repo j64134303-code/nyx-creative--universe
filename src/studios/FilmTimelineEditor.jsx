@@ -1722,11 +1722,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               const found = Array.isArray(discovery?.results) ? discovery.results : [];
               setMusicResearchResults(found);
               if (found.length) {
-                autoAudioStatusRef.current = "NYX found " + found.length + " possible source listing(s) for the requested song. Review the source links below; listing pages are not permission to download or publish.";
-                setMusicResearchStatus("NYX found possible source listings. No recording was imported because reuse permission has not been verified.");
+                autoAudioStatusRef.current = "Found " + found.length + " matching results. None has been verified for adding to the film.";
+                setMusicResearchStatus("Found matching results, but none could be verified for adding to the film.");
               } else {
-                autoAudioStatusRef.current = "NYX searched for the exact requested song or cover but found no source listings. It did not substitute another song.";
-                setMusicResearchStatus("No matching source listings were returned. No substitute song was added.");
+                autoAudioStatusRef.current = "No matching result was found. No substitute song was added.";
+                setMusicResearchStatus("No matching result was found. No substitute song was added.");
               }
               continue;
             }
@@ -1939,7 +1939,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       <div className="nyx-editor-export">
         <div className="nyx-editor-audio-search">
           <strong>Find music & sound effects</strong>
-          <p>Search openly licensed audio. NYX filters for licences allowing commercial use and adaptation, shows the creator and licence, then imports the selected file into this project.</p>
+          <p>Find music and sound effects for this project. NYX checks whether a result can be added before importing it.</p>
           <div className="nyx-editor-audio-search-row">
             <input value={audioSearchQuery} onChange={event => setAudioSearchQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") searchOpenverseAudio(); }} placeholder="e.g. dragon roar, ancient wind, dark orchestral music" aria-label="Search music and sound effects" />
             <button type="button" onClick={searchOpenverseAudio} disabled={audioSearching}>{audioSearching ? "Searching…" : "Search audio"}</button>
@@ -1947,8 +1947,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           {audioSearchError && <p className="nyx-media-error">{audioSearchError}</p>}
           {musicResearchStatus && <p className="nyx-editor-attribution">{musicResearchStatus}</p>}
           {musicResearchResults.map((item, index) => <div className="nyx-editor-audio-result" key={item.url || index}>
-            <div><b>{item.title || "Music source"}</b><small>{item.domain || "External source"} · Source discovery only · reuse permission not verified</small><p>{item.description || ""}</p></div>
-            <div className="nyx-editor-audio-result-links"><a href={item.url} target="_blank" rel="noreferrer">Open source listing</a></div>
+            <div><b>{item.title || "Music source"}</b><small>Matching result</small><p>{item.description || ""}</p></div>
+            <div className="nyx-editor-audio-result-links"><a href={item.url} target="_blank" rel="noreferrer">Open result</a></div>
           </div>)}
           {audioSearchResults.map(item => <div className="nyx-editor-audio-result" key={item.id}>
             <div><b>{item.title || "Untitled audio"}</b><small>{item.creator || "Creator not listed"} · {item.provider || item.source || "Openverse"} · {String(item.license || "").toUpperCase()}{item.license_version ? " " + item.license_version : ""}</small></div>
