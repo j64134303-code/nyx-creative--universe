@@ -1717,21 +1717,23 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       : /emotional|sad|sorrow|rage|grief|reflective/.test(prompt) ? 5.8
       : /cinematic|documentary|storytelling|dramatic|film look/.test(prompt) ? 5.2 : 4.4;
     setMessage("NYX is analysing source footage for movement, detail and stronger shot moments…");
-    Promise.all(sourceVideos.map(async asset => {
-      const duration = Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration);
-      const windows = await analyzeVideoShotWindows(asset.signedUrl, duration, { shotLength });
-      return [asset.id, windows];
-    })).then(entries => {
+    (async () => {
+      const entries = [];
+      try {
+        // Analyse one source at a time to keep memory and decoder pressure low on phones.
+        for (const asset of sourceVideos) {
+          const duration = Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration);
+          const windows = await analyzeVideoShotWindows(asset.signedUrl, duration, { shotLength });
+          entries.push([asset.id, windows]);
+        }
+      } catch {
+        // A failed source falls back to deterministic windows in the director.
+      }
       if (!cancelled) {
         setAutoShotWindows(Object.fromEntries(entries));
         setAutoShotAnalysisCommandId(autoCommand.id);
       }
-    }).catch(() => {
-      if (!cancelled) {
-        setAutoShotWindows({});
-        setAutoShotAnalysisCommandId(autoCommand.id);
-      }
-    });
+    })();
     return () => { cancelled = true; };
   }, [autoCommand?.id, autoCommand?.autoDirector, assets, assetsReady, verifiedVideoDurations]);
 
