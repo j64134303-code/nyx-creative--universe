@@ -757,11 +757,30 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }
 
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-  const waitFor = (element, eventName) => new Promise((resolve, reject) => {
-    if ((eventName === "canplay" && element.readyState >= 3) || (eventName === "loadedmetadata" && element.readyState >= 1) || (eventName === "load" && element.complete)) { resolve(); return; }
-    const timer = setTimeout(() => reject(new Error("A media file took too long to load. Try a smaller file or check your connection.")), 20000);
-    element.addEventListener(eventName, () => { clearTimeout(timer); resolve(); }, { once: true });
-    element.addEventListener("error", () => { clearTimeout(timer); reject(new Error("NYX could not read one of the selected media files. Try re-uploading it.")); }, { once: true });
+  const waitFor = (element, eventName, timeoutMs = 90000) => new Promise((resolve, reject) => {
+    const ready = eventName === "canplay" ? element.readyState >= 3
+      : eventName === "loadedmetadata" ? element.readyState >= 1
+      : eventName === "load" ? element.complete
+      : eventName === "seeked" ? !element.seeking
+      : false;
+    if (ready) { resolve(); return; }
+    let timer;
+    const cleanup = () => {
+      clearTimeout(timer);
+      element.removeEventListener(eventName, onReady);
+      element.removeEventListener("error", onError);
+      element.removeEventListener("abort", onAbort);
+    };
+    const onReady = () => { cleanup(); resolve(); };
+    const onError = () => { cleanup(); reject(new Error("NYX could not read “" + (element.dataset?.nyxMediaName || "a selected media file") + "”. Check the connection or replace the damaged file.")); };
+    const onAbort = () => { cleanup(); reject(new Error("Loading “" + (element.dataset?.nyxMediaName || "a selected media file") + "” was interrupted.")); };
+    timer = setTimeout(() => {
+      cleanup();
+      reject(new Error("NYX could not load “" + (element.dataset?.nyxMediaName || "a selected media file") + "” within 90 seconds. The browser could not fetch or decode this file. Retry once on a stable connection, or replace only this damaged/unsupported source."));
+    }, timeoutMs);
+    element.addEventListener(eventName, onReady, { once: true });
+    element.addEventListener("error", onError, { once: true });
+    element.addEventListener("abort", onAbort, { once: true });
   });
 
 
@@ -883,12 +902,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         } else {
           const video = document.createElement("video");
           video.crossOrigin = "anonymous";
-          video.src = asset.signedUrl;
-          video.preload = "auto";
+          video.preload = "metadata";
+          video.dataset.nyxMediaName = asset.file_name || "timeline video";
           video.muted = clip.audioEnabled === false;
           video.volume = 1;
           video.playsInline = true;
-          await waitFor(video, "loadedmetadata");
+          video.src = asset.signedUrl;
+          video.load();
+          await waitFor(video, "loadedmetadata", 90000);
           const max = Number(video.duration);
           if (!Number.isFinite(max) || max <= 0.5) {
             video.removeAttribute("src");
@@ -911,8 +932,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           await (image.decode ? image.decode() : waitFor(image, "load"));
           overlayMedia.push({ layer, asset, element: image });
         } else if (asset.asset_type === "video") {
-          const video = document.createElement("video"); video.crossOrigin = "anonymous"; video.src = asset.signedUrl; video.preload = "auto"; video.muted = true; video.playsInline = true;
-          await waitFor(video, "loadedmetadata");
+          const video = document.createElement("video"); video.crossOrigin = "anonymous"; video.preload = "metadata"; video.dataset.nyxMediaName = asset.file_name || "overlay video"; video.muted = true; video.playsInline = true; video.src = asset.signedUrl; video.load();
+          await waitFor(video, "loadedmetadata", 90000);
           overlayMedia.push({ layer, asset, element: video, started: false });
         }
       }
@@ -1161,10 +1182,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         if (item.asset.asset_type === "video") {
           item.element.playbackRate = clipRateAtProgress(item.clip, 0);
           item.element.currentTime = item.clip.start;
-          await new Promise(resolve => {
-            if (item.element.readyState >= 2) resolve();
-            else item.element.addEventListener("seeked", resolve, { once: true });
-          });
+          await waitFor(item.element, "seeked", 90000);
+          if (item.element.readyState < 3) await waitFor(item.element, "canplay", 90000);
           await item.element.play();
         }
         const started = performance.now();
@@ -1296,7 +1315,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       cursor += chunkDuration;
     }
     if (captionContext) await captionContext.close().catch(() => {});
-    setAudioTracks(current => [...current, {
+    setAudioTracks(current => [...current.filter(track => {
+      if (track.assetId === saved.id) return false;
+      const existingName = String(assets.find(asset => asset.id === track.assetId)?.file_name || "").toLowerCase();
+      return !/nyx-generated-dialogue-and-narration/.test(existingName);
+    }), {
       id: "nyx-narration-" + Date.now().toString(36),
       assetId: saved.id,
       type: "dialogue",
@@ -1547,15 +1570,29 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           return true;
         });
       });
-      setAudioTracks(current => current.map(track => {
-        const audioName = String(assets.find(asset => asset.id === track.assetId)?.file_name || "").toLowerCase();
-        if (track.type === "sfx" && /piano|soundtrack|instrumental music|cinematic score/.test(audioName)) {
-          return { ...track, type: "music", volume: Math.min(Number(track.volume ?? 35), 35), fadeIn: Math.max(Number(track.fadeIn ?? 0), 0.5), fadeOut: Math.max(Number(track.fadeOut ?? 0), 0.5) };
-        }
-        if (track.type === "music") return { ...track, volume: Math.min(Number(track.volume ?? 35), 35) };
-        if (track.type === "dialogue") return { ...track, volume: Math.max(Number(track.volume ?? 90), 85) };
-        return track;
-      }));
+      setAudioTracks(current => {
+        const seen = new Set();
+        return current.map(track => {
+          const audioAsset = assets.find(asset => asset.id === track.assetId);
+          const audioName = String(audioAsset?.file_name || "").toLowerCase();
+          const correctedType = /piano|soundscape|soundtrack|instrumental music|cinematic score|\bmusic\b/.test(audioName)
+            ? "music"
+            : /dialogue|voice.?over|voiceover|narration|speech|adr/.test(audioName) ? "dialogue"
+            : /riser|swish|whoosh|impact|sfx|sound.?effect|foley/.test(audioName) ? "sfx"
+            : track.type;
+          return { ...track, type: correctedType,
+            ...(correctedType === "music" ? { volume: Math.min(Number(track.volume ?? 35), 35), fadeIn: Math.max(Number(track.fadeIn ?? 0), 0.5), fadeOut: Math.max(Number(track.fadeOut ?? 0), 0.5) } : {}),
+            ...(correctedType === "dialogue" ? { volume: Math.max(Number(track.volume ?? 90), 85) } : {})
+          };
+        }).filter(track => {
+          const audioAsset = assets.find(asset => asset.id === track.assetId);
+          const name = String(audioAsset?.file_name || track.assetId || track.id).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+          const key = name + "|" + track.type + "|" + Number(track.startAt || 0) + "|" + Number(track.inPoint || 0);
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      });
     }
     if (overlayAssets.length) {
       const editLength = nextClips.reduce((sum, clip) => sum + Math.max(0.5, clip.end - clip.start) / clipAverageRate(clip), 0);
@@ -1679,13 +1716,20 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const availableAudio = assets.filter(asset => asset.asset_type === "audio" && asset.signedUrl);
     const classifyAudio = asset => {
       const name = String(asset.file_name || "").toLowerCase();
-      if (/\b(dialogue|voice.?over|voiceover|narration|speech|adr)\b/.test(name)) return "dialogue";
-      if (/\b(sfx|sound.?effect|foley|impact|whoosh|ambience|ambient|wind|rain|thunder|crowd|footsteps)\b/.test(name)) return "sfx";
-      if (/\b(music|song|soundtrack|score|beat|instrumental|bgm)\b/.test(name)) return "music";
+      if (/dialogue|voice.?over|voiceover|narration|speech|adr/.test(name)) return "dialogue";
+      if (/piano|soundscape|soundtrack|instrumental music|cinematic score|\bmusic\b|\bsong\b|\bscore\b|\bbgm\b/.test(name)) return "music";
+      if (/riser|swish|whoosh|impact|sfx|sound.?effect|foley|ambience|ambient|wind|rain|thunder|crowd|footsteps/.test(name)) return "sfx";
       return availableAudio.length === 1 ? "music" : "sfx";
     };
+    const seenAudioFiles = new Set();
     const orderedAudio = availableAudio
       .map(asset => ({ asset, type: classifyAudio(asset) }))
+      .filter(({ asset, type }) => {
+        const key = String(asset.file_name || asset.id).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + "|" + type;
+        if (seenAudioFiles.has(key)) return false;
+        seenAudioFiles.add(key);
+        return true;
+      })
       .sort((a, b) => ({ music: 0, dialogue: 1, sfx: 2 }[a.type] || 0) - ({ music: 0, dialogue: 1, sfx: 2 }[b.type] || 0));
     const nextAudioTracks = orderedAudio.slice(0, 8).map(({ asset, type }, index) => ({
       id: "nyx-auto-audio-" + autoCommand.id + "-" + index,
