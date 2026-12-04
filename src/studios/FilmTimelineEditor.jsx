@@ -1155,17 +1155,23 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             try {
               stabilizationContext.drawImage(target, 0, 0, 96, 54);
               const pixels = stabilizationContext.getImageData(0, 0, 96, 54).data;
-              const state = item.stabilizationState ||= { previous: null, pathX: 0, pathY: 0, history: [] };
+              const state = item.stabilizationState ||= { previous: null, pathX: 0, pathY: 0, pathRotation: 0, pathScale: 1, history: [] };
               if (state.previous) {
                 const shift = estimateRobustCameraMotion(state.previous, pixels, 96, 54, { columns: 5, rows: 4 });
-                if (shift.confidence > 0.25) { state.pathX += shift.x; state.pathY += shift.y; }
+                if (shift.confidence > 0.25) {
+                  state.pathX += shift.x; state.pathY += shift.y;
+                  state.pathRotation += shift.rotation || 0;
+                  state.pathScale = clamp(state.pathScale * (shift.scale || 1), 0.85, 1.18);
+                }
               }
               state.previous = new Uint8ClampedArray(pixels);
-              state.history.push({ x: state.pathX, y: state.pathY });
-              if (state.history.length > 12) state.history.shift();
+              state.history.push({ x: state.pathX, y: state.pathY, rotation: state.pathRotation, scale: state.pathScale });
+              if (state.history.length > 18) state.history.shift();
               const averageX = state.history.reduce((sum, point) => sum + point.x, 0) / state.history.length;
               const averageY = state.history.reduce((sum, point) => sum + point.y, 0) / state.history.length;
-              item.stabilizationOffset = { x: averageX - state.pathX, y: averageY - state.pathY };
+              const averageRotation = state.history.reduce((sum, point) => sum + point.rotation, 0) / state.history.length;
+              const averageScale = state.history.reduce((sum, point) => sum + point.scale, 0) / state.history.length;
+              item.stabilizationOffset = { x: averageX - state.pathX, y: averageY - state.pathY, rotation: averageRotation - state.pathRotation, scale: clamp(averageScale / Math.max(0.001, state.pathScale), 0.94, 1.06) };
             } catch { item.stabilizationOffset = { x: 0, y: 0 }; }
           }
           if (personSegmenter && target.videoWidth && (clip.autoReframe || clip.motionTrack || clip.backgroundRemoval)) {
@@ -1270,9 +1276,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const shadow = clamp(clip.shadows || 0, -100, 100);
           ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", effectFilters[clip.clipEffect] || "", `brightness(${clamp(Number(clip.brightness ?? brightness) + shadow * 0.18 + highlight * 0.08, 40, 180)}%)`, `contrast(${clamp(Number(clip.contrast ?? contrast) + Math.abs(highlight) * 0.08, 40, 180)}%)`, `saturate(${clamp(Number(clip.saturation ?? saturation), 0, 220)}%)`, temperature > 0 ? `sepia(${temperature / 700})` : temperature < 0 ? `hue-rotate(${temperature * -0.18}deg)` : "", tint ? `hue-rotate(${tint * 0.12}deg)` : "", Number(clip.blur) > 0 ? `blur(${clamp(clip.blur, 0, 20)}px)` : ""].filter(Boolean).join(" ");
           ctx.translate(width / 2 + width * clamp(Number(clip.panX) || 0, -100, 100) / 100 + (item.stabilizationOffset?.x || 0) * width / 96, height / 2 + height * clamp(Number(clip.panY) || 0, -100, 100) / 100 + (item.stabilizationOffset?.y || 0) * height / 54);
-          ctx.rotate((Number(clip.rotation) || 0) * Math.PI / 180);
+          ctx.rotate((Number(clip.rotation) || 0) * Math.PI / 180 + (item.stabilizationOffset?.rotation || 0));
           ctx.scale(clip.mirrorX ? -1 : 1, clip.mirrorY ? -1 : 1);
-          if (clip.stabilize) ctx.scale(1.08, 1.08);
+          if (clip.stabilize) ctx.scale(1.08 * (item.stabilizationOffset?.scale || 1), 1.08 * (item.stabilizationOffset?.scale || 1));
           if (clip.chromaKeyColor) keyedTarget = getChromaKeyCanvas(keyedTarget, item.keyCanvas ||= document.createElement("canvas"), clip.chromaKeyColor, 80);
           const keyedWidth = keyedTarget.videoWidth || keyedTarget.naturalWidth || keyedTarget.width || sourceWidth;
           const keyedHeight = keyedTarget.videoHeight || keyedTarget.naturalHeight || keyedTarget.height || sourceHeight;
