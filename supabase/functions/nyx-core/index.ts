@@ -1456,16 +1456,19 @@ function detectSupportingStudios(
     })
     .map(studio => studio.id);
 
-  // Explicitly named collaborators take priority over keyword scoring.
-  // Keep the team to the two specialists most directly requested.
-  if (explicitlyNamed.length > 0) return explicitlyNamed.slice(0, 2);
-
-  // Film/video creation automatically coordinates live research and music
-  // discovery so creators do not have to switch studios or paste findings.
+  // A full film/video production is a shared production pipeline, not a
+  // two-studio consultation. Route specialist work to every relevant craft
+  // studio so the lead editor receives research, character, story/voice,
+  // music, sound and motion-design contributions in the same project.
   const isFilmVideoCreation = leadStudioId === "film" &&
-    /\b(create|make|produce|generate|edit|assemble|build|turn)\b/i.test(message) &&
-    /\b(video|film|montage|reel|trailer|footage|clip|sequence)\b/i.test(message);
-  if (isFilmVideoCreation) return ["research", "music"];
+    /\b(create|make|produce|generate|edit|assemble|build|turn|continue)\b/i.test(message) &&
+    /\b(video|film|movie|montage|reel|trailer|footage|clip|sequence|documentary)\b/i.test(message);
+  if (isFilmVideoCreation) {
+    return ["research", "characters", "voice", "music", "audio", "animation"];
+  }
+
+  // Explicitly named collaborators take priority for other studio requests.
+  if (explicitlyNamed.length > 0) return explicitlyNamed.slice(0, 2);
 
   const scored: Array<{
     studioId: string;
@@ -1616,11 +1619,44 @@ function buildStudioResponsibilities(
       continue;
     }
 
+    const filmProductionResponsibilities: Record<string, string[]> = {
+      research: [
+        "Research the requested real-world subject, dates and locations; distinguish verified facts from uncertain claims.",
+        "Find usable source files where available and separate downloadable files from external player-only previews.",
+        "Return source IDs, direct-file availability, scene relevance, provenance notes and unresolved gaps to Film & Video."
+      ],
+      characters: [
+        "Create or retrieve only the characters required by the approved brief.",
+        "Maintain a shared character bible covering appearance, age range, clothing, props, voice and continuity.",
+        "Pass character references and continuity constraints to Film & Video and Animation; do not invent unapproved lead characters."
+      ],
+      voice: [
+        "Prepare the requested dialogue, narration and speaker assignments, preserving exact creator-supplied lines.",
+        "Coordinate voice style, pronunciation, pacing and speaker continuity with Audio Production.",
+        "Pass approved scripts and generated voice assets to Film & Video."
+      ],
+      music: [
+        "Develop the soundtrack direction and search for requested music or covers without silently substituting a different song.",
+        "Provide available track assets, timing, tempo and mood transitions to Audio Production and Film & Video.",
+        "Flag unavailable tracks rather than claiming they were added."
+      ],
+      audio: [
+        "Design and assemble ambience, effects, dialogue cleanup, music balance, fades and final mix.",
+        "Coordinate sound timing with the edit and preserve separate music, dialogue and effects stems where supported.",
+        "Return actual audio assets and mix settings to Film & Video."
+      ],
+      animation: [
+        "Create titles, motion graphics, transitions and overlays only when they serve the approved film brief.",
+        "Maintain the project's visual style and character continuity.",
+        "Return actual renderable assets or clearly identify any unavailable generation tool."
+      ]
+    };
     responsibilities[studioId] = [
+      ...(leadStudioId === "film" ? filmProductionResponsibilities[studioId] ?? [] : []),
       `Contribute specialist work using the capabilities of ${studio.name}.`,
       "Follow the shared project brief and creator instructions.",
-      "Share relevant findings, references and approved assets.",
-      "Report work requiring creator review or approval."
+      "Write outputs and asset references back to the same project so the lead studio can consume them directly.",
+      "Report work requiring creator review or approval; never mark unexecuted work complete."
     ];
   }
 
