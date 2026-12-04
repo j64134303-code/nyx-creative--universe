@@ -1651,7 +1651,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (namedSongRequest && wantsMusic) {
       autoAudioStatusRef.current = "NYX is searching for the exact requested song or cover. It will not substitute generic music.";
     }
-    if (requestsLibraryAudio && onSaveAudio) {
+    if ((requestsLibraryAudio || (namedSongRequest && wantsMusic)) && onSaveAudio) {
       setAutoAudioPending(true);
       const editRuntime = nextClips.reduce((sum, clip) => {
         const asset = visualAssets.find(item => item.id === clip.id);
