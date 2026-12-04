@@ -5,7 +5,7 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 
 
 export function inferTargetRuntime(prompt, availableSeconds) {
   const text = String(prompt || "").toLowerCase();
-  const match = text.match(/(?:at least|minimum|min(?:imum)?|for|make it)\s*(\d+(?:\.\d+)?)\s*(minutes?|mins?|seconds?|secs?)/i);
+  const match = text.match(/(?:at least|minimum|min(?:imum)?|for|make it|create(?: a)?|make(?: a)?)\s*(\d+(?:\.\d+)?)\s*(minutes?|mins?|seconds?|secs?)/i);
   if (match) {
     const amount = Number(match[1]);
     return clamp(/min/i.test(match[2]) ? amount * 60 : amount, 15, 3600);
