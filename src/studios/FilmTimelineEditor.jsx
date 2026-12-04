@@ -1002,7 +1002,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const dh = sourceHeight * fit * zoom;
           ctx.save();
           ctx.globalAlpha = alpha;
-          ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", `brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`, Number(item.clip.blur) > 0 ? `blur(${clamp(item.clip.blur, 0, 20)}px)` : ""].filter(Boolean).join(" ");
+          const effectFilters = { vintage: "sepia(0.38) contrast(1.12) saturate(0.82)", noir: "grayscale(1) contrast(1.25)", dreamy: "blur(0.6px) saturate(1.15)", invert: "invert(1)", sepia: "sepia(1)" };
+          ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", effectFilters[item.clip.clipEffect] || "", `brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`, Number(item.clip.blur) > 0 ? `blur(${clamp(item.clip.blur, 0, 20)}px)` : ""].filter(Boolean).join(" ");
           ctx.translate(width / 2 + width * clamp(Number(item.clip.panX) || 0, -100, 100) / 100, height / 2 + height * clamp(Number(item.clip.panY) || 0, -100, 100) / 100);
           ctx.rotate((Number(item.clip.rotation) || 0) * Math.PI / 180);
           ctx.scale(item.clip.mirrorX ? -1 : 1, item.clip.mirrorY ? -1 : 1);
@@ -1010,6 +1011,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           ctx.restore();
         };
         drawClipImage(element);
+        if (item.clip.vignette) {
+          const vignette = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.2, width / 2, height / 2, Math.max(width, height) * 0.72);
+          vignette.addColorStop(0, "rgba(0,0,0,0)");
+          vignette.addColorStop(1, "rgba(0,0,0,0.72)");
+          ctx.fillStyle = vignette;
+          ctx.fillRect(0, 0, width, height);
+        }
         if (nextItem && fade > 0) {
           const next = nextItem.element;
           const transitionType = item.clip.transition || "fade";
@@ -1451,6 +1459,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         fitMode: autoCommand.fitMode || "cover",
         mirrorX: Boolean(autoCommand.mirrorX),
         mirrorY: Boolean(autoCommand.mirrorY),
+        clipEffect: autoCommand.clipEffect || "",
+        vignette: Boolean(autoCommand.vignette),
         audioEnabled: true, audioVolume: 100
       };
     });
