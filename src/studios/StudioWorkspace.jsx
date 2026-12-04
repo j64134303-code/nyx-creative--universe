@@ -2128,6 +2128,14 @@ export default function StudioWorkspace({
                   if (!data?.success) throw new Error(data?.error || "NYX could not transcribe this media.");
                   return data;
                 }}
+                onSearchMusic={async payload => {
+                  const { data, error } = await supabase.functions.invoke("nyx-core", {
+                    body: { action: "film_music_search", projectId, ...payload }
+                  });
+                  if (error) throw error;
+                  if (!data?.success) throw new Error(data?.error || "NYX could not search for the requested music.");
+                  return data;
+                }}
                 onSaveExport={async file => {
                   await saveProjectAsset({
                     projectId,
