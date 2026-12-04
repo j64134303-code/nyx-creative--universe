@@ -19,6 +19,7 @@ import { deleteProjectAsset, importDirectVideoUrl, listProjectAssets, saveProjec
 import "./studios.css";
 import MessageContent from "../components/MessageContent";
 import FilmTimelineEditor from "./FilmTimelineEditor";
+import { inferTargetRuntime } from "./FilmAutoDirector";
 import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
 import FilmContinuityManager from "./FilmContinuityManager";
 import MediaSourceCard from "./MediaSourceCard";
@@ -1248,6 +1249,8 @@ export default function StudioWorkspace({
           id: "film-edit-" + Date.now().toString(36),
           prompt: creatorMessage,
           preserveTimeline: /\b(?:existing|current|already|keep)\b[\s\S]{0,45}\b(?:timeline|clips?|videos?)\b/i.test(creatorMessage) || /\b(?:keep|preserve)\b[\s\S]{0,35}\b(?:all|the)\b[\s\S]{0,20}\b(?:clips?|videos?)\b/i.test(creatorMessage),
+          autoDirector: /\b(create|make|produce|build|assemble|turn)\b[\s\S]{0,100}\b(film|video|movie|montage|reel|trailer|sequence|edit)\b/i.test(creatorMessage) && !/\b(?:preserve|keep)\b[\s\S]{0,35}\b(?:timeline|clips?)\b/i.test(creatorMessage),
+          targetDuration: inferTargetRuntime(creatorMessage, requestAssets.reduce((sum, asset) => sum + Number(asset.metadata?.durationSeconds || 0), 0)),
           title: requestedTitle,
           subtitle: requestedSubtitle,
           captions: timedCaptions,
