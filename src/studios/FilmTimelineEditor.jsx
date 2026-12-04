@@ -807,7 +807,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     let recorder;
     let raf = 0;
     let overlayMedia = [];
+    let projectSavedBeforeExport = false;
     try {
+      if (onSaveProject) projectSavedBeforeExport = await saveEditableProject();
       const width = Number(resolution);
       const height = aspectRatio === "16:9" ? Math.round(width * 9 / 16) : aspectRatio === "1:1" ? width : Math.round(width * 16 / 9);
       canvas.width = width;
@@ -1161,7 +1163,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         }
       }
       if (onSaveProject) {
-        const projectSaved = await saveEditableProject();
+        const projectSaved = projectSavedBeforeExport || await saveEditableProject();
         savedMessage += projectSaved ? " The editable timeline, layers, captions and audio mix were also saved to the project." : " The video export succeeded, but NYX could not save the editable project snapshot.";
       }
       const audioStatus = autoAudioStatusRef.current ? " " + autoAudioStatusRef.current : "";
