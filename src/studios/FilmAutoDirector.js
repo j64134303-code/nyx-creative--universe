@@ -57,7 +57,7 @@ export function buildAutomaticEditPlan(assets, durations, options = {}) {
       const playbackRate = asset.asset_type === "video" && /slow motion|slow.?mo|half speed/.test(prompt) && clips.length % 5 === 2 ? 0.75 : 1;
       const visibleLength = Math.min(sourceLength / playbackRate, remaining);
       const sourceEnd = Math.min(window.end, window.start + visibleLength * playbackRate);
-      if (sourceEnd - window.start < 1.25) continue;
+      if (sourceEnd - window.start < 0.5) continue;
       const shotIndex = clips.length;
       clips.push({
         id: asset.id,
