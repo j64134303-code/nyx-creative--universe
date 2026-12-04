@@ -7,7 +7,8 @@ import {
   buildAdvancedGradeFilter,
   personBoundsFromMask,
   applyPersonMaskToImageData,
-  extractPersonSegmentation
+  extractPersonSegmentation,
+  interpolateMotionCompensatedFrames
 } from "../src/studios/FilmAdvancedEffects.js";
 
 test("frame analysis returns bounded translation estimates", () => {
@@ -66,4 +67,20 @@ test("advanced grading clamps values and returns a CSS filter", () => {
   assert.match(filter,/contrast\(120%\)/);
   assert.match(filter,/saturate\(80%\)/);
   assert.match(filter,/hue-rotate/);
+});
+
+
+test("motion-compensated interpolation creates a correctly sized midpoint frame", () => {
+  const width = 12, height = 8;
+  const previous = new Uint8ClampedArray(width * height * 4);
+  const current = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < previous.length; i += 4) {
+    previous[i] = 20; previous[i + 1] = 40; previous[i + 2] = 60; previous[i + 3] = 255;
+    current[i] = 100; current[i + 1] = 120; current[i + 2] = 140; current[i + 3] = 255;
+  }
+  const frame = interpolateMotionCompensatedFrames(previous, current, width, height, 0.5, {columns:3,rows:2,radius:2,patch:1});
+  assert.equal(frame.data.length, previous.length);
+  assert.equal(frame.width, width);
+  assert.equal(frame.height, height);
+  assert.ok(frame.data[0] >= 55 && frame.data[0] <= 65);
 });
