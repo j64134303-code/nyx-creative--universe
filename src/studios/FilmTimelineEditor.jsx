@@ -1738,7 +1738,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       .filter(word => word.length > 3 && !["make", "film", "video", "with", "from", "that", "this", "into", "real", "footage", "clips"].includes(word));
     const requiresRealFootage = /\breal[- ]footage\b|\bactual footage\b|\bexisting footage\b|\bsource videos?\b|\bvideo footage\b|\b(retrieve|find|search|source|use)\b[\s\S]{0,60}\bvideos?\b/i.test(prompt);
     const allVisualAssets = assets
-      .filter(asset => (requiresRealFootage ? asset.asset_type === "video" : ["image", "video"].includes(asset.asset_type)) && asset.signedUrl)
+      .filter(asset => {
+        const isPreviousNYXExport = autoCommand.autoDirector && (
+          asset.metadata?.createdBy === "nyx-conversational-film-editor" ||
+          /^nyx-edit-.*\.(mp4|webm)$/i.test(String(asset.file_name || ""))
+        );
+        return !isPreviousNYXExport && (requiresRealFootage ? asset.asset_type === "video" : ["image", "video"].includes(asset.asset_type)) && asset.signedUrl;
+      })
       .map(asset => {
         const fileName = String(asset.file_name || "").toLowerCase();
         const relevance = promptWords.reduce((score, word) => score + (fileName.includes(word) ? 1 : 0), 0);
@@ -1919,6 +1925,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const second = { ...clip, segmentId: splitId + "-b", start: splitSourceTime, transition: "cut" };
         nextClips = [...nextClips.slice(0, splitIndex), first, second, ...nextClips.slice(splitIndex + 1)];
       }
+    }
+    if (autoCommand.autoDirector && !autoCommand.preserveTimeline) {
+      // A new film request starts a clean edit. Do not carry old titles,
+      // overlays or captions into the new sequence from a previous export.
+      setOverlayLayers([]);
+      setCaptions([]);
+      setTitle("");
+      setSubtitle("");
     }
     setClips(nextClips);
     if (autoCommand.preserveTimeline) {
