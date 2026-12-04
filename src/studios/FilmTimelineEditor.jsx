@@ -213,6 +213,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [autoCaptionPending, setAutoCaptionPending] = useState(false);
   const [narrationVoice, setNarrationVoice] = useState("daniel");
   const [narrationScript, setNarrationScript] = useState("");
+  const [narrationBrief, setNarrationBrief] = useState("");
   const [narrationStatus, setNarrationStatus] = useState("");
   const [captionStatus, setCaptionStatus] = useState("");
   const [autoBeatPending, setAutoBeatPending] = useState(false);
@@ -1164,7 +1165,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       }
       const audioStatus = autoAudioStatusRef.current ? " " + autoAudioStatusRef.current : "";
       const beatStatus = autoBeatStatusRef.current ? " " + autoBeatStatusRef.current : "";
-      const successMessage = "Your edited video has been exported as " + fileExtension.toUpperCase() + ". Open your phone Downloads to play or share it." + savedMessage + audioStatus + beatStatus;
+      const voiceStatus = narrationStatus ? " Narration: " + narrationStatus : "";
+      const subtitlesStatus = captionStatus ? " Subtitles: " + captionStatus : "";
+      const successMessage = "Your edited video has been exported as " + fileExtension.toUpperCase() + ". Open your phone Downloads to play or share it." + savedMessage + audioStatus + beatStatus + voiceStatus + subtitlesStatus;
       setMessage(successMessage);
       if (autoCommand?.id && autoExportId) onAutoResult?.({ id: autoCommand.id, success: true, message: successMessage, videoUrl: url, fileName, mimeType });
     } catch (err) {
@@ -1210,6 +1213,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       fadeOut: 0.35
     }]);
     setNarrationScript(result.script || "");
+    setNarrationBrief(result.script || "");
     setNarrationStatus("Narration generated, saved to Project Files and added to the Dialogue track.");
     return result;
   }
@@ -1253,7 +1257,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
 
   async function runManualNarration() {
     try {
-      await createNarrationTrack(narrationScript || title || subtitle || "Create a concise cinematic narration for this film.", narrationVoice, "serious");
+      await createNarrationTrack(narrationBrief || narrationScript || title || subtitle || "Create a concise cinematic narration for this film.", narrationVoice, "serious");
     } catch (error) {
       setNarrationStatus(error.message || "NYX could not generate narration.");
     }
@@ -1804,6 +1808,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             <option value="daniel">Daniel · male</option><option value="troy">Troy · male</option><option value="austin">Austin · male</option>
             <option value="hannah">Hannah · female</option><option value="diana">Diana · female</option><option value="autumn">Autumn · female</option>
           </select></label>
+          <label>Narration brief or script<textarea value={narrationBrief} onChange={e => setNarrationBrief(e.target.value)} rows={3} placeholder="Describe the narration, or paste your exact script. NYX can write it from the film brief too." /></label>
           <div className="nyx-editor-audio-add">
             <button type="button" onClick={runManualNarration} disabled={autoVoicePending || !onGenerateNarration || !onSaveAudio}>{autoVoicePending ? "Generating voiceover…" : "Generate AI narration"}</button>
             <button type="button" onClick={runManualCaptions} disabled={autoCaptionPending || !onTranscribeMedia || !clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "video"))}>{autoCaptionPending ? "Transcribing…" : "Create subtitles from footage"}</button>
