@@ -1573,12 +1573,30 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         }
       })().finally(() => setAutoAudioPending(false));
     }
+    const wantsNarration = /\b(narration|voice.?over|voiceover|spoken introduction|male voice|female voice|deep voice)\b/i.test(prompt);
+    if (wantsNarration && onGenerateNarration && onSaveAudio) {
+      setAutoVoicePending(true);
+      const voice = /\bfemale\b/i.test(prompt) ? "hannah" : /\b(?:austin|troy|daniel)\b/i.test(prompt) ? (prompt.match(/\b(?:austin|troy|daniel)\b/i)?.[0].toLowerCase() || "daniel") : "daniel";
+      const direction = /rage|defiant|anger|determined/i.test(prompt) ? "determined"
+        : /sad|sorrow|grief|emotional/i.test(prompt) ? "somber"
+        : /suspense|mystery|tense/i.test(prompt) ? "building suspense" : "serious";
+      createNarrationTrack(String(autoCommand.narrationScript || autoCommand.prompt || ""), voice, direction)
+        .catch(error => setNarrationStatus(error.message || "NYX could not generate narration."))
+        .finally(() => setAutoVoicePending(false));
+    }
+    const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt);
+    if (wantsCaptions && onTranscribeMedia) {
+      setAutoCaptionPending(true);
+      createCaptionsFromTimeline(nextClips, autoCommand.id)
+        .catch(error => setCaptionStatus(error.message || "NYX could not generate subtitles."))
+        .finally(() => setAutoCaptionPending(false));
+    }
     setAutoExportId(autoCommand.id);
-    setMessage("NYX is assembling your uploaded media and preparing the video preview…");
+    setMessage("NYX is assembling your footage, dialogue, captions and edit timeline…");
   }, [autoCommand?.id, assets, assetsReady, verifiedVideoDurations]);
 
   useEffect(() => {
-    if (!autoExportId || !clips.length || autoAudioPending || autoBeatPending) return undefined;
+    if (!autoExportId || !clips.length || autoAudioPending || autoBeatPending || autoVoicePending || autoCaptionPending) return undefined;
     const commandId = autoExportId;
     const timer = setTimeout(() => {
       setAutoExportId("");
@@ -1587,7 +1605,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       });
     }, 250);
     return () => clearTimeout(timer);
-  }, [autoExportId, clips, autoAudioPending, autoBeatPending]);
+  }, [autoExportId, clips, autoAudioPending, autoBeatPending, autoVoicePending, autoCaptionPending]);
 
   return (
     <section className="nyx-timeline-editor" style={hidden ? { display: "none" } : undefined}>
