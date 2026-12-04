@@ -2289,7 +2289,10 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
   const terms = buildBroadMediaSearchTerms(message, 8);
   if (!terms.length) return [];
   const isKenyaRequest = /\b(kenya|kenyan)\b/i.test(message);
-  const isKenyaWide = isKenyaRequest && /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|47 counties|across the country)\b/i.test(message);
+  const isKenyaWide = isKenyaRequest && (
+    /\b(finance bill|anti.?tax|reject finance bill)\b/i.test(message) ||
+    /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|47 counties|across the country)\b/i.test(message)
+  );
   const topicTerms = terms.filter(term => !["kenya", "kenyan"].includes(term));
   const endpoint = "https://commons.wikimedia.org/w/api.php";
   const headers = { "User-Agent": "NYXCreativeStudio/1.0 (video research)" };
@@ -2388,7 +2391,10 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
   const terms = buildBroadMediaSearchTerms(message, 10);
   if (!terms.length) return [];
   const isKenyaRequest = /\b(kenya|kenyan)\b/i.test(message);
-  const isKenyaWide = isKenyaRequest && /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|47 counties|across the country)\b/i.test(message);
+  const isKenyaWide = isKenyaRequest && (
+    /\b(finance bill|anti.?tax|reject finance bill)\b/i.test(message) ||
+    /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|47 counties|across the country)\b/i.test(message)
+  );
   const topicTerms = terms.filter(term => !["kenya", "kenyan"].includes(term));
   const eventTerms = isKenyaRequest ? KENYA_EVENT_SEARCH_TERMS : topicTerms;
   const countyBatches = isKenyaWide ? buildKenyaCountySearchBatches() : [[]];
