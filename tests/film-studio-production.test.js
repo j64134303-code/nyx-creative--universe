@@ -325,3 +325,12 @@ test("Film edge-function failures display the server's actual error body", async
   assert.match(workspace, /response\.clone\(\)\.text\(\)/);
   assert.match(workspace, /NYX visual scene-analysis request failed/);
 });
+
+
+test("Automatic Film assembly keeps full source files in Project Files until the director selects shots", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /Imported footage stays in Project Files until the Auto Director/);
+  assert.doesNotMatch(editor, /pendingAutoAssetIdsRef|New uploads are added only after their real source duration is known/);
+  assert.match(editor, /const MIN_EXPORT_SECONDS = 15/);
+  assert.match(editor, /wantsCaptions = .*kenya.*wantsNarration/s);
+});
