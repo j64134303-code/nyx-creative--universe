@@ -167,7 +167,7 @@ export default function StudioWorkspace({
   useEffect(() => {
     let active = true;
     listUserProjects()
-      .then(items => {
+      .then(async items => {
         if (!active) return;
         if (localStorage.getItem("nyx-app-project-reset-v1") !== "1") {
           hideIdsInApp(APP_HIDDEN_PROJECTS_KEY, items.map(item => item.id));
