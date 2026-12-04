@@ -48,7 +48,7 @@ export async function analyzeVideoShotWindows(url, duration, options = {}) {
       video.load();
     });
 
-    const sampleTimes = [0.18, 0.5, 0.82].map(ratio => Math.min(Math.max(0, duration - 0.2), duration * ratio));
+    const sampleTimes = [0.08, 0.24, 0.4, 0.56, 0.72, 0.88].map(ratio => Math.min(Math.max(0, duration - 0.2), duration * ratio));
     const frames = [];
     for (let index = 0; index < sampleTimes.length; index += 1) {
       const time = sampleTimes[index];
@@ -59,17 +59,20 @@ export async function analyzeVideoShotWindows(url, duration, options = {}) {
         video.currentTime = time;
       });
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.5);
-      frames.push({ frameId: String(index), time, image: dataUrl });
+      frames.push({ frameId: String(index), time, image: canvas.toDataURL("image/jpeg", 0.5) });
     }
 
-    const analysed = await options.onAnalyzeFrames({
-      prompt: String(options.prompt || "").slice(0, 1000),
-      frames
-    });
-    const annotations = Array.isArray(analysed?.frames) ? analysed.frames : [];
-    if (annotations.length !== frames.length || annotations.some(item => !Number.isFinite(Number(item.relevance)))) {
-      throw new Error("NYX's scene-analysis service returned incomplete frame assessments.");
+    const annotations = [];
+    for (let offset = 0; offset < frames.length; offset += 3) {
+      const analysed = await options.onAnalyzeFrames({
+        prompt: String(options.prompt || "").slice(0, 1000),
+        frames: frames.slice(offset, offset + 3).map(({ frameId, image }) => ({ frameId, image }))
+      });
+      const batch = Array.isArray(analysed?.frames) ? analysed.frames : [];
+      if (batch.length !== Math.min(3, frames.length - offset) || batch.some(item => !Number.isFinite(Number(item.relevance)))) {
+        throw new Error("NYX's scene-analysis service returned incomplete frame assessments.");
+      }
+      annotations.push(...batch);
     }
 
     const windows = [];
