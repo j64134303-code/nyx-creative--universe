@@ -22,6 +22,23 @@ function readVideoDuration(url) {
   });
 }
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
+function hasVerifiedKenyaFinanceBillEvidence(asset) {
+  const metadata = asset?.metadata || {};
+  const evidence = [
+    asset?.file_name,
+    metadata.sourceTitle,
+    metadata.title,
+    metadata.description,
+    metadata.contentEvidence,
+    metadata.locationEvidence,
+    metadata.sourceUrl,
+    metadata.originalSourceUrl
+  ].filter(Boolean).join(" ").toLowerCase();
+  const identifiesKenya = /\bkenya\b|\bnairobi\b|\bmombasa\b|\bkisumu\b|\bnakuru\b/.test(evidence);
+  const identifiesFinanceBillProtests = /finance bill|anti.?tax protest|tax bill protest|finance bill demonstration/.test(evidence);
+  const identifies2024 = /\b2024\b|june 20|june 25/.test(evidence);
+  return identifiesKenya && identifiesFinanceBillProtests && identifies2024;
+}
 function clipSpeedRange(clip) {
   const base = clamp(clip?.playbackRate || 1, 0.25, 4);
   return clip?.speedRamp
@@ -886,6 +903,19 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     let projectSavedBeforeExport = false;
     try {
       if (onSaveProject) projectSavedBeforeExport = await saveEditableProject();
+      const productionBrief = [autoCommand?.prompt, title, subtitle].filter(Boolean).join(" ");
+      const requiresKenyaFinanceBillEvidence = /kenya/i.test(productionBrief) &&
+        /finance bill/i.test(productionBrief) &&
+        /do not present unrelated footage|verify what they actually show|genuine.*footage/i.test(productionBrief);
+      if (requiresKenyaFinanceBillEvidence) {
+        const selectedVideoAssets = clips
+          .map(clip => assets.find(asset => asset.id === clip.id))
+          .filter(asset => asset?.asset_type === "video");
+        const unverifiedSources = selectedVideoAssets.filter(asset => !hasVerifiedKenyaFinanceBillEvidence(asset));
+        if (unverifiedSources.length) {
+          throw new Error("NYX stopped the export to avoid misrepresenting footage. These saved clips do not have source metadata that verifies Kenya + the 2024 Finance Bill protests: " + unverifiedSources.map(asset => asset.file_name || "unnamed video").join(", ") + ". Their files remain in your project, but they cannot be labelled as that event until genuine event evidence is available.");
+        }
+      }
       const width = Number(resolution);
       const height = aspectRatio === "16:9" ? Math.round(width * 9 / 16) : aspectRatio === "1:1" ? width : Math.round(width * 16 / 9);
       canvas.width = width;
