@@ -1799,12 +1799,25 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const overlayIds = new Set(overlayAssets.map(asset => asset.id));
     const mainVisualAssets = durationReadyAssets.filter(asset => !overlayIds.has(asset.id));
     const visualAssets = mainVisualAssets.length ? mainVisualAssets : durationReadyAssets;
+    const unreadableSourceVideos = allVisualAssets.filter(asset =>
+      asset.asset_type === "video" &&
+      Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) &&
+      !(Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration) > 0)
+    );
     const preservedTimelineClips = autoCommand.preserveTimeline && clips.length
       ? clips.filter(clip => visualAssets.some(asset => asset.id === clip.id))
       : [];
     const orderedVisualAssets = preservedTimelineClips.length
       ? preservedTimelineClips.map(clip => visualAssets.find(asset => asset.id === clip.id)).filter(Boolean)
       : visualAssets;
+    if (!visualAssets.length && unreadableSourceVideos.length) {
+      lastAutoCommandRef.current = autoCommand.id;
+      const failure = "NYX could not read the duration of " + unreadableSourceVideos.length + " source video file(s). Re-import or replace those files before editing.";
+      setMessage(failure);
+      setError(failure);
+      onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
+      return;
+    }
     if (!visualAssets.length) {
       const audioOnlyRequest = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(prompt);
       if (audioOnlyRequest && onSaveAudio) {
