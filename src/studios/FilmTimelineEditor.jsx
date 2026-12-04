@@ -1371,8 +1371,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     autoBeatStatusRef.current = "";
     const wantsMusic = /\b(background music|music|soundtrack|score|song|instrumental)\b/i.test(prompt);
     const wantsSoundEffects = /\b(sound effects?|sfx|foley|ambience|ambient|whoosh|impact|riser|stinger|sirens?|crowd sounds?|footsteps|explosion|thunder|wind|rain)\b/i.test(prompt);
-    const requestsLibraryAudio = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make|use|design|build)\b[\s\S]{0,100}\b(background music|music|soundtrack|score|song|sound effects?|sfx|foley|ambience|ambient|whoosh|impact|riser|stinger|sirens?|crowd sounds?|footsteps|explosion|thunder|wind|rain)\b/i.test(prompt) &&
-      !/\b(real released song|song by|track by|official recording|specific artist)\b/i.test(prompt);
+    const namedSongRequest = /\b(real released song|song by|track by|official recording|specific artist|cover of|coldplay|the scientist)\b/i.test(prompt);
+    const requestsLibraryAudio = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make|use|design|build)\b[\s\S]{0,100}\b(background music|music|soundtrack|score|song|sound effects?|sfx|foley|ambience|ambient|whoosh|impact|riser|stinger|sirens?|crowd sounds?|footsteps|explosion|thunder|wind|rain)\b/i.test(prompt) && !namedSongRequest;
+    if (namedSongRequest && wantsMusic) {
+      autoAudioStatusRef.current = "A specific released song or cover was requested. NYX will not replace it with generic music; add an authorized recording or a cleared source.";
+    }
     if (requestsLibraryAudio && onSaveAudio) {
       setAutoAudioPending(true);
       const editRuntime = nextClips.reduce((sum, clip) => {
@@ -1390,10 +1393,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         audioTasks.push({ type: "music", query: musicQuery, startAt: 0 });
       }
       if (wantsSoundEffects) {
-        const soundQuery = /siren/i.test(prompt) ? "police siren cinematic sound effect"
-          : /crowd|protest/i.test(prompt) ? "crowd ambience footsteps distant siren sound effect"
-          : "cinematic whoosh transition impact riser sound effects";
-        audioTasks.push({ type: "sfx", query: soundQuery, startAt: Math.max(0, editRuntime * 0.42) });
+        if (/siren/i.test(prompt)) audioTasks.push({ type: "sfx", query: "police siren distant emergency ambience sound effect", startAt: 0 });
+        if (/crowd|protest/i.test(prompt)) audioTasks.push({ type: "sfx", query: "large crowd ambience chanting street demonstration sound effect", startAt: 0 });
+        audioTasks.push({ type: "sfx", query: "cinematic whoosh transition sweep sound effect", startAt: Math.max(0, editRuntime * 0.34) });
+        audioTasks.push({ type: "sfx", query: "cinematic impact boom hit stinger sound effect", startAt: Math.max(0, editRuntime * 0.68) });
       }
       if (!audioTasks.length) audioTasks.push({ type: "music", query: "cinematic film background music", startAt: 0 });
       (async () => {
