@@ -1680,6 +1680,17 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     shotAnalysisStartedRef.current = autoCommand.id;
     let cancelled = false;
     const prompt = String(autoCommand.prompt || "").toLowerCase();
+    if (!autoCommand.preserveTimeline) {
+      // A new film task must not display the previous task's long timeline
+      // while scene analysis is running or if the new task is blocked.
+      setClips([]);
+      setOverlayLayers([]);
+      setAudioTracks([]);
+      setMusicId("");
+      setCaptions([]);
+      setTitle("");
+      setSubtitle("");
+    }
     const shotLength = /energetic|exciting|fast.?paced|action|quick cuts|beat.?sync/.test(prompt) ? 3.2
       : /emotional|sad|sorrow|rage|grief|reflective/.test(prompt) ? 5.8
       : /cinematic|documentary|storytelling|dramatic|film look/.test(prompt) ? 5.2 : 4.4;
@@ -1694,6 +1705,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const windows = await analyzeVideoShotWindows(asset.signedUrl, duration, {
             shotLength,
             prompt: autoCommand.prompt,
+            allowDeterministicFallback: !(/\\bkenya\\b|\\bfinance bill\\b/i.test(prompt)) || hasVerifiedKenyaFinanceBillEvidence(asset),
             onAnalyzeFrames: onAnalyzeShots
           });
           entries.push([asset.id, windows]);
