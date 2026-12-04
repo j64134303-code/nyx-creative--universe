@@ -397,6 +397,36 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }, [assets, assetsReady, verifiedVideoDurations]);
 
 
+  // Clean an already-saved mix as soon as its project media is available.
+  // This fixes duplicate dialogue/music tracks on open, not only after a new chat command.
+  useEffect(() => {
+    if (!assetsReady || !audioTracks.length) return;
+    const seen = new Set();
+    const normalized = audioTracks.map(track => {
+      const audioAsset = assets.find(asset => asset.id === track.assetId);
+      const audioName = String(audioAsset?.file_name || "").toLowerCase();
+      const correctedType = /piano|soundscape|soundtrack|instrumental music|cinematic score|\bmusic\b/.test(audioName)
+        ? "music"
+        : /dialogue|voice.?over|voiceover|narration|speech|adr/.test(audioName) ? "dialogue"
+        : /riser|swish|whoosh|impact|sfx|sound.?effect|foley/.test(audioName) ? "sfx"
+        : track.type;
+      return {
+        ...track,
+        type: correctedType,
+        ...(correctedType === "music" ? { volume: Math.min(Number(track.volume ?? 35), 35), fadeIn: Math.max(Number(track.fadeIn ?? 0), 0.5), fadeOut: Math.max(Number(track.fadeOut ?? 0), 0.5) } : {}),
+        ...(correctedType === "dialogue" ? { volume: Math.max(Number(track.volume ?? 90), 85) } : {})
+      };
+    }).filter(track => {
+      const audioAsset = assets.find(asset => asset.id === track.assetId);
+      const name = String(audioAsset?.file_name || track.assetId || track.id).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const key = name + "|" + track.type + "|" + Number(track.startAt || 0) + "|" + Number(track.inPoint || 0);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (JSON.stringify(normalized) !== JSON.stringify(audioTracks)) setAudioTracks(normalized);
+  }, [assetsReady, assets, audioTracks]);
+
   useEffect(() => {
     setLoadedStorageKey("");
     try {
