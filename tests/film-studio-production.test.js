@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { inferTargetRuntime } from "../src/studios/FilmAutoDirector.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -304,7 +305,7 @@ test("Real-footage research requests run retrieval before the local timeline edi
   const directEdit = workspace.slice(workspace.indexOf("const isDirectTimelineEdit ="), workspace.indexOf("const isVagueFilmFeedback"));
   assert.match(directEdit, /!asksForRealMedia/);
   assert.match(workspace, /else if \(isFilmEditRequest && !isTextOnlyProductionRequest\)/);
-  assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \|\| shouldRenderUploadedMedia \|\| importedResearchSources\.length > 0/);
+  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets && !explicitlyRequestsAIGeneration/);
 });
 
 
@@ -343,4 +344,25 @@ test("Visual scene analysis falls back to OpenRouter free vision when Groq is ra
   assert.match(handler, /OPENROUTER_URL/);
   assert.ok(handler.includes('model: "openrouter/free"'));
   assert.ok(handler.includes('analysisModel = "openrouter/free"'));
+});
+
+
+test("explicit film runtimes parse hyphenated minutes and seconds", () => {
+  assert.equal(inferTargetRuntime("Create and complete a 3-minute vertical cinematic film", 0), 180);
+  assert.equal(inferTargetRuntime("Make a 60-second vertical film", 0), 60);
+  assert.equal(inferTargetRuntime("Use 5 seconds per clip in this edit", 0), 180);
+});
+
+test("real-footage creation runs the local editor with existing project videos", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets/);
+});
+
+test("fresh Auto Director edits remove stale overlays and captions and exclude previous NYX exports", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /isPreviousNYXExport/);
+  assert.match(editor, /nyx-conversational-film-editor/);
+  assert.match(editor, /autoCommand\.autoDirector && !autoCommand\.preserveTimeline/);
+  assert.match(editor, /setOverlayLayers\(\[\]\)/);
+  assert.match(editor, /setCaptions\(\[\]\)/);
 });
