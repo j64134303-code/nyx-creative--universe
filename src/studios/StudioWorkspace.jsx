@@ -945,8 +945,6 @@ export default function StudioWorkspace({
           (!requiresKenyaLocationEvidence || Boolean(source.locationEvidence)) &&
           Boolean(source.contentEvidence) &&
           source.downloadUrl &&
-          /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(source.license || "") &&
-          !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(source.license || "") &&
           Number(source.fileSizeBytes) > 0 &&
           Number(source.fileSizeBytes) <= 50 * 1024 * 1024
         );
@@ -972,6 +970,8 @@ export default function StudioWorkspace({
               url: source.downloadUrl,
               sourceUrl: source.url,
               creator: source.creator || "",
+              sourceTitle: source.title || "",
+              description: source.description || "",
               license: source.license || "",
               licenseUrl: source.licenseUrl || "",
               attribution: source.attribution || "",
