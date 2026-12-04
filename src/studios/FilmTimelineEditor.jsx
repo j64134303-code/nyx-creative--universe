@@ -1184,8 +1184,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const cropHeight = crop?.height || sourceHeight;
           const fit = clip.fitMode === "contain" && !crop ? Math.min(width / sourceWidth, height / sourceHeight) : Math.max(width / cropWidth, height / cropHeight);
           const zoom = clamp(Number(clip.zoom) || 1, 0.5, 3);
-          const dw = sourceWidth * fit * zoom;
-          const dh = sourceHeight * fit * zoom;
+          const dw = cropWidth * fit * zoom;
+          const dh = cropHeight * fit * zoom;
           ctx.save();
           ctx.globalAlpha = alpha;
           const effectFilters = { vintage: "sepia(0.38) contrast(1.12) saturate(0.82)", noir: "grayscale(1) contrast(1.25)", dreamy: "blur(0.6px) saturate(1.15)", invert: "invert(1)", sepia: "sepia(1)" };
