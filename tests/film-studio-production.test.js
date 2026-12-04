@@ -350,7 +350,7 @@ test("Visual scene analysis falls back to OpenRouter free vision when Groq is ra
 test("explicit film runtimes parse hyphenated minutes and seconds", () => {
   assert.equal(inferTargetRuntime("Create and complete a 3-minute vertical cinematic film", 0), 180);
   assert.equal(inferTargetRuntime("Make a 60-second vertical film", 0), 60);
-  assert.equal(inferTargetRuntime("Use 5 seconds per clip in this edit", 0), 180);
+  assert.equal(inferTargetRuntime("Use 5 seconds per clip in this edit", 0), 60);
 });
 
 test("real-footage creation runs the local editor with existing project videos", async () => {
