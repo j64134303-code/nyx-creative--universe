@@ -1280,7 +1280,11 @@ export default function StudioWorkspace({
       setMessages(previous => previous.map(item => item.role === "user" && item.metadata?.attachments?.some(file => file.status === "Uploading")
         ? { ...item, metadata: { ...item.metadata, attachments: item.metadata.attachments.map(file => file.status === "Uploading" ? { ...file, status: "Upload failed" } : file) } }
         : item));
-      setError(err.message || "NYX could not complete that request.");
+      const rawError = String(err?.message || "");
+      const conciseError = /429|rate.?limit|tokens per minute|TPM/i.test(rawError)
+        ? "NYX couldn't finish because its AI service hit a temporary usage limit. Your project is saved; try again shortly."
+        : rawError || "NYX could not complete that request.";
+      setError(conciseError);
     } finally {
       setLoading(false);
     }
