@@ -134,7 +134,7 @@ test("Film chat follow-up style requests are routed back through the automatic e
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /cinematic\|documentary\|dramatic\|emotional\|pacing/);
   assert.match(workspace, /polish\|refine\|enhance\|improve\|make it more/);
-  assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \\|\\| shouldRenderUploadedMedia/);
+  assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \|\| shouldRenderUploadedMedia/);
   assert.match(workspace, /setFilmEditCommand\(\{/);
 });
 
@@ -143,7 +143,7 @@ test("Direct Film timeline edits bypass creative AI and dispatch to the editor",
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /const isDirectTimelineEdit = studioId === "film"/);
   assert.match(workspace, /hasVideoProjectAssets && !explicitlyRequestsAIGeneration/);
-  assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \\|\\|/);
+  assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \|\|/);
   const directBranch = workspace.indexOf("} else if (isDirectTimelineEdit)");
   const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest)");
   assert.ok(directBranch >= 0 && directBranch < aiResearchBranch, "direct editing must run before the AI research request");
