@@ -784,7 +784,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const target = secondsPerBeat * beatsPerClip;
         const sourceLength = Math.max(0.5, Number(clip.end) - Number(clip.start));
         const maxDuration = asset?.asset_type === "image" ? 120 : sourceLength;
-        return { ...clip, end: Number(clip.start) + Math.min(target, maxDuration), transition: index === 0 ? "cut" : "crossfade" };
+        return { ...clip, end: Number(clip.start) + Math.min(target, maxDuration), transition: index === 0 ? "cut" : "fade" };
       });
       setClips(beatAlignedClips);
       const status = "Estimated " + bpm + " BPM and aligned the edit to 2-beat cuts (final clip 4 beats).";
@@ -1398,8 +1398,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           ? (index % 2 === 0 ? { preset: "slow-fast", startRate: 0.55, endRate: 1.35 } : { preset: "fast-slow", startRate: 1.35, endRate: 0.55 })
           : null,
         transition: index === 0 ? "cut" : (autoCommand.transition || (cinematic
-          ? (index % 3 === 1 ? "dissolve" : index % 3 === 2 ? "crossfade" : "zoom")
-          : fastPaced ? (index % 3 === 1 ? "wipe" : "cut") : "crossfade")),
+          ? (index % 3 === 1 ? "dissolve" : index % 3 === 2 ? "fade" : "zoom")
+          : fastPaced ? (index % 3 === 1 ? "wipe" : "cut") : "fade")),
         audioEnabled: true, audioVolume: 100
       };
     });
