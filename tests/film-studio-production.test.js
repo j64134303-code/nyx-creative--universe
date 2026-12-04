@@ -214,6 +214,7 @@ test("Kenya Finance Bill export refuses to mislabel clips without matching sourc
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /function hasVerifiedKenyaFinanceBillEvidence/);
   assert.match(editor, /identifiesKenya && identifiesFinanceBillProtests && identifies2024/);
+  assert.match(editor, /recording-location metadata identifies county/);
   assert.match(editor, /requiresKenyaFinanceBillEvidence/);
   assert.match(editor, /NYX stopped the export to avoid misrepresenting footage/);
 });
