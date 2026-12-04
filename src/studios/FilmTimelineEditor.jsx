@@ -992,41 +992,45 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const element = item.element;
         ctx.fillStyle = "#050408";
         ctx.fillRect(0, 0, width, height);
-        const sourceWidth = element.videoWidth || element.naturalWidth || width;
-        const sourceHeight = element.videoHeight || element.naturalHeight || height;
-        const scale = Math.max(width / sourceWidth, height / sourceHeight);
-        const dw = sourceWidth * scale;
-        const dh = sourceHeight * scale;
         const filters = { natural: "none", warm: "sepia(0.22) saturate(1.12)", cool: "saturate(0.92) hue-rotate(12deg)", mono: "grayscale(1)", vivid: "saturate(1.35) contrast(1.08)" };
-        ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", `brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`].filter(Boolean).join(" ");
-        ctx.globalAlpha = 1;
-        ctx.drawImage(element, (width - dw) / 2, (height - dh) / 2, dw, dh);
-        ctx.filter = "none";
+        const drawClipImage = (target, alpha = 1) => {
+          const sourceWidth = target.videoWidth || target.naturalWidth || width;
+          const sourceHeight = target.videoHeight || target.naturalHeight || height;
+          const fit = item.clip.fitMode === "contain" ? Math.min(width / sourceWidth, height / sourceHeight) : Math.max(width / sourceWidth, height / sourceHeight);
+          const zoom = clamp(Number(item.clip.zoom) || 1, 0.5, 3);
+          const dw = sourceWidth * fit * zoom;
+          const dh = sourceHeight * fit * zoom;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", `brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`, Number(item.clip.blur) > 0 ? `blur(${clamp(item.clip.blur, 0, 20)}px)` : ""].filter(Boolean).join(" ");
+          ctx.translate(width / 2 + width * clamp(Number(item.clip.panX) || 0, -100, 100) / 100, height / 2 + height * clamp(Number(item.clip.panY) || 0, -100, 100) / 100);
+          ctx.rotate((Number(item.clip.rotation) || 0) * Math.PI / 180);
+          ctx.scale(item.clip.mirrorX ? -1 : 1, item.clip.mirrorY ? -1 : 1);
+          ctx.drawImage(target, -dw / 2, -dh / 2, dw, dh);
+          ctx.restore();
+        };
+        drawClipImage(element);
         if (nextItem && fade > 0) {
           const next = nextItem.element;
-          const nw = next.videoWidth || next.naturalWidth || width;
-          const nh = next.videoHeight || next.naturalHeight || height;
-          const ns = Math.max(width / nw, height / nh);
-          const nextWidth = nw * ns;
-          const nextHeight = nh * ns;
-          const nextX = (width - nextWidth) / 2;
-          const nextY = (height - nextHeight) / 2;
           const transitionType = item.clip.transition || "fade";
-          ctx.save();
           if (transitionType === "wipe") {
+            ctx.save();
             ctx.beginPath();
             ctx.rect(0, 0, width * fade, height);
             ctx.clip();
-            ctx.drawImage(next, nextX, nextY, nextWidth, nextHeight);
+            drawClipImage(next, 1);
+            ctx.restore();
           } else if (transitionType === "zoom") {
-            const zoom = 1 + (1 - fade) * 0.12;
-            ctx.globalAlpha = fade;
-            ctx.drawImage(next, width / 2 - nextWidth * zoom / 2, height / 2 - nextHeight * zoom / 2, nextWidth * zoom, nextHeight * zoom);
+            ctx.save();
+            const transitionZoom = 1 + (1 - fade) * 0.12;
+            ctx.translate(width / 2, height / 2);
+            ctx.scale(transitionZoom, transitionZoom);
+            ctx.translate(-width / 2, -height / 2);
+            drawClipImage(next, fade);
+            ctx.restore();
           } else {
-            ctx.globalAlpha = fade;
-            ctx.drawImage(next, nextX, nextY, nextWidth, nextHeight);
+            drawClipImage(next, fade);
           }
-          ctx.restore();
         }
         overlayMedia.forEach(overlay => {
           const layer = overlay.layer;
@@ -1439,6 +1443,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         transition: index === 0 ? "cut" : (autoCommand.transition || (cinematic
           ? (index % 3 === 1 ? "dissolve" : index % 3 === 2 ? "fade" : "zoom")
           : fastPaced ? (index % 3 === 1 ? "wipe" : "cut") : "fade")),
+        zoom: autoCommand.zoom || 1,
+        panX: autoCommand.panX || 0,
+        panY: autoCommand.panY || 0,
+        rotation: autoCommand.rotation || 0,
+        blur: autoCommand.blur || 0,
+        fitMode: autoCommand.fitMode || "cover",
+        mirrorX: Boolean(autoCommand.mirrorX),
+        mirrorY: Boolean(autoCommand.mirrorY),
         audioEnabled: true, audioVolume: 100
       };
     });
