@@ -1225,7 +1225,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                 changed = difference / Math.max(1, samples) > 1.5;
               }
               if (changed) {
-                const interpolated = interpolateMotionCompensatedFrames(item.opticalFlowPrevious, currentFrame.data, flowWidth, flowHeight, 0.5, { columns: 12, rows: 7, radius: 6, patch: 3 });
+                const interpolated = interpolateMotionCompensatedFrames(item.opticalFlowPrevious, currentFrame.data, flowWidth, flowHeight, 0.5, { columns: 16, rows: 9, radius: 6, patch: 3 });
                 const flowCanvas = item.opticalFlowCanvas ||= document.createElement("canvas");
                 flowCanvas.width = sourceWidth; flowCanvas.height = sourceHeight;
                 const flowSmallCanvas = item.opticalFlowSmallCanvas ||= document.createElement("canvas");
