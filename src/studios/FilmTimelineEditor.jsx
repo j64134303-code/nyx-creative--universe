@@ -67,6 +67,26 @@ function drawTextOverlay(ctx, layer, width, height, timelineTime = 0, total = 0)
   ctx.font = (layer.fontWeight || "700") + " " + fontSize + "px " + (layer.fontFamily || "Arial");
   ctx.textAlign = layer.textAlign || "center";
   ctx.textBaseline = "middle";
+  if (layer.memeCard) {
+    ctx.fillStyle = layer.memeBackground || "#08070d";
+    ctx.fillRect(-width / 2, -height / 2, width, height);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "900 " + clamp(layer.fontSize || 62, 24, 120) * width / 720 + 'px Impact, "Arial Black", sans-serif';
+    ctx.lineJoin = "round";
+    ctx.lineWidth = Math.max(3, width / 180);
+    ctx.strokeStyle = "#08070d";
+    ctx.fillStyle = layer.color || "#ffffff";
+    const memeLines = text.split("\n").slice(0, 4);
+    const lineHeight = Math.max(34, width * 0.085);
+    memeLines.forEach((line, index) => {
+      const y = (index - (memeLines.length - 1) / 2) * lineHeight;
+      ctx.strokeText(line.toUpperCase(), 0, y, width * 0.88);
+      ctx.fillText(line.toUpperCase(), 0, y, width * 0.88);
+    });
+    ctx.restore();
+    return;
+  }
   const textX = layer.textAlign === "left" ? -boxWidth / 2 : layer.textAlign === "right" ? boxWidth / 2 : 0;
   if (layer.backgroundEnabled) {
     ctx.fillStyle = layer.backgroundColor || "#000000";
@@ -562,7 +582,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     finally { setAudioSearching(false); }
   }
 
-  async function importOpenverseAudio(item) {
+  async function importOpenverseAudio(item, requestedType = "music", startAt = 0) {
     if (!onSaveAudio) { setAudioSearchError("Project audio saving is not connected in this workspace yet."); return; }
     setAudioImporting(item.id); setAudioSearchError("");
     try {
@@ -578,10 +598,22 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const metadata = { createdBy: "nyx-openverse-audio-search", provider: item.provider || item.source || "Openverse", sourceUrl: item.foreign_landing_url, mediaUrl: item.url, title: item.title || "", creator: item.creator || "", creatorUrl: item.creator_url || "", license: item.license || "", licenseVersion: item.license_version || "", licenseUrl: item.license_url || "", attribution: item.attribution || "", commercialUseFiltered: true, modificationUseFiltered: true };
       const saved = await onSaveAudio(file, metadata);
       if (!saved?.id) throw new Error("The audio downloaded, but NYX did not return a saved project-file record.");
-      const track = { id: "openverse-" + item.id, assetId: saved.id, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: 0.5, fadeOut: 0.5 };
+      const track = {
+        id: "openverse-" + item.id + "-" + requestedType,
+        assetId: saved.id,
+        type: requestedType,
+        startAt: Math.max(0, Number(startAt) || 0),
+        inPoint: 0,
+        outPoint: null,
+        volume: requestedType === "music" ? 35 : 72,
+        fadeIn: requestedType === "music" ? 0.5 : 0.08,
+        fadeOut: requestedType === "music" ? 0.5 : 0.2
+      };
       setAudioTracks(current => [...current, track]);
-      setMusicId(saved.id);
-      autoAudioStatusRef.current = "Audio found, imported into Project Files and added to the soundtrack. Check the creator and licence details before publishing.";
+      if (requestedType === "music") setMusicId(saved.id);
+      autoAudioStatusRef.current = requestedType === "music"
+        ? "Licensed music was imported into Project Files and added as the soundtrack."
+        : "A licensed sound-effect track was imported into Project Files and placed on the edit timeline.";
       setMessage(autoAudioStatusRef.current);
       return saved;
     } catch (importError) {
@@ -1098,6 +1130,19 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         String(a.asset.created_at || "").localeCompare(String(b.asset.created_at || "")))
       .slice(0, 24)
       .map(item => item.asset);
+    const videosAwaitingDuration = allVisualAssets.filter(asset =>
+      asset.asset_type === "video" &&
+      !(Number(asset.metadata?.durationSeconds || asset.metadata?.duration) > 0) &&
+      !Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id)
+    );
+    if (videosAwaitingDuration.length) {
+      setMessage("NYX is checking the real duration of " + videosAwaitingDuration.length + " video file(s) before arranging the edit.");
+      return;
+    }
+    const durationReadyAssets = allVisualAssets.filter(asset =>
+      asset.asset_type !== "video" ||
+      Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration) > 0
+    );
     const overlayIntent = prompt.match(/\b(?:put|place|show|add|composite|layer)\s+(?:the\s+)?(.+?)\s+(?:over|above|on top of|in front of)\s+(?:the\s+)?(.+?)(?:[,.]|$)/i);
     const overlayHintWords = String(overlayIntent?.[1] || "").toLowerCase().split(/[^a-z0-9]+/).filter(word => word.length > 2);
     const multiOverlay = /\b(multiple|several|many|collage|layered composition|picture.?in.?picture)\b/i.test(prompt) || overlayHintWords.length > 1;
@@ -1109,8 +1154,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         return { asset, score: hintScore + taggedScore };
       }).filter(item => item.score > 0).sort((a,b) => b.score - a.score).slice(0, multiOverlay ? 4 : 1).map(item => item.asset) : [];
     const overlayIds = new Set(overlayAssets.map(asset => asset.id));
-    const mainVisualAssets = allVisualAssets.filter(asset => !overlayIds.has(asset.id));
-    const visualAssets = mainVisualAssets.length ? mainVisualAssets : allVisualAssets;
+    const mainVisualAssets = durationReadyAssets.filter(asset => !overlayIds.has(asset.id));
+    const visualAssets = mainVisualAssets.length ? mainVisualAssets : durationReadyAssets;
     if (!visualAssets.length) {
       const audioOnlyRequest = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(prompt);
       if (audioOnlyRequest && onSaveAudio) {
@@ -1149,20 +1194,18 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const fastPaced = /energetic|exciting|fast.?paced|action|beat.?sync|quick cuts/.test(prompt);
     const cinematic = /cinematic|documentary|travel film|film look|storytelling/.test(prompt);
     const defaultClipDuration = fastPaced ? 2.8 : cinematic ? 5.5 : 4;
-    const targetSecondsPerSource = Math.ceil(180 / Math.max(1, visualAssets.length));
     let nextClips = visualAssets.map((asset, index) => {
-      const sourceDuration = Number(asset.metadata?.durationSeconds || asset.metadata?.duration || 0);
-      const baseDuration = clamp(
-        autoCommand.clipDuration ||
-          (asset.asset_type === "image" ? defaultClipDuration : (sourceDuration > 0 ? sourceDuration : Math.max(defaultClipDuration, targetSecondsPerSource))),
-        1,
-        1800
-      );
+      const sourceDuration = Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration || 0);
+      const requestedDuration = Number(autoCommand.clipDuration) > 0 ? Number(autoCommand.clipDuration) : defaultClipDuration;
+      const baseDuration = asset.asset_type === "image"
+        ? clamp(requestedDuration, 1, 120)
+        : Math.min(sourceDuration, Math.max(0.5, requestedDuration || sourceDuration));
       // Conversational trim commands apply to the opening of the first clip
       // and the ending of the final clip; intermediate clips stay untouched.
-      const start = asset.asset_type === "video" && index === 0
+      const requestedStart = asset.asset_type === "video" && index === 0
         ? Math.max(0, Number(autoCommand.trimStartSeconds) || 0)
         : 0;
+      const start = asset.asset_type === "video" ? Math.min(requestedStart, Math.max(0, sourceDuration - 0.5)) : requestedStart;
       const endTrim = asset.asset_type === "video" && index === visualAssets.length - 1
         ? Math.max(0, Number(autoCommand.trimEndSeconds) || 0)
         : 0;
@@ -1170,7 +1213,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         id: asset.id,
         segmentId: "nyx-auto-" + autoCommand.id + "-" + index,
         start,
-        end: start + Math.max(0.5, baseDuration - endTrim),
+        end: asset.asset_type === "video" ? Math.min(sourceDuration, start + Math.max(0.5, baseDuration - endTrim)) : start + Math.max(0.5, baseDuration - endTrim),
         playbackRate: asset.asset_type === "video" ? clamp(autoCommand.playbackRate || 1, 0.25, 4) : 1,
         transition: index === 0 ? "cut" : (autoCommand.transition || (cinematic ? "zoom" : "fade")),
         audioEnabled: true, audioVolume: 100
@@ -1226,6 +1269,56 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       }));
       setOverlayLayers(current => [...current, ...newLayers].slice(0, 30));
     }
+    // Add requested meme/reaction beats at real cut points. Prefer creator-supplied
+    // meme media; otherwise create original, editable meme-style intertitles.
+    const memeRequested = /\b(memes?|reaction inserts?|funny cutaways?|meme interludes?)\b/i.test(prompt);
+    if (memeRequested && nextClips.length > 1) {
+      const memeAssets = assets.filter(asset =>
+        ["image", "video"].includes(asset.asset_type) && asset.signedUrl &&
+        /meme|reaction|sticker|funny|laugh|emoji|gif/i.test(String(asset.file_name || ""))
+      );
+      const quotedMeme = String(autoCommand.prompt || "").match(/(?:meme|caption)\s*[:=]\s*["“]([^"”]{2,100})["”]/i)?.[1];
+      let cursor = 0;
+      const memeLayers = nextClips.slice(0, -1).map((clip, index) => {
+        const sourceAsset = visualAssets.find(asset => asset.id === clip.id);
+        const rate = sourceAsset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
+        cursor += Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate;
+        const memeAsset = memeAssets.length ? memeAssets[index % memeAssets.length] : null;
+        const timing = { startAt: Math.max(0, cursor - 0.65), endAt: cursor + 0.65 };
+        if (memeAsset) {
+          return {
+            id: "nyx-auto-meme-" + autoCommand.id + "-" + index,
+            assetId: memeAsset.id,
+            ...timing,
+            inPoint: 0,
+            opacity: 100,
+            scale: 92,
+            x: 50,
+            y: 50,
+            rotation: 0,
+            playbackRate: 1,
+            motion: "zoom-in",
+            blendMode: "source-over"
+          };
+        }
+        const topic = String(autoCommand.prompt || "").match(/\b(?:about|when|while|during)\s+([^,.\n]{3,48})/i)?.[1]?.trim();
+        return {
+          id: "nyx-auto-meme-card-" + autoCommand.id + "-" + index,
+          type: "text",
+          text: quotedMeme || (topic ? "POV: " + topic.toUpperCase() : "POV: THAT TOOK A TURN"),
+          memeCard: true,
+          startAt: timing.startAt,
+          endAt: timing.endAt,
+          x: 50,
+          y: 50,
+          opacity: 100,
+          fontSize: 66,
+          color: "#ffffff",
+          motion: "fade"
+        };
+      });
+      setOverlayLayers(current => [...current, ...memeLayers].slice(0, 30));
+    }
     const availableAudio = assets.filter(asset => asset.asset_type === "audio" && asset.signedUrl);
     const classifyAudio = asset => {
       const name = String(asset.file_name || "").toLowerCase();
@@ -1276,41 +1369,62 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (Number.isFinite(autoCommand.videoBitrate)) setVideoBitrate(clamp(autoCommand.videoBitrate, 4, 12));
     autoAudioStatusRef.current = "";
     autoBeatStatusRef.current = "";
-    const requestsLibraryAudio = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make|use)\b[\s\S]{0,100}\b(background music|music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(prompt) && !/\b(real released song|song by|track by|official recording|specific artist)\b/i.test(prompt);
+    const wantsMusic = /\b(background music|music|soundtrack|score|song|instrumental)\b/i.test(prompt);
+    const wantsSoundEffects = /\b(sound effects?|sfx|foley|ambience|ambient|whoosh|impact|riser|stinger|sirens?|crowd sounds?|footsteps|explosion|thunder|wind|rain)\b/i.test(prompt);
+    const requestsLibraryAudio = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make|use|design|build)\b[\s\S]{0,100}\b(background music|music|soundtrack|score|song|sound effects?|sfx|foley|ambience|ambient|whoosh|impact|riser|stinger|sirens?|crowd sounds?|footsteps|explosion|thunder|wind|rain)\b/i.test(prompt) &&
+      !/\b(real released song|song by|track by|official recording|specific artist)\b/i.test(prompt);
     if (requestsLibraryAudio && onSaveAudio) {
       setAutoAudioPending(true);
-      const audioQuery = String(autoCommand.prompt || "")
-        .replace(/\b(?:please\s+)?(?:find|search(?:\s+for)?|source|retrieve|add|include|put|place|choose|create|make)\b/gi, " ")
-        .replace(/\b(?:to|for|in|into)\s+(?:my\s+)?(?:film|video|movie|edit|montage|reel|scene)\b/gi, " ")
-        .replace(/[^a-z0-9\s]/gi, " ").replace(/\s+/g, " ").trim().slice(0, 160) || "cinematic background music sound effects";
+      const editRuntime = nextClips.reduce((sum, clip) => {
+        const asset = visualAssets.find(item => item.id === clip.id);
+        const rate = asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
+        return sum + Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate;
+      }, 0);
+      const audioTasks = [];
+      if (wantsMusic) {
+        const musicQuery = /dark|emotional|sad|sorrow|rage/i.test(prompt)
+          ? "dark emotional cinematic orchestral background music"
+          : /comedy|funny|meme/i.test(prompt)
+            ? "upbeat playful comedy background music"
+            : "cinematic instrumental film soundtrack";
+        audioTasks.push({ type: "music", query: musicQuery, startAt: 0 });
+      }
+      if (wantsSoundEffects) {
+        const soundQuery = /siren/i.test(prompt) ? "police siren cinematic sound effect"
+          : /crowd|protest/i.test(prompt) ? "crowd ambience footsteps distant siren sound effect"
+          : "cinematic whoosh transition impact riser sound effects";
+        audioTasks.push({ type: "sfx", query: soundQuery, startAt: Math.max(0, editRuntime * 0.42) });
+      }
+      if (!audioTasks.length) audioTasks.push({ type: "music", query: "cinematic film background music", startAt: 0 });
       (async () => {
-        try {
-          const params = new URLSearchParams({ q: audioQuery, license_type: "commercial,modification", filter_dead: "true", page_size: "12", mature: "false" });
-          const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
-          if (!response.ok) throw new Error("The open audio library could not complete the automatic search.");
-          const data = await response.json();
-          const candidate = (Array.isArray(data.results) ? data.results : []).find(item => item.url && item.foreign_landing_url && item.license_url);
-          if (candidate) {
-            const importedAudio = await importOpenverseAudio(candidate);
-            if (importedAudio && autoCommand.beatSync) {
-              setAutoBeatPending(true);
-              await analyseAndSyncBeats(importedAudio, nextClips);
-              setAutoBeatPending(false);
-            }
-          } else {
-            autoAudioStatusRef.current = "No suitable openly licensed audio was found, so the edit will continue without adding a new soundtrack.";
-            setAudioSearchError(autoAudioStatusRef.current);
+        let importedCount = 0;
+        const failures = [];
+        for (const task of audioTasks) {
+          try {
+            const params = new URLSearchParams({ q: task.query, license_type: "commercial,modification", filter_dead: "true", page_size: "12", mature: "false" });
+            const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
+            if (!response.ok) throw new Error("Open audio search returned HTTP " + response.status + ".");
+            const data = await response.json();
+            const candidate = (Array.isArray(data.results) ? data.results : []).find(item => item.url && item.foreign_landing_url && item.license_url);
+            if (!candidate) throw new Error("No compatible " + task.type + " result was found.");
+            const imported = await importOpenverseAudio(candidate, task.type, task.startAt);
+            if (!imported) throw new Error(autoAudioStatusRef.current || "The audio file could not be imported.");
+            importedCount += 1;
+          } catch (audioError) {
+            failures.push(task.type + ": " + (audioError.message || "unavailable"));
           }
-        } catch (audioError) {
-          autoAudioStatusRef.current = "Audio search failed: " + (audioError.message || "The library could not be reached.") + " The edit will continue without new audio.";
-          setAudioSearchError(autoAudioStatusRef.current);
         }
-        finally { setAutoAudioPending(false); }
-      })();
+        if (!importedCount) {
+          autoAudioStatusRef.current = "No verified licensed audio was imported. " + failures.join("; ");
+          setAudioSearchError(autoAudioStatusRef.current);
+        } else {
+          autoAudioStatusRef.current = importedCount + " licensed audio track(s) imported and placed on the timeline." + (failures.length ? " Unavailable: " + failures.join("; ") : "");
+        }
+      })().finally(() => setAutoAudioPending(false));
     }
     setAutoExportId(autoCommand.id);
     setMessage("NYX is assembling your uploaded media and preparing the video preview…");
-  }, [autoCommand?.id, assets, assetsReady]);
+  }, [autoCommand?.id, assets, assetsReady, verifiedVideoDurations]);
 
   useEffect(() => {
     if (!autoExportId || !clips.length || autoAudioPending || autoBeatPending) return undefined;
