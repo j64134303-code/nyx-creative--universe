@@ -414,3 +414,15 @@ test("Film prompt headings become title cards and Kenya narration rises to contr
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /isKenyaFilm && \/sad\|sorrow\|grief\|emotional/);
 });
+
+
+test("NYX research searches general evidence alongside footage and preserves non-video sources", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /Research this subject broadly, not footage-only/);
+  assert.match(core, /official government and parliamentary records/);
+  assert.match(core, /human-rights reports, NGO publications, academic papers/);
+  assert.match(core, /county-specific reporting and records across all 47 counties/);
+  assert.match(core, /if \(\(publicVideoSearch \|\| soundVideoSearch\) && !directFile/);
+  assert.match(core, /resourceType: ResearchSource\["resourceType"\]/);
+  assert.match(core, /Resource type: \$\{source\.resourceType/);
+});
