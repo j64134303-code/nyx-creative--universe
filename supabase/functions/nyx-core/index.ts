@@ -6584,6 +6584,152 @@ async function handleNYXRequest(
 // PART 6 — HTTP ENTRY POINT
 // ============================================
 
+
+function filmJsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" }
+  });
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const blockSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += blockSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + blockSize));
+  }
+  return btoa(binary);
+}
+
+function splitNarrationText(value: string, maxLength = 155): string[] {
+  const words = value.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  const chunks: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const candidate = current ? current + " " + word : word;
+    if (candidate.length > maxLength && current) {
+      chunks.push(current);
+      current = word;
+    } else current = candidate;
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+async function handleFilmNarrationRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
+  const { client, user } = await authenticateRequest(request);
+  const projectId = typeof body.projectId === "string" ? body.projectId : "";
+  if (!isValidUUID(projectId)) throw new Error("A valid saved NYX project is required for narration.");
+  await verifyProjectOwnership(client, user.id, projectId);
+  if (!GROQ_API_KEY) throw new Error("NYX narration is not configured. Add GROQ_API_KEY to Supabase Edge Function secrets.");
+
+  const suppliedScript = typeof body.script === "string" ? body.script.trim() : "";
+  let script = suppliedScript;
+  if (!script) {
+    const brief = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 3000) : "";
+    if (!brief) throw new Error("Add a narration brief or script before generating voiceover.");
+    const scriptResponse = await fetch(GROQ_URL, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + GROQ_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        temperature: 0.65,
+        max_tokens: 700,
+        messages: [
+          { role: "system", content: "You are NYX's documentary voiceover writer. Write original, fact-conscious narration for the requested film. Do not invent facts, statistics, locations, quotes or events. Use only facts stated in the brief. Write natural spoken sentences, emotionally expressive but not melodramatic. Return only the narration script, without headings, stage directions, bullets or production notes. Aim for 60 to 90 seconds unless the brief requests another duration." },
+          { role: "user", content: brief }
+        ]
+      }),
+      signal: AbortSignal.timeout(45000)
+    });
+    if (!scriptResponse.ok) {
+      const detail = await scriptResponse.text().catch(() => "");
+      throw new Error("NYX could not write the narration script (Groq HTTP " + scriptResponse.status + "). " + detail.slice(0, 220));
+    }
+    const scriptData = await scriptResponse.json();
+    script = String(scriptData?.choices?.[0]?.message?.content || "").trim();
+  }
+  script = script.replace(new RegExp("^" + String.fromCharCode(96).repeat(3) + "[a-z]*\\s*", "i"), "").replace(new RegExp("\\s*" + String.fromCharCode(96).repeat(3) + "$"), "").trim();
+  if (!script || script.length > 3000) throw new Error("Narration must contain between 1 and 3,000 characters.");
+  const chunks = splitNarrationText(script, 155);
+  if (!chunks.length || chunks.length > 24) throw new Error("This narration is too long for one automatic generation. Shorten it to 3,000 characters or less.");
+
+  const requestedVoice = typeof body.voice === "string" ? body.voice.toLowerCase() : "daniel";
+  const voice = ["autumn", "diana", "hannah", "austin", "daniel", "troy"].includes(requestedVoice) ? requestedVoice : "daniel";
+  const direction = typeof body.direction === "string" ? body.direction.trim().slice(0, 24) : "serious";
+  const audioChunks: Array<{ index: number; text: string; audioBase64: string; mimeType: string }> = [];
+  for (let index = 0; index < chunks.length; index += 1) {
+    const input = "[" + direction + "] " + chunks[index];
+    const speechResponse = await fetch("https://api.groq.com/openai/v1/audio/speech", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + GROQ_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "canopylabs/orpheus-v1-english",
+        input,
+        voice,
+        response_format: "wav"
+      }),
+      signal: AbortSignal.timeout(45000)
+    });
+    if (!speechResponse.ok) {
+      const detail = await speechResponse.text().catch(() => "");
+      throw new Error("Narration audio chunk " + (index + 1) + " failed (Groq HTTP " + speechResponse.status + "). " + detail.slice(0, 180));
+    }
+    const audioBytes = new Uint8Array(await speechResponse.arrayBuffer());
+    if (!audioBytes.length || audioBytes.length > 12_000_000) throw new Error("Groq returned an empty or oversized narration audio chunk.");
+    audioChunks.push({
+      index,
+      text: chunks[index],
+      audioBase64: bytesToBase64(audioBytes),
+      mimeType: speechResponse.headers.get("content-type") || "audio/wav"
+    });
+  }
+  return filmJsonResponse({ success: true, script, voice, direction, chunks: audioChunks });
+}
+
+async function handleFilmTranscriptionRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
+  const { client, user } = await authenticateRequest(request);
+  const projectId = typeof body.projectId === "string" ? body.projectId : "";
+  if (!isValidUUID(projectId)) throw new Error("A valid saved NYX project is required for transcription.");
+  await verifyProjectOwnership(client, user.id, projectId);
+  if (!GROQ_API_KEY) throw new Error("NYX transcription is not configured. Add GROQ_API_KEY to Supabase Edge Function secrets.");
+  const mediaUrl = typeof body.mediaUrl === "string" ? body.mediaUrl : "";
+  let parsedUrl: URL;
+  try { parsedUrl = new URL(mediaUrl); } catch { throw new Error("The selected media URL is invalid."); }
+  let expectedHost = "";
+  try { expectedHost = new URL(SUPABASE_URL).host; } catch { /* Supabase URL is validated during startup. */ }
+  if (parsedUrl.protocol !== "https:" || parsedUrl.host !== expectedHost || !parsedUrl.pathname.includes("/storage/v1/")) {
+    throw new Error("Transcription accepts only media stored in this NYX project's Supabase storage.");
+  }
+  const mediaResponse = await fetch(parsedUrl.toString(), { signal: AbortSignal.timeout(45000) });
+  if (!mediaResponse.ok) throw new Error("NYX could not retrieve the selected media for transcription (HTTP " + mediaResponse.status + ").");
+  const mediaBlob = await mediaResponse.blob();
+  if (!mediaBlob.size || mediaBlob.size > 50_000_000) throw new Error("Transcription media must be between 1 byte and 50 MB.");
+  const filename = typeof body.fileName === "string" ? body.fileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) : "film-source.mp4";
+  const form = new FormData();
+  form.append("file", mediaBlob, filename);
+  form.append("model", "whisper-large-v3-turbo");
+  form.append("response_format", "verbose_json");
+  form.append("timestamp_granularities[]", "segment");
+  const transcriptionResponse = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + GROQ_API_KEY },
+    body: form,
+    signal: AbortSignal.timeout(60000)
+  });
+  if (!transcriptionResponse.ok) {
+    const detail = await transcriptionResponse.text().catch(() => "");
+    throw new Error("NYX transcription failed (Groq HTTP " + transcriptionResponse.status + "). " + detail.slice(0, 220));
+  }
+  const result = await transcriptionResponse.json();
+  const segments = Array.isArray(result?.segments) ? result.segments.slice(0, 2000).map((segment: Record<string, unknown>) => ({
+    start: Math.max(0, Number(segment.start) || 0),
+    end: Math.max(0, Number(segment.end) || 0),
+    text: String(segment.text || "").trim()
+  })).filter((segment: { start: number; end: number; text: string }) => segment.end > segment.start && segment.text) : [];
+  return filmJsonResponse({ success: true, text: String(result?.text || ""), segments });
+}
+
 Deno.serve(async (request: Request): Promise<Response> => {
   const origin = request.headers.get("origin");
   const corsHeaders = getCorsHeaders(origin);
@@ -6698,6 +6844,12 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
     if (body.action === "engine_status") {
       return await handleEngineStatusRequest(request);
+    }
+    if (body.action === "film_narration") {
+      return await handleFilmNarrationRequest(request, body);
+    }
+    if (body.action === "film_transcribe") {
+      return await handleFilmTranscriptionRequest(request, body);
     }
 
     isVideoAction = typeof body.action === "string" && body.action.startsWith("video_");
