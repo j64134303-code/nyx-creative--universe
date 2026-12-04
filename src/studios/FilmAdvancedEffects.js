@@ -154,3 +154,56 @@ export function applyPersonMaskToImageData(imageData, mask, maskWidth, maskHeigh
   }
   return imageData;
 }
+
+export function interpolateMotionCompensatedFrames(previous, current, width, height, progress = 0.5, options = {}) {
+  if (!previous || !current || previous.length !== current.length || !width || !height) return { data: new Uint8ClampedArray(0), width, height };
+  const p = Math.max(0, Math.min(1, Number(progress) || 0));
+  const columns = Math.max(2, Math.min(16, Math.floor(options.columns || 8)));
+  const rows = Math.max(2, Math.min(12, Math.floor(options.rows || 5)));
+  const radius = Math.max(1, Math.min(10, Math.floor(options.radius || 4)));
+  const patch = Math.max(1, Math.min(5, Math.floor(options.patch || 2)));
+  const lum = (data, x, y) => {
+    const i = (Math.max(0, Math.min(height - 1, y)) * width + Math.max(0, Math.min(width - 1, x))) * 4;
+    return data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+  };
+  const vectors = [];
+  for (let gy = 0; gy < rows; gy++) for (let gx = 0; gx < columns; gx++) {
+    const cx = Math.round((gx + 0.5) * width / columns);
+    const cy = Math.round((gy + 0.5) * height / rows);
+    let bestX = 0, bestY = 0, bestError = Infinity;
+    for (let dy = -radius; dy <= radius; dy += 2) for (let dx = -radius; dx <= radius; dx += 2) {
+      let error = 0, count = 0;
+      for (let py = -patch; py <= patch; py += 2) for (let px = -patch; px <= patch; px += 2) {
+        error += Math.abs(lum(previous, cx + px, cy + py) - lum(current, cx + dx + px, cy + dy + py));
+        count++;
+      }
+      error /= Math.max(1, count);
+      if (error < bestError) { bestError = error; bestX = dx; bestY = dy; }
+    }
+    vectors.push({ x: bestX, y: bestY });
+  }
+  const output = new Uint8ClampedArray(current.length);
+  const sample = (data, x, y, channel) => {
+    const sx = Math.max(0, Math.min(width - 1, x));
+    const sy = Math.max(0, Math.min(height - 1, y));
+    const x0 = Math.floor(sx), y0 = Math.floor(sy);
+    const x1 = Math.min(width - 1, x0 + 1), y1 = Math.min(height - 1, y0 + 1);
+    const fx = sx - x0, fy = sy - y0;
+    const a = data[(y0 * width + x0) * 4 + channel] * (1 - fx) + data[(y0 * width + x1) * 4 + channel] * fx;
+    const b = data[(y1 * width + x0) * 4 + channel] * (1 - fx) + data[(y1 * width + x1) * 4 + channel] * fx;
+    return a * (1 - fy) + b * fy;
+  };
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const gx = Math.min(columns - 1, Math.floor(x * columns / width));
+    const gy = Math.min(rows - 1, Math.floor(y * rows / height));
+    const vector = vectors[gy * columns + gx];
+    const previousX = x - vector.x * p, previousY = y - vector.y * p;
+    const currentX = x + vector.x * (1 - p), currentY = y + vector.y * (1 - p);
+    const i = (y * width + x) * 4;
+    for (let channel = 0; channel < 3; channel++) {
+      output[i + channel] = Math.round(sample(previous, previousX, previousY, channel) * (1 - p) + sample(current, currentX, currentY, channel) * p);
+    }
+    output[i + 3] = 255;
+  }
+  return { data: output, width, height };
+}
