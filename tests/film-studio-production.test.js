@@ -142,7 +142,7 @@ test("Film chat follow-up style requests are routed back through the automatic e
 test("Direct Film timeline edits bypass creative AI and dispatch to the editor", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /const isDirectTimelineEdit = studioId === "film"/);
-  assert.match(workspace, /hasVideoProjectAssets && !explicitlyRequestsAIGeneration/);
+  assert.match(workspace, /hasVideoProjectAssets && !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest && !asksForRealMedia/);
   assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \|\|/);
   const directBranch = workspace.indexOf("} else if (isDirectTimelineEdit)");
   const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest)");
@@ -293,4 +293,13 @@ test("Film chat can create eased keyframe curves for clip transforms and colour"
   assert.match(editor, /evaluateKeyframeCurves\(clip, clipTime\)/);
   assert.match(editor, /drawClipImage\(next, nextItem\.clip, fade, Math\.max/);
   assert.match(effects, /export function evaluateKeyframeCurves/);
+});
+
+
+test("Real-footage research requests run retrieval before the local timeline editor", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const directEdit = workspace.slice(workspace.indexOf("const isDirectTimelineEdit ="), workspace.indexOf("const isVagueFilmFeedback"));
+  assert.match(directEdit, /!asksForRealMedia/);
+  assert.match(workspace, /else if \(isFilmEditRequest && !isTextOnlyProductionRequest\)/);
+  assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \|\| shouldRenderUploadedMedia \|\| importedResearchSources\.length > 0/);
 });
