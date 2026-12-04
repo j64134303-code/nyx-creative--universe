@@ -725,6 +725,13 @@ export default function StudioWorkspace({
       const externalVideoLinkCount = (creatorMessage.match(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|facebook\.com|instagram\.com|tiktok\.com|theguardian\.com)[^\s]*/gi) || []).length;
       // Photos and videos are both valid visual timelines; do not block image-led films.
       const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVisualProjectAssets && !explicitlyRequestsAIGeneration;
+      // Direct timeline work must never wait for the creative model. The editor
+      // already owns the clips, rendering, narration, captions and audio tasks.
+      // Route concrete edit commands straight to its local command parser.
+      const isDirectTimelineEdit = studioId === "film" && Boolean(projectForRequest) &&
+        hasVideoProjectAssets && !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest &&
+        /\\b(edit|assemble|combine|join|arrange|reorder|trim|cut|split|transition|colour|color|grade|cinematic|documentary|dramatic|emotional|opening|ending|closing|title|overlay|subtitle|caption|narration|voiceover|voice-over|dialogue|soundtrack|music|song|sound effects?|sfx|export|render|polish|refine|enhance|improve)\\b/i.test(creatorMessage) &&
+        !(/\\b(?:find|search|research|retrieve|download)\\b[\\s\\S]{0,70}\\b(?:videos?|clips?|footage)\\b/i.test(creatorMessage) && !/\\b(?:edit|assemble|combine|make|create|produce)\\b/i.test(creatorMessage));
       const asksForAudioTrack = studioId === "film" &&
         /\b(find|search|source|retrieve|download|fetch|obtain|add|include|use)\b[\s\S]{0,100}\b(music|soundtrack|score|song|track|audio)\b/i.test(creatorMessage);
       const shouldSearchAudioOnly = studioId === "film" && Boolean(projectForRequest) && !hasVisualProjectAssets &&
@@ -813,6 +820,13 @@ export default function StudioWorkspace({
           response: "These are reference links, not editable footage." + sourceNote + " Upload the actual video files. I won't use Runway/Kling, generate footage, or spend credits.",
           sources: [],
           provider: "NYX",
+          deliverables: []
+        };
+      } else if (isDirectTimelineEdit) {
+        output = {
+          response: "NYX is applying your instructions directly to the existing timeline. Editing, requested audio tasks, project save and export will run independently of the creative AI service.",
+          sources: [],
+          provider: "NYX Film Editor",
           deliverables: []
         };
       } else if (isFilmEditRequest && !isTextOnlyProductionRequest) {
@@ -1082,7 +1096,7 @@ export default function StudioWorkspace({
           mode: "ai-generation"
         });
       }
-      const asksForLocalEdit = shouldRenderUploadedMedia || importedResearchSources.length > 0 || (shouldSearchAudioOnly && !asksForRealMedia);
+      const asksForLocalEdit = isDirectTimelineEdit || shouldRenderUploadedMedia || importedResearchSources.length > 0 || (shouldSearchAudioOnly && !asksForRealMedia);
       if (asksForLocalEdit) {
         const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim();
         const aspectRatio = /\b(landscape|horizontal|16:9)\b/i.test(creatorMessage) ? "16:9" :
