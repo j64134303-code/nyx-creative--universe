@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { estimateFrameTranslation, estimateRobustCameraMotion, trackVisualSubject, calculateReframeCrop, createPersonSegmenter, personBoundsFromMask, applyPersonMaskToImageData, extractPersonSegmentation, interpolateMotionCompensatedFrames, evaluateKeyframeCurves } from "./FilmAdvancedEffects";
+import { createRifeInterpolator } from "./FilmRifeInterpolation";
 
 const MIN_EXPORT_SECONDS = 180;
 function readVideoDuration(url) {
@@ -980,6 +981,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     let audioSources = [];
     let stream;
     let recorder;
+    let rifeInterpolator = null;
     let raf = 0;
     let overlayMedia = [];
     let projectSavedBeforeExport = false;
@@ -1008,6 +1010,16 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       let imagePersonSegmenter = null;
       let lastSegmentationTimestamp = 0;
       const needsVideoPersonVision = clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "video") && (clip.autoReframe || clip.backgroundRemoval));
+      const needsNeuralSlowMotion = clips.some(clip => clip.opticalFlow && clipAverageRate(clip) < 1 && assets.some(asset => asset.id === clip.id && asset.asset_type === "video"));
+      if (needsNeuralSlowMotion) {
+        setMessage("Loading RIFE neural slow-motion engine…");
+        try {
+          rifeInterpolator = await createRifeInterpolator();
+          setMessage("RIFE neural slow motion is ready (" + rifeInterpolator.backend.toUpperCase() + ").");
+        } catch {
+          setMessage("RIFE could not start on this device; NYX will use its built-in motion fallback.");
+        }
+      }
       const needsImagePersonVision = clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "image") && (clip.autoReframe || clip.backgroundRemoval));
       if (needsVideoPersonVision || needsImagePersonVision) setMessage("Loading on-device subject tools…");
       if (needsVideoPersonVision) personSegmenter = await createPersonSegmenter("VIDEO");
@@ -1241,7 +1253,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           if (clip.opticalFlow && target.videoWidth && clipAverageRate(clip) < 1) {
             try {
               const flowSource = item.flowSourceCanvas ||= document.createElement("canvas");
-              const flowWidth = Math.min(320, Math.max(160, sourceWidth));
+              const flowWidth = rifeInterpolator?.backend === "wasm"
+                ? Math.min(256, Math.max(160, sourceWidth))
+                : Math.min(320, Math.max(160, sourceWidth));
               const flowHeight = Math.max(1, Math.round(sourceHeight * flowWidth / sourceWidth));
               if (flowSource.width !== flowWidth || flowSource.height !== flowHeight) { flowSource.width = flowWidth; flowSource.height = flowHeight; }
               const flowContext = flowSource.getContext("2d", { willReadFrequently: true });
@@ -1253,25 +1267,49 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                 for (let i = 0; i < currentFrame.data.length; i += 32) { difference += Math.abs(currentFrame.data[i] - item.opticalFlowPrevious[i]); samples++; }
                 changed = difference / Math.max(1, samples) > 1.5;
               }
-              if (changed) {
+              if (changed && item.opticalFlowPrevious && rifeInterpolator && !item.rifeFailed && !item.rifePending) {
+                const previousFrame = new Uint8ClampedArray(item.opticalFlowPrevious);
+                const nextFrame = new Uint8ClampedArray(currentFrame.data);
+                const sourceTime = Number(item.element?.currentTime || 0);
+                const inferenceStartedAt = performance.now();
+                item.rifePending = true;
+                rifeInterpolator.interpolate(previousFrame, nextFrame, flowWidth, flowHeight, 0.5).then(interpolated => {
+                  const currentTime = Number(item.element?.currentTime || 0);
+                  if (performance.now() - inferenceStartedAt > 180) { item.rifeFailed = true; return; }
+                  if (!interpolated || Math.abs(currentTime - sourceTime) > 0.2) return;
+                  const rifeSmallCanvas = item.rifeSmallCanvas ||= document.createElement("canvas");
+                  rifeSmallCanvas.width = flowWidth; rifeSmallCanvas.height = flowHeight;
+                  const rifeSmallContext = rifeSmallCanvas.getContext("2d");
+                  const rifeImage = rifeSmallContext.createImageData(flowWidth, flowHeight);
+                  rifeImage.data.set(interpolated.data);
+                  rifeSmallContext.putImageData(rifeImage, 0, 0);
+                  const rifeCanvas = item.rifeCanvas ||= document.createElement("canvas");
+                  rifeCanvas.width = sourceWidth; rifeCanvas.height = sourceHeight;
+                  rifeCanvas.getContext("2d").drawImage(rifeSmallCanvas, 0, 0, sourceWidth, sourceHeight);
+                  item.rifeSourceTime = sourceTime;
+                  item.rifeReadyUntil = performance.now() + 65;
+                }).catch(() => { item.rifeFailed = true; }).finally(() => { item.rifePending = false; });
+              } else if (changed && item.opticalFlowPrevious && (!rifeInterpolator || item.rifeFailed)) {
                 const interpolated = interpolateMotionCompensatedFrames(item.opticalFlowPrevious, currentFrame.data, flowWidth, flowHeight, 0.5, { columns: 16, rows: 9, radius: 6, patch: 3 });
-                const flowCanvas = item.opticalFlowCanvas ||= document.createElement("canvas");
-                flowCanvas.width = sourceWidth; flowCanvas.height = sourceHeight;
-                const flowSmallCanvas = item.opticalFlowSmallCanvas ||= document.createElement("canvas");
-                flowSmallCanvas.width = flowWidth; flowSmallCanvas.height = flowHeight;
-                const flowOutput = flowSmallCanvas.getContext("2d");
-                const frame = flowOutput.createImageData(flowWidth, flowHeight);
-                frame.data.set(interpolated.data);
-                flowOutput.putImageData(frame, 0, 0);
-                flowCanvas.getContext("2d").drawImage(flowSmallCanvas, 0, 0, sourceWidth, sourceHeight);
-                item.opticalFlowPending = true;
+                const fallbackSmallCanvas = item.opticalFlowSmallCanvas ||= document.createElement("canvas");
+                fallbackSmallCanvas.width = flowWidth; fallbackSmallCanvas.height = flowHeight;
+                const fallbackSmallContext = fallbackSmallCanvas.getContext("2d");
+                const fallbackImage = fallbackSmallContext.createImageData(flowWidth, flowHeight);
+                fallbackImage.data.set(interpolated.data);
+                fallbackSmallContext.putImageData(fallbackImage, 0, 0);
+                const fallbackCanvas = item.opticalFlowCanvas ||= document.createElement("canvas");
+                fallbackCanvas.width = sourceWidth; fallbackCanvas.height = sourceHeight;
+                fallbackCanvas.getContext("2d").drawImage(fallbackSmallCanvas, 0, 0, sourceWidth, sourceHeight);
+                item.opticalFlowFallbackUntil = performance.now() + 65;
               }
               if (changed || !item.opticalFlowPrevious) item.opticalFlowPrevious = new Uint8ClampedArray(currentFrame.data);
-              if (item.opticalFlowPending && item.opticalFlowCanvas) {
+              const frameTime = Number(item.element?.currentTime || 0);
+              if (item.rifeCanvas && performance.now() < (item.rifeReadyUntil || 0) && Math.abs(frameTime - Number(item.rifeSourceTime || 0)) <= 0.2) {
+                target = item.rifeCanvas;
+              } else if (item.opticalFlowCanvas && performance.now() < (item.opticalFlowFallbackUntil || 0)) {
                 target = item.opticalFlowCanvas;
-                item.opticalFlowPending = false;
               }
-            } catch { /* If frame interpolation is unsupported, render the original source frame. */ }
+            } catch { /* Keep the source frame if neural interpolation is unavailable. */ }
           }
           const crop = (clip.autoReframe || clip.motionTrack)
             ? calculateReframeCrop(sourceWidth, sourceHeight, width / height, item.personBounds || item.trackedBounds || null)
@@ -1528,6 +1566,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (autoCommand?.id && autoExportId) onAutoResult?.({ id: autoCommand.id, success: false, message: failureMessage });
     } finally {
       cancelAnimationFrame(raf);
+      if (rifeInterpolator) await rifeInterpolator.dispose().catch(() => {});
       audioSources.forEach(source => { try { source.stop(); } catch {} });
       overlayMedia.forEach(item => { if (item.element instanceof HTMLVideoElement) { item.element.pause(); item.element.removeAttribute("src"); item.element.load(); } });
       if (stream) stream.getTracks().forEach(track => track.stop());

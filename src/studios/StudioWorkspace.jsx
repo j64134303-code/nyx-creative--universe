@@ -1225,7 +1225,7 @@ export default function StudioWorkspace({
         const stabilize = /\b(?:stabilize|stabilise|reduce camera shake|steady the footage)\b/i.test(creatorMessage);
         const motionTrack = /\b(?:motion tracking|track the subject|follow the subject|track the person|follow the person|track the face|follow the face)\b/i.test(creatorMessage);
         const backgroundRemoval = /\b(?:remove the background|remove background|background removal|cut out the person|isolate the person)\b/i.test(creatorMessage);
-        const opticalFlow = /\b(?:optical flow|frame interpolation|smooth slow motion)\b/i.test(creatorMessage);
+        const opticalFlow = /\b(?:optical flow|frame interpolation|slow motion|slow[- ]?mo|slowmo|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed|quarter speed)\b/i.test(creatorMessage) || (Number.isFinite(explicitSpeed) && explicitSpeed < 1);
         const colourTemperatureMatch = creatorMessage.match(/\b(?:temperature|warmth)\s+(-?\d{1,3})\b/i);
         const tintMatch = creatorMessage.match(/\btint\s+(-?\d{1,3})\b/i);
         const highlightsMatch = creatorMessage.match(/\bhighlights?\s+(-?\d{1,3})\b/i);
@@ -1240,7 +1240,7 @@ export default function StudioWorkspace({
             { time: Math.max(0.1, Math.min(30, Number(keyframeMatch[4]))), value: Number(keyframeMatch[3]) * keyframeScale, easing: keyframeEasing }
           ]
         } : undefined;
-        const playbackRate = /\b(?:slow motion|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed)\b/i.test(creatorMessage) ? 0.5 :
+        const playbackRate = /\b(?:slow motion|slow[- ]?mo|slowmo|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed)\b/i.test(creatorMessage) ? 0.5 :
           /\bquarter speed\b/i.test(creatorMessage) ? 0.25 :
           /\bdouble speed|twice as fast\b/i.test(creatorMessage) ? 2 :
           Number.isFinite(explicitSpeed) && explicitSpeed >= 0.25 && explicitSpeed <= 4 ? explicitSpeed : undefined;
