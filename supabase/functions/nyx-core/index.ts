@@ -6761,6 +6761,51 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
   return filmJsonResponse({ success: true, script: fullScript, voice, direction, dialogueMode, chunks: audioChunks }, request);
 }
 
+async function handleFilmMusicSearchRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
+  const { client, user } = await authenticateRequest(request);
+  const projectId = typeof body.projectId === "string" ? body.projectId : "";
+  if (!isValidUUID(projectId)) throw new Error("A valid saved NYX project is required for music research.");
+  await verifyProjectOwnership(client, user.id, projectId);
+  if (!TAVILY_API_KEY) throw new Error("NYX music research is not configured. Add TAVILY_API_KEY to Supabase Edge Function secrets.");
+  const query = safeString(body.query, 240).trim();
+  if (query.length < 3) throw new Error("Enter the song title and artist or cover details.");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const response = await fetch("https://api.tavily.com/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        api_key: TAVILY_API_KEY,
+        query: query + " official music track cover version male vocal Bandcamp SoundCloud artist",
+        topic: "general",
+        search_depth: "basic",
+        max_results: 8,
+        include_answer: false,
+        include_raw_content: false
+      })
+    });
+    if (!response.ok) throw new Error("NYX music search provider returned HTTP " + response.status + ".");
+    const payload = await response.json();
+    const results = (Array.isArray(payload?.results) ? payload.results : [])
+      .map((item: Record<string, unknown>) => {
+        let url = "";
+        try {
+          const parsed = new URL(String(item.url || ""));
+          if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+          url = parsed.toString();
+        } catch { return null; }
+        return { title: safeString(item.title, 240), url, description: safeString(item.content, 700), domain: new URL(url).hostname.replace(/^www\./i, "") };
+      })
+      .filter((item: { title: string; url: string; description: string; domain: string } | null): item is { title: string; url: string; description: string; domain: string } => Boolean(item))
+      .slice(0, 8);
+    return filmJsonResponse({ success: true, query, results, notice: "These are discovery results only. A listing or preview does not grant permission to download, edit, or publish the recording." }, request);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 async function handleFilmTranscriptionRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
   const { client, user } = await authenticateRequest(request);
   const projectId = typeof body.projectId === "string" ? body.projectId : "";
@@ -6920,12 +6965,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
     if (body.action === "engine_status") {
       return await handleEngineStatusRequest(request);
     }
-    isVideoAction = typeof body.action === "string" && (body.action.startsWith("video_") || body.action === "film_narration" || body.action === "film_transcribe");
+    isVideoAction = typeof body.action === "string" && (body.action.startsWith("video_") || body.action === "film_narration" || body.action === "film_transcribe" || body.action === "film_music_search");
     if (body.action === "film_narration") {
       return await handleFilmNarrationRequest(request, body);
     }
     if (body.action === "film_transcribe") {
       return await handleFilmTranscriptionRequest(request, body);
+    }
+    if (body.action === "film_music_search") {
+      return await handleFilmMusicSearchRequest(request, body);
     }
 
     if (typeof body.action === "string" && body.action.startsWith("video_")) {
