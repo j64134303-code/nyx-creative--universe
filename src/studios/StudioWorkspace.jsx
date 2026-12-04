@@ -2247,7 +2247,22 @@ export default function StudioWorkspace({
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
                     body: { action: "film_narration", projectId, ...payload }
                   });
-                  if (error) throw error;
+                  if (error) {
+                    let detail = error.message || "NYX narration request failed.";
+                    const response = error.context;
+                    if (response && typeof response.clone === "function") {
+                      try {
+                        const raw = await response.clone().text();
+                        if (raw) {
+                          try {
+                            const body = JSON.parse(raw);
+                            detail = body?.error || body?.message || detail;
+                          } catch { detail = raw.slice(0, 500); }
+                        }
+                      } catch { /* Preserve the SDK diagnostic when no response body is readable. */ }
+                    }
+                    throw new Error(String(detail).replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]").slice(0, 500));
+                  }
                   if (!data?.success) throw new Error(data?.error || "NYX could not generate narration.");
                   return data;
                 }}
