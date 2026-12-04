@@ -244,3 +244,20 @@ test("Film chat shows a concise actionable message for AI rate limits", async ()
   assert.match(workspace, /const conciseError = \/429\|rate\.\?limit\|tokens per minute\|TPM\/i/);
   assert.match(workspace, /AI service hit a temporary usage limit/);
 });
+
+
+test("Film chat routes advanced editor commands and maps freeze, chroma key, reframe and grading", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(workspace, /auto\.?reframe\|freeze frame\|hold frame\|stabili/);
+  assert.match(workspace, /const freezeFrameMatch =/);
+  assert.match(workspace, /const chromaKeyColor =/);
+  assert.match(workspace, /const autoReframe =/);
+  assert.match(workspace, /freezeFrameAt:/);
+  assert.match(workspace, /colourTemperature:/);
+  assert.match(editor, /freezeFrameAt/);
+  assert.match(editor, /if \(item\.clip\.freezeFrame\) item\.element\.pause\(\)/);
+  assert.match(editor, /getChromaKeyCanvas\(target, item\.keyCanvas/);
+  assert.match(editor, /colourTemperature/);
+  assert.match(editor, /autoReframe/);
+});
