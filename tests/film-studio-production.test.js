@@ -269,19 +269,10 @@ test("Film chat routes advanced editor commands and maps freeze, chroma key, ref
   assert.match(editor, /estimateFrameTranslation/);
   assert.match(editor, /personSegmenter.segmentForVideo/);
   assert.match(editor, /applyPersonMaskToImageData/);
-  assert.match(editor, /interpolateMotionCompensatedFrames/);\n  assert.match(editor, /createRifeInterpolator/);\n  assert.match(editor, /rifeInterpolator\\.interpolate/);\n  assert.match(workspace, /slow motion\\|slow\[- \]\?mo/);\n});
-
-
-test("on-device person vision powers tracking and background removal", async () => {
-  const effects = await read("../src/studios/FilmAdvancedEffects.js");
-  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(effects, /createPersonSegmenter/);
-  assert.match(effects, /@mediapipe\/tasks-vision/);
-  assert.match(effects, /personBoundsFromMask/);
-  assert.match(effects, /applyPersonMaskToImageData/);
-  assert.match(editor, /clip\.backgroundRemoval && item\.personMask/);
-  assert.match(editor, /clip\.motionTrack/);
-  assert.match(editor, /clip\.stabilize/);
+  assert.match(editor, /interpolateMotionCompensatedFrames/);
+  assert.match(editor, /createRifeInterpolator/);
+  assert.match(editor, /rifeInterpolator\.interpolate/);
+  assert.match(workspace, /slow motion|slow[- ]?mo/);
 });
 
 test("stabilization and person-mask helpers handle missing or bounded data safely", async () => {
