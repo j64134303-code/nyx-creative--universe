@@ -137,3 +137,10 @@ test("Film chat follow-up style requests are routed back through the automatic e
   assert.match(workspace, /const asksForLocalEdit = shouldRenderUploadedMedia/);
   assert.match(workspace, /setFilmEditCommand\(\{/);
 });
+
+
+test("Film transitions render each incoming clip with its own framing settings", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /drawClipImage = \(target, clip = item\.clip, alpha = 1\)/);
+  assert.match(editor, /drawClipImage\(next, nextItem\.clip, fade\)/);
+});
