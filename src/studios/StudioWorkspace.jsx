@@ -764,7 +764,7 @@ export default function StudioWorkspace({
       // Route concrete edit commands straight to its local command parser.
       const isDirectTimelineEdit = studioId === "film" && Boolean(projectForRequest) &&
         hasVideoProjectAssets && !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest &&
-        /\b(edit|assemble|combine|join|arrange|reorder|trim|cut|split|transition|colour|color|grade|cinematic|documentary|dramatic|emotional|opening|ending|closing|title|overlay|subtitle|caption|narration|voiceover|voice-over|dialogue|soundtrack|music|song|sound effects?|sfx|export|render|polish|refine|enhance|improve)\b/i.test(creatorMessage) &&
+        /\b(edit|assemble|combine|join|arrange|reorder|trim|cut|split|transition|colour|color|grade|cinematic|documentary|dramatic|emotional|opening|ending|closing|title|overlay|subtitle|caption|narration|voiceover|voice-over|dialogue|soundtrack|music|song|sound effects?|sfx|export|render|polish|refine|enhance|improve|stabilize|stabilise|reframe|track|freeze|background|warmth|tint)\b/i.test(creatorMessage) &&
         !(/\b(?:find|search|research|retrieve|download)\b[\s\S]{0,70}\b(?:videos?|clips?|footage)\b/i.test(creatorMessage) && !/\b(?:edit|assemble|combine|make|create|produce)\b/i.test(creatorMessage));
        // Vague dissatisfaction is a clarification moment, not an AI-writing task.
        // Keep it local so provider rate limits cannot turn a simple follow-up into an error.
