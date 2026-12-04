@@ -993,24 +993,24 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         ctx.fillStyle = "#050408";
         ctx.fillRect(0, 0, width, height);
         const filters = { natural: "none", warm: "sepia(0.22) saturate(1.12)", cool: "saturate(0.92) hue-rotate(12deg)", mono: "grayscale(1)", vivid: "saturate(1.35) contrast(1.08)" };
-        const drawClipImage = (target, alpha = 1) => {
+        const drawClipImage = (target, clip = item.clip, alpha = 1) => {
           const sourceWidth = target.videoWidth || target.naturalWidth || width;
           const sourceHeight = target.videoHeight || target.naturalHeight || height;
-          const fit = item.clip.fitMode === "contain" ? Math.min(width / sourceWidth, height / sourceHeight) : Math.max(width / sourceWidth, height / sourceHeight);
-          const zoom = clamp(Number(item.clip.zoom) || 1, 0.5, 3);
+          const fit = clip.fitMode === "contain" ? Math.min(width / sourceWidth, height / sourceHeight) : Math.max(width / sourceWidth, height / sourceHeight);
+          const zoom = clamp(Number(clip.zoom) || 1, 0.5, 3);
           const dw = sourceWidth * fit * zoom;
           const dh = sourceHeight * fit * zoom;
           ctx.save();
           ctx.globalAlpha = alpha;
           const effectFilters = { vintage: "sepia(0.38) contrast(1.12) saturate(0.82)", noir: "grayscale(1) contrast(1.25)", dreamy: "blur(0.6px) saturate(1.15)", invert: "invert(1)", sepia: "sepia(1)" };
-          ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", effectFilters[item.clip.clipEffect] || "", `brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`, Number(item.clip.blur) > 0 ? `blur(${clamp(item.clip.blur, 0, 20)}px)` : ""].filter(Boolean).join(" ");
-          ctx.translate(width / 2 + width * clamp(Number(item.clip.panX) || 0, -100, 100) / 100, height / 2 + height * clamp(Number(item.clip.panY) || 0, -100, 100) / 100);
-          ctx.rotate((Number(item.clip.rotation) || 0) * Math.PI / 180);
-          ctx.scale(item.clip.mirrorX ? -1 : 1, item.clip.mirrorY ? -1 : 1);
+          ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", effectFilters[clip.clipEffect] || "", `brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`, Number(clip.blur) > 0 ? `blur(${clamp(clip.blur, 0, 20)}px)` : ""].filter(Boolean).join(" ");
+          ctx.translate(width / 2 + width * clamp(Number(clip.panX) || 0, -100, 100) / 100, height / 2 + height * clamp(Number(clip.panY) || 0, -100, 100) / 100);
+          ctx.rotate((Number(clip.rotation) || 0) * Math.PI / 180);
+          ctx.scale(clip.mirrorX ? -1 : 1, clip.mirrorY ? -1 : 1);
           ctx.drawImage(target, -dw / 2, -dh / 2, dw, dh);
           ctx.restore();
         };
-        drawClipImage(element);
+        drawClipImage(element, item.clip, 1);
         if (item.clip.vignette) {
           const vignette = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.2, width / 2, height / 2, Math.max(width, height) * 0.72);
           vignette.addColorStop(0, "rgba(0,0,0,0)");
@@ -1026,7 +1026,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             ctx.beginPath();
             ctx.rect(0, 0, width * fade, height);
             ctx.clip();
-            drawClipImage(next, 1);
+            drawClipImage(next, nextItem.clip, 1);
             ctx.restore();
           } else if (transitionType === "zoom") {
             ctx.save();
@@ -1034,7 +1034,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             ctx.translate(width / 2, height / 2);
             ctx.scale(transitionZoom, transitionZoom);
             ctx.translate(-width / 2, -height / 2);
-            drawClipImage(next, fade);
+            drawClipImage(next, nextItem.clip, fade);
             ctx.restore();
           } else {
             drawClipImage(next, fade);
