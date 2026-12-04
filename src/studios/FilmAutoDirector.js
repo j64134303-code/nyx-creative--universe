@@ -39,13 +39,13 @@ export async function analyzeVideoShotWindows(url, duration, options = {}) {
       video.onerror = () => { clearTimeout(timeout); reject(new Error("Video metadata could not be read.")); };
       video.src = url; video.load();
     });
-    const sampleCount = Math.min(12, Math.max(4, Math.ceil(duration / 30)));
+    const sampleCount = Math.min(8, Math.max(3, Math.ceil(duration / 45)));
     const samples = [];
     let previous = null;
     for (let index = 0; index < sampleCount; index += 1) {
       const time = Math.min(Math.max(0, duration - 0.15), duration * (index + 0.5) / sampleCount);
       await new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => reject(new Error("Frame seek timed out.")), 5000);
+        const timeout = setTimeout(() => reject(new Error("Frame seek timed out.")), 2500);
         video.onseeked = () => { clearTimeout(timeout); resolve(); };
         video.onerror = () => { clearTimeout(timeout); reject(new Error("Frame seek failed.")); };
         video.currentTime = time;
