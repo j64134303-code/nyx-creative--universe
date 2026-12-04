@@ -76,3 +76,36 @@ test("automatic director waits for source-shot analysis before building the film
   assert.match(editor, /autoShotAnalysisCommandId !== autoCommand\.id/);
   assert.match(editor, /shotWindowsByAsset: autoShotWindows/);
 });
+
+test("automatic director rejects a source when no sampled scene matches the brief", () => {
+  const plan = buildAutomaticEditPlan(
+    [asset("unrelated", 30)],
+    {},
+    {
+      prompt: "Create a film about Kenya protests",
+      targetDuration: 10,
+      shotWindowsByAsset: {
+        unrelated: [{ start: 0, end: 5, relevance: 0, quality: 5, semanticScore: 1 }, { start: 5, end: 10, relevance: 1, quality: 5, semanticScore: 1.8 }]
+      }
+    }
+  );
+  assert.equal(plan.noRelevantScenes, true);
+  assert.equal(plan.clips.length, 0);
+});
+
+test("automatic director does not pad a film with unrelated scenes to reach target runtime", () => {
+  const plan = buildAutomaticEditPlan(
+    [asset("a", 30), asset("b", 30)],
+    {},
+    {
+      prompt: "Create a documentary about protests",
+      targetDuration: 20,
+      shotWindowsByAsset: {
+        a: [{ start: 0, end: 5, relevance: 5, quality: 5, semanticScore: 5 }],
+        b: [{ start: 0, end: 5, relevance: 0, quality: 5, semanticScore: 1 }]
+      }
+    }
+  );
+  assert.equal(plan.complete, false);
+  assert.ok(plan.plannedSeconds < plan.targetSeconds);
+});
