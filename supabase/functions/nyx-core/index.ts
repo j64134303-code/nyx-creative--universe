@@ -2315,7 +2315,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       const url = new URL(endpoint);
       url.search = new URLSearchParams({
         action: "query", generator: "search", gsrsearch: term,
-        gsrnamespace: "6", gsrlimit: "25", prop: "imageinfo|coordinates",
+        gsrnamespace: "6", gsrlimit: "12", prop: "imageinfo|coordinates",
         iiprop: "url|size|mime|extmetadata", coprop: "country|region|name|globe",
         format: "json", origin: "*"
       }).toString();
@@ -2385,7 +2385,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       fileSizeBytes: size
     });
   }
-  return [...collected.values()].slice(0, 30);
+  return [...collected.values()].slice(0, 15);
 }
 
 async function searchInternetArchiveVideos(message: string): Promise<ResearchSource[]> {
@@ -2429,7 +2429,10 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
     const id = safeString(doc.identifier, 180);
     if (id && !uniqueDocs.has(id)) uniqueDocs.set(id, doc);
   }
-  const candidates = [...uniqueDocs.values()].slice(0, isKenyaWide ? 24 : 8);
+  // Keep each Edge Function invocation bounded. Large catalogue searches used to
+  // inspect up to 24 full metadata records in one request and contributed to
+  // WORKER_RESOURCE_LIMIT failures on long multi-studio production jobs.
+  const candidates = [...uniqueDocs.values()].slice(0, isKenyaWide ? 8 : 6);
 
   const inspected = await Promise.all(candidates.map(async (doc: Record<string, unknown>) => {
     const identifier = safeString(doc.identifier, 180);
@@ -2437,7 +2440,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
     try {
       const metadataResponse = await fetch(
         "https://archive.org/metadata/" + encodeURIComponent(identifier),
-        { signal: AbortSignal.timeout(7000) }
+        { signal: AbortSignal.timeout(4500) }
       );
       if (!metadataResponse.ok) return null;
       const metadataPayload = await metadataResponse.json();
@@ -2601,7 +2604,7 @@ async function createResearchResult(
               : safeString(context.message, 700),
         topic: "general",
         search_depth: targetedMediaSearch ? "advanced" : "basic",
-        max_results: targetedMediaSearch ? 25 : 8,
+        max_results: targetedMediaSearch ? 12 : 8,
         ...(platformDomains.length ? { include_domains: platformDomains } : {}),
         include_answer: false,
         // Search snippets are candidates only; retrieve publisher page text before saving.
