@@ -176,8 +176,11 @@ export default function StudioWorkspace({
         const hiddenProjects = readHiddenIds(APP_HIDDEN_PROJECTS_KEY);
         const visibleItems = items.filter(item => !hiddenProjects.has(item.id));
         setProjects(visibleItems);
+        // A previously selected project remains the active production project
+        // even if it is hidden from the project picker. Never clear its ID:
+        // Film chat and the editor must operate on the same existing assets.
         setProjectId(current => {
-          const next = visibleItems.some(item => item.id === current) ? current : "";
+          const next = items.some(item => item.id === current) ? current : "";
           try {
             if (next) localStorage.setItem("nyx-active-project-id", next);
             else localStorage.removeItem("nyx-active-project-id");
