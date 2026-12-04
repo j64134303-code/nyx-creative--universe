@@ -383,3 +383,17 @@ test("fresh Auto Director edits remove stale overlays and captions and exclude p
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /i \+= 16\) batches\.push\(counties\.slice\(i, i \+ 16\)\)/);
 });
+
+
+test("Location-verified direct video files can enter private drafts without public reuse clearance", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /downloadUrl,\s*license/);
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /source\.verified === true/);
+  assert.match(workspace, /source\.downloadUrl/);
+  assert.doesNotMatch(workspace, /source\.downloadUrl[\s\S]{0,250}CC0\|CC BY/);
+  const assets = await read("../src/studios/ProjectAssets.js");
+  assert.match(assets, /sourceTitle/);
+  assert.match(assets, /draftUseOnly:/);
+  assert.match(assets, /publicationReuseStatus:/);
+});
