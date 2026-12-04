@@ -202,3 +202,11 @@ test("Film automatic audio mix deduplicates repeated files and classifies piano 
   assert.match(editor, /nyx-generated-dialogue-and-narration/);
   assert.match(editor, /const key = name \+ "\|" \+ track\.type/);
 });
+
+test("Kenya Finance Bill export refuses to mislabel clips without matching source evidence", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /function hasVerifiedKenyaFinanceBillEvidence/);
+  assert.match(editor, /identifiesKenya && identifiesFinanceBillProtests && identifies2024/);
+  assert.match(editor, /requiresKenyaFinanceBillEvidence/);
+  assert.match(editor, /NYX stopped the export to avoid misrepresenting footage/);
+});
