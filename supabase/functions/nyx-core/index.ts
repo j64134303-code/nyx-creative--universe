@@ -2805,6 +2805,7 @@ function formatResearchContext(
   for (const source of research.sources) {
     lines.push("");
     lines.push(`Title: ${source.title}`);
+    lines.push(`Resource type: ${source.resourceType ?? "webpage / source page"}`);
     lines.push(`Platform / publisher domain: ${source.platform ?? "Not identified"}`);
     lines.push(`Creator / account: ${source.creator ?? "Not identified by the search result"}`);
     lines.push(`Published date: ${source.publishedDate ?? "Not exposed by the source"}`);
