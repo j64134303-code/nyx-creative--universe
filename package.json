@@ -16,7 +16,8 @@
     "lucide-react": "^0.468.0",
     "react-markdown": "^9.0.1",
     "remark-gfm": "^4.0.1",
-    "@mediapipe/tasks-vision": "1.2.3"
+    "@mediapipe/tasks-vision": "1.2.3",
+    "onnxruntime-web": "^1.22.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
