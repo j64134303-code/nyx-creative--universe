@@ -187,7 +187,9 @@ test("Film export waits for slow media and decodes each clip before recording", 
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /timeoutMs = 90000/);
   assert.match(editor, /video\.preload = "metadata"/);
-  assert.match(editor, /await waitFor\(video, "loadedmetadata", 90000\)/);
+  assert.match(editor, /await waitForMediaLoad\(video, 90000\)/);
+  assert.match(editor, /element\.load\(\);\s*await waitFor\(element, "loadedmetadata", timeoutMs\)/);
+  assert.match(editor, /Preparing clip .* of .*:/);
   assert.match(editor, /await waitFor\(item\.element, "seeked", 90000\)/);
   assert.match(editor, /await waitFor\(item\.element, "canplay", 90000\)/);
   assert.match(editor, /could not load .*within 90 seconds/);
