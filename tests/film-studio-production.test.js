@@ -368,6 +368,8 @@ test("fresh Auto Director edits remove stale overlays and captions and exclude p
   assert.match(editor, /allowDeterministicFallback/);
   assert.match(editor, /sourceVideosStillCheckingDuration/);
   assert.match(editor, /unreadableSourceVideos/);
+  assert.match(editor, /noRelevantScenes[\s\S]*onAutoResult\?\./);
+  assert.match(editor, /Scene analysis stopped:[\s\S]*onAutoResult\?\./);
   const director = await read("../src/studios/FilmAutoDirector.js");
   assert.match(director, /\[0\.12, 0\.5, 0\.88\]/);
   assert.match(director, /options\.allowDeterministicFallback/);
