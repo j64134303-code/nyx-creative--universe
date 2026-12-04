@@ -176,6 +176,9 @@ test("Film narration captions survive WAV timing decode issues and automatic scr
   assert.match(editor, /chunkDuration = Math\.max\(1, wordCount \/ 2\.6\)/);
   assert.match(editor, /exactScript \? \{ script: narrationText \} : \{ prompt: narrationText \}/);
   assert.match(editor, /kenyaNarrationScript/);
+  assert.match(editor, /In June 2024, a generation took to the streets/);
+  assert.doesNotMatch(editor, /const kenyaNarrationScript = "Interviewer:/);
+  assert.doesNotMatch(editor, /const kenyaNarrationScript = "[^"]*I’m sorry/);
   assert.match(editor, /createNarrationTrack\(suppliedScript \|\| String\(autoCommand\.prompt \|\| ""\), voice, direction, wantsDialogue, Boolean\(suppliedScript\)\)/);
 });
 
