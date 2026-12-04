@@ -210,3 +210,10 @@ test("Kenya Finance Bill export refuses to mislabel clips without matching sourc
   assert.match(editor, /requiresKenyaFinanceBillEvidence/);
   assert.match(editor, /NYX stopped the export to avoid misrepresenting footage/);
 });
+
+test("Film project opening automatically removes duplicate audio tracks after media loads", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /Clean an already-saved mix as soon as its project media is available/);
+  assert.match(editor, /if \(!assetsReady \|\| !audioTracks\.length\) return/);
+  assert.match(editor, /JSON\.stringify\(normalized\) !== JSON\.stringify\(audioTracks\)/);
+});
