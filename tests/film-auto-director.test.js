@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { buildAutomaticEditPlan, inferTargetRuntime } from "../src/studios/FilmAutoDirector.js";
 
 const asset = (id, duration) => ({
@@ -38,4 +39,19 @@ test("automatic director never repeats an already-used source interval", () => {
       assert.ok(ranges[index].start >= ranges[index - 1].end - 0.001);
     }
   }
+});
+
+
+test("visual shot analysis falls back safely when browser video APIs are unavailable", async () => {
+  const { analyzeVideoShotWindows } = await import("../src/studios/FilmAutoDirector.js");
+  const windows = await analyzeVideoShotWindows("", 20, { shotLength: 5 });
+  assert.equal(windows.length, 4);
+  assert.deepEqual(windows.map(item => [item.start, item.end]), [[0, 5], [5, 10], [10, 15], [15, 20]]);
+});
+
+test("automatic director waits for source-shot analysis before building the film", async () => {
+  const editor = await readFile(new URL("../src/studios/FilmTimelineEditor.jsx", import.meta.url), "utf8");
+  assert.match(editor, /analyzeVideoShotWindows/);
+  assert.match(editor, /autoShotAnalysisCommandId !== autoCommand\.id/);
+  assert.match(editor, /shotWindowsByAsset: autoShotWindows/);
 });
