@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { estimateFrameTranslation, calculateReframeCrop, applyChromaKeyPixels, buildAdvancedGradeFilter } from "./FilmAdvancedEffects";
 
 const MIN_EXPORT_SECONDS = 180;
 function readVideoDuration(url) {
@@ -22,6 +23,27 @@ function readVideoDuration(url) {
   });
 }
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
+async function detectReframeCrop(media, aspectRatio) {
+  const width = media.videoWidth || media.naturalWidth || media.width || 1;
+  const height = media.videoHeight || media.naturalHeight || media.height || 1;
+  let subject = null;
+  try {
+    if (typeof window !== "undefined" && typeof window.FaceDetector === "function") {
+      const detector = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 5 });
+      const faces = await detector.detect(media);
+      if (faces?.length) {
+        const boxes = faces.map(face => face.boundingBox).filter(Boolean);
+        if (boxes.length) {
+          const left = Math.min(...boxes.map(box => box.x)), top = Math.min(...boxes.map(box => box.y));
+          const right = Math.max(...boxes.map(box => box.x + box.width)), bottom = Math.max(...boxes.map(box => box.y + box.height));
+          subject = { x: left, y: top, width: right - left, height: bottom - top };
+        }
+      }
+    }
+  } catch { /* FaceDetector is optional and unavailable in some browsers. */ }
+  const ratio = aspectRatio === "16:9" ? 16 / 9 : aspectRatio === "1:1" ? 1 : 9 / 16;
+  return calculateReframeCrop(width, height, ratio, subject);
+}
 function hasVerifiedKenyaFinanceBillEvidence(asset) {
   const metadata = asset?.metadata || {};
   const evidence = [
@@ -343,7 +365,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const videoAssets = useMemo(() => assets.filter(a => a.asset_type === "video" && a.signedUrl), [assets]);
   const audioAssets = useMemo(() => assets.filter(a => a.asset_type === "audio" && a.signedUrl), [assets]);
   const playableAssets = useMemo(() => [...imageAssets, ...videoAssets], [imageAssets, videoAssets]);
-  const timelineItems = useMemo(() => { let cursor = 0; return clips.map(clip => { const asset = assets.find(item => item.id === clip.id); const rate = asset?.asset_type === "video" ? clipAverageRate(clip) : 1; const sourceDuration = asset?.asset_type === "video" ? Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || 0) : Infinity; const sourceStart = asset?.asset_type === "video" ? clamp(clip.start, 0, sourceDuration) : Number(clip.start); const sourceEnd = asset?.asset_type === "video" ? clamp(clip.end, sourceStart, sourceDuration) : Number(clip.end); const length = Math.max(0, sourceEnd - sourceStart) / rate; const item = { clip, start: cursor, end: cursor + length, length }; cursor += length; return item; }); }, [clips, assets, verifiedVideoDurations]);
+  const timelineItems = useMemo(() => { let cursor = 0; return clips.map(clip => { const asset = assets.find(item => item.id === clip.id); const rate = asset?.asset_type === "video" ? clipAverageRate(clip) : 1; const sourceDuration = asset?.asset_type === "video" ? Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || 0) : Infinity; const sourceStart = asset?.asset_type === "video" ? clamp(clip.start, 0, sourceDuration) : Number(clip.start); const sourceEnd = asset?.asset_type === "video" ? clamp(clip.end, sourceStart, sourceDuration) : Number(clip.end); const length = Math.max(0, sourceEnd - sourceStart) / rate + clamp(clip.freezeFrameDuration || 0, 0, 10); const item = { clip, start: cursor, end: cursor + length, length }; cursor += length; return item; }); }, [clips, assets, verifiedVideoDurations]);
   const duration = timelineItems.reduce((maximum, item) => Math.max(maximum, item.end), 0);
   // Read actual media metadata. Unknown durations are never replaced with a
   // guessed 180-second segment.
@@ -970,7 +992,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           img.crossOrigin = "anonymous";
           img.src = asset.signedUrl;
           await (img.decode ? img.decode() : waitFor(img, "load"));
-          prepared.push({ clip, asset, element: img });
+          const reframeCrop = clip.autoReframe ? await detectReframeCrop(img, aspectRatio) : null;
+          prepared.push({ clip: reframeCrop ? { ...clip, reframeCrop } : clip, asset, element: img });
         } else {
           const video = document.createElement("video");
           video.crossOrigin = "anonymous";
@@ -991,7 +1014,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const start = clamp(clip.start, 0, Math.max(0, max - 0.05));
           const end = clamp(clip.end, start + 0.05, max);
           if (end - start < 0.05) throw new Error("A selected video has no usable source segment. Adjust its trim points or re-import it.");
-          prepared.push({ clip: { ...clip, start, end }, asset, element: video });
+          const reframeCrop = clip.autoReframe ? await detectReframeCrop(video, aspectRatio) : null;
+          prepared.push({ clip: { ...clip, start, end, ...(reframeCrop ? { reframeCrop } : {}) }, asset, element: video });
         }
       }
       if (!prepared.length) throw new Error("No usable photos or videos were found in the timeline.");
@@ -1012,7 +1036,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const total = prepared.reduce((sum, item) => {
         const sourceDuration = Math.max(0.05, item.clip.end - item.clip.start);
         const rate = item.asset.asset_type === "video" ? clipAverageRate(item.clip) : 1;
-        return sum + sourceDuration / rate;
+        return sum + sourceDuration / rate + clamp(item.clip.freezeFrameDuration || 0, 0, 10);
       }, 0);
       const uniqueSourceRanges = new Map();
       prepared.filter(item => item.asset.asset_type === "video").forEach(item => {
@@ -1102,6 +1126,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       recorder.start(500);
 
 
+      const stabilizationCanvas = document.createElement("canvas");
+      stabilizationCanvas.width = 96; stabilizationCanvas.height = 54;
+      const stabilizationContext = stabilizationCanvas.getContext("2d", { willReadFrequently: true });
       const drawFrame = (item, elapsed, nextItem, fade, timelineTime = 0) => {
         const element = item.element;
         ctx.fillStyle = "#050408";
@@ -1110,18 +1137,52 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const drawClipImage = (target, clip = item.clip, alpha = 1) => {
           const sourceWidth = target.videoWidth || target.naturalWidth || width;
           const sourceHeight = target.videoHeight || target.naturalHeight || height;
-          const fit = clip.fitMode === "contain" ? Math.min(width / sourceWidth, height / sourceHeight) : Math.max(width / sourceWidth, height / sourceHeight);
+          if (clip.stabilize && target.videoWidth && stabilizationContext) {
+            try {
+              stabilizationContext.drawImage(target, 0, 0, 96, 54);
+              const pixels = stabilizationContext.getImageData(0, 0, 96, 54).data;
+              const state = item.stabilizationState ||= { previous: null, pathX: 0, pathY: 0, history: [] };
+              if (state.previous) {
+                const shift = estimateFrameTranslation(state.previous, pixels, 96, 54, { radius: 6, step: 4, patch: 2 });
+                if (shift.confidence > 0.12) { state.pathX += shift.x; state.pathY += shift.y; }
+              }
+              state.previous = new Uint8ClampedArray(pixels);
+              state.history.push({ x: state.pathX, y: state.pathY });
+              if (state.history.length > 12) state.history.shift();
+              const averageX = state.history.reduce((sum, point) => sum + point.x, 0) / state.history.length;
+              const averageY = state.history.reduce((sum, point) => sum + point.y, 0) / state.history.length;
+              item.stabilizationOffset = { x: averageX - state.pathX, y: averageY - state.pathY };
+            } catch { item.stabilizationOffset = { x: 0, y: 0 }; }
+          }
+          const crop = clip.autoReframe ? (clip.reframeCrop || calculateReframeCrop(sourceWidth, sourceHeight, width / height)) : null;
+          let keyedTarget = target;
+          if (clip.backgroundRemoval && target.videoWidth) {
+            try {
+              const keyCanvas = item.keyCanvas ||= document.createElement("canvas");
+              keyCanvas.width = sourceWidth; keyCanvas.height = sourceHeight;
+              const keyContext = keyCanvas.getContext("2d", { willReadFrequently: true });
+              keyContext.drawImage(target, 0, 0, sourceWidth, sourceHeight);
+              const frame = keyContext.getImageData(0, 0, sourceWidth, sourceHeight);
+              const key = clip.backgroundKey === "blue" ? { r: 0, g: 0, b: 255 } : { r: 0, g: 255, b: 0 };
+              keyContext.putImageData(applyChromaKeyPixels(frame, key, clip.backgroundTolerance || 70), 0, 0);
+              keyedTarget = keyCanvas;
+            } catch { keyedTarget = target; }
+          }
+          const cropWidth = crop?.width || sourceWidth;
+          const cropHeight = crop?.height || sourceHeight;
+          const fit = clip.fitMode === "contain" && !crop ? Math.min(width / sourceWidth, height / sourceHeight) : Math.max(width / cropWidth, height / cropHeight);
           const zoom = clamp(Number(clip.zoom) || 1, 0.5, 3);
           const dw = sourceWidth * fit * zoom;
           const dh = sourceHeight * fit * zoom;
           ctx.save();
           ctx.globalAlpha = alpha;
           const effectFilters = { vintage: "sepia(0.38) contrast(1.12) saturate(0.82)", noir: "grayscale(1) contrast(1.25)", dreamy: "blur(0.6px) saturate(1.15)", invert: "invert(1)", sepia: "sepia(1)" };
-          ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", effectFilters[clip.clipEffect] || "", `brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`, Number(clip.blur) > 0 ? `blur(${clamp(clip.blur, 0, 20)}px)` : ""].filter(Boolean).join(" ");
-          ctx.translate(width / 2 + width * clamp(Number(clip.panX) || 0, -100, 100) / 100, height / 2 + height * clamp(Number(clip.panY) || 0, -100, 100) / 100);
+          ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", effectFilters[clip.clipEffect] || "", buildAdvancedGradeFilter({ brightness, contrast, saturation, warmth: clip.warmth || 0, tint: clip.tint || 0, fade: clip.fade || 0 }), Number(clip.blur) > 0 ? `blur(${clamp(clip.blur, 0, 20)}px)` : ""].filter(Boolean).join(" ");
+          ctx.translate(width / 2 + width * clamp(Number(clip.panX) || 0, -100, 100) / 100 + (item.stabilizationOffset?.x || 0) * width / 96, height / 2 + height * clamp(Number(clip.panY) || 0, -100, 100) / 100 + (item.stabilizationOffset?.y || 0) * height / 54);
           ctx.rotate((Number(clip.rotation) || 0) * Math.PI / 180);
           ctx.scale(clip.mirrorX ? -1 : 1, clip.mirrorY ? -1 : 1);
-          ctx.drawImage(target, -dw / 2, -dh / 2, dw, dh);
+          if (crop) ctx.drawImage(keyedTarget, crop.x, crop.y, crop.width, crop.height, -dw / 2, -dh / 2, dw, dh);
+          else ctx.drawImage(keyedTarget, -dw / 2, -dh / 2, dw, dh);
           ctx.restore();
         };
         drawClipImage(element, item.clip, 1);
@@ -1250,7 +1311,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const item = prepared[index];
         const nextItem = prepared[index + 1];
         const playbackRate = item.asset.asset_type === "video" ? clipAverageRate(item.clip) : 1;
-        const length = Math.max(0.5, (item.clip.end - item.clip.start) / playbackRate);
+        const sourceLength = Math.max(0.5, (item.clip.end - item.clip.start) / playbackRate);
+        const freezeDuration = clamp(item.clip.freezeFrameDuration || 0, 0, 10);
+        const length = sourceLength + freezeDuration;
         if (item.asset.asset_type === "video") {
           item.element.playbackRate = clipRateAtProgress(item.clip, 0);
           const needsSeek = Math.abs(Number(item.element.currentTime || 0) - Number(item.clip.start || 0)) > 0.05;
@@ -1264,7 +1327,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const tick = now => {
             if (cancelExportRef.current) { resolve(); return; }
             const local = Math.min(length, (now - started) / 1000);
-            if (item.asset.asset_type === "video") item.element.playbackRate = clipRateAtProgress(item.clip, local / Math.max(0.05, length));
+            if (item.asset.asset_type === "video") {
+              if (local >= sourceLength) item.element.pause();
+              else item.element.playbackRate = clipRateAtProgress(item.clip, local / Math.max(0.05, sourceLength));
+            }
 
             if (item.asset.asset_type === "video" && item.element.currentTime < item.clip.start + local) {
               // Video playback advances independently; this guard only keeps the timeline clock monotonic.
@@ -1603,6 +1669,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         mirrorY: Boolean(autoCommand.mirrorY),
         clipEffect: autoCommand.clipEffect || "",
         vignette: Boolean(autoCommand.vignette),
+        stabilize: Boolean(autoCommand.stabilize),
+        autoReframe: Boolean(autoCommand.autoReframe),
+        motionTrack: Boolean(autoCommand.motionTrack),
+        backgroundRemoval: Boolean(autoCommand.backgroundRemoval),
+        backgroundKey: autoCommand.backgroundKey || "green",
+        freezeFrameDuration: Number(autoCommand.freezeFrameDuration) || 0,
+        warmth: Number(autoCommand.warmth) || 0,
+        tint: Number(autoCommand.tint) || 0,
+        fade: Number(autoCommand.fade) || 0,
         audioEnabled: true, audioVolume: wantsNarration ? 38 : (existingClip?.audioVolume ?? 100)
       };
     });
