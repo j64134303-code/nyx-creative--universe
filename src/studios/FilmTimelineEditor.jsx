@@ -1705,7 +1705,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const windows = await analyzeVideoShotWindows(asset.signedUrl, duration, {
             shotLength,
             prompt: autoCommand.prompt,
-            allowDeterministicFallback: !(/\\bkenya\\b|\\bfinance bill\\b/i.test(prompt)) || hasVerifiedKenyaFinanceBillEvidence(asset),
+            allowDeterministicFallback: !(/\bkenya\b|\bfinance bill\b/i.test(prompt)) || hasVerifiedKenyaFinanceBillEvidence(asset),
             onAnalyzeFrames: onAnalyzeShots
           });
           entries.push([asset.id, windows]);
