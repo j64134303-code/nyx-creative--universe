@@ -165,3 +165,20 @@ test("Film transitions render each incoming clip with its own framing settings",
   assert.match(editor, /drawClipImage = \(target, clip = item\.clip, alpha = 1\)/);
   assert.match(editor, /drawClipImage\(next, nextItem\.clip, fade\)/);
 });
+
+test("Film narration captions survive WAV timing decode issues and automatic scripts bypass chat completion", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /function readWavChunkDuration/);
+  assert.match(editor, /chunkDuration = Math\.max\(1, wordCount \/ 2\.6\)/);
+  assert.match(editor, /exactScript \? \{ script: narrationText \} : \{ prompt: narrationText \}/);
+  assert.match(editor, /kenyaNarrationScript/);
+  assert.match(editor, /createNarrationTrack\(suppliedScript \|\| String\(autoCommand\.prompt \|\| ""\), voice, direction, wantsDialogue, Boolean\(suppliedScript\)\)/);
+});
+
+test("Automatic Film polish removes duplicate text and corrects music-track classification", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /const seenText = new Set\(\)/);
+  assert.match(editor, /piano\|soundtrack\|instrumental music\|cinematic score/);
+  assert.match(editor, /type: "music", volume: Math\.min\(Number\(track\.volume \?\? 35\), 35\)/);
+  assert.match(editor, /audioVolume: wantsNarration \? 38/);
+});
