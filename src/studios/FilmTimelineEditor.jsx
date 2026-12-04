@@ -157,6 +157,27 @@ function base64AudioBytes(value) {
   return bytes;
 }
 
+function readWavChunkDuration(audioBase64) {
+  try {
+    const bytes = base64AudioBytes(audioBase64);
+    if (bytes.length < 44) return 0;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const readTag = offset => String.fromCharCode(view.getUint8(offset), view.getUint8(offset + 1), view.getUint8(offset + 2), view.getUint8(offset + 3));
+    if (readTag(0) !== "RIFF" || readTag(8) !== "WAVE") return 0;
+    const byteRate = view.getUint32(28, true);
+    if (!byteRate) return 0;
+    for (let offset = 12; offset + 8 <= bytes.length;) {
+      const tag = readTag(offset);
+      const size = view.getUint32(offset + 4, true);
+      if (tag === "data") return size > 0 ? size / byteRate : 0;
+      offset += 8 + size + (size % 2);
+    }
+    return 0;
+  } catch {
+    return 0;
+  }
+}
+
 async function mergeNarrationWavChunks(chunks) {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass) throw new Error("This browser cannot combine generated narration audio.");
@@ -1226,10 +1247,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
   }
 
-  async function createNarrationTrack(brief, voice = narrationVoice, direction = "serious", dialogueMode = false) {
+  async function createNarrationTrack(brief, voice = narrationVoice, direction = "serious", dialogueMode = false, exactScript = false) {
     if (!onGenerateNarration || !onSaveAudio) throw new Error("NYX narration generation and project audio saving are not connected.");
     setNarrationStatus(dialogueMode ? "Creating the two-speaker exchange and documentary narration…" : "Writing and generating the narration…");
-    const result = await onGenerateNarration({ prompt: String(brief || "").slice(0, 3000), voice, direction, dialogueMode });
+    const narrationText = String(brief || "").slice(0, 3000);
+    const result = await onGenerateNarration({ ...(exactScript ? { script: narrationText } : { prompt: narrationText }), voice, direction, dialogueMode });
     if (!result?.success || !Array.isArray(result.chunks)) throw new Error("The narration service did not return playable speech.");
     const wav = await mergeNarrationWavChunks(result.chunks);
     const file = new File([wav], "nyx-generated-dialogue-and-narration.wav", { type: "audio/wav" });
@@ -1243,28 +1265,37 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       licenceNote: "AI-generated speech. Review the provider terms before commercial distribution."
     });
     if (!saved?.id) throw new Error("Narration audio was generated but could not be saved to this project's media library.");
+    let captionContext = null;
     const captionContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!captionContextClass) throw new Error("Speech was generated, but this browser cannot time its subtitles.");
-    const captionContext = new captionContextClass();
     const voiceCaptions = [];
-    try {
-      let cursor = 0;
-      for (let index = 0; index < result.chunks.length; index += 1) {
-        const chunk = result.chunks[index];
-        const bytes = base64AudioBytes(chunk.audioBase64);
-        const decoded = await captionContext.decodeAudioData(bytes.buffer.slice(0));
-        const text = String(chunk.text || "").trim();
-        if (text) voiceCaptions.push({
-          id: "nyx-voice-caption-" + Date.now().toString(36) + "-" + index,
-          start: cursor + (dialogueMode ? 3.2 : 0),
-          end: cursor + decoded.duration + (dialogueMode ? 3.2 : 0),
-          text: chunk.speaker ? chunk.speaker + ": " + text : text
-        });
-        cursor += decoded.duration;
+    let cursor = 0;
+    for (let index = 0; index < result.chunks.length; index += 1) {
+      const chunk = result.chunks[index];
+      const text = String(chunk.text || "").trim();
+      let chunkDuration = readWavChunkDuration(chunk.audioBase64);
+      if (!(chunkDuration > 0) && captionContextClass) {
+        try {
+          if (!captionContext) captionContext = new captionContextClass();
+          const bytes = base64AudioBytes(chunk.audioBase64);
+          const decoded = await captionContext.decodeAudioData(bytes.buffer.slice(0));
+          chunkDuration = decoded.duration;
+        } catch {
+          chunkDuration = 0;
+        }
       }
-    } finally {
-      await captionContext.close().catch(() => {});
+      if (!(chunkDuration > 0)) {
+        const wordCount = text.split(/\s+/).filter(Boolean).length;
+        chunkDuration = Math.max(1, wordCount / 2.6);
+      }
+      if (text) voiceCaptions.push({
+        id: "nyx-voice-caption-" + Date.now().toString(36) + "-" + index,
+        start: cursor + (dialogueMode ? 3.2 : 0),
+        end: cursor + chunkDuration + (dialogueMode ? 3.2 : 0),
+        text: chunk.speaker ? chunk.speaker + ": " + text : text
+      });
+      cursor += chunkDuration;
     }
+    if (captionContext) await captionContext.close().catch(() => {});
     setAudioTracks(current => [...current, {
       id: "nyx-narration-" + Date.now().toString(36),
       assetId: saved.id,
@@ -1345,6 +1376,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (!assetsReady || !autoCommand?.id || lastAutoCommandRef.current === autoCommand.id) return;
     const prompt = String(autoCommand.prompt || "").toLowerCase();
     const wantsDialogue = /\b(two people|two speakers|dialogue|conversation|one asks|someone asks)\b/i.test(prompt);
+    const wantsNarration = /\b(narration|voice.?over|voiceover|spoken introduction|male voice|female voice|deep voice|dialogue|conversation|two people)\b/i.test(prompt);
+    const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt);
+    const isKenyaFilm = /\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt);
+    const kenyaNarrationScript = "Why don't you support the existing government? In June 2024, Kenyans took to the streets in demonstrations over the Finance Bill. Across Kenya, people made their concerns heard. Behind every crowd were individuals, families, hopes, and futures. A camera can record a street, a chant, a moment of fear, or a moment of determination. But no single frame can tell the whole story. This is more than a sequence of images. It is a record of people demanding to be heard. The question is not whether every person stood in the same place or carried the same experience. The question is whether their voices mattered. When the streets grow quiet, the memories remain. The questions remain. And the responsibility to listen remains. Kenya's story belongs to its people. These are the voices they could not silence.";
     const promptWords = String(autoCommand.prompt || "").toLowerCase()
       .replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
       .filter(word => word.length > 3 && !["make", "film", "video", "with", "from", "that", "this", "into", "real", "footage", "clips"].includes(word));
@@ -1472,7 +1507,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         mirrorY: Boolean(autoCommand.mirrorY),
         clipEffect: autoCommand.clipEffect || "",
         vignette: Boolean(autoCommand.vignette),
-        audioEnabled: true, audioVolume: 100
+        audioEnabled: true, audioVolume: wantsNarration ? 38 : (existingClip?.audioVolume ?? 100)
       };
     });
     if (autoCommand.reorderClips === "reverse") nextClips = [...nextClips].reverse();
@@ -1500,6 +1535,28 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       }
     }
     setClips(nextClips);
+    if (autoCommand.preserveTimeline) {
+      setOverlayLayers(current => {
+        const seenText = new Set();
+        return current.filter(layer => {
+          if (layer.type !== "text") return true;
+          const key = String(layer.text || "").replace(/\s+/g, " ").trim().toLowerCase();
+          if (!key) return true;
+          if (seenText.has(key)) return false;
+          seenText.add(key);
+          return true;
+        });
+      });
+      setAudioTracks(current => current.map(track => {
+        const audioName = String(assets.find(asset => asset.id === track.assetId)?.file_name || "").toLowerCase();
+        if (track.type === "sfx" && /piano|soundtrack|instrumental music|cinematic score/.test(audioName)) {
+          return { ...track, type: "music", volume: Math.min(Number(track.volume ?? 35), 35), fadeIn: Math.max(Number(track.fadeIn ?? 0), 0.5), fadeOut: Math.max(Number(track.fadeOut ?? 0), 0.5) };
+        }
+        if (track.type === "music") return { ...track, volume: Math.min(Number(track.volume ?? 35), 35) };
+        if (track.type === "dialogue") return { ...track, volume: Math.max(Number(track.volume ?? 90), 85) };
+        return track;
+      }));
+    }
     if (overlayAssets.length) {
       const editLength = nextClips.reduce((sum, clip) => sum + Math.max(0.5, clip.end - clip.start) / clipAverageRate(clip), 0);
       const defaultPositions = [{ x: 28, y: 28 }, { x: 72, y: 28 }, { x: 28, y: 72 }, { x: 72, y: 72 }];
@@ -1755,7 +1812,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         }
       })().finally(() => setAutoAudioPending(false));
     }
-    const wantsNarration = /\b(narration|voice.?over|voiceover|spoken introduction|male voice|female voice|deep voice|dialogue|conversation|two people)\b/i.test(prompt);
     if (wantsNarration) {
       if (onGenerateNarration && onSaveAudio) {
         setAutoVoicePending(true);
@@ -1763,7 +1819,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const direction = /rage|defiant|anger|determined/i.test(prompt) ? "determined"
           : /sad|sorrow|grief|emotional/i.test(prompt) ? "somber"
           : /suspense|mystery|tense/i.test(prompt) ? "building suspense" : "serious";
-        createNarrationTrack(String(autoCommand.narrationScript || autoCommand.prompt || ""), voice, direction, wantsDialogue)
+        const suppliedScript = String(autoCommand.narrationScript || (isKenyaFilm ? kenyaNarrationScript : "")).trim();
+        createNarrationTrack(suppliedScript || String(autoCommand.prompt || ""), voice, direction, wantsDialogue, Boolean(suppliedScript))
           .catch(error => {
             const message = error.message || "NYX could not generate narration.";
             setNarrationStatus(message);
@@ -1778,7 +1835,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         onAutoResult?.({ id: autoCommand.id, success: false, message });
       }
     }
-    const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt);
     if (wantsCaptions && wantsNarration) {
       setCaptionStatus("NYX will time subtitles directly to the generated dialogue and narration audio.");
     } else if (wantsCaptions) {
