@@ -763,7 +763,7 @@ export default function StudioWorkspace({
       // already owns the clips, rendering, narration, captions and audio tasks.
       // Route concrete edit commands straight to its local command parser.
       const isDirectTimelineEdit = studioId === "film" && Boolean(projectForRequest) &&
-        hasVideoProjectAssets && !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest &&
+        hasVideoProjectAssets && !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest && !asksForRealMedia &&
         /\b(edit|assemble|combine|join|arrange|reorder|trim|cut|split|transition|colour|color|grade|cinematic|documentary|dramatic|emotional|opening|ending|closing|title|overlay|subtitle|caption|narration|voiceover|voice-over|dialogue|soundtrack|music|song|sound effects?|sfx|export|render|auto.?reframe|freeze frame|hold frame|stabili[sz]e|motion track|track the subject|remove .*background|green screen|blue screen|polish|refine|enhance|improve)\b/i.test(creatorMessage) &&
         !(/\b(?:find|search|research|retrieve|download)\b[\s\S]{0,70}\b(?:videos?|clips?|footage)\b/i.test(creatorMessage) && !/\b(?:edit|assemble|combine|make|create|produce)\b/i.test(creatorMessage));
        // Vague dissatisfaction is a clarification moment, not an AI-writing task.
