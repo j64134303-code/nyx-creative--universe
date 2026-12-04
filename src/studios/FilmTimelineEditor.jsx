@@ -37,7 +37,9 @@ function hasVerifiedKenyaFinanceBillEvidence(asset) {
     metadata.sourceUrl,
     metadata.originalSourceUrl
   ].filter(Boolean).join(" ").toLowerCase();
-  const identifiesKenya = /\bkenya\b|\bnairobi\b|\bmombasa\b|\bkisumu\b|\bnakuru\b/.test(evidence);
+  const identifiesKenya = /\bkenya\b|\bnairobi\b|\bmombasa\b|\bkisumu\b|\bnakuru\b/.test(evidence) ||
+    /recording-location metadata identifies county:\s*[a-z ]+/.test(evidence) ||
+    /mapped to [a-z ]+ county, kenya/.test(evidence);
   const identifiesFinanceBillProtests = /finance bill|anti.?tax protest|tax bill protest|finance bill demonstration/.test(evidence);
   const identifies2024 = /\b2024\b|june 20|june 25/.test(evidence);
   return identifiesKenya && identifiesFinanceBillProtests && identifies2024;
