@@ -110,7 +110,7 @@ test("Film chat commands control framing, transforms, and export rendering", asy
   assert.match(workspace, /mirrorX:/);
   assert.match(editor, /zoom: autoCommand\.zoom \|\| 1/);
   assert.match(editor, /panX: autoCommand\.panX \|\| 0/);
-  assert.match(editor, /ctx\.rotate\(\(Number\(item\.clip\.rotation\)/);
+  assert.match(editor, /ctx\.rotate\(\(Number\(clip\.rotation\)/);
   assert.match(editor, /item\.clip\.fitMode === "contain"/);
   assert.match(editor, /item\.clip\.mirrorX \? -1 : 1/);
   assert.match(editor, /item\.clip\.blur/);
@@ -125,7 +125,7 @@ test("Film chat applies clip filter presets and vignette during automatic export
   assert.match(workspace, /clipEffect,/);
   assert.match(workspace, /vignette: vignette/);
   assert.match(editor, /effectFilters = \{ vintage:/);
-  assert.match(editor, /item\.clip\.clipEffect/);
+  assert.match(editor, /clip\.clipEffect/);
   assert.match(editor, /if \(item\.clip\.vignette\)/);
 });
 
