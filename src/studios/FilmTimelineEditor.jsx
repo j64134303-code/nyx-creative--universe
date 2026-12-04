@@ -1633,22 +1633,46 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       })().finally(() => setAutoAudioPending(false));
     }
     const wantsNarration = /\b(narration|voice.?over|voiceover|spoken introduction|male voice|female voice|deep voice)\b/i.test(prompt);
-    if (wantsNarration && onGenerateNarration && onSaveAudio) {
-      setAutoVoicePending(true);
-      const voice = /\bfemale\b/i.test(prompt) ? "hannah" : /\b(?:austin|troy|daniel)\b/i.test(prompt) ? (prompt.match(/\b(?:austin|troy|daniel)\b/i)?.[0].toLowerCase() || "daniel") : "daniel";
-      const direction = /rage|defiant|anger|determined/i.test(prompt) ? "determined"
-        : /sad|sorrow|grief|emotional/i.test(prompt) ? "somber"
-        : /suspense|mystery|tense/i.test(prompt) ? "building suspense" : "serious";
-      createNarrationTrack(String(autoCommand.narrationScript || autoCommand.prompt || ""), voice, direction)
-        .catch(error => setNarrationStatus(error.message || "NYX could not generate narration."))
-        .finally(() => setAutoVoicePending(false));
+    if (wantsNarration) {
+      if (onGenerateNarration && onSaveAudio) {
+        setAutoVoicePending(true);
+        const voice = /\bfemale\b/i.test(prompt) ? "hannah" : /\b(?:austin|troy|daniel)\b/i.test(prompt) ? (prompt.match(/\b(?:austin|troy|daniel)\b/i)?.[0].toLowerCase() || "daniel") : "daniel";
+        const direction = /rage|defiant|anger|determined/i.test(prompt) ? "determined"
+          : /sad|sorrow|grief|emotional/i.test(prompt) ? "somber"
+          : /suspense|mystery|tense/i.test(prompt) ? "building suspense" : "serious";
+        createNarrationTrack(String(autoCommand.narrationScript || autoCommand.prompt || ""), voice, direction)
+          .catch(error => {
+            const message = error.message || "NYX could not generate narration.";
+            setNarrationStatus(message);
+            setAutoExportId("");
+            setError("Automatic export stopped because the requested narration was not completed: " + message);
+            onAutoResult?.({ id: autoCommand.id, success: false, message: "Narration was requested but could not be generated. No finished export is being claimed. " + message });
+          })
+          .finally(() => setAutoVoicePending(false));
+      } else {
+        const message = "Narration generation is not connected to this project.";
+        setNarrationStatus(message); setAutoExportId(""); setError(message);
+        onAutoResult?.({ id: autoCommand.id, success: false, message });
+      }
     }
     const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt);
-    if (wantsCaptions && onTranscribeMedia) {
-      setAutoCaptionPending(true);
-      createCaptionsFromTimeline(nextClips, autoCommand.id)
-        .catch(error => setCaptionStatus(error.message || "NYX could not generate subtitles."))
-        .finally(() => setAutoCaptionPending(false));
+    if (wantsCaptions) {
+      if (onTranscribeMedia) {
+        setAutoCaptionPending(true);
+        createCaptionsFromTimeline(nextClips, autoCommand.id)
+          .catch(error => {
+            const message = error.message || "NYX could not generate subtitles.";
+            setCaptionStatus(message);
+            setAutoExportId("");
+            setError("Automatic export stopped because the requested subtitles were not completed: " + message);
+            onAutoResult?.({ id: autoCommand.id, success: false, message: "Subtitles were requested but could not be generated. No finished export is being claimed. " + message });
+          })
+          .finally(() => setAutoCaptionPending(false));
+      } else {
+        const message = "Automatic speech transcription is not connected to this project.";
+        setCaptionStatus(message); setAutoExportId(""); setError(message);
+        onAutoResult?.({ id: autoCommand.id, success: false, message });
+      }
     }
     setAutoExportId(autoCommand.id);
     setMessage("NYX is assembling your footage, dialogue, captions and edit timeline…");
