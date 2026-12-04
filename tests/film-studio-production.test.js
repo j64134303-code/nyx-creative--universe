@@ -382,6 +382,7 @@ test("fresh Auto Director edits remove stale overlays and captions and exclude p
   assert.match(director, /options\.allowDeterministicFallback/);
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /i \+= 16\) batches\.push\(counties\.slice\(i, i \+ 16\)\)/);
+  assert.match(core, /finance bill\|anti\.\?tax\|reject finance bill/);
 });
 
 
