@@ -6764,6 +6764,58 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
   return filmJsonResponse({ success: true, script: fullScript, voice, direction, dialogueMode, chunks: audioChunks }, request);
 }
 
+async function handleFilmShotAnalysisRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
+  const { client, user } = await authenticateRequest(request);
+  const projectId = typeof body.projectId === "string" ? body.projectId : "";
+  if (!isValidUUID(projectId)) throw new Error("A valid saved NYX project is required for visual scene analysis.");
+  await verifyProjectOwnership(client, user.id, projectId);
+  if (!GROQ_API_KEY) throw new Error("NYX visual scene analysis is not configured. Add GROQ_API_KEY to Supabase Edge Function secrets.");
+  const prompt = safeString(body.prompt, 1000).trim();
+  if (!prompt) throw new Error("NYX needs the film brief to judge which scenes matter.");
+  const suppliedFrames = Array.isArray(body.frames) ? body.frames : [];
+  if (suppliedFrames.length < 1 || suppliedFrames.length > 3) throw new Error("Visual scene analysis accepts one to three sampled frames per request.");
+  const frames = suppliedFrames.map((item: unknown, index: number) => {
+    if (!isPlainObject(item)) throw new Error("A sampled video frame is invalid.");
+    const frameId = safeString(item.frameId, 12) || String(index);
+    const image = typeof item.image === "string" ? item.image : "";
+    if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > 700_000) throw new Error("A sampled frame is not a valid, compact JPEG image.");
+    return { frameId, image };
+  });
+  const content: Array<Record<string, unknown>> = [{
+    type: "text",
+    text: "You are NYX's professional film editor performing visual scene analysis. Film brief: " + prompt +
+      "\nAssess each supplied frame only from what is visibly present. Do not infer the event, country, date, identities, motives, or facts that cannot be seen. For each image, return its frameId, a concise literal description of visible action/subjects/setting, a category chosen from: crowd, protest, police, street, interview, landscape, building, damage, close-up, portrait, nature, transport, performance, abstract, other; relevance from 0 to 5 to the film brief; and visual quality from 0 to 5 for usable composition/clarity. Relevance must be low when the image does not visibly support the requested scene. Return JSON only in the exact shape {\"frames\":[{\"frameId\":\"0\",\"description\":\"...\",\"category\":\"crowd\",\"relevance\":0,\"quality\":0}]} with one result per supplied image, in the same order."
+  }];
+  for (const frame of frames) content.push({ type: "image_url", image_url: { url: frame.image } });
+  const response = await fetch(GROQ_URL, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + GROQ_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: "qwen/qwen3.8-27b", temperature: 0.1, max_completion_tokens: 1200, response_format: { type: "json_object" }, messages: [{ role: "user", content }] }),
+    signal: AbortSignal.timeout(45000)
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error("NYX visual scene analysis failed (Groq HTTP " + response.status + "). " + detail.slice(0, 240));
+  }
+  const result = await response.json();
+  const raw = String(result?.choices?.[0]?.message?.content || "").trim();
+  let parsed: Record<string, unknown>;
+  try { parsed = JSON.parse(raw); } catch { throw new Error("NYX's visual model returned an unreadable scene analysis. Please retry."); }
+  const analysed = Array.isArray(parsed.frames) ? parsed.frames : [];
+  if (analysed.length !== frames.length) throw new Error("NYX's visual model did not assess every sampled frame.");
+  const cleanFrames = analysed.map((item: unknown, index: number) => {
+    if (!isPlainObject(item)) throw new Error("NYX's visual model returned an invalid scene description.");
+    return {
+      frameId: safeString(item.frameId, 12) || String(index),
+      description: safeString(item.description, 240),
+      category: safeString(item.category, 48) || "other",
+      relevance: Math.max(0, Math.min(5, Number(item.relevance) || 0)),
+      quality: Math.max(0, Math.min(5, Number(item.quality) || 0))
+    };
+  });
+  return filmJsonResponse({ success: true, frames: cleanFrames, model: "qwen/qwen3.8-27b" }, request);
+}
+
 async function handleFilmMusicSearchRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
   const { client, user } = await authenticateRequest(request);
   const projectId = typeof body.projectId === "string" ? body.projectId : "";
@@ -6968,7 +7020,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     if (body.action === "engine_status") {
       return await handleEngineStatusRequest(request);
     }
-    isVideoAction = typeof body.action === "string" && (body.action.startsWith("video_") || body.action === "film_narration" || body.action === "film_transcribe" || body.action === "film_music_search");
+    isVideoAction = typeof body.action === "string" && (body.action.startsWith("video_") || body.action === "film_narration" || body.action === "film_transcribe" || body.action === "film_music_search" || body.action === "film_analyze_shots");
     if (body.action === "film_narration") {
       return await handleFilmNarrationRequest(request, body);
     }
@@ -6977,6 +7029,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
     }
     if (body.action === "film_music_search") {
       return await handleFilmMusicSearchRequest(request, body);
+    }
+    if (body.action === "film_analyze_shots") {
+      return await handleFilmShotAnalysisRequest(request, body);
     }
 
     if (typeof body.action === "string" && body.action.startsWith("video_")) {
