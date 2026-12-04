@@ -247,6 +247,7 @@ async function mergeNarrationWavChunks(chunks) {
 
 export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onSaveProject, onGenerateNarration, onTranscribeMedia, onSearchMusic, autoCommand = null, onAutoResult, hidden = false, assetsReady = true }) {
   const [clips, setClips] = useState([]);
+  const [keyframeProperty, setKeyframeProperty] = useState("zoom");
   const [verifiedVideoDurations, setVerifiedVideoDurations] = useState({});
   const [overlayLayers, setOverlayLayers] = useState([]);
   const [musicId, setMusicId] = useState("");
@@ -648,6 +649,27 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (key === "end") next.end = Math.max(Number(value), Number(c.start) + 0.5);
       if (asset?.asset_type === "image" && key === "end") next.end = clamp(value, Number(c.start) + 0.5, 120);
       return next;
+    }));
+  }
+
+  function setClipKeyframeFromGraph(segmentId, event) {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (event.clientX - bounds.left) / Math.max(1, bounds.width)));
+    const y = Math.max(0, Math.min(1, 1 - (event.clientY - bounds.top) / Math.max(1, bounds.height)));
+    const ranges = { zoom: [0.5, 3], rotation: [-180, 180], panX: [-100, 100], panY: [-100, 100], opacity: [0, 100], brightness: [40, 180], contrast: [40, 180], saturation: [0, 220] };
+    const [minimum, maximum] = ranges[keyframeProperty] || [0, 100];
+    const clip = clips.find(item => (item.segmentId || item.id) === segmentId);
+    const duration = Math.max(0.5, Number(clip?.end) - Number(clip?.start));
+    const time = Math.round(x * duration * 100) / 100;
+    const value = Math.round((minimum + y * (maximum - minimum)) * 100) / 100;
+    setClips(current => current.map(item => {
+      if ((item.segmentId || item.id) !== segmentId) return item;
+      const frames = [...(item.motionKeyframes?.[keyframeProperty] || [])];
+      const nearest = frames.findIndex(frame => Math.abs(Number(frame.time) - time) < 0.12);
+      const nextFrame = { time, value, easing: "ease-in-out" };
+      if (nearest >= 0) frames[nearest] = nextFrame; else frames.push(nextFrame);
+      frames.sort((a, b) => a.time - b.time);
+      return { ...item, motionKeyframes: { ...(item.motionKeyframes || {}), [keyframeProperty]: frames } };
     }));
   }
 
@@ -2253,6 +2275,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               <label>Transition<select value={clip.transition} onChange={e => updateClip(segmentId, "transition", e.target.value)}><option value="cut">Cut</option><option value="fade">Crossfade</option><option value="dissolve">Dissolve</option><option value="wipe">Wipe</option><option value="zoom">Zoom</option></select></label>
               <button type="button" onClick={() => moveClip(index, -1)} disabled={index === 0}>↑</button>
               <button type="button" onClick={() => moveClip(index, 1)} disabled={index === clips.length - 1}>↓</button>
+            </div>
+            <div className="nyx-keyframe-editor" style={{ marginTop: 10, padding: 10, border: "1px solid rgba(170,130,220,.25)", borderRadius: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}><strong>Motion graph</strong><select aria-label="Keyframe property" value={keyframeProperty} onChange={event => setKeyframeProperty(event.target.value)}><option value="zoom">Zoom</option><option value="rotation">Rotation</option><option value="panX">Pan X</option><option value="panY">Pan Y</option><option value="opacity">Opacity</option><option value="brightness">Brightness</option><option value="contrast">Contrast</option><option value="saturation">Saturation</option></select><small>Tap the graph to add or move a keyframe</small></div>
+              {(() => { const frames = clip.motionKeyframes?.[keyframeProperty] || []; const duration = Math.max(.5, Number(clip.end) - Number(clip.start)); const range = ({zoom:[.5,3],rotation:[-180,180],panX:[-100,100],panY:[-100,100],opacity:[0,100],brightness:[40,180],contrast:[40,180],saturation:[0,220]})[keyframeProperty] || [0,100]; const point = frame => `${Math.max(0,Math.min(100,Number(frame.time)/duration*100))},${100-Math.max(0,Math.min(100,(Number(frame.value)-range[0])/(range[1]-range[0])*100))}`; return <svg viewBox="0 0 100 100" role="img" aria-label={`${keyframeProperty} animation curve`} onPointerDown={event => setClipKeyframeFromGraph(segmentId,event)} style={{ width: "100%", height: 120, display: "block", touchAction: "none", background: "rgba(8,5,15,.8)", borderRadius: 8, marginTop: 8 }}><path d="M0 0V100H100" fill="none" stroke="rgba(190,170,220,.35)" strokeWidth=".7"/><path d={frames.length > 1 ? `M${frames.map(point).join(" L")}` : "M0 50 L100 50"} fill="none" stroke="#b99aff" strokeWidth="2"/>{frames.map((frame,index)=><circle key={`${frame.time}-${index}`} cx={Math.max(0,Math.min(100,Number(frame.time)/duration*100))} cy={100-Math.max(0,Math.min(100,(Number(frame.value)-range[0])/(range[1]-range[0])*100))} r="3.2" fill="#fff" stroke="#9a6cff" strokeWidth="1.5"/> )}</svg>; })()}
+              <small>{(clip.motionKeyframes?.[keyframeProperty] || []).length} keyframes · clip-local time</small>
             </div>
           </div>;
         })}
