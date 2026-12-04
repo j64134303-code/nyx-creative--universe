@@ -2282,6 +2282,14 @@ export default function StudioWorkspace({
                   if (!data?.success) throw new Error(data?.error || "NYX could not search for the requested music.");
                   return data;
                 }}
+                onAnalyzeShots={async payload => {
+                  const { data, error } = await supabase.functions.invoke("nyx-core", {
+                    body: { action: "film_analyze_shots", projectId, ...payload }
+                  });
+                  if (error) throw error;
+                  if (!data?.success) throw new Error(data?.error || "NYX could not understand the source scenes.");
+                  return data;
+                }}
                 onSaveExport={async file => {
                   await saveProjectAsset({
                     projectId,

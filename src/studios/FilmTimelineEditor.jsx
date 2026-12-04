@@ -247,7 +247,7 @@ async function mergeNarrationWavChunks(chunks) {
   }
 }
 
-export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onSaveProject, onGenerateNarration, onTranscribeMedia, onSearchMusic, autoCommand = null, onAutoResult, hidden = false, assetsReady = true }) {
+export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onSaveProject, onGenerateNarration, onTranscribeMedia, onAnalyzeShots, onSearchMusic, autoCommand = null, onAutoResult, hidden = false, assetsReady = true }) {
   const [clips, setClips] = useState([]);
   const [keyframeProperty, setKeyframeProperty] = useState("zoom");
   const [draggingKeyframe, setDraggingKeyframe] = useState(null);
@@ -304,6 +304,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [autoExportId, setAutoExportId] = useState("");
   const [autoShotWindows, setAutoShotWindows] = useState({});
   const [autoShotAnalysisCommandId, setAutoShotAnalysisCommandId] = useState("");
+  const [autoShotAnalysisError, setAutoShotAnalysisError] = useState("");
   const shotAnalysisStartedRef = useRef("");
   const lastAutoCommandRef = useRef("");
   const autoAudioStatusRef = useRef("");
@@ -1716,18 +1717,29 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const shotLength = /energetic|exciting|fast.?paced|action|quick cuts|beat.?sync/.test(prompt) ? 3.2
       : /emotional|sad|sorrow|rage|grief|reflective/.test(prompt) ? 5.8
       : /cinematic|documentary|storytelling|dramatic|film look/.test(prompt) ? 5.2 : 4.4;
-    setMessage("NYX is analysing source footage for movement, detail and stronger shot moments…");
+    setAutoShotAnalysisError("");
+    setMessage("NYX is understanding the actual scenes in your footage…");
     (async () => {
       const entries = [];
       try {
         // Analyse one source at a time to keep memory and decoder pressure low on phones.
         for (const asset of sourceVideos) {
           const duration = Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration);
-          const windows = await analyzeVideoShotWindows(asset.signedUrl, duration, { shotLength });
+          const windows = await analyzeVideoShotWindows(asset.signedUrl, duration, {
+            shotLength,
+            prompt: autoCommand.prompt,
+            onAnalyzeFrames: onAnalyzeShots
+          });
           entries.push([asset.id, windows]);
         }
-      } catch {
-        // A failed source falls back to deterministic windows in the director.
+      } catch (analysisError) {
+        if (!cancelled) {
+          const detail = analysisError?.message || "NYX could not understand the scenes in the source footage.";
+          setAutoShotAnalysisError(detail);
+          setMessage("Scene analysis stopped: " + detail);
+          setAutoShotAnalysisCommandId(autoCommand.id);
+        }
+        return;
       }
       if (!cancelled) {
         setAutoShotWindows(Object.fromEntries(entries));
@@ -1743,6 +1755,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (!assetsReady || !autoCommand?.id || lastAutoCommandRef.current === autoCommand.id) return;
     if (autoCommand.autoDirector && autoShotAnalysisCommandId !== autoCommand.id) {
       setMessage("NYX is analysing the source footage before assembling the edit…");
+      return;
+    }
+    if (autoCommand.autoDirector && autoShotAnalysisError) {
+      setMessage("Automatic editing stopped because scene analysis failed: " + autoShotAnalysisError);
       return;
     }
     const prompt = String(autoCommand.prompt || "").toLowerCase();
@@ -1836,15 +1852,26 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const fastPaced = /energetic|exciting|fast.?paced|action|beat.?sync|quick cuts/.test(prompt);
     const cinematic = /cinematic|documentary|travel film|film look|storytelling/.test(prompt);
     const defaultClipDuration = fastPaced ? 2.8 : cinematic ? 5.5 : 4;
-    let nextClips = autoCommand.autoDirector
-      ? buildAutomaticEditPlan(visualAssets, verifiedVideoDurations, {
-          prompt,
-          commandId: autoCommand.id,
-          targetDuration: autoCommand.targetDuration,
-          wantsNarration,
-          shotWindowsByAsset: autoShotWindows
-        }).clips
-      : orderedVisualAssets.map((asset, index) => {
+    let nextClips;
+    if (autoCommand.autoDirector) {
+      const directorPlan = buildAutomaticEditPlan(visualAssets, verifiedVideoDurations, {
+        prompt,
+        commandId: autoCommand.id,
+        targetDuration: autoCommand.targetDuration,
+        wantsNarration,
+        shotWindowsByAsset: autoShotWindows
+      });
+      if (directorPlan.noRelevantScenes) {
+        setMessage("NYX analysed the footage but found no scenes that visibly match your film brief. It did not use unrelated footage.");
+        return;
+      }
+      if (!directorPlan.complete) {
+        setMessage("NYX found only " + Math.floor(directorPlan.plannedSeconds) + " seconds of relevant footage; " + Math.ceil(directorPlan.targetSeconds) + " seconds are required. It will not pad the film with unrelated or repeated shots.");
+        return;
+      }
+      nextClips = directorPlan.clips;
+    } else {
+      nextClips = orderedVisualAssets.map((asset, index) => {
       const existingClip = preservedTimelineClips.find(clip => clip.id === asset.id) || null;
       const sourceDuration = Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration || 0);
       const requestedDuration = Number(autoCommand.clipDuration) > 0 ? Number(autoCommand.clipDuration) : null;
@@ -1902,6 +1929,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         audioEnabled: true, audioVolume: wantsNarration ? 38 : (existingClip?.audioVolume ?? 100)
       };
     });
+    }
     if (autoCommand.reorderClips === "reverse") nextClips = [...nextClips].reverse();
     if (autoCommand.reorderClips === "last-first" && nextClips.length > 1) nextClips = [nextClips[nextClips.length - 1], ...nextClips.slice(0, -1)];
     if (autoCommand.reorderClips === "first-last" && nextClips.length > 1) nextClips = [...nextClips.slice(1), nextClips[0]];
@@ -2270,7 +2298,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     setAutoExportId(autoCommand.id);
     setMessage("NYX is assembling your footage, dialogue, captions and edit timeline…");
-  }, [autoCommand?.id, assets, assetsReady, verifiedVideoDurations, clips, autoShotAnalysisCommandId, autoShotWindows]);
+  }, [autoCommand?.id, assets, assetsReady, verifiedVideoDurations, clips, autoShotAnalysisCommandId, autoShotWindows, autoShotAnalysisError]);
 
   useEffect(() => {
     if (!autoExportId || !clips.length || autoAudioPending || autoBeatPending || autoVoicePending || autoCaptionPending) return undefined;
