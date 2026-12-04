@@ -1386,6 +1386,12 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const overlayIds = new Set(overlayAssets.map(asset => asset.id));
     const mainVisualAssets = durationReadyAssets.filter(asset => !overlayIds.has(asset.id));
     const visualAssets = mainVisualAssets.length ? mainVisualAssets : durationReadyAssets;
+    const preservedTimelineClips = autoCommand.preserveTimeline && clips.length
+      ? clips.filter(clip => visualAssets.some(asset => asset.id === clip.id))
+      : [];
+    const orderedVisualAssets = preservedTimelineClips.length
+      ? preservedTimelineClips.map(clip => visualAssets.find(asset => asset.id === clip.id)).filter(Boolean)
+      : visualAssets;
     if (!visualAssets.length) {
       const audioOnlyRequest = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(prompt);
       if (audioOnlyRequest && onSaveAudio) {
@@ -1424,7 +1430,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const fastPaced = /energetic|exciting|fast.?paced|action|beat.?sync|quick cuts/.test(prompt);
     const cinematic = /cinematic|documentary|travel film|film look|storytelling/.test(prompt);
     const defaultClipDuration = fastPaced ? 2.8 : cinematic ? 5.5 : 4;
-    let nextClips = visualAssets.map((asset, index) => {
+    let nextClips = orderedVisualAssets.map((asset, index) => {
+      const existingClip = preservedTimelineClips.find(clip => clip.id === asset.id) || null;
       const sourceDuration = Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration || 0);
       const requestedDuration = Number(autoCommand.clipDuration) > 0 ? Number(autoCommand.clipDuration) : null;
       const baseDuration = asset.asset_type === "image"
@@ -1435,15 +1442,19 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const requestedStart = asset.asset_type === "video" && index === 0
         ? Math.max(0, Number(autoCommand.trimStartSeconds) || 0)
         : 0;
-      const start = asset.asset_type === "video" ? Math.min(requestedStart, Math.max(0, sourceDuration - 0.5)) : requestedStart;
-      const endTrim = asset.asset_type === "video" && index === visualAssets.length - 1
+      const start = existingClip
+        ? Math.max(0, Number(existingClip.start) || 0)
+        : asset.asset_type === "video" ? Math.min(requestedStart, Math.max(0, sourceDuration - 0.5)) : requestedStart;
+      const endTrim = asset.asset_type === "video" && index === orderedVisualAssets.length - 1
         ? Math.max(0, Number(autoCommand.trimEndSeconds) || 0)
         : 0;
+      const preservedEnd = existingClip ? Math.min(sourceDuration, Number(existingClip.end) || sourceDuration) : null;
       return {
+        ...(existingClip || {}),
         id: asset.id,
-        segmentId: "nyx-auto-" + autoCommand.id + "-" + index,
+        segmentId: existingClip?.segmentId || "nyx-auto-" + autoCommand.id + "-" + index,
         start,
-        end: asset.asset_type === "video" ? Math.min(sourceDuration, start + Math.max(0.5, baseDuration - endTrim)) : start + Math.max(0.5, baseDuration - endTrim),
+        end: preservedEnd !== null ? Math.max(start + 0.5, preservedEnd - endTrim) : asset.asset_type === "video" ? Math.min(sourceDuration, start + Math.max(0.5, baseDuration - endTrim)) : start + Math.max(0.5, baseDuration - endTrim),
         playbackRate: asset.asset_type === "video" ? clamp(autoCommand.playbackRate || 1, 0.25, 4) : 1,
         speedRamp: asset.asset_type === "video" && /speed ramp|slow motion|slow-mo/i.test(prompt)
           ? (index % 2 === 0 ? { preset: "slow-fast", startRate: 0.55, endRate: 1.35 } : { preset: "fast-slow", startRate: 1.35, endRate: 0.55 })
@@ -1790,7 +1801,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     setAutoExportId(autoCommand.id);
     setMessage("NYX is assembling your footage, dialogue, captions and edit timeline…");
-  }, [autoCommand?.id, assets, assetsReady, verifiedVideoDurations]);
+  }, [autoCommand?.id, assets, assetsReady, verifiedVideoDurations, clips]);
 
   useEffect(() => {
     if (!autoExportId || !clips.length || autoAudioPending || autoBeatPending || autoVoicePending || autoCaptionPending) return undefined;
