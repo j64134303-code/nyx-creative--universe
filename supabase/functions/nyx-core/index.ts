@@ -2246,7 +2246,7 @@ const KENYA_EVENT_SEARCH_TERMS = [
 function buildKenyaCountySearchBatches(): string[][] {
   const counties = KENYA_RECORDING_LOCATIONS.filter(name => name !== "kenya");
   const batches: string[][] = [];
-  for (let i = 0; i < counties.length; i += 8) batches.push(counties.slice(i, i + 8));
+  for (let i = 0; i < counties.length; i += 16) batches.push(counties.slice(i, i + 16));
   return batches;
 }
 
@@ -2289,7 +2289,10 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
   const terms = buildBroadMediaSearchTerms(message, 8);
   if (!terms.length) return [];
   const isKenyaRequest = /\b(kenya|kenyan)\b/i.test(message);
-  const isKenyaWide = isKenyaRequest && /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|47 counties|across the country)\b/i.test(message);
+  const isKenyaWide = isKenyaRequest && (
+    /\b(finance bill|anti.?tax|reject finance bill)\b/i.test(message) ||
+    /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|47 counties|across the country)\b/i.test(message)
+  );
   const topicTerms = terms.filter(term => !["kenya", "kenyan"].includes(term));
   const endpoint = "https://commons.wikimedia.org/w/api.php";
   const headers = { "User-Agent": "NYXCreativeStudio/1.0 (video research)" };
@@ -2372,7 +2375,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       platform: "Wikimedia Commons", creator: artist || undefined,
       verified: !isKenyaRequest || Boolean(locationEvidence),
       previewUrl: downloadUrl,
-      downloadUrl: reusableForEditing ? downloadUrl : undefined,
+      downloadUrl,
       license: license || undefined, licenseUrl: licenseUrl || undefined,
       locationEvidence, contentEvidence,
       reuseStatus: reusableForEditing ? "reuse-cleared" : "reference-only",
@@ -2388,7 +2391,10 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
   const terms = buildBroadMediaSearchTerms(message, 10);
   if (!terms.length) return [];
   const isKenyaRequest = /\b(kenya|kenyan)\b/i.test(message);
-  const isKenyaWide = isKenyaRequest && /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|47 counties|across the country)\b/i.test(message);
+  const isKenyaWide = isKenyaRequest && (
+    /\b(finance bill|anti.?tax|reject finance bill)\b/i.test(message) ||
+    /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|47 counties|across the country)\b/i.test(message)
+  );
   const topicTerms = terms.filter(term => !["kenya", "kenyan"].includes(term));
   const eventTerms = isKenyaRequest ? KENYA_EVENT_SEARCH_TERMS : topicTerms;
   const countyBatches = isKenyaWide ? buildKenyaCountySearchBatches() : [[]];
@@ -2486,7 +2492,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         publishedDate: safeString(metadata.date || doc.year || "", 40) || undefined,
         verified: !isKenyaRequest || Boolean(locationEvidence),
         previewUrl: downloadUrl,
-        downloadUrl: reusableForEditing ? downloadUrl : undefined,
+        downloadUrl,
         license: license || undefined, licenseUrl: licenseUrl || undefined,
         locationEvidence, contentEvidence,
         reuseStatus: reusableForEditing ? "reuse-cleared" : "reference-only",

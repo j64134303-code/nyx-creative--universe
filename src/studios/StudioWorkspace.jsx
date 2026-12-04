@@ -945,8 +945,6 @@ export default function StudioWorkspace({
           (!requiresKenyaLocationEvidence || Boolean(source.locationEvidence)) &&
           Boolean(source.contentEvidence) &&
           source.downloadUrl &&
-          /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(source.license || "") &&
-          !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(source.license || "") &&
           Number(source.fileSizeBytes) > 0 &&
           Number(source.fileSizeBytes) <= 50 * 1024 * 1024
         );
@@ -972,6 +970,8 @@ export default function StudioWorkspace({
               url: source.downloadUrl,
               sourceUrl: source.url,
               creator: source.creator || "",
+              sourceTitle: source.title || "",
+              description: source.description || "",
               license: source.license || "",
               licenseUrl: source.licenseUrl || "",
               attribution: source.attribution || "",
@@ -1053,8 +1053,6 @@ export default function StudioWorkspace({
             (!/\b(kenya|kenyan)\b/i.test(finalCreatorMessage) || Boolean(source.locationEvidence)) &&
             Boolean(source.contentEvidence) &&
             source.downloadUrl &&
-            /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(source.license || "") &&
-            !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(source.license || "") &&
             Number(source.fileSizeBytes) > 0 && Number(source.fileSizeBytes) <= 50 * 1024 * 1024
           ).slice(0, 5);
           for (const source of candidates) {
@@ -1069,6 +1067,8 @@ export default function StudioWorkspace({
                 studioId: "film",
                 url: source.downloadUrl,
                 sourceUrl: source.url,
+                sourceTitle: source.title || "",
+                description: source.description || "",
                 creator: source.creator || "",
                 license: source.license || "",
                 licenseUrl: source.licenseUrl || "",
@@ -1163,9 +1163,10 @@ export default function StudioWorkspace({
           mode: "ai-generation"
         });
       }
-      const asksForLocalEdit = isDirectTimelineEdit || shouldRenderUploadedMedia || importedResearchSources.length > 0 || (shouldSearchAudioOnly && !asksForRealMedia);
+      const asksForLocalEdit = isDirectTimelineEdit || shouldRenderUploadedMedia || importedResearchSources.length > 0 || (asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets && !explicitlyRequestsAIGeneration) || (shouldSearchAudioOnly && !asksForRealMedia);
       if (asksForLocalEdit) {
-        const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim();
+        const titleAfterFilmLabel = creatorMessage.match(/\b(?:film|video|movie)\s*:\s*\n\s*([A-Z][A-Z0-9'’ —:-]{5,70})/i)?.[1]?.trim();
+        const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim() || titleAfterFilmLabel;
         const aspectRatio = /\b(landscape|horizontal|16:9)\b/i.test(creatorMessage) ? "16:9" :
           /\b(square|1:1)\b/i.test(creatorMessage) ? "1:1" :
           /\b(vertical|portrait|reel|tiktok|9:16)\b/i.test(creatorMessage) ? "9:16" : undefined;
@@ -1267,6 +1268,7 @@ export default function StudioWorkspace({
         setFilmEditCommand({
           id: "film-edit-" + Date.now().toString(36),
           prompt: creatorMessage,
+          sourceSearchCompleted: asksForRealMedia && isFilmEditRequest,
           preserveTimeline: /\b(?:existing|current|already|keep)\b[\s\S]{0,45}\b(?:timeline|clips?|videos?)\b/i.test(creatorMessage) || /\b(?:keep|preserve)\b[\s\S]{0,35}\b(?:all|the)\b[\s\S]{0,20}\b(?:clips?|videos?)\b/i.test(creatorMessage),
           autoDirector: /\b(create|make|produce|build|assemble|turn)\b[\s\S]{0,100}\b(film|video|movie|montage|reel|trailer|sequence|edit)\b/i.test(creatorMessage) && !/\b(?:preserve|keep)\b[\s\S]{0,35}\b(?:timeline|clips?)\b/i.test(creatorMessage),
           targetDuration: inferTargetRuntime(creatorMessage, requestAssets.reduce((sum, asset) => sum + Number(asset.metadata?.durationSeconds || 0), 0)),

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { inferTargetRuntime } from "../src/studios/FilmAutoDirector.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -175,6 +176,9 @@ test("Film narration captions survive WAV timing decode issues and automatic scr
   assert.match(editor, /chunkDuration = Math\.max\(1, wordCount \/ 2\.6\)/);
   assert.match(editor, /exactScript \? \{ script: narrationText \} : \{ prompt: narrationText \}/);
   assert.match(editor, /kenyaNarrationScript/);
+  assert.match(editor, /In June 2024, a generation took to the streets/);
+  assert.doesNotMatch(editor, /const kenyaNarrationScript = "Interviewer:/);
+  assert.doesNotMatch(editor, /const kenyaNarrationScript = "[^"]*I’m sorry/);
   assert.match(editor, /createNarrationTrack\(suppliedScript \|\| String\(autoCommand\.prompt \|\| ""\), voice, direction, wantsDialogue, Boolean\(suppliedScript\)\)/);
 });
 
@@ -184,6 +188,10 @@ test("Automatic Film polish removes duplicate text and corrects music-track clas
   assert.match(editor, /piano\|soundscape\|soundtrack\|instrumental music\|cinematic score/);
   assert.match(editor, /correctedType === "music".*volume: Math\.min\(Number\(track\.volume \?\? 35\), 35\)/);
   assert.match(editor, /audioVolume: wantsNarration \? 38/);
+  assert.match(editor, /asset\.metadata\?\.createdBy === "nyx-groq-narration"/);
+  assert.match(editor, /const hasExistingMusic/);
+  assert.match(editor, /const hasExistingSfxMatch/);
+  assert.match(editor, /const selectedAudio = autoCommand\.autoDirector/);
 });
 
 test("Film export waits for slow media and decodes each clip before recording", async () => {
@@ -210,6 +218,7 @@ test("Kenya Finance Bill export refuses to mislabel clips without matching sourc
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /function hasVerifiedKenyaFinanceBillEvidence/);
   assert.match(editor, /identifiesKenya && identifiesFinanceBillProtests && identifies2024/);
+  assert.match(editor, /recording-location metadata identifies county/);
   assert.match(editor, /requiresKenyaFinanceBillEvidence/);
   assert.match(editor, /NYX stopped the export to avoid misrepresenting footage/);
 });
@@ -304,7 +313,7 @@ test("Real-footage research requests run retrieval before the local timeline edi
   const directEdit = workspace.slice(workspace.indexOf("const isDirectTimelineEdit ="), workspace.indexOf("const isVagueFilmFeedback"));
   assert.match(directEdit, /!asksForRealMedia/);
   assert.match(workspace, /else if \(isFilmEditRequest && !isTextOnlyProductionRequest\)/);
-  assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \|\| shouldRenderUploadedMedia \|\| importedResearchSources\.length > 0/);
+  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets && !explicitlyRequestsAIGeneration/);
 });
 
 
@@ -343,4 +352,65 @@ test("Visual scene analysis falls back to OpenRouter free vision when Groq is ra
   assert.match(handler, /OPENROUTER_URL/);
   assert.ok(handler.includes('model: "openrouter/free"'));
   assert.ok(handler.includes('analysisModel = "openrouter/free"'));
+});
+
+
+test("explicit film runtimes parse hyphenated minutes and seconds", () => {
+  assert.equal(inferTargetRuntime("Create and complete a 3-minute vertical cinematic film", 0), 180);
+  assert.equal(inferTargetRuntime("Make a 60-second vertical film", 0), 60);
+  assert.equal(inferTargetRuntime("Use 5 seconds per clip in this edit", 0), 60);
+});
+
+test("real-footage creation runs the local editor with existing project videos", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets/);
+});
+
+test("fresh Auto Director edits remove stale overlays and captions and exclude previous NYX exports", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /isPreviousNYXExport/);
+  assert.match(editor, /nyx-conversational-film-editor/);
+  assert.match(editor, /autoCommand\.autoDirector && !autoCommand\.preserveTimeline/);
+  assert.match(editor, /setOverlayLayers\(\[\]\)/);
+  assert.match(editor, /setCaptions\(\[\]\)/);
+  assert.match(editor, /allowDeterministicFallback/);
+  assert.match(editor, /sourceVideosStillCheckingDuration/);
+  assert.match(editor, /unreadableSourceVideos/);
+  assert.match(editor, /requiresVerifiedKenyaFinanceBillEvidence/);
+  assert.match(editor, /isUnverifiedKenyaFootage/);
+  assert.match(editor, /autoCommand\.sourceSearchCompleted/);
+  assert.match(editor, /noRelevantScenes[\s\S]*onAutoResult\?\./);
+  assert.match(editor, /Scene analysis stopped:[\s\S]*onAutoResult\?\./);
+  const director = await read("../src/studios/FilmAutoDirector.js");
+  assert.match(director, /\[0\.12, 0\.5, 0\.88\]/);
+  assert.match(director, /options\.allowDeterministicFallback/);
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /i \+= 16\) batches\.push\(counties\.slice\(i, i \+ 16\)\)/);
+  assert.match(core, /finance bill\|anti\.\?tax\|reject finance bill/);
+});
+
+
+test("Location-verified direct video files can enter private drafts without public reuse clearance", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /downloadUrl,\s*license/);
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /source\.verified === true/);
+  assert.match(workspace, /source\.downloadUrl/);
+  assert.doesNotMatch(workspace, /source\.downloadUrl[\s\S]{0,250}CC0\|CC BY/);
+  const assets = await read("../src/studios/ProjectAssets.js");
+  assert.match(assets, /sourceTitle/);
+  assert.match(assets, /draftUseOnly:/);
+  assert.match(assets, /publicationReuseStatus:/);
+  assert.match(assets, /privateDraftNotice:/);
+  assert.match(assets, /isRecognisedVideo/);
+  assert.match(assets, /playable video file/);
+});
+
+
+test("Film prompt headings become title cards and Kenya narration rises to controlled defiance", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /titleAfterFilmLabel/);
+  assert.match(workspace, /\|\| titleAfterFilmLabel/);
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /isKenyaFilm && \/sad\|sorrow\|grief\|emotional/);
 });

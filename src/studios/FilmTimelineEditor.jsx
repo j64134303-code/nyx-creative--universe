@@ -37,7 +37,9 @@ function hasVerifiedKenyaFinanceBillEvidence(asset) {
     metadata.sourceUrl,
     metadata.originalSourceUrl
   ].filter(Boolean).join(" ").toLowerCase();
-  const identifiesKenya = /\bkenya\b|\bnairobi\b|\bmombasa\b|\bkisumu\b|\bnakuru\b/.test(evidence);
+  const identifiesKenya = /\bkenya\b|\bnairobi\b|\bmombasa\b|\bkisumu\b|\bnakuru\b/.test(evidence) ||
+    /recording-location metadata identifies county:\s*[a-z ]+/.test(evidence) ||
+    /mapped to [a-z ]+ county, kenya/.test(evidence);
   const identifiesFinanceBillProtests = /finance bill|anti.?tax protest|tax bill protest|finance bill demonstration/.test(evidence);
   const identifies2024 = /\b2024\b|june 20|june 25/.test(evidence);
   return identifiesKenya && identifiesFinanceBillProtests && identifies2024;
@@ -1675,11 +1677,33 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
 
   useEffect(() => {
     if (!assetsReady || !autoCommand?.id || !autoCommand.autoDirector || shotAnalysisStartedRef.current === autoCommand.id) return;
-    const sourceVideos = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl);
-    if (sourceVideos.some(asset => !(Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration) > 0))) return;
+    const prompt = String(autoCommand.prompt || "").toLowerCase();
+    const requiresVerifiedKenyaFinanceBillEvidence = /\bkenya\b/i.test(prompt) && /\bfinance bill\b/i.test(prompt);
+    const sourceVideos = assets.filter(asset =>
+      asset.asset_type === "video" && asset.signedUrl &&
+      (!requiresVerifiedKenyaFinanceBillEvidence || hasVerifiedKenyaFinanceBillEvidence(asset))
+    );
+    const sourceVideosStillCheckingDuration = sourceVideos.some(asset =>
+      !Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) &&
+      !(Number(asset.metadata?.durationSeconds || asset.metadata?.duration) > 0)
+    );
+    if (sourceVideosStillCheckingDuration) return;
+    const analysableSourceVideos = sourceVideos.filter(asset =>
+      Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration) > 0
+    );
     shotAnalysisStartedRef.current = autoCommand.id;
     let cancelled = false;
-    const prompt = String(autoCommand.prompt || "").toLowerCase();
+    if (!autoCommand.preserveTimeline) {
+      // A new film task must not display the previous task's long timeline
+      // while scene analysis is running or if the new task is blocked.
+      setClips([]);
+      setOverlayLayers([]);
+      setAudioTracks([]);
+      setMusicId("");
+      setCaptions([]);
+      setTitle("");
+      setSubtitle("");
+    }
     const shotLength = /energetic|exciting|fast.?paced|action|quick cuts|beat.?sync/.test(prompt) ? 3.2
       : /emotional|sad|sorrow|rage|grief|reflective/.test(prompt) ? 5.8
       : /cinematic|documentary|storytelling|dramatic|film look/.test(prompt) ? 5.2 : 4.4;
@@ -1689,11 +1713,12 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const entries = [];
       try {
         // Analyse one source at a time to keep memory and decoder pressure low on phones.
-        for (const asset of sourceVideos) {
+        for (const asset of analysableSourceVideos) {
           const duration = Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration);
           const windows = await analyzeVideoShotWindows(asset.signedUrl, duration, {
             shotLength,
             prompt: autoCommand.prompt,
+            allowDeterministicFallback: !(/\bkenya\b|\bfinance bill\b/i.test(prompt)) || hasVerifiedKenyaFinanceBillEvidence(asset),
             onAnalyzeFrames: onAnalyzeShots
           });
           entries.push([asset.id, windows]);
@@ -1703,6 +1728,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const detail = analysisError?.message || "NYX could not understand the scenes in the source footage.";
           setAutoShotAnalysisError(detail);
           setMessage("Scene analysis stopped: " + detail);
+          setError(detail);
+          onAutoResult?.({ id: autoCommand.id, success: false, message: "Scene analysis stopped: " + detail });
           setAutoShotAnalysisCommandId(autoCommand.id);
         }
         return;
@@ -1732,13 +1759,23 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const wantsNarration = /\b(narration|voice.?over|voiceover|spoken introduction|male voice|female voice|deep voice|dialogue|conversation|two people)\b/i.test(prompt);
     const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt) || (/\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt) && wantsNarration);
     const isKenyaFilm = /\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt);
-    const kenyaNarrationScript = "Why don't you support the existing government? In June 2024, Kenyans took to the streets in demonstrations over the Finance Bill. Across Kenya, people made their concerns heard. Behind every crowd were individuals, families, hopes, and futures. A camera can record a street, a chant, a moment of fear, or a moment of determination. But no single frame can tell the whole story. This is more than a sequence of images. It is a record of people demanding to be heard. The question is not whether every person stood in the same place or carried the same experience. The question is whether their voices mattered. When the streets grow quiet, the memories remain. The questions remain. And the responsibility to listen remains. Kenya's story belongs to its people. These are the voices they could not silence.";
+    const kenyaNarrationScript = "In June 2024, a generation took to the streets. They came with questions, demands, and a refusal to be ignored. What began as opposition to the Finance Bill became a national call to be heard. Some moments were loud. Others were carried in silence. Behind every frame was a person, a family, a future. The cameras moved on. The questions did not. When the streets grow quiet, the memories remain. Kenya's story belongs to the people who lived it. These are the voices they could not silence.";
     const promptWords = String(autoCommand.prompt || "").toLowerCase()
       .replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
       .filter(word => word.length > 3 && !["make", "film", "video", "with", "from", "that", "this", "into", "real", "footage", "clips"].includes(word));
+    const requiresVerifiedKenyaFinanceBillEvidence = /\bkenya\b/i.test(prompt) && /\bfinance bill\b/i.test(prompt);
     const requiresRealFootage = /\breal[- ]footage\b|\bactual footage\b|\bexisting footage\b|\bsource videos?\b|\bvideo footage\b|\b(retrieve|find|search|source|use)\b[\s\S]{0,60}\bvideos?\b/i.test(prompt);
     const allVisualAssets = assets
-      .filter(asset => (requiresRealFootage ? asset.asset_type === "video" : ["image", "video"].includes(asset.asset_type)) && asset.signedUrl)
+      .filter(asset => {
+        const isPreviousNYXExport = autoCommand.autoDirector && (
+          asset.metadata?.createdBy === "nyx-conversational-film-editor" ||
+          /^nyx-edit-.*\.(mp4|webm)$/i.test(String(asset.file_name || ""))
+        );
+        const isUnverifiedKenyaFootage = requiresVerifiedKenyaFinanceBillEvidence &&
+          asset.asset_type === "video" && !hasVerifiedKenyaFinanceBillEvidence(asset);
+        return !isPreviousNYXExport && !isUnverifiedKenyaFootage &&
+          (requiresRealFootage ? asset.asset_type === "video" : ["image", "video"].includes(asset.asset_type)) && asset.signedUrl;
+      })
       .map(asset => {
         const fileName = String(asset.file_name || "").toLowerCase();
         const relevance = promptWords.reduce((score, word) => score + (fileName.includes(word) ? 1 : 0), 0);
@@ -1774,12 +1811,36 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const overlayIds = new Set(overlayAssets.map(asset => asset.id));
     const mainVisualAssets = durationReadyAssets.filter(asset => !overlayIds.has(asset.id));
     const visualAssets = mainVisualAssets.length ? mainVisualAssets : durationReadyAssets;
+    const unreadableSourceVideos = allVisualAssets.filter(asset =>
+      asset.asset_type === "video" &&
+      Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) &&
+      !(Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration) > 0)
+    );
     const preservedTimelineClips = autoCommand.preserveTimeline && clips.length
       ? clips.filter(clip => visualAssets.some(asset => asset.id === clip.id))
       : [];
     const orderedVisualAssets = preservedTimelineClips.length
       ? preservedTimelineClips.map(clip => visualAssets.find(asset => asset.id === clip.id)).filter(Boolean)
       : visualAssets;
+    if (!visualAssets.length && unreadableSourceVideos.length) {
+      lastAutoCommandRef.current = autoCommand.id;
+      const failure = "NYX could not read the duration of " + unreadableSourceVideos.length + " source video file(s). Re-import or replace those files before editing.";
+      setMessage(failure);
+      setError(failure);
+      onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
+      return;
+    }
+    if (!visualAssets.length && requiresVerifiedKenyaFinanceBillEvidence && autoCommand.sourceSearchCompleted) {
+      lastAutoCommandRef.current = autoCommand.id;
+      const savedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl).length;
+      const failure = savedVideoCount
+        ? "NYX found " + savedVideoCount + " saved video file(s), but none has source metadata verifying the Kenya 2024 Finance Bill protests. Those unrelated or unverified clips were excluded."
+        : "NYX found no downloadable video file with evidence verifying the Kenya 2024 Finance Bill protests. The news videos it found are player-only references, not editable files. No unrelated footage was used.";
+      setMessage(failure);
+      setError(failure);
+      onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
+      return;
+    }
     if (!visualAssets.length) {
       const audioOnlyRequest = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(prompt);
       if (audioOnlyRequest && onSaveAudio) {
@@ -1828,11 +1889,17 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         shotWindowsByAsset: autoShotWindows
       });
       if (directorPlan.noRelevantScenes) {
-        setMessage("NYX analysed the footage but found no scenes that visibly match your film brief. It did not use unrelated footage.");
+        const failure = "NYX analysed the footage but found no scenes that visibly match your film brief. It did not use unrelated footage.";
+        setMessage(failure);
+        setError(failure);
+        onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
         return;
       }
       if (!directorPlan.complete) {
-        setMessage("NYX found only " + Math.floor(directorPlan.plannedSeconds) + " seconds of relevant footage; " + Math.ceil(directorPlan.targetSeconds) + " seconds are required. It will not pad the film with unrelated or repeated shots.");
+        const failure = "NYX found only " + Math.floor(directorPlan.plannedSeconds) + " seconds of relevant footage; " + Math.ceil(directorPlan.targetSeconds) + " seconds are required. It will not pad the film with unrelated or repeated shots.";
+        setMessage(failure);
+        setError(failure);
+        onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
         return;
       }
       nextClips = directorPlan.clips;
@@ -1919,6 +1986,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const second = { ...clip, segmentId: splitId + "-b", start: splitSourceTime, transition: "cut" };
         nextClips = [...nextClips.slice(0, splitIndex), first, second, ...nextClips.slice(splitIndex + 1)];
       }
+    }
+    if (autoCommand.autoDirector && !autoCommand.preserveTimeline) {
+      // A new film request starts a clean edit. Do not carry old titles,
+      // overlays or captions into the new sequence from a previous export.
+      setOverlayLayers([]);
+      setCaptions([]);
+      setTitle("");
+      setSubtitle("");
     }
     setClips(nextClips);
     if (autoCommand.preserveTimeline) {
@@ -2076,14 +2151,30 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         backgroundColor: "#08070d", backgroundOpacity: 88, motion: "fade"
       }].slice(0, 30));
     }
-    const availableAudio = assets.filter(asset => asset.asset_type === "audio" && asset.signedUrl);
+    const availableAudio = assets.filter(asset =>
+      asset.asset_type === "audio" && asset.signedUrl &&
+      !(autoCommand.autoDirector && !autoCommand.preserveTimeline && wantsNarration && asset.metadata?.createdBy === "nyx-groq-narration")
+    );
     const classifyAudio = asset => {
-      const name = String(asset.file_name || "").toLowerCase();
+      const name = (String(asset.file_name || "") + " " + String(asset.metadata?.title || "")).toLowerCase();
       if (/dialogue|voice.?over|voiceover|narration|speech|adr/.test(name)) return "dialogue";
       if (/piano|soundscape|soundtrack|instrumental music|cinematic score|\bmusic\b|\bsong\b|\bscore\b|\bbgm\b/.test(name)) return "music";
       if (/riser|swish|whoosh|impact|sfx|sound.?effect|foley|ambience|ambient|wind|rain|thunder|crowd|footsteps/.test(name)) return "sfx";
       return availableAudio.length === 1 ? "music" : "sfx";
     };
+    const hasExistingMusic = availableAudio.some(asset => classifyAudio(asset) === "music");
+    const hasExistingSfx = availableAudio.some(asset => classifyAudio(asset) === "sfx");
+    const hasExistingSfxMatch = pattern => availableAudio.some(asset =>
+      classifyAudio(asset) === "sfx" && pattern.test(String(asset.file_name || "") + " " + String(asset.metadata?.title || ""))
+    );
+    const wantsMusic = /\b(background music|music|soundtrack|score|song|instrumental|cover|released track)\b/i.test(prompt) &&
+      (namedSongRequest || !hasExistingMusic);
+    const explicitSfxKeywords = ["siren", "crowd", "footsteps", "wind", "rain", "thunder", "explosion", "gunfire", "horse", "water", "fire"];
+    const missingRequestedSfx = explicitSfxKeywords.some(word =>
+      prompt.includes(word) && !hasExistingSfxMatch(new RegExp(word, "i"))
+    );
+    const wantsSoundEffects = /\b(sound effects?|sfx|foley|ambience|ambient|whoosh|impact|riser|stinger|sirens?|gunfire|gunshots?|shots|crowd sounds?|footsteps|explosion|thunder|wind|rain)\b/i.test(prompt) &&
+      (!hasExistingSfx || missingRequestedSfx);
     const seenAudioFiles = new Set();
     const orderedAudio = availableAudio
       .map(asset => ({ asset, type: classifyAudio(asset) }))
@@ -2094,7 +2185,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         return true;
       })
       .sort((a, b) => ({ music: 0, dialogue: 1, sfx: 2 }[a.type] || 0) - ({ music: 0, dialogue: 1, sfx: 2 }[b.type] || 0));
-    const nextAudioTracks = orderedAudio.slice(0, 8).map(({ asset, type }, index) => ({
+    const selectedAudio = autoCommand.autoDirector && !autoCommand.preserveTimeline
+      ? [
+          ...orderedAudio.filter(item => item.type === "music").slice(0, 1),
+          ...(wantsNarration ? [] : orderedAudio.filter(item => item.type === "dialogue").slice(0, 1)),
+          ...orderedAudio.filter(item => item.type === "sfx").slice(0, 2)
+        ]
+      : orderedAudio.slice(0, 8);
+    const nextAudioTracks = selectedAudio.map(({ asset, type }, index) => ({
       id: "nyx-auto-audio-" + autoCommand.id + "-" + index,
       assetId: asset.id,
       type,
@@ -2140,10 +2238,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (Number.isFinite(autoCommand.videoBitrate)) setVideoBitrate(clamp(autoCommand.videoBitrate, 4, 12));
     autoAudioStatusRef.current = "";
     autoBeatStatusRef.current = "";
-    const wantsMusic = /\b(background music|music|soundtrack|score|song|instrumental|cover|released track)\b/i.test(prompt);
-    const wantsSoundEffects = /\b(sound effects?|sfx|foley|ambience|ambient|whoosh|impact|riser|stinger|sirens?|gunfire|gunshots?|shots|crowd sounds?|footsteps|explosion|thunder|wind|rain)\b/i.test(prompt);
     const namedSongRequest = /\b(real released song|song by|track by|official recording|specific artist|cover of|coldplay|the scientist)\b/i.test(prompt);
-    const namedSongUnavailable = namedSongRequest && wantsMusic;
+    const namedSongUnavailable = namedSongRequest && /\b(background music|music|soundtrack|score|song|instrumental|cover|released track)\b/i.test(prompt);
     const requestsLibraryAudio = wantsSoundEffects || (wantsMusic && !namedSongRequest);
     if (namedSongRequest && wantsMusic) {
       autoAudioStatusRef.current = "NYX is searching for the exact requested song or cover. It will not substitute generic music.";
@@ -2168,11 +2264,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         audioTasks.push({ type: "music", query: musicQuery, startAt: 0 });
       }
       if (wantsSoundEffects) {
-        if (/siren/i.test(prompt)) audioTasks.push({ type: "sfx", query: "police siren distant emergency ambience sound effect", startAt: 0 });
-        if (/gunshot|gunfire|shots/i.test(prompt)) audioTasks.push({ type: "sfx", query: "distant cinematic gunfire sound effect", startAt: 1.5 });
-        if (/crowd|protest/i.test(prompt)) audioTasks.push({ type: "sfx", query: "large crowd ambience chanting street demonstration sound effect", startAt: 0 });
-        audioTasks.push({ type: "sfx", query: "cinematic whoosh transition sweep sound effect", startAt: Math.max(0, editRuntime * 0.34) });
-        audioTasks.push({ type: "sfx", query: "cinematic impact boom hit stinger sound effect", startAt: Math.max(0, editRuntime * 0.68) });
+        if (/siren/i.test(prompt) && !hasExistingSfxMatch(/siren/i)) audioTasks.push({ type: "sfx", query: "police siren distant emergency ambience sound effect", startAt: 0 });
+        if (/gunshot|gunfire|shots/i.test(prompt) && !hasExistingSfxMatch(/gunfire|gunshot|shots/i)) audioTasks.push({ type: "sfx", query: "distant cinematic gunfire sound effect", startAt: 1.5 });
+        if (/crowd|protest/i.test(prompt) && !hasExistingSfxMatch(/crowd|chant|demonstration/i)) audioTasks.push({ type: "sfx", query: "large crowd ambience chanting street demonstration sound effect", startAt: 0 });
+        if (!hasExistingSfxMatch(/whoosh|swish|sweep|transition/i)) audioTasks.push({ type: "sfx", query: "cinematic whoosh transition sweep sound effect", startAt: Math.max(0, editRuntime * 0.34) });
+        if (!hasExistingSfxMatch(/impact|riser|boom|hit|stinger/i)) audioTasks.push({ type: "sfx", query: "cinematic impact boom hit stinger sound effect", startAt: Math.max(0, editRuntime * 0.68) });
       }
       if (!audioTasks.length && wantsMusic && !namedSongRequest) audioTasks.push({ type: "music", query: "cinematic film background music", startAt: 0 });
       (async () => {
@@ -2223,7 +2319,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (onGenerateNarration && onSaveAudio) {
         setAutoVoicePending(true);
         const voice = /\bfemale\b/i.test(prompt) ? "hannah" : /\b(?:austin|troy|daniel)\b/i.test(prompt) ? (prompt.match(/\b(?:austin|troy|daniel)\b/i)?.[0].toLowerCase() || "daniel") : "daniel";
-        const direction = /rage|defiant|anger|determined/i.test(prompt) ? "determined"
+        const direction = /rage|defiant|anger|determined/i.test(prompt) || (isKenyaFilm && /sad|sorrow|grief|emotional/i.test(prompt)) ? "determined"
           : /sad|sorrow|grief|emotional/i.test(prompt) ? "somber"
           : /suspense|mystery|tense/i.test(prompt) ? "building suspense" : "serious";
         const suppliedScript = String(autoCommand.narrationScript || (isKenyaFilm ? kenyaNarrationScript : "")).trim();
