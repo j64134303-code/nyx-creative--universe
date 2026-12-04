@@ -1744,6 +1744,21 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           </div>)}
         </div>
         <div className="nyx-editor-audio-mixer">
+          <div className="nyx-editor-audio-heading"><strong>NYX voiceover & subtitle production</strong><small>AI narration · timed speech captions</small></div>
+          <label>Voiceover voice<select value={narrationVoice} onChange={e => setNarrationVoice(e.target.value)}>
+            <option value="daniel">Daniel · male</option><option value="troy">Troy · male</option><option value="austin">Austin · male</option>
+            <option value="hannah">Hannah · female</option><option value="diana">Diana · female</option><option value="autumn">Autumn · female</option>
+          </select></label>
+          <div className="nyx-editor-audio-add">
+            <button type="button" onClick={runManualNarration} disabled={autoVoicePending || !onGenerateNarration || !onSaveAudio}>{autoVoicePending ? "Generating voiceover…" : "Generate AI narration"}</button>
+            <button type="button" onClick={runManualCaptions} disabled={autoCaptionPending || !onTranscribeMedia || !clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "video"))}>{autoCaptionPending ? "Transcribing…" : "Create subtitles from footage"}</button>
+          </div>
+          {narrationScript && <details><summary>Review generated narration script</summary><p>{narrationScript}</p></details>}
+          {narrationStatus && <small>{narrationStatus}</small>}
+          {captionStatus && <small>{captionStatus}</small>}
+          <small>AI speech generation and transcription use Groq services and may incur usage charges. Generated narration is added to the Dialogue track; detected speech is added as timed captions.</small>
+        </div>
+        <div className="nyx-editor-audio-mixer">
           <div className="nyx-editor-audio-heading"><strong>Audio mixer · Separate tracks</strong><small>{audioTracks.length} audio tracks</small></div>
         <label className="nyx-editor-master-volume">Master output · {masterVolume}%<input type="range" min="0" max="150" value={masterVolume} onChange={e => setMasterVolume(Number(e.target.value))} /></label>
           <div className="nyx-editor-audio-add">
