@@ -137,6 +137,7 @@ type ResearchSource = {
   contentEvidence?: string;
   reuseStatus?: "reuse-cleared" | "permission-required" | "reference-only" | "unverified";
   filmingLocationStatus?: "verified" | "unverified" | "not-applicable";
+  resourceType?: "video" | "image" | "audio" | "document" | "article" | "dataset" | "webpage";
 };
 
 type MemoryUpdate = {
@@ -2596,7 +2597,7 @@ async function createResearchResult(
           : publicVideoSearch
             ? safeString(context.message, 1200) + " public video posts original video links creator profile platform plus downloadable footage from public video libraries and archives; include creator-enabled downloads and permissive reuse sources"
             : filmFootageSearch
-              ? safeString(context.message, 1100) + " Search every named county separately and use event synonyms: demonstrations, marches, rallies, clashes, police response, tear gas, arrests, strikes, civil unrest and crowd gatherings. Search Wikimedia Commons, Internet Archive, YouTube Creative Commons CC BY videos, public broadcaster archives, county and national government media libraries, human-rights and civil-society archives, university collections, independent publishers and creator-owned footage. Find the original recording location, not merely stories about Kenya. Record exact county, creator, publication date, original source, licence terms, attribution requirements, direct playable file URL and file size. Separate licensed downloadable files from view-only leads and copyrighted news footage; never imply a licence or download permission that is not documented."
+              ? safeString(context.message, 1100) + " Research this subject broadly, not footage-only. Search news articles, official government and parliamentary records, county statements, court records, human-rights reports, NGO publications, academic papers, books, PDFs, historical archives, datasets, photographs, audio and video. For Kenya-wide events, search county-specific reporting and records across all 47 counties; do not assume Nairobi represents the whole country. Also search Wikimedia Commons, Internet Archive, public broadcaster archives, universities, civil-society archives and creator-owned footage. Separate articles and documents from actual downloadable media. For every result record source, author/creator, publication date, event date, exact location/county, original URL, relevant excerpt and access or reuse terms. Only label media as downloadable when a direct file URL is confirmed; never turn a player-only preview into an importable file or imply a licence that is not documented."
               : safeString(context.message, 700),
         topic: "general",
         search_depth: targetedMediaSearch ? "advanced" : "basic",
@@ -2647,7 +2648,7 @@ async function createResearchResult(
         // file, or a dedicated video-library item. News articles, explainers,
         // research papers and generic publisher pages are not footage and must
         // never be presented as playable video results.
-        if (targetedMediaSearch && !directFile && !playablePost && !videoLibraryPage) return null;
+        if ((publicVideoSearch || soundVideoSearch) && !directFile && !playablePost && !videoLibraryPage) return null;
         if (soundVideoSearch && !playablePost && !videoLibraryPage && !directFile) return null;
 
         const host = parsedUrl.hostname.replace(/^www\./i, "").toLowerCase();
@@ -2671,14 +2672,24 @@ async function createResearchResult(
           : "";
         if (kenyaRequest && !kenyaTopicEvidence) return null;
         const pageInspected = pageText.trim().length >= 240;
+        const path = parsedUrl.pathname.toLowerCase();
+        const resourceType: ResearchSource["resourceType"] =
+          directFile || /\\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(rawUrl) ? "video" :
+          /\\.(jpe?g|png|gif|webp|svg)(?:$|[?#])/i.test(rawUrl) ? "image" :
+          /\\.(mp3|wav|m4a|ogg|flac)(?:$|[?#])/i.test(rawUrl) ? "audio" :
+          /\\.(pdf|docx?|pptx?|xlsx?|epub)(?:$|[?#])/i.test(rawUrl) ? "document" :
+          /\\.(csv|json|xlsx?)(?:$|[?#])/i.test(rawUrl) || /dataset|data\\//i.test(path + " " + title) ? "dataset" :
+          /youtube\\.com|youtu\\.be|tiktok\\.com|instagram\\.com|vimeo\\.com/i.test(host) ? "video" :
+          /news|journal|article|report|paper|press-release/i.test(path + " " + title) ? "article" : "webpage";
         return {
           title, url: parsedUrl.toString(), description, platform: host, creator,
           publishedDate: safeString(item.published_date, 40) || undefined,
           downloadUrl: directFile ? directDownloadUrl : undefined,
           verified: pageInspected,
-          contentEvidence: kenyaTopicEvidence || undefined,
+          contentEvidence: kenyaTopicEvidence || (pageInspected ? "Publisher page text was retrieved for relevance review; factual claims still require corroboration." : undefined),
           filmingLocationStatus: kenyaRequest ? "unverified" : "not-applicable",
-          reuseStatus: "reference-only"
+          reuseStatus: "reference-only",
+          resourceType
         };
       })
       .filter((item: ResearchSource | null): item is ResearchSource => Boolean(item))
