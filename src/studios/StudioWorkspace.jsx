@@ -2112,6 +2112,22 @@ export default function StudioWorkspace({
                 assetsReady={!assetsLoading}
                 projectId={projectId}
                 autoCommand={filmEditCommand}
+                onGenerateNarration={async payload => {
+                  const { data, error } = await supabase.functions.invoke("nyx-core", {
+                    body: { action: "film_narration", projectId, ...payload }
+                  });
+                  if (error) throw error;
+                  if (!data?.success) throw new Error(data?.error || "NYX could not generate narration.");
+                  return data;
+                }}
+                onTranscribeMedia={async payload => {
+                  const { data, error } = await supabase.functions.invoke("nyx-core", {
+                    body: { action: "film_transcribe", projectId, ...payload }
+                  });
+                  if (error) throw error;
+                  if (!data?.success) throw new Error(data?.error || "NYX could not transcribe this media.");
+                  return data;
+                }}
                 onSaveExport={async file => {
                   await saveProjectAsset({
                     projectId,
