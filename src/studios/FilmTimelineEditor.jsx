@@ -1487,7 +1487,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const originalPrompt = String(autoCommand.prompt || "");
     const titleMatch = originalPrompt.match(/\btitled\s+([^\n.]{3,100})/i);
     const requestedTitle = String(autoCommand.title || (titleMatch ? titleMatch[1] : "")).replace(/[“”"]/g, "").trim();
-    const questionMatch = originalPrompt.match(/(?:display question|show question|on-screen question|question)\s*[:=]\s*([^\n]{8,140})/i);
+    const questionMatch = originalPrompt.match(/(?:display question|show question|on-screen question|question)\s*[:=]\s*["“]([^"”\n]{8,120})["”]/i) || originalPrompt.match(/(?:display question|show question|on-screen question|question)\s*[:=]\s*([^\n]{8,120})/i);
     const estimatedRuntime = nextClips.reduce((sum, clip) => {
       const asset = visualAssets.find(item => item.id === clip.id);
       const rate = asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
@@ -1569,9 +1569,16 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (Array.isArray(autoCommand.captions)) setCaptions(autoCommand.captions.filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start && typeof item.text === "string").slice(0, 100).map((item, index) => ({ ...item, id: item.id || "caption-auto-" + autoCommand.id + "-" + index })));
     if (autoCommand.aspectRatio) setAspectRatio(autoCommand.aspectRatio);
     if (autoCommand.colour) setColour(autoCommand.colour);
+    else if (/black\s*(&|and)?\s*white|monochrome/i.test(prompt)) setColour("mono");
+    else if (/warm|golden hour|sunset/i.test(prompt)) setColour("warm");
+    else if (/vivid|saturated|music video/i.test(prompt)) setColour("vivid");
+    else if (cinematic || /dark|emotional|documentary|dramatic/i.test(prompt)) setColour("cool");
     if (Number.isFinite(autoCommand.brightness)) setBrightness(clamp(autoCommand.brightness, 50, 150));
+    else if (cinematic || /dark|emotional|documentary|dramatic/i.test(prompt)) setBrightness(96);
     if (Number.isFinite(autoCommand.contrast)) setContrast(clamp(autoCommand.contrast, 50, 150));
+    else if (cinematic || /dark|emotional|documentary|dramatic/i.test(prompt)) setContrast(112);
     if (Number.isFinite(autoCommand.saturation)) setSaturation(clamp(autoCommand.saturation, 0, 200));
+    else if (cinematic || /dark|emotional|documentary|dramatic/i.test(prompt)) setSaturation(88);
     if (autoCommand.resolution) setResolution(autoCommand.resolution);
     if (Number.isFinite(autoCommand.frameRate)) setFrameRate(clamp(autoCommand.frameRate, 24, 60));
     if (Number.isFinite(autoCommand.videoBitrate)) setVideoBitrate(clamp(autoCommand.videoBitrate, 4, 12));
