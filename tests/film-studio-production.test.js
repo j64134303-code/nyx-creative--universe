@@ -404,3 +404,12 @@ test("Location-verified direct video files can enter private drafts without publ
   assert.match(assets, /isRecognisedVideo/);
   assert.match(assets, /playable video file/);
 });
+
+
+test("Film prompt headings become title cards and Kenya narration rises to controlled defiance", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /titleAfterFilmLabel/);
+  assert.match(workspace, /\|\| titleAfterFilmLabel/);
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /isKenyaFilm && \/sad\|sorrow\|grief\|emotional/);
+});
