@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { estimateFrameTranslation, calculateReframeCrop, createPersonSegmenter, personBoundsFromMask, applyPersonMaskToImageData } from "./FilmAdvancedEffects";
 
 const MIN_EXPORT_SECONDS = 180;
 function readVideoDuration(url) {
@@ -952,6 +953,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       canvas.height = height;
       stream = canvas.captureStream(frameRate);
       const prepared = [];
+      let personSegmenter = null;
+      let lastSegmentationTimestamp = 0;
+      const needsPersonVision = clips.some(clip => clip.autoReframe || clip.motionTrack || clip.backgroundRemoval);
+      if (needsPersonVision) {
+        setMessage("Loading on-device subject tools…");
+        personSegmenter = await createPersonSegmenter();
+      }
       overlayMedia = [];
       for (const [clipIndex, clip] of clips.entries()) {
         const asset = assets.find(a => a.id === clip.id);
@@ -1102,6 +1110,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       recorder.start(500);
 
 
+      const stabilizationCanvas = document.createElement("canvas");
+      stabilizationCanvas.width = 96; stabilizationCanvas.height = 54;
+      const stabilizationContext = stabilizationCanvas.getContext("2d", { willReadFrequently: true });
       const drawFrame = (item, elapsed, nextItem, fade, timelineTime = 0) => {
         const element = item.element;
         ctx.fillStyle = "#050408";
@@ -1110,7 +1121,63 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const drawClipImage = (target, clip = item.clip, alpha = 1) => {
           const sourceWidth = target.videoWidth || target.naturalWidth || width;
           const sourceHeight = target.videoHeight || target.naturalHeight || height;
-          const fit = clip.fitMode === "contain" ? Math.min(width / sourceWidth, height / sourceHeight) : Math.max(width / sourceWidth, height / sourceHeight);
+          if (clip.stabilize && target.videoWidth && stabilizationContext) {
+            try {
+              stabilizationContext.drawImage(target, 0, 0, 96, 54);
+              const pixels = stabilizationContext.getImageData(0, 0, 96, 54).data;
+              const state = item.stabilizationState ||= { previous: null, pathX: 0, pathY: 0, history: [] };
+              if (state.previous) {
+                const shift = estimateFrameTranslation(state.previous, pixels, 96, 54, { radius: 6, step: 4, patch: 2 });
+                if (shift.confidence > 0.12) { state.pathX += shift.x; state.pathY += shift.y; }
+              }
+              state.previous = new Uint8ClampedArray(pixels);
+              state.history.push({ x: state.pathX, y: state.pathY });
+              if (state.history.length > 12) state.history.shift();
+              const averageX = state.history.reduce((sum, point) => sum + point.x, 0) / state.history.length;
+              const averageY = state.history.reduce((sum, point) => sum + point.y, 0) / state.history.length;
+              item.stabilizationOffset = { x: averageX - state.pathX, y: averageY - state.pathY };
+            } catch { item.stabilizationOffset = { x: 0, y: 0 }; }
+          }
+          if (personSegmenter && target.videoWidth && (clip.autoReframe || clip.motionTrack || clip.backgroundRemoval)) {
+            const now = performance.now();
+            if (now - (item.lastSegmentationAt || 0) > 180 && !item.segmentationPending) {
+              item.lastSegmentationAt = now; item.segmentationPending = true;
+              const timestamp = Math.max(Math.round(now), lastSegmentationTimestamp + 1);
+              lastSegmentationTimestamp = timestamp;
+              personSegmenter.segmentForVideo(target, timestamp, result => {
+                const category = result?.categoryMask;
+                const categoryData = category?.getAsUint8Array?.();
+                if (categoryData && category.width && category.height) {
+                  item.personBounds = personBoundsFromMask(categoryData, category.width, category.height) || item.personBounds;
+                  const personConfidence = result?.confidenceMasks?.[1];
+                  item.personMask = personConfidence?.getAsFloat32Array?.() || Float32Array.from(categoryData, value => value === 1 ? 1 : 0);
+                  item.personMaskWidth = personConfidence?.width || category.width;
+                  item.personMaskHeight = personConfidence?.height || category.height;
+                }
+                item.segmentationPending = false;
+              });
+            }
+          }
+          const crop = (clip.autoReframe || clip.motionTrack)
+            ? calculateReframeCrop(sourceWidth, sourceHeight, width / height, item.personBounds || null)
+            : null;
+          let keyedTarget = target;
+          if (clip.backgroundRemoval && item.personMask) {
+            try {
+              const personCanvas = item.personCanvas ||= document.createElement("canvas");
+              personCanvas.width = Math.min(640, sourceWidth);
+              personCanvas.height = Math.max(1, Math.round(sourceHeight * personCanvas.width / sourceWidth));
+              const personContext = personCanvas.getContext("2d", { willReadFrequently: true });
+              personContext.drawImage(target, 0, 0, personCanvas.width, personCanvas.height);
+              const frame = personContext.getImageData(0, 0, personCanvas.width, personCanvas.height);
+              applyPersonMaskToImageData(frame, item.personMask, item.personMaskWidth, item.personMaskHeight);
+              personContext.putImageData(frame, 0, 0);
+              keyedTarget = personCanvas;
+            } catch { keyedTarget = target; }
+          }
+          const cropWidth = crop?.width || sourceWidth;
+          const cropHeight = crop?.height || sourceHeight;
+          const fit = clip.fitMode === "contain" && !crop ? Math.min(width / sourceWidth, height / sourceHeight) : Math.max(width / cropWidth, height / cropHeight);
           const zoom = clamp(Number(clip.zoom) || 1, 0.5, 3);
           const dw = sourceWidth * fit * zoom;
           const dh = sourceHeight * fit * zoom;
@@ -1122,11 +1189,17 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const highlight = clamp(clip.highlights || 0, -100, 100);
           const shadow = clamp(clip.shadows || 0, -100, 100);
           ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", effectFilters[clip.clipEffect] || "", `brightness(${clamp(brightness + shadow * 0.18 + highlight * 0.08, 40, 180)}%)`, `contrast(${clamp(contrast + Math.abs(highlight) * 0.08, 40, 180)}%)`, `saturate(${saturation}%)`, temperature > 0 ? `sepia(${temperature / 700})` : temperature < 0 ? `hue-rotate(${temperature * -0.18}deg)` : "", tint ? `hue-rotate(${tint * 0.12}deg)` : "", Number(clip.blur) > 0 ? `blur(${clamp(clip.blur, 0, 20)}px)` : ""].filter(Boolean).join(" ");
-          ctx.translate(width / 2 + width * clamp(Number(clip.panX) || 0, -100, 100) / 100, height / 2 + height * clamp(Number(clip.panY) || 0, -100, 100) / 100);
+          ctx.translate(width / 2 + width * clamp(Number(clip.panX) || 0, -100, 100) / 100 + (item.stabilizationOffset?.x || 0) * width / 96, height / 2 + height * clamp(Number(clip.panY) || 0, -100, 100) / 100 + (item.stabilizationOffset?.y || 0) * height / 54);
           ctx.rotate((Number(clip.rotation) || 0) * Math.PI / 180);
           ctx.scale(clip.mirrorX ? -1 : 1, clip.mirrorY ? -1 : 1);
-          const keyedTarget = clip.chromaKeyColor ? getChromaKeyCanvas(target, item.keyCanvas ||= document.createElement("canvas"), clip.chromaKeyColor, 80) : target;
-          ctx.drawImage(keyedTarget, -dw / 2, -dh / 2, dw, dh);
+          if (clip.chromaKeyColor) keyedTarget = getChromaKeyCanvas(keyedTarget, item.keyCanvas ||= document.createElement("canvas"), clip.chromaKeyColor, 80);
+          const keyedWidth = keyedTarget.videoWidth || keyedTarget.naturalWidth || keyedTarget.width || sourceWidth;
+          const keyedHeight = keyedTarget.videoHeight || keyedTarget.naturalHeight || keyedTarget.height || sourceHeight;
+          const sx = crop ? crop.x * keyedWidth / sourceWidth : 0;
+          const sy = crop ? crop.y * keyedHeight / sourceHeight : 0;
+          const sw = crop ? crop.width * keyedWidth / sourceWidth : keyedWidth;
+          const sh = crop ? crop.height * keyedHeight / sourceHeight : keyedHeight;
+          ctx.drawImage(keyedTarget, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
           ctx.restore();
         };
         drawClipImage(element, item.clip, 1);
@@ -1619,6 +1692,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         mirrorY: Boolean(autoCommand.mirrorY),
         clipEffect: autoCommand.clipEffect || "",
         vignette: Boolean(autoCommand.vignette),
+        stabilize: Boolean(autoCommand.stabilize),
+        motionTrack: Boolean(autoCommand.motionTrack),
+        backgroundRemoval: Boolean(autoCommand.backgroundRemoval),
         audioEnabled: true, audioVolume: wantsNarration ? 38 : (existingClip?.audioVolume ?? 100)
       };
     });
