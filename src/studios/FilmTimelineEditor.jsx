@@ -1255,7 +1255,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       id: "nyx-narration-" + Date.now().toString(36),
       assetId: saved.id,
       type: "dialogue",
-      startAt: 0,
+      startAt: dialogueMode ? 3.2 : 0,
       inPoint: 0,
       outPoint: null,
       volume: 92,
@@ -1330,6 +1330,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     // Keep the one-shot command pending until signed media URLs are ready.
     if (!assetsReady || !autoCommand?.id || lastAutoCommandRef.current === autoCommand.id) return;
     const prompt = String(autoCommand.prompt || "").toLowerCase();
+    const wantsDialogue = /\b(two people|two speakers|dialogue|conversation|one asks|someone asks)\b/i.test(prompt);
     const promptWords = String(autoCommand.prompt || "").toLowerCase()
       .replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
       .filter(word => word.length > 3 && !["make", "film", "video", "with", "from", "that", "this", "into", "real", "footage", "clips"].includes(word));
@@ -1576,8 +1577,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         id: "nyx-question-card-" + autoCommand.id,
         type: "text",
         text: questionMatch[1].replace(/[“”"]/g, "").trim(),
-        startAt: Math.min(8, Math.max(2, estimatedRuntime * 0.12)),
-        endAt: Math.min(estimatedRuntime, Math.max(8, estimatedRuntime * 0.12) + 4),
+        startAt: wantsDialogue ? 3.2 : Math.min(8, Math.max(2, estimatedRuntime * 0.12)),
+        endAt: wantsDialogue ? Math.min(estimatedRuntime, 7.5) : Math.min(estimatedRuntime, Math.max(8, estimatedRuntime * 0.12) + 4),
         x: 50, y: 50, opacity: 100, fontSize: 54, fontWeight: "800",
         color: "#ffffff", textAlign: "center", backgroundEnabled: true,
         backgroundColor: "#08070d", backgroundOpacity: 88, motion: "fade"
@@ -1700,7 +1701,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         }
       })().finally(() => setAutoAudioPending(false));
     }
-    const wantsDialogue = /\b(two people|two speakers|dialogue|conversation|one asks|someone asks)\b/i.test(prompt);
     const wantsNarration = /\b(narration|voice.?over|voiceover|spoken introduction|male voice|female voice|deep voice|dialogue|conversation|two people)\b/i.test(prompt);
     if (wantsNarration) {
       if (onGenerateNarration && onSaveAudio) {
