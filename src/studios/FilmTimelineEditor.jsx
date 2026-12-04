@@ -2264,11 +2264,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         audioTasks.push({ type: "music", query: musicQuery, startAt: 0 });
       }
       if (wantsSoundEffects) {
-        if (/siren/i.test(prompt)) audioTasks.push({ type: "sfx", query: "police siren distant emergency ambience sound effect", startAt: 0 });
-        if (/gunshot|gunfire|shots/i.test(prompt)) audioTasks.push({ type: "sfx", query: "distant cinematic gunfire sound effect", startAt: 1.5 });
-        if (/crowd|protest/i.test(prompt)) audioTasks.push({ type: "sfx", query: "large crowd ambience chanting street demonstration sound effect", startAt: 0 });
-        audioTasks.push({ type: "sfx", query: "cinematic whoosh transition sweep sound effect", startAt: Math.max(0, editRuntime * 0.34) });
-        audioTasks.push({ type: "sfx", query: "cinematic impact boom hit stinger sound effect", startAt: Math.max(0, editRuntime * 0.68) });
+        if (/siren/i.test(prompt) && !hasExistingSfxMatch(/siren/i)) audioTasks.push({ type: "sfx", query: "police siren distant emergency ambience sound effect", startAt: 0 });
+        if (/gunshot|gunfire|shots/i.test(prompt) && !hasExistingSfxMatch(/gunfire|gunshot|shots/i)) audioTasks.push({ type: "sfx", query: "distant cinematic gunfire sound effect", startAt: 1.5 });
+        if (/crowd|protest/i.test(prompt) && !hasExistingSfxMatch(/crowd|chant|demonstration/i)) audioTasks.push({ type: "sfx", query: "large crowd ambience chanting street demonstration sound effect", startAt: 0 });
+        if (!hasExistingSfxMatch(/whoosh|swish|sweep|transition/i)) audioTasks.push({ type: "sfx", query: "cinematic whoosh transition sweep sound effect", startAt: Math.max(0, editRuntime * 0.34) });
+        if (!hasExistingSfxMatch(/impact|riser|boom|hit|stinger/i)) audioTasks.push({ type: "sfx", query: "cinematic impact boom hit stinger sound effect", startAt: Math.max(0, editRuntime * 0.68) });
       }
       if (!audioTasks.length && wantsMusic && !namedSongRequest) audioTasks.push({ type: "music", query: "cinematic film background music", startAt: 0 });
       (async () => {
