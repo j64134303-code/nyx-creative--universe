@@ -167,7 +167,8 @@ export async function importDirectVideoUrl({ projectId, studioId = "film", url, 
     const blob = await response.blob();
     const responseType = String(blob.type || response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
     const isRecognisedVideo = responseType.startsWith("video/") || responseType === "application/octet-stream" || !responseType;
-    if (!blob.size || !mediaPath || !isRecognisedVideo) {
+    const isDirectVideoUrl = mediaPath || allowedHost;
+    if (!blob.size || !isDirectVideoUrl || !isRecognisedVideo) {
       throw new Error("The video host did not return a playable video file" + (responseType ? " (received " + responseType + ")." : "."));
     }
     if (blob.size > MAX_FILE_BYTES) throw new Error("This video exceeds NYX's 50 MB project-file limit.");
