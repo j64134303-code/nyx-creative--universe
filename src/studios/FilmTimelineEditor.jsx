@@ -1196,9 +1196,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const defaultClipDuration = fastPaced ? 2.8 : cinematic ? 5.5 : 4;
     let nextClips = visualAssets.map((asset, index) => {
       const sourceDuration = Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration || 0);
-      const requestedDuration = Number(autoCommand.clipDuration) > 0 ? Number(autoCommand.clipDuration) : defaultClipDuration;
+      const requestedDuration = Number(autoCommand.clipDuration) > 0 ? Number(autoCommand.clipDuration) : null;
       const baseDuration = asset.asset_type === "image"
-        ? clamp(requestedDuration, 1, 120)
+        ? clamp(requestedDuration || defaultClipDuration, 1, 120)
         : Math.min(sourceDuration, Math.max(0.5, requestedDuration || sourceDuration));
       // Conversational trim commands apply to the opening of the first clip
       // and the ending of the final clip; intermediate clips stay untouched.
@@ -1271,7 +1271,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     // Add requested meme/reaction beats at real cut points. Prefer creator-supplied
     // meme media; otherwise create original, editable meme-style intertitles.
-    const memeRequested = /\b(memes?|reaction inserts?|funny cutaways?|meme interludes?)\b/i.test(prompt);
+    const memeRequested = /\\b(memes?|reaction inserts?|funny cutaways?|meme interludes?)\\b/i.test(prompt) && !/\\b(?:no|without|do not|don't|dont|never)\\b[\\s\\S]{0,28}\\bmemes?\\b/i.test(prompt);|reaction inserts?|funny cutaways?|meme interludes?)\b/i.test(prompt);
     if (memeRequested && nextClips.length > 1) {
       const memeAssets = assets.filter(asset =>
         ["image", "video"].includes(asset.asset_type) && asset.signedUrl &&
