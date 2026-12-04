@@ -22,6 +22,20 @@ function readVideoDuration(url) {
   });
 }
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
+function clipSpeedRange(clip) {
+  const base = clamp(clip?.playbackRate || 1, 0.25, 4);
+  return clip?.speedRamp
+    ? { start: clamp(clip.speedRamp.startRate ?? base, 0.25, 4), end: clamp(clip.speedRamp.endRate ?? base, 0.25, 4) }
+    : { start: base, end: base };
+}
+function clipAverageRate(clip) {
+  const range = clipSpeedRange(clip);
+  return (range.start + range.end) / 2;
+}
+function clipRateAtProgress(clip, progress) {
+  const range = clipSpeedRange(clip);
+  return range.start + (range.end - range.start) * clamp(progress, 0, 1);
+}
 function layerFilter(layer) {
   const effects = { none: "", mono: "grayscale(1)", sepia: "sepia(0.85)", vivid: "saturate(1.6) contrast(1.12)", invert: "invert(1)", cool: "hue-rotate(165deg) saturate(1.15)" };
   const blur = Number(layer.blur) > 0 ? "blur(" + clamp(layer.blur, 0, 24) + "px)" : "";
@@ -289,7 +303,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const videoAssets = useMemo(() => assets.filter(a => a.asset_type === "video" && a.signedUrl), [assets]);
   const audioAssets = useMemo(() => assets.filter(a => a.asset_type === "audio" && a.signedUrl), [assets]);
   const playableAssets = useMemo(() => [...imageAssets, ...videoAssets], [imageAssets, videoAssets]);
-  const timelineItems = useMemo(() => { let cursor = 0; return clips.map(clip => { const asset = assets.find(item => item.id === clip.id); const rate = asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1; const sourceDuration = asset?.asset_type === "video" ? Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || 0) : Infinity; const sourceStart = asset?.asset_type === "video" ? clamp(clip.start, 0, sourceDuration) : Number(clip.start); const sourceEnd = asset?.asset_type === "video" ? clamp(clip.end, sourceStart, sourceDuration) : Number(clip.end); const length = Math.max(0, sourceEnd - sourceStart) / rate; const item = { clip, start: cursor, end: cursor + length, length }; cursor += length; return item; }); }, [clips, assets, verifiedVideoDurations]);
+  const timelineItems = useMemo(() => { let cursor = 0; return clips.map(clip => { const asset = assets.find(item => item.id === clip.id); const rate = asset?.asset_type === "video" ? clipAverageRate(clip) : 1; const sourceDuration = asset?.asset_type === "video" ? Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || 0) : Infinity; const sourceStart = asset?.asset_type === "video" ? clamp(clip.start, 0, sourceDuration) : Number(clip.start); const sourceEnd = asset?.asset_type === "video" ? clamp(clip.end, sourceStart, sourceDuration) : Number(clip.end); const length = Math.max(0, sourceEnd - sourceStart) / rate; const item = { clip, start: cursor, end: cursor + length, length }; cursor += length; return item; }); }, [clips, assets, verifiedVideoDurations]);
   const duration = timelineItems.reduce((maximum, item) => Math.max(maximum, item.end), 0);
   // Read actual media metadata. Unknown durations are never replaced with a
   // guessed 180-second segment.
@@ -872,13 +886,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       }
       const total = prepared.reduce((sum, item) => {
         const sourceDuration = Math.max(0.05, item.clip.end - item.clip.start);
-        const rate = item.asset.asset_type === "video" ? clamp(item.clip.playbackRate || 1, 0.25, 4) : 1;
+        const rate = item.asset.asset_type === "video" ? clipAverageRate(item.clip) : 1;
         return sum + sourceDuration / rate;
       }, 0);
       const uniqueSourceRanges = new Map();
       prepared.filter(item => item.asset.asset_type === "video").forEach(item => {
         const ranges = uniqueSourceRanges.get(item.asset.id) || [];
-        ranges.push({ start: Number(item.clip.start), end: Number(item.clip.end), rate: clamp(item.clip.playbackRate || 1, 0.25, 4) });
+        ranges.push({ start: Number(item.clip.start), end: Number(item.clip.end), rate: clipAverageRate(item.clip) });
         uniqueSourceRanges.set(item.asset.id, ranges);
       });
       let uniquePlayableVideoSeconds = 0;
@@ -1101,7 +1115,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const playbackRate = item.asset.asset_type === "video" ? clamp(item.clip.playbackRate || 1, 0.25, 4) : 1;
         const length = Math.max(0.5, (item.clip.end - item.clip.start) / playbackRate);
         if (item.asset.asset_type === "video") {
-          item.element.playbackRate = playbackRate;
+          item.element.playbackRate = clipRateAtProgress(item.clip, 0);
           item.element.currentTime = item.clip.start;
           await new Promise(resolve => {
             if (item.element.readyState >= 2) resolve();
@@ -1114,13 +1128,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const tick = now => {
             if (cancelExportRef.current) { resolve(); return; }
             const local = Math.min(length, (now - started) / 1000);
+            if (item.asset.asset_type === "video") item.element.playbackRate = clipRateAtProgress(item.clip, local / Math.max(0.05, length));
 
             if (item.asset.asset_type === "video" && item.element.currentTime < item.clip.start + local) {
               // Video playback advances independently; this guard only keeps the timeline clock monotonic.
             }
             if (nextItem && nextItem.asset.asset_type === "video" && local > length - transitionSeconds && nextItem.element.paused) {
               nextItem.element.currentTime = nextItem.clip.start;
-              nextItem.element.playbackRate = clamp(nextItem.clip.playbackRate || 1, 0.25, 4);
+              nextItem.element.playbackRate = clipRateAtProgress(nextItem.clip, 0);
               nextItem.element.play().catch(() => {});
             }
             const fade = nextItem && item.clip.transition !== "cut" ? clamp((local - (length - transitionSeconds)) / transitionSeconds, 0, 1) : 0;
@@ -1379,6 +1394,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         start,
         end: asset.asset_type === "video" ? Math.min(sourceDuration, start + Math.max(0.5, baseDuration - endTrim)) : start + Math.max(0.5, baseDuration - endTrim),
         playbackRate: asset.asset_type === "video" ? clamp(autoCommand.playbackRate || 1, 0.25, 4) : 1,
+        speedRamp: asset.asset_type === "video" && /speed ramp|slow motion|slow-mo/i.test(prompt)
+          ? (index % 2 === 0 ? { preset: "slow-fast", startRate: 0.55, endRate: 1.35 } : { preset: "fast-slow", startRate: 1.35, endRate: 0.55 })
+          : null,
         transition: index === 0 ? "cut" : (autoCommand.transition || (cinematic
           ? (index % 3 === 1 ? "dissolve" : index % 3 === 2 ? "crossfade" : "zoom")
           : fastPaced ? (index % 3 === 1 ? "wipe" : "cut") : "crossfade")),
@@ -1392,7 +1410,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       let elapsed = 0;
       const splitIndex = nextClips.findIndex(clip => {
         const asset = visualAssets.find(item => item.id === clip.id);
-        const rate = asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
+        const rate = asset?.asset_type === "video" ? clipAverageRate(clip) : 1;
         const length = Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate;
         const contains = autoCommand.splitAtSeconds > elapsed + 0.25 && autoCommand.splitAtSeconds < elapsed + length - 0.25;
         if (!contains) elapsed += length;
@@ -1401,7 +1419,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (splitIndex >= 0) {
         const clip = nextClips[splitIndex];
         const asset = visualAssets.find(item => item.id === clip.id);
-        const rate = asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
+        const rate = asset?.asset_type === "video" ? clipAverageRate(clip) : 1;
         const splitSourceTime = Number(clip.start) + (autoCommand.splitAtSeconds - elapsed) * rate;
         const splitId = "nyx-auto-split-" + autoCommand.id;
         const first = { ...clip, segmentId: splitId + "-a", end: splitSourceTime };
@@ -1492,7 +1510,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const questionMatch = originalPrompt.match(/(?:display question|show question|on-screen question|question)\s*[:=]\s*["“]([^"”\n]{8,120})["”]/i) || originalPrompt.match(/(?:display question|show question|on-screen question|question)\s*[:=]\s*([^\n]{8,120})/i);
     const estimatedRuntime = nextClips.reduce((sum, clip) => {
       const asset = visualAssets.find(item => item.id === clip.id);
-      const rate = asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
+      const rate = asset?.asset_type === "video" ? clipAverageRate(clip) : 1;
       return sum + Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate;
     }, 0);
     if (requestedTitle) {
@@ -1597,7 +1615,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setAutoAudioPending(true);
       const editRuntime = nextClips.reduce((sum, clip) => {
         const asset = visualAssets.find(item => item.id === clip.id);
-        const rate = asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
+        const rate = asset?.asset_type === "video" ? clipAverageRate(clip) : 1;
         return sum + Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate;
       }, 0);
       const audioTasks = [];
@@ -1811,6 +1829,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               <label>In (s)<input type="number" min="0" step="0.1" value={clip.start} onChange={e => updateClip(segmentId, "start", Math.max(0, Number(e.target.value) || 0))} /></label>
               <label>Out (s)<input type="number" min={Number(clip.start) + 0.5} step="0.1" value={clip.end} onChange={e => updateClip(segmentId, "end", Math.max(Number(clip.start) + 0.5, Number(e.target.value) || 0.5))} /></label>
               <label>Speed<select value={clip.playbackRate || 1} onChange={e => updateClip(segmentId, "playbackRate", Number(e.target.value))}><option value="0.25">0.25×</option><option value="0.5">0.5× slow</option><option value="0.75">0.75×</option><option value="1">1× normal</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+              <label>Speed ramp<select value={clip.speedRamp?.preset || "none"} onChange={e => updateClip(segmentId, "speedRamp", e.target.value === "slow-fast" ? { preset: "slow-fast", startRate: 0.55, endRate: 1.5 } : e.target.value === "fast-slow" ? { preset: "fast-slow", startRate: 1.5, endRate: 0.55 } : e.target.value === "slow-hold" ? { preset: "slow-hold", startRate: 0.5, endRate: 0.5 } : null)}><option value="none">Off</option><option value="slow-fast">Slow → fast</option><option value="fast-slow">Fast → slow</option><option value="slow-hold">Slow motion</option></select></label>
               {asset?.asset_type === "video" && <><label><input type="checkbox" checked={clip.audioEnabled !== false} onChange={e => updateClip(segmentId, "audioEnabled", e.target.checked)} /> Original clip audio</label><label>Clip volume · {clip.audioVolume ?? 100}%<input type="range" min="0" max="150" value={clip.audioVolume ?? 100} onChange={e => updateClip(segmentId, "audioVolume", Number(e.target.value))} /></label></>}
               <label>Transition<select value={clip.transition} onChange={e => updateClip(segmentId, "transition", e.target.value)}><option value="cut">Cut</option><option value="fade">Crossfade</option><option value="dissolve">Dissolve</option><option value="wipe">Wipe</option><option value="zoom">Zoom</option></select></label>
               <button type="button" onClick={() => moveClip(index, -1)} disabled={index === 0}>↑</button>
