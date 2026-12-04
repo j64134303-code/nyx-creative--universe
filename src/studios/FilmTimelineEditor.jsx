@@ -1271,7 +1271,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     // Add requested meme/reaction beats at real cut points. Prefer creator-supplied
     // meme media; otherwise create original, editable meme-style intertitles.
-    const memeRequested = /\\b(memes?|reaction inserts?|funny cutaways?|meme interludes?)\\b/i.test(prompt) && !/\\b(?:no|without|do not|don't|dont|never)\\b[\\s\\S]{0,28}\\bmemes?\\b/i.test(prompt);|reaction inserts?|funny cutaways?|meme interludes?)\b/i.test(prompt);
+    const memeRequested = /\b(memes?|reaction inserts?|funny cutaways?|meme interludes?)\b/i.test(prompt) && !/\b(?:no|without|do not|don't|dont|never)\b[\s\S]{0,28}\bmemes?\b/i.test(prompt);
     if (memeRequested && nextClips.length > 1) {
       const memeAssets = assets.filter(asset =>
         ["image", "video"].includes(asset.asset_type) && asset.signedUrl &&
