@@ -289,11 +289,24 @@ export function estimateRobustCameraMotion(previous, current, width, height, opt
       error /= count;
       if (error < best) { best = error; bestX = dx; bestY = dy; }
     }
-    if (best < 42) vectors.push({ x: bestX, y: bestY, error: best });
+    if (best < 42) vectors.push({ x: bestX, y: bestY, error: best, cx, cy });
   }
   if (vectors.length < 4) return { x: 0, y: 0, confidence: 0 };
   const median = values => { const a = [...values].sort((x,y)=>x-y); return a[Math.floor(a.length/2)]; };
   const x = median(vectors.map(v=>v.x)), y = median(vectors.map(v=>v.y));
   const inliers = vectors.filter(v => Math.hypot(v.x-x, v.y-y) <= 4);
-  return { x, y, confidence: inliers.length / vectors.length, inliers: inliers.length };
+  const centerX = width / 2, centerY = height / 2;
+  let numeratorA = 0, numeratorB = 0, denominator = 0;
+  for (const v of inliers) {
+    const px = v.cx - centerX, py = v.cy - centerY;
+    const dx = v.x - x, dy = v.y - y;
+    numeratorA += px * dx + py * dy;
+    numeratorB += px * dy - py * dx;
+    denominator += px * px + py * py;
+  }
+  const a = denominator ? numeratorA / denominator : 0;
+  const b = denominator ? numeratorB / denominator : 0;
+  const scale = Math.max(0.94, Math.min(1.06, Math.hypot(1 + a, b)));
+  const rotation = Math.max(-0.08, Math.min(0.08, Math.atan2(b, 1 + a)));
+  return { x, y, rotation, scale, confidence: inliers.length / vectors.length, inliers: inliers.length };
 }
