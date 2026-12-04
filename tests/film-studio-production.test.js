@@ -365,4 +365,10 @@ test("fresh Auto Director edits remove stale overlays and captions and exclude p
   assert.match(editor, /autoCommand\.autoDirector && !autoCommand\.preserveTimeline/);
   assert.match(editor, /setOverlayLayers\(\[\]\)/);
   assert.match(editor, /setCaptions\(\[\]\)/);
+  assert.match(editor, /allowDeterministicFallback/);
+  const director = await read("../src/studios/FilmAutoDirector.js");
+  assert.match(director, /\[0\.12, 0\.5, 0\.88\]/);
+  assert.match(director, /options\.allowDeterministicFallback/);
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /i \+= 16\) batches\.push\(counties\.slice\(i, i \+ 16\)\)/);
 });
