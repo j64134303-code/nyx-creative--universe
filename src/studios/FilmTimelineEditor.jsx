@@ -761,7 +761,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const ready = eventName === "canplay" ? element.readyState >= 3
       : eventName === "loadedmetadata" ? element.readyState >= 1
       : eventName === "load" ? element.complete
-      : eventName === "seeked" ? !element.seeking
       : false;
     if (ready) { resolve(); return; }
     let timer;
@@ -1181,8 +1180,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const length = Math.max(0.5, (item.clip.end - item.clip.start) / playbackRate);
         if (item.asset.asset_type === "video") {
           item.element.playbackRate = clipRateAtProgress(item.clip, 0);
+          const needsSeek = Math.abs(Number(item.element.currentTime || 0) - Number(item.clip.start || 0)) > 0.05;
           item.element.currentTime = item.clip.start;
-          await waitFor(item.element, "seeked", 90000);
+          if (needsSeek) await waitFor(item.element, "seeked", 90000);
           if (item.element.readyState < 3) await waitFor(item.element, "canplay", 90000);
           await item.element.play();
         }
