@@ -108,7 +108,7 @@ test("Film chat commands control framing, transforms, and export rendering", asy
   assert.match(workspace, /const clipRotation =/);
   assert.match(workspace, /const fitMode =/);
   assert.match(workspace, /mirrorX:/);
-  assert.match(editor, /zoom: autoCommand\.zoom \|\| 1/);
+  assert.match(editor, /zoom: autoCommand\.autoReframe \? Math\.max/);
   assert.match(editor, /panX: autoCommand\.panX \|\| 0/);
   assert.match(editor, /ctx\.rotate\(\(Number\(clip\.rotation\)/);
   assert.match(editor, /clip\.fitMode === "contain"/);
@@ -249,7 +249,7 @@ test("Film chat shows a concise actionable message for AI rate limits", async ()
 test("Film chat routes advanced editor commands and maps freeze, chroma key, reframe and grading", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /auto\\.?reframe/);
+  assert.match(workspace, /auto\.?reframe/);
   assert.match(workspace, /freeze frame/);
   assert.match(workspace, /stabili/);
   assert.match(workspace, /const freezeFrameMatch =/);
