@@ -42,11 +42,32 @@ test("automatic director never repeats an already-used source interval", () => {
 });
 
 
-test("visual shot analysis falls back safely when browser video APIs are unavailable", async () => {
+test("semantic scene analysis refuses to silently fall back to motion-only scoring", async () => {
   const { analyzeVideoShotWindows } = await import("../src/studios/FilmAutoDirector.js");
-  const windows = await analyzeVideoShotWindows("", 20, { shotLength: 5 });
-  assert.equal(windows.length, 4);
-  assert.deepEqual(windows.map(item => [item.start, item.end]), [[0, 5], [5, 10], [10, 15], [15, 20]]);
+  await assert.rejects(
+    analyzeVideoShotWindows("", 20, { shotLength: 5 }),
+    /cannot inspect this source video/
+  );
+});
+
+test("automatic director prioritises semantically relevant source moments", () => {
+  const plan = buildAutomaticEditPlan(
+    [asset("a", 30)],
+    {},
+    {
+      prompt: "Create a documentary about street protests",
+      targetDuration: 5,
+      commandId: "semantic",
+      shotWindowsByAsset: {
+        a: [
+          { start: 0, end: 5, relevance: 0, quality: 5, semanticScore: 1 },
+          { start: 5, end: 10, relevance: 5, quality: 5, semanticScore: 5 },
+          { start: 10, end: 15, relevance: 1, quality: 5, semanticScore: 1.8 }
+        ]
+      }
+    }
+  );
+  assert.equal(plan.clips[0].start, 5);
 });
 
 test("automatic director waits for source-shot analysis before building the film", async () => {
