@@ -1,0 +1,96 @@
+// Lightweight, browser-native helpers for NYX's advanced film effects.
+// These helpers intentionally avoid heavyweight paid services and keep source media local.
+export function estimateFrameTranslation(previous, current, width, height, options = {}) {
+  if (!previous || !current || previous.length !== current.length || !width || !height) return { x: 0, y: 0, confidence: 0 };
+  const step = Math.max(2, Math.floor(options.step || 6));
+  const radius = Math.max(1, Math.min(18, Math.floor(options.radius || 8)));
+  const patch = Math.max(2, Math.floor(options.patch || 3));
+  const luminance = (data, x, y) => {
+    const i = (y * width + x) * 4;
+    return data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+  };
+  const candidates = [];
+  for (let y = radius + patch; y < height - radius - patch; y += step * 2) {
+    for (let x = radius + patch; x < width - radius - patch; x += step * 2) {
+      let best = { x: 0, y: 0, error: Infinity };
+      for (let dy = -radius; dy <= radius; dy += 2) {
+        for (let dx = -radius; dx <= radius; dx += 2) {
+          let error = 0, samples = 0;
+          for (let py = -patch; py <= patch; py += 2) for (let px = -patch; px <= patch; px += 2) {
+            error += Math.abs(luminance(previous, x + px, y + py) - luminance(current, x + dx + px, y + dy + py));
+            samples++;
+          }
+          error /= Math.max(1, samples);
+          if (error < best.error) best = { x: dx, y: dy, error };
+        }
+      }
+      if (best.error < 42) candidates.push(best);
+    }
+  }
+  if (!candidates.length) return { x: 0, y: 0, confidence: 0 };
+  candidates.sort((a, b) => a.error - b.error);
+  const selected = candidates.slice(0, Math.max(3, Math.ceil(candidates.length * 0.35)));
+  const mean = key => selected.reduce((sum, item) => sum + item[key], 0) / selected.length;
+  return { x: mean("x"), y: mean("y"), confidence: Math.max(0, 1 - mean("error") / 42) };
+}
+
+export function smoothMotionOffsets(offsets, radius = 4) {
+  const safeRadius = Math.max(1, Math.min(12, Math.floor(radius)));
+  return offsets.map((point, index) => {
+    const window = offsets.slice(Math.max(0, index - safeRadius), Math.min(offsets.length, index + safeRadius + 1));
+    const average = key => window.reduce((sum, item) => sum + (Number(item[key]) || 0), 0) / Math.max(1, window.length);
+    return { x: average("x"), y: average("y"), confidence: average("confidence") };
+  });
+}
+
+export function calculateReframeCrop(sourceWidth, sourceHeight, targetRatio, subject = null, padding = 1.35) {
+  const sw = Math.max(1, Number(sourceWidth) || 1), sh = Math.max(1, Number(sourceHeight) || 1);
+  const ratio = Math.max(0.25, Math.min(4, Number(targetRatio) || 9 / 16));
+  const box = subject && [subject.x, subject.y, subject.width, subject.height].every(Number.isFinite)
+    ? subject : { x: sw * 0.35, y: sh * 0.2, width: sw * 0.3, height: sh * 0.6 };
+  let cropHeight = Math.min(sh, Math.max(box.height * padding, sw / ratio));
+  let cropWidth = cropHeight * ratio;
+  if (cropWidth > sw) { cropWidth = sw; cropHeight = cropWidth / ratio; }
+  const centerX = box.x + box.width / 2, centerY = box.y + box.height / 2;
+  const x = Math.max(0, Math.min(sw - cropWidth, centerX - cropWidth / 2));
+  const y = Math.max(0, Math.min(sh - cropHeight, centerY - cropHeight / 2));
+  return { x, y, width: cropWidth, height: cropHeight, centerX: x + cropWidth / 2, centerY: y + cropHeight / 2 };
+}
+
+export function applyChromaKeyPixels(imageData, key = { r: 0, g: 255, b: 0 }, tolerance = 70, spill = 0.35) {
+  const data = imageData?.data;
+  if (!data) return imageData;
+  const threshold = Math.max(1, Math.min(255, Number(tolerance) || 70));
+  const spillStrength = Math.max(0, Math.min(1, Number(spill) || 0));
+  for (let i = 0; i < data.length; i += 4) {
+    const dr = data[i] - key.r, dg = data[i + 1] - key.g, db = data[i + 2] - key.b;
+    const distance = Math.sqrt(dr * dr + dg * dg + db * db);
+    const alpha = Math.max(0, Math.min(255, (distance - threshold * 0.55) / (threshold * 0.45) * 255));
+    data[i + 3] = Math.min(data[i + 3], alpha);
+    if (key.g > key.r && key.g > key.b) data[i + 1] = Math.max(0, data[i + 1] - Math.max(0, data[i + 1] - Math.max(data[i], data[i + 2])) * spillStrength);
+    if (key.b > key.r && key.b > key.g) data[i + 2] = Math.max(0, data[i + 2] - Math.max(0, data[i + 2] - Math.max(data[i], data[i + 1])) * spillStrength);
+  }
+  return imageData;
+}
+
+export function buildAdvancedGradeFilter(grade = {}) {
+  const brightness = Math.max(40, Math.min(180, Number(grade.brightness ?? 100)));
+  const contrast = Math.max(40, Math.min(180, Number(grade.contrast ?? 100)));
+  const saturation = Math.max(0, Math.min(220, Number(grade.saturation ?? 100)));
+  const warmth = Math.max(-100, Math.min(100, Number(grade.warmth ?? 0)));
+  const tint = Math.max(-100, Math.min(100, Number(grade.tint ?? 0)));
+  const fade = Math.max(0, Math.min(40, Number(grade.fade ?? 0)));
+  const hue = warmth * 0.12 + tint * -0.08;
+  const sepia = Math.abs(warmth) / 500;
+  return [`brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`, `hue-rotate(${hue}deg)`, `sepia(${sepia})`, fade ? `opacity(${100 - fade}%)` : ""].filter(Boolean).join(" ");
+}
+
+export function resolveFreezeFrameTime(clip, sourceTime) {
+  const freezeAt = Number(clip?.freezeFrameTime);
+  return Number.isFinite(freezeAt) && freezeAt >= 0 && Number(sourceTime) >= freezeAt ? freezeAt : Number(sourceTime);
+}
+
+export function interpolateFrameBlend(previousAlpha, progress) {
+  const p = Math.max(0, Math.min(1, Number(progress) || 0));
+  return { previous: 1 - p, current: p, enabled: Number(previousAlpha) > 0 && p > 0 && p < 1 };
+}
