@@ -342,5 +342,5 @@ test("Visual scene analysis falls back to OpenRouter free vision when Groq is ra
   assert.match(handler, /response\.status === 429 && OPENROUTER_API_KEY/);
   assert.match(handler, /OPENROUTER_URL/);
   assert.match(handler, /OPENROUTER_MODEL \|\| "openrouter\/free"/);
-  assert.match(handler, /analysisModel = OPENROUTER_MODEL/);
+  assert.match(handler, /analysisModel = "openrouter\\/free"/);
 });
