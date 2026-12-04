@@ -1225,7 +1225,7 @@ export default function StudioWorkspace({
         const stabilize = /\b(?:stabilize|stabilise|reduce camera shake|steady the footage)\b/i.test(creatorMessage);
         const motionTrack = /\b(?:motion tracking|track the subject|follow the subject|track the person|follow the person|track the face|follow the face)\b/i.test(creatorMessage);
         const backgroundRemoval = /\b(?:remove the background|remove background|background removal|cut out the person|isolate the person)\b/i.test(creatorMessage);
-        const opticalFlow = /\b(?:optical flow|frame interpolation|smooth slow motion)\b/i.test(creatorMessage);
+        const opticalFlow = /\b(?:optical flow|frame interpolation|slow motion|slow[- ]?mo|slowmo|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed|quarter speed)\b/i.test(creatorMessage);
         const colourTemperatureMatch = creatorMessage.match(/\b(?:temperature|warmth)\s+(-?\d{1,3})\b/i);
         const tintMatch = creatorMessage.match(/\btint\s+(-?\d{1,3})\b/i);
         const highlightsMatch = creatorMessage.match(/\bhighlights?\s+(-?\d{1,3})\b/i);
