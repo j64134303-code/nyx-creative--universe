@@ -2151,14 +2151,30 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         backgroundColor: "#08070d", backgroundOpacity: 88, motion: "fade"
       }].slice(0, 30));
     }
-    const availableAudio = assets.filter(asset => asset.asset_type === "audio" && asset.signedUrl);
+    const availableAudio = assets.filter(asset =>
+      asset.asset_type === "audio" && asset.signedUrl &&
+      !(autoCommand.autoDirector && !autoCommand.preserveTimeline && wantsNarration && asset.metadata?.createdBy === "nyx-groq-narration")
+    );
     const classifyAudio = asset => {
-      const name = String(asset.file_name || "").toLowerCase();
+      const name = (String(asset.file_name || "") + " " + String(asset.metadata?.title || "")).toLowerCase();
       if (/dialogue|voice.?over|voiceover|narration|speech|adr/.test(name)) return "dialogue";
       if (/piano|soundscape|soundtrack|instrumental music|cinematic score|\bmusic\b|\bsong\b|\bscore\b|\bbgm\b/.test(name)) return "music";
       if (/riser|swish|whoosh|impact|sfx|sound.?effect|foley|ambience|ambient|wind|rain|thunder|crowd|footsteps/.test(name)) return "sfx";
       return availableAudio.length === 1 ? "music" : "sfx";
     };
+    const hasExistingMusic = availableAudio.some(asset => classifyAudio(asset) === "music");
+    const hasExistingSfx = availableAudio.some(asset => classifyAudio(asset) === "sfx");
+    const hasExistingSfxMatch = pattern => availableAudio.some(asset =>
+      classifyAudio(asset) === "sfx" && pattern.test(String(asset.file_name || "") + " " + String(asset.metadata?.title || ""))
+    );
+    const wantsMusic = /\b(background music|music|soundtrack|score|song|instrumental|cover|released track)\b/i.test(prompt) &&
+      (namedSongRequest || !hasExistingMusic);
+    const explicitSfxKeywords = ["siren", "crowd", "footsteps", "wind", "rain", "thunder", "explosion", "gunfire", "horse", "water", "fire"];
+    const missingRequestedSfx = explicitSfxKeywords.some(word =>
+      prompt.includes(word) && !hasExistingSfxMatch(new RegExp(word, "i"))
+    );
+    const wantsSoundEffects = /\b(sound effects?|sfx|foley|ambience|ambient|whoosh|impact|riser|stinger|sirens?|gunfire|gunshots?|shots|crowd sounds?|footsteps|explosion|thunder|wind|rain)\b/i.test(prompt) &&
+      (!hasExistingSfx || missingRequestedSfx);
     const seenAudioFiles = new Set();
     const orderedAudio = availableAudio
       .map(asset => ({ asset, type: classifyAudio(asset) }))
@@ -2169,7 +2185,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         return true;
       })
       .sort((a, b) => ({ music: 0, dialogue: 1, sfx: 2 }[a.type] || 0) - ({ music: 0, dialogue: 1, sfx: 2 }[b.type] || 0));
-    const nextAudioTracks = orderedAudio.slice(0, 8).map(({ asset, type }, index) => ({
+    const selectedAudio = autoCommand.autoDirector && !autoCommand.preserveTimeline
+      ? [
+          ...orderedAudio.filter(item => item.type === "music").slice(0, 1),
+          ...(wantsNarration ? [] : orderedAudio.filter(item => item.type === "dialogue").slice(0, 1)),
+          ...orderedAudio.filter(item => item.type === "sfx").slice(0, 2)
+        ]
+      : orderedAudio.slice(0, 8);
+    const nextAudioTracks = selectedAudio.map(({ asset, type }, index) => ({
       id: "nyx-auto-audio-" + autoCommand.id + "-" + index,
       assetId: asset.id,
       type,
@@ -2215,10 +2238,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (Number.isFinite(autoCommand.videoBitrate)) setVideoBitrate(clamp(autoCommand.videoBitrate, 4, 12));
     autoAudioStatusRef.current = "";
     autoBeatStatusRef.current = "";
-    const wantsMusic = /\b(background music|music|soundtrack|score|song|instrumental|cover|released track)\b/i.test(prompt);
-    const wantsSoundEffects = /\b(sound effects?|sfx|foley|ambience|ambient|whoosh|impact|riser|stinger|sirens?|gunfire|gunshots?|shots|crowd sounds?|footsteps|explosion|thunder|wind|rain)\b/i.test(prompt);
     const namedSongRequest = /\b(real released song|song by|track by|official recording|specific artist|cover of|coldplay|the scientist)\b/i.test(prompt);
-    const namedSongUnavailable = namedSongRequest && wantsMusic;
+    const namedSongUnavailable = namedSongRequest && /\b(background music|music|soundtrack|score|song|instrumental|cover|released track)\b/i.test(prompt);
     const requestsLibraryAudio = wantsSoundEffects || (wantsMusic && !namedSongRequest);
     if (namedSongRequest && wantsMusic) {
       autoAudioStatusRef.current = "NYX is searching for the exact requested song or cover. It will not substitute generic music.";
