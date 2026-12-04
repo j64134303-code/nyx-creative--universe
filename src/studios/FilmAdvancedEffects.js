@@ -207,3 +207,30 @@ export function interpolateMotionCompensatedFrames(previous, current, width, hei
   }
   return { data: output, width, height };
 }
+
+export function evaluateKeyframeCurves(clip, timeSeconds = 0) {
+  if (!clip || !clip.motionKeyframes || typeof clip.motionKeyframes !== "object") return clip;
+  const time = Math.max(0, Number(timeSeconds) || 0);
+  const result = { ...clip };
+  for (const [property, frames] of Object.entries(clip.motionKeyframes)) {
+    if (!Array.isArray(frames) || !frames.length) continue;
+    const ordered = [...frames].filter(frame => Number.isFinite(Number(frame.time)) && Number.isFinite(Number(frame.value))).sort((a, b) => Number(a.time) - Number(b.time));
+    if (!ordered.length) continue;
+    if (time <= Number(ordered[0].time)) { result[property] = Number(ordered[0].value); continue; }
+    if (time >= Number(ordered[ordered.length - 1].time)) { result[property] = Number(ordered[ordered.length - 1].value); continue; }
+    let left = ordered[0], right = ordered[ordered.length - 1];
+    for (let index = 0; index < ordered.length - 1; index++) {
+      if (time >= Number(ordered[index].time) && time <= Number(ordered[index + 1].time)) {
+        left = ordered[index]; right = ordered[index + 1]; break;
+      }
+    }
+    const span = Math.max(0.0001, Number(right.time) - Number(left.time));
+    let progress = Math.max(0, Math.min(1, (time - Number(left.time)) / span));
+    const easing = String(right.easing || left.easing || "linear").toLowerCase();
+    if (easing === "ease-in") progress *= progress;
+    else if (easing === "ease-out") progress = 1 - (1 - progress) * (1 - progress);
+    else if (easing === "ease-in-out") progress = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+    result[property] = Number(left.value) + (Number(right.value) - Number(left.value)) * progress;
+  }
+  return result;
+}

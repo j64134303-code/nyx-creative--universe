@@ -162,8 +162,8 @@ test("Chat-directed Film edits preserve the existing timeline order and source r
 
 test("Film transitions render each incoming clip with its own framing settings", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(editor, /drawClipImage = \(target, clip = item\.clip, alpha = 1\)/);
-  assert.match(editor, /drawClipImage\(next, nextItem\.clip, fade\)/);
+  assert.match(editor, /drawClipImage = \(target, clip = item\.clip, alpha = 1, clipTime = elapsed\)/);
+  assert.match(editor, /drawClipImage\(next, nextItem\.clip, fade, Math\.max/);
 });
 
 test("Film narration captions survive WAV timing decode issues and automatic scripts bypass chat completion", async () => {
@@ -290,4 +290,17 @@ test("stabilization and person-mask helpers handle missing or bounded data safel
   assert.match(effects, /if \(!previous \|\| !current/);
   assert.match(effects, /if \(!mask \|\| !width \|\| !height\) return null/);
   assert.match(effects, /confidence - threshold/);
+});
+
+
+test("Film chat can create eased keyframe curves for clip transforms and colour", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const effects = await read("../src/studios/FilmAdvancedEffects.js");
+  assert.match(workspace, /const keyframeMatch = creatorMessage\.match/);
+  assert.match(workspace, /const motionKeyframes = keyframeMatch/);
+  assert.match(workspace, /motionKeyframes: motionKeyframes/);
+  assert.match(editor, /evaluateKeyframeCurves\(clip, clipTime\)/);
+  assert.match(editor, /drawClipImage\(next, nextItem\.clip, fade, Math\.max/);
+  assert.match(effects, /export function evaluateKeyframeCurves/);
 });
