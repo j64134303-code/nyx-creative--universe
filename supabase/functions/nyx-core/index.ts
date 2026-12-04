@@ -6628,63 +6628,106 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
   if (!script) {
     const brief = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 3000) : "";
     if (!brief) throw new Error("Add a narration brief or script before generating voiceover.");
-    const scriptResponse = await fetch(GROQ_URL, {
+    const dialogueMode = body.dialogueMode === true;
+    const systemPrompt = "You are NYX's documentary voiceover writer. Write original, fact-conscious narration for the requested film. Do not invent facts, statistics, locations, quotes or events. Use only facts stated in the brief. " +
+      (dialogueMode
+        ? "Do not repeat the opening two-person exchange; NYX will record that separately. Write only the narrator's follow-on lines. "
+        : "Preserve any exact quoted line or on-screen question in the brief word-for-word in the spoken script. ") +
+      "Write natural spoken sentences, emotionally expressive but not melodramatic. Return only the narration script, without headings, stage directions, bullets or production notes. Aim for 60 to 90 seconds unless the brief requests another duration.";
+    const scriptPayload = {
+      temperature: 0.55,
+      max_tokens: 650,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: brief }
+      ]
+    };
+    let scriptResponse = await fetch(GROQ_URL, {
       method: "POST",
       headers: { Authorization: "Bearer " + GROQ_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: GROQ_MODEL,
-        temperature: 0.65,
-        max_tokens: 700,
-        messages: [
-          { role: "system", content: "You are NYX's documentary voiceover writer. Write original, fact-conscious narration for the requested film. Do not invent facts, statistics, locations, quotes or events. Use only facts stated in the brief. Preserve any exact quoted line or on-screen question in the brief word-for-word in the spoken script. Write natural spoken sentences, emotionally expressive but not melodramatic. Return only the narration script, without headings, stage directions, bullets or production notes. Aim for 60 to 90 seconds unless the brief requests another duration." },
-          { role: "user", content: brief }
-        ]
-      }),
+      body: JSON.stringify({ ...scriptPayload, model: GROQ_MODEL }),
       signal: AbortSignal.timeout(45000)
     });
-    if (!scriptResponse.ok) {
+    let scriptProvider = "Groq";
+    if (!scriptResponse.ok && OPENROUTER_API_KEY) {
+      const groqStatus = scriptResponse.status;
+      const groqDetail = await scriptResponse.text().catch(() => "");
+      scriptResponse = await fetch(OPENROUTER_URL, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + OPENROUTER_API_KEY,
+          "Content-Type": "application/json",
+          "HTTP-Referer": "https://nyx-creative--universe.pages.dev",
+          "X-Title": "NYX Creative Studio"
+        },
+        body: JSON.stringify({ ...scriptPayload, model: OPENROUTER_MODEL }),
+        signal: AbortSignal.timeout(45000)
+      });
+      scriptProvider = "OpenRouter fallback";
+      if (!scriptResponse.ok) {
+        const fallbackDetail = await scriptResponse.text().catch(() => "");
+        throw new Error("NYX narration script generation failed: Groq HTTP " + groqStatus + "; OpenRouter HTTP " + scriptResponse.status + ". " + fallbackDetail.slice(0, 180));
+      }
+    } else if (!scriptResponse.ok) {
       const detail = await scriptResponse.text().catch(() => "");
-      throw new Error("NYX could not write the narration script (Groq HTTP " + scriptResponse.status + "). " + detail.slice(0, 220));
+      throw new Error("NYX could not write the narration script (Groq HTTP " + scriptResponse.status + "). " + detail.slice(0, 180));
     }
     const scriptData = await scriptResponse.json();
     script = String(scriptData?.choices?.[0]?.message?.content || "").trim();
+    console.log("NYX film narration script generated with " + scriptProvider + ".");
   }
   script = script.replace(new RegExp("^" + String.fromCharCode(96).repeat(3) + "[a-z]*\\s*", "i"), "").replace(new RegExp("\\s*" + String.fromCharCode(96).repeat(3) + "$"), "").trim();
   if (!script || script.length > 3000) throw new Error("Narration must contain between 1 and 3,000 characters.");
-  const chunks = splitNarrationText(script, 155);
-  if (!chunks.length || chunks.length > 24) throw new Error("This narration is too long for one automatic generation. Shorten it to 3,000 characters or less.");
-
+  const chunks = splitNarrationText(script, 145);
+  if (!chunks.length || chunks.length > 20) throw new Error("This narration is too long for one automatic generation. Shorten it to 3,000 characters or less.");
   const requestedVoice = typeof body.voice === "string" ? body.voice.toLowerCase() : "daniel";
   const voice = ["autumn", "diana", "hannah", "austin", "daniel", "troy"].includes(requestedVoice) ? requestedVoice : "daniel";
   const direction = typeof body.direction === "string" ? body.direction.trim().slice(0, 24) : "serious";
-  const audioChunks: Array<{ index: number; text: string; audioBase64: string; mimeType: string }> = [];
-  for (let index = 0; index < chunks.length; index += 1) {
-    const input = "[" + direction + "] " + chunks[index];
+  const dialogueMode = body.dialogueMode === true;
+  const speechUnits: Array<{ text: string; voice: string; speaker: string }> = [];
+  if (dialogueMode) {
+    speechUnits.push(
+      { speaker: "Interviewer", voice: "austin", text: "Why don't you support the existing government?" },
+      { speaker: "Citizen", voice: "daniel", text: "Because of this." }
+    );
+  }
+  for (const chunk of chunks) speechUnits.push({ speaker: "Narrator", voice, text: chunk });
+  if (speechUnits.length > 24) throw new Error("This dialogue and narration are too long for one automatic generation.");
+  const audioChunks: Array<{ index: number; text: string; speaker: string; voice: string; audioBase64: string; mimeType: string }> = [];
+  for (let index = 0; index < speechUnits.length; index += 1) {
+    const unit = speechUnits[index];
+    const input = "[" + direction + "] " + unit.text;
+    if (input.length > 200) throw new Error("A generated speech segment exceeds Groq's 200-character limit.");
     const speechResponse = await fetch("https://api.groq.com/openai/v1/audio/speech", {
       method: "POST",
       headers: { Authorization: "Bearer " + GROQ_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: "canopylabs/orpheus-v1-english",
         input,
-        voice,
+        voice: unit.voice,
         response_format: "wav"
       }),
       signal: AbortSignal.timeout(45000)
     });
     if (!speechResponse.ok) {
       const detail = await speechResponse.text().catch(() => "");
-      throw new Error("Narration audio chunk " + (index + 1) + " failed (Groq HTTP " + speechResponse.status + "). " + detail.slice(0, 180));
+      throw new Error("Speech segment " + (index + 1) + " (" + unit.speaker + ") failed (Groq HTTP " + speechResponse.status + "). " + detail.slice(0, 180));
     }
     const audioBytes = new Uint8Array(await speechResponse.arrayBuffer());
-    if (!audioBytes.length || audioBytes.length > 12_000_000) throw new Error("Groq returned an empty or oversized narration audio chunk.");
+    if (!audioBytes.length || audioBytes.length > 12_000_000) throw new Error("Groq returned an empty or oversized speech segment.");
     audioChunks.push({
       index,
-      text: chunks[index],
+      text: unit.text,
+      speaker: unit.speaker,
+      voice: unit.voice,
       audioBase64: bytesToBase64(audioBytes),
       mimeType: speechResponse.headers.get("content-type") || "audio/wav"
     });
   }
-  return filmJsonResponse({ success: true, script, voice, direction, chunks: audioChunks }, request);
+  const fullScript = dialogueMode
+    ? "Interviewer: Why don't you support the existing government?\nCitizen: Because of this.\nNarrator: " + script
+    : script;
+  return filmJsonResponse({ success: true, script: fullScript, voice, direction, dialogueMode, chunks: audioChunks }, request);
 }
 
 async function handleFilmTranscriptionRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
