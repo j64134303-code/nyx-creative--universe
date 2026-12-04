@@ -135,6 +135,17 @@ export function buildAutomaticEditPlan(assets, durations, options = {}) {
     if (!windows.length && duration > 0) windows.push({ start: 0, end: duration, score: 0 });
     return windows;
   });
+  const semanticWindows = pools.flat().filter(window => Number.isFinite(Number(window.relevance)));
+  if (semanticWindows.length) {
+    const bestRelevance = Math.max(...semanticWindows.map(window => Number(window.relevance)));
+    if (bestRelevance < 2.5) {
+      return { clips: [], availableSeconds, targetSeconds, plannedSeconds: 0, complete: false, noRelevantScenes: true };
+    }
+    for (let index = 0; index < pools.length; index += 1) {
+      pools[index] = pools[index].filter(window => Number(window.relevance) >= 2.0);
+    }
+  }
+
   const cursors = pools.map(() => 0);
   const clips = [];
   let runtime = 0;
@@ -179,6 +190,7 @@ export function buildAutomaticEditPlan(assets, durations, options = {}) {
     availableSeconds,
     targetSeconds,
     plannedSeconds: runtime,
-    complete: runtime >= targetSeconds - 0.75
+    complete: runtime >= targetSeconds - 0.75,
+    noRelevantScenes: false
   };
 }
