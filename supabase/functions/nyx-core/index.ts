@@ -6847,7 +6847,7 @@ async function handleFilmShotAnalysisRequest(request: Request, body: Record<stri
         "HTTP-Referer": "https://nyx-creative--universe.pages.dev",
         "X-Title": "NYX Creative Universe"
       },
-      body: JSON.stringify({ ...visionRequest, model: OPENROUTER_MODEL || "openrouter/free", max_tokens: 900 }),
+      body: JSON.stringify({ temperature: 0.1, response_format: { type: "json_object" }, messages: visionRequest.messages, model: OPENROUTER_MODEL || "openrouter/free", max_tokens: 900 }),
       signal: AbortSignal.timeout(45000)
     });
     analysisModel = OPENROUTER_MODEL || "openrouter/free";
