@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { estimateFrameTranslation, calculateReframeCrop, createPersonSegmenter, personBoundsFromMask, applyPersonMaskToImageData } from "./FilmAdvancedEffects";
+import { estimateFrameTranslation, calculateReframeCrop, createPersonSegmenter, personBoundsFromMask, applyPersonMaskToImageData, extractPersonSegmentation } from "./FilmAdvancedEffects";
 
 const MIN_EXPORT_SECONDS = 180;
 function readVideoDuration(url) {
@@ -954,12 +954,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       stream = canvas.captureStream(frameRate);
       const prepared = [];
       let personSegmenter = null;
+      let imagePersonSegmenter = null;
       let lastSegmentationTimestamp = 0;
-      const needsPersonVision = clips.some(clip => clip.autoReframe || clip.motionTrack || clip.backgroundRemoval);
-      if (needsPersonVision) {
-        setMessage("Loading on-device subject tools…");
-        personSegmenter = await createPersonSegmenter();
-      }
+      const needsVideoPersonVision = clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "video") && (clip.autoReframe || clip.motionTrack || clip.backgroundRemoval));
+      const needsImagePersonVision = clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "image") && (clip.autoReframe || clip.motionTrack || clip.backgroundRemoval));
+      if (needsVideoPersonVision || needsImagePersonVision) setMessage("Loading on-device subject tools…");
+      if (needsVideoPersonVision) personSegmenter = await createPersonSegmenter("VIDEO");
+      if (needsImagePersonVision) imagePersonSegmenter = await createPersonSegmenter("IMAGE");
       overlayMedia = [];
       for (const [clipIndex, clip] of clips.entries()) {
         const asset = assets.find(a => a.id === clip.id);
@@ -978,7 +979,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           img.crossOrigin = "anonymous";
           img.src = asset.signedUrl;
           await (img.decode ? img.decode() : waitFor(img, "load"));
-          prepared.push({ clip, asset, element: img });
+          let imageVision = null;
+          if (imagePersonSegmenter && (clip.autoReframe || clip.motionTrack || clip.backgroundRemoval)) {
+            const result = await new Promise(resolve => imagePersonSegmenter.segment(img, resolve));
+            imageVision = extractPersonSegmentation(result);
+          }
+          const imageCrop = (clip.autoReframe || clip.motionTrack) ? calculateReframeCrop(img.naturalWidth || img.width, img.naturalHeight || img.height, aspectRatio === "16:9" ? 16 / 9 : aspectRatio === "1:1" ? 1 : 9 / 16, imageVision?.bounds || null) : null;
+          prepared.push({ clip: { ...clip, ...(imageCrop ? { reframeCrop: imageCrop } : {}) }, asset, element: img, ...(imageVision ? { personMask: imageVision.mask, personMaskWidth: imageVision.width, personMaskHeight: imageVision.height, personBounds: imageVision.bounds } : {}) });
         } else {
           const video = document.createElement("video");
           video.crossOrigin = "anonymous";
@@ -1145,14 +1152,12 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               const timestamp = Math.max(Math.round(now), lastSegmentationTimestamp + 1);
               lastSegmentationTimestamp = timestamp;
               personSegmenter.segmentForVideo(target, timestamp, result => {
-                const category = result?.categoryMask;
-                const categoryData = category?.getAsUint8Array?.();
-                if (categoryData && category.width && category.height) {
-                  item.personBounds = personBoundsFromMask(categoryData, category.width, category.height) || item.personBounds;
-                  const personConfidence = result?.confidenceMasks?.[1];
-                  item.personMask = personConfidence?.getAsFloat32Array?.() || Float32Array.from(categoryData, value => value === 1 ? 1 : 0);
-                  item.personMaskWidth = personConfidence?.width || category.width;
-                  item.personMaskHeight = personConfidence?.height || category.height;
+                const segmentation = extractPersonSegmentation(result);
+                if (segmentation) {
+                  item.personBounds = segmentation.bounds || item.personBounds;
+                  item.personMask = segmentation.mask;
+                  item.personMaskWidth = segmentation.width;
+                  item.personMaskHeight = segmentation.height;
                 }
                 item.segmentationPending = false;
               });
