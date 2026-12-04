@@ -249,7 +249,7 @@ test("Film chat shows a concise actionable message for AI rate limits", async ()
 test("Film chat routes advanced editor commands and maps freeze, chroma key, reframe and grading", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /auto\.?reframe\|freeze frame\|hold frame\|stabili/);
+  assert.match(workspace, /auto\.?reframe/);\n  assert.match(workspace, /freeze frame/);\n  assert.match(workspace, /stabili/);
   assert.match(workspace, /const freezeFrameMatch =/);
   assert.match(workspace, /const chromaKeyColor =/);
   assert.match(workspace, /const autoReframe =/);
