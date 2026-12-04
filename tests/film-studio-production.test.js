@@ -217,3 +217,14 @@ test("Film project opening automatically removes duplicate audio tracks after me
   assert.match(editor, /if \(!assetsReady \|\| !audioTracks\.length\) return/);
   assert.match(editor, /JSON\.stringify\(normalized\) !== JSON\.stringify\(audioTracks\)/);
 });
+
+
+test("Vague Film feedback asks one concise clarification without calling the creative AI", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /const isVagueFilmFeedback = studioId === "film"/);
+  assert.match(workspace, /this isn't what i wanted\|this is not what i wanted/);
+  const clarificationBranch = workspace.indexOf("} else if (isVagueFilmFeedback)");
+  const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest)");
+  assert.ok(clarificationBranch >= 0 && clarificationBranch < aiResearchBranch);
+  assert.match(workspace, /response: "What should I change in the video\?"/);
+});
