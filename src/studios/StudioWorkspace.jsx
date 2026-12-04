@@ -1053,8 +1053,6 @@ export default function StudioWorkspace({
             (!/\b(kenya|kenyan)\b/i.test(finalCreatorMessage) || Boolean(source.locationEvidence)) &&
             Boolean(source.contentEvidence) &&
             source.downloadUrl &&
-            /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(source.license || "") &&
-            !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(source.license || "") &&
             Number(source.fileSizeBytes) > 0 && Number(source.fileSizeBytes) <= 50 * 1024 * 1024
           ).slice(0, 5);
           for (const source of candidates) {
@@ -1069,6 +1067,8 @@ export default function StudioWorkspace({
                 studioId: "film",
                 url: source.downloadUrl,
                 sourceUrl: source.url,
+                sourceTitle: source.title || "",
+                description: source.description || "",
                 creator: source.creator || "",
                 license: source.license || "",
                 licenseUrl: source.licenseUrl || "",
