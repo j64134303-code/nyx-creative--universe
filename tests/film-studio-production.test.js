@@ -237,3 +237,10 @@ test("NYX CORE defaults to concise, execution-focused replies without tables", a
   assert.match(core, /Ask one short, specific question only when a necessary creative decision cannot be inferred/);
   assert.match(core, /show the finished result/);
 });
+
+
+test("Film chat shows a concise actionable message for AI rate limits", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /const conciseError = \/429\|rate\.\?limit\|tokens per minute\|TPM\/i/);
+  assert.match(workspace, /AI service hit a temporary usage limit/);
+});
