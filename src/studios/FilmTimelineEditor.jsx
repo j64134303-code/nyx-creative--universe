@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { estimateFrameTranslation, estimateRobustCameraMotion, trackVisualSubject, calculateReframeCrop, createPersonSegmenter, personBoundsFromMask, applyPersonMaskToImageData, extractPersonSegmentation, interpolateMotionCompensatedFrames, evaluateKeyframeCurves } from "./FilmAdvancedEffects";
 import { createRifeInterpolator } from "./FilmRifeInterpolation";
+import { buildAutomaticEditPlan } from "./FilmAutoDirector";
 
 const MIN_EXPORT_SECONDS = 180;
 function readVideoDuration(url) {
@@ -1797,7 +1798,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const fastPaced = /energetic|exciting|fast.?paced|action|beat.?sync|quick cuts/.test(prompt);
     const cinematic = /cinematic|documentary|travel film|film look|storytelling/.test(prompt);
     const defaultClipDuration = fastPaced ? 2.8 : cinematic ? 5.5 : 4;
-    let nextClips = orderedVisualAssets.map((asset, index) => {
+    let nextClips = autoCommand.autoDirector
+      ? buildAutomaticEditPlan(visualAssets, verifiedVideoDurations, {
+          prompt,
+          commandId: autoCommand.id,
+          targetDuration: autoCommand.targetDuration,
+          wantsNarration
+        }).clips
+      : orderedVisualAssets.map((asset, index) => {
       const existingClip = preservedTimelineClips.find(clip => clip.id === asset.id) || null;
       const sourceDuration = Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration || 0);
       const requestedDuration = Number(autoCommand.clipDuration) > 0 ? Number(autoCommand.clipDuration) : null;

@@ -19,6 +19,7 @@ import { deleteProjectAsset, importDirectVideoUrl, listProjectAssets, saveProjec
 import "./studios.css";
 import MessageContent from "../components/MessageContent";
 import FilmTimelineEditor from "./FilmTimelineEditor";
+import { inferTargetRuntime } from "./FilmAutoDirector";
 import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
 import FilmContinuityManager from "./FilmContinuityManager";
 import MediaSourceCard from "./MediaSourceCard";
@@ -1248,6 +1249,8 @@ export default function StudioWorkspace({
           id: "film-edit-" + Date.now().toString(36),
           prompt: creatorMessage,
           preserveTimeline: /\b(?:existing|current|already|keep)\b[\s\S]{0,45}\b(?:timeline|clips?|videos?)\b/i.test(creatorMessage) || /\b(?:keep|preserve)\b[\s\S]{0,35}\b(?:all|the)\b[\s\S]{0,20}\b(?:clips?|videos?)\b/i.test(creatorMessage),
+          autoDirector: /\b(create|make|produce|build|assemble|turn)\b[\s\S]{0,100}\b(film|video|movie|montage|reel|trailer|sequence|edit)\b/i.test(creatorMessage) && !/\b(?:preserve|keep)\b[\s\S]{0,35}\b(?:timeline|clips?)\b/i.test(creatorMessage),
+          targetDuration: inferTargetRuntime(creatorMessage, requestAssets.reduce((sum, asset) => sum + Number(asset.metadata?.durationSeconds || 0), 0)),
           title: requestedTitle,
           subtitle: requestedSubtitle,
           captions: timedCaptions,
@@ -2244,7 +2247,22 @@ export default function StudioWorkspace({
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
                     body: { action: "film_narration", projectId, ...payload }
                   });
-                  if (error) throw error;
+                  if (error) {
+                    let detail = error.message || "NYX narration request failed.";
+                    const response = error.context;
+                    if (response && typeof response.clone === "function") {
+                      try {
+                        const raw = await response.clone().text();
+                        if (raw) {
+                          try {
+                            const body = JSON.parse(raw);
+                            detail = body?.error || body?.message || detail;
+                          } catch { detail = raw.slice(0, 500); }
+                        }
+                      } catch { /* Preserve the SDK diagnostic when no response body is readable. */ }
+                    }
+                    throw new Error(String(detail).replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]").slice(0, 500));
+                  }
                   if (!data?.success) throw new Error(data?.error || "NYX could not generate narration.");
                   return data;
                 }}
