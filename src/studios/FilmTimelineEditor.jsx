@@ -781,6 +781,18 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     element.addEventListener("error", onError, { once: true });
     element.addEventListener("abort", onAbort, { once: true });
   });
+  const waitForMediaLoad = async (element, timeoutMs = 90000) => {
+    try {
+      await waitFor(element, "loadedmetadata", timeoutMs);
+    } catch (firstError) {
+      try {
+        element.load();
+        await waitFor(element, "loadedmetadata", timeoutMs);
+      } catch (retryError) {
+        throw new Error("NYX tried loading “" + (element.dataset?.nyxMediaName || "the selected media") + "” twice but the browser still could not decode it. " + (retryError.message || firstError.message));
+      }
+    }
+  };
 
 
   async function analyseAndSyncBeats(musicAssetOrId = musicId, clipsToSync = clips) {
@@ -881,7 +893,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       stream = canvas.captureStream(frameRate);
       const prepared = [];
       overlayMedia = [];
-      for (const clip of clips) {
+      for (const [clipIndex, clip] of clips.entries()) {
         const asset = assets.find(a => a.id === clip.id);
         if (!asset) {
           throw new Error("A timeline clip is missing from this project's media library. Remove it or re-import the original file before exporting.");
@@ -892,6 +904,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         if (!["image", "video"].includes(asset.asset_type)) {
           throw new Error("“" + (asset.file_name || "A selected file") + "” is not a supported visual clip. Add a photo or video to the timeline.");
         }
+        setMessage("Preparing clip " + (clipIndex + 1) + " of " + clips.length + ": " + (asset.file_name || "video"));
         if (asset.asset_type === "image") {
           const img = new Image();
           img.crossOrigin = "anonymous";
@@ -908,7 +921,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           video.playsInline = true;
           video.src = asset.signedUrl;
           video.load();
-          await waitFor(video, "loadedmetadata", 90000);
+          await waitForMediaLoad(video, 90000);
           const max = Number(video.duration);
           if (!Number.isFinite(max) || max <= 0.5) {
             video.removeAttribute("src");
