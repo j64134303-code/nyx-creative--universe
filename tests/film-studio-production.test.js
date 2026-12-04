@@ -188,6 +188,10 @@ test("Automatic Film polish removes duplicate text and corrects music-track clas
   assert.match(editor, /piano\|soundscape\|soundtrack\|instrumental music\|cinematic score/);
   assert.match(editor, /correctedType === "music".*volume: Math\.min\(Number\(track\.volume \?\? 35\), 35\)/);
   assert.match(editor, /audioVolume: wantsNarration \? 38/);
+  assert.match(editor, /asset\.metadata\?\.createdBy === "nyx-groq-narration"/);
+  assert.match(editor, /const hasExistingMusic/);
+  assert.match(editor, /const hasExistingSfxMatch/);
+  assert.match(editor, /const selectedAudio = autoCommand\.autoDirector/);
 });
 
 test("Film export waits for slow media and decodes each clip before recording", async () => {
