@@ -401,4 +401,6 @@ test("Location-verified direct video files can enter private drafts without publ
   assert.match(assets, /sourceTitle/);
   assert.match(assets, /draftUseOnly:/);
   assert.match(assets, /publicationReuseStatus:/);
+  assert.match(assets, /isRecognisedVideo/);
+  assert.match(assets, /playable video file/);
 });
