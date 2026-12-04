@@ -182,3 +182,21 @@ test("Automatic Film polish removes duplicate text and corrects music-track clas
   assert.match(editor, /type: "music", volume: Math\.min\(Number\(track\.volume \?\? 35\), 35\)/);
   assert.match(editor, /audioVolume: wantsNarration \? 38/);
 });
+
+test("Film export waits for slow media and decodes each clip before recording", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /timeoutMs = 90000/);
+  assert.match(editor, /video\.preload = "metadata"/);
+  assert.match(editor, /await waitFor\(video, "loadedmetadata", 90000\)/);
+  assert.match(editor, /await waitFor\(item\.element, "seeked", 90000\)/);
+  assert.match(editor, /await waitFor\(item\.element, "canplay", 90000\)/);
+  assert.match(editor, /could not load .*within 90 seconds/);
+});
+
+test("Film automatic audio mix deduplicates repeated files and classifies piano as music", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /const seenAudioFiles = new Set\(\)/);
+  assert.match(editor, /piano\|soundscape\|soundtrack\|instrumental music\|cinematic score/);
+  assert.match(editor, /nyx-generated-dialogue-and-narration/);
+  assert.match(editor, /const key = name \+ "\|" \+ track\.type/);
+});
