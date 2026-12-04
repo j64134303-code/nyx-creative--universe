@@ -269,8 +269,7 @@ test("Film chat routes advanced editor commands and maps freeze, chroma key, ref
   assert.match(editor, /estimateFrameTranslation/);
   assert.match(editor, /personSegmenter.segmentForVideo/);
   assert.match(editor, /applyPersonMaskToImageData/);
-  assert.match(editor, /interpolateMotionCompensatedFrames/);
-});
+  assert.match(editor, /interpolateMotionCompensatedFrames/);\n  assert.match(editor, /createRifeInterpolator/);\n  assert.match(editor, /rifeInterpolator\\.interpolate/);\n  assert.match(workspace, /slow motion\\|slow\[- \]\?mo/);\n});
 
 
 test("on-device person vision powers tracking and background removal", async () => {
