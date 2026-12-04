@@ -2319,7 +2319,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (onGenerateNarration && onSaveAudio) {
         setAutoVoicePending(true);
         const voice = /\bfemale\b/i.test(prompt) ? "hannah" : /\b(?:austin|troy|daniel)\b/i.test(prompt) ? (prompt.match(/\b(?:austin|troy|daniel)\b/i)?.[0].toLowerCase() || "daniel") : "daniel";
-        const direction = /rage|defiant|anger|determined/i.test(prompt) ? "determined"
+        const direction = /rage|defiant|anger|determined/i.test(prompt) || (isKenyaFilm && /sad|sorrow|grief|emotional/i.test(prompt)) ? "determined"
           : /sad|sorrow|grief|emotional/i.test(prompt) ? "somber"
           : /suspense|mystery|tense/i.test(prompt) ? "building suspense" : "serious";
         const suppliedScript = String(autoCommand.narrationScript || (isKenyaFilm ? kenyaNarrationScript : "")).trim();
