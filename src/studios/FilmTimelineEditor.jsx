@@ -765,10 +765,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const secondsPerBeat = 60 / bpm;
       const beatAlignedClips = clipsToSync.map((clip, index) => {
         const asset = assets.find(a => a.id === clip.id);
-        const beatsPerClip = index === clips.length - 1 ? 4 : 2;
+        const beatsPerClip = index === clipsToSync.length - 1 ? 4 : 2;
         const target = secondsPerBeat * beatsPerClip;
-        const maxDuration = asset?.asset_type === "image" ? 120 : Math.max(target, Number(clip.end) - Number(clip.start));
-        return { ...clip, end: Number(clip.start) + Math.min(target, maxDuration), transition: "fade" };
+        const sourceLength = Math.max(0.5, Number(clip.end) - Number(clip.start));
+        const maxDuration = asset?.asset_type === "image" ? 120 : sourceLength;
+        return { ...clip, end: Number(clip.start) + Math.min(target, maxDuration), transition: index === 0 ? "cut" : "crossfade" };
       });
       setClips(beatAlignedClips);
       const status = "Estimated " + bpm + " BPM and aligned the edit to 2-beat cuts (final clip 4 beats).";
@@ -1078,6 +1079,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           visibleLines.forEach((captionLine, index) => ctx.fillText(captionLine, width / 2, captionY - ((visibleLines.length - 1) * lineHeight) / 2 + index * lineHeight, maxWidth));
           ctx.restore();
         }
+        const closingFadeSeconds = Math.min(1.8, total * 0.08);
+        if (timelineTime > total - closingFadeSeconds) {
+          ctx.save();
+          ctx.globalAlpha = clamp((timelineTime - (total - closingFadeSeconds)) / closingFadeSeconds, 0, 1);
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(0, 0, width, height);
+          ctx.restore();
+        }
       };
 
       let elapsedTotal = 0;
@@ -1363,7 +1372,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         start,
         end: asset.asset_type === "video" ? Math.min(sourceDuration, start + Math.max(0.5, baseDuration - endTrim)) : start + Math.max(0.5, baseDuration - endTrim),
         playbackRate: asset.asset_type === "video" ? clamp(autoCommand.playbackRate || 1, 0.25, 4) : 1,
-        transition: index === 0 ? "cut" : (autoCommand.transition || (cinematic ? "zoom" : "fade")),
+        transition: index === 0 ? "cut" : (autoCommand.transition || (cinematic
+          ? (index % 3 === 1 ? "dissolve" : index % 3 === 2 ? "crossfade" : "zoom")
+          : fastPaced ? (index % 3 === 1 ? "wipe" : "cut") : "crossfade")),
         audioEnabled: true, audioVolume: 100
       };
     });
@@ -1431,6 +1442,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const sourceAsset = visualAssets.find(asset => asset.id === clip.id);
         const rate = sourceAsset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
         cursor += Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate;
+        if ((index + 1) % 2 !== 0) return null;
         const memeAsset = memeAssets.length ? memeAssets[index % memeAssets.length] : null;
         const timing = { startAt: Math.max(0, cursor - 0.65), endAt: cursor + 0.65 };
         if (memeAsset) {
@@ -1465,7 +1477,50 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           motion: "fade"
         };
       });
-      setOverlayLayers(current => [...current, ...memeLayers].slice(0, 30));
+      setOverlayLayers(current => [...current, ...memeLayers.filter(Boolean)].slice(0, 30));
+    }
+    const originalPrompt = String(autoCommand.prompt || "");
+    const titleMatch = originalPrompt.match(/\btitled\s+([^\n.]{3,100})/i);
+    const requestedTitle = String(autoCommand.title || (titleMatch ? titleMatch[1] : "")).replace(/[“”"]/g, "").trim();
+    const questionMatch = originalPrompt.match(/(?:display question|show question|on-screen question|question)\s*[:=]\s*([^\n]{8,140})/i);
+    const estimatedRuntime = nextClips.reduce((sum, clip) => {
+      const asset = visualAssets.find(item => item.id === clip.id);
+      const rate = asset?.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
+      return sum + Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate;
+    }, 0);
+    if (requestedTitle) {
+      setTitle(requestedTitle);
+      setOverlayLayers(current => [...current, {
+        id: "nyx-opening-title-" + autoCommand.id,
+        type: "text",
+        text: requestedTitle.toUpperCase().replace(" — ", "\n"),
+        memeCard: true,
+        memeBackground: "#08070d",
+        startAt: 0,
+        endAt: Math.min(3.2, Math.max(1, estimatedRuntime * 0.08)),
+        x: 50, y: 50, opacity: 100, fontSize: 48, color: "#ffffff", motion: "fade"
+      }, {
+        id: "nyx-closing-title-" + autoCommand.id,
+        type: "text",
+        text: "THE END\nA NYX FILM",
+        memeCard: true,
+        memeBackground: "#08070d",
+        startAt: Math.max(0, estimatedRuntime - 3),
+        endAt: Math.max(0.5, estimatedRuntime),
+        x: 50, y: 50, opacity: 100, fontSize: 54, color: "#ffffff", motion: "fade"
+      }].slice(0, 30));
+    }
+    if (questionMatch) {
+      setOverlayLayers(current => [...current, {
+        id: "nyx-question-card-" + autoCommand.id,
+        type: "text",
+        text: questionMatch[1].replace(/[“”"]/g, "").trim(),
+        startAt: Math.min(8, Math.max(2, estimatedRuntime * 0.12)),
+        endAt: Math.min(estimatedRuntime, Math.max(8, estimatedRuntime * 0.12) + 4),
+        x: 50, y: 50, opacity: 100, fontSize: 54, fontWeight: "800",
+        color: "#ffffff", textAlign: "center", backgroundEnabled: true,
+        backgroundColor: "#08070d", backgroundOpacity: 88, motion: "fade"
+      }].slice(0, 30));
     }
     const availableAudio = assets.filter(asset => asset.asset_type === "audio" && asset.signedUrl);
     const classifyAudio = asset => {
