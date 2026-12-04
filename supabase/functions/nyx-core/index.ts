@@ -6823,13 +6823,39 @@ async function handleFilmShotAnalysisRequest(request: Request, body: Record<stri
       "\nAssess each supplied frame only from what is visibly present. Do not infer the event, country, date, identities, motives, or facts that cannot be seen. For each image, return its frameId, a concise literal description of visible action/subjects/setting, a category chosen from: crowd, protest, police, street, interview, landscape, building, damage, close-up, portrait, nature, transport, performance, abstract, other; relevance from 0 to 5 to the film brief; and visual quality from 0 to 5 for usable composition/clarity. Relevance must be low when the image does not visibly support the requested scene. Return JSON only in the exact shape {\"frames\":[{\"frameId\":\"0\",\"description\":\"...\",\"category\":\"crowd\",\"relevance\":0,\"quality\":0}]} with one result per supplied image, in the same order."
   }];
   for (const frame of frames) content.push({ type: "image_url", image_url: { url: frame.image } });
-  const response = await fetch(GROQ_URL, {
+  const visionRequest = {
+    temperature: 0.1,
+    max_completion_tokens: 900,
+    response_format: { type: "json_object" },
+    messages: [{ role: "user", content }]
+  };
+  let response = await fetch(GROQ_URL, {
     method: "POST",
     headers: { Authorization: "Bearer " + GROQ_API_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "qwen/qwen3.8-27b", temperature: 0.1, max_completion_tokens: 1200, response_format: { type: "json_object" }, messages: [{ role: "user", content }] }),
+    body: JSON.stringify({ ...visionRequest, model: "qwen/qwen3.8-27b" }),
     signal: AbortSignal.timeout(45000)
   });
-  if (!response.ok) {
+  let analysisModel = "qwen/qwen3.8-27b";
+  if (response.status === 429 && OPENROUTER_API_KEY) {
+    await response.text().catch(() => "");
+    console.warn("NYX vision model rate-limited; switching to OpenRouter free multimodal fallback.");
+    response = await fetch(OPENROUTER_URL, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + OPENROUTER_API_KEY,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://nyx-creative--universe.pages.dev",
+        "X-Title": "NYX Creative Universe"
+      },
+      body: JSON.stringify({ temperature: 0.1, response_format: { type: "json_object" }, messages: visionRequest.messages, model: "openrouter/free", max_tokens: 900 }),
+      signal: AbortSignal.timeout(45000)
+    });
+    analysisModel = "openrouter/free";
+    if (!response.ok) {
+      const fallbackDetail = await response.text().catch(() => "");
+      throw new Error("NYX scene analysis hit Groq's rate limit and the free OpenRouter vision fallback also failed (HTTP " + response.status + "). " + fallbackDetail.slice(0, 220));
+    }
+  } else if (!response.ok) {
     const detail = await response.text().catch(() => "");
     throw new Error("NYX visual scene analysis failed (Groq HTTP " + response.status + "). " + detail.slice(0, 240));
   }
@@ -6849,7 +6875,7 @@ async function handleFilmShotAnalysisRequest(request: Request, body: Record<stri
       quality: Math.max(0, Math.min(5, Number(item.quality) || 0))
     };
   });
-  return filmJsonResponse({ success: true, frames: cleanFrames, model: "qwen/qwen3.8-27b" }, request);
+  return filmJsonResponse({ success: true, frames: cleanFrames, model: analysisModel }, request);
 }
 
 async function handleFilmMusicSearchRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
