@@ -291,3 +291,16 @@ test("stabilization and person-mask helpers handle missing or bounded data safel
   assert.match(effects, /if \(!mask \|\| !width \|\| !height\) return null/);
   assert.match(effects, /confidence - threshold/);
 });
+
+
+test("Film chat can create eased keyframe curves for clip transforms and colour", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const effects = await read("../src/studios/FilmAdvancedEffects.js");
+  assert.match(workspace, /const keyframeMatch = creatorMessage\.match/);
+  assert.match(workspace, /const motionKeyframes = keyframeMatch/);
+  assert.match(workspace, /motionKeyframes: motionKeyframes/);
+  assert.match(editor, /evaluateKeyframeCurves\(clip, clipTime\)/);
+  assert.match(editor, /drawClipImage\(next, nextItem\.clip, fade, Math\.max/);
+  assert.match(effects, /export function evaluateKeyframeCurves/);
+});
