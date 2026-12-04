@@ -94,3 +94,50 @@ export function interpolateFrameBlend(previousAlpha, progress) {
   const p = Math.max(0, Math.min(1, Number(progress) || 0));
   return { previous: 1 - p, current: p, enabled: Number(previousAlpha) > 0 && p > 0 && p < 1 };
 }
+
+let personSegmenterPromise;
+export async function createPersonSegmenter() {
+  if (!personSegmenterPromise) {
+    personSegmenterPromise = (async () => {
+      const { FilesetResolver, ImageSegmenter } = await import("@mediapipe/tasks-vision");
+      const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm");
+      return ImageSegmenter.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: "https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Square/resolve/main/selfie_segmenter.tflite",
+          delegate: "GPU"
+        },
+        runningMode: "VIDEO",
+        outputCategoryMask: true,
+        outputConfidenceMasks: true
+      });
+    })().catch(error => { personSegmenterPromise = null; throw error; });
+  }
+  return personSegmenterPromise;
+}
+
+export function personBoundsFromMask(mask, width, height) {
+  if (!mask || !width || !height) return null;
+  let left = width, top = height, right = -1, bottom = -1, count = 0;
+  const stride = Math.max(1, Math.floor(Math.max(width, height) / 160));
+  for (let y = 0; y < height; y += stride) for (let x = 0; x < width; x += stride) {
+    if (mask[y * width + x] !== 1) continue;
+    left = Math.min(left, x); top = Math.min(top, y);
+    right = Math.max(right, x); bottom = Math.max(bottom, y); count++;
+  }
+  if (count < 6 || right <= left || bottom <= top) return null;
+  return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+export function applyPersonMaskToImageData(imageData, mask, maskWidth, maskHeight, threshold = 0.32) {
+  const data = imageData?.data;
+  if (!data || !mask || !maskWidth || !maskHeight) return imageData;
+  const width = imageData.width, height = imageData.height;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const mx = Math.min(maskWidth - 1, Math.floor(x * maskWidth / width));
+    const my = Math.min(maskHeight - 1, Math.floor(y * maskHeight / height));
+    const confidence = Number(mask[my * maskWidth + mx]) || 0;
+    const alpha = Math.max(0, Math.min(1, (confidence - threshold) / Math.max(0.01, 0.92 - threshold)));
+    data[(y * width + x) * 4 + 3] = Math.round(data[(y * width + x) * 4 + 3] * alpha);
+  }
+  return imageData;
+}
