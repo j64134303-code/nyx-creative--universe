@@ -30,7 +30,10 @@ export async function analyzeVideoShotWindows(url, duration, options = {}) {
     return windows;
   };
   if (typeof document === "undefined" || !url || !(duration > 0)) throw new Error("NYX cannot inspect this source video in the current browser.");
-  if (typeof options.onAnalyzeFrames !== "function") throw new Error("NYX's visual scene-analysis service is not connected.");
+  if (typeof options.onAnalyzeFrames !== "function") {
+    if (options.allowDeterministicFallback) return fallback();
+    throw new Error("NYX's visual scene-analysis service is not connected.");
+  }
 
   const video = document.createElement("video");
   const canvas = document.createElement("canvas");
@@ -52,7 +55,7 @@ export async function analyzeVideoShotWindows(url, duration, options = {}) {
       video.load();
     });
 
-    const sampleTimes = [0.08, 0.24, 0.4, 0.56, 0.72, 0.88].map(ratio => Math.min(Math.max(0, duration - 0.2), duration * ratio));
+    const sampleTimes = [0.12, 0.5, 0.88].map(ratio => Math.min(Math.max(0, duration - 0.2), duration * ratio));
     const frames = [];
     for (let index = 0; index < sampleTimes.length; index += 1) {
       const time = sampleTimes[index];
@@ -102,6 +105,7 @@ export async function analyzeVideoShotWindows(url, duration, options = {}) {
     }
     return windows.sort((left, right) => right.semanticScore - left.semanticScore || left.start - right.start);
   } catch (error) {
+    if (options.allowDeterministicFallback) return fallback();
     throw new Error(error?.message || "NYX could not complete visual scene analysis.");
   } finally {
     video.pause();
