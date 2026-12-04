@@ -176,17 +176,48 @@ export default function StudioWorkspace({
         const hiddenProjects = readHiddenIds(APP_HIDDEN_PROJECTS_KEY);
         const visibleItems = items.filter(item => !hiddenProjects.has(item.id));
         setProjects(visibleItems);
-        // A previously selected project remains the active production project
-        // even if it is hidden from the project picker. Never clear its ID:
-        // Film chat and the editor must operate on the same existing assets.
-        setProjectId(current => {
-          const next = items.some(item => item.id === current) ? current : "";
-          try {
-            if (next) localStorage.setItem("nyx-active-project-id", next);
-            else localStorage.removeItem("nyx-active-project-id");
-          } catch {}
-          return next;
-        });
+
+        // Film Studio must reconnect to the creator's existing media project,
+        // not silently create a new empty project when browser state is missing.
+        let selectedProject = items.find(item => item.id === (() => {
+          try { return localStorage.getItem("nyx-active-project-id") || ""; }
+          catch { return ""; }
+        })()) || null;
+        if (studioId === "film" && items.length) {
+          const { data: savedAssets, error: assetLookupError } = await supabase
+            .from("nyx_project_assets")
+            .select("project_id, asset_type")
+            .in("project_id", items.map(item => item.id));
+          if (!assetLookupError && Array.isArray(savedAssets)) {
+            const assetCounts = new Map();
+            for (const asset of savedAssets) {
+              const count = assetCounts.get(asset.project_id) || { videos: 0, total: 0 };
+              count.total += 1;
+              if (asset.asset_type === "video") count.videos += 1;
+              assetCounts.set(asset.project_id, count);
+            }
+            const bestMediaProject = [...items]
+              .filter(item => (assetCounts.get(item.id)?.total || 0) > 0)
+              .sort((left, right) => {
+                const a = assetCounts.get(left.id) || { videos: 0, total: 0 };
+                const b = assetCounts.get(right.id) || { videos: 0, total: 0 };
+                return b.videos - a.videos || b.total - a.total ||
+                  new Date(right.created_at || 0) - new Date(left.created_at || 0);
+              })[0] || null;
+            const selectedCounts = selectedProject ? assetCounts.get(selectedProject.id) || { videos: 0, total: 0 } : { videos: 0, total: 0 };
+            if (!selectedProject || selectedCounts.total === 0 && bestMediaProject) {
+              selectedProject = bestMediaProject;
+            } else if (selectedCounts.videos === 0 && bestMediaProject && (assetCounts.get(bestMediaProject.id)?.videos || 0) > 0) {
+              selectedProject = bestMediaProject;
+            }
+          }
+        }
+        const next = selectedProject?.id || "";
+        try {
+          if (next) localStorage.setItem("nyx-active-project-id", next);
+          else localStorage.removeItem("nyx-active-project-id");
+        } catch {}
+        setProjectId(next);
       })
       .catch(err => { if (active) setError(err.message || "Could not load saved projects."); })
       .finally(() => { if (active) setProjectsLoading(false); });
