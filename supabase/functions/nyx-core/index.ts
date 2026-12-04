@@ -2246,7 +2246,7 @@ const KENYA_EVENT_SEARCH_TERMS = [
 function buildKenyaCountySearchBatches(): string[][] {
   const counties = KENYA_RECORDING_LOCATIONS.filter(name => name !== "kenya");
   const batches: string[][] = [];
-  for (let i = 0; i < counties.length; i += 8) batches.push(counties.slice(i, i + 8));
+  for (let i = 0; i < counties.length; i += 16) batches.push(counties.slice(i, i + 16));
   return batches;
 }
 
