@@ -115,3 +115,16 @@ test("Film chat commands control framing, transforms, and export rendering", asy
   assert.match(editor, /item\.clip\.mirrorX \? -1 : 1/);
   assert.match(editor, /item\.clip\.blur/);
 });
+
+
+test("Film chat applies clip filter presets and vignette during automatic export", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(workspace, /const clipEffect =/);
+  assert.match(workspace, /const vignette =/);
+  assert.match(workspace, /clipEffect,/);
+  assert.match(workspace, /vignette: vignette/);
+  assert.match(editor, /effectFilters = \{ vintage:/);
+  assert.match(editor, /item\.clip\.clipEffect/);
+  assert.match(editor, /if \(item\.clip\.vignette\)/);
+});
