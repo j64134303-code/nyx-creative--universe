@@ -905,6 +905,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const masterCompressor = audioContext.createDynamicsCompressor(); masterCompressor.threshold.value = -6; masterCompressor.knee.value = 10; masterCompressor.ratio.value = 8; masterCompressor.attack.value = 0.003; masterCompressor.release.value = 0.25;
         masterGain.connect(masterCompressor); masterCompressor.connect(destination);
         const soloActive = effectiveAudioTracks.some(track => track.solo);
+        const hasDialogueTrack = effectiveAudioTracks.some(track => track.type === "dialogue" && !track.muted);
         if (soloActive) prepared.forEach(item => { if (item.asset.asset_type === "video") item.element.muted = true; });
         for (const track of effectiveAudioTracks) {
           if (track.muted || (soloActive && !track.solo)) continue;
@@ -923,7 +924,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const startAt = clamp(track.startAt || 0, 0, Math.max(0, total - 0.05));
           const requestedDuration = track.outPoint == null ? available : Math.max(0.05, Number(track.outPoint) - offset);
           const clipDuration = Math.min(available, requestedDuration, Math.max(0.05, total - startAt));
-          const level = clamp(track.volume ?? 80, 0, 100) / 100;
+          const level = clamp(track.volume ?? 80, 0, 100) / 100 * (track.type === "music" && hasDialogueTrack ? 0.32 : 1);
           const fadeIn = Math.min(clipDuration, Math.max(0, Number(track.fadeIn) || 0));
           const fadeOut = Math.min(clipDuration, Math.max(0, Number(track.fadeOut) || 0));
           const startTime = audioContext.currentTime + startAt;
@@ -944,7 +945,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           for (const item of prepared) {
             if (item.asset.asset_type !== "video" || item.clip.audioEnabled === false) continue;
             const videoSource = audioContext.createMediaElementSource(item.element);
-            const clipGain = audioContext.createGain(); clipGain.gain.value = clamp(item.clip.audioVolume ?? 100, 0, 100) / 100;
+            const clipGain = audioContext.createGain(); clipGain.gain.value = clamp(item.clip.audioVolume ?? 100, 0, 100) / 100 * (hasDialogueTrack ? 0.55 : 1);
             videoSource.connect(clipGain); clipGain.connect(masterGain);
           }
         }
