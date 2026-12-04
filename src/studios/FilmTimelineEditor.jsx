@@ -1852,15 +1852,26 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const fastPaced = /energetic|exciting|fast.?paced|action|beat.?sync|quick cuts/.test(prompt);
     const cinematic = /cinematic|documentary|travel film|film look|storytelling/.test(prompt);
     const defaultClipDuration = fastPaced ? 2.8 : cinematic ? 5.5 : 4;
-    let nextClips = autoCommand.autoDirector
-      ? buildAutomaticEditPlan(visualAssets, verifiedVideoDurations, {
-          prompt,
-          commandId: autoCommand.id,
-          targetDuration: autoCommand.targetDuration,
-          wantsNarration,
-          shotWindowsByAsset: autoShotWindows
-        }).clips
-      : orderedVisualAssets.map((asset, index) => {
+    let nextClips;
+    if (autoCommand.autoDirector) {
+      const directorPlan = buildAutomaticEditPlan(visualAssets, verifiedVideoDurations, {
+        prompt,
+        commandId: autoCommand.id,
+        targetDuration: autoCommand.targetDuration,
+        wantsNarration,
+        shotWindowsByAsset: autoShotWindows
+      });
+      if (directorPlan.noRelevantScenes) {
+        setMessage("NYX analysed the footage but found no scenes that visibly match your film brief. It did not use unrelated footage.");
+        return;
+      }
+      if (!directorPlan.complete) {
+        setMessage("NYX found only " + Math.floor(directorPlan.plannedSeconds) + " seconds of relevant footage; " + Math.ceil(directorPlan.targetSeconds) + " seconds are required. It will not pad the film with unrelated or repeated shots.");
+        return;
+      }
+      nextClips = directorPlan.clips;
+    } else {
+      nextClips = orderedVisualAssets.map((asset, index) => {
       const existingClip = preservedTimelineClips.find(clip => clip.id === asset.id) || null;
       const sourceDuration = Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration || 0);
       const requestedDuration = Number(autoCommand.clipDuration) > 0 ? Number(autoCommand.clipDuration) : null;
@@ -1918,6 +1929,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         audioEnabled: true, audioVolume: wantsNarration ? 38 : (existingClip?.audioVolume ?? 100)
       };
     });
+    }
     if (autoCommand.reorderClips === "reverse") nextClips = [...nextClips].reverse();
     if (autoCommand.reorderClips === "last-first" && nextClips.length > 1) nextClips = [nextClips[nextClips.length - 1], ...nextClips.slice(0, -1)];
     if (autoCommand.reorderClips === "first-last" && nextClips.length > 1) nextClips = [...nextClips.slice(1), nextClips[0]];
