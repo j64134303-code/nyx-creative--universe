@@ -1177,6 +1177,7 @@ export default function StudioWorkspace({
         setFilmEditCommand({
           id: "film-edit-" + Date.now().toString(36),
           prompt: creatorMessage,
+          preserveTimeline: /\\b(?:existing|current|already|keep)\\b[\\s\\S]{0,45}\\b(?:timeline|clips?|videos?)\\b/i.test(creatorMessage) || /\\b(?:keep|preserve)\\b[\\s\\S]{0,35}\\b(?:all|the)\\b[\\s\\S]{0,20}\\b(?:clips?|videos?)\\b/i.test(creatorMessage),
           title: requestedTitle,
           subtitle: requestedSubtitle,
           captions: timedCaptions,
