@@ -1722,6 +1722,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const detail = analysisError?.message || "NYX could not understand the scenes in the source footage.";
           setAutoShotAnalysisError(detail);
           setMessage("Scene analysis stopped: " + detail);
+          setError(detail);
+          onAutoResult?.({ id: autoCommand.id, success: false, message: "Scene analysis stopped: " + detail });
           setAutoShotAnalysisCommandId(autoCommand.id);
         }
         return;
@@ -1866,11 +1868,17 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         shotWindowsByAsset: autoShotWindows
       });
       if (directorPlan.noRelevantScenes) {
-        setMessage("NYX analysed the footage but found no scenes that visibly match your film brief. It did not use unrelated footage.");
+        const failure = "NYX analysed the footage but found no scenes that visibly match your film brief. It did not use unrelated footage.";
+        setMessage(failure);
+        setError(failure);
+        onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
         return;
       }
       if (!directorPlan.complete) {
-        setMessage("NYX found only " + Math.floor(directorPlan.plannedSeconds) + " seconds of relevant footage; " + Math.ceil(directorPlan.targetSeconds) + " seconds are required. It will not pad the film with unrelated or repeated shots.");
+        const failure = "NYX found only " + Math.floor(directorPlan.plannedSeconds) + " seconds of relevant footage; " + Math.ceil(directorPlan.targetSeconds) + " seconds are required. It will not pad the film with unrelated or repeated shots.";
+        setMessage(failure);
+        setError(failure);
+        onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
         return;
       }
       nextClips = directorPlan.clips;
