@@ -4149,63 +4149,33 @@ async function runNYXIntelligence(
 ): Promise<NYXProviderResult> {
   if (GROQ_API_KEY) {
     try {
-      return await callNYXProviderWithDiagnostics(
-        "groq",
-        messages
-      );
+      return await callNYXProviderWithDiagnostics("groq", messages);
     } catch (error) {
-      // Groq supplies a precise retry window with HTTP 429. Honour that
-      // window once instead of sending the same oversized request to the
-      // free OpenRouter pool, which can stall the whole Edge Function.
       if (error instanceof NYXProviderError && error.status === 429) {
-        const retryMatch = error.message.match(/try again in\s+([\d.]+)\s*s/i);
-        const requestedWait = retryMatch ? Number(retryMatch[1]) * 1000 : 3000;
-        const waitMs = Math.min(Math.max(Math.ceil(requestedWait) + 300, 1000), 10_000);
-
-        console.warn("NYX Groq rate limit; retrying once after provider reset", {
-          wait_ms: waitMs
-        });
-        await new Promise(resolve => setTimeout(resolve, waitMs));
-
-        try {
-          return await callNYXProviderWithDiagnostics(
-            "groq",
-            messages
-          );
-        } catch (retryError) {
-          // Do not enter a slow fallback after Groq has already given an
-          // explicit rate-limit response. Return a useful, bounded failure.
-          if (retryError instanceof NYXProviderError && retryError.status === 429) {
-            throw retryError;
-          }
-          if (
-            !canUseFallback(retryError) ||
-            !OPENROUTER_API_KEY
-          ) {
-            throw retryError;
-          }
+        // A 429 means Groq's shared token-per-minute budget is exhausted.
+        // Avoid repeating the same request and use the independent fallback.
+        if (OPENROUTER_API_KEY) {
+          console.warn("NYX Groq rate limit; switching immediately to OpenRouter fallback.");
+        } else {
+          const retryMatch = error.message.match(/try again in\s+([\d.]+)\s*s/i);
+          const requestedWait = retryMatch ? Number(retryMatch[1]) * 1000 : 3000;
+          const waitMs = Math.min(Math.max(Math.ceil(requestedWait) + 300, 1000), 10_000);
+          console.warn("NYX Groq rate limit; retrying once because no fallback key is configured.", { wait_ms: waitMs });
+          await new Promise(resolve => setTimeout(resolve, waitMs));
+          return await callNYXProviderWithDiagnostics("groq", messages);
         }
-      } else if (
-        !canUseFallback(error) ||
-        !OPENROUTER_API_KEY
-      ) {
+      } else if (!canUseFallback(error) || !OPENROUTER_API_KEY) {
         throw error;
       }
     }
   }
 
   if (OPENROUTER_API_KEY) {
-    return await callNYXProviderWithDiagnostics(
-      "openrouter",
-      messages
-    );
+    return await callNYXProviderWithDiagnostics("openrouter", messages);
   }
 
-  throw new Error(
-    "No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY."
-  );
+  throw new Error("No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY.");
 }
-
 /* -------------------------
    6. NYX CORE IDENTITY
 ------------------------- */
