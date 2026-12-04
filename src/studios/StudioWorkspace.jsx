@@ -747,7 +747,7 @@ export default function StudioWorkspace({
         // film workflow. Route it through live research and the import path,
         // even when the wording does not also say "edit", "montage" or "make".
         asksForRealMedia ||
-        /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|layer|composit(?:e|ing)|keyframe|chroma|mask|blend|opacity|colour|color|brightness|contrast|saturation|filter|effect|fade|dissolve|wipe|music|audio|soundtrack|score|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|dialogue|voiceover|narration|mute|volume|beat.?sync|bpm|synchroni[sz]e|sync|slow|speed|zoom|crop|pan|darken|lighten|rotate|mirror|vignette|vintage|retro|noir|dreamy|cinematic|documentary|dramatic|emotional|pacing|opening|ending|closing|story flow|colour grade|color grade|reframe|auto.?reframe|make it vertical|make it portrait|fit for tiktok|fit for reels|freeze frame|hold frame|stabili[sz]e|motion track(?:ing)?|track the subject|optical flow|frame interpolation|remove .*background|green screen|blue screen|polish|refine|enhance|improve|make it more|change the mood|change the look|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage) ||
+        /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|layer|composit(?:e|ing)|keyframe|chroma|mask|blend|opacity|colour|color|brightness|contrast|saturation|filter|effect|fade|dissolve|wipe|music|audio|soundtrack|score|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|dialogue|voiceover|narration|mute|volume|beat.?sync|bpm|synchroni[sz]e|sync|slow|speed|zoom|crop|pan|darken|lighten|rotate|mirror|vignette|vintage|retro|noir|dreamy|cinematic|documentary|dramatic|emotional|pacing|opening|ending|closing|story flow|colour grade|color grade|reframe|auto.?reframe|make it vertical|make it portrait|fit for tiktok|fit for reels|freeze frame|hold frame|stabili[sz]e|motion track(?:ing)?|track the subject|optical flow|frame interpolation|animate|keyframe|remove .*background|green screen|blue screen|polish|refine|enhance|improve|make it more|change the mood|change the look|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage) ||
         (asksForRealMedia && /\b(make|create|produce|build|assemble|edit|turn)\b[\s\S]{0,90}\b(film|video|montage|reel|trailer|sequence)\b/i.test(creatorMessage))
       );
       const hasVideoProjectAssets = requestAssets.some(asset => asset.asset_type === "video" && asset.signedUrl);
@@ -1230,6 +1230,16 @@ export default function StudioWorkspace({
         const tintMatch = creatorMessage.match(/\btint\s+(-?\d{1,3})\b/i);
         const highlightsMatch = creatorMessage.match(/\bhighlights?\s+(-?\d{1,3})\b/i);
         const shadowsMatch = creatorMessage.match(/\bshadows?\s+(-?\d{1,3})\b/i);
+        const keyframeMatch = creatorMessage.match(/\\b(zoom|rotation|rotate|pan\\s*x|pan\\s*y|brightness|contrast|saturation|temperature|warmth|tint|highlights?|shadows?|opacity)\\s+from\\s+(-?\\d+(?:\\.\\d+)?)\\s*%?\\s+to\\s+(-?\\d+(?:\\.\\d+)?)\\s*%?\\s+over\\s+(\\d+(?:\\.\\d+)?)\\s*(?:s|sec|seconds?)\\b/i);
+        const keyframeEasing = /\\bease[ -]?in[ -]?out\\b/i.test(creatorMessage) ? "ease-in-out" : /\\bease[ -]?in\\b/i.test(creatorMessage) ? "ease-in" : /\\bease[ -]?out\\b/i.test(creatorMessage) ? "ease-out" : "linear";
+        const keyframeProperty = keyframeMatch ? ({ rotate: "rotation", "pan x": "panX", "pan y": "panY", temperature: "colourTemperature", warmth: "colourTemperature", highlights: "highlights", highlight: "highlights", shadows: "shadows", shadow: "shadows" }[keyframeMatch[1].toLowerCase()] || keyframeMatch[1].toLowerCase()) : null;
+        const keyframeScale = keyframeProperty === "zoom" ? 0.01 : 1;
+        const motionKeyframes = keyframeMatch ? {
+          [keyframeProperty]: [
+            { time: 0, value: Number(keyframeMatch[2]) * keyframeScale, easing: keyframeEasing },
+            { time: Math.max(0.1, Math.min(30, Number(keyframeMatch[4]))), value: Number(keyframeMatch[3]) * keyframeScale, easing: keyframeEasing }
+          ]
+        } : undefined;
         const playbackRate = /\b(?:slow motion|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed)\b/i.test(creatorMessage) ? 0.5 :
           /\bquarter speed\b/i.test(creatorMessage) ? 0.25 :
           /\bdouble speed|twice as fast\b/i.test(creatorMessage) ? 2 :
@@ -1270,6 +1280,7 @@ export default function StudioWorkspace({
           motionTrack: motionTrack || undefined,
           backgroundRemoval: backgroundRemoval || undefined,
           opticalFlow: opticalFlow || undefined,
+          motionKeyframes: motionKeyframes || undefined,
           colourTemperature: colourTemperatureMatch ? Math.max(-100, Math.min(100, Number(colourTemperatureMatch[1]))) : undefined,
           tint: tintMatch ? Math.max(-100, Math.min(100, Number(tintMatch[1]))) : undefined,
           highlights: highlightsMatch ? Math.max(-100, Math.min(100, Number(highlightsMatch[1]))) : undefined,
