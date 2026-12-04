@@ -135,7 +135,64 @@ function getChromaKeyCanvas(source, canvas, keyColor = "green", tolerance = 80) 
   }
 }
 
-export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onSaveProject, autoCommand = null, onAutoResult, hidden = false, assetsReady = true }) {
+
+function base64AudioBytes(value) {
+  const binary = atob(String(value || ""));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+async function mergeNarrationWavChunks(chunks) {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) throw new Error("This browser cannot combine generated narration audio.");
+  const context = new AudioContextClass();
+  try {
+    const buffers = [];
+    for (const chunk of chunks || []) {
+      const bytes = base64AudioBytes(chunk.audioBase64);
+      buffers.push(await context.decodeAudioData(bytes.buffer.slice(0)));
+    }
+    if (!buffers.length) throw new Error("The narration provider returned no playable audio.");
+    const sampleRate = buffers[0].sampleRate;
+    const channels = Math.min(2, Math.max(...buffers.map(buffer => buffer.numberOfChannels)));
+    const totalFrames = buffers.reduce((sum, buffer) => sum + Math.ceil(buffer.duration * sampleRate), 0);
+    const merged = context.createBuffer(channels, totalFrames, sampleRate);
+    let offset = 0;
+    for (const buffer of buffers) {
+      const frames = Math.ceil(buffer.duration * sampleRate);
+      for (let channel = 0; channel < channels; channel += 1) {
+        const source = buffer.getChannelData(Math.min(channel, buffer.numberOfChannels - 1));
+        merged.getChannelData(channel).set(source.subarray(0, frames), offset);
+      }
+      offset += frames;
+    }
+    const bytesPerSample = 2;
+    const dataLength = totalFrames * channels * bytesPerSample;
+    const output = new ArrayBuffer(44 + dataLength);
+    const view = new DataView(output);
+    const writeText = (position, value) => { for (let index = 0; index < value.length; index += 1) view.setUint8(position + index, value.charCodeAt(index)); };
+    writeText(0, "RIFF"); view.setUint32(4, 36 + dataLength, true); writeText(8, "WAVE");
+    writeText(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+    view.setUint16(22, channels, true); view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * channels * bytesPerSample, true);
+    view.setUint16(32, channels * bytesPerSample, true); view.setUint16(34, 16, true);
+    writeText(36, "data"); view.setUint32(40, dataLength, true);
+    let position = 44;
+    for (let frame = 0; frame < totalFrames; frame += 1) {
+      for (let channel = 0; channel < channels; channel += 1) {
+        const sample = Math.max(-1, Math.min(1, merged.getChannelData(channel)[frame]));
+        view.setInt16(position, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+        position += 2;
+      }
+    }
+    return new Blob([output], { type: "audio/wav" });
+  } finally {
+    await context.close().catch(() => {});
+  }
+}
+
+export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onSaveProject, onGenerateNarration, onTranscribeMedia, autoCommand = null, onAutoResult, hidden = false, assetsReady = true }) {
   const [clips, setClips] = useState([]);
   const [verifiedVideoDurations, setVerifiedVideoDurations] = useState({});
   const [overlayLayers, setOverlayLayers] = useState([]);
@@ -152,6 +209,12 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [audioSearching, setAudioSearching] = useState(false);
   const [audioImporting, setAudioImporting] = useState("");
   const [autoAudioPending, setAutoAudioPending] = useState(false);
+  const [autoVoicePending, setAutoVoicePending] = useState(false);
+  const [autoCaptionPending, setAutoCaptionPending] = useState(false);
+  const [narrationVoice, setNarrationVoice] = useState("daniel");
+  const [narrationScript, setNarrationScript] = useState("");
+  const [narrationStatus, setNarrationStatus] = useState("");
+  const [captionStatus, setCaptionStatus] = useState("");
   const [autoBeatPending, setAutoBeatPending] = useState(false);
   const [audioSearchError, setAudioSearchError] = useState("");
   const [aspectRatio, setAspectRatio] = useState("9:16");
@@ -1107,6 +1170,91 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (stream) stream.getTracks().forEach(track => track.stop());
       if (audioContext) await audioContext.close().catch(() => {});
       setExporting(false);
+    }
+  }
+
+  async function createNarrationTrack(brief, voice = narrationVoice, direction = "serious") {
+    if (!onGenerateNarration || !onSaveAudio) throw new Error("NYX narration generation and project audio saving are not connected.");
+    setNarrationStatus("Writing and generating the narration…");
+    const result = await onGenerateNarration({ prompt: String(brief || "").slice(0, 3000), voice, direction });
+    if (!result?.success || !Array.isArray(result.chunks)) throw new Error("The narration service did not return playable speech.");
+    const wav = await mergeNarrationWavChunks(result.chunks);
+    const file = new File([wav], "nyx-generated-narration.wav", { type: "audio/wav" });
+    const saved = await onSaveAudio(file, {
+      createdBy: "nyx-groq-narration",
+      provider: "Groq Orpheus",
+      voice: result.voice || voice,
+      direction: result.direction || direction,
+      script: result.script || "",
+      licenceNote: "AI-generated speech. Review the provider terms before commercial distribution."
+    });
+    if (!saved?.id) throw new Error("Narration audio was generated but could not be saved to this project's media library.");
+    setAudioTracks(current => [...current, {
+      id: "nyx-narration-" + Date.now().toString(36),
+      assetId: saved.id,
+      type: "dialogue",
+      startAt: 0,
+      inPoint: 0,
+      outPoint: null,
+      volume: 92,
+      fadeIn: 0.12,
+      fadeOut: 0.35
+    }]);
+    setNarrationScript(result.script || "");
+    setNarrationStatus("Narration generated, saved to Project Files and added to the Dialogue track.");
+    return result;
+  }
+
+  async function createCaptionsFromTimeline(clipsToCaption, commandId = "manual") {
+    if (!onTranscribeMedia) throw new Error("NYX speech transcription is not connected.");
+    setCaptionStatus("Transcribing the selected video clips…");
+    const captionItems = [];
+    const transcriptCache = new Map();
+    let timelineCursor = 0;
+    for (const clip of clipsToCaption || []) {
+      const asset = assets.find(item => item.id === clip.id);
+      if (!asset) continue;
+      const rate = asset.asset_type === "video" ? clamp(clip.playbackRate || 1, 0.25, 4) : 1;
+      const clipLength = Math.max(0.5, (Number(clip.end) - Number(clip.start)) / rate);
+      if (asset.asset_type === "video" && asset.signedUrl) {
+        let transcript = transcriptCache.get(asset.id);
+        if (!transcript) {
+          transcript = await onTranscribeMedia({ mediaUrl: asset.signedUrl, fileName: asset.file_name || "film-source.webm" });
+          transcriptCache.set(asset.id, transcript);
+        }
+        for (const segment of transcript.segments || []) {
+          const sourceStart = Math.max(Number(clip.start) || 0, Number(segment.start) || 0);
+          const sourceEnd = Math.min(Number(clip.end) || 0, Number(segment.end) || 0);
+          if (sourceEnd <= sourceStart || !String(segment.text || "").trim()) continue;
+          captionItems.push({
+            id: "auto-caption-" + commandId + "-" + captionItems.length,
+            start: timelineCursor + (sourceStart - Number(clip.start || 0)) / rate,
+            end: timelineCursor + (sourceEnd - Number(clip.start || 0)) / rate,
+            text: String(segment.text).trim().slice(0, 180)
+          });
+        }
+      }
+      timelineCursor += clipLength;
+    }
+    if (!captionItems.length) throw new Error("No speech was detected in the selected video clips. There are no subtitles to add.");
+    setCaptions(current => [...current.filter(item => !String(item.id || "").startsWith("auto-caption-" + commandId + "-")), ...captionItems].sort((a, b) => a.start - b.start).slice(0, 1000));
+    setCaptionStatus(captionItems.length + " timed subtitle segments generated and added to the export.");
+    return captionItems;
+  }
+
+  async function runManualNarration() {
+    try {
+      await createNarrationTrack(narrationScript || title || subtitle || "Create a concise cinematic narration for this film.", narrationVoice, "serious");
+    } catch (error) {
+      setNarrationStatus(error.message || "NYX could not generate narration.");
+    }
+  }
+
+  async function runManualCaptions() {
+    try {
+      await createCaptionsFromTimeline(clips, "manual-" + Date.now().toString(36));
+    } catch (error) {
+      setCaptionStatus(error.message || "NYX could not generate subtitles.");
     }
   }
 
