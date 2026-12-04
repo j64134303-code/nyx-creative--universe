@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { estimateFrameTranslation, calculateReframeCrop, createPersonSegmenter, personBoundsFromMask, applyPersonMaskToImageData, extractPersonSegmentation, interpolateMotionCompensatedFrames } from "./FilmAdvancedEffects";
+import { estimateFrameTranslation, calculateReframeCrop, createPersonSegmenter, personBoundsFromMask, applyPersonMaskToImageData, extractPersonSegmentation, interpolateMotionCompensatedFrames, evaluateKeyframeCurves } from "./FilmAdvancedEffects";
 
 const MIN_EXPORT_SECONDS = 180;
 function readVideoDuration(url) {
@@ -539,7 +539,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const previewY = layer.keyframesEnabled ? lerp(layer.yFrom, layer.yTo) : layer.y;
         const previewRotation = layer.keyframesEnabled ? lerp(layer.rotationFrom, layer.rotationTo) : layer.rotation;
         const scale = Math.min(width / ow, height / oh) * clamp(previewScale ?? 45, 5, 200) / 100;
-        ctx.save(); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = layer.blendMode || "source-over";
+        ctx.save(); ctx.globalAlpha = alpha * clamp(Number(clip.opacity ?? 100), 0, 100) / 100; ctx.globalCompositeOperation = layer.blendMode || "source-over";
         ctx.filter = layerFilter(layer);
         applyLayerShadow(ctx, layer);
         ctx.translate(width * clamp(previewX ?? 50, 0, 100) / 100, height * clamp(previewY ?? 50, 0, 100) / 100);
@@ -1125,7 +1125,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         ctx.fillStyle = "#050408";
         ctx.fillRect(0, 0, width, height);
         const filters = { natural: "none", warm: "sepia(0.22) saturate(1.12)", cool: "saturate(0.92) hue-rotate(12deg)", mono: "grayscale(1)", vivid: "saturate(1.35) contrast(1.08)" };
-        const drawClipImage = (target, clip = item.clip, alpha = 1) => {
+        const drawClipImage = (target, clip = item.clip, alpha = 1, clipTime = elapsed) => {
+          clip = evaluateKeyframeCurves(clip, clipTime);
           const sourceWidth = target.videoWidth || target.naturalWidth || width;
           const sourceHeight = target.videoHeight || target.naturalHeight || height;
           if (clip.stabilize && target.videoWidth && stabilizationContext) {
@@ -1225,7 +1226,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const tint = clamp(clip.tint || 0, -100, 100);
           const highlight = clamp(clip.highlights || 0, -100, 100);
           const shadow = clamp(clip.shadows || 0, -100, 100);
-          ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", effectFilters[clip.clipEffect] || "", `brightness(${clamp(brightness + shadow * 0.18 + highlight * 0.08, 40, 180)}%)`, `contrast(${clamp(contrast + Math.abs(highlight) * 0.08, 40, 180)}%)`, `saturate(${saturation}%)`, temperature > 0 ? `sepia(${temperature / 700})` : temperature < 0 ? `hue-rotate(${temperature * -0.18}deg)` : "", tint ? `hue-rotate(${tint * 0.12}deg)` : "", Number(clip.blur) > 0 ? `blur(${clamp(clip.blur, 0, 20)}px)` : ""].filter(Boolean).join(" ");
+          ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", effectFilters[clip.clipEffect] || "", `brightness(${clamp(Number(clip.brightness ?? brightness) + shadow * 0.18 + highlight * 0.08, 40, 180)}%)`, `contrast(${clamp(Number(clip.contrast ?? contrast) + Math.abs(highlight) * 0.08, 40, 180)}%)`, `saturate(${clamp(Number(clip.saturation ?? saturation), 0, 220)}%)`, temperature > 0 ? `sepia(${temperature / 700})` : temperature < 0 ? `hue-rotate(${temperature * -0.18}deg)` : "", tint ? `hue-rotate(${tint * 0.12}deg)` : "", Number(clip.blur) > 0 ? `blur(${clamp(clip.blur, 0, 20)}px)` : ""].filter(Boolean).join(" ");
           ctx.translate(width / 2 + width * clamp(Number(clip.panX) || 0, -100, 100) / 100 + (item.stabilizationOffset?.x || 0) * width / 96, height / 2 + height * clamp(Number(clip.panY) || 0, -100, 100) / 100 + (item.stabilizationOffset?.y || 0) * height / 54);
           ctx.rotate((Number(clip.rotation) || 0) * Math.PI / 180);
           ctx.scale(clip.mirrorX ? -1 : 1, clip.mirrorY ? -1 : 1);
@@ -1255,7 +1256,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             ctx.beginPath();
             ctx.rect(0, 0, width * fade, height);
             ctx.clip();
-            drawClipImage(next, nextItem.clip, 1);
+            drawClipImage(next, nextItem.clip, 1, Math.max(0, timelineTime - nextItem.start));
             ctx.restore();
           } else if (transitionType === "zoom") {
             ctx.save();
@@ -1263,10 +1264,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             ctx.translate(width / 2, height / 2);
             ctx.scale(transitionZoom, transitionZoom);
             ctx.translate(-width / 2, -height / 2);
-            drawClipImage(next, nextItem.clip, fade);
+            drawClipImage(next, nextItem.clip, fade, Math.max(0, timelineTime - nextItem.start));
             ctx.restore();
           } else {
-            drawClipImage(next, fade);
+            drawClipImage(next, nextItem.clip, fade, Math.max(0, timelineTime - nextItem.start));
           }
         }
         overlayMedia.forEach(overlay => {
@@ -1733,6 +1734,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         motionTrack: Boolean(autoCommand.motionTrack),
         backgroundRemoval: Boolean(autoCommand.backgroundRemoval),
         opticalFlow: Boolean(autoCommand.opticalFlow),
+        motionKeyframes: autoCommand.motionKeyframes || existingClip?.motionKeyframes || {},
         audioEnabled: true, audioVolume: wantsNarration ? 38 : (existingClip?.audioVolume ?? 100)
       };
     });
