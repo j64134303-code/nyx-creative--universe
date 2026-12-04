@@ -21,65 +21,85 @@ export async function analyzeVideoShotWindows(url, duration, options = {}) {
   const fallback = () => {
     const windows = [];
     for (let start = 0; start + 1.5 <= duration; start += shotLength) {
-      windows.push({ start, end: Math.min(duration, start + shotLength), score: 0 });
+      windows.push({ start, end: Math.min(duration, start + shotLength), score: 0, semanticScore: 0 });
     }
-    return windows.slice(0, 40);
+    return windows;
   };
-  if (typeof document === "undefined" || !url || !(duration > 0)) return fallback();
+  if (typeof document === "undefined" || !url || !(duration > 0)) throw new Error("NYX cannot inspect this source video in the current browser.");
+  if (typeof options.onAnalyzeFrames !== "function") throw new Error("NYX's visual scene-analysis service is not connected.");
+
   const video = document.createElement("video");
   const canvas = document.createElement("canvas");
-  canvas.width = 64; canvas.height = 36;
+  canvas.width = 384;
+  canvas.height = 216;
   const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) return fallback();
-  video.crossOrigin = "anonymous"; video.preload = "auto"; video.muted = true; video.playsInline = true;
+  if (!context) throw new Error("NYX could not initialise the video frame analyser.");
+  video.crossOrigin = "anonymous";
+  video.preload = "auto";
+  video.muted = true;
+  video.playsInline = true;
+
   try {
     await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("Video analysis timed out.")), 12000);
+      const timeout = setTimeout(() => reject(new Error("Video analysis timed out while loading a source.")), 15000);
       video.onloadedmetadata = () => { clearTimeout(timeout); resolve(); };
-      video.onerror = () => { clearTimeout(timeout); reject(new Error("Video metadata could not be read.")); };
-      video.src = url; video.load();
+      video.onerror = () => { clearTimeout(timeout); reject(new Error("A source video could not be decoded for scene analysis.")); };
+      video.src = url;
+      video.load();
     });
-    const sampleCount = Math.min(8, Math.max(3, Math.ceil(duration / 45)));
-    const samples = [];
-    let previous = null;
-    for (let index = 0; index < sampleCount; index += 1) {
-      const time = Math.min(Math.max(0, duration - 0.15), duration * (index + 0.5) / sampleCount);
+
+    const sampleTimes = [0.18, 0.5, 0.82].map(ratio => Math.min(Math.max(0, duration - 0.2), duration * ratio));
+    const frames = [];
+    for (let index = 0; index < sampleTimes.length; index += 1) {
+      const time = sampleTimes[index];
       await new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => reject(new Error("Frame seek timed out.")), 2500);
+        const timeout = setTimeout(() => reject(new Error("NYX could not seek to a source frame for scene analysis.")), 5000);
         video.onseeked = () => { clearTimeout(timeout); resolve(); };
-        video.onerror = () => { clearTimeout(timeout); reject(new Error("Frame seek failed.")); };
+        video.onerror = () => { clearTimeout(timeout); reject(new Error("NYX could not read a source frame for scene analysis.")); };
         video.currentTime = time;
       });
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-      let sum = 0, sumSquares = 0, edge = 0, motion = 0, count = 0;
-      const luminance = new Float32Array(canvas.width * canvas.height);
-      for (let pixel = 0, offset = 0; pixel < luminance.length; pixel += 1, offset += 4) {
-        const value = (pixels[offset] * 0.2126 + pixels[offset + 1] * 0.7152 + pixels[offset + 2] * 0.0722) / 255;
-        luminance[pixel] = value; sum += value; sumSquares += value * value;
-        if (pixel % canvas.width) edge += Math.abs(value - luminance[pixel - 1]);
-        if (previous) motion += Math.abs(value - previous[pixel]);
-        count += 1;
-      }
-      const mean = sum / count;
-      const variance = Math.sqrt(Math.max(0, sumSquares / count - mean * mean));
-      const edgeScore = edge / Math.max(1, count - canvas.height);
-      const motionScore = previous ? motion / count : 0;
-      samples.push({ time, score: variance * 0.35 + edgeScore * 0.25 + motionScore * 0.4 });
-      previous = luminance;
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.5);
+      frames.push({ frameId: String(index), time, image: dataUrl });
     }
-    const candidates = [];
+
+    const analysed = await options.onAnalyzeFrames({
+      prompt: String(options.prompt || "").slice(0, 1000),
+      frames
+    });
+    const annotations = Array.isArray(analysed?.frames) ? analysed.frames : [];
+    if (annotations.length !== frames.length || annotations.some(item => !Number.isFinite(Number(item.relevance)))) {
+      throw new Error("NYX's scene-analysis service returned incomplete frame assessments.");
+    }
+
+    const windows = [];
     for (let start = 0; start + 1.5 <= duration; start += shotLength) {
-      const centre = start + Math.min(shotLength, duration - start) / 2;
-      const nearest = samples.reduce((best, sample) => Math.abs(sample.time - centre) < Math.abs(best.time - centre) ? sample : best, samples[0]);
-      candidates.push({ start, end: Math.min(duration, start + shotLength), score: nearest?.score || 0 });
+      const end = Math.min(duration, start + shotLength);
+      const centre = start + (end - start) / 2;
+      const nearestIndex = frames.reduce((best, frame, index) =>
+        Math.abs(frame.time - centre) < Math.abs(frames[best].time - centre) ? index : best, 0);
+      const annotation = annotations[nearestIndex];
+      const relevance = clamp(Number(annotation.relevance) || 0, 0, 5);
+      const quality = clamp(Number(annotation.quality) || 0, 0, 5);
+      const semanticScore = relevance * 0.8 + quality * 0.2;
+      windows.push({
+        start,
+        end,
+        score: semanticScore,
+        semanticScore,
+        scene: String(annotation.description || "").slice(0, 240),
+        category: String(annotation.category || "other").slice(0, 48),
+        relevance,
+        quality
+      });
     }
-    return candidates.sort((a, b) => b.score - a.score || a.start - b.start).slice(0, 40);
-  } catch {
-    // Cross-origin sources may block canvas inspection. Fall back to spaced shots without claiming visual analysis.
-    return fallback();
+    return windows.sort((left, right) => right.semanticScore - left.semanticScore || left.start - right.start);
+  } catch (error) {
+    throw new Error(error?.message || "NYX could not complete visual scene analysis.");
   } finally {
-    video.pause(); video.removeAttribute("src"); video.load();
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
   }
 }
 
@@ -102,7 +122,9 @@ export function buildAutomaticEditPlan(assets, durations, options = {}) {
   const pools = sources.map(({ asset, duration }) => {
     if (asset.asset_type === "image") return [{ start: 0, end: shotLength, score: 0 }];
     const analysed = options.shotWindowsByAsset?.[asset.id];
-    if (Array.isArray(analysed) && analysed.length) return analysed;
+    if (Array.isArray(analysed) && analysed.length) return [...analysed].sort((left, right) =>
+      Number(right.semanticScore ?? right.score ?? 0) - Number(left.semanticScore ?? left.score ?? 0) || left.start - right.start
+    );
     const windows = [];
     for (let start = 0; start + 1.5 <= duration; start += shotLength) {
       windows.push({ start, end: Math.min(duration, start + shotLength), score: 0 });
