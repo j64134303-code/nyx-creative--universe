@@ -5,10 +5,14 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 
 
 export function inferTargetRuntime(prompt, availableSeconds) {
   const text = String(prompt || "").toLowerCase();
-  const match = text.match(/(?:at least|minimum|min(?:imum)?|for|make it|create(?: a)?|make(?: a)?)\s*(\d+(?:\.\d+)?)[-\s]*(minutes?|mins?|seconds?|secs?)/i);
+  const match = text.match(/\b(\d+(?:\.\d+)?)\s*[- ]?\s*(minutes?|mins?|seconds?|secs?)\b/i);
   if (match) {
-    const amount = Number(match[1]);
-    return clamp(/min/i.test(match[2]) ? amount * 60 : amount, 15, 3600);
+    const afterMatch = text.slice((match.index || 0) + match[0].length);
+    const isPerClipDuration = /^\s*(?:each|per\s+(?:clip|photo|image|shot))\b/i.test(afterMatch);
+    if (!isPerClipDuration) {
+      const amount = Number(match[1]);
+      return clamp(/min/i.test(match[2]) ? amount * 60 : amount, 15, 3600);
+    }
   }
   if (/\b(feature|documentary|full film|film|long.?form|short film)\b/.test(text)) return 180;
   if (/\b(reel|shorts?|tiktok|instagram)\b/.test(text)) return 60;
