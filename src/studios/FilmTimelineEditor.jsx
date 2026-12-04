@@ -1242,9 +1242,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const text = String(chunk.text || "").trim();
         if (text) voiceCaptions.push({
           id: "nyx-voice-caption-" + Date.now().toString(36) + "-" + index,
-          start: cursor,
-          end: cursor + decoded.duration,
-          text: chunk.speaker ? chunk.speaker + ": " + text : text
+          start: cursor + (dialogueMode ? 3.2 : 0),
+          end: cursor + decoded.duration + (dialogueMode ? 3.2 : 0),
+          text: chunk.speaker ? chunk.speaker + ": " + text
         });
         cursor += decoded.duration;
       }
@@ -1642,7 +1642,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     autoAudioStatusRef.current = "";
     autoBeatStatusRef.current = "";
     const wantsMusic = /\b(background music|music|soundtrack|score|song|instrumental|cover|released track)\b/i.test(prompt);
-    const wantsSoundEffects = /\b(sound effects?|sfx|foley|ambience|ambient|whoosh|impact|riser|stinger|sirens?|crowd sounds?|footsteps|explosion|thunder|wind|rain)\b/i.test(prompt);
+    const wantsSoundEffects = /\b(sound effects?|sfx|foley|ambience|ambient|whoosh|impact|riser|stinger|sirens?|gunfire|gunshots?|shots|crowd sounds?|footsteps|explosion|thunder|wind|rain)\b/i.test(prompt);
     const namedSongRequest = /\b(real released song|song by|track by|official recording|specific artist|cover of|coldplay|the scientist)\b/i.test(prompt);
     const namedSongUnavailable = namedSongRequest && wantsMusic;
     const requestsLibraryAudio = wantsSoundEffects || (wantsMusic && !namedSongRequest);
