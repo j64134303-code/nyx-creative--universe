@@ -747,7 +747,7 @@ export default function StudioWorkspace({
         // film workflow. Route it through live research and the import path,
         // even when the wording does not also say "edit", "montage" or "make".
         asksForRealMedia ||
-        /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|layer|composit(?:e|ing)|keyframe|chroma|mask|blend|opacity|colour|color|brightness|contrast|saturation|filter|effect|fade|dissolve|wipe|music|audio|soundtrack|score|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|dialogue|voiceover|narration|mute|volume|beat.?sync|bpm|synchroni[sz]e|sync|slow|speed|zoom|crop|pan|darken|lighten|rotate|mirror|vignette|vintage|retro|noir|dreamy|cinematic|documentary|dramatic|emotional|pacing|opening|ending|closing|story flow|colour grade|color grade|reframe|auto.?reframe|freeze frame|hold frame|stabili[sz]e|motion track|track the subject|remove .*background|green screen|blue screen|polish|refine|enhance|improve|make it more|change the mood|change the look|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage) ||
+        /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|layer|composit(?:e|ing)|keyframe|chroma|mask|blend|opacity|colour|color|brightness|contrast|saturation|filter|effect|fade|dissolve|wipe|music|audio|soundtrack|score|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|dialogue|voiceover|narration|mute|volume|beat.?sync|bpm|synchroni[sz]e|sync|slow|speed|zoom|crop|pan|darken|lighten|rotate|mirror|vignette|vintage|retro|noir|dreamy|cinematic|documentary|dramatic|emotional|pacing|opening|ending|closing|story flow|colour grade|color grade|reframe|auto.?reframe|make it vertical|make it portrait|fit for tiktok|fit for reels|freeze frame|hold frame|stabili[sz]e|motion track(?:ing)?|track the subject|optical flow|frame interpolation|remove .*background|green screen|blue screen|polish|refine|enhance|improve|make it more|change the mood|change the look|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage) ||
         (asksForRealMedia && /\b(make|create|produce|build|assemble|edit|turn)\b[\s\S]{0,90}\b(film|video|montage|reel|trailer|sequence)\b/i.test(creatorMessage))
       );
       const hasVideoProjectAssets = requestAssets.some(asset => asset.asset_type === "video" && asset.signedUrl);
@@ -1222,6 +1222,10 @@ export default function StudioWorkspace({
         const chromaKeyColor = /\b(?:remove|key out)\s+(?:the\s+)?blue\s+(?:screen|background)\b/i.test(creatorMessage) ? "blue" :
           /\b(?:remove|key out)\s+(?:the\s+)?green\s+(?:screen|background)\b/i.test(creatorMessage) ? "green" : undefined;
         const autoReframe = /\b(?:auto.?reframe|reframe for|reframe to|make it vertical|make it portrait|fit for tiktok|fit for reels)\b/i.test(creatorMessage);
+        const stabilize = /\b(?:stabilize|stabilise|reduce camera shake|steady the footage)\b/i.test(creatorMessage);
+        const motionTrack = /\b(?:motion tracking|track the subject|follow the subject|track the person|follow the person|track the face|follow the face)\b/i.test(creatorMessage);
+        const backgroundRemoval = /\b(?:remove the background|remove background|background removal|cut out the person|isolate the person)\b/i.test(creatorMessage);
+        const opticalFlow = /\b(?:optical flow|frame interpolation|smooth slow motion)\b/i.test(creatorMessage);
         const colourTemperatureMatch = creatorMessage.match(/\b(?:temperature|warmth)\s+(-?\d{1,3})\b/i);
         const tintMatch = creatorMessage.match(/\btint\s+(-?\d{1,3})\b/i);
         const highlightsMatch = creatorMessage.match(/\bhighlights?\s+(-?\d{1,3})\b/i);
@@ -1262,6 +1266,10 @@ export default function StudioWorkspace({
           freezeFrameAt: freezeFrameMatch ? Math.max(0, Number(freezeFrameMatch[1])) : undefined,
           chromaKeyColor,
           autoReframe: autoReframe || undefined,
+          stabilize: stabilize || undefined,
+          motionTrack: motionTrack || undefined,
+          backgroundRemoval: backgroundRemoval || undefined,
+          opticalFlow: opticalFlow || undefined,
           colourTemperature: colourTemperatureMatch ? Math.max(-100, Math.min(100, Number(colourTemperatureMatch[1]))) : undefined,
           tint: tintMatch ? Math.max(-100, Math.min(100, Number(tintMatch[1]))) : undefined,
           highlights: highlightsMatch ? Math.max(-100, Math.min(100, Number(highlightsMatch[1]))) : undefined,

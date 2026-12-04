@@ -108,7 +108,7 @@ test("Film chat commands control framing, transforms, and export rendering", asy
   assert.match(workspace, /const clipRotation =/);
   assert.match(workspace, /const fitMode =/);
   assert.match(workspace, /mirrorX:/);
-  assert.match(editor, /zoom: autoCommand\.zoom \|\| 1/);
+  assert.match(editor, /zoom: autoCommand\.autoReframe \? Math\.max/);
   assert.match(editor, /panX: autoCommand\.panX \|\| 0/);
   assert.match(editor, /ctx\.rotate\(\(Number\(clip\.rotation\)/);
   assert.match(editor, /clip\.fitMode === "contain"/);
@@ -249,7 +249,9 @@ test("Film chat shows a concise actionable message for AI rate limits", async ()
 test("Film chat routes advanced editor commands and maps freeze, chroma key, reframe and grading", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /auto\.?reframe/);\n  assert.match(workspace, /freeze frame/);\n  assert.match(workspace, /stabili/);
+  assert.match(workspace, /auto\.\?reframe/);
+  assert.match(workspace, /freeze frame/);
+  assert.match(workspace, /stabili/);
   assert.match(workspace, /const freezeFrameMatch =/);
   assert.match(workspace, /const chromaKeyColor =/);
   assert.match(workspace, /const autoReframe =/);
@@ -257,7 +259,35 @@ test("Film chat routes advanced editor commands and maps freeze, chroma key, ref
   assert.match(workspace, /colourTemperature:/);
   assert.match(editor, /freezeFrameAt/);
   assert.match(editor, /if \(item\.clip\.freezeFrame\) item\.element\.pause\(\)/);
-  assert.match(editor, /getChromaKeyCanvas\(target, item\.keyCanvas/);
+  assert.match(editor, /getChromaKeyCanvas\(keyedTarget, item\.keyCanvas/);
   assert.match(editor, /colourTemperature/);
   assert.match(editor, /autoReframe/);
+  assert.match(workspace, /const stabilize =/);
+  assert.match(workspace, /const motionTrack =/);
+  assert.match(workspace, /const backgroundRemoval =/);
+  assert.match(workspace, /const opticalFlow =/);
+  assert.match(editor, /estimateFrameTranslation/);
+  assert.match(editor, /personSegmenter.segmentForVideo/);
+  assert.match(editor, /applyPersonMaskToImageData/);
+  assert.match(editor, /interpolateMotionCompensatedFrames/);
+});
+
+
+test("on-device person vision powers tracking and background removal", async () => {
+  const effects = await read("../src/studios/FilmAdvancedEffects.js");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(effects, /createPersonSegmenter/);
+  assert.match(effects, /@mediapipe\/tasks-vision/);
+  assert.match(effects, /personBoundsFromMask/);
+  assert.match(effects, /applyPersonMaskToImageData/);
+  assert.match(editor, /clip\.backgroundRemoval && item\.personMask/);
+  assert.match(editor, /clip\.motionTrack/);
+  assert.match(editor, /clip\.stabilize/);
+});
+
+test("stabilization and person-mask helpers handle missing or bounded data safely", async () => {
+  const effects = await read("../src/studios/FilmAdvancedEffects.js");
+  assert.match(effects, /if \(!previous \|\| !current/);
+  assert.match(effects, /if \(!mask \|\| !width \|\| !height\) return null/);
+  assert.match(effects, /confidence - threshold/);
 });
