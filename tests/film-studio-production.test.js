@@ -244,3 +244,28 @@ test("Film chat shows a concise actionable message for AI rate limits", async ()
   assert.match(workspace, /const conciseError = \/429\|rate\.\?limit\|tokens per minute\|TPM\/i/);
   assert.match(workspace, /AI service hit a temporary usage limit/);
 });
+
+
+test("Film chat routes stabilization, face tracking, reframing, chroma removal and freeze frames", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(workspace, /const stabilize =/);
+  assert.match(workspace, /const autoReframe =/);
+  assert.match(workspace, /const motionTrack =/);
+  assert.match(workspace, /const backgroundRemoval =/);
+  assert.match(workspace, /const freezeFrameDuration =/);
+  assert.match(workspace, /stabilize|stabilise|reframe|track|freeze|background/);
+  assert.match(editor, /estimateFrameTranslation/);
+  assert.match(editor, /item\.faceDetector\.detect/);
+  assert.match(editor, /applyChromaKeyPixels/);
+  assert.match(editor, /freezeFrameDuration/);
+});
+
+test("Advanced Film effects expose bounded grade, reframe, tracking and chroma helpers", async () => {
+  const effects = await read("../src/studios/FilmAdvancedEffects.js");
+  assert.match(effects, /export function estimateFrameTranslation/);
+  assert.match(effects, /export function calculateReframeCrop/);
+  assert.match(effects, /export function applyChromaKeyPixels/);
+  assert.match(effects, /export function buildAdvancedGradeFilter/);
+  assert.match(effects, /export function interpolateFrameBlend/);
+});
