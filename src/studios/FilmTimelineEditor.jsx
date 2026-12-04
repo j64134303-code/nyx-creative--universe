@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { estimateFrameTranslation, calculateReframeCrop, createPersonSegmenter, personBoundsFromMask, applyPersonMaskToImageData, extractPersonSegmentation } from "./FilmAdvancedEffects";
+import { estimateFrameTranslation, calculateReframeCrop, createPersonSegmenter, personBoundsFromMask, applyPersonMaskToImageData, extractPersonSegmentation, interpolateMotionCompensatedFrames } from "./FilmAdvancedEffects";
 
 const MIN_EXPORT_SECONDS = 180;
 function readVideoDuration(url) {
@@ -1163,6 +1163,38 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               });
             }
           }
+          if (clip.opticalFlow && target.videoWidth && clipAverageRate(clip) < 1) {
+            try {
+              const flowSource = item.flowSourceCanvas ||= document.createElement("canvas");
+              const flowWidth = 160;
+              const flowHeight = Math.max(1, Math.round(sourceHeight * flowWidth / sourceWidth));
+              if (flowSource.width !== flowWidth || flowSource.height !== flowHeight) { flowSource.width = flowWidth; flowSource.height = flowHeight; }
+              const flowContext = flowSource.getContext("2d", { willReadFrequently: true });
+              flowContext.drawImage(target, 0, 0, flowWidth, flowHeight);
+              const currentFrame = flowContext.getImageData(0, 0, flowWidth, flowHeight);
+              let changed = false;
+              if (item.opticalFlowPrevious) {
+                let difference = 0, samples = 0;
+                for (let i = 0; i < currentFrame.data.length; i += 32) { difference += Math.abs(currentFrame.data[i] - item.opticalFlowPrevious[i]); samples++; }
+                changed = difference / Math.max(1, samples) > 1.5;
+              }
+              if (changed) {
+                const interpolated = interpolateMotionCompensatedFrames(item.opticalFlowPrevious, currentFrame.data, flowWidth, flowHeight, 0.5);
+                const flowCanvas = item.opticalFlowCanvas ||= document.createElement("canvas");
+                flowCanvas.width = flowWidth; flowCanvas.height = flowHeight;
+                const flowOutput = flowCanvas.getContext("2d");
+                const frame = flowOutput.createImageData(flowWidth, flowHeight);
+                frame.data.set(interpolated.data);
+                flowOutput.putImageData(frame, 0, 0);
+                item.opticalFlowPending = true;
+              }
+              if (changed || !item.opticalFlowPrevious) item.opticalFlowPrevious = new Uint8ClampedArray(currentFrame.data);
+              if (item.opticalFlowPending && item.opticalFlowCanvas) {
+                target = item.opticalFlowCanvas;
+                item.opticalFlowPending = false;
+              }
+            } catch { /* If frame interpolation is unsupported, render the original source frame. */ }
+          }
           const crop = (clip.autoReframe || clip.motionTrack)
             ? calculateReframeCrop(sourceWidth, sourceHeight, width / height, item.personBounds || null)
             : null;
@@ -1700,6 +1732,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         stabilize: Boolean(autoCommand.stabilize),
         motionTrack: Boolean(autoCommand.motionTrack),
         backgroundRemoval: Boolean(autoCommand.backgroundRemoval),
+        opticalFlow: Boolean(autoCommand.opticalFlow),
         audioEnabled: true, audioVolume: wantsNarration ? 38 : (existingClip?.audioVolume ?? 100)
       };
     });
