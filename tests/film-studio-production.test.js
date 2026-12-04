@@ -228,3 +228,12 @@ test("Vague Film feedback asks one concise clarification without calling the cre
   assert.ok(clarificationBranch >= 0 && clarificationBranch < aiResearchBranch);
   assert.match(workspace, /response: "What should I change in the video\?"/);
 });
+
+
+test("NYX CORE defaults to concise, execution-focused replies without tables", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /DEFAULT RESPONSE STYLE/);
+  assert.match(core, /Do not use tables, long checklists, progress reports/);
+  assert.match(core, /Ask one short, specific question only when a necessary creative decision cannot be inferred/);
+  assert.match(core, /show the finished result/);
+});
