@@ -979,7 +979,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       let imagePersonSegmenter = null;
       let lastSegmentationTimestamp = 0;
       const needsVideoPersonVision = clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "video") && (clip.autoReframe || clip.backgroundRemoval));
-      const needsImagePersonVision = clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "image") && (clip.autoReframe || clip.motionTrack || clip.backgroundRemoval));
+      const needsImagePersonVision = clips.some(clip => assets.some(asset => asset.id === clip.id && asset.asset_type === "image") && (clip.autoReframe || clip.backgroundRemoval));
       if (needsVideoPersonVision || needsImagePersonVision) setMessage("Loading on-device subject tools…");
       if (needsVideoPersonVision) personSegmenter = await createPersonSegmenter("VIDEO");
       if (needsImagePersonVision) imagePersonSegmenter = await createPersonSegmenter("IMAGE");
@@ -1221,11 +1221,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               if (changed) {
                 const interpolated = interpolateMotionCompensatedFrames(item.opticalFlowPrevious, currentFrame.data, flowWidth, flowHeight, 0.5, { columns: 12, rows: 7, radius: 6, patch: 3 });
                 const flowCanvas = item.opticalFlowCanvas ||= document.createElement("canvas");
-                flowCanvas.width = flowWidth; flowCanvas.height = flowHeight;
-                const flowOutput = flowCanvas.getContext("2d");
+                flowCanvas.width = sourceWidth; flowCanvas.height = sourceHeight;
+                const flowSmallCanvas = item.opticalFlowSmallCanvas ||= document.createElement("canvas");
+                flowSmallCanvas.width = flowWidth; flowSmallCanvas.height = flowHeight;
+                const flowOutput = flowSmallCanvas.getContext("2d");
                 const frame = flowOutput.createImageData(flowWidth, flowHeight);
                 frame.data.set(interpolated.data);
                 flowOutput.putImageData(frame, 0, 0);
+                flowCanvas.getContext("2d").drawImage(flowSmallCanvas, 0, 0, sourceWidth, sourceHeight);
                 item.opticalFlowPending = true;
               }
               if (changed || !item.opticalFlowPrevious) item.opticalFlowPrevious = new Uint8ClampedArray(currentFrame.data);
@@ -1269,6 +1272,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           ctx.translate(width / 2 + width * clamp(Number(clip.panX) || 0, -100, 100) / 100 + (item.stabilizationOffset?.x || 0) * width / 96, height / 2 + height * clamp(Number(clip.panY) || 0, -100, 100) / 100 + (item.stabilizationOffset?.y || 0) * height / 54);
           ctx.rotate((Number(clip.rotation) || 0) * Math.PI / 180);
           ctx.scale(clip.mirrorX ? -1 : 1, clip.mirrorY ? -1 : 1);
+          if (clip.stabilize) ctx.scale(1.08, 1.08);
           if (clip.chromaKeyColor) keyedTarget = getChromaKeyCanvas(keyedTarget, item.keyCanvas ||= document.createElement("canvas"), clip.chromaKeyColor, 80);
           const keyedWidth = keyedTarget.videoWidth || keyedTarget.naturalWidth || keyedTarget.width || sourceWidth;
           const keyedHeight = keyedTarget.videoHeight || keyedTarget.naturalHeight || keyedTarget.height || sourceHeight;
