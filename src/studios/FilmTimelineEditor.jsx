@@ -1676,7 +1676,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   useEffect(() => {
     if (!assetsReady || !autoCommand?.id || !autoCommand.autoDirector || shotAnalysisStartedRef.current === autoCommand.id) return;
     const sourceVideos = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl);
-    if (sourceVideos.some(asset => !(Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration) > 0))) return;
+    const sourceVideosStillCheckingDuration = sourceVideos.some(asset =>
+      !Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) &&
+      !(Number(asset.metadata?.durationSeconds || asset.metadata?.duration) > 0)
+    );
+    if (sourceVideosStillCheckingDuration) return;
+    const analysableSourceVideos = sourceVideos.filter(asset =>
+      Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration) > 0
+    );
     shotAnalysisStartedRef.current = autoCommand.id;
     let cancelled = false;
     const prompt = String(autoCommand.prompt || "").toLowerCase();
@@ -1700,7 +1707,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const entries = [];
       try {
         // Analyse one source at a time to keep memory and decoder pressure low on phones.
-        for (const asset of sourceVideos) {
+        for (const asset of analysableSourceVideos) {
           const duration = Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration);
           const windows = await analyzeVideoShotWindows(asset.signedUrl, duration, {
             shotLength,
