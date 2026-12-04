@@ -111,9 +111,9 @@ test("Film chat commands control framing, transforms, and export rendering", asy
   assert.match(editor, /zoom: autoCommand\.zoom \|\| 1/);
   assert.match(editor, /panX: autoCommand\.panX \|\| 0/);
   assert.match(editor, /ctx\.rotate\(\(Number\(clip\.rotation\)/);
-  assert.match(editor, /item\.clip\.fitMode === "contain"/);
-  assert.match(editor, /item\.clip\.mirrorX \? -1 : 1/);
-  assert.match(editor, /item\.clip\.blur/);
+  assert.match(editor, /clip\.fitMode === "contain"/);
+  assert.match(editor, /clip\.mirrorX \? -1 : 1/);
+  assert.match(editor, /clip\.blur/);
 });
 
 
@@ -147,6 +147,17 @@ test("Direct Film timeline edits bypass creative AI and dispatch to the editor",
   const directBranch = workspace.indexOf("} else if (isDirectTimelineEdit)");
   const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest)");
   assert.ok(directBranch >= 0 && directBranch < aiResearchBranch, "direct editing must run before the AI research request");
+});
+
+test("Chat-directed Film edits preserve the existing timeline order and source ranges", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(workspace, /preserveTimeline:/);
+  assert.match(editor, /const preservedTimelineClips = autoCommand\.preserveTimeline && clips\.length/);
+  assert.match(editor, /const orderedVisualAssets = preservedTimelineClips\.length/);
+  assert.match(editor, /const existingClip = preservedTimelineClips\.find/);
+  assert.match(editor, /preservedEnd !== null/);
+  assert.match(editor, /verifiedVideoDurations, clips\]/);
 });
 
 test("Film transitions render each incoming clip with its own framing settings", async () => {
