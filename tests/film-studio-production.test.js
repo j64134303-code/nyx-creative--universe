@@ -84,3 +84,17 @@ test("Kenya Finance Bill retrieval surfaces five event-matched playable publishe
   assert.match(retrieval, /reuseStatus: "reference-only"/);
   assert.match(retrieval, /permission required for reuse/);
 });
+
+
+test("Film Studio searches named song and cover sources through authenticated NYX CORE", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /action: "film_music_search"/);
+  assert.match(editor, /type: "named-song"/);
+  assert.match(editor, /Coldplay The Scientist male vocal cover/);
+  assert.match(editor, /musicResearchResults\.map/);
+  assert.match(core, /handleFilmMusicSearchRequest/);
+  assert.match(core, /api\.tavily\.com\/search/);
+  assert.match(core, /listing or preview does not grant permission/);
+});
