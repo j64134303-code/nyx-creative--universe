@@ -1241,7 +1241,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           if (clip.opticalFlow && target.videoWidth && clipAverageRate(clip) < 1) {
             try {
               const flowSource = item.flowSourceCanvas ||= document.createElement("canvas");
-              const flowWidth = 160;
+              const flowWidth = Math.min(320, Math.max(160, sourceWidth));
               const flowHeight = Math.max(1, Math.round(sourceHeight * flowWidth / sourceWidth));
               if (flowSource.width !== flowWidth || flowSource.height !== flowHeight) { flowSource.width = flowWidth; flowSource.height = flowHeight; }
               const flowContext = flowSource.getContext("2d", { willReadFrequently: true });
