@@ -1675,7 +1675,12 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
 
   useEffect(() => {
     if (!assetsReady || !autoCommand?.id || !autoCommand.autoDirector || shotAnalysisStartedRef.current === autoCommand.id) return;
-    const sourceVideos = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl);
+    const prompt = String(autoCommand.prompt || "").toLowerCase();
+    const requiresVerifiedKenyaFinanceBillEvidence = /\bkenya\b/i.test(prompt) && /\bfinance bill\b/i.test(prompt);
+    const sourceVideos = assets.filter(asset =>
+      asset.asset_type === "video" && asset.signedUrl &&
+      (!requiresVerifiedKenyaFinanceBillEvidence || hasVerifiedKenyaFinanceBillEvidence(asset))
+    );
     const sourceVideosStillCheckingDuration = sourceVideos.some(asset =>
       !Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) &&
       !(Number(asset.metadata?.durationSeconds || asset.metadata?.duration) > 0)
@@ -1686,7 +1691,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     );
     shotAnalysisStartedRef.current = autoCommand.id;
     let cancelled = false;
-    const prompt = String(autoCommand.prompt || "").toLowerCase();
     if (!autoCommand.preserveTimeline) {
       // A new film task must not display the previous task's long timeline
       // while scene analysis is running or if the new task is blocked.
@@ -1757,6 +1761,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const promptWords = String(autoCommand.prompt || "").toLowerCase()
       .replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
       .filter(word => word.length > 3 && !["make", "film", "video", "with", "from", "that", "this", "into", "real", "footage", "clips"].includes(word));
+    const requiresVerifiedKenyaFinanceBillEvidence = /\bkenya\b/i.test(prompt) && /\bfinance bill\b/i.test(prompt);
     const requiresRealFootage = /\breal[- ]footage\b|\bactual footage\b|\bexisting footage\b|\bsource videos?\b|\bvideo footage\b|\b(retrieve|find|search|source|use)\b[\s\S]{0,60}\bvideos?\b/i.test(prompt);
     const allVisualAssets = assets
       .filter(asset => {
@@ -1764,7 +1769,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           asset.metadata?.createdBy === "nyx-conversational-film-editor" ||
           /^nyx-edit-.*\.(mp4|webm)$/i.test(String(asset.file_name || ""))
         );
-        return !isPreviousNYXExport && (requiresRealFootage ? asset.asset_type === "video" : ["image", "video"].includes(asset.asset_type)) && asset.signedUrl;
+        const isUnverifiedKenyaFootage = requiresVerifiedKenyaFinanceBillEvidence &&
+          asset.asset_type === "video" && !hasVerifiedKenyaFinanceBillEvidence(asset);
+        return !isPreviousNYXExport && !isUnverifiedKenyaFootage &&
+          (requiresRealFootage ? asset.asset_type === "video" : ["image", "video"].includes(asset.asset_type)) && asset.signedUrl;
       })
       .map(asset => {
         const fileName = String(asset.file_name || "").toLowerCase();
@@ -1815,6 +1823,17 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (!visualAssets.length && unreadableSourceVideos.length) {
       lastAutoCommandRef.current = autoCommand.id;
       const failure = "NYX could not read the duration of " + unreadableSourceVideos.length + " source video file(s). Re-import or replace those files before editing.";
+      setMessage(failure);
+      setError(failure);
+      onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
+      return;
+    }
+    if (!visualAssets.length && requiresVerifiedKenyaFinanceBillEvidence && autoCommand.sourceSearchCompleted) {
+      lastAutoCommandRef.current = autoCommand.id;
+      const savedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl).length;
+      const failure = savedVideoCount
+        ? "NYX found " + savedVideoCount + " saved video file(s), but none has source metadata verifying the Kenya 2024 Finance Bill protests. Those unrelated or unverified clips were excluded."
+        : "NYX found no downloadable video file with evidence verifying the Kenya 2024 Finance Bill protests. The news videos it found are player-only references, not editable files. No unrelated footage was used.";
       setMessage(failure);
       setError(failure);
       onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
