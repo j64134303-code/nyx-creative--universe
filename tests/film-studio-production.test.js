@@ -23,8 +23,10 @@ test("footage retrieval resolves Internet Archive metadata and direct video file
   assert.match(retrieval, /function archiveVideoFile/);
   assert.match(retrieval, /function archiveLicense/);
   assert.match(retrieval, /https:\/\/archive\.org\/download\//);
-  assert.match(retrieval, /reuseStatus !== "reuse-cleared"/);
-  assert.match(retrieval, /filmingLocationStatus === "unverified"/);
+  assert.match(retrieval, /if \(!item\.downloadUrl \|\| !VIDEO_EXT\.test\(item\.downloadUrl\)\)/);
+  assert.match(retrieval, /draftUseOnly: item\.reuseStatus !== "reuse-cleared"/);
+  assert.match(retrieval, /publicationReuseStatus:/);
+  assert.match(retrieval, /External preview only — source file unavailable/);
   assert.match(retrieval, /locationRequired = Boolean\(requestedPlace\)/);
   assert.match(retrieval, /location metadata is not required for this search/);
   assert.match(retrieval, /hasVideoSignature/);
@@ -82,7 +84,8 @@ test("Kenya Finance Bill retrieval surfaces five event-matched playable publishe
   assert.match(retrieval, /explicitEventDescription/);
   assert.match(retrieval, /join\(" OR "\)/);
   assert.match(retrieval, /reuseStatus: "reference-only"/);
-  assert.match(retrieval, /permission required for reuse/);
+  assert.match(retrieval, /private working draft/);
+  assert.match(retrieval, /cannot place it on the editable timeline/);
 });
 
 
@@ -302,4 +305,23 @@ test("Real-footage research requests run retrieval before the local timeline edi
   assert.match(directEdit, /!asksForRealMedia/);
   assert.match(workspace, /else if \(isFilmEditRequest && !isTextOnlyProductionRequest\)/);
   assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \|\| shouldRenderUploadedMedia \|\| importedResearchSources\.length > 0/);
+});
+
+
+test("Film production coordinates research, characters, voice, music, audio and animation", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /return \["research", "characters", "voice", "music", "audio", "animation"\]/);
+  assert.match(core, /Create or retrieve only the characters required by the approved brief/);
+  assert.match(core, /Prepare the requested dialogue, narration and speaker assignments/);
+  assert.match(core, /Develop the soundtrack direction/);
+  assert.match(core, /Design and assemble ambience, effects, dialogue cleanup/);
+  assert.match(core, /Create titles, motion graphics, transitions and overlays/);
+  assert.match(core, /write outputs and asset references back to the same project/i);
+});
+
+test("Film edge-function failures display the server's actual error body", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /async function getFilmFunctionError/);
+  assert.match(workspace, /response\.clone\(\)\.text\(\)/);
+  assert.match(workspace, /NYX visual scene-analysis request failed/);
 });

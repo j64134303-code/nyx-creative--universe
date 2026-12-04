@@ -27,7 +27,7 @@ function readBlobVideoDuration(blob) {
 }
 
 // AP Archive publisher-hosted previews for documented June 2024 Kenya anti-tax protests.
-// These are watchable previews, not files licensed for downloading or reuse.
+// These remain external previews; NYX never attempts to extract or bypass a publisher player.
 const KENYA_PROTEST_VIDEO_SOURCES = [
   { id: "ap-kenya-20240620", videoId: "omr7vQ05tpY", title: "Police deploy tear gas as Kenyans protest against proposed Finance Bill", date: "20 June 2024", description: "AP Archive footage from Nairobi: police firing tear gas, protesters running, and demonstrators speaking against the proposed tax hikes.", sourceUrl: "https://www.youtube.com/watch?v=omr7vQ05tpY" },
   { id: "ap-kenya-20240625-1", videoId: "EW3QrABDEZo", title: "Police in Kenya use tear gas at protest against proposed new taxes", date: "25 June 2024", description: "AP Archive footage from Nairobi showing protesters, police lines, tear gas and demonstrators being moved away.", sourceUrl: "https://www.youtube.com/watch?v=EW3QrABDEZo" },
@@ -250,7 +250,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
       const combined = [...trustedEventVideos, ...commons, ...archive].filter((item, index, all) => all.findIndex(other => other.id === item.id) === index).slice(0, 40);
       setItems(combined);
       setNotice(combined.length
-        ? "Found " + combined.length + " video candidates. Check each preview and source. Only files with a compatible reuse licence and a verified direct video download can be imported."
+        ? "Found " + combined.length + " video candidates. Direct video files can be added to a private working draft; external player-only previews can be watched but cannot be placed on the editable timeline."
         : "No matching video candidates were returned. Try a broader subject, place or event term.");
     } catch (err) {
       setError(err.message || "Video search failed.");
@@ -259,8 +259,8 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
 
   async function importVideo(item) {
     if (!projectId) { setError("Select a saved NYX project before importing footage."); return; }
-    if (item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus === "unverified") {
-      setError("Import requires a direct video file, a compatible reuse licence and matching location evidence when a place was requested. This source remains preview-only.");
+    if (!item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl)) {
+      setError("This source is an external player preview, not a direct video file. NYX cannot place it on the editable timeline without a downloadable video file from the source.");
       return;
     }
     if (item.size > MAX_BYTES) { setError("This file exceeds NYX's 50 MB project upload limit."); return; }
@@ -297,11 +297,15 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
           sourceUrl: item.sourceUrl, creator: item.creator, license: item.license,
           licenseUrl: item.licenseUrl, attribution: [item.creator, item.title, item.license, item.sourceUrl].filter(Boolean).join(" — "),
           locationEvidence: item.locationEvidence, contentEvidence: item.contentEvidence,
-          sourceAttributionRequired: true, retrievalVerified: true, durationSeconds
+          sourceAttributionRequired: true, retrievalVerified: true, durationSeconds,
+          draftUseOnly: item.reuseStatus !== "reuse-cleared",
+          publicationReuseStatus: item.reuseStatus === "reuse-cleared" ? "source-licence-cleared" : "permission-not-established",
+          publicationLocationStatus: item.filmingLocationStatus || "unverified",
+          privateDraftNotice: "Added for private working-draft editing only. Reuse permission and requested filming location are not established; obtain permission and verify the source before public distribution."
         }
       });
       onImported?.(saved);
-      setNotice("Imported " + item.title + " into this project's media library.");
+      setNotice("Added " + item.title + " to the private working draft. Public reuse permission and location are still unverified.");
     } catch (err) {
       setError(err.name === "AbortError" ? "The video download timed out after 45 seconds. No file was saved." : (err.message || "NYX could not retrieve this video file. The source may block browser downloads."));
     } finally { setImporting(""); }
@@ -310,7 +314,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
   return (
     <section className="nyx-video-retrieval" style={{ margin: "18px 0", padding: 14, border: "1px solid #4b3563", borderRadius: 12, background: "#120d1b", color: "#f5efff" }}>
       <div style={{ fontWeight: 800, fontSize: 16 }}>NYX Video Retrieval Engine</div>
-      <p style={{ color: "#bcaecb", fontSize: 12, margin: "5px 0 12px" }}>Finds event-matched publisher video previews alongside Wikimedia Commons and Internet Archive files. Preview access does not grant reuse rights; imports stay locked until licence, location and file checks pass.</p>
+      <p style={{ color: "#bcaecb", fontSize: 12, margin: "5px 0 12px" }}>Finds publisher previews and downloadable video files. Direct files may be added to a private working draft even when public reuse permission is unverified. External player-only previews cannot be extracted; NYX flags publication restrictions separately.</p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") search(); }} placeholder="e.g. Kenya Finance Bill protests Nairobi 2024" aria-label="Video search terms" style={{ flex: "1 1 220px", minWidth: 0, padding: 11, borderRadius: 8, border: "1px solid #57436c", background: "#0b0712", color: "#fff" }} />
         <button type="button" onClick={search} disabled={busy} style={{ padding: "10px 14px", borderRadius: 8, border: 0, background: "#7045a0", color: "#fff", fontWeight: 700 }}>{busy ? "Searching…" : "Find videos"}</button>
@@ -321,7 +325,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
         {items.map(item => (
           <article key={item.id} style={{ padding: 10, borderRadius: 9, background: "#1b1425", border: "1px solid #382847" }}>
             <div style={{ fontWeight: 700, fontSize: 13 }}>{item.title}</div>
-            <div style={{ color: "#bcaecb", fontSize: 10, margin: "3px 0 7px" }}>{item.provider} · {item.license} · {item.reuseStatus === "reuse-cleared" ? "Licence appears compatible" : "Reference only"}</div>
+            <div style={{ color: "#bcaecb", fontSize: 10, margin: "3px 0 7px" }}>{item.provider} · {item.license} · {item.reuseStatus === "reuse-cleared" ? "Reuse licence identified" : "Private draft only"}</div>
             {item.previewUrl && <div style={{ aspectRatio: "16 / 9", background: "#000", borderRadius: 7, overflow: "hidden" }}>
               {item.downloadUrl ? <video src={item.previewUrl} poster={item.posterUrl || undefined} controls playsInline preload="metadata" style={{ width: "100%", height: "100%" }} /> : <iframe title={item.title} src={item.previewUrl} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen style={{ width: "100%", height: "100%", border: 0 }} />}
             </div>}
@@ -330,12 +334,12 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
             {item.warning && <p role="note" style={{ color: "#ffbd8a", fontSize: 10 }}>{item.warning}</p>}
             {item.locationEvidence && <p style={{ color: item.filmingLocationStatus === "verified" || item.filmingLocationStatus === "source-described" ? "#c4b2db" : "#ffbd8a", fontSize: 10 }}>{item.filmingLocationStatus === "source-described" ? "Location described by publisher — manual verification needed. " : item.filmingLocationStatus === "verified" ? "Location metadata verified. " : "Location not verified. "}{item.locationEvidence}</p>}
             <button type="button" onClick={() => setReviewedItems(current => { const next = new Set(current); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next; })} style={{ marginTop: 4, padding: "6px 9px", borderRadius: 7, border: "1px solid #59436f", background: reviewedItems.has(item.id) ? "#2a2034" : "#171020", color: "#d9c8ea", fontSize: 10 }}>{reviewedItems.has(item.id) ? "Marked reviewed ✓" : "Mark preview manually reviewed"}</button>
-            {reviewedItems.has(item.id) && <p style={{ color: "#c5b2d8", fontSize: 10 }}>Manual review recorded for this session only. It does not grant reuse permission or unlock importing.</p>}
+            {reviewedItems.has(item.id) && <p style={{ color: "#c5b2d8", fontSize: 10 }}>Preview reviewed for this session. This does not change the source's publication permission or location evidence.</p>}
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontSize: 11, marginTop: 8 }}>
               <a href={item.sourceUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Open original source ↗</a>
               {item.licenseUrl && <a href={item.licenseUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Licence details ↗</a>}
             </div>
-            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus === "unverified" || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || item.reuseStatus !== "reuse-cleared" || !item.downloadUrl || item.filmingLocationStatus === "unverified" ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : item.reuseStatus === "reuse-cleared" && item.downloadUrl && item.filmingLocationStatus !== "unverified" ? "Retrieve & import to Project Files" : "Preview only — rights, file or requested location not verified"}</button>
+            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : item.downloadUrl && VIDEO_EXT.test(item.downloadUrl) ? "Add to private working draft" : "External preview only — source file unavailable"}</button>
           </article>
         ))}
       </div>

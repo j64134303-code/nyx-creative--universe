@@ -28,6 +28,25 @@ import { searchFilmVisualReferences, importFilmImageReference } from "./FilmVisu
 import AttachmentPicker from "../components/AttachmentPicker";
 import { uploadMessageAttachments, attachmentDisplay, refreshMessageAttachments } from "../lib/MessageAttachments";
 
+async function getFilmFunctionError(error, fallback) {
+  let detail = error?.message || fallback;
+  const response = error?.context;
+  if (response && typeof response.clone === "function") {
+    try {
+      const raw = await response.clone().text();
+      if (raw) {
+        try {
+          const body = JSON.parse(raw);
+          detail = body?.error || body?.message || detail;
+        } catch {
+          detail = raw.slice(0, 500);
+        }
+      }
+    } catch { /* Keep the SDK error when the response body is unavailable. */ }
+  }
+  return String(detail).replace(/Bearer\s+\S+/gi, "Bearer [redacted]").slice(0, 500);
+}
+
 const QUICK_IDEAS = {
   music: [
     "Help me create an original song",
@@ -2270,7 +2289,7 @@ export default function StudioWorkspace({
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
                     body: { action: "film_transcribe", projectId, ...payload }
                   });
-                  if (error) throw error;
+                  if (error) throw new Error(await getFilmFunctionError(error, "NYX transcription request failed."));
                   if (!data?.success) throw new Error(data?.error || "NYX could not transcribe this media.");
                   return data;
                 }}
@@ -2278,7 +2297,7 @@ export default function StudioWorkspace({
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
                     body: { action: "film_music_search", projectId, ...payload }
                   });
-                  if (error) throw error;
+                  if (error) throw new Error(await getFilmFunctionError(error, "NYX music research request failed."));
                   if (!data?.success) throw new Error(data?.error || "NYX could not search for the requested music.");
                   return data;
                 }}
@@ -2286,7 +2305,7 @@ export default function StudioWorkspace({
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
                     body: { action: "film_analyze_shots", projectId, ...payload }
                   });
-                  if (error) throw error;
+                  if (error) throw new Error(await getFilmFunctionError(error, "NYX visual scene-analysis request failed."));
                   if (!data?.success) throw new Error(data?.error || "NYX could not understand the source scenes.");
                   return data;
                 }}
