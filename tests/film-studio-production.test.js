@@ -128,3 +128,12 @@ test("Film chat applies clip filter presets and vignette during automatic export
   assert.match(editor, /item\.clip\.clipEffect/);
   assert.match(editor, /if \(item\.clip\.vignette\)/);
 });
+
+
+test("Film chat follow-up style requests are routed back through the automatic editor", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /cinematic\|documentary\|dramatic\|emotional\|pacing/);
+  assert.match(workspace, /polish\|refine\|enhance\|improve\|make it more/);
+  assert.match(workspace, /const asksForLocalEdit = shouldRenderUploadedMedia/);
+  assert.match(workspace, /setFilmEditCommand\(\{/);
+});
