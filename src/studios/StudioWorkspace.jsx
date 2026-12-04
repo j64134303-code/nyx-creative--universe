@@ -1150,6 +1150,12 @@ export default function StudioWorkspace({
         const fitMode = /\b(?:fit|contain|show the whole frame)\b/i.test(creatorMessage) ? "contain" : /\b(?:fill frame|fill screen|crop to fill)\b/i.test(creatorMessage) ? "cover" : undefined;
         const mirrorX = /\b(?:mirror|flip)\s+(?:it\s+)?horizontally\b|\bhorizontal mirror\b/i.test(creatorMessage);
         const mirrorY = /\b(?:mirror|flip)\s+(?:it\s+)?vertically\b|\bvertical mirror\b/i.test(creatorMessage);
+        const clipEffect = /\bvintage|retro|old film\b/i.test(creatorMessage) ? "vintage" :
+          /\bnoir|film noir\b/i.test(creatorMessage) ? "noir" :
+          /\bdreamy|soft focus\b/i.test(creatorMessage) ? "dreamy" :
+          /\binvert(?:ed)? colours?|negative effect\b/i.test(creatorMessage) ? "invert" :
+          /\bsepia\b/i.test(creatorMessage) ? "sepia" : undefined;
+        const vignette = /\bvignette|darken the edges|dark edges\b/i.test(creatorMessage);
         const playbackRate = /\b(?:slow motion|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed)\b/i.test(creatorMessage) ? 0.5 :
           /\bquarter speed\b/i.test(creatorMessage) ? 0.25 :
           /\bdouble speed|twice as fast\b/i.test(creatorMessage) ? 2 :
@@ -1179,6 +1185,8 @@ export default function StudioWorkspace({
           fitMode,
           mirrorX: mirrorX || undefined,
           mirrorY: mirrorY || undefined,
+          clipEffect,
+          vignette: vignette || undefined,
           musicVolume: musicVolumeMatch ? Math.min(100, Number(musicVolumeMatch[1])) : undefined,
           dialogueVolume: dialogueVolumeMatch ? Math.min(100, Number(dialogueVolumeMatch[1])) : undefined,
           sfxVolume: sfxVolumeMatch ? Math.min(100, Number(sfxVolumeMatch[1])) : undefined,
