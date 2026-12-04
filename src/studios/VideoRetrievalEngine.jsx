@@ -60,18 +60,16 @@ function curatedKenyaProtestVideos() {
 }
 
 function isRelevantKenyaProtestRecord(title = "", description = "") {
-  // Search-result descriptions can contain unrelated links, hashtags and quoted posts.
-  // Require the event itself to be identified in the title; never let a stray word
-  // buried in a long description make an unrelated video look relevant.
+  // Generic riot/protest keywords are never enough for this project.
+  // Require a 2024 Finance Bill event AND an identifiable Kenyan county.
   const titleText = plain(title).toLowerCase();
   const descriptionText = plain(description).toLowerCase();
-  const kenyaInTitle = /\bkenya\b/.test(titleText);
-  const eventInTitle = /(finance\s*bill|anti.?tax|protest|occupy parliament|reject finance bill)/.test(titleText);
-  const explicitEventDescription = /\bkenya\b/.test(descriptionText) &&
-    /(finance\s*bill|reject finance bill|occupy parliament|anti.?tax protests?)/.test(descriptionText);
-  return kenyaInTitle && eventInTitle || explicitEventDescription;
+  const evidence = titleText + " " + descriptionText;
+  const eventMatch = /finance\s*bill|reject finance bill|anti.?tax protests?/.test(evidence);
+  const yearMatch = /\b2024\b/.test(evidence);
+  const kenyaCountyMatch = /\b(mombasa|kwale|kilifi|tana river|lamu|taita taveta|garissa|wajir|mandera|marsabit|isiolo|meru|tharaka nithi|embu|kitui|machakos|makueni|nyandarua|nyeri|kirinyaga|muranga|kiambu|turkana|west pokot|samburu|trans nzoia|uasin gishu|elgeyo marakwet|nandi|baringo|laikipia|nakuru|narok|kajiado|kericho|bomet|kakamega|vihiga|bungoma|busia|siaya|kisumu|homa bay|migori|kisii|nyamira|nairobi)\b/.test(evidence);
+  return eventMatch && yearMatch && kenyaCountyMatch;
 }
-
 
 function plain(value) {
   return String(value || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#\d+;/g, " ").replace(/\s+/g, " ").trim();
