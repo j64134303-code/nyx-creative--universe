@@ -2674,12 +2674,12 @@ async function createResearchResult(
         const pageInspected = pageText.trim().length >= 240;
         const path = parsedUrl.pathname.toLowerCase();
         const resourceType: ResearchSource["resourceType"] =
-          directFile || /\\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(rawUrl) ? "video" :
-          /\\.(jpe?g|png|gif|webp|svg)(?:$|[?#])/i.test(rawUrl) ? "image" :
-          /\\.(mp3|wav|m4a|ogg|flac)(?:$|[?#])/i.test(rawUrl) ? "audio" :
-          /\\.(pdf|docx?|pptx?|xlsx?|epub)(?:$|[?#])/i.test(rawUrl) ? "document" :
-          /\\.(csv|json|xlsx?)(?:$|[?#])/i.test(rawUrl) || /dataset|data\\//i.test(path + " " + title) ? "dataset" :
-          /youtube\\.com|youtu\\.be|tiktok\\.com|instagram\\.com|vimeo\\.com/i.test(host) ? "video" :
+          directFile || /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(rawUrl) ? "video" :
+          /\.(jpe?g|png|gif|webp|svg)(?:$|[?#])/i.test(rawUrl) ? "image" :
+          /\.(mp3|wav|m4a|ogg|flac)(?:$|[?#])/i.test(rawUrl) ? "audio" :
+          /\.(pdf|docx?|pptx?|xlsx?|epub)(?:$|[?#])/i.test(rawUrl) ? "document" :
+          /\.(csv|json|xlsx?)(?:$|[?#])/i.test(rawUrl) || /dataset|data\//i.test(path + " " + title) ? "dataset" :
+          /youtube\.com|youtu\.be|tiktok\.com|instagram\.com|vimeo\.com/i.test(host) ? "video" :
           /news|journal|article|report|paper|press-release/i.test(path + " " + title) ? "article" : "webpage";
         return {
           title, url: parsedUrl.toString(), description, platform: host, creator,
