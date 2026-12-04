@@ -165,10 +165,15 @@ export async function importDirectVideoUrl({ projectId, studioId = "film", url, 
     const declaredSize = Number(response.headers.get("content-length") || 0);
     if (declaredSize > MAX_FILE_BYTES) throw new Error("This video exceeds NYX's 50 MB project-file limit.");
     const blob = await response.blob();
-    if (!blob.size || (!blob.type.startsWith("video/") && !mediaPath)) throw new Error("The retrieved file is not a recognised video.");
+    const responseType = String(blob.type || response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    const isRecognisedVideo = responseType.startsWith("video/") || responseType === "application/octet-stream" || !responseType;
+    if (!blob.size || !mediaPath || !isRecognisedVideo) {
+      throw new Error("The video host did not return a playable video file" + (responseType ? " (received " + responseType + ")." : "."));
+    }
     if (blob.size > MAX_FILE_BYTES) throw new Error("This video exceeds NYX's 50 MB project-file limit.");
-    const extension = /\.(mp4|webm|mov)(?:$)/i.exec(parsed.pathname)?.[1] || (blob.type.includes("webm") ? "webm" : "mp4");
-    const file = new File([blob], "source-video-" + Date.now() + "." + extension, { type: blob.type || "video/" + extension });
+    const extension = /\.(mp4|webm|mov)(?:$)/i.exec(parsed.pathname)?.[1] || (responseType.includes("webm") ? "webm" : "mp4");
+    const inferredMime = extension.toLowerCase() === "webm" ? "video/webm" : extension.toLowerCase() === "mov" ? "video/quicktime" : "video/mp4";
+    const file = new File([blob], "source-video-" + Date.now() + "." + extension, { type: responseType.startsWith("video/") ? responseType : inferredMime });
     return await saveProjectAsset({ projectId, studioId, file, assetType: "video", metadata: { importedFrom: "direct-authorised-video-url", sourceUrl: String(sourceUrl || "").slice(0, 2000), sourceTitle: String(sourceTitle || "").slice(0, 300), description: String(description || "").slice(0, 1200), downloadUrl: parsed.origin + parsed.pathname, creator: String(creator || "").slice(0, 200), license: String(license || "").slice(0, 200), licenseUrl: String(licenseUrl || "").slice(0, 1000), attribution: String(attribution || "").slice(0, 1000), locationEvidence: String(locationEvidence || "").slice(0, 500), contentEvidence: String(contentEvidence || "").slice(0, 500), sourceAttributionRequired: true, draftUseOnly: !/CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license), publicationReuseStatus: /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) ? "source-licence-cleared" : "permission-not-established" } });
   } catch (error) {
     if (error?.name === "AbortError") throw new Error("The video download timed out after 45 seconds. No file was saved; try a smaller clip or another source.");
