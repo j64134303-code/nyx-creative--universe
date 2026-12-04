@@ -179,7 +179,7 @@ test("Automatic Film polish removes duplicate text and corrects music-track clas
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /const seenText = new Set\(\)/);
   assert.match(editor, /piano\|soundscape\|soundtrack\|instrumental music\|cinematic score/);
-  assert.match(editor, /type: "music", volume: Math\.min\(Number\(track\.volume \?\? 35\), 35\)/);
+  assert.match(editor, /correctedType === "music".*volume: Math\.min\(Number\(track\.volume \?\? 35\), 35\)/);
   assert.match(editor, /audioVolume: wantsNarration \? 38/);
 });
 
