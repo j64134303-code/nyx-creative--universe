@@ -162,7 +162,7 @@ test("Chat-directed Film edits preserve the existing timeline order and source r
 
 test("Film transitions render each incoming clip with its own framing settings", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(editor, /drawClipImage = \(target, clip = item\.clip, alpha = 1\)/);
+  assert.match(editor, /drawClipImage = \(target, clip = item\.clip, alpha = 1, clipTime = elapsed\)/);
   assert.match(editor, /drawClipImage\(next, nextItem\.clip, fade\)/);
 });
 
