@@ -1165,7 +1165,8 @@ export default function StudioWorkspace({
       }
       const asksForLocalEdit = isDirectTimelineEdit || shouldRenderUploadedMedia || importedResearchSources.length > 0 || (asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets && !explicitlyRequestsAIGeneration) || (shouldSearchAudioOnly && !asksForRealMedia);
       if (asksForLocalEdit) {
-        const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim();
+        const titleAfterFilmLabel = creatorMessage.match(/\b(?:film|video|movie)\s*:\s*\n\s*([A-Z][A-Z0-9'’ —:-]{5,70})/i)?.[1]?.trim();
+        const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim() || titleAfterFilmLabel;
         const aspectRatio = /\b(landscape|horizontal|16:9)\b/i.test(creatorMessage) ? "16:9" :
           /\b(square|1:1)\b/i.test(creatorMessage) ? "1:1" :
           /\b(vertical|portrait|reel|tiktok|9:16)\b/i.test(creatorMessage) ? "9:16" : undefined;
