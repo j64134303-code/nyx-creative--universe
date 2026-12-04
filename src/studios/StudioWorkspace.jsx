@@ -766,6 +766,12 @@ export default function StudioWorkspace({
         hasVideoProjectAssets && !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest &&
         /\b(edit|assemble|combine|join|arrange|reorder|trim|cut|split|transition|colour|color|grade|cinematic|documentary|dramatic|emotional|opening|ending|closing|title|overlay|subtitle|caption|narration|voiceover|voice-over|dialogue|soundtrack|music|song|sound effects?|sfx|export|render|polish|refine|enhance|improve)\b/i.test(creatorMessage) &&
         !(/\b(?:find|search|research|retrieve|download)\b[\s\S]{0,70}\b(?:videos?|clips?|footage)\b/i.test(creatorMessage) && !/\b(?:edit|assemble|combine|make|create|produce)\b/i.test(creatorMessage));
+       // Vague dissatisfaction is a clarification moment, not an AI-writing task.
+       // Keep it local so provider rate limits cannot turn a simple follow-up into an error.
+       const isVagueFilmFeedback = studioId === "film" && Boolean(projectForRequest) &&
+         hasVideoProjectAssets && !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest &&
+         /\b(this isn't what i wanted|this is not what i wanted|not what i asked for|that's not right|that is not right|wrong result|not the result|redo it|try again)\b/i.test(creatorMessage) &&
+         !/\b(change|make|add|remove|replace|use|keep|cut|trim|edit|fix|include|exclude)\b/i.test(creatorMessage);
       const asksForAudioTrack = studioId === "film" &&
         /\b(find|search|source|retrieve|download|fetch|obtain|add|include|use)\b[\s\S]{0,100}\b(music|soundtrack|score|song|track|audio)\b/i.test(creatorMessage);
       const shouldSearchAudioOnly = studioId === "film" && Boolean(projectForRequest) && !hasVisualProjectAssets &&
@@ -856,13 +862,20 @@ export default function StudioWorkspace({
           provider: "NYX",
           deliverables: []
         };
-      } else if (isDirectTimelineEdit) {
-        output = {
-          response: "NYX is completing your requested edit. It will show the finished results or the exact error preventing a task.",
-          sources: [],
-          provider: "NYX Film Editor",
-          deliverables: []
-        };
+       } else if (isDirectTimelineEdit) {
+         output = {
+           response: "NYX is completing your requested edit.",
+           sources: [],
+           provider: "NYX Film Editor",
+           deliverables: []
+         };
+       } else if (isVagueFilmFeedback) {
+         output = {
+           response: "What should I change in the video?",
+           sources: [],
+           provider: "NYX Film Editor",
+           deliverables: []
+         };
       } else if (isFilmEditRequest && !isTextOnlyProductionRequest) {
         let filmResearch = null;
         if (projectForRequest) {
