@@ -58,7 +58,18 @@ async function requestCommonsImages(query) {
   return Object.values(payload?.query?.pages || {});
 }
 
-function normalizeCommonsImagePages(pages) {
+function requestedPlaceFromMessage(message) {
+  const match = String(message || "").match(/\b(?:in|at|near|around|through|throughout|from|across)\s+(?:the\s+)?([a-z][a-z\s'-]{1,35}?)(?=\s+(?:during|between|for|about|with|using|from|on|filmed|recorded|shot|in|at|near|20\d{2}|19\d{2})\b|[,.;]|$)/i);
+  return String(match?.[1] || "").trim().replace(/\s+/g, " ");
+}
+
+function requestedActionFromMessage(message) {
+  return String(message || "").match(/\b(walk(?:ing|ed|s)?|run(?:ning|s)?|swim(?:ming|s)?|feed(?:ing|s)?|drink(?:ing|s)?|rest(?:ing|s)?)\b/i)?.[1] || "";
+}
+
+function normalizeCommonsImagePages(pages, message = "") {
+  const requestedPlace = requestedPlaceFromMessage(message);
+  const requestedAction = requestedActionFromMessage(message).toLowerCase();
   return pages.map(page => {
     const info = page.imageinfo?.[0];
     if (!info?.url || !String(info.mime || "").startsWith("image/")) return null;
@@ -67,7 +78,18 @@ function normalizeCommonsImagePages(pages) {
     const title = String(page.title || "").replace(/^File:/i, "");
     const description = plain(meta.ImageDescription?.value || meta.ObjectName?.value || "");
     const creator = plain(meta.Artist?.value || meta.Credit?.value || "");
-    const location = plain(meta.Location?.value || meta.LocationCreated?.value || meta.LocationOfCreation?.value || meta.ObjectLocation?.value || "");
+    const location = plain(meta.RecordingLocation?.value || meta.LocationCreated?.value || meta.LocationOfCreation?.value || meta.Location?.value || meta.ObjectLocation?.value || "");
+    const normalizedLocation = location.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const normalizedPlace = requestedPlace.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const locationMatches = !requestedPlace || Boolean(normalizedLocation && (" " + normalizedLocation + " ").includes(" " + normalizedPlace + " "));
+    const evidenceText = (title + " " + description).toLowerCase();
+    const actionMatches = !requestedAction || (requestedAction.startsWith("walk")
+      ? /\bwalk(?:ing|ed|s)?\b|\bmove(?:s|d)? by\b|\bstride(?:s|d)?\b/i.test(evidenceText)
+      : requestedAction.startsWith("run") ? /\brun(?:ning|s)?\b/i.test(evidenceText)
+      : requestedAction.startsWith("swim") ? /\bswim(?:ming|s)?\b/i.test(evidenceText)
+      : requestedAction.startsWith("feed") ? /\bfeed(?:ing|s)?\b|\bgraz(?:e|ing|es|ed)\b/i.test(evidenceText)
+      : requestedAction.startsWith("drink") ? /\bdrink(?:ing|s)?\b/i.test(evidenceText)
+      : /\brest(?:ing|s)?\b/i.test(evidenceText));
     const url = String(info.descriptionurl || ("https://commons.wikimedia.org/wiki/" + encodeURIComponent(page.title.replace(/ /g, "_"))));
     const downloadUrl = license.cleared && Number(info.size || 0) > 0 && Number(info.size || 0) <= MAX_IMAGE_BYTES ? String(info.url) : "";
     return {
@@ -85,8 +107,14 @@ function normalizeCommonsImagePages(pages) {
       fileSizeBytes: Number(info.size || 0),
       verified: true,
       reuseStatus: license.cleared && downloadUrl ? "reuse-cleared" : "reference-only",
-      filmingLocationStatus: location ? "verified" : "unverified",
-      locationEvidence: location ? "Commons metadata lists: " + location : "No explicit location metadata was found; use as a visual reference, not proof of the scene's location.",
+      locationRequired: Boolean(requestedPlace),
+      requestedPlace,
+      filmingLocationStatus: !requestedPlace ? (location ? "source-described" : "not-required") : locationMatches ? "verified" : "unverified",
+      locationEvidence: !requestedPlace
+        ? (location ? "Source location metadata: " + location : "No specific filming location was requested.")
+        : locationMatches ? "Recording-location metadata identifies the requested place: " + requestedPlace + " (" + location + ")."
+        : location ? "Source location metadata does not match requested place " + requestedPlace + ": " + location + "." : "No matching recording-location metadata was found for " + requestedPlace + ".",
+      contentMatchStatus: actionMatches,
       contentEvidence: description || title
     };
   }).filter(Boolean);
@@ -99,7 +127,7 @@ export async function searchFilmVisualReferences(message) {
   for (const query of queries) {
     try {
       const pages = await requestCommonsImages(query);
-      collected.push(...normalizeCommonsImagePages(pages));
+      collected.push(...normalizeCommonsImagePages(pages, message));
       // Stop once a useful batch exists; broad fallback terms should not swamp relevance.
       if (collected.length >= 8) break;
     } catch (error) {
@@ -115,6 +143,12 @@ export async function searchFilmVisualReferences(message) {
 export async function importFilmImageReference({ projectId, source }) {
   if (!projectId || !source?.downloadUrl || source?.mediaType !== "image" || source?.reuseStatus !== "reuse-cleared") {
     throw new Error("This image is reference-only or does not have a reuse-cleared direct file.");
+  }
+  if (source?.locationRequired && source?.filmingLocationStatus !== "verified") {
+    throw new Error("This image's recording location does not verify the requested place. It can remain a reference, but cannot be imported as location-matched footage.");
+  }
+  if (source?.contentMatchStatus === false) {
+    throw new Error("This image does not show the requested action in its source description. Keep it as a reference only.");
   }
   return importResearchMedia({ projectId, studioId: "film", mediaType: "image", source });
 }
