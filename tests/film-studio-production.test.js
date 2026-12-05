@@ -538,3 +538,22 @@ test("nationwide Kenya footage imports prioritize different recording locations"
   assert.match(workspace, /selectedResearchSources\.length >= 5/);
   assert.match(workspace, /county:/);
 });
+
+
+test("broad Kenya film research keeps publisher leads and prioritizes the actual event", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.ok(core.includes('return ["Kenya", "Finance Bill 2024", "Kenya protests 2024"'));
+  assert.ok(core.includes('"Kenya Finance Bill 2024 protest footage video recordings across Kenya during 2024'));
+  assert.ok(core.includes('tiktok|instagram|youtube|facebook|vimeo|pinterest|threads|x\\.com|twitter'));
+  assert.ok(core.includes("Search-result metadata suggests a Kenya protest/public-unrest connection"));
+  assert.ok(core.includes("Broad film research must retain broadcaster/news pages as reference leads"));
+});
+
+test("automatic soundtrack search uses short mood-focused licensed-audio queries", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.ok(editor.includes('["cinematic", "instrumental", "film score", "piano", "strings", "orchestral", ...moodTerms]'));
+  assert.ok(editor.includes("sorrowful ambient piano strings cinematic instrumental score"));
+  assert.ok(editor.includes("page_size: \"20\""));
+  assert.ok(editor.includes("No suitable openly licensed audio was found after three focused soundtrack searches."));
+  assert.ok(editor.includes("No compatible \" + task.type + \" result was found after three focused searches."));
+});
