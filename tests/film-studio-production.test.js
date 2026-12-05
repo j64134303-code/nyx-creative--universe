@@ -480,3 +480,18 @@ test("Film soundtrack search is not hidden behind the Kenya no-footage stop", as
   assert.ok(waitingEnd > waiting);
   assert.doesNotMatch(editor.slice(waiting, waitingEnd), /lastAutoCommandRef\.current = autoCommand\.id/);
 });
+
+
+test("Film production research uses a focused media action instead of generic text-only studio handoffs", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const start = workspace.indexOf("else if (isFilmEditRequest && !isTextOnlyProductionRequest)");
+  const end = workspace.indexOf("const allResearchSources =", start);
+  const researchBranch = workspace.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(researchBranch, /action: "film_production_research"/);
+  assert.doesNotMatch(researchBranch, /runStudioRequest\(/);
+  assert.match(core, /async function handleFilmProductionResearchRequest/);
+  assert.match(core, /createResearchResult\(true, context, client\)/);
+  assert.match(core, /body\.action === "film_production_research"/);
+});
