@@ -2589,7 +2589,8 @@ async function createResearchResult(
   requested: boolean,
   context: RequestContext,
   client: ReturnType<typeof createUserSupabaseClient>,
-  mediaOnlySearch = false
+  mediaOnlySearch = false,
+  forceAdvanced = false
 ): Promise<ResearchResult> {
   const unavailable: ResearchResult = {
     requested,
@@ -2679,8 +2680,8 @@ async function createResearchResult(
                   ? safeString(context.message, 1100) + " relevant images, photographs, diagrams and charts; actual downloadable video footage and video files; image and video archives; creator and publisher media libraries. Prioritise the exact requested subject. Keep articles and reference pages separate from actual media files."
                   : safeString(context.message, 700),
         topic: "general",
-        search_depth: targetedMediaSearch ? "advanced" : "basic",
-        max_results: targetedMediaSearch ? 12 : 8,
+        search_depth: targetedMediaSearch || forceAdvanced ? "advanced" : "basic",
+        max_results: targetedMediaSearch || forceAdvanced ? 12 : 8,
         ...(platformDomains.length ? { include_domains: platformDomains } : {}),
         include_answer: false,
         // Search snippets are candidates only; retrieve publisher page text before saving.
@@ -7146,8 +7147,18 @@ async function handleFilmResearchRequest(request: Request, body: Record<string, 
 }
 
 async function handleStudioResearchRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
-  const { client, context } = await buildRequestContext(request, body);
-  const research = await createResearchResult(true, context, client, false);
+  const searchType = safeString(body.searchType, 24).toLowerCase();
+  const searchDirectives: Record<string, string> = {
+    images: "Find relevant photographs and images. Return visual results, not articles as image results.",
+    videos: "Find relevant actual video footage, video files and video-library pages. Separate playable files from player-only references.",
+    news: "Prioritise current and historical news reporting, official statements and primary records. Include publication dates.",
+    documents: "Find primary documents, reports, research papers, PDFs, books and datasets.",
+    audio: "Find audio recordings, music, sound effects and audio libraries. Distinguish playable files from external pages."
+  };
+  const directive = searchDirectives[searchType] || "";
+  const researchBody = directive ? { ...body, message: safeString(body.message, MAX_MESSAGE_LENGTH) + " " + directive } : body;
+  const { client, context } = await buildRequestContext(request, researchBody);
+  const research = await createResearchResult(true, context, client, false, true);
   return filmJsonResponse({
     success: true,
     response: research.saveMessage,
