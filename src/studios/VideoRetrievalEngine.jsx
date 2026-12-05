@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { saveProjectAsset } from "./ProjectAssets";
+import { supabase } from "../lib/supabase";
 
 const MAX_BYTES = 50 * 1024 * 1024;
 const VIDEO_EXT = /\.(mp4|webm|ogv|ogg|mov|m4v)(?:$|[?#])/i;
@@ -165,6 +166,70 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
     const q = query.trim();
     const kenyaProtestSearch = isKenyaProtestQuery(q);
     try {
+      // Route the studio's visible search through the same authenticated live
+      // research service used by Film chat. The service combines Tavily with
+      // Commons/Internet Archive and returns page-inspected candidates.
+      let liveResearchNotice = "";
+      if (projectId) {
+        try {
+          const { data, error: researchError } = await supabase.functions.invoke("nyx-core", {
+            body: { action: "film_research", studioId: "film", projectId, message: q }
+          });
+          if (researchError) throw researchError;
+          if (!data?.success) throw new Error(data?.error || "Live research did not return a successful response.");
+          const researchSources = Array.isArray(data.sources) ? data.sources : Array.isArray(data.research?.sources) ? data.research.sources : [];
+          const liveVideos = researchSources
+            .filter(source => source?.resourceType === "video")
+            .map((source, index) => {
+              let sourceUrl = String(source.url || "");
+              let parsed;
+              try { parsed = new URL(sourceUrl); } catch { return null; }
+              if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) return null;
+              const host = parsed.hostname.replace(/^www\./i, "").toLowerCase();
+              let previewUrl = source.previewUrl || "";
+              if (!previewUrl && (host === "youtube.com" || host === "youtu.be" || host.endsWith(".youtube.com"))) {
+                const videoId = host === "youtu.be" ? parsed.pathname.split("/").filter(Boolean)[0] : parsed.searchParams.get("v") || parsed.pathname.split("/").filter(Boolean).pop();
+                if (videoId && /^[A-Za-z0-9_-]{6,20}$/.test(videoId)) previewUrl = "https://www.youtube-nocookie.com/embed/" + videoId;
+              }
+              return {
+                id: "live:" + sourceUrl,
+                provider: source.platform || host,
+                title: source.title || "Untitled video source",
+                description: source.description || "",
+                previewUrl: previewUrl || source.downloadUrl || "",
+                downloadUrl: source.downloadUrl || "",
+                sourceUrl,
+                creator: source.creator || "",
+                license: source.license || "Licence not established",
+                licenseUrl: source.licenseUrl || "",
+                reuseStatus: source.reuseStatus || "reference-only",
+                filmingLocationStatus: source.filmingLocationStatus || "unverified",
+                locationEvidence: source.locationEvidence || "Filming location not established by the source metadata.",
+                contentEvidence: source.contentEvidence || source.description || "",
+                size: Number(source.fileSizeBytes || 0),
+                mime: source.resourceType || "video/*",
+                date: source.publishedDate || ""
+              };
+            }).filter(Boolean);
+          const curated = kenyaProtestSearch ? curatedKenyaProtestVideos() : [];
+          const combinedLive = [...curated, ...liveVideos]
+            .filter((item, index, all) => all.findIndex(other => other.id === item.id) === index)
+            .slice(0, 40);
+          if (combinedLive.length) {
+            setItems(combinedLive);
+            setNotice("Live research returned " + liveVideos.length + " video candidate(s)" +
+              (curated.length ? " plus " + curated.length + " AP Archive reference previews" : "") +
+              ". Only confirmed direct video files can be imported; preview pages remain references. " +
+              (data.research?.saveMessage || ""));
+            return;
+          }
+          liveResearchNotice = data.research?.saveMessage || "Live research returned no video-file candidates.";
+        } catch (liveError) {
+          liveResearchNotice = "Live research could not be completed: " + String(liveError?.message || "provider unavailable").slice(0, 220);
+        }
+      } else {
+        liveResearchNotice = "Select a saved project to use NYX live research.";
+      }
       const params = new URLSearchParams({
         action: "query", generator: "search", gsrsearch: "filetype:video " + q,
         gsrnamespace: "6", gsrlimit: "30", prop: "imageinfo|categories",
@@ -249,9 +314,10 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
       const trustedEventVideos = kenyaProtestSearch ? curatedKenyaProtestVideos() : [];
       const combined = [...trustedEventVideos, ...commons, ...archive].filter((item, index, all) => all.findIndex(other => other.id === item.id) === index).slice(0, 40);
       setItems(combined);
-      setNotice(combined.length
-        ? "Found " + combined.length + " video candidates. Direct video files can be added to a private working draft; external player-only previews can be watched but cannot be placed on the editable timeline."
-        : "No matching video candidates were returned. Try a broader subject, place or event term.");
+      setNotice((combined.length
+        ? "Found " + combined.length + " archive video candidates. Direct video files can be added to a private working draft; external player-only previews cannot be placed on the editable timeline."
+        : "No matching video candidates were returned by the archive fallback. Try a broader subject or different search terms.") +
+        (liveResearchNotice ? " Live research: " + liveResearchNotice : ""));
     } catch (err) {
       setError(err.message || "Video search failed.");
     } finally { setBusy(false); }

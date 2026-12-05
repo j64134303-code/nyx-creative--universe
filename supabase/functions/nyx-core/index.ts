@@ -2559,7 +2559,8 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
 async function createResearchResult(
   requested: boolean,
   context: RequestContext,
-  client: ReturnType<typeof createUserSupabaseClient>
+  client: ReturnType<typeof createUserSupabaseClient>,
+  mediaOnlySearch = false
 ): Promise<ResearchResult> {
   const unavailable: ResearchResult = {
     requested,
@@ -2599,10 +2600,10 @@ async function createResearchResult(
     /\b(tiktok|instagram|youtube|facebook|vimeo|pinterest|threads|x\.com|twitter)\b/i.test(context.message) &&
     /\b(find|search|research|locate|discover|show|collect|retrieve|download|fetch|source|obtain)\b/i.test(context.message) &&
     /\b(videos?|clips?|posts?|reels?|shorts?)\b/i.test(context.message);
-  const filmFootageSearch = context.studio.id === "film" &&
+  const filmFootageSearch = context.studio.id === "film" && (mediaOnlySearch ||
     (/\b(create|make|produce|generate|edit|assemble|build|turn)\b/i.test(context.message) &&
       /\b(video|film|montage|reel|trailer|footage|clip|sequence)\b/i.test(context.message) ||
-      /\b(real|public|news|archive|historical)\b[\s\S]{0,80}\b(footage|videos?|clips?|photos?|images?)\b/i.test(context.message));
+      /\b(real|public|news|archive|historical)\b[\s\S]{0,80}\b(footage|videos?|clips?|photos?|images?)\b/i.test(context.message)));
   const targetedMediaSearch = soundVideoSearch || publicVideoSearch || filmFootageSearch;
   const [commonsSources, archiveSources] = context.studio.id === "film" && targetedMediaSearch
     ? await Promise.all([
@@ -2638,7 +2639,9 @@ async function createResearchResult(
       signal: controller.signal,
       body: JSON.stringify({
         api_key: TAVILY_API_KEY,
-        query: soundVideoSearch
+        query: mediaOnlySearch
+          ? safeString(context.message, 1100) + " downloadable stock video footage clips, direct video files and video-library item pages from Pexels, Pixabay, Coverr, Mixkit, Videvo, Wikimedia Commons and Internet Archive. Search for the requested subject itself. Exclude tutorials, articles and unrelated reference pages."
+          : soundVideoSearch
           ? safeString(context.message, 1400) + " exact sound audio uses public videos posts creator links"
           : publicVideoSearch
             ? safeString(context.message, 1200) + " public video posts original video links creator profile platform plus downloadable footage from public video libraries and archives; include creator-enabled downloads and permissive reuse sources"
@@ -2731,7 +2734,7 @@ async function createResearchResult(
           : "";
         const path = parsedUrl.pathname.toLowerCase();
         const resourceType: ResearchSource["resourceType"] =
-          directFile || /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(rawUrl) ? "video" :
+          directFile || /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(rawUrl) || (filmFootageSearch && videoLibraryPage) ? "video" :
           /\.(jpe?g|png|gif|webp|svg)(?:$|[?#])/i.test(rawUrl) ? "image" :
           /\.(mp3|wav|m4a|ogg|flac)(?:$|[?#])/i.test(rawUrl) ? "audio" :
           /\.(pdf|docx?|pptx?|xlsx?|epub)(?:$|[?#])/i.test(rawUrl) ? "document" :
@@ -6419,10 +6422,49 @@ async function handleEngineStatusRequest(request: Request): Promise<Response> {
     await authenticateRequest(request);
     const runwayConfigured = Boolean(Deno.env.get("RUNWAYML_API_SECRET"));
     const tiktokConfigured = Boolean(Deno.env.get("TIKTOK_CLIENT_KEY") && Deno.env.get("TIKTOK_CLIENT_SECRET") && Deno.env.get("TIKTOK_TOKEN_ENCRYPTION_KEY"));
+    let tavilyStatus = TAVILY_API_KEY ? "configured_unverified" : "missing_credentials";
+    let tavilyNote = TAVILY_API_KEY
+      ? "API key is present, but a live search has not been confirmed."
+      : "Add TAVILY_API_KEY to Supabase Edge Function secrets.";
+    if (TAVILY_API_KEY) {
+      const researchController = new AbortController();
+      const researchTimeout = setTimeout(() => researchController.abort(), 7000);
+      try {
+        const researchResponse = await fetch("https://api.tavily.com/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: researchController.signal,
+          body: JSON.stringify({
+            api_key: TAVILY_API_KEY,
+            query: "wildlife stock video footage Pexels Pixabay",
+            topic: "general",
+            search_depth: "basic",
+            max_results: 1,
+            include_answer: false,
+            include_raw_content: false
+          })
+        });
+        if (researchResponse.ok) {
+          const researchPayload = await researchResponse.json();
+          tavilyStatus = "connected";
+          tavilyNote = "Live Tavily search succeeded. " + (Array.isArray(researchPayload?.results) ? researchPayload.results.length : 0) + " test result(s) returned.";
+        } else {
+          tavilyStatus = researchResponse.status === 429 ? "rate_limited" : "provider_error";
+          tavilyNote = "Live Tavily check returned HTTP " + researchResponse.status + ". Check the provider key, account quota and service status.";
+        }
+      } catch (researchError) {
+        tavilyStatus = researchError?.name === "AbortError" ? "timeout" : "provider_error";
+        tavilyNote = researchError?.name === "AbortError"
+          ? "Live Tavily check timed out after 7 seconds."
+          : "Live Tavily check could not reach the provider.";
+      } finally {
+        clearTimeout(researchTimeout);
+      }
+    }
     const engines = [
       { id: "nyx-ai-groq", name: "NYX AI — Groq", category: "AI", status: GROQ_API_KEY ? "configured_unverified" : "missing_credentials", note: GROQ_API_KEY ? "API key is present; live model request not tested by this check." : "Add GROQ_API_KEY to Supabase Edge Function secrets." },
       { id: "nyx-ai-openrouter", name: "NYX AI — OpenRouter fallback", category: "AI", status: OPENROUTER_API_KEY ? "configured_unverified" : "missing_credentials", note: OPENROUTER_API_KEY ? "API key is present; live model request not tested by this check." : "Add OPENROUTER_API_KEY to Supabase Edge Function secrets." },
-      { id: "research-tavily", name: "Web research — Tavily", category: "Research", status: TAVILY_API_KEY ? "configured_unverified" : "missing_credentials", note: TAVILY_API_KEY ? "API key is present; a live search has not been run." : "Add TAVILY_API_KEY to enable Tavily-backed search." },
+      { id: "research-tavily", name: "Web research — Tavily", category: "Research", status: tavilyStatus, note: tavilyNote },
       { id: "video-runway", name: "AI video generation — Runway", category: "Media", status: runwayConfigured ? "configured_unverified" : "missing_credentials", note: runwayConfigured ? "Secret is present; use Film Studio's read-only Runway connection check to verify it. Generation is not tested here." : "Add RUNWAYML_API_SECRET. Paid generations still require your approval." },
       { id: "tiktok", name: "TikTok account connection and publishing", category: "Publishing", status: tiktokConfigured ? "configured_unverified" : "missing_credentials", note: tiktokConfigured ? "OAuth secrets are present; connect a creator account in Account and complete TikTok authorization." : "Requires TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET and TIKTOK_TOKEN_ENCRYPTION_KEY, plus TikTok app permissions." },
       { id: "speech-transcription", name: "Speech transcription — Groq Whisper", category: "Audio", status: GROQ_API_KEY ? "configured_unverified" : "missing_credentials", note: GROQ_API_KEY ? "Uses the Groq key; a live transcription has not been tested." : "Requires GROQ_API_KEY." },
@@ -7040,7 +7082,10 @@ async function handleFilmShotAnalysisRequest(request: Request, body: Record<stri
 async function handleFilmResearchRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
   const { client, context } = await buildRequestContext(request, body);
   if (context.studio.id !== "film") throw new Error("Film research requests must use the Film & Video Studio.");
-  const research = await createResearchResult(detectResearchRequest(context.message), context, client);
+  // This endpoint is invoked only by an explicit Film research/search action.
+  // Do not re-run conversational intent detection on a short search phrase
+  // such as "African elephants" or "waterfall footage".
+  const research = await createResearchResult(true, context, client, true);
   return filmJsonResponse({
     success: true,
     response: research.saveMessage,

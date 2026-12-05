@@ -630,3 +630,30 @@ test("Groq voice rate limits preserve the written script and completed speech se
   assert.match(editor, /timed script captions added; voice audio is still pending/);
   assert.match(editor, /Partial voice generation:/);
 });
+
+
+test("Film Video Retrieval uses authenticated live research and classifies stock-library video pages", async () => {
+  const retrieval = await read("../src/studios/VideoRetrievalEngine.jsx");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(retrieval, /supabase\.functions\.invoke\("nyx-core"/);
+  assert.match(retrieval, /action: "film_research"/);
+  assert.match(retrieval, /source\?\.resourceType === "video"/);
+  assert.match(retrieval, /Live research returned/);
+  assert.match(core, /createResearchResult\(true, context, client, true\)/);
+  assert.match(core, /mediaOnlySearch = false/);
+  assert.ok(core.includes("mediaOnlySearch") && core.includes("downloadable stock video footage clips"));
+  assert.match(core, /filmFootageSearch && videoLibraryPage/);
+  assert.match(retrieval, /previewUrl: previewUrl \|\| source\.downloadUrl \|\| ""/);
+});
+
+
+test("Account connection checks perform a real read-only Tavily search", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const handlerStart = core.indexOf("async function handleEngineStatusRequest");
+  const handler = core.slice(handlerStart, handlerStart + 5000);
+  assert.match(handler, /https:\/\/api\.tavily\.com\/search/);
+  assert.match(handler, /max_results: 1/);
+  assert.match(handler, /tavilyStatus = "connected"/);
+  assert.match(handler, /tavilyStatus = researchResponse\.status === 429 \? "rate_limited" : "provider_error"/);
+  assert.match(handler, /Live Tavily check timed out after 7 seconds/);
+});
