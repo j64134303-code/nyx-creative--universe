@@ -116,6 +116,50 @@ export async function listProjectAssets({ projectId, studioId } = {}) {
   }));
 }
 
+async function verifyPlayableVideoBlob(blob) {
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    return await new Promise((resolve, reject) => {
+      const video = document.createElement("video");
+      let duration = 0, seeked = false, frameReady = false, settled = false;
+      const timeout = setTimeout(() => finish(new Error("The downloaded file could not be decoded and seeked by the browser. NYX did not import it.")), 15000);
+      const finish = (error, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+        if (error) reject(error); else resolve(value);
+      };
+      const complete = () => {
+        if (seeked && frameReady && video.videoWidth > 0 && video.videoHeight > 0) finish(null, duration);
+      };
+      video.preload = "auto";
+      video.muted = true;
+      video.playsInline = true;
+      video.onloadedmetadata = () => {
+        duration = Number(video.duration);
+        if (!Number.isFinite(duration) || duration <= 0) {
+          finish(new Error("The downloaded file has no readable video duration."));
+          return;
+        }
+        const target = Math.min(Math.max(0.05, duration * 0.25), Math.max(0.05, duration - 0.05));
+        try { video.currentTime = target; }
+        catch { finish(new Error("The downloaded file cannot seek to a video frame.")); }
+      };
+      video.onloadeddata = () => { frameReady = video.readyState >= 2; complete(); };
+      video.oncanplay = () => { frameReady = video.readyState >= 2; complete(); };
+      video.onseeked = () => { seeked = true; complete(); };
+      video.onerror = () => finish(new Error("The downloaded file is not playable in this browser or uses an unsupported codec."));
+      video.src = objectUrl;
+      video.load();
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export async function deleteProjectAsset(asset) {
   const user = await getOwner();
   if (!asset?.id || !asset?.storage_path) throw new Error("Invalid project asset.");
@@ -174,8 +218,33 @@ export async function importDirectVideoUrl({ projectId, studioId = "film", url, 
     if (blob.size > MAX_FILE_BYTES) throw new Error("This video exceeds NYX's 50 MB project-file limit.");
     const extension = /\.(mp4|webm|mov)(?:$)/i.exec(parsed.pathname)?.[1] || (responseType.includes("webm") ? "webm" : "mp4");
     const inferredMime = extension.toLowerCase() === "webm" ? "video/webm" : extension.toLowerCase() === "mov" ? "video/quicktime" : "video/mp4";
+    const playableDuration = await verifyPlayableVideoBlob(blob);
     const file = new File([blob], "source-video-" + Date.now() + "." + extension, { type: responseType.startsWith("video/") ? responseType : inferredMime });
-    return await saveProjectAsset({ projectId, studioId, file, assetType: "video", metadata: { importedFrom: "direct-download-video-url", sourceUrl: String(sourceUrl || "").slice(0, 2000), sourceTitle: String(sourceTitle || "").slice(0, 300), description: String(description || "").slice(0, 1200), downloadUrl: parsed.origin + parsed.pathname, creator: String(creator || "").slice(0, 200), license: String(license || "").slice(0, 200), licenseUrl: String(licenseUrl || "").slice(0, 1000), attribution: String(attribution || "").slice(0, 1000), locationEvidence: String(locationEvidence || "").slice(0, 500), contentEvidence: String(contentEvidence || "").slice(0, 500), sourceAttributionRequired: true, draftUseOnly: !/CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license), publicationReuseStatus: /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) ? "source-licence-cleared" : "permission-not-established", privateDraftNotice: /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) ? "" : "Imported for private working-draft editing only. Public reuse permission is not established; verify rights before publication." } });
+    const licenceCleared = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license);
+    return await saveProjectAsset({
+      projectId, studioId, file, assetType: "video",
+      metadata: {
+        importedFrom: "direct-download-video-url",
+        sourceUrl: String(sourceUrl || "").slice(0, 2000),
+        sourceTitle: String(sourceTitle || "").slice(0, 300),
+        description: String(description || "").slice(0, 1200),
+        downloadUrl: parsed.origin + parsed.pathname,
+        creator: String(creator || "").slice(0, 200),
+        license: String(license || "").slice(0, 200),
+        licenseUrl: String(licenseUrl || "").slice(0, 1000),
+        attribution: String(attribution || "").slice(0, 1000),
+        locationEvidence: String(locationEvidence || "").slice(0, 500),
+        contentEvidence: String(contentEvidence || "").slice(0, 500),
+        durationSeconds: playableDuration,
+        playbackVerified: true,
+        playbackVerification: "browser-decoded-and-seeked",
+        playbackVerifiedAt: new Date().toISOString(),
+        sourceAttributionRequired: true,
+        draftUseOnly: !licenceCleared,
+        publicationReuseStatus: licenceCleared ? "source-licence-cleared" : "permission-not-established",
+        privateDraftNotice: licenceCleared ? "" : "Imported for private working-draft editing only. Public reuse permission is not established; verify rights before publication."
+      }
+    });
   } catch (error) {
     if (error?.name === "AbortError") throw new Error("The video download timed out after 45 seconds. No file was saved; try a smaller clip or another source.");
     throw error;
