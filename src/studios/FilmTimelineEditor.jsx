@@ -309,6 +309,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [autoShotAnalysisError, setAutoShotAnalysisError] = useState("");
   const shotAnalysisStartedRef = useRef("");
   const lastAutoCommandRef = useRef("");
+  const autoAudioOnlyAttemptedRef = useRef(new Set());
   const autoAudioStatusRef = useRef("");
   const autoBeatStatusRef = useRef("");
   const hasLocalSavedRef = useRef(false);
@@ -1830,28 +1831,20 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
       return;
     }
-    if (!visualAssets.length && requiresVerifiedKenyaFinanceBillEvidence && autoCommand.sourceSearchCompleted) {
-      lastAutoCommandRef.current = autoCommand.id;
-      const savedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl).length;
-      const failure = savedVideoCount
-        ? "NYX found " + savedVideoCount + " saved video file(s), but none has source metadata verifying the Kenya 2024 Finance Bill protests. Those unrelated or unverified clips were excluded."
-        : "NYX found no downloadable video file with evidence verifying the Kenya 2024 Finance Bill protests. The news videos it found are player-only references, not editable files. No unrelated footage was used.";
-      setMessage(failure);
-      setError(failure);
-      onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
-      return;
-    }
     if (!visualAssets.length) {
       const audioOnlyRequest = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(prompt);
-      if (audioOnlyRequest && onSaveAudio) {
-        lastAutoCommandRef.current = autoCommand.id;
+      if (audioOnlyRequest && onSaveAudio && !autoAudioOnlyAttemptedRef.current.has(autoCommand.id)) {
+        // Run soundtrack discovery once, then leave this command pending for footage.
+        autoAudioOnlyAttemptedRef.current.add(autoCommand.id);
         (async () => {
           try {
             autoAudioStatusRef.current = "";
-            const audioQuery = String(autoCommand.prompt || "")
-              .replace(/\b(?:please\s+)?(?:find|search(?:\s+for)?|source|retrieve|add|include|put|place|choose|create|make)\b/gi, " ")
-              .replace(/\b(?:to|for|in|into)\s+(?:my\s+)?(?:film|video|movie|edit|montage|reel|scene)\b/gi, " ")
-              .replace(/[^a-z0-9\s]/gi, " ").replace(/\s+/g, " ").trim().slice(0, 160) || "cinematic background music sound effects";
+            const audioPrompt = String(autoCommand.prompt || "").toLowerCase();
+            const audioQuery = /sad|sorrow|grief|rage|defiant|controlled anger/.test(audioPrompt)
+              ? "dark emotional cinematic orchestral instrumental sorrow building to defiant hopeful strings and percussion"
+              : /comedy|funny|meme/.test(audioPrompt)
+                ? "upbeat playful comedy instrumental background music"
+                : "cinematic instrumental film soundtrack";
             const params = new URLSearchParams({ q: audioQuery, license_type: "commercial,modification", filter_dead: "true", page_size: "12", mature: "false" });
             const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
             if (!response.ok) throw new Error("The open audio library could not complete this search.");
@@ -1860,16 +1853,28 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             if (!candidate) throw new Error("No suitable openly licensed audio was found. Try a more specific sound or soundtrack description.");
             const imported = await importOpenverseAudio(candidate);
             if (!imported) throw new Error(autoAudioStatusRef.current || "NYX could not import the selected audio.");
-            onAutoResult?.({ id: autoCommand.id, success: true, message: "I found and saved the audio in this project's Files and added it to the project soundtrack. " + autoAudioStatusRef.current + " No video footage was available yet, so I have not rendered a video." });
+            setMessage("Production stage 1 complete: soundtrack saved. " + autoAudioStatusRef.current + " NYX is waiting for eligible footage before assembling the film.");
           } catch (audioError) {
-            onAutoResult?.({ id: autoCommand.id, success: false, message: audioError.message || "NYX could not complete the audio search." });
+            autoAudioStatusRef.current = "Soundtrack stage could not complete: " + (audioError.message || "audio search unavailable");
+            setAudioSearchError(autoAudioStatusRef.current);
+            setMessage(autoAudioStatusRef.current + " NYX is keeping the film request open while footage retrieval continues.");
           }
         })();
         return;
       }
-      // Keep the command pending. When the retrieval engine imports verified
-      // footage and refreshes project assets, this effect runs again and starts
-      // the edit automatically instead of permanently consuming the command.
+      // Keep the same production command pending between stages. Never consume
+      // it or export a blank film when the requested real footage is unavailable.
+      if (!visualAssets.length && requiresVerifiedKenyaFinanceBillEvidence && autoCommand.sourceSearchCompleted) {
+            lastAutoCommandRef.current = autoCommand.id;
+            const savedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl).length;
+            const failure = savedVideoCount
+              ? "NYX found " + savedVideoCount + " saved video file(s), but none has source metadata verifying the Kenya 2024 Finance Bill protests. Those unrelated or unverified clips were excluded."
+              : "NYX found no downloadable video file with evidence verifying the Kenya 2024 Finance Bill protests. The news videos it found are player-only references, not editable files. No unrelated footage was used.";
+            setMessage(failure);
+            setError(failure);
+            onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
+            return;
+          }
       setMessage(requiresRealFootage
         ? "NYX is waiting for verified real video footage to arrive in Project Files. It will assemble the edit as soon as footage is imported."
         : "NYX is waiting for usable photos or videos in Project Files. It will assemble the edit as soon as media is imported.");
