@@ -2,23 +2,23 @@ const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
 const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
 
 function plain(value) {
-  return String(value || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#\\d+;/g, " ").replace(/\\s+/g, " ").trim();
+  return String(value || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#\d+;/g, " ").replace(/\s+/g, " ").trim();
 }
 
 function licenseDetails(meta = {}) {
   const name = plain(meta.LicenseShortName?.value || meta.License?.value || "");
   const url = plain(meta.LicenseUrl?.value || "");
   const key = (name + " " + url).toLowerCase();
-  const allowed = /\\bcc[\\s-]?0\\b|public domain|\\bcc[\\s-]?by(?:[\\s-]?sa)?\\b|creative commons attribution/i.test(key) &&
-    !/non.?commercial|no.?derivatives|\\bnd\\b|\\bnc\\b/.test(key);
+  const allowed = /\bcc[\s-]?0\b|public domain|\bcc[\s-]?by(?:[\s-]?sa)?\b|creative commons attribution/i.test(key) &&
+    !/non.?commercial|no.?derivatives|\bnd\b|\bnc\b/.test(key);
   return { name: name || "Licence not established", url, cleared: allowed };
 }
 
 function queryForImages(message) {
   return String(message || "")
-    .replace(/https?:\\/\\/\\S+/g, " ")
-    .replace(/\\b(?:please|nyx|find|search|research|look for|show me|give me|collect|gather|pictures?|photos?|images?|visual references?|references?|footage|videos?|clips?|scenarios?|scenes?|shots?|about|for my film|for the movie|for the documentary|every detail|all details|preferably|prefer|downloadable|photograph|photography|real)\\b/gi, " ")
-    .replace(/\\s+/g, " ").trim().slice(0, 180) || String(message || "").slice(0, 180);
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/\b(?:please|nyx|find|search|research|look for|show me|give me|collect|gather|pictures?|photos?|images?|visual references?|references?|footage|videos?|clips?|scenarios?|scenes?|shots?|about|for my film|for the movie|for the documentary|every detail|all details|preferably|prefer|downloadable|photograph|photography|real)\b/gi, " ")
+    .replace(/\s+/g, " ").trim().slice(0, 180) || String(message || "").slice(0, 180);
 }
 
 function imageSearchQueries(message) {
@@ -26,8 +26,8 @@ function imageSearchQueries(message) {
   const lower = q.toLowerCase();
   const candidates = [q];
   // Relax long natural-language prompts into useful subject/place searches.
-  const subject = lower.match(/\\b(elephants?|lions?|giraffes?|zebras?|rhinos?|buffalo|birds?|wildlife|protests?|riots?|waterfalls?|beaches?|mountains?|hotels?|streets?|markets?)\\b/)?.[0];
-  const place = lower.match(/\\b(amboseli|masai mara|maasai mara|tsavo|nairobi|kenya|mombasa|kisumu|nakuru|tanzania|uganda)\\b/)?.[0];
+  const subject = lower.match(/\b(elephants?|lions?|giraffes?|zebras?|rhinos?|buffalo|birds?|wildlife|protests?|riots?|waterfalls?|beaches?|mountains?|hotels?|streets?|markets?)\b/)?.[0];
+  const place = lower.match(/\b(amboseli|masai mara|maasai mara|tsavo|nairobi|kenya|mombasa|kisumu|nakuru|tanzania|uganda)\b/)?.[0];
   if (subject && place) candidates.push(subject + " " + place);
   if (subject) candidates.push(subject + " Kenya");
   if (subject === "elephant" || subject === "elephants") candidates.push("African elephants");
