@@ -2439,7 +2439,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       plain("RecordingLocation"), plain("LocationShot"), plain("PlaceOfCreation"),
       plain("ObjectLocation"), ...coordinateFields
     ].filter(Boolean);
-    const requestedPlace = extractRequestedRecordingPlace(message);
+    const extractedPlace = extractRequestedRecordingPlace(message);\n    const requestedPlace = extractedPlace && !/^kenya$/i.test(extractedPlace) ? extractedPlace : "";
     const locationEvidence = requestedPlace
       ? findRequestedPlaceRecordingLocationEvidence(locationFields, requestedPlace)
       : isKenyaRequest ? findKenyaRecordingLocationEvidence(locationFields, isKenyaWide) : "";
@@ -2567,7 +2567,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         metadata.locationscreated, metadata.location, metadata.spatial, metadata.coverage,
         doc.location, doc.spatial
       ];
-      const requestedPlace = extractRequestedRecordingPlace(message);
+      const extractedPlace = extractRequestedRecordingPlace(message);\n      const requestedPlace = extractedPlace && !/^kenya$/i.test(extractedPlace) ? extractedPlace : "";
       const locationEvidence = requestedPlace
         ? findRequestedPlaceRecordingLocationEvidence(recordingLocationFields, requestedPlace)
         : isKenyaRequest ? findKenyaRecordingLocationEvidence(recordingLocationFields, isKenyaWide) : "";
