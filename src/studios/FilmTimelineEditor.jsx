@@ -37,12 +37,12 @@ function hasVerifiedKenyaFinanceBillEvidence(asset) {
     metadata.sourceUrl,
     metadata.originalSourceUrl
   ].filter(Boolean).join(" ").toLowerCase();
-  const identifiesKenya = /\bkenya\b|\bnairobi\b|\bmombasa\b|\bkisumu\b|\bnakuru\b/.test(evidence) ||
-    /recording-location metadata identifies county:\s*[a-z ]+/.test(evidence) ||
-    /mapped to [a-z ]+ county, kenya/.test(evidence);
-  const identifiesFinanceBillProtests = /finance bill|anti.?tax protest|tax bill protest|finance bill demonstration/.test(evidence);
+  // Subject and event-date evidence matter; filming location is optional.
+  // This gate prevents unrelated footage from being labelled as Finance Bill
+  // material without rejecting a matching clip just because its location is absent.
+  const identifiesFinanceBillProtests = /finance bill|anti.?tax protest|tax bill protest|finance bill demonstration|finance bill 2024|kenya protests 2024/.test(evidence);
   const identifies2024 = /\b2024\b|june 20|june 25/.test(evidence);
-  return identifiesKenya && identifiesFinanceBillProtests && identifies2024;
+  return identifiesFinanceBillProtests && identifies2024;
 }
 function clipSpeedRange(clip) {
   const base = clamp(clip?.playbackRate || 1, 0.25, 4);
