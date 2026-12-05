@@ -447,3 +447,32 @@ test("Film Studio isolates retrieval and editor render failures so chat and proj
   assert.match(workspace, /label="Timeline editor"[\s\S]*?<FilmTimelineEditor/);
   assert.match(workspace, /Try this section again/);
 });
+
+
+test("Film production keeps one command alive across independent audio and footage stages", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(editor, /autoTimelineResetRef/);
+  assert.match(editor, /autoAudioCommandRef/);
+  assert.match(editor, /Reset once per task/);
+  assert.match(editor, /A later import updates assets and resumes this exact task/);
+  assert.match(editor, /Soundtrack saved to this project's Files/);
+  assert.match(editor, /autoCommand\.autoDirector \? " The film task remains open/);
+  assert.match(workspace, /onImported=\{async \(\) => \{ const refreshed = await listProjectAssets\(\{ projectId \}\); setProjectAssets\(refreshed\); \}\}/);
+});
+
+test("Film scene analysis does not consume an empty first attempt before footage arrives", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /if \(!analysableSourceVideos\.length\) \{[\s\S]*?setAutoShotAnalysisCommandId\(autoCommand\.id\);\s*return;/);
+  assert.match(editor, /shotAnalysisStartedRef\.current = autoCommand\.id/);
+  assert.match(editor, /setAutoShotAnalysisCommandId\("+"\)/);
+});
+
+test("Film soundtrack search is not hidden behind the Kenya no-footage stop", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const noVisuals = editor.indexOf("if (!visualAssets.length) {");
+  const audioSearch = editor.indexOf("const wantsAudio =", noVisuals);
+  const waiting = editor.indexOf("Do not consume a full-film command", noVisuals);
+  assert.ok(noVisuals >= 0 && audioSearch > noVisuals && waiting > audioSearch);
+  assert.doesNotMatch(editor.slice(noVisuals, waiting), /lastAutoCommandRef\.current = autoCommand\.id/);
+});
