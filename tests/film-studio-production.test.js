@@ -646,7 +646,7 @@ test("Film Video Retrieval uses authenticated live research and classifies stock
   assert.match(core, /createResearchResult\(true, context, client, true\)/);
   assert.match(core, /mediaOnlySearch = false/);
   assert.ok(core.includes("mediaOnlySearch") && core.includes("downloadable stock video footage clips"));
-  assert.match(core, /filmFootageSearch && videoLibraryPage/);
+  assert.match(core, /mediaDiscoverySearch && videoLibraryPage/);
   assert.match(retrieval, /previewUrl: previewUrl \|\| source\.downloadUrl \|\| ""/);
 });
 
@@ -746,4 +746,21 @@ test("Universal Film retrieval recognises riots, scenarios, attractions, hotels 
   }
   assert.match(categories, /matchedSubjectGroups\.map\(group => group\.terms\[0\]\)/);
   assert.doesNotMatch(categories, /return \[.*African wildlife/);
+});
+
+
+test("Universal studio research retrieves multimodal results and shares them with every studio", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const hub = await read("../src/ResearchHub.jsx");
+  assert.match(core, /async function handleStudioResearchRequest/);
+  assert.match(core, /body\.action === "studio_research"/);
+  assert.match(core, /const mediaDiscoverySearch = mediaOnlySearch/);
+  assert.match(core, /include_images: true/);
+  assert.match(core, /const tavilyImages: ResearchSource\[\]/);
+  assert.match(core, /searchCommonsVideos\(context\.message\)/);
+  assert.match(core, /searchInternetArchiveVideos\(context\.message\)/);
+  assert.match(hub, /action: "studio_research"/);
+  assert.match(hub, /resourceType: source\.resourceType/);
+  assert.match(hub, /source\.resourceType === "image"/);
+  assert.match(hub, /reuseStatus: source\.reuseStatus/);
 });

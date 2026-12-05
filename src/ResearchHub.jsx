@@ -418,6 +418,7 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
         "nyx-core",
         {
           body: {
+            action: "studio_research",
             message: question,
             studioId: typeof studio === "object" && studio?.id ? studio.id : "research",
             studioName,
@@ -582,9 +583,16 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
           url: source.url,
           notes: item.content,
           category: "Research",
-          rights: "Public viewing only",
+          rights: source.license || (source.reuseStatus === "reuse-cleared" ? "Reuse-cleared under listed licence" : "Reference only; reuse not verified"),
           studio: activeConversation.studio || studioName,
-          type: "research",
+          type: source.resourceType || "research",
+          resourceType: source.resourceType || "webpage",
+          previewUrl: source.previewUrl || (source.resourceType === "image" ? source.url : undefined),
+          downloadUrl: source.downloadUrl || undefined,
+          license: source.license || undefined,
+          licenseUrl: source.licenseUrl || undefined,
+          attribution: source.attribution || undefined,
+          reuseStatus: source.reuseStatus || "reference-only",
           source: "NYX Research"
         }))
       );
@@ -921,8 +929,17 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
                           </div>
 
                           {item.sources.map((source, index) => (
-                            <a
+                            <div
                               key={`${item.id}-source-${index}`}
+                              style={{ display: "flex", flexDirection: "column", gap: "5px", marginTop: "10px" }}
+                            >
+                            {source.resourceType === "image" && (source.previewUrl || source.url) ? (
+                              <a href={source.url} target="_blank" rel="noopener noreferrer" style={{ display: "block", maxWidth: "240px" }}>
+                                <img src={source.previewUrl || source.url} alt={source.title || "Research image"} loading="lazy" referrerPolicy="no-referrer" style={{ display: "block", width: "100%", maxHeight: "180px", objectFit: "cover", borderRadius: "10px", border: "1px solid #393044" }} />
+                              </a>
+                            ) : null}
+                            <a
+                              key={`${item.id}-source-link-${index}`}
                               href={source.url}
                               target="_blank"
                               rel="noopener noreferrer"
@@ -948,6 +965,10 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
                                 {source.title || getDomainName(source.url)}
                               </span>
                             </a>
+                            <small style={{ color: "#a9a2b5", fontSize: "11px" }}>
+                              {source.resourceType || "webpage"} · {source.reuseStatus || "reference-only"}
+                            </small>
+                            </div>
                           ))}
                         </div>
                       )}
