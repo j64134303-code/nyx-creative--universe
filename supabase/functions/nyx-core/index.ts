@@ -127,6 +127,7 @@ type ResearchSource = {
   creator?: string;
   publishedDate?: string;
   verified: boolean;
+  pageInspected?: boolean;
   downloadUrl?: string;
   previewUrl?: string;
   license?: string;
@@ -2776,7 +2777,8 @@ async function createResearchResult(
           title, url: parsedUrl.toString(), description, platform: host, creator,
           publishedDate: safeString(item.published_date, 40) || undefined,
           downloadUrl: directFile ? directDownloadUrl : undefined,
-          verified: pageInspected,
+          verified: false,
+          pageInspected,
           contentEvidence: kenyaTopicEvidence || (pageInspected ? "Publisher page text was retrieved for relevance review; factual claims still require corroboration." : undefined),
           locationEvidence: publisherLocation || undefined,
           filmingLocationStatus: kenyaRequest ? (publisherLocation ? "verified" : "unverified") : "not-applicable",
@@ -2827,7 +2829,7 @@ async function createResearchResult(
 
     // Persist only sources for which Tavily returned substantive publisher page text.
     // Search snippets and inaccessible social posts remain candidates, not verified research.
-    const reviewedSources = sources.filter(source => source.verified);
+    const reviewedSources = sources.filter(source => source.pageInspected === true);
     if (reviewedSources.length === 0) {
       return {
         requested: true,
@@ -2847,9 +2849,9 @@ async function createResearchResult(
       url: source.url,
       description: source.description,
       source_type: "web",
-      verification_status: "verified",
-      notes: "Publisher page text was retrieved and inspected by NYX. This verifies page access and source relevance only; factual claims may still require independent corroboration.",
-      metadata: { provider: "tavily", page_text_retrieved: true, claims_independently_corroborated: false }
+      verification_status: "unverified",
+      notes: "Publisher page text was retrieved and inspected for relevance. Factual claims have not been independently corroborated; reuse rights are assessed separately.",
+      metadata: { provider: "tavily", page_text_retrieved: true, claims_independently_corroborated: false, source_access_verified: true, factual_verification_status: "unverified" }
     }));
 
     const { error: saveError } = await client
@@ -2871,9 +2873,9 @@ async function createResearchResult(
     return {
       requested: true,
       available: true,
-      verified: true,
+      verified: false,
       saved: true,
-      saveMessage: `Saved ${reviewedSources.length} page-inspected source(s). ${sources.length - reviewedSources.length} search candidate(s) were left unsaved because their pages could not be inspected. Page access does not independently prove every factual claim.`,
+      saveMessage: `Saved ${reviewedSources.length} page-inspected source(s) as unverified references. Page access and relevance were checked; factual claims still need independent corroboration. ${sources.length - reviewedSources.length} candidate(s) were not page-inspected.`,
       sources
     };
   } catch (error) {
@@ -7132,6 +7134,85 @@ async function handleFilmShotAnalysisRequest(request: Request, body: Record<stri
   return filmJsonResponse({ success: true, frames: cleanFrames, model: analysisModel }, request);
 }
 
+
+async function handleResearchMediaImportRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
+  const { client, context } = await buildRequestContext(request, {
+    ...body,
+    message: safeString(body.message, 500) || "Import researched media into this project."
+  });
+  if (!context.projectId || !isValidUUID(context.projectId)) throw new Error("Select a saved NYX project before importing media.");
+  const mediaType = safeString(body.mediaType, 12).toLowerCase();
+  if (mediaType !== "image" && mediaType !== "video") throw new Error("Only image and video research imports are supported.");
+  const downloadUrl = safeString(body.downloadUrl, 3000);
+  const sourceUrl = safeString(body.sourceUrl, 3000);
+  const sourceTitle = safeString(body.sourceTitle, 240) || "Research media";
+  const reuseStatus = safeString(body.reuseStatus, 40) || "unverified";
+  if (!downloadUrl || !sourceUrl) throw new Error("The original source and direct media-file URL are both required.");
+  const allowedHost = (value: URL) => {
+    const host = value.hostname.toLowerCase();
+    return value.protocol === "https:" && !value.username && !value.password && (
+      host === "upload.wikimedia.org" || host === "archive.org" || host.endsWith(".archive.org") ||
+      host === "pexels.com" || host.endsWith(".pexels.com") || host === "pixabay.com" || host.endsWith(".pixabay.com") ||
+      host === "coverr.co" || host.endsWith(".coverr.co") || host === "mixkit.co" || host.endsWith(".mixkit.co") ||
+      host === "videvo.net" || host.endsWith(".videvo.net")
+    );
+  };
+  let fileUrl: URL, pageUrl: URL;
+  try { fileUrl = new URL(downloadUrl); pageUrl = new URL(sourceUrl); } catch { throw new Error("The research source URL is invalid."); }
+  if (!allowedHost(fileUrl) || !allowedHost(pageUrl)) throw new Error("For safety, NYX can import direct media only from supported public media libraries and archives.");
+  if (mediaType === "image" && reuseStatus !== "reuse-cleared") throw new Error("This image does not have a reuse-cleared licence. Keep it as a reference or obtain permission before importing it.");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!serviceRoleKey) throw new Error("Secure server-side media import is not configured. No file was saved.");
+  const admin = createClient(SUPABASE_URL, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
+  const { data: existing, error: existingError } = await admin.from("nyx_project_assets").select("id, file_name, mime_type, size_bytes, created_at")
+    .eq("project_id", context.projectId).eq("user_id", context.user.id).eq("metadata->>sourceUrl", sourceUrl).maybeSingle();
+  if (existingError) throw new Error("NYX could not check for an earlier import. Please retry.");
+  if (existing) return new Response(JSON.stringify({ success: true, saved: true, alreadySaved: true, asset: existing }), { status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" } });
+  const response = await fetch(fileUrl.toString(), { method: "GET", redirect: "follow", headers: { "Accept": mediaType === "image" ? "image/*" : "video/*,application/octet-stream" }, signal: AbortSignal.timeout(45000) });
+  if (!response.ok) throw new Error("The media host refused the download (HTTP " + response.status + ").");
+  let finalUrl: URL;
+  try { finalUrl = new URL(response.url || fileUrl.toString()); } catch { throw new Error("The media host returned an invalid redirect."); }
+  if (!allowedHost(finalUrl)) throw new Error("The media host redirected to an unsupported domain. No file was saved.");
+  if (Number(response.headers.get("content-length") || 0) > 50 * 1024 * 1024) throw new Error("This media file exceeds NYX's 50 MB import limit.");
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > 50 * 1024 * 1024) throw new Error("The retrieved media is empty or exceeds NYX's 50 MB import limit.");
+  const mime = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  const head = new TextDecoder().decode(bytes.slice(0, 16));
+  const imageSignature = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ||
+    bytes[0] === 0x89 && head.slice(1,4) === "PNG" || head.startsWith("GIF87a") || head.startsWith("GIF89a") ||
+    head.slice(0,4) === "RIFF" && head.slice(8,12) === "WEBP";
+  const videoSignature = head.slice(4,8) === "ftyp" || bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3 ||
+    head.startsWith("OggS") || head.startsWith("RIFF") || head.startsWith("FLV");
+  if (mediaType === "image" && (!mime.startsWith("image/") || !imageSignature)) throw new Error("The source did not return a recognised image file.");
+  if (mediaType === "video" && (!(mime.startsWith("video/") || mime === "application/octet-stream") || !videoSignature)) throw new Error("The source did not return a recognised video file.");
+  const extension = finalUrl.pathname.match(/\.(jpe?g|png|webp|gif|mp4|webm|mov|ogv|ogg|m4v)$/i)?.[1]?.toLowerCase() ||
+    (mediaType === "image" ? (mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg") : (mime.includes("webm") ? "webm" : "mp4"));
+  const fileName = (sourceTitle.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/-+/g, "-").slice(0, 90) || "research-media") + "." + extension;
+  const storagePath = context.user.id + "/" + context.projectId + "/" + crypto.randomUUID() + "-" + fileName;
+  const { error: uploadError } = await admin.storage.from("nyx-project-assets").upload(storagePath, bytes, { contentType: mime, upsert: false });
+  if (uploadError) throw new Error("The media downloaded, but NYX could not store it: " + uploadError.message);
+  const metadata = {
+    importedFrom: "nyx-server-research-media-import", provider: safeString(body.provider, 100), sourceUrl,
+    downloadUrl: finalUrl.origin + finalUrl.pathname, sourceTitle, creator: safeString(body.creator, 200),
+    license: safeString(body.license, 200), licenseUrl: safeString(body.licenseUrl, 1000), attribution: safeString(body.attribution, 1000),
+    locationEvidence: safeString(body.locationEvidence, 500), contentEvidence: safeString(body.contentEvidence, 500),
+    sourceAttributionRequired: true, retrievalVerified: true, reuseStatus, draftUseOnly: reuseStatus !== "reuse-cleared",
+    publicationReuseStatus: reuseStatus === "reuse-cleared" ? "source-licence-cleared" : "permission-not-established",
+    privateDraftNotice: reuseStatus === "reuse-cleared" ? "" : "Imported for private working-draft use only. Public reuse permission is not established; obtain permission before publication."
+  };
+  const { data: asset, error: recordError } = await admin.from("nyx_project_assets").insert({
+    project_id: context.projectId, user_id: context.user.id, studio_id: context.studio.id, asset_type: mediaType,
+    storage_bucket: "nyx-project-assets", storage_path: storagePath, file_name: fileName, mime_type: mime, size_bytes: bytes.length, metadata
+  }).select("id, file_name, mime_type, size_bytes, created_at").single();
+  if (recordError || !asset) {
+    await admin.storage.from("nyx-project-assets").remove([storagePath]);
+    throw new Error("The file reached storage, but NYX could not create its Project Files record.");
+  }
+  return new Response(JSON.stringify({ success: true, saved: true, asset, message: "Research media downloaded, checked and saved to Project Files." }), {
+    status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" }
+  });
+}
+
 async function handleFilmResearchRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
   const { client, context } = await buildRequestContext(request, body);
   if (context.studio.id !== "film") throw new Error("Film research requests must use the Film & Video Studio.");
@@ -7380,7 +7461,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     if (body.action === "film_transcribe") {
       return await handleFilmTranscriptionRequest(request, body);
     }
-    if (body.action === "film_research") {
+    if (body.action === "research_import_media") {\n      return await handleResearchMediaImportRequest(request, body);\n    }\n    if (body.action === "film_research") {
       return await handleFilmResearchRequest(request, body);
     }
     if (body.action === "studio_research") {
