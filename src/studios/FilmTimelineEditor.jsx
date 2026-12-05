@@ -1865,16 +1865,30 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         (async () => {
           try {
             autoAudioStatusRef.current = "";
-            const audioQuery = String(autoCommand.prompt || "")
-              .replace(/\b(?:please\s+)?(?:find|search(?:\s+for)?|source|retrieve|add|include|put|place|choose|create|make|build|prepare|compose|mix)\b/gi, " ")
-              .replace(/\b(?:to|for|in|into)\s+(?:my\s+)?(?:film|video|movie|edit|montage|reel|scene)\b/gi, " ")
-              .replace(/[^a-z0-9\s]/gi, " ").replace(/\s+/g, " ").trim().slice(0, 160) || "cinematic background music sound effects";
-            const params = new URLSearchParams({ q: audioQuery, license_type: "commercial,modification", filter_dead: "true", page_size: "12", mature: "false" });
-            const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
-            if (!response.ok) throw new Error(response.status === 429 ? "The open audio library is rate-limited. Try again shortly." : "The open audio library could not complete this search (HTTP " + response.status + ").");
-            const data = await response.json();
-            const candidate = (Array.isArray(data.results) ? data.results : []).find(item => item.url && item.foreign_landing_url && item.license_url);
-            if (!candidate) throw new Error("No suitable openly licensed audio was found. Try a more specific soundtrack description.");
+            const moodTerms = ["sorrowful", "sorrow", "grief", "sad", "rage", "defiant", "defiance", "emotional", "dark", "hopeful", "determined", "cinematic", "orchestral", "piano", "strings", "folk", "ambient", "instrumental"]
+              .filter(term => new RegExp("\\b" + term + "\\b", "i").test(String(autoCommand.prompt || "")));
+            // Search the soundtrack mood, not the entire film-production brief.
+            const audioQueries = [...new Set([
+              ["cinematic", "instrumental", "film score", "piano", "strings", "orchestral", ...moodTerms].join(" "),
+              "emotional cinematic instrumental orchestral piano strings film score",
+              "sorrowful ambient piano strings cinematic instrumental score"
+            ])];
+            let candidate = null;
+            let providerFailure = "";
+            for (const audioQuery of audioQueries) {
+              const params = new URLSearchParams({ q: audioQuery, license_type: "commercial,modification", filter_dead: "true", page_size: "20", mature: "false" });
+              const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
+              if (!response.ok) {
+                providerFailure = response.status === 429 ? "The open audio library is rate-limited. Try again shortly." : "The open audio library returned HTTP " + response.status + ".";
+                continue;
+              }
+              const data = await response.json();
+              const results = (Array.isArray(data.results) ? data.results : [])
+                .filter(item => item.url && item.foreign_landing_url && item.license_url && item.license);
+              candidate = results.find(item => Number(item.duration || 0) >= 20) || results[0] || null;
+              if (candidate) break;
+            }
+            if (!candidate) throw new Error(providerFailure || "No suitable openly licensed audio was found after three focused soundtrack searches.");
             const imported = await importOpenverseAudio(candidate);
             if (!imported) throw new Error(autoAudioStatusRef.current || "NYX could not import the selected audio.");
             const status = "Soundtrack saved to this project's Files. " + autoAudioStatusRef.current;
@@ -2323,12 +2337,27 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               }
               continue;
             }
-            const params = new URLSearchParams({ q: task.query, license_type: "commercial,modification", filter_dead: "true", page_size: "12", mature: "false" });
-            const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
-            if (!response.ok) throw new Error("Open audio search returned HTTP " + response.status + ".");
-            const data = await response.json();
-            const candidate = (Array.isArray(data.results) ? data.results : []).find(item => item.url && item.foreign_landing_url && item.license_url);
-            if (!candidate) throw new Error("No compatible " + task.type + " result was found.");
+            const audioQueries = [...new Set([
+              task.query,
+              "cinematic instrumental orchestral piano strings film score",
+              "emotional ambient instrumental soundtrack"
+            ])];
+            let candidate = null;
+            let providerFailure = "";
+            for (const audioQuery of audioQueries) {
+              const params = new URLSearchParams({ q: audioQuery, license_type: "commercial,modification", filter_dead: "true", page_size: "20", mature: "false" });
+              const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
+              if (!response.ok) {
+                providerFailure = "Open audio search returned HTTP " + response.status + ".";
+                continue;
+              }
+              const data = await response.json();
+              const results = (Array.isArray(data.results) ? data.results : [])
+                .filter(item => item.url && item.foreign_landing_url && item.license_url && item.license);
+              candidate = results.find(item => Number(item.duration || 0) >= 20) || results[0] || null;
+              if (candidate) break;
+            }
+            if (!candidate) throw new Error(providerFailure || "No compatible " + task.type + " result was found after three focused searches.");
             const imported = await importOpenverseAudio(candidate, task.type, task.startAt);
             if (!imported) throw new Error(autoAudioStatusRef.current || "The audio file could not be imported.");
             importedCount += 1;

@@ -2167,6 +2167,12 @@ function isLikelyPublicVideoPost(url: URL): boolean {
  * and the licence permits adaptation.
  */
 function buildBroadMediaSearchTerms(message: string, limit = 8): string[] {
+  // Prioritize the actual event over long prompt boilerplate and film titles.
+  if (/\b(kenya|kenyan)\b/i.test(message) && /finance\s*bill|anti.?tax|tax.?hike/i.test(message)) {
+    return ["Kenya", "Finance Bill 2024", "Kenya protests 2024", "anti-tax demonstrations",
+      "Kenyan protest footage", "June 2024 Kenya protests", "Kenya police protest",
+      "Finance Bill demonstrations", "Kenya county protests"].slice(0, Math.max(limit, 8));
+  }
   const stopWords = new Set([
     "retrieve", "find", "search", "source", "download", "fetch", "obtain", "pull",
     "real", "actual", "playable", "downloadable", "video", "videos", "footage",
@@ -2553,9 +2559,12 @@ async function createResearchResult(
 
   const soundVideoSearch = /\b(find|search|locate|show|discover)\b[\s\S]{0,100}\b(videos?|posts?|reels?)\b[\s\S]{0,100}\b(using|with|under|to)\b[\s\S]{0,100}\b(sound|song|audio|track)\b/i.test(context.message) ||
     /\b(sound|song|audio|track)\b[\s\S]{0,100}\b(tiktok|instagram|reels?)\b[\s\S]{0,100}\b(videos?|posts?)\b/i.test(context.message);
+  // Broad film research must retain broadcaster/news pages as reference leads.
+  // Apply the post-only filter only when a specific video platform is requested.
   const publicVideoSearch = context.studio.id === "film" &&
+    /\b(tiktok|instagram|youtube|facebook|vimeo|pinterest|threads|x\.com|twitter)\b/i.test(context.message) &&
     /\b(find|search|research|locate|discover|show|collect|retrieve|download|fetch|source|obtain)\b/i.test(context.message) &&
-    /\b(videos?|clips?|reels?|shorts?)\b/i.test(context.message);
+    /\b(videos?|clips?|posts?|reels?|shorts?)\b/i.test(context.message);
   const filmFootageSearch = context.studio.id === "film" &&
     (/\b(create|make|produce|generate|edit|assemble|build|turn)\b/i.test(context.message) &&
       /\b(video|film|montage|reel|trailer|footage|clip|sequence)\b/i.test(context.message) ||
@@ -2600,7 +2609,9 @@ async function createResearchResult(
           : publicVideoSearch
             ? safeString(context.message, 1200) + " public video posts original video links creator profile platform plus downloadable footage from public video libraries and archives; include creator-enabled downloads and permissive reuse sources"
             : filmFootageSearch
-              ? safeString(context.message, 1100) + " Research this subject broadly, not footage-only. Search news articles, official government and parliamentary records, county statements, court records, human-rights reports, NGO publications, academic papers, books, PDFs, historical archives, datasets, photographs, audio and video. For Kenya-wide events, search county-specific reporting and records across all 47 counties; do not assume Nairobi represents the whole country. Also search Wikimedia Commons, Internet Archive, public broadcaster archives, universities, civil-society archives and creator-owned footage. Separate articles and documents from actual downloadable media. For every result record source, author/creator, publication date, event date, exact location/county, original URL, relevant excerpt and access or reuse terms. Only label media as downloadable when a direct file URL is confirmed; never turn a player-only preview into an importable file or imply a licence that is not documented."
+              ? (/\b(kenya|kenyan)\b/i.test(context.message) && /finance\s*bill|anti.?tax|tax.?hike/i.test(context.message)
+                ? "Kenya Finance Bill 2024 protest footage video recordings across Kenya during 2024; anti-tax demonstrations, protesters, police response, public marches, June 2024 and later 2024 demonstrations. " + safeString(context.message, 700)
+                : safeString(context.message, 1100)) + " Research this subject broadly, not footage-only. Search news articles, official government and parliamentary records, county statements, court records, human-rights reports, NGO publications, academic papers, books, PDFs, historical archives, datasets, photographs, audio and video. For Kenya-wide events, search county-specific reporting and records across all 47 counties; do not assume Nairobi represents the whole country. Also search Wikimedia Commons, Internet Archive, public broadcaster archives, universities, civil-society archives and creator-owned footage. Separate articles and documents from actual downloadable media. For every result record source, author/creator, publication date, event date, exact location/county, original URL, relevant excerpt and access or reuse terms. Only label media as downloadable when a direct file URL is confirmed; never turn a player-only preview into an importable file or imply a licence that is not documented."
               : safeString(context.message, 700),
         topic: "general",
         search_depth: targetedMediaSearch ? "advanced" : "basic",
@@ -2669,12 +2680,15 @@ async function createResearchResult(
         const kenyaMentionPattern = /\b(kenya|kenyan|nairobi|mombasa|kisumu|nakuru|eldoret|kakamega|nyeri|thika|malindi|garissa|kitale|machakos|meru|naivasha|kiambu|bungoma|kisii|migori|busia|siaya|lamu|kilifi|kericho|narok|kajiado|kitui|wajir|mandera|marsabit|isiolo|embu|muranga|murang'a|turkana|lodwar|kapenguria|maralal|voi|taveta|wote|nyahururu|nanyuki|kerugoya|chuka|iten|kapsabet|kabarnet|bomet|vihiga|nyamira|homa bay|trans nzoia|uasin gishu|west pokot|taita taveta|tana river|tharaka nithi|elgeyo marakwet)\b/i;
         const pageMentionsKenya = kenyaMentionPattern.test(title + " " + description + " " + pageText);
         const searchablePage = title + " " + description + " " + pageText;
-        const kenyaTopicEvidence = kenyaRequest && pageMentionsKenya &&
-          isKenyaEventMediaRelevant(searchablePage, context.message, false)
-          ? "Publisher page text connects this source to a Kenya protest/public-unrest event; the exact footage segment and filming location still require review."
-          : "";
-        if (kenyaRequest && !kenyaTopicEvidence) return null;
+        const kenyaTopicCandidate = kenyaRequest && pageMentionsKenya &&
+          isKenyaEventMediaRelevant(searchablePage, context.message, false);
         const pageInspected = pageText.trim().length >= 240;
+        const kenyaTopicEvidence = kenyaTopicCandidate
+          ? (pageInspected
+            ? "Inspected publisher page connects this source to a Kenya protest/public-unrest event; exact footage segment and filming location still require review."
+            : "Search-result metadata suggests a Kenya protest/public-unrest connection; publisher page and exact footage segment are not verified.")
+          : "";
+        if (kenyaRequest && !kenyaTopicCandidate) return null;
         // Publisher direct files can enter private drafts only when the inspected
         // page describes the footage as coming from a named Kenyan place.
         const footageContext = (searchablePage.match(/\b(?:footage|video|clip|recording|filmed|shot|recorded|captured)\b[^.]{0,140}/gi) || []).join(" ");
