@@ -341,7 +341,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
         }
       });
       onImported?.(saved);
-      setNotice("Added " + item.title + " to Project Files. " +
+      setNotice("Downloaded " + item.title + " to Project Files. NYX still needs to verify browser playback before placing it on the timeline. " +
         (item.reuseStatus === "reuse-cleared" ? "The source licence is identified." : "This is a private working-draft import; public reuse permission remains unverified."));
     } catch (err) {
       setError(err.name === "AbortError" ? "The video download timed out after 45 seconds. No file was saved." : (err.message || "NYX could not retrieve this video file. The source may block browser downloads."));
