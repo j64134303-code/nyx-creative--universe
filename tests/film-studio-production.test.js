@@ -566,8 +566,12 @@ test("matching Kenya footage is not rejected or deleted because filming location
   assert.ok(core.includes("return /finance\\s*bill|anti.?finance|tax.?hike|tax.?bill|finance.?bill.?2024|proposed.?tax/i.test(searchable);"));
   assert.match(core, /verified: Boolean\(contentEvidence\)/);
   assert.match(workspace, /Location is descriptive metadata, not an eligibility gate/);
-  assert.doesNotMatch(workspace, /source\.verified === true[\s\S]{0,120}source\.locationEvidence/);
-  assert.doesNotMatch(workspace, /directVideoCandidates\.some\([\s\S]{0,240}deleteProjectAsset/);
+  const eligibilityStart = workspace.indexOf("const researchSources = allResearchSources.filter");
+  const eligibilityEnd = workspace.indexOf("// Player-only previews remain reference leads", eligibilityStart);
+  const eligibility = workspace.slice(eligibilityStart, eligibilityEnd);
+  assert.ok(eligibilityStart >= 0 && eligibilityEnd > eligibilityStart);
+  assert.doesNotMatch(eligibility, /locationEvidence/);
+  assert.doesNotMatch(workspace, /invalidPreviouslyImported/);
   assert.match(workspace, /Filming location unverified/);
   assert.match(editor, /Subject and event-date evidence matter; filming location is optional/);
   assert.doesNotMatch(editor, /return identifiesKenya && identifiesFinanceBillProtests && identifies2024/);
