@@ -67,9 +67,14 @@ function requestedActionFromMessage(message) {
   return String(message || "").match(/\b(walk(?:ing|ed|s)?|run(?:ning|s)?|swim(?:ming|s)?|feed(?:ing|s)?|drink(?:ing|s)?|rest(?:ing|s)?)\b/i)?.[1] || "";
 }
 
+function requestedSubjectFromMessage(message) {
+  return String(message || "").match(/\b(elephants?|giraffes?|zebras?|lions?|leopards?|cheetahs?|rhinos?|buffalo(?:es)?|hippos?|crocodiles?|ostriches?|flamingos?|monkeys?|baboons?|horses?|camels?)\b/i)?.[1]?.toLowerCase() || "";
+}
+
 function normalizeCommonsImagePages(pages, message = "") {
   const requestedPlace = requestedPlaceFromMessage(message);
   const requestedAction = requestedActionFromMessage(message).toLowerCase();
+  const requestedSubject = requestedSubjectFromMessage(message);
   return pages.map(page => {
     const info = page.imageinfo?.[0];
     if (!info?.url || !String(info.mime || "").startsWith("image/")) return null;
@@ -83,6 +88,8 @@ function normalizeCommonsImagePages(pages, message = "") {
     const normalizedPlace = requestedPlace.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     const locationMatches = !requestedPlace || Boolean(normalizedLocation && (" " + normalizedLocation + " ").includes(" " + normalizedPlace + " "));
     const evidenceText = (title + " " + description).toLowerCase();
+    const subjectSingular = requestedSubject.replace(/(?:es|s)$/, "");
+    const subjectMatches = !requestedSubject || evidenceText.includes(requestedSubject) || evidenceText.includes(subjectSingular);
     const actionMatches = !requestedAction || (requestedAction.startsWith("walk")
       ? /\bwalk(?:ing|ed|s)?\b|\bmove(?:s|d)? by\b|\bstride(?:s|d)?\b/i.test(evidenceText)
       : requestedAction.startsWith("run") ? /\brun(?:ning|s)?\b/i.test(evidenceText)
@@ -114,7 +121,7 @@ function normalizeCommonsImagePages(pages, message = "") {
         ? (location ? "Source location metadata: " + location : "No specific filming location was requested.")
         : locationMatches ? "Recording-location metadata identifies the requested place: " + requestedPlace + " (" + location + ")."
         : location ? "Source location metadata does not match requested place " + requestedPlace + ": " + location + "." : "No matching recording-location metadata was found for " + requestedPlace + ".",
-      contentMatchStatus: actionMatches,
+      contentMatchStatus: actionMatches && subjectMatches,
       contentEvidence: description || title
     };
   }).filter(Boolean);
