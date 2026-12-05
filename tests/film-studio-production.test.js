@@ -727,8 +727,13 @@ test("Wildlife retrieval keeps every named subject in subject-first searches", a
 test("Topic-specific automatic edits never fall back to unverified unrelated footage", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const director = await read("../src/studios/FilmAutoDirector.js");
-  assert.match(editor, /allowDeterministicFallback: false/);
-  assert.match(director, /if \(options\.allowDeterministicFallback\) return fallback\(\)/);
+  assert.match(editor, /allowDeterministicFallback: true/);
+  assert.match(director, /options\.allowDeterministicFallback && sourceFramesReady/);
+  assert.match(editor, /skippedSources\.length/);
+  assert.match(editor, /verifiedVideoDurations\[asset\.id\]/);
+  const assets = await read("../src/studios/ProjectAssets.js");
+  assert.match(assets, /verifyPlayableVideoBlob/);
+  assert.match(assets, /playbackVerification: "browser-decoded-and-seeked"/);
 });
 
 test("Film assistant knows the built-in editor, Openverse audio import and real-actor limits", async () => {
