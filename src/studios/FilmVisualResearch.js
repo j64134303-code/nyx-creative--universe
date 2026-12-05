@@ -81,32 +81,5 @@ export async function importFilmImageReference({ projectId, source }) {
   if (!projectId || !source?.downloadUrl || source?.mediaType !== "image" || source?.reuseStatus !== "reuse-cleared") {
     throw new Error("This image is reference-only or does not have a reuse-cleared direct file.");
   }
-  const response = await fetch(source.downloadUrl, { credentials: "omit", signal: AbortSignal.timeout(45000) });
-  if (!response.ok) throw new Error("The image source refused the download (HTTP " + response.status + ").");
-  const blob = await response.blob();
-  if (!blob.size || blob.size > MAX_IMAGE_BYTES || !blob.type.startsWith("image/")) {
-    throw new Error("The source did not return a valid image within NYX's 50 MB project limit.");
-  }
-  const extension = /\.(jpe?g|png|webp|gif|tiff?)(?:$|[?#])/i.exec(source.downloadUrl)?.[1] || "jpg";
-  const file = new File([blob], String(source.title || "visual-reference").replace(/[^a-z0-9._-]+/gi, "-").slice(0, 80) + "." + extension, { type: blob.type });
-  const { saveProjectAsset } = await import("./ProjectAssets");
-  return saveProjectAsset({
-    projectId,
-    studioId: "film",
-    file,
-    assetType: "image",
-    metadata: {
-      importedFrom: "nyx-film-chat-visual-research",
-      provider: source.platform || "Wikimedia Commons",
-      sourceUrl: source.url,
-      creator: source.creator || "",
-      license: source.license || "",
-      licenseUrl: source.licenseUrl || "",
-      attribution: source.attribution || "",
-      locationEvidence: source.locationEvidence || "",
-      contentEvidence: source.contentEvidence || "",
-      sourceAttributionRequired: true,
-      retrievalVerified: true
-    }
-  });
+  return importResearchMedia({ projectId, studioId: "film", mediaType: "image", source });
 }
