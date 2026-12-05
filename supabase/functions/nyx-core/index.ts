@@ -2675,6 +2675,12 @@ async function createResearchResult(
           : "";
         if (kenyaRequest && !kenyaTopicEvidence) return null;
         const pageInspected = pageText.trim().length >= 240;
+        // Publisher direct files can enter private drafts only when the inspected
+        // page describes the footage as coming from a named Kenyan place.
+        const footageContext = (searchablePage.match(/\b(?:footage|video|clip|recording|filmed|shot|recorded|captured)\b[^.]{0,140}/gi) || []).join(" ");
+        const publisherLocation = kenyaRequest
+          ? findKenyaRecordingLocationEvidence([footageContext], false)
+          : "";
         const path = parsedUrl.pathname.toLowerCase();
         const resourceType: ResearchSource["resourceType"] =
           directFile || /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(rawUrl) ? "video" :
@@ -2690,7 +2696,8 @@ async function createResearchResult(
           downloadUrl: directFile ? directDownloadUrl : undefined,
           verified: pageInspected,
           contentEvidence: kenyaTopicEvidence || (pageInspected ? "Publisher page text was retrieved for relevance review; factual claims still require corroboration." : undefined),
-          filmingLocationStatus: kenyaRequest ? "unverified" : "not-applicable",
+          locationEvidence: publisherLocation || undefined,
+          filmingLocationStatus: kenyaRequest ? (publisherLocation ? "verified" : "unverified") : "not-applicable",
           reuseStatus: "reference-only",
           resourceType
         };
