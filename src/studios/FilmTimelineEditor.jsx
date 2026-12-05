@@ -1557,7 +1557,24 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     setNarrationStatus(dialogueMode ? "Creating the two-speaker exchange and documentary narration…" : "Writing and generating the narration…");
     const narrationText = String(brief || "").slice(0, 3000);
     const result = await onGenerateNarration({ ...(exactScript ? { script: narrationText } : { prompt: narrationText }), voice, direction, dialogueMode });
-    if (!result?.success || !Array.isArray(result.chunks)) throw new Error("The narration service did not return playable speech.");
+    if (!result?.success || !Array.isArray(result.chunks)) throw new Error("The narration service did not return a usable narration result.");
+    if (result.chunks.length === 0) {
+      const scriptText = String(result.script || narrationText).trim();
+      const sentences = scriptText.split(/(?<=[.!?])\s+/).filter(Boolean);
+      let cursor = 0;
+      const scriptCaptions = sentences.map((text, index) => {
+        const duration = Math.max(1.8, text.split(/\s+/).filter(Boolean).length / 2.6);
+        const caption = { id: "nyx-voice-caption-" + Date.now().toString(36) + "-" + index, start: cursor, end: cursor + duration, text };
+        cursor += duration;
+        return caption;
+      });
+      setNarrationScript(scriptText);
+      setNarrationBrief(scriptText);
+      if (scriptCaptions.length) setCaptions(current => [...current.filter(item => !String(item.id || "").startsWith("nyx-voice-caption-")), ...scriptCaptions]);
+      setNarrationStatus("The script and timed subtitle draft were kept in the editor, but voice audio could not be generated. " + (result.warning || "The speech provider is temporarily unavailable."));
+      setCaptionStatus(scriptCaptions.length + " timed script captions added; voice audio is still pending.");
+      return result;
+    }
     const wav = await mergeNarrationWavChunks(result.chunks);
     const file = new File([wav], "nyx-generated-dialogue-and-narration.wav", { type: "audio/wav" });
     const saved = await onSaveAudio(file, {
@@ -1619,9 +1636,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (voiceCaptions.length) setCaptions(current => [...current.filter(item => !String(item.id || "").startsWith("nyx-voice-caption-")), ...voiceCaptions]);
     setNarrationScript(result.script || "");
     setNarrationBrief(result.script || "");
-    setNarrationStatus(dialogueMode
+    const partialNotice = result.partial ? " Partial voice generation: " + (result.completedSegments || result.chunks.length) + " of " + (result.totalSegments || "all") + " segments were saved. " + (result.warning || "") : "";
+    setNarrationStatus((dialogueMode
       ? "Two distinct speakers and the documentary narration were generated, saved and added to the Dialogue track. Matching timed subtitles were added."
-      : "Narration generated, saved to Project Files and added to the Dialogue track. Matching timed subtitles were added.");
+      : "Narration generated, saved to Project Files and added to the Dialogue track. Matching timed subtitles were added.") + partialNotice);
     setCaptionStatus(voiceCaptions.length + " timed dialogue/narration subtitle segments generated.");
     return result;
   }
