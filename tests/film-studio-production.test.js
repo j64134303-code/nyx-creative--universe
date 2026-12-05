@@ -436,3 +436,14 @@ test("NYX bounds heavy archive research so long film-production requests stay wi
   assert.match(core, /max_results: targetedMediaSearch \? 12 : 8/);
   assert.match(core, /WORKER_RESOURCE_LIMIT/);
 });
+
+
+test("Film Studio isolates retrieval and editor render failures so chat and project work remain accessible", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /class FilmWorkspaceErrorBoundary extends React\.Component/);
+  assert.match(workspace, /getDerivedStateFromError/);
+  assert.match(workspace, /Your saved project files and timeline have not been cleared/);
+  assert.match(workspace, /label="Footage retrieval"[\s\S]*?<VideoRetrievalEngine/);
+  assert.match(workspace, /label="Timeline editor"[\s\S]*?<FilmTimelineEditor/);
+  assert.match(workspace, /Try this section again/);
+});
