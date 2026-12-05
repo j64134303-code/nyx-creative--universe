@@ -43,9 +43,9 @@ export default function MediaSourceCard({ source, onImport, importing = false })
     /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(source.license) &&
     !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(source.license)
   );
-  const canImport = source?.mediaType === "image"
-    ? hasReusableLicense
-    : hasReusableLicense && source?.filmingLocationStatus !== "unverified";
+  const locationAllowed = !source?.locationRequired || source?.filmingLocationStatus === "verified";
+  const contentAllowed = source?.contentMatchStatus !== false;
+  const canImport = hasReusableLicense && locationAllowed && contentAllowed;
   return (
     <article style={{ margin: "10px 0", padding: 10, border: "1px solid #49315e", borderRadius: 12, background: "#17121f" }}>
       <strong style={{ display: "block", color: "#f3e8ff", fontSize: 12, marginBottom: 5 }}>{source.title || "External reference"}</strong>
@@ -55,6 +55,7 @@ export default function MediaSourceCard({ source, onImport, importing = false })
       <p style={{ margin: "0 0 8px", color: source.reuseStatus === "reuse-cleared" ? "#9fe2b5" : "#f0c58b", fontSize: 10 }}>
         {source.reuseStatus === "reuse-cleared" ? "Reuse licence identified" : "Preview only · reuse permission not established"}
         {source.filmingLocationStatus === "unverified" ? " · filming location unverified" : ""}
+        {source.contentMatchStatus === false ? " · requested action not established" : ""}
       </p>
       {source.mediaType === "image" && source.previewUrl ? (
         <img src={source.previewUrl} alt={source.title || "Film visual reference"} loading="lazy"
@@ -83,7 +84,11 @@ export default function MediaSourceCard({ source, onImport, importing = false })
         </button>
       )}
       {source.previewUrl && <small style={{ display: "block", marginTop: 5, color: "#a99bb7", fontSize: 10 }}>{source.mediaType === "image" ? "Image preview from the original source. Check the licence and attribution before reuse." : "Direct video file available for preview. Previewing does not grant reuse permission."}</small>}
-      {source.downloadUrl && !canImport && <small style={{ display: "block", marginTop: 5, color: "#f0c58b", fontSize: 10 }}>Import disabled until licence and filming-location checks pass.</small>}
+      {source.downloadUrl && !canImport && <small style={{ display: "block", marginTop: 5, color: "#f0c58b", fontSize: 10 }}>
+        {source.reuseStatus !== "reuse-cleared" ? "Import disabled until a reusable licence is identified. " : ""}
+        {!locationAllowed ? "Import disabled until recording-location metadata matches " + (source.requestedPlace || "the requested place") + ". " : ""}
+        {!contentAllowed ? "Import disabled because the source description does not establish the requested action." : ""}
+      </small>}
     </article>
   );
 }

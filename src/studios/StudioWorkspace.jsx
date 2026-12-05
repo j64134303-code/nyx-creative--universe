@@ -970,24 +970,22 @@ export default function StudioWorkspace({
          };
       } else if (isFilmEditRequest && !isTextOnlyProductionRequest) {
         let filmResearch = null;
+        let filmResearchError = "";
         if (projectForRequest) {
-          // Use the focused media-research action. The generic multi-studio LLM
-          // handoff produces text-only contributions; it cannot retrieve or edit
-          // media and can exhaust provider quotas before real Film stages begin.
-          const { data: researchData, error: researchError } = await supabase.functions.invoke("nyx-core", {
-            body: {
-              action: "film_research",
-              studioId: "film",
-              message: finalCreatorMessage,
-              history: previousMessages,
-              projectId: projectForRequest,
-              studioContext: workspaceContext
-            }
-          });
-          if (researchError) throw new Error(await getFilmFunctionError(researchError, "NYX Film research request failed."));
-          if (!researchData?.success) throw new Error(researchData?.error || "NYX Film research could not complete.");
-          filmResearch = researchData;
+          // Research failures must not cancel the independent local editor command.
+          try {
+            const { data: researchData, error: researchError } = await supabase.functions.invoke("nyx-core", {
+              body: { action: "film_research", studioId: "film", message: finalCreatorMessage, history: previousMessages, projectId: projectForRequest, studioContext: workspaceContext }
+            });
+            if (researchError) throw new Error(await getFilmFunctionError(researchError, "NYX Film research request failed."));
+            if (!researchData?.success) throw new Error(researchData?.error || "NYX Film research could not complete.");
+            filmResearch = researchData;
+          } catch (researchFailure) {
+            filmResearchError = String(researchFailure?.message || "Live research is temporarily unavailable.").replace(/Bearer\s+\S+/gi, "Bearer [redacted]").slice(0, 240);
+            filmResearch = { sources: [], research: { available: false, sources: [] } };
+          }
         }
+
         const allResearchSources = filmResearch?.research?.sources || [];
         const requiresKenyaLocationEvidence = /\b(kenya|kenyan)\b/i.test(finalCreatorMessage);
         // Location is descriptive metadata, not an eligibility gate. Never
@@ -1081,9 +1079,11 @@ export default function StudioWorkspace({
           filmResearch?.response ? "NYX visual direction: " + filmResearch.response.slice(0, 300) : "",
           sourceNotes ? "Verified downloadable video files: " + sourceNotes : ""
         ].filter(Boolean).join("\n\n").slice(0, 900);
-        const researchStatus = filmResearch?.research?.available
-          ? "\n\nDownloadable footage candidates: " + researchSources.length + ". International/news/reference leads requiring location, segment and rights review: " + referenceLeads.length + ". Imported: " + importedResearchSources.length + "."
-          : "\n\nFootage search is unavailable. Nothing was imported.";
+        const researchStatus = filmResearchError
+          ? "\n\nLive research is temporarily unavailable (" + filmResearchError + "). The local editor remains available; no source files were invented or imported."
+          : filmResearch?.research?.available
+            ? "\n\nDownloadable footage candidates: " + researchSources.length + ". International/news/reference leads requiring location, segment and rights review: " + referenceLeads.length + ". Imported: " + importedResearchSources.length + "."
+            : "\n\nFootage search is unavailable. Nothing was imported.";
         const conciseFootageResponse = !projectForRequest
           ? "Select a project first so NYX can save the footage. No clips were imported."
           : importedResearchSources.length
@@ -1097,7 +1097,7 @@ export default function StudioWorkspace({
           : "";
 
         output = {
-          response: asksForRealMedia ? conciseFootageResponse + honestMediaStatus : (filmResearch?.response || "NYX prepared the video request.") + researchStatus + (
+          response: asksForRealMedia ? conciseFootageResponse + (filmResearchError ? " Live research is temporarily unavailable; the editor has kept the task open." : "") + honestMediaStatus : (filmResearch?.response || "NYX prepared the video request.") + researchStatus + (
             !projectForRequest
               ? "\n\nSelect a NYX project before editing so I can use and save its media."
               : !hasVisualProjectAssets && importedResearchSources.length === 0 && asksForRealMedia

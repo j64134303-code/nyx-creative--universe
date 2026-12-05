@@ -128,6 +128,26 @@ function archiveLicense(meta = {}) {
     url: url.startsWith("http") ? url : ""
   };
 }
+function requestedVideoActionMatches(title, description, query) {
+  const action = String(query || "").match(/\b(walk(?:ing|ed|s)?|run(?:ning|s)?|swim(?:ming|s)?|feed(?:ing|s)?|drink(?:ing|s)?|rest(?:ing|s)?)\b/i)?.[1]?.toLowerCase() || "";
+  if (!action) return true;
+  const evidence = (String(title || "") + " " + String(description || "")).toLowerCase();
+  if (action.startsWith("walk")) return /\bwalk(?:ing|ed|s)?\b|\bmove(?:s|d)? by\b|\bstride(?:s|d)?\b/i.test(evidence);
+  if (action.startsWith("run")) return /\brun(?:ning|s)?\b/i.test(evidence);
+  if (action.startsWith("swim")) return /\bswim(?:ming|s)?\b/i.test(evidence);
+  if (action.startsWith("feed")) return /\bfeed(?:ing|s)?\b|\bgraz(?:e|ing|es|ed)\b/i.test(evidence);
+  if (action.startsWith("drink")) return /\bdrink(?:ing|s)?\b/i.test(evidence);
+  return /\brest(?:ing|s)?\b/i.test(evidence);
+}
+
+function requestedVideoSubjectMatches(title, description, query) {
+  const subject = String(query || "").match(/\b(elephants?|giraffes?|zebras?|lions?|leopards?|cheetahs?|rhinos?|buffalo(?:es)?|hippos?|crocodiles?|ostriches?|flamingos?|monkeys?|baboons?|horses?|camels?)\b/i)?.[1]?.toLowerCase() || "";
+  if (!subject) return true;
+  const evidence = (String(title || "") + " " + String(description || "")).toLowerCase();
+  const singular = subject.replace(/(?:es|s)$/, "");
+  return evidence.includes(subject) || evidence.includes(singular);
+}
+
 function archiveVideoFile(files = []) {
   const candidates = files.filter(file => {
     const name = String(file.name || "");
@@ -250,7 +270,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
           reuseStatus: license.status,
           filmingLocationStatus: locationEvidence(meta, q).required ? (locationEvidence(meta, q).verified ? "verified" : "unverified") : "not-required",
           locationEvidence: locationEvidence(meta, q).evidence,
-          contentEvidence: description.slice(0, 500), size: Number(info.size || 0),
+          contentEvidence: description.slice(0, 500), contentMatchStatus: requestedVideoActionMatches(title, description, q) && requestedVideoSubjectMatches(title, description, q), size: Number(info.size || 0),
           mime: info.mime || "video/*"
         };
       }).filter(Boolean).filter(item => !kenyaProtestSearch || isRelevantKenyaProtestRecord(item.title, item.description));
@@ -330,6 +350,10 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
       setError("This result does not have source metadata verifying the requested filming location. NYX can show the preview, but it cannot be imported as a location-matched clip.");
       return;
     }
+    if (item.contentMatchStatus === false) {
+      setError("The source title and description do not establish the requested action. NYX will keep it as a reference, not import it as a matching clip.");
+      return;
+    }
     if (item.reuseStatus !== "reuse-cleared") {
       setError("This video's reuse licence is not cleared. Keep it as a reference or obtain permission before importing it.");
       return;
@@ -384,7 +408,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
               <a href={item.sourceUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Open original source ↗</a>
               {item.licenseUrl && <a href={item.licenseUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Licence details ↗</a>}
             </div>
-            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || item.filmingLocationStatus === "unverified" || item.reuseStatus !== "reuse-cleared" || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || item.filmingLocationStatus === "unverified" || item.reuseStatus !== "reuse-cleared" ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) ? "External preview only — source file unavailable" : item.filmingLocationStatus === "unverified" ? "Import disabled — filming location unverified" : item.reuseStatus !== "reuse-cleared" ? "Import disabled — reuse licence not cleared" : "Import verified video to Project Files"}</button>
+            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || item.filmingLocationStatus === "unverified" || item.reuseStatus !== "reuse-cleared" || item.contentMatchStatus === false || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || item.filmingLocationStatus === "unverified" || item.reuseStatus !== "reuse-cleared" || item.contentMatchStatus === false ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) ? "External preview only — source file unavailable" : item.filmingLocationStatus === "unverified" ? "Import disabled — filming location unverified" : item.reuseStatus !== "reuse-cleared" ? "Import disabled — reuse licence not cleared" : item.contentMatchStatus === false ? "Import disabled — requested action not established" : "Import verified video to Project Files"}</button>
           </article>
         ))}
       </div>

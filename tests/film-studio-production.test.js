@@ -838,3 +838,38 @@ test("Auto Director excludes saved clips that do not match the requested place, 
   assert.match(editor, /const isWrongRequestedPlace/);
   assert.match(editor, /placeMatchedVideoCount/);
 });
+
+test("Amboseli visual imports require matching recording location and requested action", async () => {
+  const visual = await read("../src/studios/FilmVisualResearch.js");
+  const card = await read("../src/studios/MediaSourceCard.jsx");
+  assert.match(visual, /requestedPlaceFromMessage/);
+  assert.match(visual, /locationMatches/);
+  assert.match(visual, /requestedSubjectFromMessage/);
+  assert.match(visual, /contentMatchStatus: actionMatches && subjectMatches/);
+  assert.match(visual, /source\?\.locationRequired && source\?\.filmingLocationStatus !== "verified"/);
+  assert.match(card, /const locationAllowed = !source\?\.locationRequired \|\| source\?\.filmingLocationStatus === "verified"/);
+  assert.match(card, /const contentAllowed = source\?\.contentMatchStatus !== false/);
+});
+
+test("Wikimedia and Internet Archive video search match walking with real word boundaries", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.equal((core.match(/!\s*\/\\\\bwalk/g) || []).length, 0);
+  assert.match(core, /actionMatches = !\/\\bwalk/);
+  assert.match(core, /actionMatches = !\/\\bwalk/);
+});
+
+test("Film research rate limits do not cancel local editing commands", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /let filmResearchError = ""/);
+  assert.match(workspace, /catch \(researchFailure\)/);
+  assert.match(workspace, /local editor remains available/i);
+});
+
+test("Video retrieval does not import files whose descriptions omit the requested action", async () => {
+  const retrieval = await read("../src/studios/VideoRetrievalEngine.jsx");
+  assert.match(retrieval, /function requestedVideoActionMatches/);
+  assert.match(retrieval, /function requestedVideoSubjectMatches/);
+  assert.match(retrieval, /contentMatchStatus: requestedVideoActionMatches/);
+  assert.match(retrieval, /item\.contentMatchStatus === false/);
+  assert.match(retrieval, /Import disabled — requested action not established/);
+});
