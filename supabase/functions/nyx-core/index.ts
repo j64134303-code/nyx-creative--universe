@@ -2336,6 +2336,20 @@ function findKenyaRecordingLocationEvidence(values: unknown[], requireCounty = f
     ? "Recording-location metadata identifies Kenya; county unspecified."
     : "";
 }
+function extractRequestedRecordingPlace(message: string): string {
+  const match = String(message || "").match(/\b(?:in|at|near|around|through|throughout|from|across)\s+(?:the\s+)?([a-z][a-z0-9'’-]*(?:\s+[a-z][a-z0-9'’-]*){0,2})/i);
+  const candidate = safeString(match?.[1], 100).replace(/\s+/g, " ").trim();
+  if (!candidate || /^(wild|nature|safari|sunset|sunrise|the wild|a video|the video|the film|the footage|the park|the world|africa|the savannah|savannah|grassland|forest|water|river|lake|ocean|beach|city|town|country)$/i.test(candidate)) return "";
+  return candidate;
+}
+function findRequestedPlaceRecordingLocationEvidence(values: unknown[], requestedPlace: string): string {
+  const normalize = (value: unknown) => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const target = normalize(requestedPlace);
+  const evidence = values.flatMap(value => Array.isArray(value) ? value : [value]).map(normalize).filter(Boolean);
+  if (!target || !evidence.some(value => (" " + value + " ").includes(" " + target + " "))) return "";
+  return "Recording-location metadata identifies the requested place: " + requestedPlace + ".";
+}
+
 function isKenyaEventMediaRelevant(
   searchableValue: string,
   message: string,
@@ -2425,7 +2439,11 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       plain("RecordingLocation"), plain("LocationShot"), plain("PlaceOfCreation"),
       plain("ObjectLocation"), ...coordinateFields
     ].filter(Boolean);
-    const locationEvidence = isKenyaRequest ? findKenyaRecordingLocationEvidence(locationFields, isKenyaWide) : "";
+    const requestedPlace = extractRequestedRecordingPlace(message);
+    const locationEvidence = requestedPlace
+      ? findRequestedPlaceRecordingLocationEvidence(locationFields, requestedPlace)
+      : isKenyaRequest ? findKenyaRecordingLocationEvidence(locationFields, isKenyaWide) : "";
+    const locationMatches = !requestedPlace || Boolean(locationEvidence);
     const kenyaRelevant = !isKenyaRequest || isKenyaEventMediaRelevant(
       title + " " + description,
       message,
@@ -2434,7 +2452,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
     const extensionAllowed = /\.(webm|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
     const reusableForEditing = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) &&
       !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
-    if (!contentEvidence || !kenyaRelevant || !descriptionUrl || !downloadUrl || !extensionAllowed ||
+    if (!contentEvidence || !kenyaRelevant || !locationMatches || !descriptionUrl || !downloadUrl || !extensionAllowed ||
         !size || size > 50 * 1024 * 1024) continue;
     const pageId = Number(page.pageid || 0);
     if (!pageId) continue;
@@ -2450,7 +2468,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       license: license || undefined, licenseUrl: licenseUrl || undefined,
       locationEvidence, contentEvidence,
       reuseStatus: reusableForEditing ? "reuse-cleared" : "reference-only",
-      filmingLocationStatus: isKenyaRequest ? (locationEvidence ? "verified" : "unverified") : "not-applicable",
+      filmingLocationStatus: requestedPlace || isKenyaRequest ? (locationEvidence ? "verified" : "unverified") : "not-applicable",
       attribution: artist ? artist + " — " + title + " (" + license + ")" : title + " (" + license + ")",
       fileSizeBytes: size
     });
@@ -2549,13 +2567,17 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         metadata.locationscreated, metadata.location, metadata.spatial, metadata.coverage,
         doc.location, doc.spatial
       ];
-      const locationEvidence = isKenyaRequest ? findKenyaRecordingLocationEvidence(recordingLocationFields, isKenyaWide) : "";
+      const requestedPlace = extractRequestedRecordingPlace(message);
+      const locationEvidence = requestedPlace
+        ? findRequestedPlaceRecordingLocationEvidence(recordingLocationFields, requestedPlace)
+        : isKenyaRequest ? findKenyaRecordingLocationEvidence(recordingLocationFields, isKenyaWide) : "";
+      const locationMatches = !requestedPlace || Boolean(locationEvidence);
       const kenyaRelevant = !isKenyaRequest || isKenyaEventMediaRelevant(
         title + " " + description + " " + subjects,
         message,
         Boolean(locationEvidence)
       );
-      if (!contentEvidence || !kenyaRelevant) return null;
+      if (!contentEvidence || !kenyaRelevant || !locationMatches) return null;
       const downloadUrl = "https://archive.org/download/" + encodeURIComponent(identifier) + "/" + encodeURIComponent(fileName);
       const pageUrl = "https://archive.org/details/" + encodeURIComponent(identifier);
       return {
@@ -2570,7 +2592,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         license: license || undefined, licenseUrl: licenseUrl || undefined,
         locationEvidence, contentEvidence,
         reuseStatus: reusableForEditing ? "reuse-cleared" : "reference-only",
-        filmingLocationStatus: isKenyaRequest ? (locationEvidence ? "verified" : "unverified") : "not-applicable",
+        filmingLocationStatus: requestedPlace || isKenyaRequest ? (locationEvidence ? "verified" : "unverified") : "not-applicable",
         attribution: [creator, title, license, pageUrl].filter(Boolean).join(" — "),
         fileSizeBytes: size
       } as ResearchSource;
