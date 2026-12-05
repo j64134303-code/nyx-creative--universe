@@ -2445,7 +2445,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       ? findRequestedPlaceRecordingLocationEvidence(locationFields, requestedPlace)
       : isKenyaRequest ? findKenyaRecordingLocationEvidence(locationFields, isKenyaWide) : "";
     const locationMatches = !requestedPlace || Boolean(locationEvidence);
-    const actionMatches = !/\\bwalk(?:ing|ed|s)?\\b/i.test(message) || /\\bwalk(?:ing|ed|s)?\\b/i.test(searchable);
+    const actionMatches = !/\bwalk(?:ing|ed|s)?\b/i.test(message) || /\bwalk(?:ing|ed|s)?\b/i.test(searchable);
     const kenyaRelevant = !isKenyaRequest || isKenyaEventMediaRelevant(
       title + " " + description,
       message,
@@ -2575,7 +2575,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         ? findRequestedPlaceRecordingLocationEvidence(recordingLocationFields, requestedPlace)
         : isKenyaRequest ? findKenyaRecordingLocationEvidence(recordingLocationFields, isKenyaWide) : "";
       const locationMatches = !requestedPlace || Boolean(locationEvidence);
-      const actionMatches = !/\\bwalk(?:ing|ed|s)?\\b/i.test(message) || /\\bwalk(?:ing|ed|s)?\\b/i.test(searchable);
+      const actionMatches = !/\bwalk(?:ing|ed|s)?\b/i.test(message) || /\bwalk(?:ing|ed|s)?\b/i.test(searchable);
       const kenyaRelevant = !isKenyaRequest || isKenyaEventMediaRelevant(
         title + " " + description + " " + subjects,
         message,
