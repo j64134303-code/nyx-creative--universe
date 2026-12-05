@@ -36,7 +36,7 @@ test("footage retrieval resolves Internet Archive metadata and direct video file
   assert.ok(core.includes('.from("nyx-project-assets")'));
   assert.ok(core.includes("videoSignature"));
   assert.ok(core.includes("AbortSignal.timeout(45000)"));
-  assert.match(retrieval, /publicationReuseStatus:/);
+  assert.ok(core.includes("publicationReuseStatus:"));
   assert.match(retrieval, /External preview only — source file unavailable/);
   assert.match(retrieval, /locationRequired = Boolean\(requestedPlace\)/);
   assert.match(retrieval, /location metadata is not required for this search/);
