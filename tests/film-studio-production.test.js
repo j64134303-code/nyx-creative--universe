@@ -456,3 +456,27 @@ test("StudioWorkspace render failures are isolated above the workspace component
   assert.match(app, /<StudioWorkspaceErrorBoundary onBack=/);
   assert.match(app, /<StudioWorkspace[\s\S]*?onResearch=\{openResearch\}/);
 });
+
+
+test("Film chat starts a staged local production even when research has not imported footage yet", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /Start the local production coordinator even when retrieval found no file yet/);
+  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration/);
+});
+
+test("Film automatic production imports soundtrack as a separate stage and waits for footage without consuming the command", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /autoAudioOnlyAttemptedRef = useRef\(new Set\(\)\)/);
+  assert.match(editor, /Production stage 1 complete: soundtrack saved/);
+  assert.match(editor, /Keep the same production command pending between stages/);
+  assert.match(editor, /autoAudioOnlyAttemptedRef\.current\.add\(autoCommand\.id\)/);
+  assert.match(editor, /dark emotional cinematic orchestral instrumental sorrow building to defiant hopeful strings and percussion/);
+});
+
+test("Film retrieval accepts evidence-backed publisher direct video files without claiming cleared reuse rights", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /isEvidenceBackedPublisherFile/);
+  assert.match(workspace, /source\.resourceType === "video"/);
+  assert.match(workspace, /DIRECT FILE — PRIVATE DRAFT \/ RIGHTS REVIEW/);
+  assert.match(workspace, /exact filming location and segment still require review/);
+});
