@@ -645,3 +645,14 @@ test("Film Video Retrieval uses authenticated live research and classifies stock
   assert.match(core, /filmFootageSearch && videoLibraryPage/);
   assert.match(retrieval, /previewUrl: previewUrl \|\| source\.downloadUrl \|\| ""/);
 });
+
+
+test("Account connection checks perform a real read-only Tavily search", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const handler = core.slice(core.indexOf("async function handleEngineStatusRequest"), core.indexOf("\\nasync function ", core.indexOf("async function handleEngineStatusRequest") + 10));
+  assert.match(handler, /https:\/\/api\.tavily\.com\/search/);
+  assert.match(handler, /max_results: 1/);
+  assert.match(handler, /tavilyStatus = "connected"/);
+  assert.match(handler, /tavilyStatus = researchResponse\.status === 429 \? "rate_limited" : "provider_error"/);
+  assert.match(handler, /Live Tavily check timed out after 7 seconds/);
+});
