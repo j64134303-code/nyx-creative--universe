@@ -434,7 +434,7 @@ test("NYX bounds heavy archive research so long film-production requests stay wi
   assert.match(core, /const candidates = \[\.\.\.uniqueDocs\.values\(\)\]\.slice\(0, isKenyaWide \? 8 : 6\)/);
   assert.match(core, /AbortSignal\.timeout\(4500\)/);
   assert.match(core, /gsrlimit: "12"/);
-  assert.match(core, /max_results: targetedMediaSearch \? 12 : 8/);
+  assert.match(core, /max_results: targetedMediaSearch \|\| forceAdvanced \? 12 : 8/);
   assert.match(core, /WORKER_RESOURCE_LIMIT/);
 });
 
