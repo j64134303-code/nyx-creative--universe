@@ -4,6 +4,7 @@ const EMPTY = {
   masterVision: "",
   screenplay: "",
   characterBible: "",
+  castAndPerformance: "",
   wardrobeProps: "",
   locationsChronology: "",
   backgroundCast: "",
@@ -86,14 +87,14 @@ export default function FilmContinuityManager({ projectId, projectAssets = [], o
     setStatus("");
     try {
       const payload = {
-        version: 1,
+        version: 2,
         projectId,
         savedAt: new Date().toISOString(),
         approvalState,
         bible
       };
       const file = new File([JSON.stringify(payload, null, 2)], FILE_NAME, { type: "application/json" });
-      await onSave(file, { createdBy: "nyx-film-continuity-manager", version: 1, approvalState });
+      await onSave(file, { createdBy: "nyx-film-continuity-manager", version: 2, approvalState });
       setStatus(approvalState === "creator-approved"
         ? "Creator-approved continuity bible saved to NYX Project Files."
         : "Unapproved continuity draft saved to NYX Project Files. NYX must not treat it as canon.");
@@ -118,7 +119,7 @@ export default function FilmContinuityManager({ projectId, projectAssets = [], o
 
   return <details className="nyx-film-continuity" style={{ margin: "12px 0", border: "1px solid rgba(170,130,210,.28)", borderRadius: 14, background: "rgba(22,13,32,.72)", color: "#eee6f7" }}>
     <summary style={{ cursor: "pointer", padding: "14px 16px", fontWeight: 700, listStylePosition: "inside" }}>
-      🎬 Director continuity bible · {completedSections}/9 sections
+      🎬 Director continuity bible · {completedSections}/10 sections
       <span style={{ display: "block", margin: "5px 0 0 22px", fontSize: 11, fontWeight: 400, color: "#bda9cc" }}>Lock the vision, characters, costumes, locations, extras and shot rules before production.</span>
     </summary>
     <div style={{ padding: "0 14px 14px" }}>
