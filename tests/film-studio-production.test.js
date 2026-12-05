@@ -724,7 +724,7 @@ test("Wildlife retrieval keeps every named subject in subject-first searches", a
   assert.match(searchGroups, /matchedSubjectGroups\.map\(group => group\.terms\[0\]\)/);
 });
 
-test("Topic-specific automatic edits never fall back to unverified unrelated footage", async () => {
+test("Automatic edits recover from AI limits but exclude videos that fail playback analysis", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const director = await read("../src/studios/FilmAutoDirector.js");
   assert.match(editor, /allowDeterministicFallback: true/);
