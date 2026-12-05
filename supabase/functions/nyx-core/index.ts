@@ -4005,7 +4005,7 @@ function extractProviderContent(
         if (isPlainObject(part) && typeof part.text === "string") return part.text;
         if (isPlainObject(part) && isPlainObject(part.text) && typeof part.text.value === "string") return part.text.value;
         return "";
-      }).filter(Boolean).join("\\n")
+      }).filter(Boolean).join("\n")
     : rawContent;
 
   if (typeof content !== "string") {
@@ -5294,7 +5294,7 @@ async function executeStudioCollaboration(
         `Direct file: ${source.downloadUrl ?? "not confirmed"}`,
         `Reuse: ${source.reuseStatus ?? "unverified"}`,
         `Filming location: ${source.locationEvidence ?? "unknown"}`
-      ].join("\\n")).join("\\n\\n")
+      ].join("\n")).join("\n\n")
     : "No live research sources were returned for this request. Do not claim that research was completed.";
 
   // The project library is a shared input to the staff. Pass its indexed
@@ -5319,7 +5319,7 @@ async function executeStudioCollaboration(
         `MIME: ${asset.mime_type ?? "unknown"}`,
         `Size bytes: ${asset.size_bytes ?? "unknown"}`,
         `Metadata: ${JSON.stringify(asset.metadata ?? {}).slice(0, 1200)}`
-      ].join("\\n")).join("\\n\\n");
+      ].join("\n")).join("\n\n");
     } else if (assetError) {
       projectAssetContext = "The project library could not be read for this request. Do not claim to have inspected its files.";
     } else {
