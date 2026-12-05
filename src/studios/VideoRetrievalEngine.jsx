@@ -186,44 +186,37 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
               try { parsed = new URL(sourceUrl); } catch { return null; }
               if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) return null;
               const host = parsed.hostname.replace(/^www\./i, "").toLowerCase();
-              let previewUrl = source.previewUrl || "";
-              if (!previewUrl && (host === "youtube.com" || host === "youtu.be" || host.endsWith(".youtube.com"))) {
+              let previewUrl = "";
+              if (host === "youtube.com" || host === "youtu.be" || host.endsWith(".youtube.com")) {
                 const videoId = host === "youtu.be" ? parsed.pathname.split("/").filter(Boolean)[0] : parsed.searchParams.get("v") || parsed.pathname.split("/").filter(Boolean).pop();
                 if (videoId && /^[A-Za-z0-9_-]{6,20}$/.test(videoId)) previewUrl = "https://www.youtube-nocookie.com/embed/" + videoId;
               }
+              // AI/Tavily results are discovery leads, not provider evidence.
+              // Never trust model-supplied file URLs, creators, licence claims,
+              // file sizes or filming-location assertions for an import decision.
               return {
                 id: "live:" + sourceUrl,
-                provider: source.platform || host,
-                title: source.title || "Untitled video source",
+                provider: host,
+                title: source.title || "Unverified video reference",
                 description: source.description || "",
-                previewUrl: previewUrl || source.downloadUrl || "",
-                downloadUrl: source.downloadUrl || "",
+                previewUrl,
+                downloadUrl: "",
                 sourceUrl,
-                creator: source.creator || "",
-                license: source.license || "Licence not established",
-                licenseUrl: source.licenseUrl || "",
-                reuseStatus: source.reuseStatus || "reference-only",
-                filmingLocationStatus: source.filmingLocationStatus || "unverified",
-                locationEvidence: source.locationEvidence || "Filming location not established by the source metadata.",
-                contentEvidence: source.contentEvidence || source.description || "",
-                size: Number(source.fileSizeBytes || 0),
-                mime: source.resourceType || "video/*",
-                date: source.publishedDate || ""
+                creator: "",
+                license: "Source licence not verified",
+                licenseUrl: "",
+                reuseStatus: "reference-only",
+                filmingLocationStatus: "unverified",
+                locationEvidence: "The source page and recording location have not yet been independently verified.",
+                contentEvidence: "Discovery lead only. Confirm the original source and footage before use.",
+                size: 0,
+                mime: "video/*",
+                date: ""
               };
             }).filter(Boolean);
-          const curated = kenyaProtestSearch ? curatedKenyaProtestVideos() : [];
-          const combinedLive = [...curated, ...liveVideos]
-            .filter((item, index, all) => all.findIndex(other => other.id === item.id) === index)
-            .slice(0, 40);
-          if (combinedLive.length) {
-            setItems(combinedLive);
-            setNotice("Live research returned " + liveVideos.length + " video candidate(s)" +
-              (curated.length ? " plus " + curated.length + " AP Archive reference previews" : "") +
-              ". Only confirmed direct video files can be imported; preview pages remain references. " +
-              (data.research?.saveMessage || ""));
-            return;
-          }
-          liveResearchNotice = data.research?.saveMessage || "Live research returned no video-file candidates.";
+          liveResearchNotice = liveVideos.length
+            ? "Live web search returned " + liveVideos.length + " unverified reference lead(s); they will not be treated as downloadable media."
+            : (data.research?.saveMessage || "Live research returned no video-file candidates.");
         } catch (liveError) {
           liveResearchNotice = "Live research could not be completed: " + String(liveError?.message || "provider unavailable").slice(0, 220);
         }
@@ -312,11 +305,14 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
       } catch { /* Commons results remain useful if Internet Archive is unavailable. */ }
 
       const trustedEventVideos = kenyaProtestSearch ? curatedKenyaProtestVideos() : [];
-      const combined = [...trustedEventVideos, ...commons, ...archive].filter((item, index, all) => all.findIndex(other => other.id === item.id) === index).slice(0, 40);
+      const liveReferences = typeof liveVideos !== "undefined" ? liveVideos : [];
+      const combined = [...trustedEventVideos, ...commons, ...archive, ...liveReferences]
+        .filter((item, index, all) => all.findIndex(other => other.id === item.id) === index)
+        .slice(0, 40);
       setItems(combined);
       setNotice((combined.length
-        ? "Found " + combined.length + " archive video candidates. Direct video files can be added to a private working draft; external player-only previews cannot be placed on the editable timeline."
-        : "No matching video candidates were returned by the archive fallback. Try a broader subject or different search terms.") +
+        ? "Found " + combined.length + " results. Only Wikimedia Commons and Internet Archive files with provider metadata can be imported; web-search leads and publisher previews remain reference-only until independently verified."
+        : "No matching video candidates were returned by the archive search. Try a broader subject or different search terms.") +
         (liveResearchNotice ? " Live research: " + liveResearchNotice : ""));
     } catch (err) {
       setError(err.message || "Video search failed.");
