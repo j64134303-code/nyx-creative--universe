@@ -583,7 +583,7 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
           url: source.url,
           notes: item.content,
           category: "Research",
-          rights: "Public viewing only",
+          rights: source.license || (source.reuseStatus === "reuse-cleared" ? "Reuse-cleared under listed licence" : "Reference only; reuse not verified"),
           studio: activeConversation.studio || studioName,
           type: source.resourceType || "research",
           resourceType: source.resourceType || "webpage",

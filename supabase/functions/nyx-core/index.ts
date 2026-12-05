@@ -2669,17 +2669,17 @@ async function createResearchResult(
         api_key: TAVILY_API_KEY,
         query: mediaOnlySearch
           ? safeString(context.message, 1100) + " downloadable stock video footage clips, direct video files and video-library item pages from Pexels, Pixabay, Coverr, Mixkit, Videvo, Wikimedia Commons and Internet Archive. Search for the requested subject itself. Exclude tutorials, articles and unrelated reference pages."
-          : mediaDiscoverySearch
-            ? safeString(context.message, 1100) + " relevant images, photographs, diagrams and charts; actual downloadable video footage and video files; image and video archives; creator and publisher media libraries. Prioritise the exact requested subject. Keep articles and reference pages separate from actual media files."
           : soundVideoSearch
-          ? safeString(context.message, 1400) + " exact sound audio uses public videos posts creator links"
-          : publicVideoSearch
-            ? safeString(context.message, 1200) + " public video posts original video links creator profile platform plus downloadable footage from public video libraries and archives; include creator-enabled downloads and permissive reuse sources"
-            : filmFootageSearch
-              ? (/\b(kenya|kenyan)\b/i.test(context.message) && /finance\s*bill|anti.?tax|tax.?hike/i.test(context.message)
-                ? "Kenya Finance Bill 2024 protest footage video recordings across Kenya during 2024; anti-tax demonstrations, protesters, police response, public marches, June 2024 and later 2024 demonstrations. " + safeString(context.message, 700)
-                : safeString(context.message, 1100)) + " Research this subject broadly, not footage-only. Search news articles, official government and parliamentary records, county statements, court records, human-rights reports, NGO publications, academic papers, books, PDFs, historical archives, datasets, photographs, audio and video. For Kenya-wide events, search county-specific reporting and records across all 47 counties; do not assume Nairobi represents the whole country. Also search Wikimedia Commons, Internet Archive, public broadcaster archives, universities, civil-society archives and creator-owned footage. Separate articles and documents from actual downloadable media. For every result record source, author/creator, publication date, event date, exact location/county, original URL, relevant excerpt and access or reuse terms. Only label media as downloadable when a direct file URL is confirmed; never turn a player-only preview into an importable file or imply a licence that is not documented."
-              : safeString(context.message, 700),
+            ? safeString(context.message, 1400) + " exact sound audio uses public videos posts creator links"
+            : publicVideoSearch
+              ? safeString(context.message, 1200) + " public video posts original video links creator profile platform plus downloadable footage from public video libraries and archives; include creator-enabled downloads and permissive reuse sources"
+              : filmFootageSearch
+                ? (/\b(kenya|kenyan)\b/i.test(context.message) && /finance\s*bill|anti.?tax|tax.?hike/i.test(context.message)
+                  ? "Kenya Finance Bill 2024 protest footage video recordings across Kenya during 2024; anti-tax demonstrations, protesters, police response, public marches, June 2024 and later 2024 demonstrations. " + safeString(context.message, 700)
+                  : safeString(context.message, 1100)) + " Research this subject broadly, not footage-only. Search news articles, official government and parliamentary records, county statements, court records, human-rights reports, NGO publications, academic papers, books, PDFs, historical archives, datasets, photographs, audio and video. For Kenya-wide events, search county-specific reporting and records across all 47 counties; do not assume Nairobi represents the whole country. Also search Wikimedia Commons, Internet Archive, public broadcaster archives, universities, civil-society archives and creator-owned footage. Separate articles and documents from actual downloadable media. For every result record source, author/creator, publication date, event date, exact location/county, original URL, relevant excerpt and access or reuse terms. Only label media as downloadable when a direct file URL is confirmed; never turn a player-only preview into an importable file or imply a licence that is not documented."
+                : mediaDiscoverySearch
+                  ? safeString(context.message, 1100) + " relevant images, photographs, diagrams and charts; actual downloadable video footage and video files; image and video archives; creator and publisher media libraries. Prioritise the exact requested subject. Keep articles and reference pages separate from actual media files."
+                  : safeString(context.message, 700),
         topic: "general",
         search_depth: targetedMediaSearch ? "advanced" : "basic",
         max_results: targetedMediaSearch ? 12 : 8,
