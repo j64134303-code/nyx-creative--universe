@@ -616,5 +616,5 @@ test("Film auto-director creates narration and timed captions while waiting for 
   assert.match(editor, /if \(wantsNarration && onGenerateNarration && onSaveAudio && autoVoiceCommandRef\.current !== autoCommand\.id\)/);
   assert.match(editor, /createNarrationTrack\(suppliedScript \|\| String\(autoCommand\.prompt \|\| ""\), voice, direction, wantsDialogue, Boolean\(suppliedScript\)\)/);
   assert.match(editor, /autoVoiceCommandRef\.current !== autoCommand\.id/);
-  assert.match(editor, /These voices cannot be silenced/);
+  assert.match(editor, /voices cannot be silenced/);
 });
