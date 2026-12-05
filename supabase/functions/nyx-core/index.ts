@@ -2559,7 +2559,8 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
 async function createResearchResult(
   requested: boolean,
   context: RequestContext,
-  client: ReturnType<typeof createUserSupabaseClient>
+  client: ReturnType<typeof createUserSupabaseClient>,
+  mediaOnlySearch = false
 ): Promise<ResearchResult> {
   const unavailable: ResearchResult = {
     requested,
@@ -2599,10 +2600,10 @@ async function createResearchResult(
     /\b(tiktok|instagram|youtube|facebook|vimeo|pinterest|threads|x\.com|twitter)\b/i.test(context.message) &&
     /\b(find|search|research|locate|discover|show|collect|retrieve|download|fetch|source|obtain)\b/i.test(context.message) &&
     /\b(videos?|clips?|posts?|reels?|shorts?)\b/i.test(context.message);
-  const filmFootageSearch = context.studio.id === "film" &&
+  const filmFootageSearch = context.studio.id === "film" && (mediaOnlySearch ||
     (/\b(create|make|produce|generate|edit|assemble|build|turn)\b/i.test(context.message) &&
       /\b(video|film|montage|reel|trailer|footage|clip|sequence)\b/i.test(context.message) ||
-      /\b(real|public|news|archive|historical)\b[\s\S]{0,80}\b(footage|videos?|clips?|photos?|images?)\b/i.test(context.message));
+      /\b(real|public|news|archive|historical)\b[\s\S]{0,80}\b(footage|videos?|clips?|photos?|images?)\b/i.test(context.message)));
   const targetedMediaSearch = soundVideoSearch || publicVideoSearch || filmFootageSearch;
   const [commonsSources, archiveSources] = context.studio.id === "film" && targetedMediaSearch
     ? await Promise.all([
@@ -2638,7 +2639,9 @@ async function createResearchResult(
       signal: controller.signal,
       body: JSON.stringify({
         api_key: TAVILY_API_KEY,
-        query: soundVideoSearch
+        query: mediaOnlySearch
+          ? safeString(context.message, 1100) + " downloadable stock video footage clips, direct video files and video-library item pages from Pexels, Pixabay, Coverr, Mixkit, Videvo, Wikimedia Commons and Internet Archive. Search for the requested subject itself. Exclude tutorials, articles and unrelated reference pages."
+          : soundVideoSearch
           ? safeString(context.message, 1400) + " exact sound audio uses public videos posts creator links"
           : publicVideoSearch
             ? safeString(context.message, 1200) + " public video posts original video links creator profile platform plus downloadable footage from public video libraries and archives; include creator-enabled downloads and permissive reuse sources"
@@ -7043,7 +7046,7 @@ async function handleFilmResearchRequest(request: Request, body: Record<string, 
   // This endpoint is invoked only by an explicit Film research/search action.
   // Do not re-run conversational intent detection on a short search phrase
   // such as "African elephants" or "waterfall footage".
-  const research = await createResearchResult(true, context, client);
+  const research = await createResearchResult(true, context, client, true);
   return filmJsonResponse({
     success: true,
     response: research.saveMessage,
