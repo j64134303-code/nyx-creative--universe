@@ -2338,7 +2338,7 @@ function findKenyaRecordingLocationEvidence(values: unknown[], requireCounty = f
 }
 function extractRequestedRecordingPlace(message: string): string {
   const match = String(message || "").match(/\b(?:in|at|near|around|through|throughout|from|across)\s+(?:the\s+)?([a-z][a-z0-9'’-]*(?:\s+[a-z][a-z0-9'’-]*){0,2})/i);
-  const candidate = safeString(match?.[1], 100).replace(/\s+/g, " ").trim();
+  const candidate = safeString(match?.[1], 100).split(/\s+(?:and|or|on|during|while|for|with|using|where|which|that)\s+/i)[0].replace(/\s+/g, " ").trim();
   if (!candidate || /^(wild|nature|safari|sunset|sunrise|the wild|a video|the video|the film|the footage|the park|the world|africa|the savannah|savannah|grassland|forest|water|river|lake|ocean|beach|city|town|country)$/i.test(candidate)) return "";
   return candidate;
 }
@@ -2445,6 +2445,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       ? findRequestedPlaceRecordingLocationEvidence(locationFields, requestedPlace)
       : isKenyaRequest ? findKenyaRecordingLocationEvidence(locationFields, isKenyaWide) : "";
     const locationMatches = !requestedPlace || Boolean(locationEvidence);
+    const actionMatches = !/\\bwalk(?:ing|ed|s)?\\b/i.test(message) || /\\bwalk(?:ing|ed|s)?\\b/i.test(searchable);
     const kenyaRelevant = !isKenyaRequest || isKenyaEventMediaRelevant(
       title + " " + description,
       message,
@@ -2453,7 +2454,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
     const extensionAllowed = /\.(webm|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
     const reusableForEditing = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) &&
       !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
-    if (!contentEvidence || !kenyaRelevant || !locationMatches || !descriptionUrl || !downloadUrl || !extensionAllowed ||
+    if (!contentEvidence || !kenyaRelevant || !locationMatches || !actionMatches || !descriptionUrl || !downloadUrl || !extensionAllowed ||
         !size || size > 50 * 1024 * 1024) continue;
     const pageId = Number(page.pageid || 0);
     if (!pageId) continue;
@@ -2574,12 +2575,13 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         ? findRequestedPlaceRecordingLocationEvidence(recordingLocationFields, requestedPlace)
         : isKenyaRequest ? findKenyaRecordingLocationEvidence(recordingLocationFields, isKenyaWide) : "";
       const locationMatches = !requestedPlace || Boolean(locationEvidence);
+      const actionMatches = !/\\bwalk(?:ing|ed|s)?\\b/i.test(message) || /\\bwalk(?:ing|ed|s)?\\b/i.test(searchable);
       const kenyaRelevant = !isKenyaRequest || isKenyaEventMediaRelevant(
         title + " " + description + " " + subjects,
         message,
         Boolean(locationEvidence)
       );
-      if (!contentEvidence || !kenyaRelevant || !locationMatches) return null;
+      if (!contentEvidence || !kenyaRelevant || !locationMatches || !actionMatches) return null;
       const downloadUrl = "https://archive.org/download/" + encodeURIComponent(identifier) + "/" + encodeURIComponent(fileName);
       const pageUrl = "https://archive.org/details/" + encodeURIComponent(identifier);
       return {
