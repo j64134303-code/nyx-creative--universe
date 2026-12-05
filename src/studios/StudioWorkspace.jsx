@@ -209,6 +209,7 @@ export default function StudioWorkspace({
   const [showDirectVideoImport, setShowDirectVideoImport] = useState(false);
   const [showFilmContinuity, setShowFilmContinuity] = useState(false);
   const [filmEditCommand, setFilmEditCommand] = useState(null);
+  const [filmEditCommandStorageKey, setFilmEditCommandStorageKey] = useState("");
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
 
@@ -216,6 +217,44 @@ export default function StudioWorkspace({
   const bottomRef = useRef(null);
   const productionChecklistRef = useRef(null);
   const recognitionRef = useRef(null);
+
+  // Keep a pending production command across refreshes. The command is scoped
+  // to its project and is removed only when the editor completes or clears it.
+  useEffect(() => {
+    const storageKey = projectId ? "nyx-film-edit-command-v1:" + projectId : "";
+    setFilmEditCommandStorageKey("");
+    if (!storageKey) {
+      setFilmEditCommand(null);
+      return;
+    }
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+    } catch {
+      saved = null;
+    }
+    const validCommand = saved && typeof saved === "object" &&
+      typeof saved.id === "string" && typeof saved.prompt === "string"
+      ? saved
+      : null;
+    setFilmEditCommand(validCommand);
+    setFilmEditCommandStorageKey(storageKey);
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    const storageKey = "nyx-film-edit-command-v1:" + projectId;
+    if (filmEditCommandStorageKey !== storageKey) return;
+    try {
+      if (filmEditCommand?.id) {
+        localStorage.setItem(storageKey, JSON.stringify(filmEditCommand));
+      } else {
+        localStorage.removeItem(storageKey);
+      }
+    } catch (storageError) {
+      console.warn("NYX could not persist the pending Film production command.", storageError);
+    }
+  }, [projectId, filmEditCommand, filmEditCommandStorageKey]);
 
   useEffect(() => {
     let active = true;
@@ -1002,7 +1041,31 @@ export default function StudioWorkspace({
         );
         importedResearchSources = [];
         const importFailures = [];
-        for (const source of researchSources.slice(0, 5)) {
+        const selectedResearchSources = [];
+        const selectedSourceUrls = new Set();
+        const requestsNationwideCoverage = requiresKenyaLocationEvidence &&
+          /\b(across|throughout|nationwide|countrywide|all counties|47 counties)\b/i.test(finalCreatorMessage);
+        if (requestsNationwideCoverage) {
+          const seenRecordingLocations = new Set();
+          for (const source of researchSources) {
+            const evidence = String(source.locationEvidence || "");
+            const match = evidence.match(/county:\s*([^.;]+)|mapped to\s*([^.;]+)|identifies\s+([^.;]+)/i);
+            const location = String(match?.[1] || match?.[2] || match?.[3] || "")
+              .toLowerCase().replace(/\s+/g, " ").trim();
+            if (!location || seenRecordingLocations.has(location)) continue;
+            seenRecordingLocations.add(location);
+            selectedResearchSources.push(source);
+            selectedSourceUrls.add(source.url);
+            if (selectedResearchSources.length >= 5) break;
+          }
+        }
+        for (const source of researchSources) {
+          if (selectedResearchSources.length >= 5) break;
+          if (selectedSourceUrls.has(source.url)) continue;
+          selectedResearchSources.push(source);
+          selectedSourceUrls.add(source.url);
+        }
+        for (const source of selectedResearchSources) {
           const alreadySaved = requestAssets.some(asset =>
             asset.metadata?.sourceUrl === source.url ||
             asset.metadata?.downloadUrl === source.downloadUrl

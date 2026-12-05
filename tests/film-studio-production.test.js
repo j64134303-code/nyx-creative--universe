@@ -518,3 +518,23 @@ test("StudioWorkspace render failures are isolated above the workspace component
   assert.match(app, /<StudioWorkspaceErrorBoundary onBack=/);
   assert.match(app, /<StudioWorkspace[\s\S]*?onResearch=\{openResearch\}/);
 });
+
+
+test("pending Film production commands survive refreshes within their project", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /nyx-film-edit-command-v1:/);
+  assert.match(workspace, /setFilmEditCommandStorageKey\(storageKey\)/);
+  assert.match(workspace, /localStorage\.getItem\(storageKey\)/);
+  assert.match(workspace, /localStorage\.setItem\(storageKey, JSON\.stringify\(filmEditCommand\)\)/);
+  assert.match(workspace, /localStorage\.removeItem\(storageKey\)/);
+  assert.match(workspace, /typeof saved\.prompt === "string"/);
+});
+
+
+test("nationwide Kenya footage imports prioritize different recording locations", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /requestsNationwideCoverage/);
+  assert.match(workspace, /seenRecordingLocations/);
+  assert.match(workspace, /selectedResearchSources\.length >= 5/);
+  assert.match(workspace, /county:/);
+});
