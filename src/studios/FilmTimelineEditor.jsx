@@ -1767,10 +1767,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     // Keep the one-shot command pending until signed media URLs are ready.
     if (!assetsReady || !autoCommand?.id || lastAutoCommandRef.current === autoCommand.id) return;
     const analysisPrompt = String(autoCommand.prompt || "").toLowerCase();
-    const requiresVerifiedKenyaFinanceBillEvidence = /\bkenya\b/i.test(analysisPrompt) && /\bfinance bill\b/i.test(analysisPrompt);
+    const requiresKenyaEvidenceForAnalysis = /\bkenya\b/i.test(analysisPrompt) && /\bfinance bill\b/i.test(analysisPrompt);
     const hasEligibleVideoForAnalysis = assets.some(asset =>
       asset.asset_type === "video" && asset.signedUrl &&
-      (!requiresVerifiedKenyaFinanceBillEvidence || hasVerifiedKenyaFinanceBillEvidence(asset))
+      (!requiresKenyaEvidenceForAnalysis || hasVerifiedKenyaFinanceBillEvidence(asset))
     );
     if (autoCommand.autoDirector && hasEligibleVideoForAnalysis && !shotAnalysisCompletedRef.current) {
       setMessage("NYX is analysing the source footage before assembling the edit…");
