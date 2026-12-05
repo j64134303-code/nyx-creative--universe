@@ -1560,10 +1560,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (!result?.success || !Array.isArray(result.chunks)) throw new Error("The narration service did not return a usable narration result.");
     if (result.chunks.length === 0) {
       const scriptText = String(result.script || narrationText).trim();
-      const sentences = scriptText.split(/(?<=[.!?])\\s+/).filter(Boolean);
+      const sentences = scriptText.split(/(?<=[.!?])\s+/).filter(Boolean);
       let cursor = 0;
       const scriptCaptions = sentences.map((text, index) => {
-        const duration = Math.max(1.8, text.split(/\\s+/).filter(Boolean).length / 2.6);
+        const duration = Math.max(1.8, text.split(/\s+/).filter(Boolean).length / 2.6);
         const caption = { id: "nyx-voice-caption-" + Date.now().toString(36) + "-" + index, start: cursor, end: cursor + duration, text };
         cursor += duration;
         return caption;
