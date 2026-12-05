@@ -2276,14 +2276,12 @@ function findKenyaRecordingLocationEvidence(values: unknown[], requireCounty = f
 function isKenyaEventMediaRelevant(
   searchableValue: string,
   message: string,
-  hasRecordingLocation: boolean
+  _hasRecordingLocation: boolean
 ): boolean {
   const searchable = searchableValue.toLowerCase().replace(/[^a-z0-9]+/g, " ");
   const normalizedMessage = message.toLowerCase();
   const eventPattern = /\b(protest|protests|protester|protesters|demonstration|demonstrations|march|marches|rally|rallies|riot|riots|unrest|clash|clashes|police|tear gas|water cannon|arrest|arrests|strike|finance bill|tax hike)\b/i;
   if (!eventPattern.test(searchable)) return false;
-  const hasKenyaPlaceMention = [...KENYA_RECORDING_LOCATIONS, ...Object.keys(KENYA_LOCATION_ALIASES)]
-    .some(place => searchable.includes(place.toLowerCase()));
   const financeBillRequest = /finance\s*bill|anti.?finance|tax.?hike|tax.?bill|finance.?bill.?2024/i.test(normalizedMessage);
   if (financeBillRequest) {
     // The event itself is the relevance test. Filming location is optional
