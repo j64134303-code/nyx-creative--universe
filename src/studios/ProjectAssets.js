@@ -183,3 +183,21 @@ export async function importDirectVideoUrl({ projectId, studioId = "film", url, 
     clearTimeout(timeoutId);
   }
 }
+/** Import research media through NYX's authenticated server-side downloader. */
+export async function importResearchMedia({ projectId, studioId = "film", mediaType, source }) {
+  if (!projectId || !source?.downloadUrl || !source?.url) throw new Error("A saved project and direct media source are required.");
+  const { data, error } = await supabase.functions.invoke("nyx-core", {
+    body: {
+      action: "research_import_media", projectId, studioId,
+      message: "Import this researched " + mediaType + " into the project library.",
+      mediaType, downloadUrl: source.downloadUrl, sourceUrl: source.url,
+      sourceTitle: source.title, provider: source.platform, creator: source.creator,
+      license: source.license, licenseUrl: source.licenseUrl, attribution: source.attribution,
+      locationEvidence: source.locationEvidence, contentEvidence: source.contentEvidence,
+      reuseStatus: source.reuseStatus || "unverified"
+    }
+  });
+  if (error) throw new Error(error.message || "NYX could not import this research media.");
+  if (!data?.success || !data?.asset) throw new Error(data?.error || "NYX did not confirm that the file was saved.");
+  return data.asset;
+}
