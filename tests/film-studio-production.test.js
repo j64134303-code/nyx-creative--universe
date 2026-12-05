@@ -828,3 +828,13 @@ test("Video import verifies browser decoding and a seeked frame before saving", 
   assert.match(editor, /video\.videoWidth > 0 && video\.videoHeight > 0/);
   assert.match(editor, /verifiedVideoDurations\[asset\.id\] \?\? asset\.metadata/);
 });
+
+test("Auto Director excludes saved clips that do not match the requested place, subject and action", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /function extractFilmRequestedPlace/);
+  assert.match(editor, /function hasVerifiedRequestedPlaceEvidence/);
+  assert.match(editor, /function hasRequestedSubjectEvidence/);
+  assert.match(editor, /function hasRequestedActionEvidence/);
+  assert.match(editor, /const isWrongRequestedPlace/);
+  assert.match(editor, /placeMatchedVideoCount/);
+});
