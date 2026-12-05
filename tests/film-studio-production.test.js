@@ -695,3 +695,13 @@ test("Film fallback retrieval does not require location metadata and can import 
   assert.doesNotMatch(fallback, /source\.locationEvidence/);
   assert.match(fallback, /playerOnlySource/);
 });
+
+
+test("Film fallback retrieval correctly excludes player-only video pages", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const start = workspace.indexOf("const candidates = output.research.sources.filter");
+  const end = workspace.indexOf("for (const source of candidates)", start);
+  const fallback = workspace.slice(start, end);
+  assert.ok(fallback.includes("youtube\\.com"));
+  assert.ok(fallback.includes("tiktok\\.com"));
+});
