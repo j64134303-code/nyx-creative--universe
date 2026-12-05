@@ -507,7 +507,7 @@ test("direct publisher video files can be imported privately only after topic an
   assert.match(workspace, /Boolean\(source\.locationEvidence\)/);
   assert.match(core, /const footageContext = \(searchablePage\.match/);
   assert.match(core, /findKenyaRecordingLocationEvidence\(\[footageContext\], false\)/);
-  assert.match(core, /Publisher page text connects this source to a Kenya protest/);
+  assert.match(core, /Inspected publisher page connects this source to a Kenya protest/);
 });
 
 
