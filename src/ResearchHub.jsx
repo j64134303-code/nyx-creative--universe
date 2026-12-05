@@ -589,6 +589,7 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
           resourceType: source.resourceType || "webpage",
           previewUrl: source.previewUrl || (source.resourceType === "image" ? source.url : undefined),
           downloadUrl: source.downloadUrl || undefined,
+          creator: source.creator || undefined,
           license: source.license || undefined,
           licenseUrl: source.licenseUrl || undefined,
           attribution: source.attribution || undefined,
