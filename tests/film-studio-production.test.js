@@ -496,3 +496,16 @@ test("Film production research uses a focused media action instead of generic te
   assert.match(core, /body\.action === "film_research"/);
   assert.match(core, /body\.action === "film_research"\);\s*if \(body\.action === "film_research"\)/);
 });
+
+
+test("direct publisher video files can be imported privately only after topic and location checks", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /isDirectPublisherFile = source\.resourceType === "video" && Boolean\(source\.downloadUrl\) && !playerOnlySource/);
+  assert.match(workspace, /youtube\\.com\|youtu\\.be\|facebook\\.com\|instagram\\.com\|tiktok\\.com\|vimeo\\.com/);
+  assert.match(workspace, /source\.verified === true/);
+  assert.match(workspace, /Boolean\(source\.locationEvidence\)/);
+  assert.match(core, /const footageContext = \(searchablePage\.match/);
+  assert.match(core, /findKenyaRecordingLocationEvidence\(\[footageContext\], false\)/);
+  assert.match(core, /Publisher page text connects this source to a Kenya protest/);
+});
