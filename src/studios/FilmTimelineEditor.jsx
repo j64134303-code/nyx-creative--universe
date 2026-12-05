@@ -1912,7 +1912,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               type: "music",
               queries: [
                 ["cinematic", "instrumental", "film score", "piano", "strings", "orchestral", ...moodTerms].join(" "),
-                "emotional cinematic instrumental orchestral piano strings film score"
+                "emotional cinematic instrumental orchestral piano strings film score",
+                "sorrowful ambient piano strings cinematic instrumental score"
               ]
             });
           }
