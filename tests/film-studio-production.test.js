@@ -313,7 +313,7 @@ test("Real-footage research requests run retrieval before the local timeline edi
   const directEdit = workspace.slice(workspace.indexOf("const isDirectTimelineEdit ="), workspace.indexOf("const isVagueFilmFeedback"));
   assert.match(directEdit, /!asksForRealMedia/);
   assert.match(workspace, /else if \(isFilmEditRequest && !isTextOnlyProductionRequest\)/);
-  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets && !explicitlyRequestsAIGeneration/);
+  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration/);
 });
 
 
@@ -361,9 +361,10 @@ test("explicit film runtimes parse hyphenated minutes and seconds", () => {
   assert.equal(inferTargetRuntime("Use 5 seconds per clip in this edit", 0), 60);
 });
 
-test("real-footage creation runs the local editor with existing project videos", async () => {
+test("real-footage creation starts the local editor before project videos are imported", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets/);
+  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration/);
+  assert.doesNotMatch(workspace, /asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets/);
 });
 
 test("fresh Auto Director edits remove stale overlays and captions and exclude previous NYX exports", async () => {
@@ -456,8 +457,8 @@ test("Film production keeps one command alive across independent audio and foota
   assert.match(editor, /autoAudioCommandRef/);
   assert.match(editor, /Reset once per task/);
   assert.match(editor, /A later import updates assets and resumes this exact task/);
-  assert.match(editor, /Soundtrack saved to this project's Files/);
-  assert.match(editor, /autoCommand\.autoDirector \? " The film task remains open/);
+  assert.match(editor, /licensed audio track\(s\) saved to Project Files and added to the timeline/);
+  assert.match(editor, /The film task remains open and will continue when matching footage arrives/);
   assert.match(workspace, /onImported=\{async \(\) => \{ const refreshed = await listProjectAssets\(\{ projectId \}\); setProjectAssets\(refreshed\); \}\}/);
 });
 
@@ -553,8 +554,11 @@ test("automatic soundtrack search uses short mood-focused licensed-audio queries
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.ok(editor.includes('["cinematic", "instrumental", "film score", "piano", "strings", "orchestral", ...moodTerms]'));
   assert.ok(editor.includes("sorrowful ambient piano strings cinematic instrumental score"));
+  assert.ok(editor.includes("const wantsNaturalSound ="));
+  assert.ok(editor.includes("type: \"sfx\""));
+  assert.ok(editor.includes("importOpenverseAudio(candidate, task.type, 0)"));
   assert.ok(editor.includes("page_size: \"20\""));
-  assert.ok(editor.includes("No suitable openly licensed audio was found after three focused soundtrack searches."));
+  assert.ok(editor.includes("No licensed soundtrack or natural-sound file was imported."));
   assert.ok(editor.includes("No compatible \" + task.type + \" result was found after three focused searches."));
 });
 
@@ -679,8 +683,8 @@ test("Film real-footage research starts the staged editor even when no video fil
   assert.match(workspace, /asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration/);
   assert.doesNotMatch(workspace, /asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets/);
   assert.match(editor, /Do not consume a full-film command because footage has not arrived yet/);
-  assert.match(editor, /Soundtrack saved to this project's Files/);
-  assert.match(editor, /autoCommand\.autoDirector \? " The film task remains open/);
+  assert.match(editor, /licensed audio track\(s\) saved to Project Files and added to the timeline/);
+  assert.match(editor, /The film task remains open and will continue when matching footage arrives/);
 });
 
 test("Film fallback retrieval does not require location metadata and can import inspected publisher direct files", async () => {
