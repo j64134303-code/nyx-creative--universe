@@ -170,6 +170,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
       // research service used by Film chat. The service combines Tavily with
       // Commons/Internet Archive and returns page-inspected candidates.
       let liveResearchNotice = "";
+      let liveVideoReferences = [];
       if (projectId) {
         try {
           const { data, error: researchError } = await supabase.functions.invoke("nyx-core", {
@@ -178,7 +179,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
           if (researchError) throw researchError;
           if (!data?.success) throw new Error(data?.error || "Live research did not return a successful response.");
           const researchSources = Array.isArray(data.sources) ? data.sources : Array.isArray(data.research?.sources) ? data.research.sources : [];
-          const liveVideos = researchSources
+          liveVideoReferences = researchSources
             .filter(source => source?.resourceType === "video")
             .map((source, index) => {
               let sourceUrl = String(source.url || "");
@@ -214,8 +215,8 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
                 date: ""
               };
             }).filter(Boolean);
-          liveResearchNotice = liveVideos.length
-            ? "Live web search returned " + liveVideos.length + " unverified reference lead(s); they will not be treated as downloadable media."
+          liveResearchNotice = liveVideoReferences.length
+            ? "Live web search returned " + liveVideoReferences.length + " unverified reference lead(s); they will not be treated as downloadable media."
             : (data.research?.saveMessage || "Live research returned no video-file candidates.");
         } catch (liveError) {
           liveResearchNotice = "Live research could not be completed: " + String(liveError?.message || "provider unavailable").slice(0, 220);
@@ -305,7 +306,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
       } catch { /* Commons results remain useful if Internet Archive is unavailable. */ }
 
       const trustedEventVideos = kenyaProtestSearch ? curatedKenyaProtestVideos() : [];
-      const liveReferences = typeof liveVideos !== "undefined" ? liveVideos : [];
+      const liveReferences = liveVideoReferences;
       const combined = [...trustedEventVideos, ...commons, ...archive, ...liveReferences]
         .filter((item, index, all) => all.findIndex(other => other.id === item.id) === index)
         .slice(0, 40);
