@@ -695,3 +695,29 @@ test("Film fallback retrieval does not require location metadata and can import 
   assert.doesNotMatch(fallback, /source\.locationEvidence/);
   assert.match(fallback, /playerOnlySource/);
 });
+
+
+test("Wildlife retrieval keeps every named subject in subject-first searches", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const start = core.indexOf("const subjectGroups");
+  const end = core.indexOf("// Preserve the existing focused Finance Bill retrieval behaviour", start);
+  const searchGroups = core.slice(start, end);
+  assert.match(searchGroups, /giraffe/);
+  assert.match(searchGroups, /zebra/);
+  assert.match(searchGroups, /flamingo/);
+  assert.match(searchGroups, /matchedSubjectGroups\.map\(group => group\.terms\[0\]\)/);
+});
+
+test("Topic-specific automatic edits never fall back to unverified unrelated footage", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const director = await read("../src/studios/FilmAutoDirector.js");
+  assert.match(editor, /allowDeterministicFallback: false/);
+  assert.match(director, /if \(options\.allowDeterministicFallback\) return fallback\(\)/);
+});
+
+test("Film assistant knows the built-in editor, Openverse audio import and real-actor limits", async () => {
+  const engine = await read("../src/studios/StudioEngine.js");
+  assert.match(engine, /built-in browser editor/);
+  assert.match(engine, /Openverse audio search\/import is connected/);
+  assert.match(engine, /No connected service currently contacts, casts, books, schedules, films or pays real actors/);
+});
