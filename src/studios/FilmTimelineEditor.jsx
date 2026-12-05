@@ -308,6 +308,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [autoShotAnalysisCommandId, setAutoShotAnalysisCommandId] = useState("");
   const [autoShotAnalysisError, setAutoShotAnalysisError] = useState("");
   const shotAnalysisStartedRef = useRef("");
+  const autoTimelineResetRef = useRef("");
+  const autoAudioCommandRef = useRef("");
   const lastAutoCommandRef = useRef("");
   const autoAudioStatusRef = useRef("");
   const autoBeatStatusRef = useRef("");
@@ -1687,23 +1689,36 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       !Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) &&
       !(Number(asset.metadata?.durationSeconds || asset.metadata?.duration) > 0)
     );
+    if (autoTimelineResetRef.current !== autoCommand.id) {
+      autoTimelineResetRef.current = autoCommand.id;
+      setAutoShotAnalysisCommandId("");
+      setAutoShotWindows({});
+      setAutoShotAnalysisError("");
+      if (!autoCommand.preserveTimeline) {
+        // Reset once per task. Later media imports must not erase soundtrack work.
+        setClips([]);
+        setOverlayLayers([]);
+        setAudioTracks([]);
+        setMusicId("");
+        setCaptions([]);
+        setTitle("");
+        setSubtitle("");
+      }
+    }
     if (sourceVideosStillCheckingDuration) return;
     const analysableSourceVideos = sourceVideos.filter(asset =>
       Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration) > 0
     );
+    // An empty first search is a waiting stage, not a consumed analysis attempt.
+    // When verified videos arrive later, this same command must analyse them.
+    if (!analysableSourceVideos.length) {
+      setAutoShotWindows({});
+      setAutoShotAnalysisCommandId(autoCommand.id);
+      return;
+    }
+    setAutoShotAnalysisCommandId("");
     shotAnalysisStartedRef.current = autoCommand.id;
     let cancelled = false;
-    if (!autoCommand.preserveTimeline) {
-      // A new film task must not display the previous task's long timeline
-      // while scene analysis is running or if the new task is blocked.
-      setClips([]);
-      setOverlayLayers([]);
-      setAudioTracks([]);
-      setMusicId("");
-      setCaptions([]);
-      setTitle("");
-      setSubtitle("");
-    }
     const shotLength = /energetic|exciting|fast.?paced|action|quick cuts|beat.?sync/.test(prompt) ? 3.2
       : /emotional|sad|sorrow|rage|grief|reflective/.test(prompt) ? 5.8
       : /cinematic|documentary|storytelling|dramatic|film look/.test(prompt) ? 5.2 : 4.4;
@@ -1823,56 +1838,63 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       ? preservedTimelineClips.map(clip => visualAssets.find(asset => asset.id === clip.id)).filter(Boolean)
       : visualAssets;
     if (!visualAssets.length && unreadableSourceVideos.length) {
-      lastAutoCommandRef.current = autoCommand.id;
       const failure = "NYX could not read the duration of " + unreadableSourceVideos.length + " source video file(s). Re-import or replace those files before editing.";
       setMessage(failure);
       setError(failure);
       onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
-      return;
-    }
-    if (!visualAssets.length && requiresVerifiedKenyaFinanceBillEvidence && autoCommand.sourceSearchCompleted) {
       lastAutoCommandRef.current = autoCommand.id;
-      const savedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl).length;
-      const failure = savedVideoCount
-        ? "NYX found " + savedVideoCount + " saved video file(s), but none has source metadata verifying the Kenya 2024 Finance Bill protests. Those unrelated or unverified clips were excluded."
-        : "NYX found no downloadable video file with evidence verifying the Kenya 2024 Finance Bill protests. The news videos it found are player-only references, not editable files. No unrelated footage was used.";
-      setMessage(failure);
-      setError(failure);
-      onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
       return;
     }
     if (!visualAssets.length) {
-      const audioOnlyRequest = /\b(find|search|source|retrieve|add|include|put|place|choose|create|make)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(prompt);
-      if (audioOnlyRequest && onSaveAudio) {
-        lastAutoCommandRef.current = autoCommand.id;
+      const wantsAudio = /\\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient)\\b/i.test(prompt) &&
+        /\\b(add|include|find|search|source|retrieve|create|make|build|prepare|compose|mix)\\b/i.test(prompt);
+      const audioOnlyRequest = wantsAudio && !autoCommand.autoDirector;
+      if (wantsAudio && onSaveAudio && autoAudioCommandRef.current !== autoCommand.id) {
+        autoAudioCommandRef.current = autoCommand.id;
         (async () => {
           try {
             autoAudioStatusRef.current = "";
             const audioQuery = String(autoCommand.prompt || "")
-              .replace(/\b(?:please\s+)?(?:find|search(?:\s+for)?|source|retrieve|add|include|put|place|choose|create|make)\b/gi, " ")
-              .replace(/\b(?:to|for|in|into)\s+(?:my\s+)?(?:film|video|movie|edit|montage|reel|scene)\b/gi, " ")
-              .replace(/[^a-z0-9\s]/gi, " ").replace(/\s+/g, " ").trim().slice(0, 160) || "cinematic background music sound effects";
+              .replace(/\\b(?:please\\s+)?(?:find|search(?:\\s+for)?|source|retrieve|add|include|put|place|choose|create|make|build|prepare|compose|mix)\\b/gi, " ")
+              .replace(/\\b(?:to|for|in|into)\\s+(?:my\\s+)?(?:film|video|movie|edit|montage|reel|scene)\\b/gi, " ")
+              .replace(/[^a-z0-9\\s]/gi, " ").replace(/\\s+/g, " ").trim().slice(0, 160) || "cinematic background music sound effects";
             const params = new URLSearchParams({ q: audioQuery, license_type: "commercial,modification", filter_dead: "true", page_size: "12", mature: "false" });
             const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
-            if (!response.ok) throw new Error("The open audio library could not complete this search.");
+            if (!response.ok) throw new Error(response.status === 429 ? "The open audio library is rate-limited. Try again shortly." : "The open audio library could not complete this search (HTTP " + response.status + ").");
             const data = await response.json();
             const candidate = (Array.isArray(data.results) ? data.results : []).find(item => item.url && item.foreign_landing_url && item.license_url);
-            if (!candidate) throw new Error("No suitable openly licensed audio was found. Try a more specific sound or soundtrack description.");
+            if (!candidate) throw new Error("No suitable openly licensed audio was found. Try a more specific soundtrack description.");
             const imported = await importOpenverseAudio(candidate);
             if (!imported) throw new Error(autoAudioStatusRef.current || "NYX could not import the selected audio.");
-            onAutoResult?.({ id: autoCommand.id, success: true, message: "I found and saved the audio in this project's Files and added it to the project soundtrack. " + autoAudioStatusRef.current + " No video footage was available yet, so I have not rendered a video." });
+            const status = "Soundtrack saved to this project's Files. " + autoAudioStatusRef.current;
+            setMessage(status + (autoCommand.autoDirector ? " The film task remains open and will continue when verified footage arrives." : ""));
+            if (audioOnlyRequest) {
+              lastAutoCommandRef.current = autoCommand.id;
+              onAutoResult?.({ id: autoCommand.id, success: true, message: status });
+            }
           } catch (audioError) {
-            onAutoResult?.({ id: autoCommand.id, success: false, message: audioError.message || "NYX could not complete the audio search." });
+            const detail = audioError.message || "NYX could not complete the audio search.";
+            setError(detail);
+            setMessage(detail + (autoCommand.autoDirector ? " The film task remains open; you can add audio later." : ""));
+            if (audioOnlyRequest) {
+              lastAutoCommandRef.current = autoCommand.id;
+              onAutoResult?.({ id: autoCommand.id, success: false, message: detail });
+            }
           }
         })();
         return;
       }
-      // Keep the command pending. When the retrieval engine imports verified
-      // footage and refreshes project assets, this effect runs again and starts
-      // the edit automatically instead of permanently consuming the command.
-      setMessage(requiresRealFootage
-        ? "NYX is waiting for verified real video footage to arrive in Project Files. It will assemble the edit as soon as footage is imported."
-        : "NYX is waiting for usable photos or videos in Project Files. It will assemble the edit as soon as media is imported.");
+      if (audioOnlyRequest && autoAudioCommandRef.current === autoCommand.id) return;
+      // Do not consume a full-film command because footage has not arrived yet.
+      // A later import updates assets and resumes this exact task.
+      const requiresVerifiedKenyaFinanceBillEvidence = /\\bkenya\\b/i.test(prompt) && /\\bfinance bill\\b/i.test(prompt);
+      const savedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl).length;
+      const waitingReason = requiresVerifiedKenyaFinanceBillEvidence
+        ? (savedVideoCount
+          ? "NYX has " + savedVideoCount + " saved video file(s), but none has source metadata verifying the Kenya 2024 Finance Bill protests. It is waiting for a verified source and will not use unrelated footage."
+          : "NYX is waiting for a downloadable video with evidence verifying the Kenya 2024 Finance Bill protests. Publisher player previews are references, not editable files.")
+        : "NYX is waiting for usable photos or videos in Project Files.";
+      setMessage(waitingReason + (autoCommand.autoDirector && wantsAudio ? " The soundtrack stage can run independently." : " The edit will resume when media is imported."));
       return;
     }
     lastAutoCommandRef.current = autoCommand.id;
