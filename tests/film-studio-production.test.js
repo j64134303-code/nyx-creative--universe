@@ -618,3 +618,15 @@ test("Film auto-director creates narration and timed captions while waiting for 
   assert.match(editor, /autoVoiceCommandRef\.current !== autoCommand\.id/);
   assert.match(editor, /voices cannot be silenced/);
 });
+
+
+test("Groq voice rate limits preserve the written script and completed speech segments", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(core, /let speechWarning: string \\| null = null/);
+  assert.match(core, /Preserve completed speech/);
+  assert.match(core, /completedSegments: audioChunks.length, totalSegments: speechUnits.length/);
+  assert.match(editor, /if \\(result\\.chunks\\.length === 0\\)/);
+  assert.match(editor, /timed script captions added; voice audio is still pending/);
+  assert.match(editor, /Partial voice generation:/);
+});
