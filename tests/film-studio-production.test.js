@@ -378,7 +378,7 @@ test("fresh Auto Director edits remove stale overlays and captions and exclude p
   assert.match(editor, /unreadableSourceVideos/);
   assert.match(editor, /requiresVerifiedKenyaFinanceBillEvidence/);
   assert.match(editor, /isUnverifiedKenyaFootage/);
-  assert.match(editor, /autoCommand\.sourceSearchCompleted/);
+  assert.match(editor, /Do not consume a full-film command because footage has not arrived yet/);
   assert.match(editor, /noRelevantScenes[\s\S]*onAutoResult\?\./);
   assert.match(editor, /Scene analysis stopped:[\s\S]*onAutoResult\?\./);
   const director = await read("../src/studios/FilmAutoDirector.js");
