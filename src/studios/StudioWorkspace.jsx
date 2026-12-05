@@ -990,13 +990,8 @@ export default function StudioWorkspace({
         }
         const allResearchSources = filmResearch?.research?.sources || [];
         const requiresKenyaLocationEvidence = /\b(kenya|kenyan)\b/i.test(finalCreatorMessage);
-        const directVideoCandidates = allResearchSources.filter(source =>
-          source.resourceType === "video" && Boolean(source.downloadUrl)
-        );
         // Location is descriptive metadata, not an eligibility gate. Never
         // delete a previously imported clip solely because its location is unknown.
-        const rejectedForLocation = 0;
-        const invalidPreviouslyImported = [];
         const researchSources = allResearchSources.filter(source => {
           const platform = String(source.platform || "");
           const sourceUrl = String(source.url || "");
