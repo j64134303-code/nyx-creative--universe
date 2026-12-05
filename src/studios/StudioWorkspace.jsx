@@ -937,7 +937,7 @@ export default function StudioWorkspace({
           // media and can exhaust provider quotas before real Film stages begin.
           const { data: researchData, error: researchError } = await supabase.functions.invoke("nyx-core", {
             body: {
-              action: "film_production_research",
+              action: "film_research",
               studioId: "film",
               message: finalCreatorMessage,
               history: previousMessages,
