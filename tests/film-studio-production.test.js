@@ -721,3 +721,12 @@ test("Film assistant knows the built-in editor, Openverse audio import and real-
   assert.match(engine, /Openverse audio search\/import is connected/);
   assert.match(engine, /No connected service currently contacts, casts, books, schedules, films or pays real actors/);
 });
+
+
+test("Film can source soundtrack and natural ambience while footage is pending", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /const wantsNaturalSound =/);
+  assert.match(editor, /type: "sfx"/);
+  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, 0\)/);
+  assert.match(editor, /The film task remains open and will continue when matching footage arrives/);
+});
