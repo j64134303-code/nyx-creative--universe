@@ -1898,7 +1898,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const wantsAudio = /\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|natural sound|wildlife ambience|nature ambience|animal calls)\b/i.test(prompt) &&
         /\b(add|include|find|search|source|retrieve|create|make|build|prepare|compose|mix)\b/i.test(prompt);
       const wantsMusic = /\b(music|soundtrack|score|song|orchestral|instrumental)\b/i.test(prompt);
-      const wantsNaturalSound = /\b(natural sound|wildlife ambience|nature ambience|animal calls|sound effects?|foley|waterfall|birds|wind|forest ambience)\b/i.test(prompt);
+      const wantsNaturalSound = /\b(natural sound|wildlife ambience|nature ambience|animal calls|sound effects?|foley|waterfall|birds|wind|forest ambience|ambient|ambience)\b/i.test(prompt);
       const audioOnlyRequest = wantsAudio && !autoCommand.autoDirector;
       if (wantsAudio && onSaveAudio && autoAudioCommandRef.current !== autoCommand.id) {
         autoAudioCommandRef.current = autoCommand.id;
