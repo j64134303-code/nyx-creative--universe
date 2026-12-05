@@ -40,7 +40,7 @@ test("footage retrieval resolves Internet Archive metadata and direct video file
   assert.match(retrieval, /External preview only — source file unavailable/);
   assert.match(retrieval, /locationRequired = Boolean\(requestedPlace\)/);
   assert.match(retrieval, /location metadata is not required for this search/);
-  assert.match(retrieval, /45_000|45000/);
+  assert.ok(core.includes("AbortSignal.timeout(45000)"));
 });
 
 test("Film timeline renders media through MediaRecorder and saves project exports", async () => {
