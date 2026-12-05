@@ -935,14 +935,18 @@ export default function StudioWorkspace({
           // Film creation automatically runs the same live Research & Discovery
           // pipeline before generation/editing. Search references are shown in
           // chat, but are never treated as downloaded or reuse-cleared media.
-          filmResearch = await runStudioRequest({
-            studioId: "film",
-            message: finalCreatorMessage,
-            attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
-            history: previousMessages,
-            projectId: projectForRequest,
-            workspaceContext: workspaceContext + "\n\nFILM RESEARCH HANDOFF: Find relevant visual references, real footage/photo sources, and mood-matched music where requested. Clearly separate viewable references from assets licensed or permitted for reuse. Do not claim to download or analyse media."
+          const { data: researchData, error: researchError } = await supabase.functions.invoke("nyx-core", {
+            body: {
+              action: "film_research",
+              studioId: "film",
+              message: finalCreatorMessage,
+              projectId: projectForRequest
+            }
           });
+          if (researchError || !researchData) {
+            throw new Error(await getFilmFunctionError(researchError, "NYX Film Research stage could not complete."));
+          }
+          filmResearch = researchData;
         }
         const allResearchSources = filmResearch?.research?.sources || [];
         const requiresKenyaLocationEvidence = /\b(kenya|kenyan)\b/i.test(finalCreatorMessage);
