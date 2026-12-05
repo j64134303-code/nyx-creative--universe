@@ -69,7 +69,7 @@ function hasVerifiedKenyaFinanceBillEvidence(asset) {
 function extractFilmRequestedPlace(prompt) {
   const match = String(prompt || "").match(/\b(?:in|at|near|around|through|throughout|from|across)\s+(?:the\s+)?([a-z][a-z0-9'’-]*(?:\s+[a-z][a-z0-9'’-]*){0,2})/i);
   const candidate = String(match?.[1] || "").split(/\s+(?:and|or|on|during|while|for|with|using|where|which|that)\s+/i)[0].replace(/\s+/g, " ").trim();
-  if (!candidate || /^(wild|nature|safari|sunset|sunrise|the wild|a video|the video|the film|the footage|the park|the world|africa|the savannah|savannah|grassland|forest|water|river|lake|ocean|beach|city|town|country|all counties|nationwide|countrywide)$/i.test(candidate)) return "";
+  if (!candidate || /^(wild|nature|safari|sunset|sunrise|the wild|a video|the video|the film|the footage|the park|the world|africa|the savannah|savannah|grassland|forest|water|river|lake|ocean|beach|city|town|country|all counties|all 47 counties|nationwide|countrywide)$/i.test(candidate)) return "";
   return candidate;
 }
 function hasVerifiedRequestedPlaceEvidence(asset, prompt) {
@@ -78,8 +78,19 @@ function hasVerifiedRequestedPlaceEvidence(asset, prompt) {
   const evidence = String(asset?.metadata?.locationEvidence || "").toLowerCase();
   const normalizedPlace = place.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const normalizedEvidence = evidence.replace(/[^a-z0-9]+/g, " ");
-  return Boolean(normalizedPlace && /recording.location metadata|recording location|gps coordinates|location metadata/i.test(evidence) &&
-    (" " + normalizedEvidence + " ").includes(" " + normalizedPlace + " "));
+  const hasRecordingLocationProof = /recording.location metadata|recording location|gps coordinates|location metadata/i.test(evidence);
+  if (!normalizedPlace || !hasRecordingLocationProof) return false;
+  if (/^kenya$/i.test(place)) return /recording.location metadata identifies county:|recording.location metadata identifies kenya|gps coordinates/i.test(evidence);
+  return (" " + normalizedEvidence + " ").includes(" " + normalizedPlace + " ");
+}
+function hasRequestedSubjectEvidence(asset, prompt) {
+  const match = String(prompt || "").match(/\\b(elephants?|giraffes?|zebras?|lions?|leopards?|cheetahs?|rhinos?|buffalo(?:es)?|hippos?|crocodiles?|ostriches?|flamingos?|monkeys?|baboons?|wolves?|bears?|deer|horses?|camels?|whales?|dolphins?|sharks?)\\b/i);
+  if (!match) return true;
+  const evidence = [asset?.file_name, asset?.metadata?.sourceTitle, asset?.metadata?.title, asset?.metadata?.description, asset?.metadata?.contentEvidence]
+    .filter(Boolean).join(" ").toLowerCase();
+  const subject = match[1].toLowerCase();
+  const singular = subject.replace(/(?:es|s)$/, "");
+  return new RegExp("\\\\b(?:" + subject + "|" + singular + ")\\\\b", "i").test(evidence);
 }
 function hasRequestedActionEvidence(asset, prompt) {
   const actionMatch = String(prompt || "").match(/\b(walk(?:ing|ed|s)?|run(?:ning|s)?|swim(?:ming|s)?|fly(?:ing|ies)?|feed(?:ing|s)?|hunt(?:ing|s)?|drink(?:ing|s)?|rest(?:ing|s)?)\b/i);
@@ -1759,7 +1770,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const sourceVideos = assets.filter(asset =>
       asset.asset_type === "video" && asset.signedUrl &&
       hasVerifiedRequestedPlaceEvidence(asset, prompt) &&
-      hasRequestedActionEvidence(asset, prompt) &&
+      hasRequestedActionEvidence(asset, prompt) && hasRequestedSubjectEvidence(asset, prompt) &&
       (!requiresVerifiedKenyaFinanceBillEvidence || hasVerifiedKenyaFinanceBillEvidence(asset))
     );
     const sourceVideosStillCheckingDuration = sourceVideos.some(asset =>
@@ -1864,7 +1875,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const hasEligibleVideoForAnalysis = assets.some(asset =>
       asset.asset_type === "video" && asset.signedUrl &&
       hasVerifiedRequestedPlaceEvidence(asset, analysisPrompt) &&
-      hasRequestedActionEvidence(asset, analysisPrompt) &&
+      hasRequestedActionEvidence(asset, analysisPrompt) && hasRequestedSubjectEvidence(asset, analysisPrompt) &&
       (!requiresKenyaEvidenceForAnalysis || hasVerifiedKenyaFinanceBillEvidence(asset))
     );
     if (autoCommand.autoDirector && hasEligibleVideoForAnalysis && !shotAnalysisCompletedRef.current) {
@@ -1895,7 +1906,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const isUnverifiedKenyaFootage = requiresVerifiedKenyaFinanceBillEvidence &&
           asset.asset_type === "video" && !hasVerifiedKenyaFinanceBillEvidence(asset);
         const isWrongRequestedPlace = !hasVerifiedRequestedPlaceEvidence(asset, prompt);
-        const doesNotMatchRequestedAction = !hasRequestedActionEvidence(asset, prompt);
+        const doesNotMatchRequestedAction = !hasRequestedActionEvidence(asset, prompt) || !hasRequestedSubjectEvidence(asset, prompt);
         return !isPreviousNYXExport && !isUnverifiedKenyaFootage && !isWrongRequestedPlace && !doesNotMatchRequestedAction &&
           (requiresRealFootage ? asset.asset_type === "video" : ["image", "video"].includes(asset.asset_type)) && asset.signedUrl;
       })
@@ -2069,7 +2080,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const savedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl).length;
       const requestedPlace = extractFilmRequestedPlace(prompt);
       const placeMatchedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl &&
-        hasVerifiedRequestedPlaceEvidence(asset, prompt) && hasRequestedActionEvidence(asset, prompt)).length;
+        hasVerifiedRequestedPlaceEvidence(asset, prompt) && hasRequestedActionEvidence(asset, prompt) && hasRequestedSubjectEvidence(asset, prompt)).length;
       const waitingReason = requestedPlace && savedVideoCount > 0 && placeMatchedVideoCount === 0
         ? "NYX has " + savedVideoCount + " saved video file(s), but none has source recording-location metadata matching " + requestedPlace + ( /walk/i.test(prompt) ? " and evidence of the requested action" : "" ) + ". It will not use footage from another place."
         : requiresVerifiedKenyaFinanceBillEvidence
