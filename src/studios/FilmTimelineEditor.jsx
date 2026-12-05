@@ -1865,16 +1865,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       // Keep the same production command pending between stages. Never consume
       // it or export a blank film when the requested real footage is unavailable.
       if (!visualAssets.length && requiresVerifiedKenyaFinanceBillEvidence && autoCommand.sourceSearchCompleted) {
-            lastAutoCommandRef.current = autoCommand.id;
-            const savedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl).length;
-            const failure = savedVideoCount
-              ? "NYX found " + savedVideoCount + " saved video file(s), but none has source metadata verifying the Kenya 2024 Finance Bill protests. Those unrelated or unverified clips were excluded."
-              : "NYX found no downloadable video file with evidence verifying the Kenya 2024 Finance Bill protests. The news videos it found are player-only references, not editable files. No unrelated footage was used.";
-            setMessage(failure);
-            setError(failure);
-            onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
-            return;
-          }
+        const savedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl).length;
+        const waitingReason = savedVideoCount
+          ? "NYX has " + savedVideoCount + " saved video file(s), but none has source metadata matching the Kenya 2024 Finance Bill protests. Unverified clips remain excluded."
+          : "No directly downloadable video file with matching Kenya 2024 Finance Bill evidence has been imported yet. Publisher previews remain references, not editable footage.";
+        setMessage(waitingReason + (autoAudioStatusRef.current ? " " + autoAudioStatusRef.current : "") + " The production command remains open; NYX will assemble the film when eligible footage arrives.");
+        return;
+      }
       setMessage(requiresRealFootage
         ? "NYX is waiting for verified real video footage to arrive in Project Files. It will assemble the edit as soon as footage is imported."
         : "NYX is waiting for usable photos or videos in Project Files. It will assemble the edit as soon as media is imported.");
