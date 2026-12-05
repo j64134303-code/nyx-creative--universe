@@ -2175,6 +2175,9 @@ function buildBroadMediaSearchTerms(message: string, limit = 8): string[] {
   const subjectGroups: Array<{ pattern: RegExp; terms: string[] }> = [
     { pattern: /\b(elephant|elephants)\b/, terms: ["elephants", "African elephants"] },
     { pattern: /\b(lion|lions)\b/, terms: ["lions", "African lions"] },
+    { pattern: /\b(giraffe|giraffes)\b/, terms: ["giraffes", "African giraffes"] },
+    { pattern: /\b(zebra|zebras)\b/, terms: ["zebras", "African zebras"] },
+    { pattern: /\b(flamingo|flamingos)\b/, terms: ["flamingos", "African flamingos"] },
     { pattern: /\b(bird|birds)\b/, terms: ["African birds", "birds in flight"] },
     { pattern: /\b(wildlife|animals|animal)\b/, terms: ["African wildlife", "wild animals"] },
     { pattern: /\b(waterfall|waterfalls)\b/, terms: ["waterfalls", "African waterfalls"] },
@@ -2182,17 +2185,21 @@ function buildBroadMediaSearchTerms(message: string, limit = 8): string[] {
     { pattern: /\b(savannah|savanna|grassland|grasslands)\b/, terms: ["African savannah", "savannah wildlife"] },
     { pattern: /\b(landscape|landscapes|mountain|mountains|desert|deserts)\b/, terms: ["African landscapes", "African nature"] }
   ];
-  const detectedSubjects = subjectGroups
-    .filter(group => group.pattern.test(text))
-    .flatMap(group => group.terms);
-  if (detectedSubjects.length) {
+  const matchedSubjectGroups = subjectGroups.filter(group => group.pattern.test(text));
+  if (matchedSubjectGroups.length) {
     const isAfrica = /\b(africa|african)\b/.test(text);
+    // Put one search term for every requested subject first. Synonyms follow,
+    // so a long brief cannot silently drop giraffes, zebras or flamingos.
+    const subjectTerms = [
+      ...matchedSubjectGroups.map(group => group.terms[0]),
+      ...matchedSubjectGroups.flatMap(group => group.terms.slice(1))
+    ];
     const terms = [
-      ...detectedSubjects,
+      ...subjectTerms,
       ...(isAfrica ? ["Africa nature documentary"] : []),
       ...(/\b(nature|natural|environment)\b/.test(text) ? ["African nature"] : [])
     ];
-    return [...new Set(terms)].slice(0, Math.max(limit, 8));
+    return [...new Set(terms)].slice(0, Math.max(limit, Math.min(matchedSubjectGroups.length, 12)));
   }
 
   // Preserve the existing focused Finance Bill retrieval behaviour.
