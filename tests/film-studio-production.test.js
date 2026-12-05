@@ -498,16 +498,16 @@ test("Film production research uses a focused media action instead of generic te
 });
 
 
-test("direct publisher video files can be imported privately only after topic and location checks", async () => {
+test("direct publisher video files can be imported privately after topic checks without location metadata", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(workspace, /isDirectPublisherFile = source\.resourceType === "video" && Boolean\(source\.downloadUrl\) && !playerOnlySource/);
   assert.ok(workspace.includes("youtube\\.com|youtu\\.be|facebook\\.com|instagram\\.com|tiktok\\.com|vimeo\\.com"));
   assert.match(workspace, /source\.verified === true/);
-  assert.match(workspace, /Boolean\(source\.locationEvidence\)/);
-  assert.match(core, /const footageContext = \(searchablePage\.match/);
-  assert.match(core, /findKenyaRecordingLocationEvidence\(\[footageContext\], false\)/);
-  assert.match(core, /Inspected publisher page connects this source to a Kenya protest/);
+  assert.doesNotMatch(workspace, /!requiresKenyaLocationEvidence \|\| Boolean\(source\.locationEvidence\)/);
+  assert.match(workspace, /Location is descriptive metadata, not an eligibility gate/);
+  assert.match(core, /Search-result metadata suggests a Kenya protest\/public-unrest connection/);
+  assert.match(core, /filmingLocationStatus: kenyaRequest \? \(publisherLocation \? "verified" : "unverified"\)/);
 });
 
 
@@ -556,4 +556,19 @@ test("automatic soundtrack search uses short mood-focused licensed-audio queries
   assert.ok(editor.includes("page_size: \"20\""));
   assert.ok(editor.includes("No suitable openly licensed audio was found after three focused soundtrack searches."));
   assert.ok(editor.includes("No compatible \" + task.type + \" result was found after three focused searches."));
+});
+
+
+test("matching Kenya footage is not rejected or deleted because filming location is unknown", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(core, /return \/finance\\s\*bill\|anti\.\?finance\|tax\.\?hike\|tax\.\?bill\|finance\.\?bill\.\?2024\|proposed\.\?tax\//);
+  assert.match(core, /verified: Boolean\(contentEvidence\)/);
+  assert.match(workspace, /Location is descriptive metadata, not an eligibility gate/);
+  assert.doesNotMatch(workspace, /source\.verified === true[\\s\\S]{0,120}source\.locationEvidence/);
+  assert.doesNotMatch(workspace, /deleteProjectAsset\(asset\)/);
+  assert.match(workspace, /Filming location unverified/);
+  assert.match(editor, /Subject and event-date evidence matter; filming location is optional/);
+  assert.doesNotMatch(editor, /return identifiesKenya && identifiesFinanceBillProtests && identifies2024/);
 });
