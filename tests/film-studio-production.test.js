@@ -649,7 +649,8 @@ test("Film Video Retrieval uses authenticated live research and classifies stock
 
 test("Account connection checks perform a real read-only Tavily search", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  const handler = core.slice(core.indexOf("async function handleEngineStatusRequest"), core.indexOf("\\nasync function ", core.indexOf("async function handleEngineStatusRequest") + 10));
+  const handlerStart = core.indexOf("async function handleEngineStatusRequest");
+  const handler = core.slice(handlerStart, handlerStart + 5000);
   assert.match(handler, /https:\/\/api\.tavily\.com\/search/);
   assert.match(handler, /max_results: 1/);
   assert.match(handler, /tavilyStatus = "connected"/);
