@@ -571,7 +571,7 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
     setNotice("Conversation deleted.");
   }
 
-  function attachResearch() {
+  async function attachResearch() {
     if (!activeConversation) return;
 
     const references = (activeConversation.messages || [])
@@ -589,6 +589,7 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
           resourceType: source.resourceType || "webpage",
           previewUrl: source.previewUrl || (source.resourceType === "image" ? source.url : undefined),
           downloadUrl: source.downloadUrl || undefined,
+          creator: source.creator || undefined,
           license: source.license || undefined,
           licenseUrl: source.licenseUrl || undefined,
           attribution: source.attribution || undefined,
@@ -605,10 +606,12 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
     }
 
     if (typeof onAttach === "function") {
-      onAttach(references);
-      setNotice(
-        `${references.length} research source(s) sent to your studio project.`
-      );
+      try {
+        const result = await onAttach(references);
+        setNotice(result?.message || `${references.length} research source(s) attached to the studio.`);
+      } catch (error) {
+        setNotice("Research links could not be attached: " + (error?.message || "Please try again."));
+      }
     } else {
       setNotice("Your research is saved in this conversation.");
     }

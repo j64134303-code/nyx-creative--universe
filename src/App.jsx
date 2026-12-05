@@ -18,6 +18,7 @@ import TikTokAccountPanel from "./components/TikTokAccountPanel";
 import EngineConnectionsPanel from "./components/EngineConnectionsPanel";
 import AttachmentPicker from "./components/AttachmentPicker";
 import { uploadMessageAttachments, attachmentDisplay } from "./lib/MessageAttachments";
+import { saveProjectAsset, importDirectVideoUrl } from "./studios/ProjectAssets";
 
 class StudioWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -167,11 +168,15 @@ function MessageBubble({ item, searchTerm = "" }) {
         ))}
 
         {item.references?.map((reference, index) => (
-          <a key={index} href={reference.url} target="_blank" rel="noreferrer">
-            <LinkIcon size={13} />
-            {reference.label || reference.url}
-            <ExternalLink size={12} />
-          </a>
+          <div key={index} className="nyx-message-attachment">
+            {reference.resourceType === "image" && reference.previewUrl ? <img src={reference.previewUrl} alt={reference.label || "Research image"} loading="lazy" /> : null}
+            <a href={reference.url} target="_blank" rel="noreferrer">
+              <LinkIcon size={13} />
+              {reference.label || reference.url}
+              {reference.importStatus ? <small> · {reference.importStatus}</small> : null}
+              <ExternalLink size={12} />
+            </a>
+          </div>
         ))}
 
         {item.audio && (
@@ -785,11 +790,87 @@ export default function App() {
     }
   };
 
-  const attachReferences = (references) => {
-    if (!activeStudio) return;
+  const attachReferences = async (references) => {
+    if (!activeStudio) return { message: "Open a studio before attaching research." };
+
+    let projectId = "";
+    try { projectId = localStorage.getItem("nyx-active-project-id") || ""; } catch { /* Project selection is optional. */ }
+
+    const importedReferences = await Promise.all((references || []).map(async (reference) => {
+      const item = { ...reference, label: reference.title || reference.label || reference.url, importStatus: "Reference only" };
+      if (!projectId) {
+        item.importStatus = "No shared project selected; link attached only";
+        return item;
+      }
+      try {
+        if (reference.resourceType === "video" && reference.downloadUrl) {
+          const asset = await importDirectVideoUrl({
+            projectId, studioId: activeStudio.id, url: reference.downloadUrl,
+            sourceUrl: reference.url, sourceTitle: reference.title,
+            description: reference.notes, creator: reference.creator,
+            license: reference.license, licenseUrl: reference.licenseUrl,
+            attribution: reference.attribution,
+            contentEvidence: reference.notes
+          });
+          item.projectAssetId = asset.id;
+          item.importStatus = "Video imported to Project Files";
+          return item;
+        }
+
+        const mediaUrl = reference.resourceType === "image"
+          ? (reference.previewUrl || reference.url)
+          : reference.resourceType === "audio" && /\.(mp3|wav|m4a|ogg|flac)(?:$|[?#])/i.test(reference.url || "")
+            ? reference.url
+            : "";
+        if (!mediaUrl) return item;
+
+        const parsed = new URL(mediaUrl);
+        if (parsed.protocol !== "https:" || /^(localhost|127\.|10\.|192\.168\.|169\.254\.)/i.test(parsed.hostname) || parsed.hostname.endsWith(".local")) {
+          item.importStatus = "Unsafe or unsupported media URL; link only";
+          return item;
+        }
+        const response = await fetch(parsed.toString(), { credentials: "omit", redirect: "follow" });
+        if (!response.ok) throw new Error("Source download returned HTTP " + response.status + ".");
+        const finalUrl = new URL(response.url || parsed.toString());
+        if (finalUrl.protocol !== "https:" || /^(localhost|127\.|10\.|192\.168\.|169\.254\.)/i.test(finalUrl.hostname) || finalUrl.hostname.endsWith(".local")) {
+          throw new Error("The media redirect was not a public HTTPS URL.");
+        }
+        const blob = await response.blob();
+        if (!blob.size || blob.size > 50 * 1024 * 1024) throw new Error("Media is empty or exceeds NYX's 50 MB limit.");
+        const mime = String(blob.type || response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+        const allowedMime = reference.resourceType === "image"
+          ? ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mime)
+          : mime.startsWith("audio/");
+        if (!allowedMime) throw new Error("The source did not return a supported " + reference.resourceType + " file.");
+        const extension = mime === "image/jpeg" ? "jpg" : mime.split("/")[1].replace(/[^a-z0-9]/g, "") || "bin";
+        const file = new File([blob], (reference.title || "research-media").replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + "." + extension, { type: mime });
+        const asset = await saveProjectAsset({
+          projectId, studioId: activeStudio.id, file,
+          assetType: reference.resourceType,
+          metadata: {
+            importedFrom: "nyx-universal-research",
+            sourceUrl: reference.url,
+            sourceTitle: reference.title,
+            creator: reference.creator || "",
+            license: reference.license || "",
+            licenseUrl: reference.licenseUrl || "",
+            attribution: reference.attribution || "",
+            reuseStatus: reference.reuseStatus || "reference-only",
+            sourceAttributionRequired: true,
+            privateDraftNotice: "Imported for the selected NYX project. Public reuse permission is not established unless the source licence explicitly confirms it."
+          }
+        });
+        item.projectAssetId = asset.id;
+        item.importStatus = reference.resourceType === "image"
+          ? "Image imported to Project Files"
+          : "Audio imported to Project Files";
+      } catch (error) {
+        item.importStatus = "Import failed: " + String(error?.message || "source unavailable").slice(0, 140);
+      }
+      return item;
+    }));
 
     let conversationId = activeConversation;
-
     if (!conversationId) {
       const newConversation = {
         id: makeId(),
@@ -799,34 +880,38 @@ export default function App() {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       };
-
       conversationId = newConversation.id;
       setActiveConversation(conversationId);
       setConversations((previous) => [newConversation, ...previous]);
     }
 
+    const referenceText = importedReferences.map((item) =>
+      "- " + (item.title || item.label || "Research source") + ": " + item.url + " [" + item.importStatus + "]"
+    ).join("\n");
+    const messageText = "Research materials added for " + activeStudio.name + ". NYX should use these source links and any imported Project Files in the next task.\n" + referenceText;
     setConversations((previous) =>
       previous.map((conversation) =>
         conversation.id === conversationId
           ? {
               ...conversation,
-              messages: [
-                ...conversation.messages,
-                {
-                  id: makeId(),
-                  role: "user",
-                  text: "Research references added to this project.",
-                  references,
-                  createdAt: new Date().toISOString()
-                }
-              ],
+              messages: [...conversation.messages, {
+                id: makeId(), role: "user", text: messageText,
+                references: importedReferences, createdAt: new Date().toISOString()
+              }],
               updatedAt: new Date().toISOString()
             }
           : conversation
       )
     );
-
     setPage("chat");
+    const importedCount = importedReferences.filter(item => item.projectAssetId).length;
+    return {
+      importedCount,
+      referenceCount: importedReferences.length,
+      message: importedCount
+        ? importedCount + " media file(s) imported to Project Files; all research links attached to the studio chat."
+        : "Research links attached to the studio chat. Select a shared project and use direct downloadable files to import media."
+    };
   };
 
   const deleteConversation = (id) => {
