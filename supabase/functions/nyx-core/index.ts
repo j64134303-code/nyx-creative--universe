@@ -2629,12 +2629,11 @@ async function createResearchResult(
     /\b(tiktok|instagram|youtube|facebook|vimeo|pinterest|threads|x\.com|twitter)\b/i.test(context.message) &&
     /\b(find|search|research|locate|discover|show|collect|retrieve|download|fetch|source|obtain)\b/i.test(context.message) &&
     /\b(videos?|clips?|posts?|reels?|shorts?)\b/i.test(context.message);
-  const filmFootageSearch = context.studio.id === "film" && (mediaOnlySearch ||
-    (/\b(create|make|produce|generate|edit|assemble|build|turn)\b/i.test(context.message) &&
-      /\b(video|film|montage|reel|trailer|footage|clip|sequence)\b/i.test(context.message) ||
-      /\b(real|public|news|archive|historical)\b[\s\S]{0,80}\b(footage|videos?|clips?|photos?|images?)\b/i.test(context.message)));
-  const targetedMediaSearch = soundVideoSearch || publicVideoSearch || filmFootageSearch;
-  const [commonsSources, archiveSources] = context.studio.id === "film" && targetedMediaSearch
+  const mediaDiscoverySearch = mediaOnlySearch ||
+    /\b(video|videos|footage|clips?|images?|pictures?|photos?|visuals?|media|illustrations?|diagrams?|charts?|maps?|soundtracks?|audio|music|songs?)\b/i.test(context.message);
+  const filmFootageSearch = context.studio.id === "film" && mediaDiscoverySearch;
+  const targetedMediaSearch = soundVideoSearch || publicVideoSearch || mediaDiscoverySearch;
+  const [commonsSources, archiveSources] = targetedMediaSearch
     ? await Promise.all([
         searchCommonsVideos(context.message),
         searchInternetArchiveVideos(context.message)
@@ -2670,6 +2669,8 @@ async function createResearchResult(
         api_key: TAVILY_API_KEY,
         query: mediaOnlySearch
           ? safeString(context.message, 1100) + " downloadable stock video footage clips, direct video files and video-library item pages from Pexels, Pixabay, Coverr, Mixkit, Videvo, Wikimedia Commons and Internet Archive. Search for the requested subject itself. Exclude tutorials, articles and unrelated reference pages."
+          : mediaDiscoverySearch
+            ? safeString(context.message, 1100) + " relevant images, photographs, diagrams and charts; actual downloadable video footage and video files; image and video archives; creator and publisher media libraries. Prioritise the exact requested subject. Keep articles and reference pages separate from actual media files."
           : soundVideoSearch
           ? safeString(context.message, 1400) + " exact sound audio uses public videos posts creator links"
           : publicVideoSearch
@@ -2685,7 +2686,9 @@ async function createResearchResult(
         ...(platformDomains.length ? { include_domains: platformDomains } : {}),
         include_answer: false,
         // Search snippets are candidates only; retrieve publisher page text before saving.
-        include_raw_content: true
+        include_raw_content: true,
+        include_images: true,
+        include_image_descriptions: true
       })
     });
 
@@ -2784,9 +2787,31 @@ async function createResearchResult(
       })
       .filter((item: ResearchSource | null): item is ResearchSource => Boolean(item))
       .slice(0, 25);
-    const sources = [...commonsSources, ...archiveSources, ...tavilySources]
+    const tavilyImages: ResearchSource[] = (Array.isArray(payload?.images) ? payload.images : [])
+      .map((item: unknown) => {
+        const imageItem = typeof item === "string" ? { url: item, description: "" } : (item || {}) as Record<string, unknown>;
+        const rawUrl = safeString(imageItem.url, 2000);
+        let imageUrl: URL;
+        try { imageUrl = new URL(rawUrl); } catch { return null; }
+        if (imageUrl.protocol !== "https:" && imageUrl.protocol !== "http:") return null;
+        if (imageUrl.username || imageUrl.password) return null;
+        const description = safeString(imageItem.description, 500);
+        return {
+          title: description || "Research image",
+          url: imageUrl.toString(),
+          previewUrl: imageUrl.toString(),
+          description: description || "Image discovered through NYX visual research. Original page and reuse terms still need review.",
+          platform: imageUrl.hostname.replace(/^www\./i, ""),
+          verified: false,
+          reuseStatus: "reference-only",
+          resourceType: "image"
+        } as ResearchSource;
+      })
+      .filter((item: ResearchSource | null): item is ResearchSource => Boolean(item))
+      .slice(0, 20);
+    const sources = [...commonsSources, ...archiveSources, ...tavilySources, ...tavilyImages]
       .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
-      .slice(0, 30);
+      .slice(0, 40);
 
     if (sources.length === 0) return unavailable;
 
@@ -7111,9 +7136,6 @@ async function handleFilmShotAnalysisRequest(request: Request, body: Record<stri
 async function handleFilmResearchRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
   const { client, context } = await buildRequestContext(request, body);
   if (context.studio.id !== "film") throw new Error("Film research requests must use the Film & Video Studio.");
-  // This endpoint is invoked only by an explicit Film research/search action.
-  // Do not re-run conversational intent detection on a short search phrase
-  // such as "African elephants" or "waterfall footage".
   const research = await createResearchResult(true, context, client, true);
   return filmJsonResponse({
     success: true,
@@ -7121,6 +7143,19 @@ async function handleFilmResearchRequest(request: Request, body: Record<string, 
     research,
     sources: research.sources || [],
     provider: "NYX Film Research",
+    deliverables: []
+  }, request);
+}
+
+async function handleStudioResearchRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
+  const { client, context } = await buildRequestContext(request, body);
+  const research = await createResearchResult(true, context, client, false);
+  return filmJsonResponse({
+    success: true,
+    response: research.saveMessage,
+    research,
+    sources: research.sources || [],
+    provider: "NYX Universal Research",
     deliverables: []
   }, request);
 }
@@ -7338,6 +7373,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
     }
     if (body.action === "film_research") {
       return await handleFilmResearchRequest(request, body);
+    }
+    if (body.action === "studio_research") {
+      return await handleStudioResearchRequest(request, body);
     }
     if (body.action === "film_music_search") {
       return await handleFilmMusicSearchRequest(request, body);
