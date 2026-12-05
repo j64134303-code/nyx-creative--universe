@@ -6291,7 +6291,6 @@ async function handleEngineStatusRequest(request: Request): Promise<Response> {
       { id: "image-generation", name: "Image generation", category: "Media", status: "not_implemented", note: "No image-generation provider is connected in the current application." },
       { id: "music-generation", name: "Original music and beat generation", category: "Audio", status: "not_implemented", note: "No music-generation provider is connected. Audio discovery and mixing imported files are separate capabilities." },
       { id: "text-to-speech", name: "Narration and audiobook text-to-speech", category: "Audio", status: GROQ_API_KEY ? "built_in_unverified" : "missing_credentials", note: GROQ_API_KEY ? "Film narration uses Groq Orpheus speech synthesis; live audio generation must still be tested and may be limited by provider quota." : "Requires GROQ_API_KEY for Groq Orpheus speech synthesis." },
-      { id: "text-to-speech", name: "Narration and audiobook text-to-speech", category: "Audio", status: "not_implemented", note: "No rendered TTS provider is connected." },
       { id: "animation-render", name: "Animation rendering", category: "Media", status: "not_implemented", note: "Animation planning exists; no render engine is connected." },
       { id: "game-build", name: "Game build and runtime", category: "Interactive", status: "not_implemented", note: "Game design workflows exist; no build/runtime service is connected." },
       { id: "nyx-social", name: "NYX Reels social network", category: "Social", status: "not_implemented", note: "The Reels screen is still a placeholder; feed, follows, comments, likes and messaging are not backed by a social database." }
@@ -7096,7 +7095,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       return await handleFilmTranscriptionRequest(request, body);
     }
     if (body.action === "film_research") {
-      return await handleFilmProductionResearchRequest(request, body);
+      return await handleFilmResearchRequest(request, body);
     }
     if (body.action === "film_music_search") {
       return await handleFilmMusicSearchRequest(request, body);
