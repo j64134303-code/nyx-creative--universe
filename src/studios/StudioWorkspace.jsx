@@ -979,7 +979,7 @@ export default function StudioWorkspace({
         const researchSources = allResearchSources.filter(source => {
           const platform = String(source.platform || "");
           const sourceUrl = String(source.url || "");
-          const playerOnlySource = /youtube\\.com|youtu\\.be|facebook\\.com|instagram\\.com|tiktok\\.com|vimeo\\.com/i.test(platform + " " + sourceUrl);
+          const playerOnlySource = /youtube\.com|youtu\.be|facebook\.com|instagram\.com|tiktok\.com|vimeo\.com/i.test(platform + " " + sourceUrl);
           const isArchiveFile = ["Wikimedia Commons", "Internet Archive"].includes(platform);
           const isDirectPublisherFile = source.resourceType === "video" && Boolean(source.downloadUrl) && !playerOnlySource;
           const fileSize = Number(source.fileSizeBytes || 0);
