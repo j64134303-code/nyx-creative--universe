@@ -764,3 +764,15 @@ test("Universal studio research retrieves multimodal results and shares them wit
   assert.match(hub, /source\.resourceType === "image"/);
   assert.match(hub, /reuseStatus: source\.reuseStatus/);
 });
+
+
+test("Research media can be imported into the selected shared project and made available to studio chat", async () => {
+  const app = await read("../src/App.jsx");
+  const hub = await read("../src/ResearchHub.jsx");
+  assert.match(app, /import \{ saveProjectAsset, importDirectVideoUrl \}/);
+  assert.match(app, /Video imported to Project Files/);
+  assert.match(app, /Image imported to Project Files/);
+  assert.match(app, /nyx-universal-research/);
+  assert.match(app, /NYX should use these source links and any imported Project Files/);
+  assert.match(hub, /const result = await onAttach\(references\)/);
+});
