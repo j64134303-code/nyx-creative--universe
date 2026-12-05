@@ -1906,7 +1906,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         (async () => {
           const tasks = [];
           const moodTerms = ["sorrowful", "sorrow", "grief", "sad", "rage", "defiant", "defiance", "emotional", "dark", "hopeful", "determined", "cinematic", "orchestral", "piano", "strings", "folk", "ambient", "instrumental"]
-            .filter(term => new RegExp("\\\b" + term + "\\\b", "i").test(String(autoCommand.prompt || "")));
+            .filter(term => new RegExp("\\b" + term + "\\b", "i").test(String(autoCommand.prompt || "")));
           if (wantsMusic) {
             tasks.push({
               type: "music",
@@ -1918,7 +1918,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           }
           if (wantsNaturalSound) {
             const natureTerms = ["wildlife", "birds", "animal calls", "waterfall", "wind", "forest", "savannah", "nature", "rain", "river"]
-              .filter(term => new RegExp("\\\b" + term + "\\\b", "i").test(String(autoCommand.prompt || "")));
+              .filter(term => new RegExp("\\b" + term + "\\b", "i").test(String(autoCommand.prompt || "")));
             tasks.push({
               type: "sfx",
               queries: [
