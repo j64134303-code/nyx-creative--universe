@@ -1087,7 +1087,7 @@ export default function StudioWorkspace({
         const conciseFootageResponse = !projectForRequest
           ? "Select a project first so NYX can save the footage. No clips were imported."
           : importedResearchSources.length
-          ? "Imported " + importedResearchSources.length + " subject-matched video file(s) into Project Files. Location and reuse status remain separately labelled; open each preview to confirm playback."
+          ? "Downloaded, playback-checked and saved " + importedResearchSources.length + " subject-matched video file(s) to Project Files. Location and reuse rights remain separate checks; NYX will add only playable footage to the timeline."
           : researchSources.length
             ? "Found " + researchSources.length + " subject-matched downloadable video file(s), but none could be imported. " + (importFailures[0] || "Check the source download permissions.")
             : "No downloadable video files matched the requested subject closely enough to import. " +
