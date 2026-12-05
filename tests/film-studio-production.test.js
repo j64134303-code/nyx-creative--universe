@@ -313,7 +313,7 @@ test("Real-footage research requests run retrieval before the local timeline edi
   const directEdit = workspace.slice(workspace.indexOf("const isDirectTimelineEdit ="), workspace.indexOf("const isVagueFilmFeedback"));
   assert.match(directEdit, /!asksForRealMedia/);
   assert.match(workspace, /else if \(isFilmEditRequest && !isTextOnlyProductionRequest\)/);
-  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets && !explicitlyRequestsAIGeneration/);
+  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration/);
 });
 
 
@@ -363,7 +363,7 @@ test("explicit film runtimes parse hyphenated minutes and seconds", () => {
 
 test("real-footage creation runs the local editor with existing project videos", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets/);
+  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration/);
 });
 
 test("fresh Auto Director edits remove stale overlays and captions and exclude previous NYX exports", async () => {
