@@ -2173,33 +2173,55 @@ function buildBroadMediaSearchTerms(message: string, limit = 8): string[] {
   // first eight remaining words used to search for generic terms like "africa"
   // while dropping the actual subjects (elephants, lions, waterfalls).
   const subjectGroups: Array<{ pattern: RegExp; terms: string[] }> = [
-    { pattern: /\b(elephant|elephants)\b/, terms: ["elephants", "African elephants"] },
-    { pattern: /\b(lion|lions)\b/, terms: ["lions", "African lions"] },
-    { pattern: /\b(giraffe|giraffes)\b/, terms: ["giraffes", "African giraffes"] },
-    { pattern: /\b(zebra|zebras)\b/, terms: ["zebras", "African zebras"] },
-    { pattern: /\b(flamingo|flamingos)\b/, terms: ["flamingos", "African flamingos"] },
-    { pattern: /\b(bird|birds)\b/, terms: ["African birds", "birds in flight"] },
-    { pattern: /\b(wildlife|animals|animal)\b/, terms: ["African wildlife", "wild animals"] },
-    { pattern: /\b(waterfall|waterfalls)\b/, terms: ["waterfalls", "African waterfalls"] },
-    { pattern: /\b(forest|forests|jungle|jungles)\b/, terms: ["African forests", "tropical forest"] },
-    { pattern: /\b(savannah|savanna|grassland|grasslands)\b/, terms: ["African savannah", "savannah wildlife"] },
-    { pattern: /\b(landscape|landscapes|mountain|mountains|desert|deserts)\b/, terms: ["African landscapes", "African nature"] }
+    // Wildlife and nature
+    { pattern: /\\b(elephant|elephants)\\b/, terms: ["elephants", "African elephants"] },
+    { pattern: /\\b(lion|lions)\\b/, terms: ["lions", "African lions"] },
+    { pattern: /\\b(giraffe|giraffes)\\b/, terms: ["giraffes", "African giraffes"] },
+    { pattern: /\\b(zebra|zebras)\\b/, terms: ["zebras", "African zebras"] },
+    { pattern: /\\b(flamingo|flamingos)\\b/, terms: ["flamingos", "African flamingos"] },
+    { pattern: /\\b(bird|birds)\\b/, terms: ["birds", "birds in flight"] },
+    { pattern: /\\b(wildlife|animals|animal)\\b/, terms: ["wildlife", "wild animals"] },
+    { pattern: /\\b(waterfall|waterfalls)\\b/, terms: ["waterfalls", "waterfall scenery"] },
+    { pattern: /\\b(forest|forests|jungle|jungles)\\b/, terms: ["forests", "tropical forest"] },
+    { pattern: /\\b(savannah|savanna|grassland|grasslands)\\b/, terms: ["savannah", "grassland scenery"] },
+    { pattern: /\\b(landscape|landscapes|mountain|mountains|desert|deserts)\\b/, terms: ["landscapes", "scenic nature"] },
+    // Civil unrest, demonstrations and public events
+    { pattern: /\\b(riot|riots|rioting)\\b/, terms: ["riots", "civil unrest footage", "crowd clashes"] },
+    { pattern: /\\b(protest|protests|protester|protesters|demonstration|demonstrations|march|marches|rally|rallies)\\b/, terms: ["protests", "demonstrations", "public marches", "crowd footage"] },
+    { pattern: /\\b(police|riot police|security forces)\\b/, terms: ["police response", "police crowd control"] },
+    { pattern: /\\b(war|battle|battles|conflict|conflicts|invasion|siege)\\b/, terms: ["war footage", "battle scenes", "conflict footage"] },
+    // History, scenarios and scene types
+    { pattern: /\\b(historical|history|historic|ancient|medieval)\\b/, terms: ["historical footage", "historical scenes", "archive footage"] },
+    { pattern: /\\b(scenario|scenarios|scene|scenes|reenactment|re-enactment)\\b/, terms: ["realistic scene footage", "scenario reference video"] },
+    { pattern: /\\b(chase|car chase|pursuit)\\b/, terms: ["chase scenes", "vehicle pursuit footage"] },
+    { pattern: /\\b(rescue|rescues|rescue operation)\\b/, terms: ["rescue footage", "rescue operation video"] },
+    { pattern: /\\b(wedding|weddings|ceremony|ceremonies)\\b/, terms: ["wedding footage", "ceremony video"] },
+    { pattern: /\\b(festival|festivals|celebration|celebrations|parade|parades)\\b/, terms: ["festival footage", "public celebrations"] },
+    { pattern: /\\b(concert|concerts|live music)\\b/, terms: ["concert footage", "live music video"] },
+    { pattern: /\\b(sport|sports|football|soccer|basketball|tennis|athletics)\\b/, terms: ["sports footage", "live sports scenes"] },
+    // Travel, attractions, hotels and built environments
+    { pattern: /\\b(attraction|attractions|tourist|tourism|sightseeing|theme park|amusement park)\\b/, terms: ["tourist attractions", "travel destination video"] },
+    { pattern: /\\b(landmark|landmarks|monument|monuments|heritage site|heritage sites)\\b/, terms: ["landmarks", "monuments and heritage sites"] },
+    { pattern: /\\b(hotel|hotels|resort|resorts|lodge|lodges|accommodation)\\b/, terms: ["hotel video", "hotel and resort tours", "hotel rooms and facilities"] },
+    { pattern: /\\b(beautiful place|beautiful places|scenic place|scenic places|destination|destinations)\\b/, terms: ["beautiful places", "scenic destinations", "travel scenery"] },
+    { pattern: /\\b(beach|beaches|island|islands|coast|coastal)\\b/, terms: ["beaches and islands", "coastal scenery"] },
+    { pattern: /\\b(city|cities|town|towns|village|villages|street|streets|skyline)\\b/, terms: ["city and street scenes", "urban scenery"] },
+    { pattern: /\\b(architecture|building|buildings|interior|interiors|castle|castles|palace|palaces)\\b/, terms: ["architecture footage", "building and interior tours"] },
+    { pattern: /\\b(market|markets|shopping|restaurant|restaurants|food|cuisine)\\b/, terms: ["markets and food scenes", "restaurant and food video"] },
+    { pattern: /\\b(transport|traffic|train|trains|aircraft|airplane|airplanes|airport|airports|ship|ships)\\b/, terms: ["transport footage", "vehicles and travel scenes"] }
   ];
   const matchedSubjectGroups = subjectGroups.filter(group => group.pattern.test(text));
   if (matchedSubjectGroups.length) {
-    const isAfrica = /\b(africa|african)\b/.test(text);
-    // Put one search term for every requested subject first. Synonyms follow,
-    // so a long brief cannot silently drop giraffes, zebras or flamingos.
+    const isAfrica = /\\b(africa|african)\\b/.test(text);
     const subjectTerms = [
       ...matchedSubjectGroups.map(group => group.terms[0]),
       ...matchedSubjectGroups.flatMap(group => group.terms.slice(1))
     ];
     const terms = [
       ...subjectTerms,
-      ...(isAfrica ? ["Africa nature documentary"] : []),
-      ...(/\b(nature|natural|environment)\b/.test(text) ? ["African nature"] : [])
+      ...(isAfrica && /\\b(wildlife|animal|animals|nature|savannah|savanna)\\b/.test(text) ? ["Africa wildlife", "African nature"] : [])
     ];
-    return [...new Set(terms)].slice(0, Math.max(limit, Math.min(matchedSubjectGroups.length, 12)));
+    return [...new Set(terms)].slice(0, Math.max(limit, Math.min(matchedSubjectGroups.length * 2, 24)));
   }
 
   // Preserve the existing focused Finance Bill retrieval behaviour.
