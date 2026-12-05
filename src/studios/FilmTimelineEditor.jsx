@@ -66,6 +66,39 @@ function hasVerifiedKenyaFinanceBillEvidence(asset) {
   const identifies2024 = /\b2024\b|june 20|june 25/.test(evidence);
   return identifiesFinanceBillProtests && identifies2024;
 }
+function extractFilmRequestedPlace(prompt) {
+  const match = String(prompt || "").match(/\b(?:in|at|near|around|through|throughout|from|across)\s+(?:the\s+)?([a-z][a-z0-9'’-]*(?:\s+[a-z][a-z0-9'’-]*){0,2})/i);
+  const candidate = String(match?.[1] || "").split(/\s+(?:and|or|on|during|while|for|with|using|where|which|that)\s+/i)[0].replace(/\s+/g, " ").trim();
+  if (!candidate || /^(wild|nature|safari|sunset|sunrise|the wild|a video|the video|the film|the footage|the park|the world|africa|the savannah|savannah|grassland|forest|water|river|lake|ocean|beach|city|town|country|all counties|nationwide|countrywide)$/i.test(candidate)) return "";
+  return candidate;
+}
+function hasVerifiedRequestedPlaceEvidence(asset, prompt) {
+  const place = extractFilmRequestedPlace(prompt);
+  if (!place) return true;
+  const evidence = String(asset?.metadata?.locationEvidence || "").toLowerCase();
+  const normalizedPlace = place.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const normalizedEvidence = evidence.replace(/[^a-z0-9]+/g, " ");
+  return Boolean(normalizedPlace && /recording.location metadata|recording location|gps coordinates|location metadata/i.test(evidence) &&
+    (" " + normalizedEvidence + " ").includes(" " + normalizedPlace + " "));
+}
+function hasRequestedActionEvidence(asset, prompt) {
+  const actionMatch = String(prompt || "").match(/\b(walk(?:ing|ed|s)?|run(?:ning|s)?|swim(?:ming|s)?|fly(?:ing|ies)?|feed(?:ing|s)?|hunt(?:ing|s)?|drink(?:ing|s)?|rest(?:ing|s)?)\b/i);
+  if (!actionMatch) return true;
+  const evidence = [
+    asset?.file_name, asset?.metadata?.sourceTitle, asset?.metadata?.title,
+    asset?.metadata?.description, asset?.metadata?.contentEvidence
+  ].filter(Boolean).join(" ").toLowerCase();
+  const action = actionMatch[1].toLowerCase();
+  const pattern = action.startsWith("walk") ? /\bwalk(?:ing|ed|s)?\b/
+    : action.startsWith("run") ? /\brun(?:ning|s)?\b/
+    : action.startsWith("swim") ? /\bswim(?:ming|s)?\b/
+    : action.startsWith("fly") ? /\bfly(?:ing|ies)?\b/
+    : action.startsWith("feed") ? /\bfeed(?:ing|s)?\b/
+    : action.startsWith("hunt") ? /\bhunt(?:ing|s)?\b/
+    : action.startsWith("drink") ? /\bdrink(?:ing|s)?\b/
+    : /\brest(?:ing|s)?\b/;
+  return pattern.test(evidence);
+}
 function clipSpeedRange(clip) {
   const base = clamp(clip?.playbackRate || 1, 0.25, 4);
   return clip?.speedRamp
@@ -1725,6 +1758,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const requiresVerifiedKenyaFinanceBillEvidence = /\bkenya\b/i.test(prompt) && /\bfinance bill\b/i.test(prompt);
     const sourceVideos = assets.filter(asset =>
       asset.asset_type === "video" && asset.signedUrl &&
+      hasVerifiedRequestedPlaceEvidence(asset, prompt) &&
+      hasRequestedActionEvidence(asset, prompt) &&
       (!requiresVerifiedKenyaFinanceBillEvidence || hasVerifiedKenyaFinanceBillEvidence(asset))
     );
     const sourceVideosStillCheckingDuration = sourceVideos.some(asset =>
@@ -1828,6 +1863,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const requiresKenyaEvidenceForAnalysis = /\bkenya\b/i.test(analysisPrompt) && /\bfinance bill\b/i.test(analysisPrompt);
     const hasEligibleVideoForAnalysis = assets.some(asset =>
       asset.asset_type === "video" && asset.signedUrl &&
+      hasVerifiedRequestedPlaceEvidence(asset, analysisPrompt) &&
+      hasRequestedActionEvidence(asset, analysisPrompt) &&
       (!requiresKenyaEvidenceForAnalysis || hasVerifiedKenyaFinanceBillEvidence(asset))
     );
     if (autoCommand.autoDirector && hasEligibleVideoForAnalysis && !shotAnalysisCompletedRef.current) {
@@ -1857,7 +1894,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         );
         const isUnverifiedKenyaFootage = requiresVerifiedKenyaFinanceBillEvidence &&
           asset.asset_type === "video" && !hasVerifiedKenyaFinanceBillEvidence(asset);
-        return !isPreviousNYXExport && !isUnverifiedKenyaFootage &&
+        const isWrongRequestedPlace = !hasVerifiedRequestedPlaceEvidence(asset, prompt);
+        const doesNotMatchRequestedAction = !hasRequestedActionEvidence(asset, prompt);
+        return !isPreviousNYXExport && !isUnverifiedKenyaFootage && !isWrongRequestedPlace && !doesNotMatchRequestedAction &&
           (requiresRealFootage ? asset.asset_type === "video" : ["image", "video"].includes(asset.asset_type)) && asset.signedUrl;
       })
       .map(asset => {
@@ -2028,11 +2067,16 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       // A later import updates assets and resumes this exact task.
       const requiresVerifiedKenyaFinanceBillEvidence = /\bkenya\b/i.test(prompt) && /\bfinance bill\b/i.test(prompt);
       const savedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl).length;
-      const waitingReason = requiresVerifiedKenyaFinanceBillEvidence
-        ? (savedVideoCount
-          ? "NYX has " + savedVideoCount + " saved video file(s), but none has source metadata verifying the Kenya 2024 Finance Bill protests. It is waiting for a verified source and will not use unrelated footage."
-          : "NYX is waiting for a downloadable video with evidence verifying the Kenya 2024 Finance Bill protests. Publisher player previews are references, not editable files.")
-        : "NYX is waiting for usable photos or videos in Project Files.";
+      const requestedPlace = extractFilmRequestedPlace(prompt);
+      const placeMatchedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl &&
+        hasVerifiedRequestedPlaceEvidence(asset, prompt) && hasRequestedActionEvidence(asset, prompt)).length;
+      const waitingReason = requestedPlace && savedVideoCount > 0 && placeMatchedVideoCount === 0
+        ? "NYX has " + savedVideoCount + " saved video file(s), but none has source recording-location metadata matching " + requestedPlace + ( /walk/i.test(prompt) ? " and evidence of the requested action" : "" ) + ". It will not use footage from another place."
+        : requiresVerifiedKenyaFinanceBillEvidence
+          ? (savedVideoCount
+            ? "NYX has " + savedVideoCount + " saved video file(s), but none has source metadata verifying the Kenya 2024 Finance Bill protests. It is waiting for a verified source and will not use unrelated footage."
+            : "NYX is waiting for a downloadable video with evidence verifying the Kenya 2024 Finance Bill protests. Publisher player previews are references, not editable files.")
+          : "NYX is waiting for usable photos or videos in Project Files.";
       setMessage(waitingReason + (autoCommand.autoDirector && wantsAudio ? " The soundtrack stage can run independently." : " The edit will resume when media is imported."));
       return;
     }
