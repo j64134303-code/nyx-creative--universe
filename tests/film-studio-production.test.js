@@ -657,3 +657,16 @@ test("Account connection checks perform a real read-only Tavily search", async (
   assert.match(handler, /tavilyStatus = researchResponse\.status === 429 \? "rate_limited" : "provider_error"/);
   assert.match(handler, /Live Tavily check timed out after 7 seconds/);
 });
+
+
+test("Film continuity bible tracks real cast consent and precise scene performance direction", async () => {
+  const continuity = await read("../src/studios/FilmContinuityManager.jsx");
+  const engine = await read("../src/studios/StudioEngine.js");
+  assert.match(continuity, /castAndPerformance/);
+  assert.match(continuity, /likeness\/voice-use consent/);
+  assert.match(continuity, /stunt\/intimacy\/safety constraints/);
+  assert.match(continuity, /completedSections}\/10 sections/);
+  assert.match(engine, /PERFORMANCE DIRECTION/);
+  assert.match(engine, /REAL-ACTOR PRODUCTION/);
+  assert.match(engine, /CONSENT AND LIKENESS/);
+});
