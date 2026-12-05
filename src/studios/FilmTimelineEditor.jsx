@@ -84,7 +84,7 @@ function hasVerifiedRequestedPlaceEvidence(asset, prompt) {
   return (" " + normalizedEvidence + " ").includes(" " + normalizedPlace + " ");
 }
 function hasRequestedSubjectEvidence(asset, prompt) {
-  const match = String(prompt || "").match(/\\b(elephants?|giraffes?|zebras?|lions?|leopards?|cheetahs?|rhinos?|buffalo(?:es)?|hippos?|crocodiles?|ostriches?|flamingos?|monkeys?|baboons?|wolves?|bears?|deer|horses?|camels?|whales?|dolphins?|sharks?)\\b/i);
+  const match = String(prompt || "").match(/\b(elephants?|giraffes?|zebras?|lions?|leopards?|cheetahs?|rhinos?|buffalo(?:es)?|hippos?|crocodiles?|ostriches?|flamingos?|monkeys?|baboons?|wolves?|bears?|deer|horses?|camels?|whales?|dolphins?|sharks?)\b/i);
   if (!match) return true;
   const evidence = [asset?.file_name, asset?.metadata?.sourceTitle, asset?.metadata?.title, asset?.metadata?.description, asset?.metadata?.contentEvidence]
     .filter(Boolean).join(" ").toLowerCase();
