@@ -434,7 +434,7 @@ test("NYX bounds heavy archive research so long film-production requests stay wi
   assert.match(core, /const candidates = \[\.\.\.uniqueDocs\.values\(\)\]\.slice\(0, isKenyaWide \? 8 : 6\)/);
   assert.match(core, /AbortSignal\.timeout\(4500\)/);
   assert.match(core, /gsrlimit: "12"/);
-  assert.match(core, /max_results: targetedMediaSearch \? 12 : 8/);
+  assert.match(core, /max_results: targetedMediaSearch \|\| forceAdvanced \? 12 : 8/);
   assert.match(core, /WORKER_RESOURCE_LIMIT/);
 });
 
@@ -775,4 +775,16 @@ test("Research media can be imported into the selected shared project and made a
   assert.match(app, /nyx-universal-research/);
   assert.match(app, /NYX should use these source links and any imported Project Files/);
   assert.match(hub, /const result = await onAttach\(references\)/);
+});
+
+
+test("Research Hub exposes Google-style result modes and requests advanced universal search", async () => {
+  const hub = await read("../src/ResearchHub.jsx");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  for (const mode of ["All", "Images", "Videos", "News", "Documents", "Audio"]) assert.ok(hub.includes('label: "' + mode + '"'));
+  assert.match(hub, /searchType: searchMode/);
+  assert.match(hub, /filterResearchSources\(item\.sources, item\.searchType/);
+  assert.match(core, /searchDirectives: Record<string, string>/);
+  assert.match(core, /createResearchResult\(true, context, client, false, true\)/);
+  assert.match(core, /forceAdvanced \? "advanced"/);
 });

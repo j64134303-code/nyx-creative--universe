@@ -294,6 +294,28 @@ function prepareAnswer(rawAnswer, structuredSources) {
   };
 }
 
+const RESEARCH_MODES = [
+  { id: "all", label: "All" },
+  { id: "images", label: "Images" },
+  { id: "videos", label: "Videos" },
+  { id: "news", label: "News" },
+  { id: "documents", label: "Documents" },
+  { id: "audio", label: "Audio" }
+];
+
+function filterResearchSources(sources = [], mode = "all") {
+  if (!Array.isArray(sources) || mode === "all") return Array.isArray(sources) ? sources : [];
+  const typeByMode = {
+    images: ["image"],
+    videos: ["video"],
+    news: ["article"],
+    documents: ["document", "dataset"],
+    audio: ["audio"]
+  };
+  const allowed = typeByMode[mode] || [];
+  return sources.filter(source => allowed.includes(source.resourceType));
+}
+
 function renderMessageContent(content = "") {
   return cleanResearchText(content);
 }
@@ -307,6 +329,7 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
   const [showSaved, setShowSaved] = useState(false);
   const [notice, setNotice] = useState("");
   const [isResearching, setIsResearching] = useState(false);
+  const [searchMode, setSearchMode] = useState("all");
 
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
@@ -420,6 +443,7 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
           body: {
             action: "studio_research",
             message: question,
+            searchType: searchMode,
             studioId: typeof studio === "object" && studio?.id ? studio.id : "research",
             studioName,
             studioContext: [
@@ -489,6 +513,7 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
         provider: result.provider || "Groq",
         core: result.core || "NYX CORE",
         researchRequested: Boolean(result.research?.requested ?? result.researchRequested),
+        searchType: searchMode,
         createdAt: new Date().toISOString()
       };
 
@@ -674,9 +699,12 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
       gap: "9px",
       background: "#17141f",
       border: "1px solid #393044",
-      borderRadius: "18px",
-      padding: "9px",
-      marginTop: "15px"
+      borderRadius: "28px",
+      padding: "10px 12px",
+      marginTop: "15px",
+      width: "min(920px, 100%)",
+      alignSelf: "center",
+      boxShadow: "0 8px 36px rgba(0,0,0,.22)"
     },
     textarea: {
       flex: 1,
@@ -746,6 +774,28 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
           <Plus size={20} />
         </button>
       </header>
+
+      {!showSaved && (
+        <nav aria-label="Research type" style={{
+          display: "flex", alignItems: "center", justifyContent: "center",
+          gap: "8px", flexWrap: "wrap", padding: "13px 0 4px",
+          borderBottom: "1px solid #24202d"
+        }}>
+          {RESEARCH_MODES.map(mode => (
+            <button key={mode.id} type="button" onClick={() => setSearchMode(mode.id)}
+              aria-pressed={searchMode === mode.id}
+              style={{
+                border: searchMode === mode.id ? "1px solid #9b68ed" : "1px solid transparent",
+                borderRadius: "20px", padding: "8px 15px",
+                background: searchMode === mode.id ? "#291a3a" : "transparent",
+                color: searchMode === mode.id ? "#e8d7ff" : "#aaa0b5",
+                fontSize: "13px", fontWeight: searchMode === mode.id ? 700 : 500
+              }}>
+              {mode.label}
+            </button>
+          ))}
+        </nav>
+      )}
 
       {showSaved ? (
         <section style={{ paddingTop: "20px" }}>
@@ -855,16 +905,14 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
                 fontSize: "25px",
                 margin: "0 0 9px"
               }}>
-                What shall we discover?
+                Search the universe
               </h1>
 
               <p style={{
                 ...styles.muted,
                 maxWidth: "310px"
               }}>
-                Ask NYX about anything. Explore ideas, people,
-                history, music, films, technology, businesses
-                and creative trends.
+                Search across knowledge, news, images, videos, documents and creative references — for any subject.
               </p>
             </section>
           ) : (
@@ -931,7 +979,7 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
                             RESEARCH SOURCES
                           </div>
 
-                          {item.sources.map((source, index) => (
+                          {filterResearchSources(item.sources, item.searchType || "all").map((source, index) => (
                             <div
                               key={`${item.id}-source-${index}`}
                               style={{ display: "flex", flexDirection: "column", gap: "5px", marginTop: "10px" }}
@@ -1012,7 +1060,7 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
                   sendMessage();
                 }
               }}
-              placeholder="Ask NYX to research something..."
+              placeholder={searchMode === "all" ? "Search anything across the web..." : "Search " + searchMode + " across the web..."}
               style={styles.textarea}
               rows={1}
               disabled={isResearching}
