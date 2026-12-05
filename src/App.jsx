@@ -861,7 +861,9 @@ export default function App() {
           }
         });
         item.projectAssetId = asset.id;
-        item.importStatus = (reference.resourceType === "image" ? "Image" : "Audio") + " imported to Project Files";
+        item.importStatus = reference.resourceType === "image"
+          ? "Image imported to Project Files"
+          : "Audio imported to Project Files";
       } catch (error) {
         item.importStatus = "Import failed: " + String(error?.message || "source unavailable").slice(0, 140);
       }
