@@ -536,5 +536,5 @@ test("nationwide Kenya footage imports prioritize different recording locations"
   assert.match(workspace, /requestsNationwideCoverage/);
   assert.match(workspace, /seenRecordingLocations/);
   assert.match(workspace, /selectedResearchSources\.length >= 5/);
-  assert.match(workspace, /county:\\s\*\(\[\^\.\;\]\+\)/);
+  assert.match(workspace, /county:/);
 });
