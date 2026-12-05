@@ -2336,6 +2336,20 @@ function findKenyaRecordingLocationEvidence(values: unknown[], requireCounty = f
     ? "Recording-location metadata identifies Kenya; county unspecified."
     : "";
 }
+function extractRequestedRecordingPlace(message: string): string {
+  const match = String(message || "").match(/\b(?:in|at|near|around|through|throughout|from|across)\s+(?:the\s+)?([a-z][a-z0-9'’-]*(?:\s+[a-z][a-z0-9'’-]*){0,2})/i);
+  const candidate = safeString(match?.[1], 100).split(/\s+(?:and|or|on|during|while|for|with|using|where|which|that)\s+/i)[0].replace(/\s+/g, " ").trim();
+  if (!candidate || /^(wild|nature|safari|sunset|sunrise|the wild|a video|the video|the film|the footage|the park|the world|africa|the savannah|savannah|grassland|forest|water|river|lake|ocean|beach|city|town|country)$/i.test(candidate)) return "";
+  return candidate;
+}
+function findRequestedPlaceRecordingLocationEvidence(values: unknown[], requestedPlace: string): string {
+  const normalize = (value: unknown) => String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const target = normalize(requestedPlace);
+  const evidence = values.flatMap(value => Array.isArray(value) ? value : [value]).map(normalize).filter(Boolean);
+  if (!target || !evidence.some(value => (" " + value + " ").includes(" " + target + " "))) return "";
+  return "Recording-location metadata identifies the requested place: " + requestedPlace + ".";
+}
+
 function isKenyaEventMediaRelevant(
   searchableValue: string,
   message: string,
@@ -2425,7 +2439,13 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       plain("RecordingLocation"), plain("LocationShot"), plain("PlaceOfCreation"),
       plain("ObjectLocation"), ...coordinateFields
     ].filter(Boolean);
-    const locationEvidence = isKenyaRequest ? findKenyaRecordingLocationEvidence(locationFields, isKenyaWide) : "";
+    const extractedPlace = extractRequestedRecordingPlace(message);
+    const requestedPlace = extractedPlace && !/^kenya$/i.test(extractedPlace) ? extractedPlace : "";
+    const locationEvidence = requestedPlace
+      ? findRequestedPlaceRecordingLocationEvidence(locationFields, requestedPlace)
+      : isKenyaRequest ? findKenyaRecordingLocationEvidence(locationFields, isKenyaWide) : "";
+    const locationMatches = !requestedPlace || Boolean(locationEvidence);
+    const actionMatches = !/\\bwalk(?:ing|ed|s)?\\b/i.test(message) || /\\bwalk(?:ing|ed|s)?\\b/i.test(searchable);
     const kenyaRelevant = !isKenyaRequest || isKenyaEventMediaRelevant(
       title + " " + description,
       message,
@@ -2434,7 +2454,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
     const extensionAllowed = /\.(webm|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
     const reusableForEditing = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) &&
       !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
-    if (!contentEvidence || !kenyaRelevant || !descriptionUrl || !downloadUrl || !extensionAllowed ||
+    if (!contentEvidence || !kenyaRelevant || !locationMatches || !actionMatches || !descriptionUrl || !downloadUrl || !extensionAllowed ||
         !size || size > 50 * 1024 * 1024) continue;
     const pageId = Number(page.pageid || 0);
     if (!pageId) continue;
@@ -2450,7 +2470,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       license: license || undefined, licenseUrl: licenseUrl || undefined,
       locationEvidence, contentEvidence,
       reuseStatus: reusableForEditing ? "reuse-cleared" : "reference-only",
-      filmingLocationStatus: isKenyaRequest ? (locationEvidence ? "verified" : "unverified") : "not-applicable",
+      filmingLocationStatus: requestedPlace || isKenyaRequest ? (locationEvidence ? "verified" : "unverified") : "not-applicable",
       attribution: artist ? artist + " — " + title + " (" + license + ")" : title + " (" + license + ")",
       fileSizeBytes: size
     });
@@ -2549,13 +2569,19 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         metadata.locationscreated, metadata.location, metadata.spatial, metadata.coverage,
         doc.location, doc.spatial
       ];
-      const locationEvidence = isKenyaRequest ? findKenyaRecordingLocationEvidence(recordingLocationFields, isKenyaWide) : "";
+      const extractedPlace = extractRequestedRecordingPlace(message);
+      const requestedPlace = extractedPlace && !/^kenya$/i.test(extractedPlace) ? extractedPlace : "";
+      const locationEvidence = requestedPlace
+        ? findRequestedPlaceRecordingLocationEvidence(recordingLocationFields, requestedPlace)
+        : isKenyaRequest ? findKenyaRecordingLocationEvidence(recordingLocationFields, isKenyaWide) : "";
+      const locationMatches = !requestedPlace || Boolean(locationEvidence);
+      const actionMatches = !/\\bwalk(?:ing|ed|s)?\\b/i.test(message) || /\\bwalk(?:ing|ed|s)?\\b/i.test(searchable);
       const kenyaRelevant = !isKenyaRequest || isKenyaEventMediaRelevant(
         title + " " + description + " " + subjects,
         message,
         Boolean(locationEvidence)
       );
-      if (!contentEvidence || !kenyaRelevant) return null;
+      if (!contentEvidence || !kenyaRelevant || !locationMatches || !actionMatches) return null;
       const downloadUrl = "https://archive.org/download/" + encodeURIComponent(identifier) + "/" + encodeURIComponent(fileName);
       const pageUrl = "https://archive.org/details/" + encodeURIComponent(identifier);
       return {
@@ -2570,7 +2596,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         license: license || undefined, licenseUrl: licenseUrl || undefined,
         locationEvidence, contentEvidence,
         reuseStatus: reusableForEditing ? "reuse-cleared" : "reference-only",
-        filmingLocationStatus: isKenyaRequest ? (locationEvidence ? "verified" : "unverified") : "not-applicable",
+        filmingLocationStatus: requestedPlace || isKenyaRequest ? (locationEvidence ? "verified" : "unverified") : "not-applicable",
         attribution: [creator, title, license, pageUrl].filter(Boolean).join(" — "),
         fileSizeBytes: size
       } as ResearchSource;
@@ -7198,7 +7224,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
     downloadUrl: finalUrl.origin + finalUrl.pathname, sourceTitle, creator: safeString(body.creator, 200),
     license: safeString(body.license, 200), licenseUrl: safeString(body.licenseUrl, 1000), attribution: safeString(body.attribution, 1000),
     locationEvidence: safeString(body.locationEvidence, 500), contentEvidence: safeString(body.contentEvidence, 500),
-    sourceAttributionRequired: true, retrievalVerified: true, reuseStatus, draftUseOnly: reuseStatus !== "reuse-cleared",
+    sourceAttributionRequired: true, retrievalVerified: true, playbackVerified: false, playbackVerification: "pending-browser-decode", reuseStatus, draftUseOnly: reuseStatus !== "reuse-cleared",
     publicationReuseStatus: reuseStatus === "reuse-cleared" ? "source-licence-cleared" : "permission-not-established",
     privateDraftNotice: reuseStatus === "reuse-cleared" ? "" : "Imported for private working-draft use only. Public reuse permission is not established; obtain permission before publication."
   };
@@ -7210,7 +7236,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
     await admin.storage.from("nyx-project-assets").remove([storagePath]);
     throw new Error("The file reached storage, but NYX could not create its Project Files record.");
   }
-  return new Response(JSON.stringify({ success: true, saved: true, asset, message: "Research media downloaded, checked and saved to Project Files." }), {
+  return new Response(JSON.stringify({ success: true, saved: true, asset, message: "Research media downloaded, file signature checked and saved to Project Files. Browser playback verification is still pending." }), {
     status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" }
   });
 }

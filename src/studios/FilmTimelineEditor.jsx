@@ -7,21 +7,43 @@ const MIN_EXPORT_SECONDS = 15;
 function readVideoDuration(url) {
   return new Promise((resolve, reject) => {
     const video = document.createElement("video");
-    video.preload = "metadata";
+    let duration = 0;
+    let seeked = false;
+    let frameReady = false;
+    let settled = false;
+    const timeout = setTimeout(() => finish(new Error("NYX could not decode and seek this video. The file may use an unsupported codec or incomplete download.")), 20000);
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      if (error) reject(error);
+      else resolve(value);
+    };
+    const complete = () => {
+      if (seeked && frameReady && video.videoWidth > 0 && video.videoHeight > 0) finish(null, duration);
+    };
+    video.preload = "auto";
     video.muted = true;
+    video.playsInline = true;
     video.onloadedmetadata = () => {
-      const duration = Number(video.duration);
-      video.removeAttribute("src");
-      video.load();
-      if (Number.isFinite(duration) && duration > 0) resolve(duration);
-      else reject(new Error("The video has no readable duration."));
+      duration = Number(video.duration);
+      if (!Number.isFinite(duration) || duration <= 0) {
+        finish(new Error("The video has no readable duration."));
+        return;
+      }
+      const target = Math.min(Math.max(0.05, duration * 0.25), Math.max(0.05, duration - 0.05));
+      try { video.currentTime = target; }
+      catch { finish(new Error("NYX could not seek inside this video file.")); }
     };
-    video.onerror = () => {
-      video.removeAttribute("src");
-      video.load();
-      reject(new Error("NYX could not read this video's duration."));
-    };
+    video.onloadeddata = () => { frameReady = video.readyState >= 2; complete(); };
+    video.oncanplay = () => { frameReady = video.readyState >= 2; complete(); };
+    video.onseeked = () => { seeked = true; complete(); };
+    video.onerror = () => finish(new Error("NYX could not decode this video file in the browser."));
     video.src = url;
+    video.load();
   });
 }
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
@@ -356,14 +378,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const videoAssets = useMemo(() => assets.filter(a => a.asset_type === "video" && a.signedUrl), [assets]);
   const audioAssets = useMemo(() => assets.filter(a => a.asset_type === "audio" && a.signedUrl), [assets]);
   const playableAssets = useMemo(() => [...imageAssets, ...videoAssets], [imageAssets, videoAssets]);
-  const timelineItems = useMemo(() => { let cursor = 0; return clips.map(clip => { const asset = assets.find(item => item.id === clip.id); const rate = asset?.asset_type === "video" ? clipAverageRate(clip) : 1; const sourceDuration = asset?.asset_type === "video" ? Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || 0) : Infinity; const sourceStart = asset?.asset_type === "video" ? clamp(clip.start, 0, sourceDuration) : Number(clip.start); const sourceEnd = asset?.asset_type === "video" ? clamp(clip.end, sourceStart, sourceDuration) : Number(clip.end); const length = Math.max(0, sourceEnd - sourceStart) / rate; const item = { clip, start: cursor, end: cursor + length, length }; cursor += length; return item; }); }, [clips, assets, verifiedVideoDurations]);
+  const timelineItems = useMemo(() => { let cursor = 0; return clips.map(clip => { const asset = assets.find(item => item.id === clip.id); const rate = asset?.asset_type === "video" ? clipAverageRate(clip) : 1; const sourceDuration = asset?.asset_type === "video" ? Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds ?? 0) : Infinity; const sourceStart = asset?.asset_type === "video" ? clamp(clip.start, 0, sourceDuration) : Number(clip.start); const sourceEnd = asset?.asset_type === "video" ? clamp(clip.end, sourceStart, sourceDuration) : Number(clip.end); const length = Math.max(0, sourceEnd - sourceStart) / rate; const item = { clip, start: cursor, end: cursor + length, length }; cursor += length; return item; }); }, [clips, assets, verifiedVideoDurations]);
   const duration = timelineItems.reduce((maximum, item) => Math.max(maximum, item.end), 0);
   // Read actual media metadata. Unknown durations are never replaced with a
   // guessed 180-second segment.
   useEffect(() => {
     let cancelled = false;
     videoAssets.forEach(asset => {
-      if (Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) || Number(asset.metadata?.durationSeconds) > 0) return;
+      if (Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id)) return;
       readVideoDuration(asset.signedUrl).then(duration => {
         if (!cancelled) setVerifiedVideoDurations(current => ({ ...current, [asset.id]: duration }));
       }).catch(() => {
@@ -602,7 +624,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   async function addClip(asset) {
     let end = 4;
     if (asset.asset_type === "video") {
-      end = Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds);
+      end = Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds);
       if (!(end > 0)) {
         try {
           end = await readVideoDuration(asset.signedUrl);
@@ -1706,8 +1728,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       (!requiresVerifiedKenyaFinanceBillEvidence || hasVerifiedKenyaFinanceBillEvidence(asset))
     );
     const sourceVideosStillCheckingDuration = sourceVideos.some(asset =>
-      !Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) &&
-      !(Number(asset.metadata?.durationSeconds || asset.metadata?.duration) > 0)
+      !Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id)
     );
     if (autoTimelineResetRef.current !== autoCommand.id) {
       autoTimelineResetRef.current = autoCommand.id;
@@ -1728,12 +1749,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     if (sourceVideosStillCheckingDuration) return;
     const analysableSourceVideos = sourceVideos.filter(asset =>
-      Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration) > 0
+      Number(verifiedVideoDurations[asset.id]) > 0
     );
     // An empty first search is a waiting stage, not a consumed analysis attempt.
     // When verified videos arrive later, this same command must analyse them.
     if (!analysableSourceVideos.length) {
       setAutoShotWindows({});
+      shotAnalysisCompletedRef.current = true;
       setAutoShotAnalysisCommandId(autoCommand.id);
       return;
     }
@@ -1750,16 +1772,32 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const entries = [];
       try {
         // Analyse one source at a time to keep memory and decoder pressure low on phones.
+        const skippedSources = [];
+        let usedDeterministicFallback = false;
         for (const asset of analysableSourceVideos) {
-          const duration = Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration);
-          const windows = await analyzeVideoShotWindows(asset.signedUrl, duration, {
-            shotLength,
-            prompt: autoCommand.prompt,
-            // Topic-specific auto edits must never use unrelated footage when vision analysis fails.
-            allowDeterministicFallback: false,
-            onAnalyzeFrames: onAnalyzeShots
-          });
-          entries.push([asset.id, windows]);
+          const duration = Number(verifiedVideoDurations[asset.id]);
+          try {
+            const windows = await analyzeVideoShotWindows(asset.signedUrl, duration, {
+              shotLength,
+              prompt: autoCommand.prompt,
+              // Fallback cuts use only this same decoded source file. They do
+              // not claim visual understanding and never introduce unrelated media.
+              allowDeterministicFallback: true,
+              onAnalyzeFrames: onAnalyzeShots
+            });
+            if (windows.some(window => window.analysisMode === "deterministic")) usedDeterministicFallback = true;
+            entries.push([asset.id, windows]);
+          } catch (sourceError) {
+            skippedSources.push((asset.file_name || "A source video") + ": " + (sourceError?.message || "source frame unavailable"));
+          }
+        }
+        if (!entries.length) {
+          throw new Error(skippedSources[0] || "No source video could be analysed or played.");
+        }
+        if (!cancelled && skippedSources.length) {
+          setMessage("NYX skipped " + skippedSources.length + " unreadable source video(s) and continued with the playable footage.");
+        } else if (!cancelled && usedDeterministicFallback) {
+          setMessage("NYX used verified footage with evenly spaced cuts because visual AI analysis was unavailable. No scene-understanding claim was made.");
         }
       } catch (analysisError) {
         if (!cancelled) {
@@ -1842,7 +1880,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     const durationReadyAssets = allVisualAssets.filter(asset =>
       asset.asset_type !== "video" ||
-      Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration) > 0
+      Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds ?? asset.metadata?.duration) > 0
     );
     const overlayIntent = prompt.match(/\b(?:put|place|show|add|composite|layer)\s+(?:the\s+)?(.+?)\s+(?:over|above|on top of|in front of)\s+(?:the\s+)?(.+?)(?:[,.]|$)/i);
     const overlayHintWords = String(overlayIntent?.[1] || "").toLowerCase().split(/[^a-z0-9]+/).filter(word => word.length > 2);
@@ -1860,7 +1898,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const unreadableSourceVideos = allVisualAssets.filter(asset =>
       asset.asset_type === "video" &&
       Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) &&
-      !(Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration) > 0)
+      !(Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds ?? asset.metadata?.duration) > 0)
     );
     const preservedTimelineClips = autoCommand.preserveTimeline && clips.length
       ? clips.filter(clip => visualAssets.some(asset => asset.id === clip.id))
@@ -2004,7 +2042,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const defaultClipDuration = fastPaced ? 2.8 : cinematic ? 5.5 : 4;
     let nextClips;
     if (autoCommand.autoDirector) {
-      const directorPlan = buildAutomaticEditPlan(visualAssets, verifiedVideoDurations, {
+      const directorVisualAssets = visualAssets.filter(asset =>
+        asset.asset_type !== "video" || (Array.isArray(autoShotWindows[asset.id]) && autoShotWindows[asset.id].length > 0)
+      );
+      const directorPlan = buildAutomaticEditPlan(directorVisualAssets, verifiedVideoDurations, {
         prompt,
         commandId: autoCommand.id,
         targetDuration: autoCommand.targetDuration,
@@ -2029,7 +2070,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     } else {
       nextClips = orderedVisualAssets.map((asset, index) => {
       const existingClip = preservedTimelineClips.find(clip => clip.id === asset.id) || null;
-      const sourceDuration = Number(verifiedVideoDurations[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration || 0);
+      const sourceDuration = Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds ?? asset.metadata?.duration ?? 0);
       const requestedDuration = Number(autoCommand.clipDuration) > 0 ? Number(autoCommand.clipDuration) : null;
       const baseDuration = asset.asset_type === "image"
         ? clamp(requestedDuration || defaultClipDuration, 1, 120)

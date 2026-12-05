@@ -1082,12 +1082,12 @@ export default function StudioWorkspace({
           sourceNotes ? "Verified downloadable video files: " + sourceNotes : ""
         ].filter(Boolean).join("\n\n").slice(0, 900);
         const researchStatus = filmResearch?.research?.available
-          ? "\n\nReuse-cleared footage candidates: " + researchSources.length + ". International/news/reference leads requiring location, segment and rights review: " + referenceLeads.length + ". Imported: " + importedResearchSources.length + "."
+          ? "\n\nDownloadable footage candidates: " + researchSources.length + ". International/news/reference leads requiring location, segment and rights review: " + referenceLeads.length + ". Imported: " + importedResearchSources.length + "."
           : "\n\nFootage search is unavailable. Nothing was imported.";
         const conciseFootageResponse = !projectForRequest
           ? "Select a project first so NYX can save the footage. No clips were imported."
           : importedResearchSources.length
-          ? "Imported " + importedResearchSources.length + " subject-matched video file(s) into Project Files. Location and reuse status remain separately labelled; open each preview to confirm playback."
+          ? "Downloaded, playback-checked and saved " + importedResearchSources.length + " subject-matched video file(s) to Project Files. Location and reuse rights remain separate checks; NYX will add only playable footage to the timeline."
           : researchSources.length
             ? "Found " + researchSources.length + " subject-matched downloadable video file(s), but none could be imported. " + (importFailures[0] || "Check the source download permissions.")
             : "No downloadable video files matched the requested subject closely enough to import. " +
@@ -1105,7 +1105,7 @@ export default function StudioWorkspace({
                 : !hasVisualProjectAssets && importedResearchSources.length === 0 && !isVideoCreationRequest
                   ? "\n\nNo editable video files are in Project Files yet. NYX has shown the research results, but it cannot edit a post page as if it were a video file."
                   : importedResearchSources.length > 0
-                    ? "\n\nNYX imported " + importedResearchSources.length + " directly downloadable video file(s) into Project Files. They are now available to the Film timeline for editing."
+                    ? "\n\nNYX downloaded and playback-checked " + importedResearchSources.length + " direct video file(s) into Project Files. They are ready for the Film timeline; publication rights remain a separate check."
                     : !hasVisualProjectAssets
                       ? "\n\nYour researched visual direction is ready. Review the render estimate below before spending credits."
                       : "\n\nYour research references have been attached to this editing brief. NYX is preparing the edit."

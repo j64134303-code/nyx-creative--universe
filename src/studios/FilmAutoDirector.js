@@ -25,7 +25,7 @@ export async function analyzeVideoShotWindows(url, duration, options = {}) {
   const fallback = () => {
     const windows = [];
     for (let start = 0; start + 1.5 <= duration; start += shotLength) {
-      windows.push({ start, end: Math.min(duration, start + shotLength), score: 0, semanticScore: 0 });
+      windows.push({ start, end: Math.min(duration, start + shotLength), score: 0, semanticScore: 0, analysisMode: "deterministic" });
     }
     return windows;
   };
@@ -57,6 +57,7 @@ export async function analyzeVideoShotWindows(url, duration, options = {}) {
 
     const sampleTimes = [0.12, 0.5, 0.88].map(ratio => Math.min(Math.max(0, duration - 0.2), duration * ratio));
     const frames = [];
+    let sourceFramesReady = false;
     for (let index = 0; index < sampleTimes.length; index += 1) {
       const time = sampleTimes[index];
       await new Promise((resolve, reject) => {
@@ -68,6 +69,7 @@ export async function analyzeVideoShotWindows(url, duration, options = {}) {
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
       frames.push({ frameId: String(index), time, image: canvas.toDataURL("image/jpeg", 0.5) });
     }
+    sourceFramesReady = frames.length === sampleTimes.length;
 
     const annotations = [];
     for (let offset = 0; offset < frames.length; offset += 3) {
@@ -105,7 +107,10 @@ export async function analyzeVideoShotWindows(url, duration, options = {}) {
     }
     return windows.sort((left, right) => right.semanticScore - left.semanticScore || left.start - right.start);
   } catch (error) {
-    if (options.allowDeterministicFallback) return fallback();
+    // Deterministic cuts are safe only after the source has decoded and all
+    // requested frames were extracted. Never disguise a broken source file
+    // or failed seek as a successful scene analysis.
+    if (options.allowDeterministicFallback && sourceFramesReady) return fallback();
     throw new Error(error?.message || "NYX could not complete visual scene analysis.");
   } finally {
     video.pause();
@@ -123,7 +128,7 @@ export function buildAutomaticEditPlan(assets, durations, options = {}) {
   const sources = (Array.isArray(assets) ? assets : []).map(asset => {
     const duration = asset.asset_type === "image"
       ? shotLength
-      : Number(durations?.[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration || 0);
+      : Number(durations?.[asset.id] ?? asset.metadata?.durationSeconds ?? asset.metadata?.duration ?? 0);
     return { asset, duration };
   }).filter(item => item.asset?.signedUrl && (item.asset.asset_type === "image" || item.duration >= 1.5));
   const availableSeconds = sources.reduce((sum, item) => sum + item.duration, 0);

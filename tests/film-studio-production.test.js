@@ -724,11 +724,16 @@ test("Wildlife retrieval keeps every named subject in subject-first searches", a
   assert.match(searchGroups, /matchedSubjectGroups\.map\(group => group\.terms\[0\]\)/);
 });
 
-test("Topic-specific automatic edits never fall back to unverified unrelated footage", async () => {
+test("Automatic edits recover from AI limits but exclude videos that fail playback analysis", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const director = await read("../src/studios/FilmAutoDirector.js");
-  assert.match(editor, /allowDeterministicFallback: false/);
-  assert.match(director, /if \(options\.allowDeterministicFallback\) return fallback\(\)/);
+  assert.match(editor, /allowDeterministicFallback: true/);
+  assert.match(director, /options\.allowDeterministicFallback && sourceFramesReady/);
+  assert.match(editor, /skippedSources\.length/);
+  assert.match(editor, /verifiedVideoDurations\[asset\.id\]/);
+  const assets = await read("../src/studios/ProjectAssets.js");
+  assert.match(assets, /verifyPlayableVideoBlob/);
+  assert.match(assets, /playbackVerification: "browser-decoded-and-seeked"/);
 });
 
 test("Film assistant knows the built-in editor, Openverse audio import and real-actor limits", async () => {
@@ -799,4 +804,27 @@ test("Research Hub exposes Google-style result modes and requests advanced unive
   assert.match(core, /searchDirectives: Record<string, string>/);
   assert.match(core, /createResearchResult\(true, context, client, false, true\)/);
   assert.match(core, /forceAdvanced \? "advanced"/);
+});
+
+test("Named-place Film searches require recording-location metadata before import", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /function extractRequestedRecordingPlace/);
+  assert.match(core, /findRequestedPlaceRecordingLocationEvidence/);
+  assert.match(core, /!locationMatches/);
+  assert.match(core, /filmingLocationStatus: requestedPlace \|\| isKenyaRequest/);
+  assert.match(core, /actionMatches/);
+  const retrieval = await read("../src/studios/VideoRetrievalEngine.jsx");
+  assert.match(retrieval, /through\|throughout/);
+  assert.match(retrieval, /item\.filmingLocationStatus === "unverified"/);
+  assert.match(retrieval, /item\.reuseStatus !== "reuse-cleared"/);
+});
+
+test("Video import verifies browser decoding and a seeked frame before saving", async () => {
+  const assets = await read("../src/studios/ProjectAssets.js");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(assets, /verifyPlayableVideoBlob/);
+  assert.match(assets, /playbackVerification: "browser-decoded-and-seeked"/);
+  assert.match(editor, /video\.onseeked/);
+  assert.match(editor, /video\.videoWidth > 0 && video\.videoHeight > 0/);
+  assert.match(editor, /verifiedVideoDurations\[asset\.id\] \?\? asset\.metadata/);
 });

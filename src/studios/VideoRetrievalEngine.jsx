@@ -96,7 +96,7 @@ function locationEvidence(meta = {}, query = "") {
     meta.Country?.value, meta.Coverage?.value, meta.Spatial?.value
   ].flat().map(plain).filter(Boolean).join(" ");
   const queryText = String(query || "").trim();
-  const locationCue = queryText.match(/\b(?:in|at|near|around|across|from)\s+(?:the\s+)?([a-z][a-z\s'-]{1,35}?)(?=\s+(?:during|between|throughout|for|about|with|using|from|on|filmed|recorded|shot|in|at|near|20\d{2}|19\d{2})\b|[,.;]|$)/i);
+  const locationCue = queryText.match(/\b(?:in|at|near|around|through|throughout|across|from)\s+(?:the\s+)?([a-z][a-z\s'-]{1,35}?)(?=\s+(?:during|between|throughout|for|about|with|using|from|on|filmed|recorded|shot|in|at|near|20\d{2}|19\d{2})\b|[,.;]|$)/i);
   const requestedPlace = locationCue?.[1]?.trim().replace(/\s+/g, " ") || "";
   const locationText = declaredLocation.toLowerCase();
   const locationRequired = Boolean(requestedPlace);
@@ -326,6 +326,14 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
       setError("This source is an external player preview, not a direct video file. NYX cannot place it on the editable timeline without a downloadable video file from the source.");
       return;
     }
+    if (item.filmingLocationStatus === "unverified") {
+      setError("This result does not have source metadata verifying the requested filming location. NYX can show the preview, but it cannot be imported as a location-matched clip.");
+      return;
+    }
+    if (item.reuseStatus !== "reuse-cleared") {
+      setError("This video's reuse licence is not cleared. Keep it as a reference or obtain permission before importing it.");
+      return;
+    }
     if (item.size > MAX_BYTES) { setError("This file exceeds NYX's 50 MB project upload limit."); return; }
     setImporting(item.id); setError(""); setNotice("");
     try {
@@ -341,7 +349,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
         }
       });
       onImported?.(saved);
-      setNotice("Added " + item.title + " to Project Files. " +
+      setNotice("Downloaded " + item.title + " to Project Files. NYX still needs to verify browser playback before placing it on the timeline. " +
         (item.reuseStatus === "reuse-cleared" ? "The source licence is identified." : "This is a private working-draft import; public reuse permission remains unverified."));
     } catch (err) {
       setError(err.name === "AbortError" ? "The video download timed out after 45 seconds. No file was saved." : (err.message || "NYX could not retrieve this video file. The source may block browser downloads."));
@@ -376,7 +384,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
               <a href={item.sourceUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Open original source ↗</a>
               {item.licenseUrl && <a href={item.licenseUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Licence details ↗</a>}
             </div>
-            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : item.downloadUrl && VIDEO_EXT.test(item.downloadUrl) ? "Add to private working draft" : "External preview only — source file unavailable"}</button>
+            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || item.filmingLocationStatus === "unverified" || item.reuseStatus !== "reuse-cleared" || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || item.filmingLocationStatus === "unverified" || item.reuseStatus !== "reuse-cleared" ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) ? "External preview only — source file unavailable" : item.filmingLocationStatus === "unverified" ? "Import disabled — filming location unverified" : item.reuseStatus !== "reuse-cleared" ? "Import disabled — reuse licence not cleared" : "Import verified video to Project Files"}</button>
           </article>
         ))}
       </div>
