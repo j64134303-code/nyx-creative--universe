@@ -993,28 +993,10 @@ export default function StudioWorkspace({
         const directVideoCandidates = allResearchSources.filter(source =>
           source.resourceType === "video" && Boolean(source.downloadUrl)
         );
-        // A Kenya mention in a headline is not filming-location proof.
-        const rejectedForLocation = requiresKenyaLocationEvidence
-          ? directVideoCandidates.filter(source => !source.locationEvidence).length
-          : 0;
-        // Audit only previously imported files that match these exact direct
-        // media records. Leave unrelated project media untouched.
-        const invalidPreviouslyImported = requiresKenyaLocationEvidence
-          ? requestAssets.filter(asset =>
-              directVideoCandidates.some(source =>
-                asset.metadata?.sourceUrl === source.url ||
-                asset.metadata?.downloadUrl === source.downloadUrl
-              ) && !asset.metadata?.locationEvidence
-            )
-          : [];
-        for (const asset of invalidPreviouslyImported) {
-          await deleteProjectAsset(asset);
-        }
-        if (invalidPreviouslyImported.length) {
-          const cleanedAssets = await listProjectAssets({ projectId: projectForRequest });
-          setProjectAssets(cleanedAssets);
-          requestAssets = cleanedAssets;
-        }
+        // Location is descriptive metadata, not an eligibility gate. Never
+        // delete a previously imported clip solely because its location is unknown.
+        const rejectedForLocation = 0;
+        const invalidPreviouslyImported = [];
         const researchSources = allResearchSources.filter(source => {
           const platform = String(source.platform || "");
           const sourceUrl = String(source.url || "");
@@ -1027,14 +1009,13 @@ export default function StudioWorkspace({
             : isDirectPublisherFile;
           return (isArchiveFile || isDirectPublisherFile) &&
             source.verified === true &&
-            (!requiresKenyaLocationEvidence || Boolean(source.locationEvidence)) &&
             Boolean(source.contentEvidence) &&
             Boolean(source.downloadUrl) &&
             sizeValid;
         });
-        // Player-only social and publisher previews remain reference leads.
-        // Direct publisher video files can enter a private draft after page,
-        // topic and recording-location checks; rights remain separately flagged.
+        // Player-only previews remain reference leads. Direct downloadable
+        // files enter a private working draft when source metadata matches the
+        // requested subject; location and public-reuse rights are tracked separately.
         const referenceLeads = allResearchSources.filter(source =>
           Boolean(source.contentEvidence) &&
           !researchSources.some(eligible => eligible.url === source.url)
@@ -1097,7 +1078,7 @@ export default function StudioWorkspace({
           requestAssets = refreshedAssets;
         }
         const sourceNotes = [
-          ...researchSources.slice(0, 5).map(source => "[LICENSED FILE] " + [source.title, source.description].filter(Boolean).join(" — ")),
+          ...researchSources.slice(0, 5).map(source => "[DOWNLOADABLE VIDEO — RIGHTS STATUS SEPARATE] " + [source.title, source.description, source.locationEvidence || "Filming location unverified"].filter(Boolean).join(" — ")),
           ...referenceLeads.slice(0, 12).map(source => "[REFERENCE ONLY — RIGHTS/LOCATION REVIEW] " + [source.title, source.description].filter(Boolean).join(" — "))
         ].join("\n");
         const researchPrompt = [
@@ -1111,16 +1092,11 @@ export default function StudioWorkspace({
         const conciseFootageResponse = !projectForRequest
           ? "Select a project first so NYX can save the footage. No clips were imported."
           : importedResearchSources.length
-          ? "Imported " + importedResearchSources.length + " location-qualified video file(s) into Project Files. Download and storage succeeded; open each preview to confirm playback."
+          ? "Imported " + importedResearchSources.length + " subject-matched video file(s) into Project Files. Location and reuse status remain separately labelled; open each preview to confirm playback."
           : researchSources.length
-            ? "Found " + researchSources.length + " location-qualified reusable video file(s), but none could be imported. " + (importFailures[0] || "Check the source download permissions.")
-            : "No video files met the strict filming-location and topic checks. " +
-              (requiresKenyaLocationEvidence && rejectedForLocation
-                ? rejectedForLocation + " archive candidate(s) were rejected because their recording-location metadata did not prove they were filmed in Kenya. "
-                : "") +
-              (invalidPreviouslyImported.length
-                ? invalidPreviouslyImported.length + " previously imported unqualified clip(s) were removed from this project. "
-                : "") + "Nothing new was imported." + (referenceLeads.length ? " NYX also found " + referenceLeads.length + " international/news reference lead(s) that may contain Kenyan footage. Open them for review; they are not cleared for reuse or import." : " No separate international/news reference leads were returned.");
+            ? "Found " + researchSources.length + " subject-matched downloadable video file(s), but none could be imported. " + (importFailures[0] || "Check the source download permissions.")
+            : "No downloadable video files matched the requested subject closely enough to import. " +
+              (referenceLeads.length ? " NYX also found " + referenceLeads.length + " reference lead(s). They may contain relevant footage, but no direct video file was available." : " No additional reference leads were returned.");
         const honestMediaStatus = asksForAudioTrack
           ? " Soundtrack: no verified audio file was retrieved or added. The current automatic importer handles video files only; no soundtrack sync or completed edit is being claimed."
           : "";
