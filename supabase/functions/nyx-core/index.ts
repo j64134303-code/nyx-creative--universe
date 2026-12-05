@@ -2602,12 +2602,10 @@ async function createResearchResult(
 
   if (!requested) return unavailable;
   if (!TAVILY_API_KEY) {
-    const [commonsOnly, archiveOnly] = context.studio.id === "film"
-      ? await Promise.all([
-          searchCommonsVideos(context.message),
-          searchInternetArchiveVideos(context.message)
-        ])
-      : [[], []];
+    const [commonsOnly, archiveOnly] = await Promise.all([
+      searchCommonsVideos(context.message),
+      searchInternetArchiveVideos(context.message)
+    ]);
     const archiveResults = [...commonsOnly, ...archiveOnly]
       .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index);
     if (!archiveResults.length) return unavailable;
@@ -2766,7 +2764,7 @@ async function createResearchResult(
           : "";
         const path = parsedUrl.pathname.toLowerCase();
         const resourceType: ResearchSource["resourceType"] =
-          directFile || /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(rawUrl) || (filmFootageSearch && videoLibraryPage) ? "video" :
+          directFile || /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(rawUrl) || (mediaDiscoverySearch && videoLibraryPage) ? "video" :
           /\.(jpe?g|png|gif|webp|svg)(?:$|[?#])/i.test(rawUrl) ? "image" :
           /\.(mp3|wav|m4a|ogg|flac)(?:$|[?#])/i.test(rawUrl) ? "audio" :
           /\.(pdf|docx?|pptx?|xlsx?|epub)(?:$|[?#])/i.test(rawUrl) ? "document" :
