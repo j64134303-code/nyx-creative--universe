@@ -209,6 +209,7 @@ export default function StudioWorkspace({
   const [showDirectVideoImport, setShowDirectVideoImport] = useState(false);
   const [showFilmContinuity, setShowFilmContinuity] = useState(false);
   const [filmEditCommand, setFilmEditCommand] = useState(null);
+  const [filmEditCommandStorageKey, setFilmEditCommandStorageKey] = useState("");
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
 
@@ -216,6 +217,44 @@ export default function StudioWorkspace({
   const bottomRef = useRef(null);
   const productionChecklistRef = useRef(null);
   const recognitionRef = useRef(null);
+
+  // Keep a pending production command across refreshes. The command is scoped
+  // to its project and is removed only when the editor completes or clears it.
+  useEffect(() => {
+    const storageKey = projectId ? "nyx-film-edit-command-v1:" + projectId : "";
+    setFilmEditCommandStorageKey("");
+    if (!storageKey) {
+      setFilmEditCommand(null);
+      return;
+    }
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+    } catch {
+      saved = null;
+    }
+    const validCommand = saved && typeof saved === "object" &&
+      typeof saved.id === "string" && typeof saved.prompt === "string"
+      ? saved
+      : null;
+    setFilmEditCommand(validCommand);
+    setFilmEditCommandStorageKey(storageKey);
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    const storageKey = "nyx-film-edit-command-v1:" + projectId;
+    if (filmEditCommandStorageKey !== storageKey) return;
+    try {
+      if (filmEditCommand?.id) {
+        localStorage.setItem(storageKey, JSON.stringify(filmEditCommand));
+      } else {
+        localStorage.removeItem(storageKey);
+      }
+    } catch (storageError) {
+      console.warn("NYX could not persist the pending Film production command.", storageError);
+    }
+  }, [projectId, filmEditCommand, filmEditCommandStorageKey]);
 
   useEffect(() => {
     let active = true;
