@@ -196,7 +196,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
                 provider: source.platform || host,
                 title: source.title || "Untitled video source",
                 description: source.description || "",
-                previewUrl,
+                previewUrl: previewUrl || source.downloadUrl || "",
                 downloadUrl: source.downloadUrl || "",
                 sourceUrl,
                 creator: source.creator || "",
