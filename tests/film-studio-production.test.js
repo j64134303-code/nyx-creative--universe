@@ -529,3 +529,12 @@ test("pending Film production commands survive refreshes within their project", 
   assert.match(workspace, /localStorage\.removeItem\(storageKey\)/);
   assert.match(workspace, /typeof saved\.prompt === "string"/);
 });
+
+
+test("nationwide Kenya footage imports prioritize different recording locations", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /requestsNationwideCoverage/);
+  assert.match(workspace, /seenRecordingLocations/);
+  assert.match(workspace, /selectedResearchSources\.length >= 5/);
+  assert.match(workspace, /county:\\s\*\(\[\^\.\;\]\+\)/);
+});
