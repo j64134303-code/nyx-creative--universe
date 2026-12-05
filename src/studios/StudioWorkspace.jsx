@@ -2,6 +2,39 @@ import React, { useEffect, useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { getStudio } from "./StudioRegistry";
+
+class FilmWorkspaceErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false, message: "" };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      failed: true,
+      message: String(error?.message || "Unexpected workspace rendering error").slice(0, 240)
+    };
+  }
+
+  componentDidCatch(error, info) {
+    console.error("NYX Film workspace component failed:", this.props.label, error, info?.componentStack || "");
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <div role="alert" className="nyx-media-error" style={{ margin: "10px 0", padding: 12, border: "1px solid #75475f", borderRadius: 10, background: "#1a101b", color: "#f4d8e8" }}>
+          <strong>{this.props.label || "Film workspace section"} could not load.</strong>
+          <p style={{ margin: "6px 0" }}>Your saved project files and timeline have not been cleared. NYX chat remains available.</p>
+          <small>{this.state.message}</small>
+          <div><button type="button" onClick={() => this.setState({ failed: false, message: "" })} style={{ marginTop: 8 }}>Try this section again</button></div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 import {
   listUserProjects,
   createUserProject,
@@ -2258,7 +2291,8 @@ export default function StudioWorkspace({
                 }}
                 onSendToChat={prompt => handleSubmit(null, prompt)}
               />}
-              <VideoRetrievalEngine projectId={projectId} onImported={async () => { const refreshed = await listProjectAssets({ projectId }); setProjectAssets(refreshed); }} />
+              <FilmWorkspaceErrorBoundary label="Footage retrieval"><VideoRetrievalEngine projectId={projectId} onImported={async () => { const refreshed = await listProjectAssets({ projectId }); setProjectAssets(refreshed); }} /></FilmWorkspaceErrorBoundary>
+              <FilmWorkspaceErrorBoundary label="Timeline editor">
               <FilmTimelineEditor
                 assets={projectAssets}
                 assetsReady={!assetsLoading}
@@ -2357,6 +2391,7 @@ export default function StudioWorkspace({
                   }
                 }}
               />
+              </FilmWorkspaceErrorBoundary>
             </div>
           </details>
         )}
