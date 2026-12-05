@@ -981,7 +981,7 @@ export default function StudioWorkspace({
             if (!researchData?.success) throw new Error(researchData?.error || "NYX Film research could not complete.");
             filmResearch = researchData;
           } catch (researchFailure) {
-            filmResearchError = String(researchFailure?.message || "Live research is temporarily unavailable.").replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]").slice(0, 240);
+            filmResearchError = String(researchFailure?.message || "Live research is temporarily unavailable.").replace(/Bearer\s+\S+/gi, "Bearer [redacted]").slice(0, 240);
             filmResearch = { sources: [], research: { available: false, sources: [] } };
           }
         }
