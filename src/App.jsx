@@ -19,6 +19,39 @@ import EngineConnectionsPanel from "./components/EngineConnectionsPanel";
 import AttachmentPicker from "./components/AttachmentPicker";
 import { uploadMessageAttachments, attachmentDisplay } from "./lib/MessageAttachments";
 
+class StudioWorkspaceErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false, message: "", componentStack: "" };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { failed: true, message: String(error?.message || "Studio workspace render failed").slice(0, 300) };
+  }
+
+  componentDidCatch(error, info) {
+    console.error("NYX studio workspace failed:", error, info?.componentStack || "");
+    this.setState({ componentStack: info?.componentStack || "" });
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <section role="alert" style={{ minHeight: "45vh", display: "grid", alignContent: "center", justifyItems: "center", gap: 12, padding: 24, color: "#f5efff", background: "#0b0712", textAlign: "center" }}>
+          <strong style={{ color: "#fca5a5" }}>This studio section could not render.</strong>
+          <p style={{ maxWidth: 520, margin: 0, color: "#c4b5d0" }}>Your saved projects and media have not been cleared. The rest of NYX is still available.</p>
+          <pre style={{ maxWidth: "min(560px, 90vw)", maxHeight: "28vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere", padding: 12, borderRadius: 10, background: "#160f20", color: "#fca5a5", textAlign: "left", fontSize: 11 }}>{this.state.message}{this.state.componentStack ? "\n\n" + this.state.componentStack : ""}</pre>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+            <button type="button" onClick={() => this.setState({ failed: false, message: "", componentStack: "" })}>Try again</button>
+            <button type="button" onClick={this.props.onBack}>Back to Studios</button>
+          </div>
+        </section>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const STORAGE_KEY = "nyx-conversations-v1";
 
 const STUDIOS = [
@@ -923,11 +956,13 @@ export default function App() {
   if (page === "studio-workspace" && workspaceStudioId) {
     return (
       <main className="nyx-app">
-        <StudioWorkspace
-          studioId={workspaceStudioId}
-          onBack={() => setPage("studio")}
-          onResearch={openResearch}
-        />
+        <StudioWorkspaceErrorBoundary onBack={() => setPage("studio")}>
+          <StudioWorkspace
+            studioId={workspaceStudioId}
+            onBack={() => setPage("studio")}
+            onResearch={openResearch}
+          />
+        </StudioWorkspaceErrorBoundary>
 
         <BottomNavigation
           page="studio"
