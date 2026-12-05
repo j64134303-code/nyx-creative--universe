@@ -378,7 +378,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const videoAssets = useMemo(() => assets.filter(a => a.asset_type === "video" && a.signedUrl), [assets]);
   const audioAssets = useMemo(() => assets.filter(a => a.asset_type === "audio" && a.signedUrl), [assets]);
   const playableAssets = useMemo(() => [...imageAssets, ...videoAssets], [imageAssets, videoAssets]);
-  const timelineItems = useMemo(() => { let cursor = 0; return clips.map(clip => { const asset = assets.find(item => item.id === clip.id); const rate = asset?.asset_type === "video" ? clipAverageRate(clip) : 1; const sourceDuration = asset?.asset_type === "video" ? Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds || 0) : Infinity; const sourceStart = asset?.asset_type === "video" ? clamp(clip.start, 0, sourceDuration) : Number(clip.start); const sourceEnd = asset?.asset_type === "video" ? clamp(clip.end, sourceStart, sourceDuration) : Number(clip.end); const length = Math.max(0, sourceEnd - sourceStart) / rate; const item = { clip, start: cursor, end: cursor + length, length }; cursor += length; return item; }); }, [clips, assets, verifiedVideoDurations]);
+  const timelineItems = useMemo(() => { let cursor = 0; return clips.map(clip => { const asset = assets.find(item => item.id === clip.id); const rate = asset?.asset_type === "video" ? clipAverageRate(clip) : 1; const sourceDuration = asset?.asset_type === "video" ? Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds ?? 0) : Infinity; const sourceStart = asset?.asset_type === "video" ? clamp(clip.start, 0, sourceDuration) : Number(clip.start); const sourceEnd = asset?.asset_type === "video" ? clamp(clip.end, sourceStart, sourceDuration) : Number(clip.end); const length = Math.max(0, sourceEnd - sourceStart) / rate; const item = { clip, start: cursor, end: cursor + length, length }; cursor += length; return item; }); }, [clips, assets, verifiedVideoDurations]);
   const duration = timelineItems.reduce((maximum, item) => Math.max(maximum, item.end), 0);
   // Read actual media metadata. Unknown durations are never replaced with a
   // guessed 180-second segment.
@@ -2070,7 +2070,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     } else {
       nextClips = orderedVisualAssets.map((asset, index) => {
       const existingClip = preservedTimelineClips.find(clip => clip.id === asset.id) || null;
-      const sourceDuration = Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds ?? asset.metadata?.duration || 0);
+      const sourceDuration = Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds ?? asset.metadata?.duration ?? 0);
       const requestedDuration = Number(autoCommand.clipDuration) > 0 ? Number(autoCommand.clipDuration) : null;
       const baseDuration = asset.asset_type === "image"
         ? clamp(requestedDuration || defaultClipDuration, 1, 120)
