@@ -140,6 +140,14 @@ function requestedVideoActionMatches(title, description, query) {
   return /\brest(?:ing|s)?\b/i.test(evidence);
 }
 
+function requestedVideoSubjectMatches(title, description, query) {
+  const subject = String(query || "").match(/\b(elephants?|giraffes?|zebras?|lions?|leopards?|cheetahs?|rhinos?|buffalo(?:es)?|hippos?|crocodiles?|ostriches?|flamingos?|monkeys?|baboons?|horses?|camels?)\b/i)?.[1]?.toLowerCase() || "";
+  if (!subject) return true;
+  const evidence = (String(title || "") + " " + String(description || "")).toLowerCase();
+  const singular = subject.replace(/(?:es|s)$/, "");
+  return evidence.includes(subject) || evidence.includes(singular);
+}
+
 function archiveVideoFile(files = []) {
   const candidates = files.filter(file => {
     const name = String(file.name || "");
@@ -262,7 +270,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
           reuseStatus: license.status,
           filmingLocationStatus: locationEvidence(meta, q).required ? (locationEvidence(meta, q).verified ? "verified" : "unverified") : "not-required",
           locationEvidence: locationEvidence(meta, q).evidence,
-          contentEvidence: description.slice(0, 500), contentMatchStatus: requestedVideoActionMatches(title, description, q), size: Number(info.size || 0),
+          contentEvidence: description.slice(0, 500), contentMatchStatus: requestedVideoActionMatches(title, description, q) && requestedVideoSubjectMatches(title, description, q), size: Number(info.size || 0),
           mime: info.mime || "video/*"
         };
       }).filter(Boolean).filter(item => !kenyaProtestSearch || isRelevantKenyaProtestRecord(item.title, item.description));
