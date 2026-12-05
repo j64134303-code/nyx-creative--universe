@@ -107,7 +107,7 @@ type Orchestration = {
   supportingStudios: string[];
   responsibilities: Record<string, string[]>;
   reasons: Record<string, string>;
-  executionStatus: "planned";
+  executionStatus: "planned" | "completed" | "partially_completed" | "failed";
 };
 
 type Deliverable = {
@@ -3998,7 +3998,15 @@ function extractProviderContent(
     throw new Error("AI response message is missing.");
   }
 
-  const content = message.content;
+  const rawContent = message.content;
+  const content = Array.isArray(rawContent)
+    ? rawContent.map((part) => {
+        if (typeof part === "string") return part;
+        if (isPlainObject(part) && typeof part.text === "string") return part.text;
+        if (isPlainObject(part) && isPlainObject(part.text) && typeof part.text.value === "string") return part.text.value;
+        return "";
+      }).filter(Boolean).join("\n")
+    : rawContent;
 
   if (typeof content !== "string") {
     throw new Error("AI response content is invalid.");
@@ -5272,6 +5280,53 @@ async function executeStudioCollaboration(
     output: string;
   }> = [];
 
+  // Give every specialist the actual live research result instead of asking
+  // the Research specialist to invent or repeat a search it cannot perform.
+  const researchContext = research.sources.length
+    ? research.sources.slice(0, 18).map((source, index) => [
+        `[Research source ${index + 1}]`,
+        `Title: ${source.title}`,
+        `URL: ${source.url}`,
+        `Type: ${source.resourceType ?? "unknown"}`,
+        `Evidence: ${source.description}`,
+        `Content evidence: ${source.contentEvidence ?? "Not independently verified"}`,
+        `Verified: ${source.verified ? "yes" : "no"}`,
+        `Direct file: ${source.downloadUrl ?? "not confirmed"}`,
+        `Reuse: ${source.reuseStatus ?? "unverified"}`,
+        `Filming location: ${source.locationEvidence ?? "unknown"}`
+      ].join("\n")).join("\n\n")
+    : "No live research sources were returned for this request. Do not claim that research was completed.";
+
+  // The project library is a shared input to the staff. Pass its indexed
+  // inventory to specialists, while being explicit that metadata is not
+  // equivalent to opening or inspecting the underlying media file.
+  let projectAssetContext = "No saved project library was attached to this request.";
+  if (context.projectId) {
+    const { data: assets, error: assetError } = await client
+      .from("nyx_project_assets")
+      .select("id, studio_id, asset_type, file_name, mime_type, size_bytes, metadata, created_at")
+      .eq("project_id", context.projectId)
+      .eq("user_id", context.user.id)
+      .order("created_at", { ascending: false })
+      .limit(30);
+    if (!assetError && Array.isArray(assets) && assets.length) {
+      projectAssetContext = assets.map((asset, index) => [
+        `[Project asset ${index + 1}]`,
+        `ID: ${asset.id}`,
+        `Studio: ${asset.studio_id ?? "shared"}`,
+        `Type: ${asset.asset_type}`,
+        `File: ${asset.file_name}`,
+        `MIME: ${asset.mime_type ?? "unknown"}`,
+        `Size bytes: ${asset.size_bytes ?? "unknown"}`,
+        `Metadata: ${JSON.stringify(asset.metadata ?? {}).slice(0, 1200)}`
+      ].join("\n")).join("\n\n");
+    } else if (assetError) {
+      projectAssetContext = "The project library could not be read for this request. Do not claim to have inspected its files.";
+    } else {
+      projectAssetContext = "The selected project has no indexed files in its library yet.";
+    }
+  }
+
   const supportingTasks = taskPlan.filter(
     task => task.studioId !== orchestration.leadStudio
   );
@@ -5321,7 +5376,10 @@ async function executeStudioCollaboration(
               "Work only on this studio's specialist contribution.",
               "Use the creator brief and shared project context below.",
               "Other supporting studios may work concurrently, so do not assume their outputs are already available.",
-              "Produce a concrete, useful contribution that the lead studio can integrate.",
+              "Complete this studio's assigned specialist work now. Return the finished text deliverable or concrete decision, not a proposal to do it later.",
+              "Use the live research results and project-library inventory supplied below. Never ask the creator to repeat information already present there.",
+              "Do not ask optional questions. Make sensible defaults and clearly label assumptions; ask one question only if a missing fact truly blocks the work.",
+              "If a required external action is unavailable, state the exact unavailable action and still complete every useful part that can be done here.",
               "Do not claim external research, media generation, rendering, publishing or file creation occurred unless a connected service actually did it.",
               "Clearly label assumptions and anything needing creator approval.",
               "Follow the shared project continuity rules and supplied canon or saved draft exactly.",
@@ -5345,6 +5403,12 @@ async function executeStudioCollaboration(
               "",
               "SHARED PROJECT CONTEXT:",
               context.studioContext || "No additional studio context supplied.",
+              "",
+              "LIVE RESEARCH RESULTS (authoritative evidence returned by NYX research; preserve source URLs and uncertainty):",
+              researchContext,
+              "",
+              "PROJECT LIBRARY INVENTORY (metadata only; do not claim file contents were inspected unless supplied separately):",
+              projectAssetContext,
               "",
               "CENTRAL MEMORY AND SHARED PROJECT CANON:",
               memory.contextText,
@@ -6559,6 +6623,15 @@ async function handleNYXRequest(
     }
 
     // 8. Prepare the final response
+    if (taskPlan.length > 0) {
+      const completedTasks = collaborationContributions.filter(item => item.status === "completed").length;
+      orchestration.executionStatus = completedTasks === taskPlan.length
+        ? "completed"
+        : completedTasks > 0
+          ? "partially_completed"
+          : "failed";
+    }
+
     const responseData = {
       ...buildNYXResponseData(
         context,
@@ -6583,16 +6656,20 @@ async function handleNYXRequest(
         approvalRequired: Boolean(projectCanon.draft)
       },
       collaboration: {
-        persisted: taskPlan.length > 0,
-        status: collaborationContributions.some(item => item.status === "failed")
-          ? "partially_completed"
-          : collaborationContributions.length > 1
-            ? "completed"
-            : taskPlan.length > 0
-              ? "lead_only"
-              : "not_persisted",
+        persisted: Boolean(context.projectId && taskPlan.length > 0),
+        status: taskPlan.length === 0
+          ? "not_started"
+          : collaborationContributions.length === 0
+            ? "failed"
+            : collaborationContributions.every(item => item.status === "completed")
+              ? "completed"
+              : collaborationContributions.some(item => item.status === "completed")
+                ? "partially_completed"
+                : "failed",
         tasks: collaborationContributions,
-        note: "Supporting studio AI contributions were generated concurrently and saved to their studio task records. The lead studio then integrated the completed contributions. Each contribution remains subject to creator review; external media production still requires connected production services."
+        note: context.projectId
+          ? "Specialist contributions were generated and saved to this project's studio task records. The lead studio integrated the available contributions. A completed AI contribution is not proof that an external media render, download or publish action occurred."
+          : "Specialist contributions ran for this request but were not saved as project task records because no saved project was selected. A completed AI contribution is not proof that an external media render, download or publish action occurred."
       }
     };
 
