@@ -96,7 +96,7 @@ function locationEvidence(meta = {}, query = "") {
     meta.Country?.value, meta.Coverage?.value, meta.Spatial?.value
   ].flat().map(plain).filter(Boolean).join(" ");
   const queryText = String(query || "").trim();
-  const locationCue = queryText.match(/\b(?:in|at|near|around|across|from)\s+(?:the\s+)?([a-z][a-z\s'-]{1,35}?)(?=\s+(?:during|between|throughout|for|about|with|using|from|on|filmed|recorded|shot|in|at|near|20\d{2}|19\d{2})\b|[,.;]|$)/i);
+  const locationCue = queryText.match(/\b(?:in|at|near|around|through|throughout|across|from)\s+(?:the\s+)?([a-z][a-z\s'-]{1,35}?)(?=\s+(?:during|between|throughout|for|about|with|using|from|on|filmed|recorded|shot|in|at|near|20\d{2}|19\d{2})\b|[,.;]|$)/i);
   const requestedPlace = locationCue?.[1]?.trim().replace(/\s+/g, " ") || "";
   const locationText = declaredLocation.toLowerCase();
   const locationRequired = Boolean(requestedPlace);
