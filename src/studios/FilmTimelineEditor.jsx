@@ -1846,8 +1846,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       return;
     }
     if (!visualAssets.length) {
-      const wantsAudio = /\\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient)\\b/i.test(prompt) &&
-        /\\b(add|include|find|search|source|retrieve|create|make|build|prepare|compose|mix)\\b/i.test(prompt);
+      const wantsAudio = /\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient)\b/i.test(prompt) &&
+        /\b(add|include|find|search|source|retrieve|create|make|build|prepare|compose|mix)\b/i.test(prompt);
       const audioOnlyRequest = wantsAudio && !autoCommand.autoDirector;
       if (wantsAudio && onSaveAudio && autoAudioCommandRef.current !== autoCommand.id) {
         autoAudioCommandRef.current = autoCommand.id;
@@ -1855,9 +1855,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           try {
             autoAudioStatusRef.current = "";
             const audioQuery = String(autoCommand.prompt || "")
-              .replace(/\\b(?:please\\s+)?(?:find|search(?:\\s+for)?|source|retrieve|add|include|put|place|choose|create|make|build|prepare|compose|mix)\\b/gi, " ")
-              .replace(/\\b(?:to|for|in|into)\\s+(?:my\\s+)?(?:film|video|movie|edit|montage|reel|scene)\\b/gi, " ")
-              .replace(/[^a-z0-9\\s]/gi, " ").replace(/\\s+/g, " ").trim().slice(0, 160) || "cinematic background music sound effects";
+              .replace(/\b(?:please\s+)?(?:find|search(?:\s+for)?|source|retrieve|add|include|put|place|choose|create|make|build|prepare|compose|mix)\b/gi, " ")
+              .replace(/\b(?:to|for|in|into)\s+(?:my\s+)?(?:film|video|movie|edit|montage|reel|scene)\b/gi, " ")
+              .replace(/[^a-z0-9\s]/gi, " ").replace(/\s+/g, " ").trim().slice(0, 160) || "cinematic background music sound effects";
             const params = new URLSearchParams({ q: audioQuery, license_type: "commercial,modification", filter_dead: "true", page_size: "12", mature: "false" });
             const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
             if (!response.ok) throw new Error(response.status === 429 ? "The open audio library is rate-limited. Try again shortly." : "The open audio library could not complete this search (HTTP " + response.status + ").");
@@ -1887,7 +1887,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (audioOnlyRequest && autoAudioCommandRef.current === autoCommand.id) return;
       // Do not consume a full-film command because footage has not arrived yet.
       // A later import updates assets and resumes this exact task.
-      const requiresVerifiedKenyaFinanceBillEvidence = /\\bkenya\\b/i.test(prompt) && /\\bfinance bill\\b/i.test(prompt);
+      const requiresVerifiedKenyaFinanceBillEvidence = /\bkenya\b/i.test(prompt) && /\bfinance bill\b/i.test(prompt);
       const savedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl).length;
       const waitingReason = requiresVerifiedKenyaFinanceBillEvidence
         ? (savedVideoCount
