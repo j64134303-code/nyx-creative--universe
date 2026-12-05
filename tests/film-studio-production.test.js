@@ -734,3 +734,16 @@ test("Film can source soundtrack and natural ambience while footage is pending",
   assert.match(editor, /importOpenverseAudio\(candidate, task\.type, 0\)/);
   assert.match(editor, /The film task remains open and will continue when matching footage arrives/);
 });
+
+
+test("Universal Film retrieval recognises riots, scenarios, attractions, hotels and scenic destinations", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const start = core.indexOf("const subjectGroups", core.indexOf("function buildBroadMediaSearchTerms"));
+  const end = core.indexOf("// Preserve the existing focused Finance Bill retrieval behaviour", start);
+  const categories = core.slice(start, end);
+  for (const term of ["riots", "protests", "historical footage", "scenario reference video", "tourist attractions", "hotel and resort tours", "beautiful places", "architecture footage", "city and street scenes", "sports footage"]) {
+    assert.ok(categories.includes(term), "Missing retrieval category: " + term);
+  }
+  assert.match(categories, /matchedSubjectGroups\.map\(group => group\.terms\[0\]\)/);
+  assert.doesNotMatch(categories, /return \[.*African wildlife/);
+});
