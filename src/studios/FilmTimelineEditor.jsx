@@ -2046,7 +2046,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                 continue;
               }
               const slowedSound = task.type === "sfx" && /\bslow(?:ed|ing)?\b/i.test(prompt);
-              const imported = await importOpenverseAudio(candidate, task.type, 0, slowedSound ? 0.75 : 1);
+              const imported = slowedSound
+                ? await importOpenverseAudio(candidate, task.type, 0, 0.75)
+                : await importOpenverseAudio(candidate, task.type, 0);
               if (!imported) {
                 failures.push(task.type + ": " + (autoAudioStatusRef.current || "the file could not be imported"));
                 continue;
