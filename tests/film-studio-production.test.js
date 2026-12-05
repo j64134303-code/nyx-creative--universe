@@ -502,7 +502,7 @@ test("direct publisher video files can be imported privately only after topic an
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(workspace, /isDirectPublisherFile = source\.resourceType === "video" && Boolean\(source\.downloadUrl\) && !playerOnlySource/);
-  assert.match(workspace, /youtube\\.com\|youtu\\.be\|facebook\\.com\|instagram\\.com\|tiktok\\.com\|vimeo\\.com/);
+  assert.ok(workspace.includes("youtube\\.com|youtu\\.be|facebook\\.com|instagram\\.com|tiktok\\.com|vimeo\\.com"));
   assert.match(workspace, /source\.verified === true/);
   assert.match(workspace, /Boolean\(source\.locationEvidence\)/);
   assert.match(core, /const footageContext = \(searchablePage\.match/);
