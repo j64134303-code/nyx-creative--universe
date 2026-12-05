@@ -861,5 +861,13 @@ test("Film research rate limits do not cancel local editing commands", async () 
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /let filmResearchError = ""/);
   assert.match(workspace, /catch \(researchFailure\)/);
-  assert.match(workspace, /the local editor remains available/);
+  assert.match(workspace, /local editor remains available/i);
+});
+
+test("Video retrieval does not import files whose descriptions omit the requested action", async () => {
+  const retrieval = await read("../src/studios/VideoRetrievalEngine.jsx");
+  assert.match(retrieval, /function requestedVideoActionMatches/);
+  assert.match(retrieval, /contentMatchStatus: requestedVideoActionMatches/);
+  assert.match(retrieval, /item\.contentMatchStatus === false/);
+  assert.match(retrieval, /Import disabled — requested action not established/);
 });
