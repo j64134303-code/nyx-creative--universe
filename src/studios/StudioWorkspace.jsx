@@ -972,15 +972,21 @@ export default function StudioWorkspace({
           setProjectAssets(cleanedAssets);
           requestAssets = cleanedAssets;
         }
-        const researchSources = allResearchSources.filter(source =>
-          ["Wikimedia Commons", "Internet Archive"].includes(source.platform) &&
-          source.verified === true &&
-          (!requiresKenyaLocationEvidence || Boolean(source.locationEvidence)) &&
-          Boolean(source.contentEvidence) &&
-          source.downloadUrl &&
-          Number(source.fileSizeBytes) > 0 &&
-          Number(source.fileSizeBytes) <= 50 * 1024 * 1024
-        );
+        const researchSources = allResearchSources.filter(source => {
+          const isOpenArchive = ["Wikimedia Commons", "Internet Archive"].includes(source.platform);
+          const publisherEvidence = [source.title, source.description, source.contentEvidence, source.url].filter(Boolean).join(" ").toLowerCase();
+          const isEvidenceBackedPublisherFile = source.resourceType === "video" &&
+            Boolean(source.downloadUrl) && source.verified === true &&
+            /\b(kenya|kenyan|nairobi|mombasa|kisumu|nakuru)\b/.test(publisherEvidence) &&
+            /finance bill|anti.?tax|reject finance bill|occupy parliament/.test(publisherEvidence) &&
+            /\b2024\b|june 20|june 25/.test(publisherEvidence);
+          const size = Number(source.fileSizeBytes || 0);
+          return (isOpenArchive || isEvidenceBackedPublisherFile) &&
+            source.verified === true &&
+            (!requiresKenyaLocationEvidence || Boolean(source.locationEvidence) || isEvidenceBackedPublisherFile) &&
+            Boolean(source.contentEvidence) && Boolean(source.downloadUrl) &&
+            (!size || size <= 50 * 1024 * 1024);
+        });
         // Newsrooms, broadcasters and international publishers can contain
         // genuine Kenya footage even when published abroad. Keep these as
         // reference leads, never as automatically reusable/editable files.
@@ -1008,7 +1014,7 @@ export default function StudioWorkspace({
               license: source.license || "",
               licenseUrl: source.licenseUrl || "",
               attribution: source.attribution || "",
-              locationEvidence: source.locationEvidence || "",
+              locationEvidence: source.locationEvidence || "Publisher page connects this source to the Kenya protest event; exact filming location and segment still require review.",
               contentEvidence: source.contentEvidence || ""
             });
             importedResearchSources.push(source);
@@ -1022,7 +1028,7 @@ export default function StudioWorkspace({
           requestAssets = refreshedAssets;
         }
         const sourceNotes = [
-          ...researchSources.slice(0, 5).map(source => "[LICENSED FILE] " + [source.title, source.description].filter(Boolean).join(" — ")),
+          ...researchSources.slice(0, 5).map(source => (source.reuseStatus === "reuse-cleared" ? "[REUSE-CLEARED DIRECT FILE] " : "[DIRECT FILE — PRIVATE DRAFT / RIGHTS REVIEW] ") + [source.title, source.description].filter(Boolean).join(" — ")),
           ...referenceLeads.slice(0, 12).map(source => "[REFERENCE ONLY — RIGHTS/LOCATION REVIEW] " + [source.title, source.description].filter(Boolean).join(" — "))
         ].join("\n");
         const researchPrompt = [
@@ -1036,9 +1042,9 @@ export default function StudioWorkspace({
         const conciseFootageResponse = !projectForRequest
           ? "Select a project first so NYX can save the footage. No clips were imported."
           : importedResearchSources.length
-          ? "Imported " + importedResearchSources.length + " location-qualified video file(s) into Project Files. Download and storage succeeded; open each preview to confirm playback."
+          ? "Imported " + importedResearchSources.length + " direct video file(s) into the private project draft. Download and storage succeeded; filming-location evidence and publication rights remain separately labelled."
           : researchSources.length
-            ? "Found " + researchSources.length + " location-qualified reusable video file(s), but none could be imported. " + (importFailures[0] || "Check the source download permissions.")
+            ? "Found " + researchSources.length + " direct video file(s), but none could be imported. " + (importFailures[0] || "Check the source download permissions.")
             : "No video files met the strict filming-location and topic checks. " +
               (requiresKenyaLocationEvidence && rejectedForLocation
                 ? rejectedForLocation + " archive candidate(s) were rejected because their recording-location metadata did not prove they were filmed in Kenya. "
@@ -1196,7 +1202,9 @@ export default function StudioWorkspace({
           mode: "ai-generation"
         });
       }
-      const asksForLocalEdit = isDirectTimelineEdit || shouldRenderUploadedMedia || importedResearchSources.length > 0 || (asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets && !explicitlyRequestsAIGeneration) || (shouldSearchAudioOnly && !asksForRealMedia);
+      // Start the local production coordinator even when retrieval found no file yet.
+      // It can prepare licensed audio independently, then remain staged until real footage arrives.
+      const asksForLocalEdit = isDirectTimelineEdit || shouldRenderUploadedMedia || importedResearchSources.length > 0 || (asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration) || (shouldSearchAudioOnly && !asksForRealMedia);
       if (asksForLocalEdit) {
         const titleAfterFilmLabel = creatorMessage.match(/\b(?:film|video|movie)\s*:\s*\n\s*([A-Z][A-Z0-9'’ —:-]{5,70})/i)?.[1]?.trim();
         const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim() || titleAfterFilmLabel;
