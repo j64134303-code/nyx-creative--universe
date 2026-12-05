@@ -480,3 +480,14 @@ test("Film retrieval accepts evidence-backed publisher direct video files withou
   assert.match(workspace, /DIRECT FILE — PRIVATE DRAFT \/ RIGHTS REVIEW/);
   assert.match(workspace, /exact filming location and segment still require review/);
 });
+
+
+test("Real-footage Film production uses a bounded research-only Edge Function stage before editing", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /action: "film_research"/);
+  assert.match(workspace, /NYX Film Research stage could not complete/);
+  assert.match(core, /async function handleFilmResearchRequest/);
+  assert.match(core, /createResearchResult\(detectResearchRequest\(context\.message\), context, client\)/);
+  assert.match(core, /body\.action === "film_research"/);
+});
