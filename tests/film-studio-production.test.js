@@ -25,13 +25,21 @@ test("footage retrieval resolves Internet Archive metadata and direct video file
   assert.match(retrieval, /function archiveLicense/);
   assert.match(retrieval, /https:\/\/archive\.org\/download\//);
   assert.match(retrieval, /if \(!item\.downloadUrl \|\| !VIDEO_EXT\.test\(item\.downloadUrl\)\)/);
-  assert.match(retrieval, /draftUseOnly: item\.reuseStatus !== "reuse-cleared"/);
+  assert.match(retrieval, /importResearchMedia\\(/);
+  assert.match(retrieval, /reuseStatus: item\\.reuseStatus \\|\\| "reference-only"/);
+  const assets = await read("../src/studios/ProjectAssets.js");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(assets, /action: "research_import_media"/);
+  assert.match(core, /async function handleResearchMediaImportRequest/);
+  assert.match(core, /draftUseOnly: reuseStatus !== "reuse-cleared"/);
+  assert.match(core, /50 \\* 1024 \\* 1024/);
+  assert.match(core, /from\\("nyx-project-assets"\\)/);
+  assert.match(core, /videoSignature/);
+  assert.match(core, /AbortSignal\\.timeout\\(45000\\)/);
   assert.match(retrieval, /publicationReuseStatus:/);
   assert.match(retrieval, /External preview only — source file unavailable/);
   assert.match(retrieval, /locationRequired = Boolean\(requestedPlace\)/);
   assert.match(retrieval, /location metadata is not required for this search/);
-  assert.match(retrieval, /hasVideoSignature/);
-  assert.match(retrieval, /const mimeType = blob\.type/);
   assert.match(retrieval, /45_000|45000/);
 });
 
