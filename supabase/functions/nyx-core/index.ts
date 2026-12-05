@@ -7151,7 +7151,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   const allowedHost = (value: URL) => {
     const host = value.hostname.toLowerCase();
     return value.protocol === "https:" && !value.username && !value.password && (
-      host === "upload.wikimedia.org" || host === "archive.org" || host.endsWith(".archive.org") ||
+      host === "upload.wikimedia.org" || host === "commons.wikimedia.org" || host === "archive.org" || host.endsWith(".archive.org") ||
       host === "pexels.com" || host.endsWith(".pexels.com") || host === "pixabay.com" || host.endsWith(".pixabay.com") ||
       host === "coverr.co" || host.endsWith(".coverr.co") || host === "mixkit.co" || host.endsWith(".mixkit.co") ||
       host === "videvo.net" || host.endsWith(".videvo.net")
@@ -7454,7 +7454,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     if (body.action === "engine_status") {
       return await handleEngineStatusRequest(request);
     }
-    isVideoAction = typeof body.action === "string" && (body.action.startsWith("video_") || body.action === "film_narration" || body.action === "film_transcribe" || body.action === "film_music_search" || body.action === "film_analyze_shots" || body.action === "film_research");
+    isVideoAction = typeof body.action === "string" && (body.action.startsWith("video_") || body.action === "film_narration" || body.action === "film_transcribe" || body.action === "film_music_search" || body.action === "film_analyze_shots" || body.action === "film_research" || body.action === "research_import_media");
     if (body.action === "film_narration") {
       return await handleFilmNarrationRequest(request, body);
     }
