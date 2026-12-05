@@ -6869,6 +6869,20 @@ async function handleFilmShotAnalysisRequest(request: Request, body: Record<stri
   return filmJsonResponse({ success: true, frames: cleanFrames, model: analysisModel }, request);
 }
 
+async function handleFilmProductionResearchRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
+  const { client, context } = await buildRequestContext(request, body);
+  if (context.studio.id !== "film") throw new Error("Film production research must be requested from the Film & Video Studio.");
+  const research = await createResearchResult(true, context, client);
+  return filmJsonResponse({
+    success: true,
+    response: research.saveMessage,
+    research,
+    sources: research.sources,
+    provider: "NYX Film Research",
+    deliverables: []
+  }, request);
+}
+
 async function handleFilmMusicSearchRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
   const { client, user } = await authenticateRequest(request);
   const projectId = typeof body.projectId === "string" ? body.projectId : "";
@@ -7079,6 +7093,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
     }
     if (body.action === "film_transcribe") {
       return await handleFilmTranscriptionRequest(request, body);
+    }
+    if (body.action === "film_production_research") {
+      return await handleFilmProductionResearchRequest(request, body);
     }
     if (body.action === "film_music_search") {
       return await handleFilmMusicSearchRequest(request, body);
