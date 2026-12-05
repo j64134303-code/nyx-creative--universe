@@ -4006,10 +4006,24 @@ function extractProviderContent(
         if (isPlainObject(part) && isPlainObject(part.text) && typeof part.text.value === "string") return part.text.value;
         return "";
       }).filter(Boolean).join("\n")
-    : rawContent;
+    : typeof rawContent === "string"
+      ? rawContent
+      : typeof message.refusal === "string"
+        ? message.refusal
+        : typeof firstChoice.text === "string"
+          ? firstChoice.text
+          : "";
 
-  if (typeof content !== "string") {
-    throw new Error("AI response content is invalid.");
+  if (!content.trim()) {
+    const finishReason = typeof firstChoice.finish_reason === "string"
+      ? firstChoice.finish_reason
+      : "unknown";
+    const toolCallCount = Array.isArray(message.tool_calls) ? message.tool_calls.length : 0;
+    throw new Error(
+      toolCallCount
+        ? `AI provider returned ${toolCallCount} unexecuted tool call(s) instead of text (finish reason: ${finishReason}).`
+        : `AI provider returned no text content (finish reason: ${finishReason}).`
+    );
   }
 
   const cleaned = content.trim();
@@ -4059,7 +4073,8 @@ async function callNYXProvider(
         messages: compactProviderMessages(messages),
         temperature: 0.7,
         max_tokens: 1800,
-        stream: false
+        stream: false,
+        tool_choice: "none"
       })
     }
   );
@@ -5333,8 +5348,12 @@ async function executeStudioCollaboration(
 
   // Supporting studios work independently from the same approved brief.
   // Run them concurrently to avoid multiplying provider wait time.
-  const specialistResults = await Promise.all(
-    supportingTasks.map(async (task) => {
+  // Run specialist calls one at a time. Parallel fan-out previously
+  // exhausted Groq's shared TPM budget and caused every handoff to fall
+  // through to the slower free router. Keep each contribution compact.
+  const specialistResults: Array<{ taskId: string; studioId: string; studioName: string; status: string; output: string }> = [];
+  for (const task of supportingTasks) {
+    const specialistResult = await (async (task) => {
       const studio = getStudio(task.studioId);
       if (!studio) return {
         taskId: task.id,
@@ -5416,7 +5435,7 @@ async function executeStudioCollaboration(
               "Create this studio's contribution now."
             ].join("\n")
           }
-        ]);
+        ], { maxInputChars: 6_500, maxTokens: 500 });
 
         const output = result.content.trim();
         if (!output) throw new Error("The specialist returned an empty contribution.");
@@ -5473,8 +5492,9 @@ async function executeStudioCollaboration(
           output: message
         };
       }
-    })
-  );
+    })(task);
+    specialistResults.push(specialistResult);
+  }
 
   contributions.push(...specialistResults);
 

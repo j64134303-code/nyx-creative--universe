@@ -600,3 +600,12 @@ test("AI provider content accepts text-block arrays as well as plain strings", a
   assert.match(core, /Array\.isArray\(rawContent\)/);
   assert.match(core, /typeof part\.text === "string"/);
 });
+
+test("NYX specialist handoffs avoid parallel provider bursts and reject unexecuted tool calls", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /for \(const task of supportingTasks\)/);
+  assert.match(core, /maxInputChars: 6_500, maxTokens: 500/);
+  assert.match(core, /tool_choice: "none"/);
+  assert.match(core, /unexecuted tool call\(s\)/);
+  assert.match(core, /finish reason:/);
+});
