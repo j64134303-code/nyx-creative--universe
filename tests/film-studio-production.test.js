@@ -812,6 +812,11 @@ test("Named-place Film searches require recording-location metadata before impor
   assert.match(core, /findRequestedPlaceRecordingLocationEvidence/);
   assert.match(core, /!locationMatches/);
   assert.match(core, /filmingLocationStatus: requestedPlace \|\| isKenyaRequest/);
+  assert.match(core, /actionMatches/);
+  const retrieval = await read("../src/studios/VideoRetrievalEngine.jsx");
+  assert.match(retrieval, /through\|throughout/);
+  assert.match(retrieval, /item\.filmingLocationStatus === "unverified"/);
+  assert.match(retrieval, /item\.reuseStatus !== "reuse-cleared"/);
 });
 
 test("Video import verifies browser decoding and a seeked frame before saving", async () => {
