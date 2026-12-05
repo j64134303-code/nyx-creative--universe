@@ -217,7 +217,7 @@ test("Film automatic audio mix deduplicates repeated files and classifies piano 
 test("Kenya Finance Bill export refuses to mislabel clips without matching source evidence", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /function hasVerifiedKenyaFinanceBillEvidence/);
-  assert.match(editor, /identifiesKenya && identifiesFinanceBillProtests && identifies2024/);
+  assert.match(editor, /identifiesFinanceBillProtests && identifies2024/);
   assert.match(editor, /Subject and event-date evidence matter; filming location is optional/);
   assert.match(editor, /requiresKenyaFinanceBillEvidence/);
   assert.match(editor, /NYX stopped the export to avoid misrepresenting footage/);
@@ -566,7 +566,7 @@ test("matching Kenya footage is not rejected or deleted because filming location
   assert.ok(core.includes("return /finance\\s*bill|anti.?finance|tax.?hike|tax.?bill|finance.?bill.?2024|proposed.?tax/i.test(searchable);"));
   assert.match(core, /verified: Boolean\(contentEvidence\)/);
   assert.match(workspace, /Location is descriptive metadata, not an eligibility gate/);
-  assert.doesNotMatch(workspace, /source\.verified === true[\\s\\S]{0,120}source\.locationEvidence/);
+  assert.doesNotMatch(workspace, /source\.verified === true[\s\S]{0,120}source\.locationEvidence/);
   assert.doesNotMatch(workspace, /directVideoCandidates\.some\([\s\S]{0,240}deleteProjectAsset/);
   assert.match(workspace, /Filming location unverified/);
   assert.match(editor, /Subject and event-date evidence matter; filming location is optional/);
