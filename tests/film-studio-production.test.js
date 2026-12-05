@@ -646,7 +646,7 @@ test("Film Video Retrieval uses authenticated live research and classifies stock
   assert.match(core, /createResearchResult\(true, context, client, true\)/);
   assert.match(core, /mediaOnlySearch = false/);
   assert.ok(core.includes("mediaOnlySearch") && core.includes("downloadable stock video footage clips"));
-  assert.match(core, /filmFootageSearch && videoLibraryPage/);
+  assert.match(core, /mediaDiscoverySearch && videoLibraryPage/);
   assert.match(retrieval, /previewUrl: previewUrl \|\| source\.downloadUrl \|\| ""/);
 });
 
