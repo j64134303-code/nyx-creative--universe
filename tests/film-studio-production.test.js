@@ -844,7 +844,8 @@ test("Amboseli visual imports require matching recording location and requested 
   const card = await read("../src/studios/MediaSourceCard.jsx");
   assert.match(visual, /requestedPlaceFromMessage/);
   assert.match(visual, /locationMatches/);
-  assert.match(visual, /contentMatchStatus: actionMatches/);
+  assert.match(visual, /requestedSubjectFromMessage/);
+  assert.match(visual, /contentMatchStatus: actionMatches && subjectMatches/);
   assert.match(visual, /source\?\.locationRequired && source\?\.filmingLocationStatus !== "verified"/);
   assert.match(card, /const locationAllowed = !source\?\.locationRequired \|\| source\?\.filmingLocationStatus === "verified"/);
   assert.match(card, /const contentAllowed = source\?\.contentMatchStatus !== false/);
@@ -867,6 +868,7 @@ test("Film research rate limits do not cancel local editing commands", async () 
 test("Video retrieval does not import files whose descriptions omit the requested action", async () => {
   const retrieval = await read("../src/studios/VideoRetrievalEngine.jsx");
   assert.match(retrieval, /function requestedVideoActionMatches/);
+  assert.match(retrieval, /function requestedVideoSubjectMatches/);
   assert.match(retrieval, /contentMatchStatus: requestedVideoActionMatches/);
   assert.match(retrieval, /item\.contentMatchStatus === false/);
   assert.match(retrieval, /Import disabled — requested action not established/);
