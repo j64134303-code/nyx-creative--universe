@@ -932,33 +932,37 @@ export default function StudioWorkspace({
       } else if (isFilmEditRequest && !isTextOnlyProductionRequest) {
         let filmResearch = null;
         if (projectForRequest) {
-          // Film creation automatically runs the same live Research & Discovery
-          // pipeline before generation/editing. Search references are shown in
-          // chat, but are never treated as downloaded or reuse-cleared media.
-          filmResearch = await runStudioRequest({
-            studioId: "film",
-            message: finalCreatorMessage,
-            attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
-            history: previousMessages,
-            projectId: projectForRequest,
-            workspaceContext: workspaceContext + "\n\nFILM RESEARCH HANDOFF: Find relevant visual references, real footage/photo sources, and mood-matched music where requested. Clearly separate viewable references from assets licensed or permitted for reuse. Do not claim to download or analyse media."
+          // Use the focused media-research action. The generic multi-studio LLM
+          // handoff produces text-only contributions; it cannot retrieve or edit
+          // media and can exhaust provider quotas before real Film stages begin.
+          const { data: researchData, error: researchError } = await supabase.functions.invoke("nyx-core", {
+            body: {
+              action: "film_research",
+              studioId: "film",
+              message: finalCreatorMessage,
+              history: previousMessages,
+              projectId: projectForRequest,
+              studioContext: workspaceContext
+            }
           });
+          if (researchError) throw new Error(await getFilmFunctionError(researchError, "NYX Film research request failed."));
+          if (!researchData?.success) throw new Error(researchData?.error || "NYX Film research could not complete.");
+          filmResearch = researchData;
         }
         const allResearchSources = filmResearch?.research?.sources || [];
         const requiresKenyaLocationEvidence = /\b(kenya|kenyan)\b/i.test(finalCreatorMessage);
-        const archiveCandidates = allResearchSources.filter(source =>
-          ["Wikimedia Commons", "Internet Archive"].includes(source.platform)
+        const directVideoCandidates = allResearchSources.filter(source =>
+          source.resourceType === "video" && Boolean(source.downloadUrl)
         );
         // A Kenya mention in a headline is not filming-location proof.
         const rejectedForLocation = requiresKenyaLocationEvidence
-          ? archiveCandidates.filter(source => !source.locationEvidence).length
+          ? directVideoCandidates.filter(source => !source.locationEvidence).length
           : 0;
-        // Audit only previously imported files that match one of these exact
-        // source records. Remove a stale import when its source has no Kenya
-        // recording-location proof; leave unrelated project media untouched.
+        // Audit only previously imported files that match these exact direct
+        // media records. Leave unrelated project media untouched.
         const invalidPreviouslyImported = requiresKenyaLocationEvidence
           ? requestAssets.filter(asset =>
-              archiveCandidates.some(source =>
+              directVideoCandidates.some(source =>
                 asset.metadata?.sourceUrl === source.url ||
                 asset.metadata?.downloadUrl === source.downloadUrl
               ) && !asset.metadata?.locationEvidence
@@ -972,18 +976,26 @@ export default function StudioWorkspace({
           setProjectAssets(cleanedAssets);
           requestAssets = cleanedAssets;
         }
-        const researchSources = allResearchSources.filter(source =>
-          ["Wikimedia Commons", "Internet Archive"].includes(source.platform) &&
-          source.verified === true &&
-          (!requiresKenyaLocationEvidence || Boolean(source.locationEvidence)) &&
-          Boolean(source.contentEvidence) &&
-          source.downloadUrl &&
-          Number(source.fileSizeBytes) > 0 &&
-          Number(source.fileSizeBytes) <= 50 * 1024 * 1024
-        );
-        // Newsrooms, broadcasters and international publishers can contain
-        // genuine Kenya footage even when published abroad. Keep these as
-        // reference leads, never as automatically reusable/editable files.
+        const researchSources = allResearchSources.filter(source => {
+          const platform = String(source.platform || "");
+          const sourceUrl = String(source.url || "");
+          const playerOnlySource = /youtube\.com|youtu\.be|facebook\.com|instagram\.com|tiktok\.com|vimeo\.com/i.test(platform + " " + sourceUrl);
+          const isArchiveFile = ["Wikimedia Commons", "Internet Archive"].includes(platform);
+          const isDirectPublisherFile = source.resourceType === "video" && Boolean(source.downloadUrl) && !playerOnlySource;
+          const fileSize = Number(source.fileSizeBytes || 0);
+          const sizeValid = isArchiveFile
+            ? fileSize > 0 && fileSize <= 50 * 1024 * 1024
+            : isDirectPublisherFile;
+          return (isArchiveFile || isDirectPublisherFile) &&
+            source.verified === true &&
+            (!requiresKenyaLocationEvidence || Boolean(source.locationEvidence)) &&
+            Boolean(source.contentEvidence) &&
+            Boolean(source.downloadUrl) &&
+            sizeValid;
+        });
+        // Player-only social and publisher previews remain reference leads.
+        // Direct publisher video files can enter a private draft after page,
+        // topic and recording-location checks; rights remain separately flagged.
         const referenceLeads = allResearchSources.filter(source =>
           Boolean(source.contentEvidence) &&
           !researchSources.some(eligible => eligible.url === source.url)

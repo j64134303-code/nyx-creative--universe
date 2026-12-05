@@ -378,7 +378,7 @@ test("fresh Auto Director edits remove stale overlays and captions and exclude p
   assert.match(editor, /unreadableSourceVideos/);
   assert.match(editor, /requiresVerifiedKenyaFinanceBillEvidence/);
   assert.match(editor, /isUnverifiedKenyaFootage/);
-  assert.match(editor, /autoCommand\.sourceSearchCompleted/);
+  assert.match(editor, /Do not consume a full-film command because footage has not arrived yet/);
   assert.match(editor, /noRelevantScenes[\s\S]*onAutoResult\?\./);
   assert.match(editor, /Scene analysis stopped:[\s\S]*onAutoResult\?\./);
   const director = await read("../src/studios/FilmAutoDirector.js");
@@ -446,4 +446,66 @@ test("Film Studio isolates retrieval and editor render failures so chat and proj
   assert.match(workspace, /label="Footage retrieval"[\s\S]*?<VideoRetrievalEngine/);
   assert.match(workspace, /label="Timeline editor"[\s\S]*?<FilmTimelineEditor/);
   assert.match(workspace, /Try this section again/);
+});
+
+
+test("Film production keeps one command alive across independent audio and footage stages", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(editor, /autoTimelineResetRef/);
+  assert.match(editor, /autoAudioCommandRef/);
+  assert.match(editor, /Reset once per task/);
+  assert.match(editor, /A later import updates assets and resumes this exact task/);
+  assert.match(editor, /Soundtrack saved to this project's Files/);
+  assert.match(editor, /autoCommand\.autoDirector \? " The film task remains open/);
+  assert.match(workspace, /onImported=\{async \(\) => \{ const refreshed = await listProjectAssets\(\{ projectId \}\); setProjectAssets\(refreshed\); \}\}/);
+});
+
+test("Film scene analysis does not consume an empty first attempt before footage arrives", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /if \(!analysableSourceVideos\.length\) \{[\s\S]*?setAutoShotAnalysisCommandId\(autoCommand\.id\);\s*return;/);
+  assert.match(editor, /shotAnalysisStartedRef\.current = autoCommand\.id/);
+  assert.match(editor, /shotAnalysisCompletedRef\.current = true/);
+  assert.match(editor, /hasEligibleVideoForAnalysis && !shotAnalysisCompletedRef\.current/);
+  assert.match(editor, /setAutoShotAnalysisCommandId\("+"\)/);
+});
+
+test("Film soundtrack search is not hidden behind the Kenya no-footage stop", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const noVisuals = editor.indexOf("if (!visualAssets.length) {");
+  const audioSearch = editor.indexOf("const wantsAudio =", noVisuals);
+  const waiting = editor.indexOf("Do not consume a full-film command", noVisuals);
+  assert.ok(noVisuals >= 0 && audioSearch > noVisuals && waiting > audioSearch);
+  const waitingEnd = editor.indexOf("    lastAutoCommandRef.current = autoCommand.id;\n    const fastPaced", waiting);
+  assert.ok(waitingEnd > waiting);
+  assert.doesNotMatch(editor.slice(waiting, waitingEnd), /lastAutoCommandRef\.current = autoCommand\.id/);
+});
+
+
+test("Film production research uses a focused media action instead of generic text-only studio handoffs", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const start = workspace.indexOf("else if (isFilmEditRequest && !isTextOnlyProductionRequest)");
+  const end = workspace.indexOf("const allResearchSources =", start);
+  const researchBranch = workspace.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(researchBranch, /action: "film_research"/);
+  assert.doesNotMatch(researchBranch, /runStudioRequest\(/);
+  assert.match(core, /async function handleFilmResearchRequest/);
+  assert.match(core, /createResearchResult\(detectResearchRequest\(context\.message\), context, client\)/);
+  assert.match(core, /body\.action === "film_research"/);
+  assert.match(core, /isVideoAction = .*film_research/);
+});
+
+
+test("direct publisher video files can be imported privately only after topic and location checks", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /isDirectPublisherFile = source\.resourceType === "video" && Boolean\(source\.downloadUrl\) && !playerOnlySource/);
+  assert.ok(workspace.includes("youtube\\.com|youtu\\.be|facebook\\.com|instagram\\.com|tiktok\\.com|vimeo\\.com"));
+  assert.match(workspace, /source\.verified === true/);
+  assert.match(workspace, /Boolean\(source\.locationEvidence\)/);
+  assert.match(core, /const footageContext = \(searchablePage\.match/);
+  assert.match(core, /findKenyaRecordingLocationEvidence\(\[footageContext\], false\)/);
+  assert.match(core, /Publisher page text connects this source to a Kenya protest/);
 });

@@ -74,7 +74,7 @@ test("automatic director prioritises semantically relevant source moments", () =
 test("automatic director waits for source-shot analysis before building the film", async () => {
   const editor = await readFile(new URL("../src/studios/FilmTimelineEditor.jsx", import.meta.url), "utf8");
   assert.match(editor, /analyzeVideoShotWindows/);
-  assert.match(editor, /autoShotAnalysisCommandId !== autoCommand\.id/);
+  assert.match(editor, /hasEligibleVideoForAnalysis && !shotAnalysisCompletedRef\.current/);
   assert.match(editor, /shotWindowsByAsset: autoShotWindows/);
 });
 
