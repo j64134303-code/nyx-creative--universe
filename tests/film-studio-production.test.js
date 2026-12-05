@@ -873,3 +873,12 @@ test("Video retrieval does not import files whose descriptions omit the requeste
   assert.match(retrieval, /item\.contentMatchStatus === false/);
   assert.match(retrieval, /Import disabled — requested action not established/);
 });
+
+test("Film editor retrieves African wildlife sound effects and exports slowed audio tracks", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /african sound\|animal sound\|wildlife sound\|savannah sound/);
+  assert.match(editor, /const slowedSound = task\.type === "sfx"/);
+  assert.match(editor, /playbackRate: clamp\(playbackRate, 0\.5, 2\)/);
+  assert.match(editor, /source\.playbackRate\.value = playbackRate/);
+  assert.match(editor, /Speed<select value=\{track\.playbackRate \?\? 1\}/);
+});

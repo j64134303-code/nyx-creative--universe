@@ -826,7 +826,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     finally { setAudioSearching(false); }
   }
 
-  async function importOpenverseAudio(item, requestedType = "music", startAt = 0) {
+  async function importOpenverseAudio(item, requestedType = "music", startAt = 0, playbackRate = 1) {
     if (!onSaveAudio) { setAudioSearchError("Project audio saving is not connected in this workspace yet."); return; }
     setAudioImporting(item.id); setAudioSearchError("");
     try {
@@ -849,6 +849,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         startAt: Math.max(0, Number(startAt) || 0),
         inPoint: 0,
         outPoint: null,
+        playbackRate: clamp(playbackRate, 0.5, 2),
         volume: requestedType === "music" ? 35 : 72,
         fadeIn: requestedType === "music" ? 0.5 : 0.08,
         fadeOut: requestedType === "music" ? 0.5 : 0.2
@@ -1185,7 +1186,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const available = Math.max(0.05, audioBuffer.duration - offset);
           const startAt = clamp(track.startAt || 0, 0, Math.max(0, total - 0.05));
           const requestedDuration = track.outPoint == null ? available : Math.max(0.05, Number(track.outPoint) - offset);
-          const clipDuration = Math.min(available, requestedDuration, Math.max(0.05, total - startAt));
+          const playbackRate = clamp(track.playbackRate ?? 1, 0.5, 2);
+          const clipDuration = Math.min(available, requestedDuration, Math.max(0.05, total - startAt) * playbackRate);
           const level = clamp(track.volume ?? 80, 0, 100) / 100 * (track.type === "music" && hasDialogueTrack ? 0.32 : 1);
           const fadeIn = Math.min(clipDuration, Math.max(0, Number(track.fadeIn) || 0));
           const fadeOut = Math.min(clipDuration, Math.max(0, Number(track.fadeOut) || 0));
@@ -1197,6 +1199,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             gain.gain.linearRampToValueAtTime(0, startTime + clipDuration);
           }
           source.buffer = audioBuffer;
+          source.playbackRate.value = playbackRate;
           source.connect(bass); bass.connect(treble);
           if (panner) { treble.connect(panner); panner.connect(gain); } else treble.connect(gain);
           gain.connect(masterGain);
@@ -1983,10 +1986,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           })
           .finally(() => setAutoVoicePending(false));
       }
-      const wantsAudio = /\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|natural sound|wildlife ambience|nature ambience|animal calls)\b/i.test(prompt) &&
+      const wantsAudio = /\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|natural sound|wildlife ambience|nature ambience|animal calls|african sound|animal sound|wildlife sound|savannah sound)\b/i.test(prompt) &&
         /\b(add|include|find|search|source|retrieve|create|make|build|prepare|compose|mix)\b/i.test(prompt);
       const wantsMusic = /\b(music|soundtrack|score|song|orchestral|instrumental)\b/i.test(prompt);
-      const wantsNaturalSound = /\b(natural sound|wildlife ambience|nature ambience|animal calls|sound effects?|foley|waterfall|birds|wind|forest ambience|ambient|ambience)\b/i.test(prompt);
+      const wantsNaturalSound = /\b(natural sound|wildlife ambience|nature ambience|animal calls|sound effects?|foley|waterfall|birds|wind|forest ambience|ambient|ambience|african sound|animal sound|wildlife sound|savannah sound)\b/i.test(prompt);
       const audioOnlyRequest = wantsAudio && !autoCommand.autoDirector;
       if (wantsAudio && onSaveAudio && autoAudioCommandRef.current !== autoCommand.id) {
         autoAudioCommandRef.current = autoCommand.id;
@@ -2006,7 +2009,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             });
           }
           if (wantsNaturalSound) {
-            const natureTerms = ["wildlife", "birds", "animal calls", "waterfall", "wind", "forest", "savannah", "nature", "rain", "river"]
+            const natureTerms = ["african", "wildlife", "birds", "animal calls", "waterfall", "wind", "forest", "savannah", "nature", "rain", "river"]
               .filter(term => new RegExp("\\b" + term + "\\b", "i").test(String(autoCommand.prompt || "")));
             tasks.push({
               type: "sfx",
@@ -2042,7 +2045,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                 failures.push(task.type + ": " + (providerFailure || "no suitable licensed file was found"));
                 continue;
               }
-              const imported = await importOpenverseAudio(candidate, task.type, 0);
+              const slowedSound = task.type === "sfx" && /\bslow(?:ed|ing)?\b/i.test(prompt);
+              const imported = slowedSound
+                ? await importOpenverseAudio(candidate, task.type, 0, 0.75)
+                : await importOpenverseAudio(candidate, task.type, 0);
               if (!imported) {
                 failures.push(task.type + ": " + (autoAudioStatusRef.current || "the file could not be imported"));
                 continue;
@@ -2793,6 +2799,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               <label>Audio file<select value={track.assetId} onChange={e => updateAudioTrack(track.id, "assetId", e.target.value)}>{audioAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.file_name}</option>)}</select></label>
               <div className="nyx-editor-audio-grid">
                 <label>Track type<select value={track.type} onChange={e => updateAudioTrack(track.id, "type", e.target.value)}><option value="music">Music</option><option value="dialogue">Dialogue / voice</option><option value="sfx">Sound effect</option></select></label>
+                 <label>Speed<select value={track.playbackRate ?? 1} onChange={e => updateAudioTrack(track.id, "playbackRate", Number(e.target.value))}><option value="0.5">0.5× slowed</option><option value="0.75">0.75× slowed</option><option value="1">1× normal</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option></select></label>
                 <label>Starts at (s)<input type="number" min="0" step="0.1" value={track.startAt} onChange={e => updateAudioTrack(track.id, "startAt", Math.max(0, Number(e.target.value) || 0))} /></label>
                 <label>Audio in (s)<input type="number" min="0" step="0.1" value={track.inPoint} onChange={e => updateAudioTrack(track.id, "inPoint", Math.max(0, Number(e.target.value) || 0))} /></label>
                 <label>Audio out (s)<input type="number" min="0" step="0.1" placeholder="Full file" value={track.outPoint ?? ""} onChange={e => updateAudioTrack(track.id, "outPoint", e.target.value === "" ? null : Math.max(0.1, Number(e.target.value) || 0.1))} /></label>
