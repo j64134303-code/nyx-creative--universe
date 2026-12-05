@@ -128,7 +128,7 @@ export function buildAutomaticEditPlan(assets, durations, options = {}) {
   const sources = (Array.isArray(assets) ? assets : []).map(asset => {
     const duration = asset.asset_type === "image"
       ? shotLength
-      : Number(durations?.[asset.id] || asset.metadata?.durationSeconds || asset.metadata?.duration || 0);
+      : Number(durations?.[asset.id] ?? asset.metadata?.durationSeconds ?? asset.metadata?.duration ?? 0);
     return { asset, duration };
   }).filter(item => item.asset?.signedUrl && (item.asset.asset_type === "image" || item.duration >= 1.5));
   const availableSeconds = sources.reduce((sum, item) => sum + item.duration, 0);
