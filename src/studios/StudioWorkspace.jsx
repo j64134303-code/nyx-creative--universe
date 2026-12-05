@@ -1144,7 +1144,8 @@ export default function StudioWorkspace({
               Boolean(source.contentEvidence) &&
               Boolean(source.downloadUrl) &&
               sizeValid;
-          }).slice(0, 5);          for (const source of candidates) {
+          }).slice(0, 5);
+          for (const source of candidates) {
             const alreadySaved = requestAssets.some(asset =>
               asset.metadata?.sourceUrl === source.url ||
               asset.metadata?.downloadUrl === source.downloadUrl
