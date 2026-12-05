@@ -7461,7 +7461,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
     if (body.action === "film_transcribe") {
       return await handleFilmTranscriptionRequest(request, body);
     }
-    if (body.action === "research_import_media") {\n      return await handleResearchMediaImportRequest(request, body);\n    }\n    if (body.action === "film_research") {
+    if (body.action === "research_import_media") {
+      return await handleResearchMediaImportRequest(request, body);
+    }
+    if (body.action === "film_research") {
       return await handleFilmResearchRequest(request, body);
     }
     if (body.action === "studio_research") {
