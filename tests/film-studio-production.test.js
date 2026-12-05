@@ -805,3 +805,21 @@ test("Research Hub exposes Google-style result modes and requests advanced unive
   assert.match(core, /createResearchResult\(true, context, client, false, true\)/);
   assert.match(core, /forceAdvanced \? "advanced"/);
 });
+
+test("Named-place Film searches require recording-location metadata before import", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /function extractRequestedRecordingPlace/);
+  assert.match(core, /findRequestedPlaceRecordingLocationEvidence/);
+  assert.match(core, /!locationMatches/);
+  assert.match(core, /filmingLocationStatus: requestedPlace \|\| isKenyaRequest/);
+});
+
+test("Video import verifies browser decoding and a seeked frame before saving", async () => {
+  const assets = await read("../src/studios/ProjectAssets.js");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(assets, /verifyPlayableVideoBlob/);
+  assert.match(assets, /playbackVerification: "browser-decoded-and-seeked"/);
+  assert.match(editor, /video\.onseeked/);
+  assert.match(editor, /video\.videoWidth > 0 && video\.videoHeight > 0/);
+  assert.match(editor, /verifiedVideoDurations\[asset\.id\] \?\? asset\.metadata/);
+});
