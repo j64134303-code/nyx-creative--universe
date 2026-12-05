@@ -932,17 +932,22 @@ export default function StudioWorkspace({
       } else if (isFilmEditRequest && !isTextOnlyProductionRequest) {
         let filmResearch = null;
         if (projectForRequest) {
-          // Film creation automatically runs the same live Research & Discovery
-          // pipeline before generation/editing. Search references are shown in
-          // chat, but are never treated as downloaded or reuse-cleared media.
-          filmResearch = await runStudioRequest({
-            studioId: "film",
-            message: finalCreatorMessage,
-            attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
-            history: previousMessages,
-            projectId: projectForRequest,
-            workspaceContext: workspaceContext + "\n\nFILM RESEARCH HANDOFF: Find relevant visual references, real footage/photo sources, and mood-matched music where requested. Clearly separate viewable references from assets licensed or permitted for reuse. Do not claim to download or analyse media."
+          // Use the focused media-research action. The generic multi-studio LLM
+          // handoff produces text-only contributions; it cannot retrieve or edit
+          // media and can exhaust provider quotas before real Film stages begin.
+          const { data: researchData, error: researchError } = await supabase.functions.invoke("nyx-core", {
+            body: {
+              action: "film_production_research",
+              studioId: "film",
+              message: finalCreatorMessage,
+              history: previousMessages,
+              projectId: projectForRequest,
+              studioContext: workspaceContext
+            }
           });
+          if (researchError) throw new Error(await getFilmFunctionError(researchError, "NYX Film research request failed."));
+          if (!researchData?.success) throw new Error(researchData?.error || "NYX Film research could not complete.");
+          filmResearch = researchData;
         }
         const allResearchSources = filmResearch?.research?.sources || [];
         const requiresKenyaLocationEvidence = /\b(kenya|kenyan)\b/i.test(finalCreatorMessage);
