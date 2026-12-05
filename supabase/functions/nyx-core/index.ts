@@ -2731,7 +2731,7 @@ async function createResearchResult(
           : "";
         const path = parsedUrl.pathname.toLowerCase();
         const resourceType: ResearchSource["resourceType"] =
-          directFile || /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(rawUrl) ? "video" :
+          directFile || /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(rawUrl) || (filmFootageSearch && videoLibraryPage) ? "video" :
           /\.(jpe?g|png|gif|webp|svg)(?:$|[?#])/i.test(rawUrl) ? "image" :
           /\.(mp3|wav|m4a|ogg|flac)(?:$|[?#])/i.test(rawUrl) ? "audio" :
           /\.(pdf|docx?|pptx?|xlsx?|epub)(?:$|[?#])/i.test(rawUrl) ? "document" :
@@ -7040,7 +7040,10 @@ async function handleFilmShotAnalysisRequest(request: Request, body: Record<stri
 async function handleFilmResearchRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
   const { client, context } = await buildRequestContext(request, body);
   if (context.studio.id !== "film") throw new Error("Film research requests must use the Film & Video Studio.");
-  const research = await createResearchResult(detectResearchRequest(context.message), context, client);
+  // This endpoint is invoked only by an explicit Film research/search action.
+  // Do not re-run conversational intent detection on a short search phrase
+  // such as "African elephants" or "waterfall footage".
+  const research = await createResearchResult(true, context, client);
   return filmJsonResponse({
     success: true,
     response: research.saveMessage,
