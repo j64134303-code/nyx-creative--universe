@@ -491,3 +491,11 @@ test("Real-footage Film production uses a bounded research-only Edge Function st
   assert.match(core, /createResearchResult\(detectResearchRequest\(context\.message\), context, client\)/);
   assert.match(core, /body\.action === "film_research"/);
 });
+
+
+test("NYX connection status reports its implemented Groq Orpheus narration engine accurately", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /text-to-speech[\s\S]{0,260}Groq Orpheus speech synthesis/);
+  assert.match(core, /async function handleFilmNarrationRequest/);
+  assert.match(core, /canopylabs\/orpheus-v1-english/);
+});
