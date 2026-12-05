@@ -509,3 +509,12 @@ test("direct publisher video files can be imported privately only after topic an
   assert.match(core, /findKenyaRecordingLocationEvidence\(\[footageContext\], false\)/);
   assert.match(core, /Publisher page text connects this source to a Kenya protest/);
 });
+
+
+test("StudioWorkspace render failures are isolated above the workspace component", async () => {
+  const app = await read("../src/App.jsx");
+  assert.match(app, /class StudioWorkspaceErrorBoundary extends React\.Component/);
+  assert.match(app, /This studio section could not render/);
+  assert.match(app, /<StudioWorkspaceErrorBoundary onBack=/);
+  assert.match(app, /<StudioWorkspace[\s\S]*?onResearch=\{openResearch\}/);
+});
