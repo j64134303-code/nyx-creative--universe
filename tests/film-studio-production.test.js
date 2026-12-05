@@ -630,3 +630,15 @@ test("Groq voice rate limits preserve the written script and completed speech se
   assert.match(editor, /timed script captions added; voice audio is still pending/);
   assert.match(editor, /Partial voice generation:/);
 });
+
+
+test("Film Video Retrieval uses authenticated live research and classifies stock-library video pages", async () => {
+  const retrieval = await read("../src/studios/VideoRetrievalEngine.jsx");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(retrieval, /supabase\.functions\.invoke\("nyx-core"/);
+  assert.match(retrieval, /action: "film_research"/);
+  assert.match(retrieval, /source\?\.resourceType === "video"/);
+  assert.match(retrieval, /Live research returned/);
+  assert.match(core, /createResearchResult\(true, context, client\)/);
+  assert.match(core, /filmFootageSearch && videoLibraryPage/);
+});
