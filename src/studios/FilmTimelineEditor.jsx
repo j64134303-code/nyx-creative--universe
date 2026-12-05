@@ -1895,45 +1895,80 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           })
           .finally(() => setAutoVoicePending(false));
       }
-      const wantsAudio = /\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient)\b/i.test(prompt) &&
+      const wantsAudio = /\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|natural sound|wildlife ambience|nature ambience|animal calls)\b/i.test(prompt) &&
         /\b(add|include|find|search|source|retrieve|create|make|build|prepare|compose|mix)\b/i.test(prompt);
+      const wantsMusic = /\b(music|soundtrack|score|song|orchestral|instrumental)\b/i.test(prompt);
+      const wantsNaturalSound = /\b(natural sound|wildlife ambience|nature ambience|animal calls|sound effects?|foley|waterfall|birds|wind|forest ambience|ambient|ambience)\b/i.test(prompt);
       const audioOnlyRequest = wantsAudio && !autoCommand.autoDirector;
       if (wantsAudio && onSaveAudio && autoAudioCommandRef.current !== autoCommand.id) {
         autoAudioCommandRef.current = autoCommand.id;
+        setAutoAudioPending(true);
         (async () => {
-          try {
-            autoAudioStatusRef.current = "";
-            const moodTerms = ["sorrowful", "sorrow", "grief", "sad", "rage", "defiant", "defiance", "emotional", "dark", "hopeful", "determined", "cinematic", "orchestral", "piano", "strings", "folk", "ambient", "instrumental"]
+          const tasks = [];
+          const moodTerms = ["sorrowful", "sorrow", "grief", "sad", "rage", "defiant", "defiance", "emotional", "dark", "hopeful", "determined", "cinematic", "orchestral", "piano", "strings", "folk", "ambient", "instrumental"]
+            .filter(term => new RegExp("\\b" + term + "\\b", "i").test(String(autoCommand.prompt || "")));
+          if (wantsMusic) {
+            tasks.push({
+              type: "music",
+              queries: [
+                ["cinematic", "instrumental", "film score", "piano", "strings", "orchestral", ...moodTerms].join(" "),
+                "emotional cinematic instrumental orchestral piano strings film score"
+              ]
+            });
+          }
+          if (wantsNaturalSound) {
+            const natureTerms = ["wildlife", "birds", "animal calls", "waterfall", "wind", "forest", "savannah", "nature", "rain", "river"]
               .filter(term => new RegExp("\\b" + term + "\\b", "i").test(String(autoCommand.prompt || "")));
-            // Search the soundtrack mood, not the entire film-production brief.
-            const audioQueries = [...new Set([
-              ["cinematic", "instrumental", "film score", "piano", "strings", "orchestral", ...moodTerms].join(" "),
-              "emotional cinematic instrumental orchestral piano strings film score",
-              "sorrowful ambient piano strings cinematic instrumental score"
-            ])];
-            let candidate = null;
-            let providerFailure = "";
-            for (const audioQuery of audioQueries) {
-              const params = new URLSearchParams({ q: audioQuery, license_type: "commercial,modification", filter_dead: "true", page_size: "20", mature: "false" });
-              const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
-              if (!response.ok) {
-                providerFailure = response.status === 429 ? "The open audio library is rate-limited. Try again shortly." : "The open audio library returned HTTP " + response.status + ".";
+            tasks.push({
+              type: "sfx",
+              queries: [
+                ["nature ambience field recording", "wildlife", ...natureTerms].join(" "),
+                "African wildlife birds animal calls waterfall wind forest nature ambience field recording"
+              ]
+            });
+          }
+          if (!tasks.length) tasks.push({ type: "music", queries: ["cinematic instrumental film score"] });
+          let importedCount = 0;
+          const failures = [];
+          try {
+            for (const task of tasks) {
+              let candidate = null;
+              let providerFailure = "";
+              for (const audioQuery of task.queries) {
+                const params = new URLSearchParams({ q: audioQuery, license_type: "commercial,modification", filter_dead: "true", page_size: "20", mature: "false" });
+                const response = await fetch("https://api.openverse.org/v1/audio/?" + params.toString(), { headers: { Accept: "application/json" } });
+                if (!response.ok) {
+                  providerFailure = response.status === 429
+                    ? "The open audio library is rate-limited. Try again shortly."
+                    : "The open audio library returned HTTP " + response.status + ".";
+                  continue;
+                }
+                const data = await response.json();
+                const results = (Array.isArray(data.results) ? data.results : [])
+                  .filter(item => item.url && item.foreign_landing_url && item.license_url && item.license);
+                candidate = results.find(item => Number(item.duration || 0) >= (task.type === "music" ? 20 : 5)) || results[0] || null;
+                if (candidate) break;
+              }
+              if (!candidate) {
+                failures.push(task.type + ": " + (providerFailure || "no suitable licensed file was found"));
                 continue;
               }
-              const data = await response.json();
-              const results = (Array.isArray(data.results) ? data.results : [])
-                .filter(item => item.url && item.foreign_landing_url && item.license_url && item.license);
-              candidate = results.find(item => Number(item.duration || 0) >= 20) || results[0] || null;
-              if (candidate) break;
+              const imported = await importOpenverseAudio(candidate, task.type, 0);
+              if (!imported) {
+                failures.push(task.type + ": " + (autoAudioStatusRef.current || "the file could not be imported"));
+                continue;
+              }
+              importedCount += 1;
             }
-            if (!candidate) throw new Error(providerFailure || "No suitable openly licensed audio was found after three focused soundtrack searches.");
-            const imported = await importOpenverseAudio(candidate);
-            if (!imported) throw new Error(autoAudioStatusRef.current || "NYX could not import the selected audio.");
-            const status = "Soundtrack saved to this project's Files. " + autoAudioStatusRef.current;
-            setMessage(status + (autoCommand.autoDirector ? " The film task remains open and will continue when verified footage arrives." : ""));
+            const status = importedCount
+              ? importedCount + " licensed audio track(s) saved to Project Files and added to the timeline." + (failures.length ? " Unavailable: " + failures.join("; ") : "")
+              : "No licensed soundtrack or natural-sound file was imported. " + failures.join("; ");
+            autoAudioStatusRef.current = status;
+            setMessage(status + (autoCommand.autoDirector ? " The film task remains open and will continue when matching footage arrives." : ""));
+            if (!importedCount) setError(status);
             if (audioOnlyRequest) {
               lastAutoCommandRef.current = autoCommand.id;
-              onAutoResult?.({ id: autoCommand.id, success: true, message: status });
+              onAutoResult?.({ id: autoCommand.id, success: importedCount > 0, message: status });
             }
           } catch (audioError) {
             const detail = audioError.message || "NYX could not complete the audio search.";
@@ -1943,6 +1978,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               lastAutoCommandRef.current = autoCommand.id;
               onAutoResult?.({ id: autoCommand.id, success: false, message: detail });
             }
+          } finally {
+            setAutoAudioPending(false);
           }
         })();
         return;
