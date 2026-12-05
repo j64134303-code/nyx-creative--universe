@@ -7198,7 +7198,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
     downloadUrl: finalUrl.origin + finalUrl.pathname, sourceTitle, creator: safeString(body.creator, 200),
     license: safeString(body.license, 200), licenseUrl: safeString(body.licenseUrl, 1000), attribution: safeString(body.attribution, 1000),
     locationEvidence: safeString(body.locationEvidence, 500), contentEvidence: safeString(body.contentEvidence, 500),
-    sourceAttributionRequired: true, retrievalVerified: true, reuseStatus, draftUseOnly: reuseStatus !== "reuse-cleared",
+    sourceAttributionRequired: true, retrievalVerified: true, playbackVerified: false, playbackVerification: "pending-browser-decode", reuseStatus, draftUseOnly: reuseStatus !== "reuse-cleared",
     publicationReuseStatus: reuseStatus === "reuse-cleared" ? "source-licence-cleared" : "permission-not-established",
     privateDraftNotice: reuseStatus === "reuse-cleared" ? "" : "Imported for private working-draft use only. Public reuse permission is not established; obtain permission before publication."
   };
@@ -7210,7 +7210,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
     await admin.storage.from("nyx-project-assets").remove([storagePath]);
     throw new Error("The file reached storage, but NYX could not create its Project Files record.");
   }
-  return new Response(JSON.stringify({ success: true, saved: true, asset, message: "Research media downloaded, checked and saved to Project Files." }), {
+  return new Response(JSON.stringify({ success: true, saved: true, asset, message: "Research media downloaded, file signature checked and saved to Project Files. Browser playback verification is still pending." }), {
     status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" }
   });
 }
