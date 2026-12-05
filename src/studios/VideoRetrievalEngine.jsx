@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { saveProjectAsset } from "./ProjectAssets";
+import { importResearchMedia } from "./ProjectAssets";
 import { supabase } from "../lib/supabase";
 
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -332,46 +332,20 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
     if (item.size > MAX_BYTES) { setError("This file exceeds NYX's 50 MB project upload limit."); return; }
     setImporting(item.id); setError(""); setNotice("");
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 45000);
-      let response;
-      let blob;
-      try {
-        response = await fetch(item.downloadUrl, { method: "GET", credentials: "omit", signal: controller.signal });
-        if (!response.ok) throw new Error("The source refused the file download (HTTP " + response.status + ").");
-        const declaredSize = Number(response.headers.get("content-length") || 0);
-        if (declaredSize > MAX_BYTES) throw new Error("This file exceeds NYX's 50 MB project upload limit.");
-        blob = await response.blob();
-      } finally {
-        clearTimeout(timeoutId);
-      }
-      if (!blob.size || blob.size > MAX_BYTES) throw new Error("The retrieved video is empty or exceeds the 50 MB import limit.");
-      const signature = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
-      const ascii = String.fromCharCode(...signature);
-      const isHtml = /^\s*</.test(ascii) || /^\s*\{/.test(ascii);
-      const hasVideoSignature = ascii.includes("ftyp") || ascii.startsWith("OggS") || ascii.startsWith("RIFF") || ascii.startsWith("FLV") ||
-        (signature[0] === 0x1a && signature[1] === 0x45 && signature[2] === 0xdf && signature[3] === 0xa3);
-      if (isHtml || (!blob.type.startsWith("video/") && !hasVideoSignature)) throw new Error("The source returned a webpage or an unrecognised file, not a video.");
-      const durationSeconds = await readBlobVideoDuration(blob);
-      const extension = /\.(mp4|webm|ogv|ogg|mov|m4v)(?:$|[?#])/i.exec(item.downloadUrl)?.[1] || "mp4";
-      const mimeType = blob.type || (extension === "webm" ? "video/webm" : extension === "ogv" || extension === "ogg" ? "video/ogg" : extension === "mov" ? "video/quicktime" : "video/mp4");
-      const file = new File([blob], item.title.replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + "." + extension, { type: mimeType });
-      const saved = await saveProjectAsset({
-        projectId, studioId: "film", file, assetType: "video",
-        metadata: {
-          importedFrom: "nyx-video-retrieval-engine", provider: item.provider,
-          sourceUrl: item.sourceUrl, creator: item.creator, license: item.license,
-          licenseUrl: item.licenseUrl, attribution: [item.creator, item.title, item.license, item.sourceUrl].filter(Boolean).join(" — "),
+      const saved = await importResearchMedia({
+        projectId, studioId: "film", mediaType: "video",
+        source: {
+          title: item.title, url: item.sourceUrl, downloadUrl: item.downloadUrl,
+          platform: item.provider, creator: item.creator, license: item.license,
+          licenseUrl: item.licenseUrl,
+          attribution: [item.creator, item.title, item.license, item.sourceUrl].filter(Boolean).join(" — "),
           locationEvidence: item.locationEvidence, contentEvidence: item.contentEvidence,
-          sourceAttributionRequired: true, retrievalVerified: true, durationSeconds,
-          draftUseOnly: item.reuseStatus !== "reuse-cleared",
-          publicationReuseStatus: item.reuseStatus === "reuse-cleared" ? "source-licence-cleared" : "permission-not-established",
-          publicationLocationStatus: item.filmingLocationStatus || "unverified",
-          privateDraftNotice: "Added for private working-draft editing only. Reuse permission and requested filming location are not established; obtain permission and verify the source before public distribution."
+          reuseStatus: item.reuseStatus || "reference-only"
         }
       });
       onImported?.(saved);
-      setNotice("Added " + item.title + " to the private working draft. Public reuse permission and location are still unverified.");
+      setNotice("Added " + item.title + " to Project Files. " +
+        (item.reuseStatus === "reuse-cleared" ? "The source licence is identified." : "This is a private working-draft import; public reuse permission remains unverified."));
     } catch (err) {
       setError(err.name === "AbortError" ? "The video download timed out after 45 seconds. No file was saved." : (err.message || "NYX could not retrieve this video file. The source may block browser downloads."));
     } finally { setImporting(""); }
