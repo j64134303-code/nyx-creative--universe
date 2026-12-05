@@ -451,8 +451,8 @@ test("Film Studio isolates retrieval and editor render failures so chat and proj
 
 test("StudioWorkspace render failures are isolated above the workspace component", async () => {
   const app = await read("../src/App.jsx");
-  assert.match(app, /class StudioWorkspaceErrorBoundary extends React\\.Component/);
+  assert.match(app, /class StudioWorkspaceErrorBoundary extends React\.Component/);
   assert.match(app, /This studio section could not render/);
   assert.match(app, /<StudioWorkspaceErrorBoundary onBack=/);
-  assert.match(app, /<StudioWorkspace[\\s\\S]*?onResearch=\{openResearch\}/);
+  assert.match(app, /<StudioWorkspace[\s\S]*?onResearch=\{openResearch\}/);
 });
