@@ -2167,7 +2167,35 @@ function isLikelyPublicVideoPost(url: URL): boolean {
  * and the licence permits adaptation.
  */
 function buildBroadMediaSearchTerms(message: string, limit = 8): string[] {
-  // Prioritize the actual event over long prompt boilerplate and film titles.
+  const text = message.toLowerCase();
+  // Convert production briefs into subject-first catalogue searches. Long
+  // instructions often begin with titles and workflow language; taking the
+  // first eight remaining words used to search for generic terms like "africa"
+  // while dropping the actual subjects (elephants, lions, waterfalls).
+  const subjectGroups: Array<{ pattern: RegExp; terms: string[] }> = [
+    { pattern: /\b(elephant|elephants)\b/, terms: ["elephants", "African elephants"] },
+    { pattern: /\b(lion|lions)\b/, terms: ["lions", "African lions"] },
+    { pattern: /\b(bird|birds)\b/, terms: ["African birds", "birds in flight"] },
+    { pattern: /\b(wildlife|animals|animal)\b/, terms: ["African wildlife", "wild animals"] },
+    { pattern: /\b(waterfall|waterfalls)\b/, terms: ["waterfalls", "African waterfalls"] },
+    { pattern: /\b(forest|forests|jungle|jungles)\b/, terms: ["African forests", "tropical forest"] },
+    { pattern: /\b(savannah|savanna|grassland|grasslands)\b/, terms: ["African savannah", "savannah wildlife"] },
+    { pattern: /\b(landscape|landscapes|mountain|mountains|desert|deserts)\b/, terms: ["African landscapes", "African nature"] }
+  ];
+  const detectedSubjects = subjectGroups
+    .filter(group => group.pattern.test(text))
+    .flatMap(group => group.terms);
+  if (detectedSubjects.length) {
+    const isAfrica = /\b(africa|african)\b/.test(text);
+    const terms = [
+      ...detectedSubjects,
+      ...(isAfrica ? ["Africa nature documentary"] : []),
+      ...(/\b(nature|natural|environment)\b/.test(text) ? ["African nature"] : [])
+    ];
+    return [...new Set(terms)].slice(0, Math.max(limit, 8));
+  }
+
+  // Preserve the existing focused Finance Bill retrieval behaviour.
   if (/\b(kenya|kenyan)\b/i.test(message) && /finance\s*bill|anti.?tax|tax.?hike/i.test(message)) {
     return ["Kenya", "Finance Bill 2024", "Kenya protests 2024", "anti-tax demonstrations",
       "Kenyan protest footage", "June 2024 Kenya protests", "Kenya police protest",
@@ -2183,7 +2211,12 @@ function buildBroadMediaSearchTerms(message: string, limit = 8): string[] {
     "song", "soundtrack", "score", "audio", "track", "sad", "rage", "dark",
     "angry", "powerful", "emotional", "moody", "epic", "seconds", "second",
     "minute", "minutes", "not", "just", "only", "across", "throughout",
-    "nationwide", "countrywide", "counties", "county"
+    "nationwide", "countrywide", "counties", "county", "title", "titled",
+    "complete", "vertical", "format", "duration", "project", "assets",
+    "timeline", "subtitles", "captions", "transitions", "export", "exported",
+    "save", "saved", "together", "studio", "studios", "research", "discovery",
+    "storytelling", "voice", "production", "actual", "matching", "requested",
+    "subject", "location", "unknown", "verified", "unverified"
   ]);
   const nationwide = /\b(kenya|kenyan)\b/i.test(message) &&
     /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|across the country)\b/i.test(message);
