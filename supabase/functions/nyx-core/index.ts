@@ -7087,7 +7087,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     if (body.action === "engine_status") {
       return await handleEngineStatusRequest(request);
     }
-    isVideoAction = typeof body.action === "string" && (body.action.startsWith("video_") || body.action === "film_narration" || body.action === "film_transcribe" || body.action === "film_music_search" || body.action === "film_analyze_shots");
+    isVideoAction = typeof body.action === "string" && (body.action.startsWith("video_") || body.action === "film_narration" || body.action === "film_transcribe" || body.action === "film_music_search" || body.action === "film_analyze_shots" || body.action === "film_production_research");
     if (body.action === "film_narration") {
       return await handleFilmNarrationRequest(request, body);
     }
