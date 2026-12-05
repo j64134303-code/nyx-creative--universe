@@ -576,3 +576,27 @@ test("matching Kenya footage is not rejected or deleted because filming location
   assert.match(editor, /Subject and event-date evidence matter; filming location is optional/);
   assert.doesNotMatch(editor, /return identifiesKenya && identifiesFinanceBillProtests && identifies2024/);
 });
+
+
+test("NYX studio collaboration receives live research and project-library context", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /LIVE RESEARCH RESULTS/);
+  assert.match(core, /PROJECT LIBRARY INVENTORY/);
+  assert.match(core, /from\("nyx_project_assets"\)/);
+  assert.match(core, /research\.sources\.slice\(0, 18\)/);
+  assert.match(core, /Complete this studio's assigned specialist work now/);
+});
+
+test("NYX collaboration status distinguishes persisted work from ephemeral execution", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /persisted: Boolean\(context\.projectId && taskPlan\.length > 0\)/);
+  assert.match(core, /orchestration\.executionStatus = completedTasks === taskPlan\.length/);
+  assert.match(core, /not saved as project task records because no saved project was selected/);
+});
+
+test("AI provider content accepts text-block arrays as well as plain strings", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /const rawContent = message\.content/);
+  assert.match(core, /Array\.isArray\(rawContent\)/);
+  assert.match(core, /typeof part\.text === "string"/);
+});
