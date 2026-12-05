@@ -609,3 +609,12 @@ test("NYX specialist handoffs avoid parallel provider bursts and reject unexecut
   assert.match(core, /unexecuted tool call\(s\)/);
   assert.match(core, /finish reason:/);
 });
+
+test("Film auto-director creates narration and timed captions while waiting for source footage", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /Narration and its timed captions are useful standalone deliverables/);
+  assert.match(editor, /if \(wantsNarration && onGenerateNarration && onSaveAudio && autoVoiceCommandRef\.current !== autoCommand\.id\)/);
+  assert.match(editor, /createNarrationTrack\(suppliedScript \|\| String\(autoCommand\.prompt \|\| ""\), voice, direction, wantsDialogue, Boolean\(suppliedScript\)\)/);
+  assert.match(editor, /autoVoiceCommandRef\.current !== autoCommand\.id/);
+  assert.match(editor, /These voices cannot be silenced/);
+});
