@@ -129,15 +129,15 @@ function archiveLicense(meta = {}) {
   };
 }
 function requestedVideoActionMatches(title, description, query) {
-  const action = String(query || "").match(/\\b(walk(?:ing|ed|s)?|run(?:ning|s)?|swim(?:ming|s)?|feed(?:ing|s)?|drink(?:ing|s)?|rest(?:ing|s)?)\\b/i)?.[1]?.toLowerCase() || "";
+  const action = String(query || "").match(/\b(walk(?:ing|ed|s)?|run(?:ning|s)?|swim(?:ming|s)?|feed(?:ing|s)?|drink(?:ing|s)?|rest(?:ing|s)?)\b/i)?.[1]?.toLowerCase() || "";
   if (!action) return true;
   const evidence = (String(title || "") + " " + String(description || "")).toLowerCase();
-  if (action.startsWith("walk")) return /\\bwalk(?:ing|ed|s)?\\b|\\bmove(?:s|d)? by\\b|\\bstride(?:s|d)?\\b/i.test(evidence);
-  if (action.startsWith("run")) return /\\brun(?:ning|s)?\\b/i.test(evidence);
-  if (action.startsWith("swim")) return /\\bswim(?:ming|s)?\\b/i.test(evidence);
-  if (action.startsWith("feed")) return /\\bfeed(?:ing|s)?\\b|\\bgraz(?:e|ing|es|ed)\\b/i.test(evidence);
-  if (action.startsWith("drink")) return /\\bdrink(?:ing|s)?\\b/i.test(evidence);
-  return /\\brest(?:ing|s)?\\b/i.test(evidence);
+  if (action.startsWith("walk")) return /\bwalk(?:ing|ed|s)?\b|\bmove(?:s|d)? by\b|\bstride(?:s|d)?\b/i.test(evidence);
+  if (action.startsWith("run")) return /\brun(?:ning|s)?\b/i.test(evidence);
+  if (action.startsWith("swim")) return /\bswim(?:ming|s)?\b/i.test(evidence);
+  if (action.startsWith("feed")) return /\bfeed(?:ing|s)?\b|\bgraz(?:e|ing|es|ed)\b/i.test(evidence);
+  if (action.startsWith("drink")) return /\bdrink(?:ing|s)?\b/i.test(evidence);
+  return /\brest(?:ing|s)?\b/i.test(evidence);
 }
 
 function archiveVideoFile(files = []) {
