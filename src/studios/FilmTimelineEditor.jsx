@@ -311,6 +311,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const shotAnalysisCompletedRef = useRef(false);
   const autoTimelineResetRef = useRef("");
   const autoAudioCommandRef = useRef("");
+  const autoVoiceCommandRef = useRef("");
   const lastAutoCommandRef = useRef("");
   const autoAudioStatusRef = useRef("");
   const autoBeatStatusRef = useRef("");
@@ -1785,7 +1786,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const wantsNarration = /\b(narration|voice.?over|voiceover|spoken introduction|male voice|female voice|deep voice|dialogue|conversation|two people)\b/i.test(prompt);
     const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt) || (/\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt) && wantsNarration);
     const isKenyaFilm = /\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt);
-    const kenyaNarrationScript = "In June 2024, a generation took to the streets. They came with questions, demands, and a refusal to be ignored. What began as opposition to the Finance Bill became a national call to be heard. Some moments were loud. Others were carried in silence. Behind every frame was a person, a family, a future. The cameras moved on. The questions did not. When the streets grow quiet, the memories remain. Kenya's story belongs to the people who lived it. These are the voices they could not silence.";
+    const kenyaNarrationScript = "In June 2024, across Kenya, a generation stepped into the streets with a message: the future of this country belongs to its people. The Finance Bill proposed new taxes at a time when many families were already struggling with the cost of living. Young Kenyans studied the proposals, shared explanations, challenged their leaders and organized through their phones. Then the conversation moved from screens into the streets. Demonstrations spread beyond the capital, carried by people from different towns, backgrounds and generations. They did not all arrive with the same story, but many came with the same demand: listen to us. On the twenty-fifth of June, after Parliament advanced the bill, protesters entered the Parliament grounds. The country watched a moment that would become part of its history. The following day, President William Ruto announced that he would not sign the Finance Bill 2024. But the questions raised by the movement did not disappear with that announcement. People continued to call for accountability, dignity, opportunity and a government that hears the voices of ordinary citizens. Behind every placard was a person. Behind every chant was a hope for a fairer life. Behind every image was a family waiting for someone to come home, a young person imagining a different future, a country asking what justice should look like. This story is not only about a bill. It is about participation. It is about courage, grief, solidarity and the responsibility to remember. The streets may grow quiet. The conversations may change. But the voices remain. Kenya belongs to its people. And their voices cannot be silenced.";
     const promptWords = String(autoCommand.prompt || "").toLowerCase()
       .replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
       .filter(word => word.length > 3 && !["make", "film", "video", "with", "from", "that", "this", "into", "real", "footage", "clips"].includes(word));
@@ -1857,6 +1858,24 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       return;
     }
     if (!visualAssets.length) {
+      // Narration and its timed captions are useful standalone deliverables.
+      // Generate them even while the film waits for matching real footage.
+      if (wantsNarration && onGenerateNarration && onSaveAudio && autoVoiceCommandRef.current !== autoCommand.id) {
+        autoVoiceCommandRef.current = autoCommand.id;
+        setAutoVoicePending(true);
+        const voice = /\bfemale\b/i.test(prompt) ? "hannah" : /\b(?:austin|troy|daniel)\b/i.test(prompt) ? (prompt.match(/\b(?:austin|troy|daniel)\b/i)?.[0].toLowerCase() || "daniel") : "daniel";
+        const direction = /rage|defiant|anger|determined/i.test(prompt) ? "determined" : /sad|sorrow|grief|emotional/i.test(prompt) ? "somber" : "serious";
+        const suppliedScript = String(autoCommand.narrationScript || (isKenyaFilm ? kenyaNarrationScript : "")).trim();
+        createNarrationTrack(suppliedScript || String(autoCommand.prompt || ""), voice, direction, wantsDialogue, Boolean(suppliedScript))
+          .then(() => setMessage("Narration and timed subtitles saved to Project Files. " + (isKenyaFilm ? "NYX is still waiting for verified Kenya protest footage before assembling the picture edit." : "NYX is waiting for usable visual media before assembling the edit.")))
+          .catch(error => {
+            const detail = error.message || "NYX could not generate the narration.";
+            setNarrationStatus(detail);
+            setError(detail);
+            setMessage("Narration could not be completed: " + detail + " The film remains open for footage.");
+          })
+          .finally(() => setAutoVoicePending(false));
+      }
       const wantsAudio = /\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient)\b/i.test(prompt) &&
         /\b(add|include|find|search|source|retrieve|create|make|build|prepare|compose|mix)\b/i.test(prompt);
       const audioOnlyRequest = wantsAudio && !autoCommand.autoDirector;
@@ -2377,8 +2396,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         }
       })().finally(() => setAutoAudioPending(false));
     }
-    if (wantsNarration) {
+    if (wantsNarration && autoVoiceCommandRef.current !== autoCommand.id) {
       if (onGenerateNarration && onSaveAudio) {
+        autoVoiceCommandRef.current = autoCommand.id;
         setAutoVoicePending(true);
         const voice = /\bfemale\b/i.test(prompt) ? "hannah" : /\b(?:austin|troy|daniel)\b/i.test(prompt) ? (prompt.match(/\b(?:austin|troy|daniel)\b/i)?.[0].toLowerCase() || "daniel") : "daniel";
         const direction = /rage|defiant|anger|determined/i.test(prompt) || (isKenyaFilm && /sad|sorrow|grief|emotional/i.test(prompt)) ? "determined"
