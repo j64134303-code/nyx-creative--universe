@@ -2286,10 +2286,13 @@ function isKenyaEventMediaRelevant(
     .some(place => searchable.includes(place.toLowerCase()));
   const financeBillRequest = /finance\s*bill|anti.?finance|tax.?hike|tax.?bill|finance.?bill.?2024/i.test(normalizedMessage);
   if (financeBillRequest) {
-    const financeBillEvidence = /finance\s*bill|anti.?finance|tax.?hike|tax.?bill|finance.?bill.?2024|proposed.?tax/i.test(searchable);
-    return financeBillEvidence && (hasRecordingLocation || hasKenyaPlaceMention);
+    // The event itself is the relevance test. Filming location is optional
+    // metadata and must never suppress a matching Finance Bill recording.
+    return /finance\s*bill|anti.?finance|tax.?hike|tax.?bill|finance.?bill.?2024|proposed.?tax/i.test(searchable);
   }
-  return hasRecordingLocation || hasKenyaPlaceMention;
+  // Kenya-scoped searches can retain event-matched records even when the
+  // catalogue does not expose a filming location.
+  return true;
 }
 
 async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
@@ -2380,7 +2383,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
         license ? "Licence: " + license : "Reuse licence not established.",
         artist ? "Creator: " + artist : ""].filter(Boolean).join(" "),
       platform: "Wikimedia Commons", creator: artist || undefined,
-      verified: !isKenyaRequest || Boolean(locationEvidence),
+      verified: Boolean(contentEvidence),
       previewUrl: downloadUrl,
       downloadUrl,
       license: license || undefined, licenseUrl: licenseUrl || undefined,
@@ -2500,7 +2503,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
           "Licence/rights: " + license, creator ? "Creator: " + creator : ""].filter(Boolean).join(" "),
         platform: "Internet Archive", creator: creator || undefined,
         publishedDate: safeString(metadata.date || doc.year || "", 40) || undefined,
-        verified: !isKenyaRequest || Boolean(locationEvidence),
+        verified: Boolean(contentEvidence),
         previewUrl: downloadUrl,
         downloadUrl,
         license: license || undefined, licenseUrl: licenseUrl || undefined,
