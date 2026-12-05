@@ -489,10 +489,10 @@ test("Film production research uses a focused media action instead of generic te
   const end = workspace.indexOf("const allResearchSources =", start);
   const researchBranch = workspace.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.match(researchBranch, /action: "film_production_research"/);
+  assert.match(researchBranch, /action: "film_research"/);
   assert.doesNotMatch(researchBranch, /runStudioRequest\(/);
-  assert.match(core, /async function handleFilmProductionResearchRequest/);
+  assert.match(core, /async function handleFilmResearchRequest/);
   assert.match(core, /createResearchResult\(true, context, client\)/);
-  assert.match(core, /body\.action === "film_production_research"/);
-  assert.match(core, /body\.action === "film_production_research"\);\s*if \(body\.action === "film_production_research"\)/);
+  assert.match(core, /body\.action === "film_research"/);
+  assert.match(core, /body\.action === "film_research"\);\s*if \(body\.action === "film_research"\)/);
 });
