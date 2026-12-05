@@ -987,9 +987,9 @@ export default function StudioWorkspace({
             Boolean(source.contentEvidence) && Boolean(source.downloadUrl) &&
             (!size || size <= 50 * 1024 * 1024);
         });
-        // Newsrooms, broadcasters and international publishers can contain
-        // genuine Kenya footage even when published abroad. Keep these as
-        // reference leads, never as automatically reusable/editable files.
+        // Publisher pages are references unless they expose a direct video file.
+        // Evidence-backed direct files may enter a private draft; rights and exact
+        // filming location remain separately labelled and are never inferred.
         const referenceLeads = allResearchSources.filter(source =>
           Boolean(source.contentEvidence) &&
           !researchSources.some(eligible => eligible.url === source.url)
