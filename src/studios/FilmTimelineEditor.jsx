@@ -90,7 +90,7 @@ function hasRequestedSubjectEvidence(asset, prompt) {
     .filter(Boolean).join(" ").toLowerCase();
   const subject = match[1].toLowerCase();
   const singular = subject.replace(/(?:es|s)$/, "");
-  return new RegExp("\\\\b(?:" + subject + "|" + singular + ")\\\\b", "i").test(evidence);
+  return evidence.includes(subject) || evidence.includes(singular);
 }
 function hasRequestedActionEvidence(asset, prompt) {
   const actionMatch = String(prompt || "").match(/\b(walk(?:ing|ed|s)?|run(?:ning|s)?|swim(?:ming|s)?|fly(?:ing|ies)?|feed(?:ing|s)?|hunt(?:ing|s)?|drink(?:ing|s)?|rest(?:ing|s)?)\b/i);
