@@ -6290,7 +6290,7 @@ async function handleEngineStatusRequest(request: Request): Promise<Response> {
       { id: "video-editor", name: "Browser video editor and export", category: "Media", status: "built_in_unverified", note: "Editor code exists; real mobile MP4 export and long-file reliability still need device testing." },
       { id: "image-generation", name: "Image generation", category: "Media", status: "not_implemented", note: "No image-generation provider is connected in the current application." },
       { id: "music-generation", name: "Original music and beat generation", category: "Audio", status: "not_implemented", note: "No music-generation provider is connected. Audio discovery and mixing imported files are separate capabilities." },
-      { id: "text-to-speech", name: "Narration and audiobook text-to-speech", category: "Audio", status: "not_implemented", note: "No rendered TTS provider is connected." },
+      { id: "text-to-speech", name: "Narration and audiobook text-to-speech", category: "Audio", status: GROQ_API_KEY ? "built_in_unverified" : "missing_credentials", note: GROQ_API_KEY ? "Film narration uses Groq Orpheus speech synthesis; live audio generation must still be tested and may be limited by provider quota." : "Requires GROQ_API_KEY for Groq Orpheus speech synthesis." },
       { id: "animation-render", name: "Animation rendering", category: "Media", status: "not_implemented", note: "Animation planning exists; no render engine is connected." },
       { id: "game-build", name: "Game build and runtime", category: "Interactive", status: "not_implemented", note: "Game design workflows exist; no build/runtime service is connected." },
       { id: "nyx-social", name: "NYX Reels social network", category: "Social", status: "not_implemented", note: "The Reels screen is still a placeholder; feed, follows, comments, likes and messaging are not backed by a social database." }
@@ -6645,6 +6645,20 @@ async function handleNYXRequest(
 // PART 6 — HTTP ENTRY POINT
 // ============================================
 
+
+async function handleFilmResearchRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
+  const { client, context } = await buildRequestContext(request, body);
+  if (context.studio.id !== "film") throw new Error("Film research requests must use the Film & Video Studio.");
+  const research = await createResearchResult(detectResearchRequest(context.message), context, client);
+  return filmJsonResponse({
+    success: true,
+    response: research.saveMessage,
+    research,
+    sources: research.sources || [],
+    provider: "NYX Film Research",
+    deliverables: []
+  }, request);
+}
 
 function filmJsonResponse(data: unknown, request: Request, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -7073,7 +7087,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
     if (body.action === "engine_status") {
       return await handleEngineStatusRequest(request);
     }
-    isVideoAction = typeof body.action === "string" && (body.action.startsWith("video_") || body.action === "film_narration" || body.action === "film_transcribe" || body.action === "film_music_search" || body.action === "film_analyze_shots");
+    isVideoAction = typeof body.action === "string" && (body.action.startsWith("video_") || body.action === "film_research" || body.action === "film_narration" || body.action === "film_transcribe" || body.action === "film_music_search" || body.action === "film_analyze_shots");
+    if (body.action === "film_research") {
+      return await handleFilmResearchRequest(request, body);
+    }
     if (body.action === "film_narration") {
       return await handleFilmNarrationRequest(request, body);
     }

@@ -313,7 +313,7 @@ test("Real-footage research requests run retrieval before the local timeline edi
   const directEdit = workspace.slice(workspace.indexOf("const isDirectTimelineEdit ="), workspace.indexOf("const isVagueFilmFeedback"));
   assert.match(directEdit, /!asksForRealMedia/);
   assert.match(workspace, /else if \(isFilmEditRequest && !isTextOnlyProductionRequest\)/);
-  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets && !explicitlyRequestsAIGeneration/);
+  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration/);
 });
 
 
@@ -363,7 +363,7 @@ test("explicit film runtimes parse hyphenated minutes and seconds", () => {
 
 test("real-footage creation runs the local editor with existing project videos", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets/);
+  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration/);
 });
 
 test("fresh Auto Director edits remove stale overlays and captions and exclude previous NYX exports", async () => {
@@ -446,4 +446,56 @@ test("Film Studio isolates retrieval and editor render failures so chat and proj
   assert.match(workspace, /label="Footage retrieval"[\s\S]*?<VideoRetrievalEngine/);
   assert.match(workspace, /label="Timeline editor"[\s\S]*?<FilmTimelineEditor/);
   assert.match(workspace, /Try this section again/);
+});
+
+
+test("StudioWorkspace render failures are isolated above the workspace component", async () => {
+  const app = await read("../src/App.jsx");
+  assert.match(app, /class StudioWorkspaceErrorBoundary extends React\.Component/);
+  assert.match(app, /This studio section could not render/);
+  assert.match(app, /<StudioWorkspaceErrorBoundary onBack=/);
+  assert.match(app, /<StudioWorkspace[\s\S]*?onResearch=\{openResearch\}/);
+});
+
+
+test("Film chat starts a staged local production even when research has not imported footage yet", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /Start the local production coordinator even when retrieval found no file yet/);
+  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration/);
+});
+
+test("Film automatic production imports soundtrack as a separate stage and waits for footage without consuming the command", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /autoAudioOnlyAttemptedRef = useRef\(new Set\(\)\)/);
+  assert.match(editor, /Production stage 1 complete: soundtrack saved/);
+  assert.match(editor, /Keep the same production command pending between stages/);
+  assert.match(editor, /autoAudioOnlyAttemptedRef\.current\.add\(autoCommand\.id\)/);
+  assert.match(editor, /dark emotional cinematic orchestral instrumental sorrow building to defiant hopeful strings and percussion/);
+});
+
+test("Film retrieval accepts evidence-backed publisher direct video files without claiming cleared reuse rights", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /isEvidenceBackedPublisherFile/);
+  assert.match(workspace, /source\.resourceType === "video"/);
+  assert.match(workspace, /DIRECT FILE — PRIVATE DRAFT \/ RIGHTS REVIEW/);
+  assert.match(workspace, /exact filming location and segment still require review/);
+});
+
+
+test("Real-footage Film production uses a bounded research-only Edge Function stage before editing", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /action: "film_research"/);
+  assert.match(workspace, /NYX Film Research stage could not complete/);
+  assert.match(core, /async function handleFilmResearchRequest/);
+  assert.match(core, /createResearchResult\(detectResearchRequest\(context\.message\), context, client\)/);
+  assert.match(core, /body\.action === "film_research"/);
+});
+
+
+test("NYX connection status reports its implemented Groq Orpheus narration engine accurately", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /text-to-speech[\s\S]{0,260}Groq Orpheus speech synthesis/);
+  assert.match(core, /async function handleFilmNarrationRequest/);
+  assert.match(core, /canopylabs\/orpheus-v1-english/);
 });
