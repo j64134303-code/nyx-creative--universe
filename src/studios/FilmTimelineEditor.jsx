@@ -1694,7 +1694,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       autoTimelineResetRef.current = autoCommand.id;
       setAutoShotAnalysisCommandId("");
       shotAnalysisCompletedRef.current = false;
-      setAutoShotWindows({}
+      setAutoShotWindows({});
       setAutoShotAnalysisError("");
       if (!autoCommand.preserveTimeline) {
         // Reset once per task. Later media imports must not erase soundtrack work.
