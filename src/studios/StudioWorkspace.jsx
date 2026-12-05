@@ -1126,15 +1126,25 @@ export default function StudioWorkspace({
           workspaceContext
         });
         if (studioId === "film" && asksForRealMedia && Array.isArray(output?.research?.sources)) {
-          const candidates = output.research.sources.filter(source =>
-            ["Wikimedia Commons", "Internet Archive"].includes(source.platform) &&
-            source.verified === true &&
-            (!/\b(kenya|kenyan)\b/i.test(finalCreatorMessage) || Boolean(source.locationEvidence)) &&
-            Boolean(source.contentEvidence) &&
-            source.downloadUrl &&
-            Number(source.fileSizeBytes) > 0 && Number(source.fileSizeBytes) <= 50 * 1024 * 1024
-          ).slice(0, 5);
-          for (const source of candidates) {
+          const candidates = output.research.sources.filter(source => {
+            const platform = String(source.platform || "");
+            const sourceUrl = String(source.url || "");
+            const playerOnlySource = /youtube\\.com|youtu\\.be|facebook\\.com|instagram\\.com|tiktok\\.com|vimeo\\.com/i.test(platform + " " + sourceUrl);
+            const isArchiveFile = ["Wikimedia Commons", "Internet Archive"].includes(platform);
+            const isDirectPublisherFile = source.resourceType === "video" && Boolean(source.downloadUrl) && !playerOnlySource;
+            const fileSize = Number(source.fileSizeBytes || 0);
+            const sizeValid = isArchiveFile
+              ? fileSize > 0 && fileSize <= 50 * 1024 * 1024
+              : isDirectPublisherFile && (!fileSize || fileSize <= 50 * 1024 * 1024);
+            // Location evidence is displayed separately, not used to hide a
+            // subject-matched direct file. The importer still verifies HTTPS,
+            // the actual video response and NYX's 50 MB limit.
+            return (isArchiveFile || isDirectPublisherFile) &&
+              source.verified === true &&
+              Boolean(source.contentEvidence) &&
+              Boolean(source.downloadUrl) &&
+              sizeValid;
+          }).slice(0, 5);          for (const source of candidates) {
             const alreadySaved = requestAssets.some(asset =>
               asset.metadata?.sourceUrl === source.url ||
               asset.metadata?.downloadUrl === source.downloadUrl
@@ -1242,7 +1252,8 @@ export default function StudioWorkspace({
           mode: "ai-generation"
         });
       }
-      const asksForLocalEdit = isDirectTimelineEdit || shouldRenderUploadedMedia || importedResearchSources.length > 0 || (asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets && !explicitlyRequestsAIGeneration) || (shouldSearchAudioOnly && !asksForRealMedia);
+      // Start Film production after research even when no direct file has imported yet. The editor can run independent audio/narration stages and keep the same command waiting for footage.
+      const asksForLocalEdit = isDirectTimelineEdit || shouldRenderUploadedMedia || importedResearchSources.length > 0 || (asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration) || (shouldSearchAudioOnly && !asksForRealMedia);
       if (asksForLocalEdit) {
         const titleAfterFilmLabel = creatorMessage.match(/\b(?:film|video|movie)\s*:\s*\n\s*([A-Z][A-Z0-9'’ —:-]{5,70})/i)?.[1]?.trim();
         const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim() || titleAfterFilmLabel;

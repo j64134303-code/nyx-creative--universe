@@ -670,3 +670,28 @@ test("Film continuity bible tracks real cast consent and precise scene performan
   assert.match(engine, /REAL-ACTOR PRODUCTION/);
   assert.match(engine, /CONSENT AND LIKENESS/);
 });
+
+
+test("Film real-footage research starts the staged editor even when no video file imports", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(workspace, /Start Film production after research even when no direct file has imported yet/);
+  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration/);
+  assert.doesNotMatch(workspace, /asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets/);
+  assert.match(editor, /Do not consume a full-film command because footage has not arrived yet/);
+  assert.match(editor, /Soundtrack saved to this project's Files/);
+  assert.match(editor, /autoCommand\.autoDirector \? " The film task remains open/);
+});
+
+test("Film fallback retrieval does not require location metadata and can import inspected publisher direct files", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const fallbackStart = workspace.indexOf("const candidates = output.research.sources.filter");
+  const fallbackEnd = workspace.indexOf("for (const source of candidates)", fallbackStart);
+  const fallback = workspace.slice(fallbackStart, fallbackEnd);
+  assert.ok(fallbackStart >= 0 && fallbackEnd > fallbackStart);
+  assert.match(fallback, /isDirectPublisherFile = source\.resourceType === "video"/);
+  assert.match(fallback, /source\.verified === true/);
+  assert.match(fallback, /Boolean\(source\.contentEvidence\)/);
+  assert.doesNotMatch(fallback, /source\.locationEvidence/);
+  assert.match(fallback, /playerOnlySource/);
+});
