@@ -1041,7 +1041,31 @@ export default function StudioWorkspace({
         );
         importedResearchSources = [];
         const importFailures = [];
-        for (const source of researchSources.slice(0, 5)) {
+        const selectedResearchSources = [];
+        const selectedSourceUrls = new Set();
+        const requestsNationwideCoverage = requiresKenyaLocationEvidence &&
+          /\b(across|throughout|nationwide|countrywide|all counties|47 counties)\b/i.test(finalCreatorMessage);
+        if (requestsNationwideCoverage) {
+          const seenRecordingLocations = new Set();
+          for (const source of researchSources) {
+            const evidence = String(source.locationEvidence || "");
+            const match = evidence.match(/county:\s*([^.;]+)|mapped to\s*([^.;]+)|identifies\s+([^.;]+)/i);
+            const location = String(match?.[1] || match?.[2] || match?.[3] || "")
+              .toLowerCase().replace(/\s+/g, " ").trim();
+            if (!location || seenRecordingLocations.has(location)) continue;
+            seenRecordingLocations.add(location);
+            selectedResearchSources.push(source);
+            selectedSourceUrls.add(source.url);
+            if (selectedResearchSources.length >= 5) break;
+          }
+        }
+        for (const source of researchSources) {
+          if (selectedResearchSources.length >= 5) break;
+          if (selectedSourceUrls.has(source.url)) continue;
+          selectedResearchSources.push(source);
+          selectedSourceUrls.add(source.url);
+        }
+        for (const source of selectedResearchSources) {
           const alreadySaved = requestAssets.some(asset =>
             asset.metadata?.sourceUrl === source.url ||
             asset.metadata?.downloadUrl === source.downloadUrl
