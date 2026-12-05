@@ -494,7 +494,7 @@ test("Film production research uses a focused media action instead of generic te
   assert.match(core, /async function handleFilmResearchRequest/);
   assert.match(core, /createResearchResult\(detectResearchRequest\(context\.message\), context, client\)/);
   assert.match(core, /body\.action === "film_research"/);
-  assert.match(core, /body\.action === "film_research"\);\s*if \(body\.action === "film_research"\)/);
+  assert.match(core, /isVideoAction = .*film_research/);
 });
 
 
