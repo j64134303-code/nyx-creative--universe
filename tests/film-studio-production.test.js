@@ -655,7 +655,11 @@ test("Film Video Retrieval uses authenticated live research and classifies stock
   assert.match(core, /mediaOnlySearch = false/);
   assert.ok(core.includes("mediaOnlySearch") && core.includes("downloadable stock video footage clips"));
   assert.match(core, /mediaDiscoverySearch && videoLibraryPage/);
-  assert.match(retrieval, /previewUrl: previewUrl \|\| source\.downloadUrl \|\| ""/);
+  assert.match(retrieval, /downloadUrl: ""/);
+  assert.match(retrieval, /license: "Source licence not verified"/);
+  assert.match(retrieval, /reuseStatus: "reference-only"/);
+  assert.match(retrieval, /Live web search returned/);
+  assert.doesNotMatch(retrieval, /setItems\(combinedLive\)/);
 });
 
 
