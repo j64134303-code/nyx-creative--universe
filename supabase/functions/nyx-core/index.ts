@@ -6907,6 +6907,7 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
   for (const chunk of chunks) speechUnits.push({ speaker: "Narrator", voice, text: chunk });
   if (speechUnits.length > 24) throw new Error("This dialogue and narration are too long for one automatic generation.");
   const audioChunks: Array<{ index: number; text: string; speaker: string; voice: string; audioBase64: string; mimeType: string }> = [];
+  let speechWarning: string | null = null;
   for (let index = 0; index < speechUnits.length; index += 1) {
     const unit = speechUnits[index];
     const input = "[" + direction + "] " + unit.text;
@@ -6924,10 +6925,21 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
     });
     if (!speechResponse.ok) {
       const detail = await speechResponse.text().catch(() => "");
-      throw new Error("Speech segment " + (index + 1) + " (" + unit.speaker + ") failed (Groq HTTP " + speechResponse.status + "). " + detail.slice(0, 180));
+      speechWarning = "Voice generation stopped at segment " + (index + 1) + " of " + speechUnits.length + " (Groq HTTP " + speechResponse.status + "). " + detail.slice(0, 180);
+      // Preserve completed speech; provider limits must not erase earlier segments.
+      if (audioChunks.length === 0) {
+        const scriptForCaptions = dialogueMode
+          ? "Interviewer: Why don't you support the existing government?\\nCitizen: Because of this.\\nNarrator: " + script
+          : script;
+        return filmJsonResponse({ success: true, script: scriptForCaptions, voice, direction, dialogueMode, chunks: [], partial: true, warning: speechWarning, completedSegments: 0, totalSegments: speechUnits.length }, request);
+      }
+      break;
     }
     const audioBytes = new Uint8Array(await speechResponse.arrayBuffer());
-    if (!audioBytes.length || audioBytes.length > 12_000_000) throw new Error("Groq returned an empty or oversized speech segment.");
+    if (!audioBytes.length || audioBytes.length > 12_000_000) {
+      speechWarning = "Voice generation stopped at segment " + (index + 1) + " because the provider returned an empty or oversized audio file.";
+      break;
+    }
     audioChunks.push({
       index,
       text: unit.text,
@@ -6940,7 +6952,11 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
   const fullScript = dialogueMode
     ? "Interviewer: Why don't you support the existing government?\nCitizen: Because of this.\nNarrator: " + script
     : script;
-  return filmJsonResponse({ success: true, script: fullScript, voice, direction, dialogueMode, chunks: audioChunks }, request);
+  return filmJsonResponse({
+    success: true, script: fullScript, voice, direction, dialogueMode, chunks: audioChunks,
+    partial: Boolean(speechWarning), warning: speechWarning,
+    completedSegments: audioChunks.length, totalSegments: speechUnits.length
+  }, request);
 }
 
 async function handleFilmShotAnalysisRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
