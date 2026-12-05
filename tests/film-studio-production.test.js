@@ -465,6 +465,8 @@ test("Film scene analysis does not consume an empty first attempt before footage
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /if \(!analysableSourceVideos\.length\) \{[\s\S]*?setAutoShotAnalysisCommandId\(autoCommand\.id\);\s*return;/);
   assert.match(editor, /shotAnalysisStartedRef\.current = autoCommand\.id/);
+  assert.match(editor, /shotAnalysisCompletedRef\.current = true/);
+  assert.match(editor, /hasEligibleVideoForAnalysis && !shotAnalysisCompletedRef\.current/);
   assert.match(editor, /setAutoShotAnalysisCommandId\("+"\)/);
 });
 
