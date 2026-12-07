@@ -847,6 +847,16 @@ test("Film chat commands control soundtrack speed, camera reframing and meme ove
   assert.match(editor, /quotedMeme/);
 });
 
+test("Edit-only commands never assemble unrelated project media when no timeline exists", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /const editOnlyWithoutTimeline = Boolean\(autoCommand\.preserveTimeline && !autoCommand\.autoDirector && !clips\.length\)/);
+  assert.match(editor, /const musicTracks = audioTracks\.filter\(track => track\.type === "music"\)/);
+  assert.match(editor, /There is no music track in the current project to change/);
+  assert.match(editor, /Add a video or image to the timeline before applying this visual edit/);
+  assert.match(editor, /const forceAudioOnly = editOnlyWithoutTimeline/);
+  assert.match(editor, /const visualAssets = forceAudioOnly \? \[\]/);
+});
+
 test("Research source metadata survives citation merging and supported documents can be imported", async () => {
   const hub = await read("../src/ResearchHub.jsx");
   const app = await read("../src/App.jsx");
