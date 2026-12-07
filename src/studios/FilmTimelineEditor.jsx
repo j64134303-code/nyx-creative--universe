@@ -2164,9 +2164,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             const status = importedCount
               ? importedCount + " audio track(s) saved to Project Files and added to the timeline." +
                 (originalCount ? " " + originalCount + " original cue(s) were composed and rendered locally as WAV." : "") +
-                (importedCount > originalCount ? " Remaining cue(s) use licensed library recordings." : "") +
+                (importedCount > originalCount ? " " + (importedCount - originalCount) + " licensed audio track(s) saved to Project Files and added to the timeline." : "") +
                 (failures.length ? " Notes: " + failures.join("; ") : "")
-              : "No usable soundtrack or soundscape was saved. " + failures.join("; ");
+              : "No licensed soundtrack or natural-sound file was imported. No usable soundtrack or soundscape was saved. " + failures.join("; ");
             autoAudioStatusRef.current = status;
             setMessage(status + (autoCommand.autoDirector ? " The film task remains open and will continue when matching footage arrives." : ""));
             if (!importedCount) setError(status);
