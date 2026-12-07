@@ -838,6 +838,9 @@ test("Film chat commands control soundtrack speed, camera reframing and meme ove
   assert.match(workspace, /const cameraAngle =/);
   assert.match(workspace, /autoReframe: autoReframe \|\| cameraAngle/);
   assert.match(editor, /playbackRate: type === "music" \? clamp\(autoCommand\.musicPlaybackRate \?\? 1, 0\.5, 4\) : 1/);
+  assert.match(editor, /const nextAudioTracks = autoCommand\.preserveTimeline/);
+  assert.match(editor, /\.\.\.audioTracks\.map\(track =>/);
+  assert.match(editor, /track\.type === "music" && Number\.isFinite\(autoCommand\.musicPlaybackRate\)/);
   assert.match(editor, /const memeRequested =/);
   assert.match(editor, /nextClips\.length > 0/);
   assert.match(editor, /memeCard: true/);
