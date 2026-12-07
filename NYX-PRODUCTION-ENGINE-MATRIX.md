@@ -25,7 +25,7 @@ This file records what the repository actually implements. A provider name in co
 
 ### Important boundaries — not yet complete
 - **No full live render was run:** no paid Runway/Kling generation was started. A real AI-generated video has not yet been taken through automatic music + SFX, export, download and playback on Android. The browser's MP4/WebM support and audio sync therefore remain unverified on-device.
-- **Automatic music/SFX is licensed-media selection, not original music or sound-effect composition.** Openverse discovery/import/mixing is implemented; original music generation is not.
+- **Automatic music/SFX now has an original local renderer.** The Film chat command can synthesize procedural score and prompt-matched soundscape WAVs on-device, save them to Project Files and attach them to the same production timeline; licensed Openverse audio remains the fallback. This is a basic procedural composer, not a full professional DAW or realistic sampled-instrument/Foley engine.
 - **Image generation, consistent character-image rendering, full animation/3D rendering and executable game builds remain unimplemented as rendered/build outputs.** Their studio planning interfaces do not count as functioning render engines.
 - **Audiobook assembly and full-length narration export still need an end-to-end playable test.** Groq TTS and transcription paths exist but are subject to provider quotas.
 - **TikTok publishing and the NYX social network remain separate release gates.** Publishing requires account credentials/scopes and live creator-account tests; the Reels/social-network route is not a complete social network.
