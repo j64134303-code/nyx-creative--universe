@@ -793,6 +793,8 @@ test("Research media can be imported into the selected shared project and made a
   assert.match(app, /nyx-universal-research/);
   assert.match(app, /NYX should use these source links and any imported Project Files/);
   assert.match(hub, /const result = await onAttach\(references\)/);
+  assert.match(app, /projectId=\{activeSharedProjectId \|\| null\}/);
+  assert.match(hub, /projectId: projectId \|\| undefined/);
 });
 
 
@@ -807,17 +809,18 @@ test("Research Hub exposes Google-style result modes and requests advanced unive
   assert.match(core, /forceAdvanced \? "advanced"/);
 });
 
-test("Named-place Film searches require recording-location metadata before import", async () => {
+test("Named-place Film searches retain location evidence without making it an import gate", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /function extractRequestedRecordingPlace/);
   assert.match(core, /findRequestedPlaceRecordingLocationEvidence/);
-  assert.match(core, /!locationMatches/);
+  assert.doesNotMatch(core, /!locationMatches/);
   assert.match(core, /filmingLocationStatus: requestedPlace \|\| isKenyaRequest/);
   assert.match(core, /actionMatches/);
   const retrieval = await read("../src/studios/VideoRetrievalEngine.jsx");
   assert.match(retrieval, /through\|throughout/);
-  assert.match(retrieval, /item\.filmingLocationStatus === "unverified"/);
-  assert.match(retrieval, /item\.reuseStatus !== "reuse-cleared"/);
+  assert.doesNotMatch(retrieval, /item\.filmingLocationStatus === "unverified"/);
+  assert.doesNotMatch(retrieval, /item\.reuseStatus !== "reuse-cleared"/);
+  assert.match(retrieval, /Import direct file to private Project Files/);
 });
 
 test("Video import verifies browser decoding and a seeked frame before saving", async () => {
@@ -830,26 +833,30 @@ test("Video import verifies browser decoding and a seeked frame before saving", 
   assert.match(editor, /verifiedVideoDurations\[asset\.id\] \?\? asset\.metadata/);
 });
 
-test("Auto Director excludes saved clips that do not match the requested place, subject and action", async () => {
+test("Auto Director matches requested subject and action while treating location as descriptive", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /function extractFilmRequestedPlace/);
   assert.match(editor, /function hasVerifiedRequestedPlaceEvidence/);
   assert.match(editor, /function hasRequestedSubjectEvidence/);
   assert.match(editor, /function hasRequestedActionEvidence/);
-  assert.match(editor, /const isWrongRequestedPlace/);
-  assert.match(editor, /placeMatchedVideoCount/);
+  assert.doesNotMatch(editor, /const isWrongRequestedPlace/);
+  assert.match(editor, /subjectActionMatchedVideoCount/);
+  const sourceVideos = editor.slice(editor.indexOf("const sourceVideos = assets.filter"), editor.indexOf("const sourceVideosStillCheckingDuration"));
+  assert.doesNotMatch(sourceVideos, /hasVerifiedRequestedPlaceEvidence/);
 });
 
-test("Amboseli visual imports require matching recording location and requested action", async () => {
+test("Amboseli visual imports allow relevant direct images when location or reuse rights are unverified", async () => {
   const visual = await read("../src/studios/FilmVisualResearch.js");
   const card = await read("../src/studios/MediaSourceCard.jsx");
   assert.match(visual, /requestedPlaceFromMessage/);
   assert.match(visual, /locationMatches/);
   assert.match(visual, /requestedSubjectFromMessage/);
   assert.match(visual, /contentMatchStatus: actionMatches && subjectMatches/);
-  assert.match(visual, /source\?\.locationRequired && source\?\.filmingLocationStatus !== "verified"/);
-  assert.match(card, /const locationAllowed = !source\?\.locationRequired \|\| source\?\.filmingLocationStatus === "verified"/);
+  assert.match(visual, /canImportFilmImageReference/);
+  assert.doesNotMatch(visual, /source\?\.locationRequired && source\?\.filmingLocationStatus !== "verified"/);
+  assert.doesNotMatch(card, /const locationAllowed/);
   assert.match(card, /const contentAllowed = source\?\.contentMatchStatus !== false/);
+  assert.match(card, /const canImport = Boolean\(source\?\.downloadUrl && contentAllowed\)/);
 });
 
 test("Wikimedia and Internet Archive video search match walking with real word boundaries", async () => {
