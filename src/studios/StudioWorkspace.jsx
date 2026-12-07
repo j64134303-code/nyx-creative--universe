@@ -218,13 +218,13 @@ export function buildOriginalVideoPrompt(history = [], currentMessage = "") {
     .map(item => item.content.trim())
     .filter(value =>
       value.length >= 80 &&
-      /\\b(?:video|film|clip|scene|shot)\\b/i.test(value) &&
-      /\\b(?:create|generate|make|render|produce|build|try)\\b/i.test(value)
+      /\b(?:video|film|clip|scene|shot)\b/i.test(value) &&
+      /\b(?:create|generate|make|render|produce|build|try)\b/i.test(value)
     );
   const unique = [];
   const seen = new Set();
   for (const value of candidates) {
-    const key = value.replace(/\\s+/g, " ").toLowerCase();
+    const key = value.replace(/\s+/g, " ").toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
     unique.push(value);
