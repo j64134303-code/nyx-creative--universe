@@ -1004,7 +1004,14 @@ test("NYX provider call options enforce specialist token and input budgets", asy
   assert.match(core, /const systemIndex = messages\.findIndex\(message => message\.role === "system"\)/);
   assert.match(core, /const systemBudget = Math\.min\(2_500, Math\.max\(1_400, Math\.floor\(maxChars \* 0\.5\)\)\)/);
   assert.match(core, /callNYXProviderWithDiagnostics\("groq", messages, boundedOptions\)/);
-  assert.match(core, /runNYXIntelligence\(baseMessages, \{ maxInputChars: 4_800, maxTokens: 600 \}\)/);
+  assert.match(core, /maxInputChars: options\.maxInputChars \?\? 7_000/);
+  assert.match(core, /maxTokens: options\.maxTokens \?\? 500/);
+  assert.match(core, /maxInputChars: 3_200, maxTokens: 150/);
+  assert.match(core, /maxInputChars: 7_000, maxTokens: 500/);
+  assert.match(core, /const integrationUser = \[/);
+  assert.match(core, /successfulContributions\.map\(item =>/);
+  assert.match(core, /COMPLETED SPECIALIST CONTRIBUTIONS:/);
+  assert.match(core, /Return a focused contribution in no more than 150 tokens/);
 });
 
 test("Film visual analysis recovers JSON fences and marks missing sampled frames unassessed", async () => {
@@ -1048,4 +1055,14 @@ test("NYX marks stale text handoffs failed without expiring paid video-generatio
   assert.match(core, /\.in\("status", \["planned", "queued", "running"\]\)/);
   assert.match(core, /if \(context\.projectId\) await markStaleStudioContributions\(client, context\)/);
   assert.doesNotMatch(core.slice(core.indexOf("async function markStaleStudioContributions"), core.indexOf("async function persistStudioTaskPlan")), /runway_video_generation/);
+});
+
+test("Multi-studio lead integration receives all completed contributions in its own bounded user prompt", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const lead = core.slice(core.indexOf("const integrationSystem ="), core.indexOf("const integratedOutput"));
+  assert.match(lead, /const integrationUser = \[/);
+  assert.match(lead, /COMPLETED SPECIALIST CONTRIBUTIONS:/);
+  assert.match(lead, /successfulContributions\.map\(item =>/);
+  assert.match(lead, /role: "user", content: integrationUser/);
+  assert.doesNotMatch(lead, /baseMessages\[0\]\.content \+=/);
 });
