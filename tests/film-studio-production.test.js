@@ -1007,3 +1007,16 @@ test("Film visual analysis retries incomplete model output through the free mult
   assert.match(core, /requestOpenRouterVision/);
   assert.match(core, /fallbackAnalysis\.unassessedFrameIds\.length < analysis\.unassessedFrameIds\.length/);
 });
+
+test("Film continuity and scene-shot managers are visible, saved to Project Files, and passed into production context", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /import FilmSceneShotManager from "\.\/FilmSceneShotManager"/);
+  assert.match(workspace, /<FilmContinuityManager/);
+  assert.match(workspace, /<FilmSceneShotManager/);
+  assert.match(workspace, /onSavePlan=|onSavePlan=/);
+  assert.match(workspace, /nyx-film-scene-shot-plan\.json/);
+  assert.match(workspace, /SAVED FILM SCENE AND SHOT PLAN/);
+  assert.match(workspace, /sceneShotPlanContext/);
+  assert.match(workspace, /sceneShotPlanPrompt/);
+  assert.match(workspace, /Shot direction:/);
+});
