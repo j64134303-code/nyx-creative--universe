@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { inferTargetRuntime } from "../src/studios/FilmAutoDirector.js";
+import { analyzeMotionSequence } from "../src/studios/FilmMotionQuality.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -1111,4 +1112,20 @@ test("Film export samples decoded video frames and blocks frozen footage when ac
   assert.match(editor, /Motion check failed/);
   assert.match(motion, /export function analyzeMotionSequence/);
   assert.match(motion, /const frozen = averageDifference <= freezeDifference && changedPixelRatio <= freezeChangedRatio/);
+});
+
+
+test("motion quality detector distinguishes frozen frames from visible movement", () => {
+  const frozen = Array.from({ length: 5 }, () => new Uint8ClampedArray(96 * 54 * 4).fill(80));
+  const moving = frozen.map((frame, frameIndex) => {
+    const next = new Uint8ClampedArray(frame);
+    for (let pixel = frameIndex * 80; pixel < frameIndex * 80 + 900; pixel += 1) {
+      const offset = pixel * 4;
+      if (offset + 2 < next.length) { next[offset] = 240; next[offset + 1] = 30; next[offset + 2] = 30; }
+    }
+    return next;
+  });
+  assert.equal(analyzeMotionSequence(frozen).frozen, true);
+  assert.equal(analyzeMotionSequence(moving).frozen, false);
+  assert.equal(analyzeMotionSequence(moving).lowMotion, false);
 });
