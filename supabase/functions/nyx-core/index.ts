@@ -4327,8 +4327,15 @@ function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxCha
   const maxChars = Math.max(1000, Math.min(MAX_PROVIDER_INPUT_CHARS, Math.floor(Number(requestedMaxChars) || MAX_PROVIDER_INPUT_CHARS)));
   let remaining = maxChars;
   const compacted = messages.map(message => ({ ...message, content: "" }));
+  const systemIndex = messages.findIndex(message => message.role === "system");
+  if (systemIndex >= 0) {
+    const systemBudget = Math.min(4_500, Math.max(1_000, Math.floor(maxChars * 0.35)));
+    const systemContent = messages[systemIndex].content.slice(0, systemBudget);
+    compacted[systemIndex].content = systemContent;
+    remaining -= systemContent.length;
+  }
   for (let index = messages.length - 1; index >= 0; index--) {
-    if (remaining <= 0) break;
+    if (index === systemIndex || remaining <= 0) continue;
     const content = messages[index].content.slice(0, remaining);
     compacted[index].content = content;
     remaining -= content.length;
