@@ -272,6 +272,7 @@ export default function StudioWorkspace({
   const [directVideoUrl, setDirectVideoUrl] = useState("");
   const [directVideoSourceUrl, setDirectVideoSourceUrl] = useState("");
   const [showDirectVideoImport, setShowDirectVideoImport] = useState(false);
+  const [showFilmContinuity, setShowFilmContinuity] = useState(false);
   const [filmEditCommand, setFilmEditCommand] = useState(null);
   const [filmEditCommandStorageKey, setFilmEditCommandStorageKey] = useState("");
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
@@ -2454,7 +2455,7 @@ export default function StudioWorkspace({
               </span>
             </summary>
             <div style={{ padding: "0 10px 12px" }}>
-              <details className="nyx-film-manager-panel">
+              <details className="nyx-film-manager-panel" open={showFilmContinuity} onToggle={event => setShowFilmContinuity(event.currentTarget.open)}>
                 <summary style={{ cursor: "pointer", padding: "10px 12px", color: "#d8b4fe", fontSize: 11, fontWeight: 700 }}>
                   Continuity Bible
                   <span style={{ display: "block", marginTop: 3, color: "#a99bb7", fontSize: 10, fontWeight: 400 }}>Characters · canon · props · performance · approvals</span>
