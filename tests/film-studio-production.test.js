@@ -919,9 +919,9 @@ test("Original AI-video prompt preserves one substantive creator scene brief", a
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /export function buildOriginalVideoPrompt/);
   assert.match(workspace, /value.length >= 80/);
-  assert.match(workspace, /seen.has\\(key\\)/);
-  assert.match(workspace, /unique.at\\(-1\\)/);
-  assert.match(workspace, /latestBrief.slice\\(0, 1000\\)/);
+  assert.match(workspace, /seen[.]has[(]key[)]/);
+  assert.match(workspace, /unique[.]at[(]-1[)]/);
+  assert.match(workspace, /latestBrief[.]slice[(]0, 1000[)]/);
   assert.match(workspace, /videoPrompt: recentCreatorBrief/);
 });
 
