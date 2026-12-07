@@ -2454,7 +2454,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
     const extensionAllowed = /\.(webm|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
     const reusableForEditing = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) &&
       !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
-    if (!contentEvidence || !kenyaRelevant || !locationMatches || !actionMatches || !descriptionUrl || !downloadUrl || !extensionAllowed ||
+    if (!contentEvidence || !kenyaRelevant || !actionMatches || !descriptionUrl || !downloadUrl || !extensionAllowed ||
         !size || size > 50 * 1024 * 1024) continue;
     const pageId = Number(page.pageid || 0);
     if (!pageId) continue;
