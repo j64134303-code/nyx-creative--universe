@@ -1066,3 +1066,12 @@ test("Multi-studio lead integration receives all completed contributions in its 
   assert.match(lead, /role: "user", content: integrationUser/);
   assert.doesNotMatch(lead, /baseMessages\[0\]\.content \+=/);
 });
+
+test("Automatic full-film export requires both music and scene sound-effect tracks", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /requiredSoundDesignTypes = autoCommand\?\.autoDirector \|\| autoCommand\?\.autoAudioWithEdit/);
+  assert.match(editor, /\? \["music", "sfx"\]/);
+  assert.match(editor, /missingRequiredSoundDesignTypes = requiredSoundDesignTypes\.filter/);
+  assert.match(editor, /track\.type === type && hasUsableAudioTrack\(track\)/);
+  assert.match(editor, /Missing required track type\(s\):/);
+});
