@@ -804,6 +804,19 @@ test("Research media can be imported into the selected shared project and made a
 });
 
 
+test("Universal research preserves direct downloads and has multimodal archive fallback", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const hub = await read("../src/ResearchHub.jsx");
+  assert.match(core, /const directResearchFile =/);
+  assert.match(core, /downloadUrl: directFile \? directDownloadUrl : directResearchFile/);
+  assert.match(core, /async function searchCommonsImages/);
+  assert.match(core, /async function searchInternetArchiveMedia\(message: string, mediaType: "texts" \| "audio"\)/);
+  assert.match(core, /searchInternetArchiveMedia\(context\.message, "texts"\)/);
+  assert.match(core, /searchInternetArchiveMedia\(context\.message, "audio"\)/);
+  assert.match(core, /downloadUrl: imageUrl\.toString\(\)/);
+  assert.match(hub, /Object\.assign\(match, source/);
+});
+
 test("Research Hub exposes Google-style result modes and requests advanced universal search", async () => {
   const hub = await read("../src/ResearchHub.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
