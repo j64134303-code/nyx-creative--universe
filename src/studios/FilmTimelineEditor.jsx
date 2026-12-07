@@ -3,6 +3,7 @@ import { estimateFrameTranslation, estimateRobustCameraMotion, trackVisualSubjec
 import { createRifeInterpolator } from "./FilmRifeInterpolation";
 import { analyzeVideoShotWindows, buildAutomaticEditPlan } from "./FilmAutoDirector";
 import { createFilmAudioFile } from "./FilmAudioComposer";
+import { analyzeMotionSequence } from "./FilmMotionQuality";
 
 const MIN_EXPORT_SECONDS = 15;
 function readVideoDuration(url) {
@@ -1119,6 +1120,41 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         }
       }
       if (!prepared.length) throw new Error("No usable photos or videos were found in the timeline.");
+
+      // Inspect real decoded frames before export. This detects frozen/near-frozen
+      // source clips without mistaking an intentional still-image shot for motion.
+      const motionBrief = [autoCommand?.prompt, title, subtitle].filter(Boolean).join(" ").toLowerCase();
+      const expectsSubjectMotion = /\\b(walk(?:ing)?|run(?:ning)?|dance|dancing|fight|fighting|drive|driving|swim(?:ming)?|fly(?:ing)?|move(?:ment|s)?|chase|jump(?:ing)?|gesture|wave(?:ing)?)\\b/.test(motionBrief);
+      const motionChecks = [];
+      for (const item of prepared) {
+        if (item.asset.asset_type !== "video") continue;
+        const video = item.element;
+        const duration = Math.max(0.1, item.clip.end - item.clip.start);
+        const sampleTimes = [0.12, 0.32, 0.52, 0.72, 0.9].map(fraction =>
+          clamp(item.clip.start + duration * fraction, item.clip.start, Math.max(item.clip.start, item.clip.end - 0.04))
+        );
+        const sampleCanvas = document.createElement("canvas");
+        sampleCanvas.width = 96; sampleCanvas.height = 54;
+        const sampleContext = sampleCanvas.getContext("2d", { willReadFrequently: true });
+        const frames = [];
+        for (const sampleTime of sampleTimes) {
+          video.currentTime = sampleTime;
+          await waitFor(video, "seeked", 15000);
+          sampleContext.drawImage(video, 0, 0, sampleCanvas.width, sampleCanvas.height);
+          frames.push(new Uint8ClampedArray(sampleContext.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data));
+        }
+        video.currentTime = item.clip.start;
+        await waitFor(video, "seeked", 15000);
+        const motion = analyzeMotionSequence(frames);
+        motionChecks.push({ name: item.asset.file_name || "video clip", ...motion });
+        if (expectsSubjectMotion && motion.frozen) {
+          throw new Error("Motion check failed for “" + (item.asset.file_name || "a selected clip") + "”: the sampled frames are effectively unchanged, but this production asks for visible movement. Replace this source with genuine moving footage or revise the action before export.");
+        }
+      }
+      const lowMotionClips = motionChecks.filter(item => item.lowMotion && !item.frozen);
+      if (lowMotionClips.length) {
+        setMessage("Motion check: low movement in " + lowMotionClips.map(item => item.name).join(", ") + ". Export can continue; review these shots if movement is important.");
+      }
       for (const layer of overlayLayers) {
         if (layer.type === "text") { overlayMedia.push({ layer, element: null }); continue; }
         const asset = assets.find(item => item.id === layer.assetId);
