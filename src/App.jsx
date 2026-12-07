@@ -817,11 +817,14 @@ export default function App() {
           return item;
         }
 
+        const isResearchDocument = ["document", "dataset"].includes(reference.resourceType);
         const mediaUrl = reference.resourceType === "image"
-          ? (reference.previewUrl || reference.url)
-          : reference.resourceType === "audio" && /\.(mp3|wav|m4a|ogg|flac)(?:$|[?#])/i.test(reference.url || "")
-            ? reference.url
-            : "";
+          ? (reference.downloadUrl || reference.url || reference.previewUrl)
+          : reference.resourceType === "audio" && /\.(mp3|wav|m4a|ogg|flac)(?:$|[?#])/i.test(reference.downloadUrl || reference.url || "")
+            ? (reference.downloadUrl || reference.url)
+            : isResearchDocument && reference.downloadUrl
+              ? reference.downloadUrl
+              : "";
         if (!mediaUrl) return item;
 
         const parsed = new URL(mediaUrl);
@@ -838,15 +841,40 @@ export default function App() {
         const blob = await response.blob();
         if (!blob.size || blob.size > 50 * 1024 * 1024) throw new Error("Media is empty or exceeds NYX's 50 MB limit.");
         const mime = String(blob.type || response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+        const documentMimeTypes = [
+          "application/pdf", "text/plain", "text/csv", "application/csv",
+          "application/msword", "application/rtf", "text/rtf",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+          "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+          "application/json"
+        ];
         const allowedMime = reference.resourceType === "image"
           ? ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mime)
-          : mime.startsWith("audio/");
+          : reference.resourceType === "audio"
+            ? mime.startsWith("audio/")
+            : isResearchDocument
+              ? documentMimeTypes.includes(mime) || (mime === "application/octet-stream" && /\.(pdf|txt|csv|doc|docx|rtf|xls|xlsx|ppt|pptx|json)(?:$|[?#])/i.test(mediaUrl))
+              : false;
         if (!allowedMime) throw new Error("The source did not return a supported " + reference.resourceType + " file.");
-        const extension = mime === "image/jpeg" ? "jpg" : mime.split("/")[1].replace(/[^a-z0-9]/g, "") || "bin";
-        const file = new File([blob], (reference.title || "research-media").replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + "." + extension, { type: mime });
+        const extensionByMime = {
+          "image/jpeg": "jpg", "application/pdf": "pdf", "text/plain": "txt",
+          "text/csv": "csv", "application/csv": "csv", "application/msword": "doc",
+          "application/rtf": "rtf", "text/rtf": "rtf",
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+          "application/vnd.ms-excel": "xls",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+          "application/vnd.ms-powerpoint": "ppt",
+          "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+          "application/json": "json"
+        };
+        const sourceExtension = (() => { try { return new URL(mediaUrl).pathname.match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toLowerCase() || ""; } catch { return ""; } })();
+        const extension = extensionByMime[mime] || (mime.startsWith("image/") || mime.startsWith("audio/") ? mime.split("/")[1].replace(/[^a-z0-9]/g, "") : sourceExtension) || "bin";
+        const safeBaseName = (reference.title || "research-media").replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90);
+        const file = new File([blob], safeBaseName + "." + extension, { type: mime === "application/octet-stream" ? "application/octet-stream" : mime });
         const asset = await saveProjectAsset({
           projectId, studioId: activeStudio.id, file,
-          assetType: reference.resourceType,
+          assetType: isResearchDocument ? "document" : reference.resourceType,
           metadata: {
             importedFrom: "nyx-universal-research",
             sourceUrl: reference.url,
@@ -863,7 +891,9 @@ export default function App() {
         item.projectAssetId = asset.id;
         item.importStatus = reference.resourceType === "image"
           ? "Image imported to Project Files"
-          : "Audio imported to Project Files";
+          : reference.resourceType === "audio"
+            ? "Audio imported to Project Files"
+            : "Research document imported to Project Files";
       } catch (error) {
         item.importStatus = "Import failed: " + String(error?.message || "source unavailable").slice(0, 140);
       }
