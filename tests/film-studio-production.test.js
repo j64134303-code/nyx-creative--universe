@@ -990,3 +990,20 @@ test("NYX provider call options enforce specialist token and input budgets", asy
   assert.match(core, /callNYXProviderWithDiagnostics\("groq", messages, options\)/);
   assert.match(core, /runNYXIntelligence\(baseMessages, \{ maxInputChars: 4_800, maxTokens: 600 \}\)/);
 });
+
+test("Film visual analysis recovers JSON fences and marks missing sampled frames unassessed", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /function parseFilmSceneAnalysis\(raw: string, expectedFrames/);
+  assert.match(core, /const extracted = extractJSONContent\(raw\)/);
+  assert.match(core, /assessmentStatus: "unassessed"/);
+  assert.match(core, /relevance: 0/);
+  assert.match(core, /unassessedFrameIds/);
+  assert.match(core, /No frame was approved/);
+});
+
+test("Film visual analysis retries incomplete model output through the free multimodal fallback", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /\(!analysis \|\| !analysis\.complete\).*OPENROUTER_API_KEY/);
+  assert.match(core, /requestOpenRouterVision/);
+  assert.match(core, /fallbackAnalysis\.unassessedFrameIds\.length < analysis\.unassessedFrameIds\.length/);
+});
