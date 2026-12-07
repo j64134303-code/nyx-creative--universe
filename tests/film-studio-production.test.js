@@ -950,7 +950,7 @@ test("Every auto-directed film receives licensed music and scene-matched sound b
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
-  assert.match(editor, /wantsAutomaticSoundtrack = Boolean\(autoCommand\.autoDirector \|\| autoCommand\.autoAudioOnly\)/);
+  assert.match(editor, /wantsAutomaticSoundtrack = Boolean\(autoCommand\.autoDirector \|\| autoCommand\.autoAudioOnly \|\| autoCommand\.autoAudioWithEdit\)/);
   assert.match(editor, /scene-matched sound effects ambience field recording/);
   assert.match(editor, /residential gate latch door opening closing footsteps/);
   assert.match(editor, /Kenyan urban street ambience distant traffic passing vehicles/);
