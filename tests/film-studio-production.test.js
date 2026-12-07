@@ -891,3 +891,33 @@ test("Film editor continues with chronological cuts when verified source video c
   assert.match(editor, /setAutoShotWindows\(\{\}\)/);
   assert.match(editor, /Rendering still performs its own media decode checks/);
 });
+
+
+test("Original AI-video intent survives short follow-ups and explicit no-AI instructions win", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /export function isOriginalAIVideoRequest/);
+  assert.match(workspace, /priorUserMessages\.some/);
+  assert.match(workspace, /hasPriorAIVisualBrief && isCreationFollowUp/);
+  assert.match(workspace, /if \(declines\) return false/);
+  assert.match(workspace, /isOriginalAIVideoRequest\(studioId, creatorMessage, previousMessages\)/);
+});
+
+test("Original AI-video requests bypass external footage research and go straight to the credit estimate", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const generationBranch = workspace.indexOf("if (isVideoCreationRequest) {");
+  const researchBranch = workspace.indexOf("else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
+  assert.ok(generationBranch >= 0 && researchBranch > generationBranch);
+  const generationCode = workspace.slice(generationBranch, workspace.indexOf("} else if (isRunwayConnectionQuestion)", generationBranch));
+  assert.match(generationCode, /provider: "NYX Film Generator"/);
+  assert.match(generationCode, /videoPrompt: recentCreatorBrief/);
+  assert.match(generationCode, /Review the generation estimate/);
+  assert.match(workspace, /!isVideoCreationRequest\) \{/);
+  assert.match(workspace, /setFilmVideoRequest\([\s\S]*?mode: "ai-generation"/);
+});
+
+test("Original AI-video prompt preserves the creator's recent character and scene brief", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /previousMessages[\s\S]*?\.slice\(-10\)/);
+  assert.match(workspace, /creatorMessage\s*\n\s*\]\)\.join\("\\n\\n"\)/);
+  assert.match(workspace, /videoPrompt: recentCreatorBrief/);
+});
