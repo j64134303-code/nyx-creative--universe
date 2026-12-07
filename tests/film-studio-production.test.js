@@ -564,7 +564,7 @@ test("automatic soundtrack search uses short mood-focused licensed-audio queries
   assert.ok(editor.includes("sorrowful ambient piano strings cinematic instrumental score"));
   assert.ok(editor.includes("const wantsNaturalSound ="));
   assert.ok(editor.includes("type: \"sfx\""));
-  assert.ok(editor.includes("importOpenverseAudio(candidate, task.type, 0)"));
+  assert.ok(editor.includes("importOpenverseAudio(candidate, task.type, 0, 1, autoCommand.id)"));
   assert.ok(editor.includes("page_size: \"20\""));
   assert.ok(editor.includes("No licensed soundtrack or natural-sound file was imported."));
   assert.ok(editor.includes("No compatible \" + task.type + \" result was found after three focused searches."));
@@ -748,7 +748,7 @@ test("Film can source soundtrack and natural ambience while footage is pending",
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /const wantsNaturalSound =/);
   assert.match(editor, /type: "sfx"/);
-  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, 0\)/);
+  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, 0, 1, autoCommand\.id\)/);
   assert.match(editor, /The film task remains open and will continue when matching footage arrives/);
 });
 
