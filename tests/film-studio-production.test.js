@@ -596,7 +596,7 @@ test("NYX studio collaboration receives live research and project-library contex
   assert.match(core, /PROJECT LIBRARY INVENTORY/);
   assert.match(core, /from\("nyx_project_assets"\)/);
   assert.match(core, /research\.sources\.slice\(0, 18\)/);
-  assert.match(core, /Complete this studio's assigned specialist work now/);
+  assert.match(core, /Complete this studio's assigned work now as a concrete deliverable/);
 });
 
 test("NYX collaboration status distinguishes persisted work from ephemeral execution", async () => {
