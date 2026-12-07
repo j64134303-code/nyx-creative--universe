@@ -964,7 +964,7 @@ export default function StudioWorkspace({
       // it is not a request to search for more footage. Give that instruction
       // priority over the broad media-search detector.
       const preservesCurrentMediaForEdit = studioId === "film" &&
-        /\\b(?:keep|preserve)\\b[\\s\\S]{0,45}\\b(?:all|the|existing|current)\\b[\\s\\S]{0,35}\\b(?:video clips?|clips?|footage|timeline)\\b/i.test(creatorMessage) &&
+        /\b(?:keep|preserve)\b[\s\S]{0,45}\b(?:all|the|existing|current)\b[\s\S]{0,35}\b(?:video clips?|clips?|footage|timeline)\b/i.test(creatorMessage) &&
         /\\b(?:edit|speed|change|adjust|trim|cut|add|remove|apply|make)\\b/i.test(creatorMessage);
       const isDirectTimelineEdit = studioId === "film" && Boolean(projectForRequest) &&
         !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest &&
