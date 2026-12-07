@@ -1013,10 +1013,11 @@ test("Film continuity and scene-shot managers are visible, saved to Project File
   assert.match(workspace, /import FilmSceneShotManager from "\.\/FilmSceneShotManager"/);
   assert.match(workspace, /<FilmContinuityManager/);
   assert.match(workspace, /<FilmSceneShotManager/);
-  assert.match(workspace, /onSavePlan=|onSavePlan=/);
+  assert.match(workspace, /onSavePlan=\{async \(file, metadata\) =>/);
   assert.match(workspace, /nyx-film-scene-shot-plan\.json/);
   assert.match(workspace, /SAVED FILM SCENE AND SHOT PLAN/);
   assert.match(workspace, /sceneShotPlanContext/);
   assert.match(workspace, /sceneShotPlanPrompt/);
+  assert.match(workspace, /\.filter\(shot => \["READY", "COMPLETED"\]\.includes/);
   assert.match(workspace, /Shot direction:/);
 });
