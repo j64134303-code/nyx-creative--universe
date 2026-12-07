@@ -955,7 +955,7 @@ test("Every auto-directed film receives licensed music and scene-matched sound b
   assert.match(editor, /residential gate latch door opening closing footsteps/);
   assert.match(editor, /Kenyan urban street ambience distant traffic passing vehicles/);
   assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, approvedPrompt\)/);
-  assert.match(workspace, /autoAudioOnly: true/);
+  assert.match(workspace, /autoAudioWithEdit: true/);
   assert.match(workspace, /Automatically complete the sound design for the newly saved AI-generated video/);
 });
 
