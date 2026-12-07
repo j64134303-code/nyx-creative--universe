@@ -5,8 +5,6 @@ import { analyzeVideoShotWindows, buildAutomaticEditPlan } from "./FilmAutoDirec
 import { createFilmAudioFile } from "./FilmAudioComposer";
 import { analyzeMotionSequence } from "./FilmMotionQuality";
 
-const MIN_EXPORT_SECONDS = 15;
-
 async function verifyRenderedVideoBlob(blob, expectedDuration) {
   if (!(blob instanceof Blob) || blob.size < 1024) throw new Error("The rendered video file is empty or incomplete.");
   const url = URL.createObjectURL(blob);
@@ -1223,9 +1221,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         });
         if (start !== null) uniquePlayableVideoSeconds += (end - start) / rate;
       });
-      if (uniquePlayableVideoSeconds < MIN_EXPORT_SECONDS) {
-        throw new Error("NYX requires at least 15 seconds of unique, playable video footage before export. Still images and repeated or overlapping sections of the same source do not count toward this minimum.");
-      }
       const effectiveAudioTracks = audioTracks.length ? audioTracks : (musicId ? [{ id: "legacy-music", assetId: musicId, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: musicSettings.fadeIn == null ? 0.5 : Number(musicSettings.fadeIn), fadeOut: musicSettings.fadeOut == null ? 0.5 : Number(musicSettings.fadeOut) }] : []);
       const includeClipAudio = prepared.some(item => item.asset.asset_type === "video" && item.clip.audioEnabled !== false);
       const soundtrackRequired = Boolean(autoCommand?.autoDirector || autoCommand?.autoAudioWithEdit || autoCommand?.autoAudioOnly);
