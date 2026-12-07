@@ -852,7 +852,7 @@ export default function App() {
         const allowedMime = reference.resourceType === "image"
           ? ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mime)
           : reference.resourceType === "audio"
-            ? mime.startsWith("audio/")
+            ? mime.startsWith("audio/") || (mime === "application/octet-stream" && /\.(mp3|wav|m4a|ogg|flac)(?:$|[?#])/i.test(mediaUrl))
             : isResearchDocument
               ? documentMimeTypes.includes(mime) || (mime === "application/octet-stream" && /\.(pdf|txt|csv|doc|docx|rtf|xls|xlsx|ppt|pptx|json)(?:$|[?#])/i.test(mediaUrl))
               : false;
@@ -866,10 +866,10 @@ export default function App() {
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
           "application/vnd.ms-powerpoint": "ppt",
           "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
-          "application/json": "json"
+          "application/epub+zip": "epub", "application/json": "json"
         };
         const sourceExtension = (() => { try { return new URL(mediaUrl).pathname.match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toLowerCase() || ""; } catch { return ""; } })();
-        const extension = extensionByMime[mime] || (mime.startsWith("image/") || mime.startsWith("audio/") ? mime.split("/")[1].replace(/[^a-z0-9]/g, "") : sourceExtension) || "bin";
+        const extension = extensionByMime[mime] || sourceExtension || (mime.startsWith("image/") || mime.startsWith("audio/") ? mime.split("/")[1].replace(/[^a-z0-9]/g, "") : "") || "bin";
         const safeBaseName = (reference.title || "research-media").replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90);
         const file = new File([blob], safeBaseName + "." + extension, { type: mime === "application/octet-stream" ? "application/octet-stream" : mime });
         const asset = await saveProjectAsset({
