@@ -2750,6 +2750,9 @@ async function createResearchResult(
         if (parsedUrl.username || parsedUrl.password) return null;
         const directDownloadUrl = extractDirectVideoUrl(item);
         const directFile = Boolean(directDownloadUrl && isDirectVideoDownloadUrl(directDownloadUrl));
+        const directResearchFile = /\.(?:jpe?g|png|gif|webp|pdf|docx?|pptx?|xlsx?|epub|csv|json|mp3|wav|m4a|ogg|flac)(?:$|[?#])/i.test(rawUrl)
+          ? parsedUrl.toString()
+          : undefined;
         const playablePost = isLikelyPublicVideoPost(parsedUrl);
         const videoLibraryPage = isLikelyVideoLibraryPage(parsedUrl);
 
@@ -2802,7 +2805,7 @@ async function createResearchResult(
         return {
           title, url: parsedUrl.toString(), description, platform: host, creator,
           publishedDate: safeString(item.published_date, 40) || undefined,
-          downloadUrl: directFile ? directDownloadUrl : undefined,
+          downloadUrl: directFile ? directDownloadUrl : directResearchFile,
           verified: false,
           pageInspected,
           contentEvidence: kenyaTopicEvidence || (pageInspected ? "Publisher page text was retrieved for relevance review; factual claims still require corroboration." : undefined),
@@ -2827,6 +2830,7 @@ async function createResearchResult(
           title: description || "Research image",
           url: imageUrl.toString(),
           previewUrl: imageUrl.toString(),
+          downloadUrl: imageUrl.toString(),
           description: description || "Image discovered through NYX visual research. Original page and reuse terms still need review.",
           platform: imageUrl.hostname.replace(/^www\./i, ""),
           verified: false,
