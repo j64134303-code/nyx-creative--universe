@@ -183,7 +183,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
       if (!data?.success || !data?.saved) throw new Error(data?.error || "NYX could not save this video.");
       savedTaskRef.current = task.id;
       setSaveMessage(data.message || "Saved to this NYX project's Files.");
-      if (onSaveVideo) await onSaveVideo(data.asset || null);
+      if (onSaveVideo) await onSaveVideo(data.asset || null, duration, approvedPrompt);
     } catch (err) {
       setError("The video is ready, but NYX could not save it to Project Files: " + (err.message || "save failed"));
     } finally {
