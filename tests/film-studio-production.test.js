@@ -171,7 +171,7 @@ test("Film timeline avoids the named-song temporal dead zone and keeps research 
   const wantsMusicDeclaration = editor.indexOf('const wantsMusic =', namedSongDeclaration);
   assert.ok(namedSongDeclaration >= 0 && wantsMusicDeclaration > namedSongDeclaration, "namedSongRequest must be initialized before wantsMusic reads it");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /<details className="nyx-chat-sources">/);
+  assert.match(workspace, /<details className="nyx-chat-sources"/);
   assert.doesNotMatch(workspace, /<details className="nyx-chat-sources" open=/);
 });
 
