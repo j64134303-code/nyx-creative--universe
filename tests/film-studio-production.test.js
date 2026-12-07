@@ -349,7 +349,8 @@ test("Automatic Film assembly keeps full source files in Project Files until the
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /Imported footage stays in Project Files until the Auto Director/);
   assert.doesNotMatch(editor, /pendingAutoAssetIdsRef|New uploads are added only after their real source duration is known/);
-  assert.match(editor, /const MIN_EXPORT_SECONDS = 15/);
+  assert.doesNotMatch(editor, /MIN_EXPORT_SECONDS|uniquePlayableVideoSeconds/);
+  assert.doesNotMatch(editor, /requires at least 15 seconds of unique, playable video footage/);
   assert.match(editor, /wantsCaptions = .*kenya.*wantsNarration/s);
 });
 
