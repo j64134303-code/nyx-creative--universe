@@ -1093,7 +1093,7 @@ test("Film chat production can render original music and scene soundscapes into 
   assert.match(composer, /function writeWav/);
   assert.match(composer, /function composeMusic/);
   assert.match(composer, /function composeSoundscape/);
-  assert.match(composer, /procedural-original-score/);
+  assert.match(editor, /procedural-original-score/);
   assert.match(editor, /import \{ createFilmAudioFile \} from "\.\/FilmAudioComposer"/);
   assert.match(editor, /createdBy: "nyx-offline-film-audio-composer"/);
   assert.match(editor, /generatedLocally: true/);
