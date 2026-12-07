@@ -884,7 +884,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         startAt: Math.max(0, Number(startAt) || 0),
         inPoint: 0,
         outPoint: null,
-        playbackRate: clamp(playbackRate, 0.5, 2),
+        playbackRate: clamp(playbackRate, 0.5, 4),
         volume: requestedType === "music" ? 35 : 72,
         fadeIn: requestedType === "music" ? 0.5 : 0.08,
         fadeOut: requestedType === "music" ? 0.5 : 0.2
