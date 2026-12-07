@@ -920,3 +920,10 @@ test("Original AI-video prompt preserves the creator's recent character and scen
   assert.match(workspace, /previousMessages[\s\S]*?\.slice\(-10\)/);
   assert.match(workspace, /videoPrompt: recentCreatorBrief/);
 });
+
+
+test("Short follow-ups to an established AI-video brief do not need to repeat the word video", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /const isVideoCreationRequest = studioId === "film" && explicitlyRequestsAIGeneration/);
+  assert.doesNotMatch(workspace, /const isVideoCreationRequest = studioId === "film" &&[\s\S]{0,180}normalizedCreatorMessage/);
+});
