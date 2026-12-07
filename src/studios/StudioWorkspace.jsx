@@ -1427,6 +1427,21 @@ export default function StudioWorkspace({
         const overlayChromaKey = /\bgreen screen|key out green\b/i.test(creatorMessage) ? "green" : /\bblue screen|key out blue\b/i.test(creatorMessage) ? "blue" : undefined;
         const requestedTransition = creatorMessage.match(/\b(?:transition|transitions|between clips)[^.\n]{0,35}\b(cut|fade|dissolve|wipe|zoom)\b/i)?.[1]?.toLowerCase() || creatorMessage.match(/\b(cut|fade|dissolve|wipe|zoom)\s+transition\b/i)?.[1]?.toLowerCase();
         const explicitSpeed = Number(creatorMessage.match(/\b(0?\.\d+|[1-4](?:\.\d+)?)\s*x\b/i)?.[1]);
+        const musicSpeedMatch = creatorMessage.match(/\b(?:music|soundtrack|score)\b[^.\n]{0,55}?\b(0?\.\d+|[1-4](?:\.\d+)?)\s*x\b/i);
+        const musicPlaybackRate = musicSpeedMatch
+          ? Math.max(0.5, Math.min(4, Number(musicSpeedMatch[1])))
+          : /\b(?:speed|speeding)\s+up\b[^.\n]{0,35}\b(?:music|soundtrack|score)\b|\b(?:music|soundtrack|score)\b[^.\n]{0,35}\b(?:speed|speeding)\s+up\b/i.test(creatorMessage) ? 1.25
+          : /\b(?:slow|slow down)\b[^.\n]{0,35}\b(?:music|soundtrack|score)\b|\b(?:music|soundtrack|score)\b[^.\n]{0,35}\bslow(?:\s+down)?\b/i.test(creatorMessage) ? 0.85
+          : undefined;
+        const musicOnlySpeed = Number.isFinite(musicPlaybackRate) && /\b(?:music|soundtrack|score)\b/i.test(creatorMessage) && !/\b(?:video|clip|footage)\b/i.test(creatorMessage);
+        const cameraAngle = /\b(?:change|switch|different|new|another)\s+(?:the\s+)?(?:camera\s+)?angle\b|\b(?:high|low|left|right|overhead|top[- ]down|close[- ]up|wide)\s+(?:camera\s+)?angle\b/i.test(creatorMessage);
+        const cameraAngleZoom = /\b(?:close[- ]up|closer|tighten(?:\s+the)?\s+frame)\b/i.test(creatorMessage) ? 1.35
+          : /\b(?:wide angle|wider shot|pull back|wide shot)\b/i.test(creatorMessage) ? 0.85
+          : cameraAngle ? 1.12 : undefined;
+        const cameraAnglePanX = /\b(?:left|camera left)\s+(?:angle|view|framing)\b/i.test(creatorMessage) ? -14
+          : /\b(?:right|camera right)\s+(?:angle|view|framing)\b/i.test(creatorMessage) ? 14 : cameraAngle ? 10 : 0;
+        const cameraAnglePanY = /\b(?:high|overhead|top[- ]down)\s+(?:camera\s+)?angle\b/i.test(creatorMessage) ? -12
+          : /\b(?:low)\s+(?:camera\s+)?angle\b/i.test(creatorMessage) ? 12 : 0;
         const zoomLevel = /\bzoom\s+(?:right )?in\b/i.test(creatorMessage) ? 1.2 : /\bzoom\s+out\b/i.test(creatorMessage) ? 0.85 : Number(creatorMessage.match(/\bzoom\s+(\d{2,3})\s*%/i)?.[1]) / 100;
         const panX = /\bpan\s+left\b/i.test(creatorMessage) ? -12 : /\bpan\s+right\b/i.test(creatorMessage) ? 12 : 0;
         const panY = /\bpan\s+up\b/i.test(creatorMessage) ? -12 : /\bpan\s+down\b/i.test(creatorMessage) ? 12 : 0;
@@ -1469,7 +1484,7 @@ export default function StudioWorkspace({
         const playbackRate = /\b(?:slow motion|slow[- ]?mo|slowmo|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed)\b/i.test(creatorMessage) ? 0.5 :
           /\bquarter speed\b/i.test(creatorMessage) ? 0.25 :
           /\bdouble speed|twice as fast\b/i.test(creatorMessage) ? 2 :
-          Number.isFinite(explicitSpeed) && explicitSpeed >= 0.25 && explicitSpeed <= 4 ? explicitSpeed : undefined;
+          !musicOnlySpeed && Number.isFinite(explicitSpeed) && explicitSpeed >= 0.25 && explicitSpeed <= 4 ? explicitSpeed : undefined;
         setFilmEditCommand({
           id: "film-edit-" + Date.now().toString(36),
           prompt: creatorMessage,
@@ -1491,9 +1506,11 @@ export default function StudioWorkspace({
           splitAtSeconds,
           reorderClips,
           playbackRate,
-          zoom: Number.isFinite(zoomLevel) ? Math.max(0.5, Math.min(3, zoomLevel)) : undefined,
-          panX: panX || undefined,
-          panY: panY || undefined,
+          musicPlaybackRate,
+          zoom: Number.isFinite(zoomLevel) ? Math.max(0.5, Math.min(3, zoomLevel)) : cameraAngleZoom,
+          panX: panX || cameraAnglePanX || undefined,
+          panY: panY || cameraAnglePanY || undefined,
+          autoReframe: autoReframe || cameraAngle || undefined,
           rotation: clipRotation || undefined,
           blur: clipBlur,
           fitMode,
@@ -1526,7 +1543,7 @@ export default function StudioWorkspace({
           brightness: brightnessMatch ? Math.max(50, Math.min(150, Number(brightnessMatch[1]))) : undefined,
           contrast: contrastMatch ? Math.max(50, Math.min(150, Number(contrastMatch[1]))) : undefined,
           saturation: saturationMatch ? Math.max(0, Math.min(200, Number(saturationMatch[1]))) : undefined,
-          overlayRequested,
+          overlayRequested: overlayRequested || /\bmemes?|reaction inserts?|funny cutaways?\b/i.test(creatorMessage),
           overlayOpacity: overlayOpacityMatch ? Math.max(0, Math.min(100, Number(overlayOpacityMatch[1]))) : undefined,
           overlayScale: overlayScaleMatch ? Math.max(5, Math.min(200, Number(overlayScaleMatch[1]))) : undefined,
           overlayBlur: overlayBlurMatch ? Math.max(0, Math.min(24, Number(overlayBlurMatch[1]))) : undefined,
