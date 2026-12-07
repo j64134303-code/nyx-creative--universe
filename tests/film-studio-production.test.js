@@ -950,7 +950,7 @@ test("Every auto-directed film receives licensed music and scene-matched sound b
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
-  assert.match(editor, /wantsAutomaticSoundtrack = Boolean\(autoCommand\.autoDirector \|\| autoCommand\.autoAudioOnly\)/);
+  assert.match(editor, /wantsAutomaticSoundtrack = Boolean\(autoCommand\.autoDirector \|\| autoCommand\.autoAudioOnly \|\| autoCommand\.autoAudioWithEdit\)/);
   assert.match(editor, /scene-matched sound effects ambience field recording/);
   assert.match(editor, /residential gate latch door opening closing footsteps/);
   assert.match(editor, /Kenyan urban street ambience distant traffic passing vehicles/);
@@ -977,4 +977,20 @@ test("Film export refuses a silent or missing soundtrack when automatic sound de
   assert.match(editor, /if \(soundtrackRequired && !hasActiveSavedAudioTrack\)/);
   assert.match(editor, /NYX stopped export because this production requires its soundtrack or sound-effect tracks/);
   assert.match(editor, /selected audio track because its saved project file is missing or unavailable/);
+});
+
+test("AI-video follow-on sound design selects the exact saved source before archive relevance filters", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const sourceSelection = editor.indexOf("const requestedSourceAssetIds = Array.isArray(autoCommand.sourceAssetIds)");
+  const visualSelection = editor.indexOf("const allVisualAssets = assets", sourceSelection);
+  const laterScope = editor.indexOf("const scopedDurationReadyAssets", visualSelection);
+  assert.ok(sourceSelection >= 0 && visualSelection > sourceSelection && laterScope > visualSelection);
+  assert.match(editor.slice(visualSelection, laterScope), /requestedSourceAssetIds\.has\(asset\.id\)/);
+  assert.match(editor, /wantsAutomaticSoundtrack = Boolean\(autoCommand\.autoDirector \|\| autoCommand\.autoAudioOnly \|\| autoCommand\.autoAudioWithEdit\)/);
+});
+
+test("Automatic soundtrack mood matching uses real regular-expression word boundaries", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /new RegExp\("\\\\b" \+ term \+ "\\\\b", "i"\)/);
+  assert.doesNotMatch(editor, /new RegExp\("\\\\\\\\b" \+ term \+ "\\\\\\\\b", "i"\)/);
 });
