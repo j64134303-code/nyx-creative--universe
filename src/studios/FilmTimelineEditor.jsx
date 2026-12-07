@@ -1966,7 +1966,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       ? durationReadyAssets.filter(asset => requestedSourceAssetIds.has(asset.id))
       : durationReadyAssets;
     const mainVisualAssets = scopedDurationReadyAssets.filter(asset => !overlayIds.has(asset.id));
-    const visualAssets = mainVisualAssets.length ? mainVisualAssets : durationReadyAssets;
+    const visualAssets = mainVisualAssets.length ? mainVisualAssets : requestedSourceAssetIds ? [] : durationReadyAssets;
     const unreadableSourceVideos = allVisualAssets.filter(asset =>
       asset.asset_type === "video" &&
       Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) &&
