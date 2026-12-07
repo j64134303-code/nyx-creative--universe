@@ -1259,3 +1259,27 @@ test("Preserving existing clips routes a Film speed edit to the editor, not rese
   assert.match(editor, /Number\.isFinite\(autoCommand\.musicPlaybackRate\)/);
   assert.match(editor, /track\.type === "music"/);
 });
+
+
+test("Direct Film timeline commands pass through the shared NYX CORE chat controller before editor execution", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const start = workspace.indexOf("} else if (isDirectTimelineEdit)");
+  const end = workspace.indexOf("} else if (isVagueFilmFeedback)", start);
+  const branch = workspace.slice(start, end);
+  assert.match(branch, /output = await runStudioRequest\(/);
+  assert.match(branch, /history: previousMessages/);
+  assert.match(branch, /projectId: projectForRequest \|\| null/);
+  assert.match(branch, /workspaceContext/);
+  assert.match(workspace, /controllerAssignments: Array\.isArray\(output\?\.orchestration\?\.selectedStudios\)/);
+});
+
+test("Character Creation and all registered studios share the same NYX CORE request service", async () => {
+  const engine = await read("../src/studios/StudioEngine.js");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const registry = await read("../src/studios/StudioRegistry.js");
+  assert.match(engine, /export async function runStudioRequest/);
+  assert.match(engine, /studioContext: \[studioContext, workspaceContext\]/);
+  assert.match(workspace, /output = await runStudioRequest\(/);
+  assert.match(registry, /id: "characters"/);
+  assert.match(registry, /id: "research"/);
+});
