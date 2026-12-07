@@ -6,7 +6,7 @@ import { getStudio } from "./StudioRegistry";
 class FilmWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { failed: false, message: "" };
+    this.state = { failed: false, message: "", diagnostic: "" };
   }
 
   static getDerivedStateFromError(error) {
@@ -17,7 +17,7 @@ class FilmWorkspaceErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, info) {
-    console.error("NYX Film workspace component failed:", this.props.label, error, info?.componentStack || "");
+    const diagnostic = [error?.stack || "", info?.componentStack || ""].filter(Boolean).join("\n").slice(0, 2400);\n    console.error("NYX Film workspace component failed:", this.props.label, error, info?.componentStack || "");\n    this.setState({ diagnostic });
   }
 
   render() {
