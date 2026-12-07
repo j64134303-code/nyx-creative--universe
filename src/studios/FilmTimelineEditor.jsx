@@ -1841,7 +1841,20 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           }
         }
         if (!entries.length) {
-          throw new Error(skippedSources[0] || "No source video could be analysed or played.");
+          // The media duration/playability check has already succeeded before
+          // this stage. If only the optional scene-analysis seeks fail, keep
+          // the verified sources and let the edit planner use chronological
+          // cuts. Rendering still performs its own media decode checks.
+          if (skippedSources.length) {
+            if (!cancelled) {
+              setAutoShotWindows({});
+              shotAnalysisCompletedRef.current = true;
+              setAutoShotAnalysisCommandId(autoCommand.id);
+              setMessage("Visual scene analysis was unavailable. NYX will use chronological cuts from the verified source footage instead. " + skippedSources[0]);
+            }
+            return;
+          }
+          throw new Error("No source video could be analysed or played.");
         }
         if (!cancelled && skippedSources.length) {
           setMessage("NYX skipped " + skippedSources.length + " unreadable source video(s) and continued with the playable footage.");
