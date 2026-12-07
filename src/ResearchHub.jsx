@@ -152,16 +152,19 @@ function combineSources(content, structuredSources = []) {
     });
 
     if (existing) {
-      const match = combined.find(item => item.url === url);
-
-      if (
-        match &&
-        source?.title &&
-        match.title === getDomainName(url)
-      ) {
-        match.title = decodeEntities(source.title);
+      const match = combined.find(item => {
+        try { return new URL(item.url).href === url; } catch { return false; }
+      });
+      if (match) {
+        if (source?.title && (!match.title || match.title === getDomainName(url))) {
+          match.title = decodeEntities(source.title);
+        }
+        // Preserve structured type, preview, direct download and licence data
+        // when the same URL also appears as a plain citation in the answer.
+        if (typeof source === "object" && source) {
+          Object.assign(match, source, { title: match.title || decodeEntities(source.title || ""), url });
+        }
       }
-
       return;
     }
 
