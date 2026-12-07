@@ -847,8 +847,8 @@ export default function StudioWorkspace({
             if (continuityPayload?.bible && typeof continuityPayload.bible === "object") {
               const canonApproved = continuityPayload.approvalState === "creator-approved";
               continuityBibleContext = (canonApproved
-                ? "CREATOR-APPROVED FILM CONTINUITY BIBLE (binding project canon; do not alter without explicit approval):\\n"
-                : "UNAPPROVED FILM CONTINUITY DRAFT (reference only; do not treat as canon or override creator instructions):\\n") + JSON.stringify(continuityPayload.bible).slice(0, 10000);
+                ? "CREATOR-APPROVED FILM CONTINUITY BIBLE (binding project canon; do not alter without explicit approval):\n"
+                : "UNAPPROVED FILM CONTINUITY DRAFT (reference only; do not treat as canon or override creator instructions):\n") + JSON.stringify(continuityPayload.bible).slice(0, 10000);
             }
           } catch (continuityError) {
             setAssetNotice("The saved continuity bible could not be loaded for this request. Refresh Project Files and retry before production.");
@@ -867,7 +867,7 @@ export default function StudioWorkspace({
               throw new Error("The saved scene and shot plan belongs to a different project.");
             }
             if (Array.isArray(sceneShotPayload?.scenes)) {
-              sceneShotPlanContext = "SAVED FILM SCENE AND SHOT PLAN (shot statuses are preserved; only READY or COMPLETED shots may guide an original AI-video prompt):\\n" + JSON.stringify(sceneShotPayload.scenes).slice(0, 9000);
+              sceneShotPlanContext = "SAVED FILM SCENE AND SHOT PLAN (shot statuses are preserved; only READY or COMPLETED shots may guide an original AI-video prompt):\n" + JSON.stringify(sceneShotPayload.scenes).slice(0, 9000);
               const readyShots = sceneShotPayload.scenes.flatMap(scene =>
                 (Array.isArray(scene.shots) ? scene.shots : [])
                   .filter(shot => ["READY", "COMPLETED"].includes(String(shot.status || "").toUpperCase()))
