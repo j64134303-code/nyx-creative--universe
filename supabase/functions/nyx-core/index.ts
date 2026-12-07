@@ -2581,7 +2581,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         message,
         Boolean(locationEvidence)
       );
-      if (!contentEvidence || !kenyaRelevant || !locationMatches || !actionMatches) return null;
+      if (!contentEvidence || !kenyaRelevant || !actionMatches) return null;
       const downloadUrl = "https://archive.org/download/" + encodeURIComponent(identifier) + "/" + encodeURIComponent(fileName);
       const pageUrl = "https://archive.org/details/" + encodeURIComponent(identifier);
       return {
