@@ -566,7 +566,7 @@ test("automatic soundtrack search uses short mood-focused licensed-audio queries
   assert.ok(editor.includes("sorrowful ambient piano strings cinematic instrumental score"));
   assert.ok(editor.includes("const wantsNaturalSound ="));
   assert.ok(editor.includes("type: \"sfx\""));
-  assert.ok(editor.includes("importOpenverseAudio(candidate, task.type, 0, 1, autoCommand.id)"));
+  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, 0, task\.type === "music" \? clamp\(autoCommand\.musicPlaybackRate \?\? 1, 0\.5, 4\) : 1, autoCommand\.id\)/);
   assert.ok(editor.includes("page_size: \"20\""));
   assert.ok(editor.includes("No licensed soundtrack or natural-sound file was imported."));
   assert.ok(editor.includes("No compatible \" + task.type + \" result was found after three focused searches."));
@@ -791,7 +791,12 @@ test("Research media can be imported into the selected shared project and made a
   assert.match(app, /import \{ saveProjectAsset, importDirectVideoUrl \}/);
   assert.match(app, /Video imported to Project Files/);
   assert.match(app, /Image imported to Project Files/);
+  assert.match(app, /Research document imported to Project Files/);
+  assert.match(app, /documentMimeTypes/);
+  assert.match(app, /isResearchDocument/);
   assert.match(app, /nyx-universal-research/);
+  assert.match(hub, /Download original/);
+  assert.match(hub, /Object\.assign\(match, source/);
   assert.match(app, /NYX should use these source links and any imported Project Files/);
   assert.match(hub, /const result = await onAttach\(references\)/);
   assert.match(app, /projectId=\{activeSharedProjectId \|\| null\}/);
@@ -808,6 +813,31 @@ test("Research Hub exposes Google-style result modes and requests advanced unive
   assert.match(core, /searchDirectives: Record<string, string>/);
   assert.match(core, /createResearchResult\(true, context, client, false, true\)/);
   assert.match(core, /forceAdvanced \? "advanced"/);
+});
+
+
+test("Film chat commands control soundtrack speed, camera reframing and meme overlays", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(workspace, /const musicPlaybackRate = musicSpeedMatch/);
+  assert.match(workspace, /musicPlaybackRate,/);
+  assert.match(workspace, /const cameraAngle =/);
+  assert.match(workspace, /autoReframe: autoReframe \|\| cameraAngle/);
+  assert.match(editor, /playbackRate: type === "music" \? clamp\(autoCommand\.musicPlaybackRate \?\? 1, 0\.5, 4\) : 1/);
+  assert.match(editor, /const memeRequested =/);
+  assert.match(editor, /nextClips\.length > 0/);
+  assert.match(editor, /memeCard: true/);
+  assert.match(editor, /quotedMeme/);
+});
+
+test("Research source metadata survives citation merging and supported documents can be imported", async () => {
+  const hub = await read("../src/ResearchHub.jsx");
+  const app = await read("../src/App.jsx");
+  assert.match(hub, /Object\.assign\(match, source/);
+  assert.match(hub, /source\.downloadUrl &&/);
+  assert.match(app, /const isResearchDocument = \["document", "dataset"\]/);
+  assert.match(app, /documentMimeTypes/);
+  assert.match(app, /assetType: isResearchDocument \? "document"/);
 });
 
 test("Named-place Film searches retain location evidence without making it an import gate", async () => {
@@ -887,7 +917,7 @@ test("Film editor retrieves African wildlife sound effects and exports slowed au
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /african sound\|animal sound\|wildlife sound\|savannah sound/);
   assert.match(editor, /const slowedSound = task\.type === "sfx"/);
-  assert.match(editor, /playbackRate: clamp\(playbackRate, 0\.5, 2\)/);
+  assert.match(editor, /playbackRate: clamp\(playbackRate, 0\.5, 4\)/);
   assert.match(editor, /source\.playbackRate\.value = playbackRate/);
   assert.match(editor, /Speed<select value=\{track\.playbackRate \?\? 1\}/);
 });
