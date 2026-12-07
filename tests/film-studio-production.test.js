@@ -750,7 +750,7 @@ test("Film can source soundtrack and natural ambience while footage is pending",
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /const wantsNaturalSound =/);
   assert.match(editor, /type: "sfx"/);
-  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, 0, 1, autoCommand\.id\)/);
+  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, 0, task\.type === "music" \? clamp\(autoCommand\.musicPlaybackRate \?\? 1, 0\.5, 4\) : 1, autoCommand\.id\)/);
   assert.match(editor, /The film task remains open and will continue when matching footage arrives/);
 });
 
