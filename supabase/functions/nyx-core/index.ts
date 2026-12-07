@@ -4193,9 +4193,9 @@ async function callNYXProvider(
       },
       body: JSON.stringify({
         model: configuration.model,
-        messages: compactProviderMessages(messages),
+        messages: compactProviderMessages(messages, options.maxInputChars),
         temperature: 0.7,
-        max_tokens: Math.max(300, Math.min(1800, Math.floor(Number(options.maxTokens) || 1400))),
+        max_tokens: Math.max(300, Math.min(1800, Math.floor(Number(options.maxTokens) || 600))),
         stream: false,
         tool_choice: "none"
       })
