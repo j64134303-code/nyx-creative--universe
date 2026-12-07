@@ -4329,8 +4329,13 @@ function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxCha
   const compacted = messages.map(message => ({ ...message, content: "" }));
   const systemIndex = messages.findIndex(message => message.role === "system");
   if (systemIndex >= 0) {
-    const systemBudget = Math.min(4_500, Math.max(1_000, Math.floor(maxChars * 0.35)));
-    const systemContent = messages[systemIndex].content.slice(0, systemBudget);
+    const systemBudget = Math.min(2_500, Math.max(1_400, Math.floor(maxChars * 0.5)));
+    const systemSource = messages[systemIndex].content;
+    const prefixBudget = Math.ceil(systemBudget * 0.65);
+    const suffixBudget = Math.max(0, systemBudget - prefixBudget);
+    const systemContent = systemSource.length <= systemBudget
+      ? systemSource
+      : systemSource.slice(0, prefixBudget) + "\\n[NYX context compacted]\\n" + systemSource.slice(-suffixBudget);
     compacted[systemIndex].content = systemContent;
     remaining -= systemContent.length;
   }
@@ -4346,9 +4351,13 @@ async function runNYXIntelligence(
   messages: NYXProviderMessage[],
   options: NYXProviderCallOptions = {}
 ): Promise<NYXProviderResult> {
+  const boundedOptions: NYXProviderCallOptions = {
+    maxInputChars: options.maxInputChars ?? 8_000,
+    maxTokens: options.maxTokens ?? 600
+  };
   if (GROQ_API_KEY) {
     try {
-      return await callNYXProviderWithDiagnostics("groq", messages, options);
+      return await callNYXProviderWithDiagnostics("groq", messages, boundedOptions);
     } catch (error) {
       if (error instanceof NYXProviderError && error.status === 429) {
         // A 429 means Groq's shared token-per-minute budget is exhausted.
@@ -4370,7 +4379,7 @@ async function runNYXIntelligence(
   }
 
   if (OPENROUTER_API_KEY) {
-    return await callNYXProviderWithDiagnostics("openrouter", messages, options);
+    return await callNYXProviderWithDiagnostics("openrouter", messages, boundedOptions);
   }
 
   throw new Error("No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY.");
@@ -5568,7 +5577,7 @@ async function executeStudioCollaboration(
               "Create this studio's contribution now."
             ].join("\n")
           }
-        ], { maxInputChars: 6_500, maxTokens: 500 });
+        ], { maxInputChars: 2_500, maxTokens: 200 });
 
         const output = result.content.trim();
         if (!output) throw new Error("The specialist returned an empty contribution.");
@@ -5692,7 +5701,7 @@ async function executeStudioCollaboration(
           "\n\n" +
           buildStructuredOutputInstructions(detectExplicitMemoryIntent(context.message));
 
-        const integration = await runNYXIntelligence(baseMessages, { maxInputChars: 14_000, maxTokens: 1_400 });
+        const integration = await runNYXIntelligence(baseMessages, { maxInputChars: 4_800, maxTokens: 600 });
         leadParsed = parseNYXOutput(integration.content);
         leadProvider = integration.provider;
         leadModel = integration.model;
