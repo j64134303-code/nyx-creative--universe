@@ -152,17 +152,18 @@ test("Film chat follow-up style requests are routed back through the automatic e
 });
 
 
-test("Direct Film timeline edits bypass creative AI and dispatch to the editor", async () => {
+test("Direct Film timeline edits use the shared NYX CORE controller before editor dispatch", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /const isDirectTimelineEdit = studioId === "film"/);
-  assert.match(workspace, /!explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest &&/);
-  assert.match(workspace, /(!asksForRealMedia \|\| preservesCurrentMediaForEdit) && !asksForAudioTrack/);
-  assert.match(workspace, /meme\|memes\|subtitle\|caption/);
-  assert.match(workspace, /speed\|angle\|framing\|zoom\|crop\|pan/);
   assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \|\|/);
   const directBranch = workspace.indexOf("} else if (isDirectTimelineEdit)");
-  const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
-  assert.ok(directBranch >= 0 && directBranch < aiResearchBranch, "direct editing must run before the AI research request");
+  const vagueBranch = workspace.indexOf("} else if (isVagueFilmFeedback)", directBranch);
+  const researchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
+  assert.ok(directBranch >= 0 && vagueBranch > directBranch && researchBranch > vagueBranch);
+  const directCode = workspace.slice(directBranch, vagueBranch);
+  assert.match(directCode, /await runStudioRequest\(/);
+  assert.match(directCode, /history: previousMessages/);
+  assert.match(directCode, /projectId: projectForRequest \|\| null/);
 });
 
 test("Film timeline avoids the named-song temporal dead zone and keeps research results collapsed", async () => {
@@ -186,10 +187,12 @@ test("Music-speed chat instruction routes to the existing audio track without re
   assert.match(editor, /track\.type === "music"\s*\? \{ \.\.\.track, playbackRate: clamp\(autoCommand\.musicPlaybackRate/);
 });
 
-test("Ordinary Film editing commands do not launch unrelated research and research imports use the server downloader", async () => {
+test("Film edit commands are routed separately from retrieval and research imports use the server downloader", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /const isDirectTimelineEdit = studioId === "film"/);
-  assert.match(workspace, /(!asksForRealMedia \|\| preservesCurrentMediaForEdit) && !asksForAudioTrack/);
+  const directBranch = workspace.indexOf("} else if (isDirectTimelineEdit)");
+  const researchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
+  assert.ok(directBranch >= 0 && researchBranch > directBranch);
+  assert.match(workspace.slice(directBranch, researchBranch), /await runStudioRequest\(/);
   assert.match(workspace, /await importResearchMedia\(/);
   const researchImport = workspace.indexOf("await importResearchMedia({");
   const nextImport = workspace.indexOf("await importDirectVideoUrl({", researchImport);
@@ -275,14 +278,15 @@ test("Film project opening automatically removes duplicate audio tracks after me
 });
 
 
-test("Vague Film feedback asks one concise clarification without calling the creative AI", async () => {
+test("Vague Film feedback returns through the shared chat controller", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /const isVagueFilmFeedback = studioId === "film"/);
-  assert.match(workspace, /this isn't what i wanted\|this is not what i wanted/);
   const clarificationBranch = workspace.indexOf("} else if (isVagueFilmFeedback)");
   const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
   assert.ok(clarificationBranch >= 0 && clarificationBranch < aiResearchBranch);
-  assert.match(workspace, /response: "What should I change in the video\?"/);
+  const clarificationCode = workspace.slice(clarificationBranch, aiResearchBranch);
+  assert.match(clarificationCode, /await runStudioRequest\(/);
+  assert.match(clarificationCode, /history: previousMessages/);
 });
 
 
