@@ -1159,11 +1159,23 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const effectiveAudioTracks = audioTracks.length ? audioTracks : (musicId ? [{ id: "legacy-music", assetId: musicId, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: musicSettings.fadeIn == null ? 0.5 : Number(musicSettings.fadeIn), fadeOut: musicSettings.fadeOut == null ? 0.5 : Number(musicSettings.fadeOut) }] : []);
       const includeClipAudio = prepared.some(item => item.asset.asset_type === "video" && item.clip.audioEnabled !== false);
       const soundtrackRequired = Boolean(autoCommand?.autoDirector || autoCommand?.autoAudioWithEdit || autoCommand?.autoAudioOnly);
-      const hasActiveSavedAudioTrack = effectiveAudioTracks.some(track =>
-        !track.muted && assets.some(asset => asset.id === track.assetId && asset.asset_type === "audio" && asset.signedUrl)
+      const hasUsableAudioTrack = track =>
+        !track.muted &&
+        Number(track.volume ?? 100) > 0 &&
+        Number(track.startAt || 0) < total &&
+        assets.some(asset => asset.id === track.assetId && asset.asset_type === "audio" && asset.signedUrl);
+      const hasActiveSavedAudioTrack = effectiveAudioTracks.some(hasUsableAudioTrack);
+      const requiredSoundDesignTypes = autoCommand?.autoDirector || autoCommand?.autoAudioWithEdit
+        ? ["music", "sfx"]
+        : [];
+      const missingRequiredSoundDesignTypes = requiredSoundDesignTypes.filter(type =>
+        !effectiveAudioTracks.some(track => track.type === type && hasUsableAudioTrack(track))
       );
-      if (soundtrackRequired && !hasActiveSavedAudioTrack) {
-        throw new Error("NYX stopped export because this production requires its soundtrack or sound-effect tracks, but no usable audio track is ready. Wait for sound design to finish or add an audio file before exporting.");
+      if (soundtrackRequired && (!hasActiveSavedAudioTrack || missingRequiredSoundDesignTypes.length)) {
+        const missing = missingRequiredSoundDesignTypes.length
+          ? " Missing required track type(s): " + missingRequiredSoundDesignTypes.join(", ") + "."
+          : "";
+        throw new Error("NYX stopped export because this production requires usable soundtrack audio. " + (missing || "No usable audio track is ready.") + " Wait for sound design to finish or add the missing audio before exporting.");
       }
       if (effectiveAudioTracks.length || includeClipAudio) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
