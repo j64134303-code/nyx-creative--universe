@@ -978,3 +978,13 @@ test("Film export refuses a silent or missing soundtrack when automatic sound de
   assert.match(editor, /NYX stopped export because this production requires its soundtrack or sound-effect tracks/);
   assert.match(editor, /selected audio track because its saved project file is missing or unavailable/);
 });
+
+test("NYX provider call options enforce specialist token and input budgets", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /type NYXProviderCallOptions = \{/);
+  assert.match(core, /options\.maxInputChars/);
+  assert.match(core, /options\.maxTokens/);
+  assert.match(core, /compactProviderMessages\(messages, options\.maxInputChars\)/);
+  assert.match(core, /callNYXProviderWithDiagnostics\("groq", messages, options\)/);
+  assert.match(core, /runNYXIntelligence\(baseMessages, \{ maxInputChars: 14_000, maxTokens: 1_400 \}\)/);
+});
