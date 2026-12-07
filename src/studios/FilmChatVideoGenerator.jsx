@@ -55,6 +55,11 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
 
   async function approveAndGenerate() {
     if (!estimate || !projectId || busy) return;
+    const approvedPrompt = String(prompt || request?.prompt || "").trim().slice(0, 1000);
+    if (!approvedPrompt) {
+      setError("NYX has no video brief to send. Please resend the scene description.");
+      return;
+    }
     if (referenceAssetIds.length && !actorReferenceConsent) {
       setError("Please confirm that you have permission to use any real person's likeness shown in the selected reference images. You can also continue without reference images.");
       return;
@@ -62,7 +67,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
     setBusy(true); setError(""); setSaveMessage("");
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", {
-        body: { action: "video_generate", studioId: "film", projectId, promptText: prompt.trim(), duration, ratio, referenceAssetIds, confirmed: true, approvedCredits: estimate.estimatedCredits }
+        body: { action: "video_generate", studioId: "film", projectId, promptText: approvedPrompt, duration, ratio, referenceAssetIds, confirmed: true, approvedCredits: estimate.estimatedCredits }
       });
       if (invokeError) throw invokeError;
       if (!data?.success || !data?.task?.id) throw new Error(data?.message || data?.error || "The video provider did not return a task.");
