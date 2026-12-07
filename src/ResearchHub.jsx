@@ -1020,6 +1020,11 @@ export default function ResearchHub({ studio, projectId = null, onBack, onAttach
                             <small style={{ color: "#a9a2b5", fontSize: "11px" }}>
                               {source.resourceType || "webpage"} · {source.reuseStatus || "reference-only"}
                             </small>
+                            {source.downloadUrl && (
+                              <a href={source.downloadUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#d0a7ff", fontSize: "12px", textDecoration: "underline", overflowWrap: "anywhere" }}>
+                                Download original {source.resourceType === "image" ? "image" : source.resourceType === "video" ? "video" : source.resourceType === "audio" ? "audio" : "file"}
+                              </a>
+                            )}
                             </div>
                           ))}
                         </div>
