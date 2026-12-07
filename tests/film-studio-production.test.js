@@ -1028,6 +1028,8 @@ test("Film continuity and scene-shot managers are visible, saved to Project File
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /import FilmSceneShotManager from "\.\/FilmSceneShotManager"/);
   assert.match(workspace, /<FilmContinuityManager/);
+  assert.match(workspace, /open=\{showFilmContinuity\}/);
+  assert.match(workspace, /setShowFilmContinuity\(event\.currentTarget\.open\)/);
   assert.match(workspace, /<FilmSceneShotManager/);
   assert.match(workspace, /onSavePlan=\{async \(file, metadata\) =>/);
   assert.match(workspace, /nyx-film-scene-shot-plan\.json/);
