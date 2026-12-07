@@ -35,14 +35,6 @@ function mediaEmbed(url) {
 
 export default function MediaSourceCard({ source, onImport, importing = false }) {
   const media = mediaEmbed(source?.previewUrl || source?.downloadUrl || source?.url || "");
-  const hasReusableLicense = Boolean(
-    source?.downloadUrl &&
-    source?.reuseStatus === "reuse-cleared" &&
-    source?.verified === true &&
-    source?.license &&
-    /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(source.license) &&
-    !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(source.license)
-  );
   const contentAllowed = source?.contentMatchStatus !== false;
   // A direct file may be stored in a private working draft even when its
   // publication licence or filming location is not established.
@@ -54,7 +46,7 @@ export default function MediaSourceCard({ source, onImport, importing = false })
       {source.description && <p style={{ margin: "0 0 9px", color: "#b9abc7", fontSize: 11, lineHeight: 1.45 }}>{source.description}</p>}
       {source.license && <p style={{ margin: "0 0 8px", color: "#9fe2b5", fontSize: 10 }}>Licence: {source.license}{source.fileSizeBytes ? " · " + (source.fileSizeBytes / (1024 * 1024)).toFixed(1) + " MB" : ""}</p>}
       <p style={{ margin: "0 0 8px", color: source.reuseStatus === "reuse-cleared" ? "#9fe2b5" : "#f0c58b", fontSize: 10 }}>
-        {source.reuseStatus === "reuse-cleared" ? "Reuse licence identified" : "Preview only · reuse permission not established"}
+        {source.reuseStatus === "reuse-cleared" ? "Reuse licence identified" : source.downloadUrl ? "Direct file available · private draft only; public reuse permission not established" : "Preview only · reuse permission not established"}
         {source.filmingLocationStatus === "unverified" ? " · filming location not confirmed (not an import blocker)" : ""}
         {source.contentMatchStatus === false ? " · requested action not established" : ""}
       </p>
