@@ -1,9 +1,36 @@
 # NYX production engine and readiness matrix
 
-Last source audit: 2026-12-05
-Current main commit at update: 1ce1fcfa907987a445f21dd03f81eba38afd2dc1
+Last source audit: 2026-12-07
+Current main commit at update: 0c01ada186496265981556daa9cca7f6f0bd32e7
 
 This file records what the repository actually implements. A provider name in code is not proof that its credentials are configured, its account is active, or a workflow has passed an end-to-end test.
+
+## Latest live production audit — 2026-12-07
+
+### Verified now
+- **Automated quality:** 125 tests passed; Vite production build completed successfully (GitHub Actions run 47839202046).
+- **Supabase backend:** `nyx-core` is ACTIVE at version 214, deployed 2026-12-07 14:14:21 UTC, with JWT verification enabled. The deployed source contains the vision-recovery path, provider input/output budgets, sequential specialist handoffs, lead integration prompt and stale-task cleanup.
+- **Storage integrity:** all 56 rows in `nyx_project_assets` have matching objects in the private `nyx-project-assets` bucket: 21 videos, 18 audio files, 16 documents and one image. No missing objects were found.
+- **Task state:** 322 studio tasks are completed and 64 are failed; zero tasks remain in planned, queued or running status. Three old text-only handoffs that had stopped updating were marked failed rather than left appearing active. The 64 failed rows are historical evidence and are not all repaired retroactively.
+- **Studio action coverage:** Film UI actions for research, narration, transcription, music search, shot analysis and video generation/status/inspection/save all have matching `nyx-core` handlers.
+- **Film workspace:** the Continuity Bible is now accessible from the workspace; the Scene & Shot Manager is connected, saves to Project Files, and its saved plan is passed into production context. Only READY/COMPLETED shots are appended to original AI-video prompts.
+- **Automatic sound:** auto-directed productions search/import licensed Openverse music and scene-matched sound effects, save them as project assets, and place them on separate timeline tracks. Each track is tagged to the current production command. Automatic full-film export now requires both a usable music track and a usable SFX track from that command; old unrelated project audio cannot satisfy the gate.
+- **Vision analysis:** incomplete model responses are retried through the configured free multimodal fallback when available. Missing sampled frames are explicitly marked unassessed with zero relevance/quality and are not treated as approved matching footage.
+- **Provider limits:** specialist input/output budgets are now actually applied to Groq/OpenRouter calls. Specialist work is sequential and the lead studio receives completed contributions in a separate bounded prompt.
+
+### Deployment status
+- The GitHub main branch contains the merged Film production changes.
+- The live Supabase `nyx-core` deployment was separately verified at version 214 after the main merge.
+- Cloudflare Pages reported a successful branch preview for commit `2de9b72`: https://8ee9630a.nyx-creative--universe.pages.dev. The subsequent `c221ca9` change updated tests only. The custom production alias https://nyx-creative--universe.pages.dev/ was not independently verified against the merged build in this audit.
+
+### Important boundaries — not yet complete
+- **No full live render was run:** no paid Runway/Kling generation was started. A real AI-generated video has not yet been taken through automatic music + SFX, export, download and playback on Android. The browser's MP4/WebM support and audio sync therefore remain unverified on-device.
+- **Automatic music/SFX is licensed-media selection, not original music or sound-effect composition.** Openverse discovery/import/mixing is implemented; original music generation is not.
+- **Image generation, consistent character-image rendering, full animation/3D rendering and executable game builds remain unimplemented as rendered/build outputs.** Their studio planning interfaces do not count as functioning render engines.
+- **Audiobook assembly and full-length narration export still need an end-to-end playable test.** Groq TTS and transcription paths exist but are subject to provider quotas.
+- **TikTok publishing and the NYX social network remain separate release gates.** Publishing requires account credentials/scopes and live creator-account tests; the Reels/social-network route is not a complete social network.
+
+This audit supersedes older status notes above wherever they conflict. It does not mark NYX as fully production-approved: a real, creator-approved video render and Android playback test are still required.
 
 ## Shared platform
 
