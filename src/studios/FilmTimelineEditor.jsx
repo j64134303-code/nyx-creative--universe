@@ -1124,7 +1124,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       // Inspect real decoded frames before export. This detects frozen/near-frozen
       // source clips without mistaking an intentional still-image shot for motion.
       const motionBrief = [autoCommand?.prompt, title, subtitle].filter(Boolean).join(" ").toLowerCase();
-      const expectsSubjectMotion = /\\b(walk(?:ing)?|run(?:ning)?|dance|dancing|fight|fighting|drive|driving|swim(?:ming)?|fly(?:ing)?|move(?:ment|s)?|chase|jump(?:ing)?|gesture|wave(?:ing)?)\\b/.test(motionBrief);
+      const expectsSubjectMotion = /\b(walk(?:ing)?|run(?:ning)?|dance|dancing|fight|fighting|drive|driving|swim(?:ming)?|fly(?:ing)?|move(?:ment|s)?|chase|jump(?:ing)?|gesture|wave(?:ing)?)\b/.test(motionBrief);
       const motionChecks = [];
       for (const item of prepared) {
         if (item.asset.asset_type !== "video") continue;
@@ -2086,7 +2086,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         (async () => {
           const tasks = [];
           const moodTerms = ["sorrowful", "sorrow", "grief", "sad", "rage", "defiant", "defiance", "emotional", "dark", "hopeful", "determined", "cinematic", "orchestral", "piano", "strings", "folk", "ambient", "instrumental", "funny", "fun", "comedy", "playful", "romantic", "tense", "suspenseful", "uplifting"]
-            .filter(term => new RegExp("\\b" + term + "\\b", "i").test(String(autoCommand.prompt || "")));
+            .filter(term => new RegExp("\b" + term + "\b", "i").test(String(autoCommand.prompt || "")));
           if (wantsMusic) {
             tasks.push({
               type: "music",
