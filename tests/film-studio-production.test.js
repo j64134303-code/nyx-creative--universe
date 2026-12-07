@@ -915,9 +915,13 @@ test("Original AI-video requests bypass external footage research and go straigh
   assert.match(workspace, /setFilmVideoRequest\([\s\S]*?mode: "ai-generation"/);
 });
 
-test("Original AI-video prompt preserves the creator's recent character and scene brief", async () => {
+test("Original AI-video prompt preserves one substantive creator scene brief", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /previousMessages[\s\S]*?\.slice\(-10\)/);
+  assert.match(workspace, /export function buildOriginalVideoPrompt/);
+  assert.match(workspace, /value.length >= 80/);
+  assert.match(workspace, /seen.has\\(key\\)/);
+  assert.match(workspace, /unique.at\\(-1\\)/);
+  assert.match(workspace, /latestBrief.slice\\(0, 1000\\)/);
   assert.match(workspace, /videoPrompt: recentCreatorBrief/);
 });
 
