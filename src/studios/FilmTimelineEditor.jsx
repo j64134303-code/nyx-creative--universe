@@ -1278,7 +1278,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const available = Math.max(0.05, audioBuffer.duration - offset);
           const startAt = clamp(track.startAt || 0, 0, Math.max(0, total - 0.05));
           const requestedDuration = track.outPoint == null ? available : Math.max(0.05, Number(track.outPoint) - offset);
-          const playbackRate = clamp(track.playbackRate ?? 1, 0.5, 2);
+          const playbackRate = clamp(track.playbackRate ?? 1, 0.5, 4);
           const clipDuration = Math.min(available, requestedDuration, Math.max(0.05, total - startAt) * playbackRate);
           const level = clamp(track.volume ?? 80, 0, 100) / 100 * (track.type === "music" && hasDialogueTrack ? 0.32 : 1);
           const fadeIn = Math.min(clipDuration, Math.max(0, Number(track.fadeIn) || 0));
@@ -2193,7 +2193,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                   solo: false,
                   pan: 0,
                   bass: 0,
-                  treble: 0
+                  treble: 0,
+                  playbackRate: task.type === "music" ? clamp(autoCommand.musicPlaybackRate ?? 1, 0.5, 4) : 1
                 }]);
                 if (task.type === "music") setMusicId(generatedAsset.id);
                 importedCount += 1;
@@ -2226,7 +2227,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               const slowedSound = task.type === "sfx" && /\bslow(?:ed|ing)?\b/i.test(prompt);
               const imported = slowedSound
                 ? await importOpenverseAudio(candidate, task.type, 0, 0.75, autoCommand.id)
-                : await importOpenverseAudio(candidate, task.type, 0, 1, autoCommand.id);
+                : await importOpenverseAudio(candidate, task.type, 0, task.type === "music" ? clamp(autoCommand.musicPlaybackRate ?? 1, 0.5, 4) : 1, autoCommand.id);
               if (!imported) {
                 failures.push(task.type + ": " + (autoAudioStatusRef.current || "the file could not be imported"));
                 continue;
@@ -2424,7 +2425,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             : /riser|swish|whoosh|impact|sfx|sound.?effect|foley/.test(audioName) ? "sfx"
             : track.type;
           return { ...track, type: correctedType,
-            ...(correctedType === "music" ? { volume: Math.min(Number(track.volume ?? 35), 35), fadeIn: Math.max(Number(track.fadeIn ?? 0), 0.5), fadeOut: Math.max(Number(track.fadeOut ?? 0), 0.5) } : {}),
+            ...(correctedType === "music" ? { volume: Math.min(Number(track.volume ?? 35), 35), fadeIn: Math.max(Number(track.fadeIn ?? 0), 0.5), fadeOut: Math.max(Number(track.fadeOut ?? 0), 0.5), ...(Number.isFinite(autoCommand.musicPlaybackRate) ? { playbackRate: clamp(autoCommand.musicPlaybackRate, 0.5, 4) } : {}) } : {}),
             ...(correctedType === "dialogue" ? { volume: Math.max(Number(track.volume ?? 90), 85) } : {})
           };
         }).filter(track => {
@@ -2465,20 +2466,23 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     // Add requested meme/reaction beats at real cut points. Prefer creator-supplied
     // meme media; otherwise create original, editable meme-style intertitles.
     const memeRequested = /\b(memes?|reaction inserts?|funny cutaways?|meme interludes?)\b/i.test(prompt) && !/\b(?:no|without|do not|don't|dont|never)\b[\s\S]{0,28}\bmemes?\b/i.test(prompt);
-    if (memeRequested && nextClips.length > 1) {
+    if (memeRequested && nextClips.length > 0) {
       const memeAssets = assets.filter(asset =>
         ["image", "video"].includes(asset.asset_type) && asset.signedUrl &&
         /meme|reaction|sticker|funny|laugh|emoji|gif/i.test(String(asset.file_name || ""))
       );
-      const quotedMeme = String(autoCommand.prompt || "").match(/(?:meme|caption)\s*[:=]\s*["“]([^"”]{2,100})["”]/i)?.[1];
+      const quotedMeme = String(autoCommand.prompt || "").match(/(?:meme|caption|saying|says|text)\s*(?:[:=]|that says|saying)?\s*["“]([^"”]{2,100})["”]/i)?.[1] ||
+        String(autoCommand.prompt || "").match(/["“]([^"”]{2,100})["”]/)?.[1];
       let cursor = 0;
-      const memeLayers = nextClips.slice(0, -1).map((clip, index) => {
+      const memeLayers = (nextClips.length === 1 ? [nextClips[0]] : nextClips.slice(0, -1)).map((clip, index) => {
         const sourceAsset = visualAssets.find(asset => asset.id === clip.id);
         const rate = sourceAsset?.asset_type === "video" ? clipAverageRate(clip) : 1;
-        cursor += Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate;
-        if ((index + 1) % 2 !== 0) return null;
+        const clipLength = Math.max(0.5, Number(clip.end) - Number(clip.start)) / rate;
+        cursor += clipLength;
+        if (nextClips.length > 1 && (index + 1) % 2 !== 0) return null;
         const memeAsset = memeAssets.length ? memeAssets[index % memeAssets.length] : null;
-        const timing = { startAt: Math.max(0, cursor - 0.65), endAt: cursor + 0.65 };
+        const memeAt = nextClips.length === 1 ? clipLength * 0.5 : cursor;
+        const timing = { startAt: Math.max(0, memeAt - 0.65), endAt: memeAt + 0.65 };
         if (memeAsset) {
           return {
             id: "nyx-auto-meme-" + autoCommand.id + "-" + index,
@@ -2609,7 +2613,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         : type === "dialogue" ? clamp(autoCommand.dialogueVolume ?? 90, 0, 100) : clamp(autoCommand.sfxVolume ?? 72, 0, 100),
       muted: type === "music" ? Boolean(autoCommand.muteMusic) : type === "dialogue" ? Boolean(autoCommand.muteDialogue) : Boolean(autoCommand.muteSfx),
       fadeIn: autoCommand.audioFadeIn ?? (type === "music" ? 0.5 : 0.15),
-      fadeOut: autoCommand.audioFadeOut ?? (type === "music" ? 0.5 : 0.3)
+      fadeOut: autoCommand.audioFadeOut ?? (type === "music" ? 0.5 : 0.3),
+      playbackRate: type === "music" ? clamp(autoCommand.musicPlaybackRate ?? 1, 0.5, 4) : 1
     }));
     setAudioTracks(nextAudioTracks);
     const firstMusic = nextAudioTracks.find(track => track.type === "music");
