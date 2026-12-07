@@ -5318,6 +5318,31 @@ function buildNYXResponseData(
    falsely marking them as executed.
 ------------------------- */
 
+async function markStaleStudioContributions(
+  client: ReturnType<typeof createUserSupabaseClient>,
+  context: RequestContext
+): Promise<void> {
+  if (!context.projectId) return;
+  const staleBefore = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  const { error } = await client
+    .from("nyx_studio_tasks")
+    .update({
+      status: "failed",
+      error_message: "This studio contribution stopped updating and was marked stale after 30 minutes. NYX did not retry or claim an external media action.",
+      completed_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    })
+    .eq("project_id", context.projectId)
+    .eq("user_id", context.user.id)
+    .in("task_type", ["lead_studio_work", "studio_handoff"])
+    .in("status", ["planned", "queued", "running"])
+    .lt("updated_at", staleBefore);
+  if (error) {
+    // A cleanup failure must never block a new creator request.
+    console.warn("NYX could not mark stale studio contributions.", error.message);
+  }
+}
+
 async function persistStudioTaskPlan(
   client: ReturnType<typeof createUserSupabaseClient>,
   context: RequestContext,
@@ -6709,6 +6734,7 @@ async function handleNYXRequest(
     // A single-studio request is handled by one AI call. Do not create a
     // redundant task record or run a second lead-studio integration pass.
     // Persist handoff plans only when at least one supporting studio is selected.
+    if (context.projectId) await markStaleStudioContributions(client, context);
     const taskPlan = canonIntent === "none" && orchestration.selectedStudios.length > 1
       ? await persistStudioTaskPlan(client, context, orchestration)
       : [];
