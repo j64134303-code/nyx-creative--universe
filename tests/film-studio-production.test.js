@@ -164,6 +164,16 @@ test("Direct Film timeline edits bypass creative AI and dispatch to the editor",
   assert.ok(directBranch >= 0 && directBranch < aiResearchBranch, "direct editing must run before the AI research request");
 });
 
+test("Film timeline avoids the named-song temporal dead zone and keeps research results collapsed", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const namedSongDeclaration = editor.indexOf('const namedSongRequest =');
+  const wantsMusicDeclaration = editor.indexOf('const wantsMusic =');
+  assert.ok(namedSongDeclaration >= 0 && wantsMusicDeclaration > namedSongDeclaration, "namedSongRequest must be initialized before wantsMusic reads it");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /<details className="nyx-chat-sources">/);
+  assert.doesNotMatch(workspace, /<details className="nyx-chat-sources" open=/);
+});
+
 test("Ordinary Film editing commands do not launch unrelated research and research imports use the server downloader", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /const isDirectTimelineEdit = studioId === "film"/);
