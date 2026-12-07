@@ -48,7 +48,7 @@ import {
   editStudioMessage,
   updateStudioConversationProject
 } from "./StudioEngine";
-import { deleteProjectAsset, importDirectVideoUrl, listProjectAssets, saveProjectAsset } from "./ProjectAssets";
+import { deleteProjectAsset, importResearchMedia, listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import "./studios.css";
 import MessageContent from "../components/MessageContent";
 import FilmTimelineEditor from "./FilmTimelineEditor";
@@ -960,10 +960,10 @@ export default function StudioWorkspace({
       // already owns the clips, rendering, narration, captions and audio tasks.
       // Route concrete edit commands straight to its local command parser.
       const isDirectTimelineEdit = studioId === "film" && Boolean(projectForRequest) &&
-        hasVideoProjectAssets && !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest && !asksForRealMedia &&
-        /\b(edit|assemble|combine|join|arrange|reorder|trim|cut|split|transition|colour|color|grade|cinematic|documentary|dramatic|emotional|opening|ending|closing|title|overlay|subtitle|caption|narration|voiceover|voice-over|dialogue|soundtrack|music|song|sound effects?|sfx|export|render|auto.?reframe|freeze frame|hold frame|stabili[sz]e|motion track|track the subject|remove .*background|green screen|blue screen|polish|refine|enhance|improve)\b/i.test(creatorMessage) &&
+        !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest && !asksForRealMedia && !asksForAudioTrack &&
+        /\b(edit|assemble|combine|join|arrange|reorder|trim|cut|split|transition|colour|color|grade|cinematic|documentary|dramatic|emotional|opening|ending|closing|title|overlay|meme|memes|subtitle|caption|narration|voiceover|voice-over|dialogue|soundtrack|music|song|sound effects?|sfx|export|render|auto.?reframe|freeze frame|hold frame|stabili[sz]e|motion track|track the subject|remove .*background|green screen|blue screen|polish|refine|enhance|improve|speed|angle|framing|zoom|crop|pan)\b/i.test(creatorMessage) &&
         !(/\b(?:find|search|research|retrieve|download)\b[\s\S]{0,70}\b(?:videos?|clips?|footage)\b/i.test(creatorMessage) && !/\b(?:edit|assemble|combine|make|create|produce)\b/i.test(creatorMessage));
-       // Vague dissatisfaction is a clarification moment, not an AI-writing task.
+      // Vague dissatisfaction is a clarification moment, not an AI-writing task.
        // Keep it local so provider rate limits cannot turn a simple follow-up into an error.
        const isVagueFilmFeedback = studioId === "film" && Boolean(projectForRequest) &&
          hasVideoProjectAssets && !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest &&
@@ -1162,19 +1162,23 @@ export default function StudioWorkspace({
           );
           if (alreadySaved) continue;
           try {
-            await importDirectVideoUrl({
+            await importResearchMedia({
               projectId: projectForRequest,
               studioId: "film",
-              url: source.downloadUrl,
-              sourceUrl: source.url,
-              creator: source.creator || "",
-              sourceTitle: source.title || "",
-              description: source.description || "",
-              license: source.license || "",
-              licenseUrl: source.licenseUrl || "",
-              attribution: source.attribution || "",
-              locationEvidence: source.locationEvidence || "",
-              contentEvidence: source.contentEvidence || ""
+              mediaType: "video",
+              source: {
+                url: source.url,
+                downloadUrl: source.downloadUrl,
+                title: source.title || "",
+                platform: source.platform || "",
+                creator: source.creator || "",
+                license: source.license || "",
+                licenseUrl: source.licenseUrl || "",
+                attribution: source.attribution || "",
+                locationEvidence: source.locationEvidence || "",
+                contentEvidence: source.contentEvidence || "",
+                reuseStatus: source.reuseStatus || "unverified"
+              }
             });
             importedResearchSources.push(source);
           } catch (importError) {
@@ -1188,7 +1192,7 @@ export default function StudioWorkspace({
         }
         const sourceNotes = [
           ...researchSources.slice(0, 5).map(source => "[DOWNLOADABLE VIDEO — RIGHTS STATUS SEPARATE] " + [source.title, source.description, source.locationEvidence || "Filming location unverified"].filter(Boolean).join(" — ")),
-          ...referenceLeads.slice(0, 12).map(source => "[REFERENCE ONLY — RIGHTS/LOCATION REVIEW] " + [source.title, source.description].filter(Boolean).join(" — "))
+          ...referenceLeads.slice(0, 3).map(source => "[REFERENCE ONLY — RIGHTS/LOCATION REVIEW] " + [source.title, source.description].filter(Boolean).join(" — "))
         ].join("\n");
         const researchPrompt = [
           creatorMessage,
@@ -1226,7 +1230,7 @@ export default function StudioWorkspace({
                       ? "\n\nYour researched visual direction is ready. Review the render estimate below before spending credits."
                       : "\n\nYour research references have been attached to this editing brief. NYX is preparing the edit."
           ),
-          sources: asksForRealMedia ? [...researchSources, ...referenceLeads] : [...(filmResearch?.sources || []), ...researchSources, ...referenceLeads],
+          sources: asksForRealMedia ? [...researchSources.slice(0, 5), ...referenceLeads.slice(0, 3)] : [...(filmResearch?.sources || []).slice(0, 5), ...researchSources.slice(0, 5), ...referenceLeads.slice(0, 3)],
           research: filmResearch?.research || null,
           provider: filmResearch?.provider || "NYX Film + Research",
           deliverables: filmResearch?.deliverables || [],
