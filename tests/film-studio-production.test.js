@@ -400,11 +400,12 @@ test("fresh Auto Director edits remove stale overlays and captions and exclude p
 });
 
 
-test("Location-verified direct video files can enter private drafts without public reuse clearance", async () => {
+test("Direct video files can enter private drafts without location or public reuse clearance", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /downloadUrl,\s*license/);
+  assert.doesNotMatch(core, /!locationMatches/);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /source\.verified === true/);
+  assert.doesNotMatch(workspace, /source\.verified === true/);
   assert.match(workspace, /source\.downloadUrl/);
   assert.doesNotMatch(workspace, /source\.downloadUrl[\s\S]{0,250}CC0\|CC BY/);
   const assets = await read("../src/studios/ProjectAssets.js");
@@ -513,7 +514,7 @@ test("direct publisher video files can be imported privately after topic checks 
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(workspace, /isDirectPublisherFile = source\.resourceType === "video" && Boolean\(source\.downloadUrl\) && !playerOnlySource/);
   assert.ok(workspace.includes("youtube\\.com|youtu\\.be|facebook\\.com|instagram\\.com|tiktok\\.com|vimeo\\.com"));
-  assert.match(workspace, /source\.verified === true/);
+  assert.doesNotMatch(workspace, /source\.verified === true/);
   assert.doesNotMatch(workspace, /!requiresKenyaLocationEvidence \|\| Boolean\(source\.locationEvidence\)/);
   assert.match(workspace, /Location is descriptive metadata, not an eligibility gate/);
   assert.match(core, /Search-result metadata suggests a Kenya protest\/public-unrest connection/);
@@ -707,7 +708,7 @@ test("Film fallback retrieval does not require location metadata and can import 
   const fallback = workspace.slice(fallbackStart, fallbackEnd);
   assert.ok(fallbackStart >= 0 && fallbackEnd > fallbackStart);
   assert.match(fallback, /isDirectPublisherFile = source\.resourceType === "video"/);
-  assert.match(fallback, /source\.verified === true/);
+  assert.doesNotMatch(fallback, /source\.verified === true/);
   assert.match(fallback, /Boolean\(source\.contentEvidence\)/);
   assert.doesNotMatch(fallback, /source\.locationEvidence/);
   assert.match(fallback, /playerOnlySource/);
@@ -879,7 +880,7 @@ test("Video retrieval does not import files whose descriptions omit the requeste
   assert.match(retrieval, /function requestedVideoSubjectMatches/);
   assert.match(retrieval, /contentMatchStatus: requestedVideoActionMatches/);
   assert.match(retrieval, /item\.contentMatchStatus === false/);
-  assert.match(retrieval, /Import disabled — requested action not established/);
+  assert.match(retrieval, /Import disabled — requested subject\/action not established/);
 });
 
 test("Film editor retrieves African wildlife sound effects and exports slowed audio tracks", async () => {
