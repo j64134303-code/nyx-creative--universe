@@ -986,7 +986,7 @@ test("NYX provider call options enforce specialist token and input budgets", asy
   assert.match(core, /options\.maxTokens/);
   assert.match(core, /compactProviderMessages\(messages, options\.maxInputChars\)/);
   assert.match(core, /const systemIndex = messages\.findIndex\(message => message\.role === "system"\)/);
-  assert.match(core, /const systemBudget = Math\.min\(4_500, Math\.max\(1_000, Math\.floor\(maxChars \* 0\.35\)\)\)/);
+  assert.match(core, /const systemBudget = Math\.min\(2_500, Math\.max\(1_400, Math\.floor\(maxChars \* 0\.5\)\)\)/);
   assert.match(core, /callNYXProviderWithDiagnostics\("groq", messages, options\)/);
-  assert.match(core, /runNYXIntelligence\(baseMessages, \{ maxInputChars: 14_000, maxTokens: 1_400 \}\)/);
+  assert.match(core, /runNYXIntelligence\(baseMessages, \{ maxInputChars: 4_800, maxTokens: 600 \}\)/);
 });
