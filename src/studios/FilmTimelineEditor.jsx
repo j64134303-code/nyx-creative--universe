@@ -2086,7 +2086,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         (async () => {
           const tasks = [];
           const moodTerms = ["sorrowful", "sorrow", "grief", "sad", "rage", "defiant", "defiance", "emotional", "dark", "hopeful", "determined", "cinematic", "orchestral", "piano", "strings", "folk", "ambient", "instrumental", "funny", "fun", "comedy", "playful", "romantic", "tense", "suspenseful", "uplifting"]
-            .filter(term => new RegExp("\b" + term + "\b", "i").test(String(autoCommand.prompt || "")));
+            .filter(term => new RegExp("\\b" + term + "\\b", "i").test(String(autoCommand.prompt || "")));
           if (wantsMusic) {
             tasks.push({
               type: "music",
