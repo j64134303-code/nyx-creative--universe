@@ -958,6 +958,8 @@ export default function StudioWorkspace({
       // Direct timeline work must never wait for the creative model. The editor
       // already owns the clips, rendering, narration, captions and audio tasks.
       // Route concrete edit commands straight to its local command parser.
+      const asksForAudioTrack = studioId === "film" &&
+        /\b(find|search|source|retrieve|download|fetch|obtain|add|include|use)\b[\s\S]{0,100}\b(music|soundtrack|score|song|track|audio)\b/i.test(creatorMessage);
       const isDirectTimelineEdit = studioId === "film" && Boolean(projectForRequest) &&
         !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest && !asksForRealMedia && !asksForAudioTrack &&
         /\b(edit|assemble|combine|join|arrange|reorder|trim|cut|split|transition|colour|color|grade|cinematic|documentary|dramatic|emotional|opening|ending|closing|title|overlay|meme|memes|subtitle|caption|narration|voiceover|voice-over|dialogue|soundtrack|music|song|sound effects?|sfx|export|render|auto.?reframe|freeze frame|hold frame|stabili[sz]e|motion track|track the subject|remove .*background|green screen|blue screen|polish|refine|enhance|improve|speed|angle|framing|zoom|crop|pan)\b/i.test(creatorMessage) &&
@@ -968,8 +970,6 @@ export default function StudioWorkspace({
          hasVideoProjectAssets && !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest &&
          /\b(this isn't what i wanted|this is not what i wanted|not what i asked for|that's not right|that is not right|wrong result|not the result|redo it|try again)\b/i.test(creatorMessage) &&
          !/\b(change|make|add|remove|replace|use|keep|cut|trim|edit|fix|include|exclude)\b/i.test(creatorMessage);
-      const asksForAudioTrack = studioId === "film" &&
-        /\b(find|search|source|retrieve|download|fetch|obtain|add|include|use)\b[\s\S]{0,100}\b(music|soundtrack|score|song|track|audio)\b/i.test(creatorMessage);
       const shouldSearchAudioOnly = studioId === "film" && Boolean(projectForRequest) && !hasVisualProjectAssets &&
         /\b(find|search|source|retrieve|add|include|put|place|choose)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(creatorMessage);
       // Only treat a message as a Runway status question when the creator
