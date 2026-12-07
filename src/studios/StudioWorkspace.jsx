@@ -1118,7 +1118,6 @@ export default function StudioWorkspace({
             ? fileSize > 0 && fileSize <= 50 * 1024 * 1024
             : isDirectPublisherFile;
           return (isArchiveFile || isDirectPublisherFile) &&
-            source.verified === true &&
             Boolean(source.contentEvidence) &&
             Boolean(source.downloadUrl) &&
             sizeValid;
