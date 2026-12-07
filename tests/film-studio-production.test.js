@@ -994,3 +994,56 @@ test("Automatic soundtrack mood matching uses real regular-expression word bound
   assert.match(editor, /new RegExp\("\\\\b" \+ term \+ "\\\\b", "i"\)/);
   assert.doesNotMatch(editor, /new RegExp\("\\\\\\\\b" \+ term \+ "\\\\\\\\b", "i"\)/);
 });
+
+test("NYX provider call options enforce specialist token and input budgets", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /type NYXProviderCallOptions = \{/);
+  assert.match(core, /options\.maxInputChars/);
+  assert.match(core, /options\.maxTokens/);
+  assert.match(core, /compactProviderMessages\(messages, options\.maxInputChars\)/);
+  assert.match(core, /const systemIndex = messages\.findIndex\(message => message\.role === "system"\)/);
+  assert.match(core, /const systemBudget = Math\.min\(2_500, Math\.max\(1_400, Math\.floor\(maxChars \* 0\.5\)\)\)/);
+  assert.match(core, /callNYXProviderWithDiagnostics\("groq", messages, boundedOptions\)/);
+  assert.match(core, /runNYXIntelligence\(baseMessages, \{ maxInputChars: 4_800, maxTokens: 600 \}\)/);
+});
+
+test("Film visual analysis recovers JSON fences and marks missing sampled frames unassessed", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /function parseFilmSceneAnalysis\(raw: string, expectedFrames/);
+  assert.match(core, /const extracted = extractJSONContent\(raw\)/);
+  assert.match(core, /assessmentStatus: "unassessed"/);
+  assert.match(core, /relevance: 0/);
+  assert.match(core, /unassessedFrameIds/);
+  assert.match(core, /No frame was approved/);
+});
+
+test("Film visual analysis retries incomplete model output through the free multimodal fallback", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /\(!analysis \|\| !analysis\.complete\).*OPENROUTER_API_KEY/);
+  assert.match(core, /requestOpenRouterVision/);
+  assert.match(core, /fallbackAnalysis\.unassessedFrameIds\.length < analysis\.unassessedFrameIds\.length/);
+});
+
+test("Film continuity and scene-shot managers are visible, saved to Project Files, and passed into production context", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /import FilmSceneShotManager from "\.\/FilmSceneShotManager"/);
+  assert.match(workspace, /<FilmContinuityManager/);
+  assert.match(workspace, /<FilmSceneShotManager/);
+  assert.match(workspace, /onSavePlan=\{async \(file, metadata\) =>/);
+  assert.match(workspace, /nyx-film-scene-shot-plan\.json/);
+  assert.match(workspace, /SAVED FILM SCENE AND SHOT PLAN/);
+  assert.match(workspace, /sceneShotPlanContext/);
+  assert.match(workspace, /sceneShotPlanPrompt/);
+  assert.match(workspace, /\.filter\(shot => \["READY", "COMPLETED"\]\.includes/);
+  assert.match(workspace, /Shot direction:/);
+});
+
+test("NYX marks stale text handoffs failed without expiring paid video-generation tasks", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /async function markStaleStudioContributions/);
+  assert.match(core, /Date\.now\(\) - 30 \* 60 \* 1000/);
+  assert.match(core, /\.in\("task_type", \["lead_studio_work", "studio_handoff"\]\)/);
+  assert.match(core, /\.in\("status", \["planned", "queued", "running"\]\)/);
+  assert.match(core, /if \(context\.projectId\) await markStaleStudioContributions\(client, context\)/);
+  assert.doesNotMatch(core.slice(core.indexOf("async function markStaleStudioContributions"), core.indexOf("async function persistStudioTaskPlan")), /runway_video_generation/);
+});
