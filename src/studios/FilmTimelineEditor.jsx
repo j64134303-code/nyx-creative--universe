@@ -1959,8 +1959,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         return { asset, score: hintScore + taggedScore };
       }).filter(item => item.score > 0).sort((a,b) => b.score - a.score).slice(0, multiOverlay ? 4 : 1).map(item => item.asset) : [];
     const overlayIds = new Set(overlayAssets.map(asset => asset.id));
-    const mainVisualAssets = durationReadyAssets.filter(asset => !overlayIds.has(asset.id));
-    const visualAssets = mainVisualAssets.length ? mainVisualAssets : durationReadyAssets;
+    const requestedSourceAssetIds = Array.isArray(autoCommand.sourceAssetIds) && autoCommand.sourceAssetIds.length
+      ? new Set(autoCommand.sourceAssetIds.filter(value => typeof value === "string"))
+      : null;
+    const scopedDurationReadyAssets = requestedSourceAssetIds
+      ? durationReadyAssets.filter(asset => requestedSourceAssetIds.has(asset.id))
+      : durationReadyAssets;
+    const mainVisualAssets = scopedDurationReadyAssets.filter(asset => !overlayIds.has(asset.id));
+    const visualAssets = mainVisualAssets.length ? mainVisualAssets : requestedSourceAssetIds ? [] : durationReadyAssets;
     const unreadableSourceVideos = allVisualAssets.filter(asset =>
       asset.asset_type === "video" &&
       Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) &&
@@ -2006,7 +2012,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         /\b(add|include|find|search|source|retrieve|create|make|build|prepare|compose|mix)\b/i.test(prompt));
       const wantsMusic = wantsAutomaticSoundtrack || /\b(music|soundtrack|score|song|orchestral|instrumental)\b/i.test(prompt);
       const wantsNaturalSound = wantsAutomaticSoundtrack || /\b(natural sound|wildlife ambience|nature ambience|animal calls|sound effects?|foley|waterfall|birds|wind|forest ambience|ambient|ambience|african sound|animal sound|wildlife sound|savannah sound)\b/i.test(prompt);
-      const audioOnlyRequest = wantsAudio && !autoCommand.autoDirector;
+      const audioOnlyRequest = wantsAudio && !autoCommand.autoDirector && !autoCommand.autoAudioWithEdit;
       if (wantsAudio && onSaveAudio && autoAudioCommandRef.current !== autoCommand.id) {
         autoAudioCommandRef.current = autoCommand.id;
         setAutoAudioPending(true);
@@ -2100,7 +2106,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             setAutoAudioPending(false);
           }
         })();
-        return;
+        if (!autoCommand.autoAudioWithEdit) return;
       }
       if (audioOnlyRequest && autoAudioCommandRef.current === autoCommand.id) return;
       // Do not consume a full-film command because footage has not arrived yet.
