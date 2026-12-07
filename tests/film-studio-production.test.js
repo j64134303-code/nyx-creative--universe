@@ -178,12 +178,12 @@ test("Film timeline avoids the named-song temporal dead zone and keeps research 
 test("Music-speed chat instruction routes to the existing audio track without research or timeline rebuild", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /preservesCurrentMediaForEdit[\\s\\S]*?\\/\\b\\(\?:edit\\|speed\\|change\\|adjust\\|trim\\|cut\\|add\\|remove\\|apply\\|make\\)\\b\\/i\.test\\(creatorMessage\\)/);
-  assert.match(workspace, /const musicSpeedMatch = creatorMessage\\.match/);
+  assert.ok(workspace.includes(String.raw`/\b(?:edit|speed|change|adjust|trim|cut|add|remove|apply|make)\b/i.test(creatorMessage);`));
+  assert.match(workspace, /const musicSpeedMatch = creatorMessage\.match/);
   assert.match(workspace, /musicPlaybackRate,/);
   assert.match(workspace, /preserveTimeline: explicitEditOnly/);
-  assert.match(editor, /autoCommand\\.preserveTimeline && !autoCommand\\.autoDirector && Number\\.isFinite\\(autoCommand\\.musicPlaybackRate\\)/);
-  assert.match(editor, /track\\.type === "music"\\s*\\? \\{ \\.\\.\\.track, playbackRate: clamp\\(autoCommand\\.musicPlaybackRate/);
+  assert.match(editor, /autoCommand\.preserveTimeline && !autoCommand\.autoDirector && Number\.isFinite\(autoCommand\.musicPlaybackRate\)/);
+  assert.match(editor, /track\.type === "music"\s*\? \{ \.\.\.track, playbackRate: clamp\(autoCommand\.musicPlaybackRate/);
 });
 
 test("Ordinary Film editing commands do not launch unrelated research and research imports use the server downloader", async () => {
