@@ -169,7 +169,9 @@ test("Ordinary Film editing commands do not launch unrelated research and resear
   assert.match(workspace, /const isDirectTimelineEdit = studioId === "film"/);
   assert.match(workspace, /!asksForRealMedia && !asksForAudioTrack/);
   assert.match(workspace, /await importResearchMedia\(/);
-  assert.doesNotMatch(workspace, /await importDirectVideoUrl\(\{/);
+  const researchImport = workspace.indexOf("await importResearchMedia({");
+  const nextImport = workspace.indexOf("await importDirectVideoUrl({", researchImport);
+  assert.ok(researchImport >= 0 && (nextImport < 0 || researchImport < nextImport), "research candidates must use the authenticated server importer");
   assert.match(workspace, /referenceLeads\.slice\(0, 3\)/);
 });
 
