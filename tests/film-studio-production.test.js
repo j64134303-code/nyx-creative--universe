@@ -945,3 +945,16 @@ test("Original AI-video generation sends one deduplicated brief within Kling's 1
   assert.match(generator, /promptText: approvedPrompt/);
   assert.match(core, /Kling accepts up to 1,000/);
 });
+
+test("Every auto-directed film receives licensed music and scene-matched sound by default", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
+  assert.match(editor, /wantsAutomaticSoundtrack = Boolean\(autoCommand\.autoDirector \|\| autoCommand\.autoAudioOnly\)/);
+  assert.match(editor, /scene-matched sound effects ambience field recording/);
+  assert.match(editor, /residential gate latch door opening closing footsteps/);
+  assert.match(editor, /Kenyan urban street ambience distant traffic passing vehicles/);
+  assert.match(generator, /onSaveVideo\(data\.asset \|\| null\)/);
+  assert.match(workspace, /autoAudioOnly: true/);
+  assert.match(workspace, /Automatically complete the sound design for the newly saved AI-generated video/);
+});
