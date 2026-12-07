@@ -17,8 +17,10 @@ export function analyzeMotionSequence(frames = [], options = {}) {
     let changed = 0;
     let sampled = 0;
     // A stride keeps the check inexpensive on lower-memory mobile devices.
-    for (let index = 0; index < current.length; index += 16) {
-      const delta = Math.abs(Number(current[index]) - Number(previous[index]));
+    for (let index = 0; index + 2 < current.length; index += 16) {
+      const previousLuma = Number(previous[index]) * 0.299 + Number(previous[index + 1]) * 0.587 + Number(previous[index + 2]) * 0.114;
+      const currentLuma = Number(current[index]) * 0.299 + Number(current[index + 1]) * 0.587 + Number(current[index + 2]) * 0.114;
+      const delta = Math.abs(currentLuma - previousLuma);
       difference += delta;
       if (delta > threshold) changed += 1;
       sampled += 1;
