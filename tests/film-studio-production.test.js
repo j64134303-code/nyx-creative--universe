@@ -157,7 +157,7 @@ test("Direct Film timeline edits bypass creative AI and dispatch to the editor",
   assert.match(workspace, /hasVideoProjectAssets && !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest && !asksForRealMedia/);
   assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \|\|/);
   const directBranch = workspace.indexOf("} else if (isDirectTimelineEdit)");
-  const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest)");
+  const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
   assert.ok(directBranch >= 0 && directBranch < aiResearchBranch, "direct editing must run before the AI research request");
 });
 
@@ -244,7 +244,7 @@ test("Vague Film feedback asks one concise clarification without calling the cre
   assert.match(workspace, /const isVagueFilmFeedback = studioId === "film"/);
   assert.match(workspace, /this isn't what i wanted\|this is not what i wanted/);
   const clarificationBranch = workspace.indexOf("} else if (isVagueFilmFeedback)");
-  const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest)");
+  const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
   assert.ok(clarificationBranch >= 0 && clarificationBranch < aiResearchBranch);
   assert.match(workspace, /response: "What should I change in the video\?"/);
 });
@@ -494,7 +494,7 @@ test("Film soundtrack search is not hidden behind the Kenya no-footage stop", as
 test("Film production research uses a focused media action instead of generic text-only studio handoffs", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  const start = workspace.indexOf("else if (isFilmEditRequest && !isTextOnlyProductionRequest)");
+  const start = workspace.indexOf("else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
   const end = workspace.indexOf("const allResearchSources =", start);
   const researchBranch = workspace.slice(start, end);
   assert.ok(start >= 0 && end > start);
