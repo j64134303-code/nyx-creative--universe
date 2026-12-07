@@ -7110,6 +7110,47 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
   }, request);
 }
 
+function parseFilmSceneAnalysis(raw: string, expectedFrames: Array<{ frameId: string }>): {
+  frames: Array<Record<string, unknown>>;
+  complete: boolean;
+  unassessedFrameIds: string[];
+} | null {
+  const extracted = extractJSONContent(raw);
+  if (!extracted) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(extracted); } catch { return null; }
+  if (!isPlainObject(parsed) || !Array.isArray(parsed.frames)) return null;
+  const expectedIds = new Set(expectedFrames.map(frame => frame.frameId));
+  const byId = new Map<string, Record<string, unknown>>();
+  parsed.frames.forEach((item: unknown, index: number) => {
+    if (!isPlainObject(item)) return;
+    const suppliedId = safeString(item.frameId, 12);
+    const frameId = suppliedId || expectedFrames[index]?.frameId || "";
+    if (expectedIds.has(frameId) && !byId.has(frameId)) byId.set(frameId, item);
+  });
+  const frames = expectedFrames.map(frame => {
+    const item = byId.get(frame.frameId);
+    if (!item) return {
+      frameId: frame.frameId,
+      description: "The visual model did not return an assessment for this frame. Creator review is required.",
+      category: "other",
+      relevance: 0,
+      quality: 0,
+      assessmentStatus: "unassessed"
+    };
+    return {
+      frameId: frame.frameId,
+      description: safeString(item.description, 240) || "No reliable visual description was returned. Creator review is required.",
+      category: safeString(item.category, 48) || "other",
+      relevance: Math.max(0, Math.min(5, Number(item.relevance) || 0)),
+      quality: Math.max(0, Math.min(5, Number(item.quality) || 0)),
+      assessmentStatus: "assessed"
+    };
+  });
+  const unassessedFrameIds = frames.filter(frame => frame.assessmentStatus !== "assessed").map(frame => String(frame.frameId));
+  return { frames, complete: unassessedFrameIds.length === 0, unassessedFrameIds };
+}
+
 async function handleFilmShotAnalysisRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
   const { client, user } = await authenticateRequest(request);
   const projectId = typeof body.projectId === "string" ? body.projectId : "";
@@ -7135,9 +7176,32 @@ async function handleFilmShotAnalysisRequest(request: Request, body: Record<stri
   for (const frame of frames) content.push({ type: "image_url", image_url: { url: frame.image } });
   const visionRequest = {
     temperature: 0.1,
-    max_completion_tokens: 900,
+    max_completion_tokens: 1200,
     response_format: { type: "json_object" },
     messages: [{ role: "user", content }]
+  };
+  const requestOpenRouterVision = async () => {
+    const fallbackResponse = await fetch(OPENROUTER_URL, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + OPENROUTER_API_KEY,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://nyx-creative--universe.pages.dev",
+        "X-Title": "NYX Creative Universe"
+      },
+      body: JSON.stringify({ temperature: 0.1, response_format: { type: "json_object" }, messages: visionRequest.messages, model: "openrouter/free", max_tokens: 1200 }),
+      signal: AbortSignal.timeout(45000)
+    });
+    if (!fallbackResponse.ok) {
+      const detail = await fallbackResponse.text().catch(() => "");
+      throw new Error("The free visual-analysis fallback returned HTTP " + fallbackResponse.status + ". " + detail.slice(0, 220));
+    }
+    const payload = await fallbackResponse.json();
+    const messageContent = payload?.choices?.[0]?.message?.content;
+    const textContent = Array.isArray(messageContent)
+      ? messageContent.map((part: unknown) => isPlainObject(part) && typeof part.text === "string" ? part.text : "").filter(Boolean).join("\\n")
+      : typeof messageContent === "string" ? messageContent : "";
+    return parseFilmSceneAnalysis(textContent, frames);
   };
   let response = await fetch(GROQ_URL, {
     method: "POST",
@@ -7146,7 +7210,7 @@ async function handleFilmShotAnalysisRequest(request: Request, body: Record<stri
     signal: AbortSignal.timeout(45000)
   });
   let analysisModel = "qwen/qwen3.8-27b";
-  if (response.status === 429 && OPENROUTER_API_KEY) {
+  if (!response.ok && response.status === 429 && OPENROUTER_API_KEY) {
     await response.text().catch(() => "");
     console.warn("NYX vision model rate-limited; switching to OpenRouter free multimodal fallback.");
     response = await fetch(OPENROUTER_URL, {
@@ -7157,35 +7221,37 @@ async function handleFilmShotAnalysisRequest(request: Request, body: Record<stri
         "HTTP-Referer": "https://nyx-creative--universe.pages.dev",
         "X-Title": "NYX Creative Universe"
       },
-      body: JSON.stringify({ temperature: 0.1, response_format: { type: "json_object" }, messages: visionRequest.messages, model: "openrouter/free", max_tokens: 900 }),
+      body: JSON.stringify({ temperature: 0.1, response_format: { type: "json_object" }, messages: visionRequest.messages, model: "openrouter/free", max_tokens: 1200 }),
       signal: AbortSignal.timeout(45000)
     });
     analysisModel = "openrouter/free";
-    if (!response.ok) {
-      const fallbackDetail = await response.text().catch(() => "");
-      throw new Error("NYX scene analysis hit Groq's rate limit and the free OpenRouter vision fallback also failed (HTTP " + response.status + "). " + fallbackDetail.slice(0, 220));
-    }
-  } else if (!response.ok) {
+  }
+  if (!response.ok) {
     const detail = await response.text().catch(() => "");
-    throw new Error("NYX visual scene analysis failed (Groq HTTP " + response.status + "). " + detail.slice(0, 240));
+    throw new Error("NYX visual scene analysis failed (" + analysisModel + " HTTP " + response.status + "). " + detail.slice(0, 240));
   }
   const result = await response.json();
-  const raw = String(result?.choices?.[0]?.message?.content || "").trim();
-  let parsed: Record<string, unknown>;
-  try { parsed = JSON.parse(raw); } catch { throw new Error("NYX's visual model returned an unreadable scene analysis. Please retry."); }
-  const analysed = Array.isArray(parsed.frames) ? parsed.frames : [];
-  if (analysed.length !== frames.length) throw new Error("NYX's visual model did not assess every sampled frame.");
-  const cleanFrames = analysed.map((item: unknown, index: number) => {
-    if (!isPlainObject(item)) throw new Error("NYX's visual model returned an invalid scene description.");
-    return {
-      frameId: safeString(item.frameId, 12) || String(index),
-      description: safeString(item.description, 240),
-      category: safeString(item.category, 48) || "other",
-      relevance: Math.max(0, Math.min(5, Number(item.relevance) || 0)),
-      quality: Math.max(0, Math.min(5, Number(item.quality) || 0))
-    };
-  });
-  return filmJsonResponse({ success: true, frames: cleanFrames, model: analysisModel }, request);
+  const messageContent = result?.choices?.[0]?.message?.content;
+  const raw = Array.isArray(messageContent)
+    ? messageContent.map((part: unknown) => isPlainObject(part) && typeof part.text === "string" ? part.text : "").filter(Boolean).join("\\n")
+    : typeof messageContent === "string" ? messageContent : "";
+  let analysis = parseFilmSceneAnalysis(raw, frames);
+  if ((!analysis || !analysis.complete) && analysisModel !== "openrouter/free" && OPENROUTER_API_KEY) {
+    try {
+      const fallbackAnalysis = await requestOpenRouterVision();
+      if (fallbackAnalysis && (!analysis || fallbackAnalysis.unassessedFrameIds.length < analysis.unassessedFrameIds.length)) {
+        analysis = fallbackAnalysis;
+        analysisModel = "openrouter/free";
+      }
+    } catch (fallbackError) {
+      console.warn("NYX free vision fallback did not improve the partial frame assessment.", {
+        error: fallbackError instanceof Error ? fallbackError.message.slice(0, 220) : "Unknown fallback error"
+      });
+    }
+  }
+  if (!analysis) throw new Error("NYX's visual model returned unreadable scene analysis from both available routes. No frame was approved; please retry.");
+  if (!analysis.complete) console.warn("NYX visual scene analysis is partial; missing frames are marked unassessed and excluded from automatic scene selection.", { unassessedFrameIds: analysis.unassessedFrameIds });
+  return filmJsonResponse({ success: true, frames: analysis.frames, partial: !analysis.complete, unassessedFrameIds: analysis.unassessedFrameIds, model: analysisModel }, request);
 }
 
 
