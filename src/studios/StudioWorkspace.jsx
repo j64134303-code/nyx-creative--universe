@@ -169,6 +169,41 @@ function makeConversationTitle(value) {
   return title.charAt(0).toUpperCase() + title.slice(1);
 }
 
+/**
+ * Recognise an original AI-video brief across follow-up turns. Creators often
+ * describe the characters and scene first, then say "make it" or "do the test".
+ * Keep that intent attached to the conversation, but let an explicit opt-out
+ * in the current message always win.
+ */
+export function isOriginalAIVideoRequest(studioId, message, history = []) {
+  if (studioId !== "film") return false;
+  const current = String(message || "").trim();
+  if (!current) return false;
+  const declines = /\b(?:do not|don't|dont|never|no|without|cancel|stop|avoid|disable)\b[\s\S]{0,65}\b(?:ai|kling|synthetic|generated video|paid render|video generation)\b/i.test(current) ||
+    (/\b(?:real|actual|existing)\s+(?:source\s+)?footage\b/i.test(current) && /\b(?:only|exclusively|not ai|no ai)\b/i.test(current));
+  if (declines) return false;
+  const generationVerb = /\b(?:create|generate|make|render|produce|build)\b/i;
+  const mediaTarget = /\b(?:video|film|footage|clip|scene|shot|character|characters|sequence|reel|trailer)\b/i;
+  const currentExplicit = /\b(?:ai(?:[- ]generated)?|artificial intelligence|synthetic)\b/i.test(current) &&
+    generationVerb.test(current) && mediaTarget.test(current);
+  if (currentExplicit) return true;
+
+  const priorUserMessages = (Array.isArray(history) ? history : [])
+    .filter(item => item?.role === "user" && typeof item.content === "string")
+    .slice(-10)
+    .map(item => item.content);
+  const hasPriorAIVisualBrief = priorUserMessages.some(text =>
+    /\b(?:ai(?:[- ]generated)?|artificial intelligence|synthetic)\b/i.test(text) &&
+    /\b(?:video|film|footage|clip|scene|shot|character|characters)\b/i.test(text) &&
+    generationVerb.test(text)
+  );
+  const isCreationFollowUp = generationVerb.test(current) ||
+    /\b(?:go ahead|proceed|continue|finish|do it|make it|make them|run the test|the test|now)\b/i.test(current);
+  const isShortContinuation = current.split(/\s+/).length <= 12 &&
+    /\b(?:it|them|this|that|video|scene|test|now)\b/i.test(current);
+  return hasPriorAIVisualBrief && isCreationFollowUp && (isShortContinuation || mediaTarget.test(current));
+}
+
 export default function StudioWorkspace({
   studioId,
   onBack,
@@ -817,14 +852,13 @@ export default function StudioWorkspace({
         /\b(videos?|clips?|footage|photos?|images?)\b[\s\S]{0,70}\b(retrieve|download|fetch|find|source|collect)\b/i.test(creatorMessage);
       const asksToUseOwnMedia = /\b(my|these|those|uploaded|attached|provided)\b[\s\S]{0,45}\b(photos?|pictures?|videos?|clips?|footage)\b/i.test(creatorMessage) ||
         /\b(using|with|from)\b[\s\S]{0,35}\b(my|these|those|uploaded|attached)\b/i.test(creatorMessage);
-      // AI generation is opt-in only. Mentioning AI in a warning or a
-      // negative instruction must never create a paid generation task.
+      // AI generation is opt-in only. Carry an explicit AI-video brief across
+      // short follow-ups such as "make them" / "make the test", while a current
+      // no-AI or real-footage-only instruction always takes priority.
       const explicitlyDeclinesAIGeneration = /\b(?:do not|don't|dont|never|no|without|cancel|stop|avoid|disable)\b[\s\S]{0,65}\b(?:ai|kling|synthetic|generated video|paid render|video generation)\b/i.test(creatorMessage) ||
         (/\b(?:real|actual|existing)\s+(?:source\s+)?footage\b/i.test(creatorMessage) && /\b(?:only|exclusively|not ai|no ai)\b/i.test(creatorMessage));
-      const explicitlyRequestsAIGeneration = !explicitlyDeclinesAIGeneration && (
-        /\b(?:use|make|create|generate|render|produce)\b[\s\S]{0,35}\b(?:ai|artificial intelligence|synthetic)\b[\s\S]{0,30}\b(?:video|footage|scene|clip|shot)\b/i.test(creatorMessage) ||
-        /\b(?:ai|synthetic)\s+(?:video|footage|scene|clip|shot)\b/i.test(creatorMessage) && /\b(?:create|generate|make|render|produce)\b/i.test(creatorMessage)
-      );
+      const explicitlyRequestsAIGeneration = !explicitlyDeclinesAIGeneration &&
+        isOriginalAIVideoRequest(studioId, creatorMessage, previousMessages);
       // Only an explicit affirmative AI-generation request may launch Kling.
       const isVideoCreationRequest = studioId === "film" &&
         explicitlyRequestsAIGeneration &&
@@ -875,7 +909,23 @@ export default function StudioWorkspace({
         studioId === "film" && !isRealFootageOnlyRequest && !explicitlyDeclinesAIGeneration &&
         /(?:is\s+runway\s+connected|check\s+runway(?:'s)?\s+(?:connection|status|credentials)|runway\s+(?:connection|status|credentials)\s+(?:check|status))/i.test(creatorMessage);
 
-      if (isRunwayConnectionQuestion) {
+      if (isVideoCreationRequest) {
+        const recentCreatorBrief = [
+          ...previousMessages
+            .filter(item => item?.role === "user" && typeof item.content === "string")
+            .slice(-10)
+            .map(item => item.content.trim())
+            .filter(Boolean),
+          creatorMessage
+        ].join("\n\n").slice(-16000);
+        output = {
+          response: "I’ve routed this as an original AI-generated video, not a footage search. Review the generation estimate below; NYX will not spend credits until you explicitly approve it.",
+          sources: [],
+          provider: "NYX Film Generator",
+          deliverables: [],
+          videoPrompt: recentCreatorBrief
+        };
+      } else if (isRunwayConnectionQuestion) {
         if (!projectForRequest) {
           output = {
             response: "I can check the video-production connection once a saved NYX project is selected in the studio menu. No video has been generated and no credits have been spent.",
@@ -968,7 +1018,7 @@ export default function StudioWorkspace({
            provider: "NYX Film Editor",
            deliverables: []
          };
-      } else if (isFilmEditRequest && !isTextOnlyProductionRequest) {
+      } else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest) {
         let filmResearch = null;
         let filmResearchError = "";
         if (projectForRequest) {

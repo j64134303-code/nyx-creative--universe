@@ -157,7 +157,7 @@ test("Direct Film timeline edits bypass creative AI and dispatch to the editor",
   assert.match(workspace, /hasVideoProjectAssets && !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest && !asksForRealMedia/);
   assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \|\|/);
   const directBranch = workspace.indexOf("} else if (isDirectTimelineEdit)");
-  const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest)");
+  const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
   assert.ok(directBranch >= 0 && directBranch < aiResearchBranch, "direct editing must run before the AI research request");
 });
 
@@ -244,7 +244,7 @@ test("Vague Film feedback asks one concise clarification without calling the cre
   assert.match(workspace, /const isVagueFilmFeedback = studioId === "film"/);
   assert.match(workspace, /this isn't what i wanted\|this is not what i wanted/);
   const clarificationBranch = workspace.indexOf("} else if (isVagueFilmFeedback)");
-  const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest)");
+  const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
   assert.ok(clarificationBranch >= 0 && clarificationBranch < aiResearchBranch);
   assert.match(workspace, /response: "What should I change in the video\?"/);
 });
@@ -320,7 +320,7 @@ test("Real-footage research requests run retrieval before the local timeline edi
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const directEdit = workspace.slice(workspace.indexOf("const isDirectTimelineEdit ="), workspace.indexOf("const isVagueFilmFeedback"));
   assert.match(directEdit, /!asksForRealMedia/);
-  assert.match(workspace, /else if \(isFilmEditRequest && !isTextOnlyProductionRequest\)/);
+  assert.match(workspace, /else if \(isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest\)/);
   assert.match(workspace, /asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration/);
 });
 
@@ -494,7 +494,7 @@ test("Film soundtrack search is not hidden behind the Kenya no-footage stop", as
 test("Film production research uses a focused media action instead of generic text-only studio handoffs", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  const start = workspace.indexOf("else if (isFilmEditRequest && !isTextOnlyProductionRequest)");
+  const start = workspace.indexOf("else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
   const end = workspace.indexOf("const allResearchSources =", start);
   const researchBranch = workspace.slice(start, end);
   assert.ok(start >= 0 && end > start);
@@ -890,4 +890,33 @@ test("Film editor continues with chronological cuts when verified source video c
   assert.match(editor, /shotAnalysisCompletedRef\.current = true/);
   assert.match(editor, /setAutoShotWindows\(\{\}\)/);
   assert.match(editor, /Rendering still performs its own media decode checks/);
+});
+
+
+test("Original AI-video intent survives short follow-ups and explicit no-AI instructions win", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /export function isOriginalAIVideoRequest/);
+  assert.match(workspace, /priorUserMessages\.some/);
+  assert.match(workspace, /hasPriorAIVisualBrief && isCreationFollowUp/);
+  assert.match(workspace, /if \(declines\) return false/);
+  assert.match(workspace, /isOriginalAIVideoRequest\(studioId, creatorMessage, previousMessages\)/);
+});
+
+test("Original AI-video requests bypass external footage research and go straight to the credit estimate", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const generationBranch = workspace.indexOf("if (isVideoCreationRequest) {");
+  const researchBranch = workspace.indexOf("else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
+  assert.ok(generationBranch >= 0 && researchBranch > generationBranch);
+  const generationCode = workspace.slice(generationBranch, workspace.indexOf("} else if (isRunwayConnectionQuestion)", generationBranch));
+  assert.match(generationCode, /provider: "NYX Film Generator"/);
+  assert.match(generationCode, /videoPrompt: recentCreatorBrief/);
+  assert.match(generationCode, /Review the generation estimate/);
+  assert.match(workspace, /!isVideoCreationRequest\) \{/);
+  assert.match(workspace, /setFilmVideoRequest\([\s\S]*?mode: "ai-generation"/);
+});
+
+test("Original AI-video prompt preserves the creator's recent character and scene brief", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /previousMessages[\s\S]*?\.slice\(-10\)/);
+  assert.match(workspace, /videoPrompt: recentCreatorBrief/);
 });
