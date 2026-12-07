@@ -1204,23 +1204,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const rate = item.asset.asset_type === "video" ? clipAverageRate(item.clip) : 1;
         return sum + sourceDuration / rate;
       }, 0);
-      const uniqueSourceRanges = new Map();
-      prepared.filter(item => item.asset.asset_type === "video").forEach(item => {
-        const ranges = uniqueSourceRanges.get(item.asset.id) || [];
-        ranges.push({ start: Number(item.clip.start), end: Number(item.clip.end), rate: clipAverageRate(item.clip) });
-        uniqueSourceRanges.set(item.asset.id, ranges);
-      });
-      let uniquePlayableVideoSeconds = 0;
-      uniqueSourceRanges.forEach(ranges => {
-        ranges.sort((a, b) => a.start - b.start);
-        let start = null, end = null, rate = 1;
-        ranges.forEach(range => {
-          if (start === null) { start = range.start; end = range.end; rate = range.rate; }
-          else if (range.start <= end) { end = Math.max(end, range.end); rate = Math.max(rate, range.rate); }
-          else { uniquePlayableVideoSeconds += (end - start) / rate; start = range.start; end = range.end; rate = range.rate; }
-        });
-        if (start !== null) uniquePlayableVideoSeconds += (end - start) / rate;
-      });
       const effectiveAudioTracks = audioTracks.length ? audioTracks : (musicId ? [{ id: "legacy-music", assetId: musicId, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: musicSettings.fadeIn == null ? 0.5 : Number(musicSettings.fadeIn), fadeOut: musicSettings.fadeOut == null ? 0.5 : Number(musicSettings.fadeOut) }] : []);
       const includeClipAudio = prepared.some(item => item.asset.asset_type === "video" && item.clip.audioEnabled !== false);
       const soundtrackRequired = Boolean(autoCommand?.autoDirector || autoCommand?.autoAudioWithEdit || autoCommand?.autoAudioOnly);
