@@ -1136,7 +1136,7 @@ test("Automatic sound tracks are tied to the current production command, not sta
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /async function importOpenverseAudio\(item, requestedType = "music", startAt = 0, playbackRate = 1, autoCommandId = ""\)/);
   assert.match(editor, /autoCommandId: autoCommandId \|\| null/);
-  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, 0, 1, autoCommand\.id\)/);
+  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, 0, task\.type === "music" \? clamp\(autoCommand\.musicPlaybackRate \?\? 1, 0\.5, 4\) : 1, autoCommand\.id\)/);
   assert.match(editor, /track\.autoCommandId === autoCommand\?\.id/);
   assert.match(editor, /track\.type === type && track\.autoCommandId === autoCommand\?\.id/);
 });
