@@ -98,7 +98,7 @@ function normalizeCommonsImagePages(pages, message = "") {
       : requestedAction.startsWith("drink") ? /\bdrink(?:ing|s)?\b/i.test(evidenceText)
       : /\brest(?:ing|s)?\b/i.test(evidenceText));
     const url = String(info.descriptionurl || ("https://commons.wikimedia.org/wiki/" + encodeURIComponent(page.title.replace(/ /g, "_"))));
-    const downloadUrl = license.cleared && Number(info.size || 0) > 0 && Number(info.size || 0) <= MAX_IMAGE_BYTES ? String(info.url) : "";
+    const downloadUrl = Number(info.size || 0) > 0 && Number(info.size || 0) <= MAX_IMAGE_BYTES ? String(info.url) : "";
     return {
       title,
       url,
@@ -114,6 +114,7 @@ function normalizeCommonsImagePages(pages, message = "") {
       fileSizeBytes: Number(info.size || 0),
       verified: true,
       reuseStatus: license.cleared && downloadUrl ? "reuse-cleared" : "reference-only",
+      draftUseOnly: Boolean(downloadUrl && !license.cleared),
       locationRequired: Boolean(requestedPlace),
       requestedPlace,
       filmingLocationStatus: !requestedPlace ? (location ? "source-described" : "not-required") : locationMatches ? "verified" : "unverified",
@@ -147,15 +148,19 @@ export async function searchFilmVisualReferences(message) {
     .slice(0, 18);
 }
 
+export function canImportFilmImageReference(source) {
+  return Boolean(
+    source?.downloadUrl &&
+    source?.mediaType === "image" &&
+    source?.contentMatchStatus !== false
+  );
+}
+
 export async function importFilmImageReference({ projectId, source }) {
-  if (!projectId || !source?.downloadUrl || source?.mediaType !== "image" || source?.reuseStatus !== "reuse-cleared") {
-    throw new Error("This image is reference-only or does not have a reuse-cleared direct file.");
+  if (!projectId || !canImportFilmImageReference(source)) {
+    throw new Error("A matching direct image file and saved project are required.");
   }
-  if (source?.locationRequired && source?.filmingLocationStatus !== "verified") {
-    throw new Error("This image's recording location does not verify the requested place. It can remain a reference, but cannot be imported as location-matched footage.");
-  }
-  if (source?.contentMatchStatus === false) {
-    throw new Error("This image does not show the requested action in its source description. Keep it as a reference only.");
-  }
+  // Location is descriptive metadata, not an import gate. Unknown reuse rights
+  // are preserved as private-draft-only metadata by the server.
   return importResearchMedia({ projectId, studioId: "film", mediaType: "image", source });
 }
