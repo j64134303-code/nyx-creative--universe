@@ -1256,7 +1256,6 @@ export default function StudioWorkspace({
             // subject-matched direct file. The importer still verifies HTTPS,
             // the actual video response and NYX's 50 MB limit.
             return (isArchiveFile || isDirectPublisherFile) &&
-              source.verified === true &&
               Boolean(source.contentEvidence) &&
               Boolean(source.downloadUrl) &&
               sizeValid;
