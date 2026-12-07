@@ -43,9 +43,10 @@ export default function MediaSourceCard({ source, onImport, importing = false })
     /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(source.license) &&
     !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(source.license)
   );
-  const locationAllowed = !source?.locationRequired || source?.filmingLocationStatus === "verified";
   const contentAllowed = source?.contentMatchStatus !== false;
-  const canImport = hasReusableLicense && locationAllowed && contentAllowed;
+  // A direct file may be stored in a private working draft even when its
+  // publication licence or filming location is not established.
+  const canImport = Boolean(source?.downloadUrl && contentAllowed);
   return (
     <article style={{ margin: "10px 0", padding: 10, border: "1px solid #49315e", borderRadius: 12, background: "#17121f" }}>
       <strong style={{ display: "block", color: "#f3e8ff", fontSize: 12, marginBottom: 5 }}>{source.title || "External reference"}</strong>
@@ -54,7 +55,7 @@ export default function MediaSourceCard({ source, onImport, importing = false })
       {source.license && <p style={{ margin: "0 0 8px", color: "#9fe2b5", fontSize: 10 }}>Licence: {source.license}{source.fileSizeBytes ? " · " + (source.fileSizeBytes / (1024 * 1024)).toFixed(1) + " MB" : ""}</p>}
       <p style={{ margin: "0 0 8px", color: source.reuseStatus === "reuse-cleared" ? "#9fe2b5" : "#f0c58b", fontSize: 10 }}>
         {source.reuseStatus === "reuse-cleared" ? "Reuse licence identified" : "Preview only · reuse permission not established"}
-        {source.filmingLocationStatus === "unverified" ? " · filming location unverified" : ""}
+        {source.filmingLocationStatus === "unverified" ? " · filming location not confirmed (not an import blocker)" : ""}
         {source.contentMatchStatus === false ? " · requested action not established" : ""}
       </p>
       {source.mediaType === "image" && source.previewUrl ? (
@@ -80,15 +81,12 @@ export default function MediaSourceCard({ source, onImport, importing = false })
       {canImport && typeof onImport === "function" && (
         <button type="button" onClick={() => onImport(source)} disabled={importing}
           style={{ display: "block", marginTop: 9, padding: "8px 11px", border: "1px solid #8053b5", borderRadius: 9, background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700 }}>
-          {importing ? "Importing…" : source.mediaType === "image" ? "Import reusable image to Project Files" : "Import downloadable video to Project Files"}
+          {importing ? "Importing…" : source.reuseStatus === "reuse-cleared" ? "Import reusable media to Project Files" : "Import to private Project Files"}
         </button>
       )}
       {source.previewUrl && <small style={{ display: "block", marginTop: 5, color: "#a99bb7", fontSize: 10 }}>{source.mediaType === "image" ? "Image preview from the original source. Check the licence and attribution before reuse." : "Direct video file available for preview. Previewing does not grant reuse permission."}</small>}
-      {source.downloadUrl && !canImport && <small style={{ display: "block", marginTop: 5, color: "#f0c58b", fontSize: 10 }}>
-        {source.reuseStatus !== "reuse-cleared" ? "Import disabled until a reusable licence is identified. " : ""}
-        {!locationAllowed ? "Import disabled until recording-location metadata matches " + (source.requestedPlace || "the requested place") + ". " : ""}
-        {!contentAllowed ? "Import disabled because the source description does not establish the requested action." : ""}
-      </small>}
+      {source.downloadUrl && source.reuseStatus !== "reuse-cleared" && <small style={{ display: "block", marginTop: 5, color: "#f0c58b", fontSize: 10 }}>Private working draft only · public reuse permission is not established. Check the source licence before publication.</small>}
+      {source.downloadUrl && !contentAllowed && <small style={{ display: "block", marginTop: 5, color: "#f0c58b", fontSize: 10 }}>Import disabled because the source description does not establish the requested subject or action.</small>}
     </article>
   );
 }
