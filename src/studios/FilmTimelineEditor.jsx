@@ -1979,7 +1979,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     const prompt = String(autoCommand.prompt || "").toLowerCase();
     const editOnlyWithoutTimeline = Boolean(autoCommand.preserveTimeline && !autoCommand.autoDirector && !clips.length);
-    if (editOnlyWithoutTimeline && Number.isFinite(autoCommand.musicPlaybackRate)) {
+    // Apply music-only speed edits directly to the existing soundtrack, even
+    // when the project already has video clips. Do not enter the rebuild pipeline.
+    if (autoCommand.preserveTimeline && !autoCommand.autoDirector && Number.isFinite(autoCommand.musicPlaybackRate)) {
       const musicTracks = audioTracks.filter(track => track.type === "music");
       if (!musicTracks.length) {
         const failure = "There is no music track in the current project to change. Add or import a soundtrack first.";
