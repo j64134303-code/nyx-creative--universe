@@ -1158,6 +1158,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       }
       const effectiveAudioTracks = audioTracks.length ? audioTracks : (musicId ? [{ id: "legacy-music", assetId: musicId, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: musicSettings.fadeIn == null ? 0.5 : Number(musicSettings.fadeIn), fadeOut: musicSettings.fadeOut == null ? 0.5 : Number(musicSettings.fadeOut) }] : []);
       const includeClipAudio = prepared.some(item => item.asset.asset_type === "video" && item.clip.audioEnabled !== false);
+      const soundtrackRequired = Boolean(autoCommand?.autoDirector || autoCommand?.autoAudioWithEdit || autoCommand?.autoAudioOnly);
+      const hasActiveSavedAudioTrack = effectiveAudioTracks.some(track =>
+        !track.muted && assets.some(asset => asset.id === track.assetId && asset.asset_type === "audio" && asset.signedUrl)
+      );
+      if (soundtrackRequired && !hasActiveSavedAudioTrack) {
+        throw new Error("NYX stopped export because this production requires its soundtrack or sound-effect tracks, but no usable audio track is ready. Wait for sound design to finish or add an audio file before exporting.");
+      }
       if (effectiveAudioTracks.length || includeClipAudio) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (!AudioContextClass) throw new Error("This browser does not support audio mixing for video export.");
@@ -1173,7 +1180,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         for (const track of effectiveAudioTracks) {
           if (track.muted || (soloActive && !track.solo)) continue;
           const asset = assets.find(item => item.id === track.assetId);
-          if (!asset?.signedUrl) continue;
+          if (!asset?.signedUrl || asset.asset_type !== "audio") {
+            throw new Error("NYX cannot include the selected audio track because its saved project file is missing or unavailable: " + (asset?.file_name || track.assetId || "unknown audio"));
+          }
           const response = await fetch(asset.signedUrl);
           if (!response.ok) throw new Error("NYX could not load audio: " + (asset.file_name || "selected track"));
           const audioBuffer = await audioContext.decodeAudioData(await response.arrayBuffer());
