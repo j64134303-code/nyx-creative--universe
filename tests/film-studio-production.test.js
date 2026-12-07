@@ -1230,3 +1230,20 @@ test("Film export verifies the final decoded render and refuses a missing requir
   assert.match(editor, /requiredAudioOutput && \(!stream\.getAudioTracks/);
   assert.match(editor, /stream\.getAudioTracks\(\)\.length === 0/);
 });
+
+
+test("Preserving existing clips routes a Film speed edit to the editor, not research", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(workspace, /const preservesCurrentMediaForEdit = studioId === "film"/);
+  assert.match(workspace, /\(!asksForRealMedia \|\| preservesCurrentMediaForEdit\)/);
+  assert.ok(
+    workspace.indexOf("} else if (isDirectTimelineEdit)") <
+    workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)"),
+    "direct editor route must take priority over Film research"
+  );
+  assert.match(workspace, /const musicSpeedMatch = creatorMessage\.match/);
+  assert.match(workspace, /musicPlaybackRate,/);
+  assert.match(editor, /Number\.isFinite\(autoCommand\.musicPlaybackRate\)/);
+  assert.match(editor, /track\.type === "music"/);
+});
