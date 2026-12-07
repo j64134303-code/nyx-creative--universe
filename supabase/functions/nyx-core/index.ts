@@ -6023,8 +6023,11 @@ async function handleRunwayVideoAction(
       const prompt = typeof body.promptText === "string" ? body.promptText.trim() : "";
       const duration = Number(body.duration ?? 5);
       const ratio = body.ratio === "720:1280" ? "720:1280" : "1280:720";
-      if (!prompt || prompt.length > 1000) {
-        throw new Error("Enter a video prompt between 1 and 1,000 characters.");
+      if (!prompt) {
+        throw new Error("Enter a video prompt before approving generation.");
+      }
+      if (prompt.length > 1000) {
+        throw new Error("This video brief is " + prompt.length + " characters. Kling accepts up to 1,000; NYX must shorten the brief before submitting it.");
       }
       if (!Number.isInteger(duration) || duration < 3 || duration > 30) {
         throw new Error("Kling 4.0 duration must be between 3 and 30 seconds.");

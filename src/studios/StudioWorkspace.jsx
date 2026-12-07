@@ -204,6 +204,35 @@ export function isOriginalAIVideoRequest(studioId, message, history = []) {
   return hasPriorAIVisualBrief && isCreationFollowUp && (isShortContinuation || mediaTarget.test(current));
 }
 
+/**
+ * Keep only the latest substantive creator video brief. Chat follow-ups and
+ * repeated copies of the same brief must not be concatenated into the provider
+ * prompt: Kling accepts at most 1,000 characters.
+ */
+export function buildOriginalVideoPrompt(history = [], currentMessage = "") {
+  const candidates = [
+    ...(Array.isArray(history) ? history : []),
+    { role: "user", content: currentMessage }
+  ]
+    .filter(item => item?.role === "user" && typeof item.content === "string")
+    .map(item => item.content.trim())
+    .filter(value =>
+      value.length >= 80 &&
+      /\b(?:video|film|clip|scene|shot)\b/i.test(value) &&
+      /\b(?:create|generate|make|render|produce|build|try)\b/i.test(value)
+    );
+  const unique = [];
+  const seen = new Set();
+  for (const value of candidates) {
+    const key = value.replace(/\s+/g, " ").toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(value);
+  }
+  const latestBrief = unique.at(-1) || String(currentMessage || "").trim();
+  return latestBrief.slice(0, 1000).trim();
+}
+
 export default function StudioWorkspace({
   studioId,
   onBack,
@@ -908,14 +937,7 @@ export default function StudioWorkspace({
         /(?:is\s+runway\s+connected|check\s+runway(?:'s)?\s+(?:connection|status|credentials)|runway\s+(?:connection|status|credentials)\s+(?:check|status))/i.test(creatorMessage);
 
       if (isVideoCreationRequest) {
-        const recentCreatorBrief = [
-          ...previousMessages
-            .filter(item => item?.role === "user" && typeof item.content === "string")
-            .slice(-10)
-            .map(item => item.content.trim())
-            .filter(Boolean),
-          creatorMessage
-        ].join("\n\n").slice(-16000);
+        const recentCreatorBrief = buildOriginalVideoPrompt(previousMessages, creatorMessage);
         output = {
           response: "I’ve routed this as an original AI-generated video, not a footage search. Review the generation estimate below; NYX will not spend credits until you explicitly approve it.",
           sources: [],
