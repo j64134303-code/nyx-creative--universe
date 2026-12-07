@@ -960,8 +960,15 @@ export default function StudioWorkspace({
       // Route concrete edit commands straight to its local command parser.
       const asksForAudioTrack = studioId === "film" &&
         /\b(find|search|source|retrieve|download|fetch|obtain|add|include|use)\b[\s\S]{0,100}\b(music|soundtrack|score|song|track|audio)\b/i.test(creatorMessage);
+      // "Keep/preserve existing clips" describes what an edit must retain;
+      // it is not a request to search for more footage. Give that instruction
+      // priority over the broad media-search detector.
+      const preservesCurrentMediaForEdit = studioId === "film" &&
+        /\\b(?:keep|preserve)\\b[\\s\\S]{0,45}\\b(?:all|the|existing|current)\\b[\\s\\S]{0,35}\\b(?:video clips?|clips?|footage|timeline)\\b/i.test(creatorMessage) &&
+        /\\b(?:edit|speed|change|adjust|trim|cut|add|remove|apply|make)\\b/i.test(creatorMessage);
       const isDirectTimelineEdit = studioId === "film" && Boolean(projectForRequest) &&
-        !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest && !asksForRealMedia && !asksForAudioTrack &&
+        !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest &&
+        (!asksForRealMedia || preservesCurrentMediaForEdit) && !asksForAudioTrack &&
         /\b(edit|assemble|combine|join|arrange|reorder|trim|cut|split|transition|colour|color|grade|cinematic|documentary|dramatic|emotional|opening|ending|closing|title|overlay|meme|memes|subtitle|caption|narration|voiceover|voice-over|dialogue|soundtrack|music|song|sound effects?|sfx|export|render|auto.?reframe|freeze frame|hold frame|stabili[sz]e|motion track|track the subject|remove .*background|green screen|blue screen|polish|refine|enhance|improve|speed|angle|framing|zoom|crop|pan)\b/i.test(creatorMessage) &&
         !(/\b(?:find|search|research|retrieve|download)\b[\s\S]{0,70}\b(?:videos?|clips?|footage)\b/i.test(creatorMessage) && !/\b(?:edit|assemble|combine|make|create|produce)\b/i.test(creatorMessage));
       // Vague dissatisfaction is a clarification moment, not an AI-writing task.
