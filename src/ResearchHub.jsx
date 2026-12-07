@@ -320,7 +320,7 @@ function renderMessageContent(content = "") {
   return cleanResearchText(content);
 }
 
-export default function ResearchHub({ studio, onBack, onAttach }) {
+export default function ResearchHub({ studio, projectId = null, onBack, onAttach }) {
   const studioName = getStudioName(studio);
 
   const [conversations, setConversations] = useState(loadConversations);
@@ -442,6 +442,7 @@ export default function ResearchHub({ studio, onBack, onAttach }) {
         {
           body: {
             action: "studio_research",
+            projectId: projectId || undefined,
             message: question,
             searchType: searchMode,
             studioId: typeof studio === "object" && studio?.id ? studio.id : "research",
