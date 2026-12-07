@@ -2615,17 +2615,19 @@ export default function StudioWorkspace({
               request={filmVideoRequest}
               projectId={projectId}
               assets={projectAssets}
-              onSaveVideo={async savedAsset => {
+              onSaveVideo={async (savedAsset, savedDuration, savedPrompt) => {
                 const refreshed = await listProjectAssets({ projectId });
                 setProjectAssets(refreshed);
                 if (savedAsset?.id) {
-                  const sceneBrief = String(filmVideoRequest?.prompt || "").trim().slice(0, 700);
+                  const sceneBrief = String(savedPrompt || filmVideoRequest?.prompt || "").trim().slice(0, 700);
                   setFilmEditCommand({
                     id: "film-ai-audio-" + savedAsset.id,
                     prompt: "Automatically complete the sound design for the newly saved AI-generated video. Add a suitable licensed instrumental soundtrack and scene-matched sound effects; keep the original scene audio if present, balance levels, use gentle fades, and mix every track into the final export. Do not invent dialogue or narration unless the scene brief requests it. Scene brief: " + sceneBrief,
                     autoDirector: false,
-                    autoAudioOnly: true,
-                    preserveTimeline: true,
+                    autoAudioOnly: false,
+                    autoAudioWithEdit: true,
+                    preserveTimeline: false,
+                    targetDuration: Math.max(3, Math.min(30, Number(savedDuration) || 15)),
                     sourceAssetIds: [savedAsset.id]
                   });
                 }
