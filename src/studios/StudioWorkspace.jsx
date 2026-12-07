@@ -859,11 +859,9 @@ export default function StudioWorkspace({
         (/\b(?:real|actual|existing)\s+(?:source\s+)?footage\b/i.test(creatorMessage) && /\b(?:only|exclusively|not ai|no ai)\b/i.test(creatorMessage));
       const explicitlyRequestsAIGeneration = !explicitlyDeclinesAIGeneration &&
         isOriginalAIVideoRequest(studioId, creatorMessage, previousMessages);
-      // Only an explicit affirmative AI-generation request may launch Kling.
-      const isVideoCreationRequest = studioId === "film" &&
-        explicitlyRequestsAIGeneration &&
-        /\b(create|generate|make|render|produce|build)\b/.test(normalizedCreatorMessage) &&
-        /\b(video|clip|scene|shot|montage|reel|trailer|footage|film|sequence)\b/.test(normalizedCreatorMessage);
+      // The conversation-aware classifier has already verified either a
+      // complete AI-video request or a short follow-up to that approved brief.
+      const isVideoCreationRequest = studioId === "film" && explicitlyRequestsAIGeneration;
       const isTextOnlyProductionRequest = studioId === "film" &&
         /\btext[- ]only\b/i.test(creatorMessage) &&
         /\b(?:do not|don't|dont|without|no)\b[\s\S]{0,80}\b(?:search|retrieve|download|load|import)\b[\s\S]{0,50}\b(?:media|video|footage|files?)\b/i.test(creatorMessage);
