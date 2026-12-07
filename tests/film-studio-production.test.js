@@ -882,3 +882,12 @@ test("Film editor retrieves African wildlife sound effects and exports slowed au
   assert.match(editor, /source\.playbackRate\.value = playbackRate/);
   assert.match(editor, /Speed<select value=\{track\.playbackRate \?\? 1\}/);
 });
+
+
+test("Film editor continues with chronological cuts when verified source video cannot be sampled for AI scene analysis", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /Visual scene analysis was unavailable\. NYX will use chronological cuts from the verified source footage instead/);
+  assert.match(editor, /shotAnalysisCompletedRef\.current = true/);
+  assert.match(editor, /setAutoShotWindows\(\{\}\)/);
+  assert.match(editor, /Rendering still performs its own media decode checks/);
+});
