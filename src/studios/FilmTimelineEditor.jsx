@@ -2586,6 +2586,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const hasExistingSfxMatch = pattern => availableAudio.some(asset =>
       classifyAudio(asset) === "sfx" && pattern.test(String(asset.file_name || "") + " " + String(asset.metadata?.title || ""))
     );
+    const namedSongRequest = /\b(real released song|song by|track by|official recording|specific artist|cover of|coldplay|the scientist)\b/i.test(prompt);
     const wantsMusic = /\b(background music|music|soundtrack|score|song|instrumental|cover|released track)\b/i.test(prompt) &&
       (namedSongRequest || !hasExistingMusic);
     const explicitSfxKeywords = ["siren", "crowd", "footsteps", "wind", "rain", "thunder", "explosion", "gunfire", "horse", "water", "fire"];
@@ -2679,7 +2680,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (Number.isFinite(autoCommand.videoBitrate)) setVideoBitrate(clamp(autoCommand.videoBitrate, 4, 12));
     autoAudioStatusRef.current = "";
     autoBeatStatusRef.current = "";
-    const namedSongRequest = /\b(real released song|song by|track by|official recording|specific artist|cover of|coldplay|the scientist)\b/i.test(prompt);
     const namedSongUnavailable = namedSongRequest && /\b(background music|music|soundtrack|score|song|instrumental|cover|released track)\b/i.test(prompt);
     const requestsLibraryAudio = wantsSoundEffects || (wantsMusic && !namedSongRequest);
     if (namedSongRequest && wantsMusic) {
