@@ -1999,18 +1999,21 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           })
           .finally(() => setAutoVoicePending(false));
       }
-      const wantsAudio = /\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|natural sound|wildlife ambience|nature ambience|animal calls|african sound|animal sound|wildlife sound|savannah sound)\b/i.test(prompt) &&
-        /\b(add|include|find|search|source|retrieve|create|make|build|prepare|compose|mix)\b/i.test(prompt);
-      const wantsMusic = /\b(music|soundtrack|score|song|orchestral|instrumental)\b/i.test(prompt);
-      const wantsNaturalSound = /\b(natural sound|wildlife ambience|nature ambience|animal calls|sound effects?|foley|waterfall|birds|wind|forest ambience|ambient|ambience|african sound|animal sound|wildlife sound|savannah sound)\b/i.test(prompt);
+      // Every full auto-directed production receives an automatic soundtrack and scene soundscape.
+      // Explicit audio requests also work independently of full-film assembly.
+      const wantsAutomaticSoundtrack = Boolean(autoCommand.autoDirector || autoCommand.autoAudioOnly);
+      const wantsAudio = wantsAutomaticSoundtrack || (/\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|natural sound|wildlife ambience|nature ambience|animal calls|african sound|animal sound|wildlife sound|savannah sound)\b/i.test(prompt) &&
+        /\b(add|include|find|search|source|retrieve|create|make|build|prepare|compose|mix)\b/i.test(prompt));
+      const wantsMusic = wantsAutomaticSoundtrack || /\b(music|soundtrack|score|song|orchestral|instrumental)\b/i.test(prompt);
+      const wantsNaturalSound = wantsAutomaticSoundtrack || /\b(natural sound|wildlife ambience|nature ambience|animal calls|sound effects?|foley|waterfall|birds|wind|forest ambience|ambient|ambience|african sound|animal sound|wildlife sound|savannah sound)\b/i.test(prompt);
       const audioOnlyRequest = wantsAudio && !autoCommand.autoDirector;
       if (wantsAudio && onSaveAudio && autoAudioCommandRef.current !== autoCommand.id) {
         autoAudioCommandRef.current = autoCommand.id;
         setAutoAudioPending(true);
         (async () => {
           const tasks = [];
-          const moodTerms = ["sorrowful", "sorrow", "grief", "sad", "rage", "defiant", "defiance", "emotional", "dark", "hopeful", "determined", "cinematic", "orchestral", "piano", "strings", "folk", "ambient", "instrumental"]
-            .filter(term => new RegExp("\\b" + term + "\\b", "i").test(String(autoCommand.prompt || "")));
+          const moodTerms = ["sorrowful", "sorrow", "grief", "sad", "rage", "defiant", "defiance", "emotional", "dark", "hopeful", "determined", "cinematic", "orchestral", "piano", "strings", "folk", "ambient", "instrumental", "funny", "fun", "comedy", "playful", "romantic", "tense", "suspenseful", "uplifting"]
+            .filter(term => new RegExp("\\\\b" + term + "\\\\b", "i").test(String(autoCommand.prompt || "")));
           if (wantsMusic) {
             tasks.push({
               type: "music",
@@ -2022,13 +2025,20 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             });
           }
           if (wantsNaturalSound) {
-            const natureTerms = ["african", "wildlife", "birds", "animal calls", "waterfall", "wind", "forest", "savannah", "nature", "rain", "river"]
-              .filter(term => new RegExp("\\b" + term + "\\b", "i").test(String(autoCommand.prompt || "")));
+            const sceneSoundTerms = [
+              [/\b(gate|door|fence|compound|knock|lock)\b/i, "residential gate latch door opening closing footsteps"],
+              [/\b(street|road|traffic|car|matatu|bus|town|city)\b/i, "Kenyan urban street ambience distant traffic passing vehicles"],
+              [/\b(crowd|protest|march|people|market)\b/i, "crowd voices outdoor public gathering ambience"],
+              [/\b(rain|storm|thunder|wind)\b/i, "rain wind thunder outdoor weather ambience"],
+              [/\b(forest|birds|wildlife|savannah|river|waterfall|animal)\b/i, "nature ambience birds wildlife wind water field recording"],
+              [/\b(room|house|kitchen|indoor|home)\b/i, "quiet home interior room tone household ambience"],
+              [/\b(christmas|holiday|festive)\b/i, "subtle festive bells warm holiday ambience"]
+            ].filter(([pattern]) => pattern.test(String(autoCommand.prompt || ""))).map(([, query]) => query);
             tasks.push({
               type: "sfx",
               queries: [
-                ["nature ambience field recording", "wildlife", ...natureTerms].join(" "),
-                "African wildlife birds animal calls waterfall wind forest nature ambience field recording"
+                ["scene-matched sound effects ambience field recording", ...sceneSoundTerms].join(" "),
+                sceneSoundTerms.length ? sceneSoundTerms.join(" ") + " clean sound effect" : "cinematic outdoor scene ambience field recording"
               ]
             });
           }
