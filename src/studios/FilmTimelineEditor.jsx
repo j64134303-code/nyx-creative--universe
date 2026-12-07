@@ -1870,7 +1870,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const requiresVerifiedKenyaFinanceBillEvidence = /\bkenya\b/i.test(prompt) && /\bfinance bill\b/i.test(prompt);
     const sourceVideos = assets.filter(asset =>
       asset.asset_type === "video" && asset.signedUrl &&
-      hasVerifiedRequestedPlaceEvidence(asset, prompt) &&
       hasRequestedActionEvidence(asset, prompt) && hasRequestedSubjectEvidence(asset, prompt) &&
       (!requiresVerifiedKenyaFinanceBillEvidence || hasVerifiedKenyaFinanceBillEvidence(asset))
     );
@@ -2029,9 +2028,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         );
         const isUnverifiedKenyaFootage = requiresVerifiedKenyaFinanceBillEvidence &&
           asset.asset_type === "video" && !hasVerifiedKenyaFinanceBillEvidence(asset);
-        const isWrongRequestedPlace = !hasVerifiedRequestedPlaceEvidence(asset, prompt);
         const doesNotMatchRequestedAction = !hasRequestedActionEvidence(asset, prompt) || !hasRequestedSubjectEvidence(asset, prompt);
-        return !isPreviousNYXExport && !isUnverifiedKenyaFootage && !isWrongRequestedPlace && !doesNotMatchRequestedAction &&
+        return !isPreviousNYXExport && !isUnverifiedKenyaFootage && !doesNotMatchRequestedAction &&
           (requiresRealFootage ? asset.asset_type === "video" : ["image", "video"].includes(asset.asset_type)) && asset.signedUrl;
       })
       .map(asset => {
@@ -2267,11 +2265,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       // A later import updates assets and resumes this exact task.
       const requiresVerifiedKenyaFinanceBillEvidence = /\bkenya\b/i.test(prompt) && /\bfinance bill\b/i.test(prompt);
       const savedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl).length;
-      const requestedPlace = extractFilmRequestedPlace(prompt);
-      const placeMatchedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl &&
-        hasVerifiedRequestedPlaceEvidence(asset, prompt) && hasRequestedActionEvidence(asset, prompt) && hasRequestedSubjectEvidence(asset, prompt)).length;
-      const waitingReason = requestedPlace && savedVideoCount > 0 && placeMatchedVideoCount === 0
-        ? "NYX has " + savedVideoCount + " saved video file(s), but none has source recording-location metadata matching " + requestedPlace + ( /walk/i.test(prompt) ? " and evidence of the requested action" : "" ) + ". It will not use footage from another place."
+      const subjectActionMatchedVideoCount = assets.filter(asset => asset.asset_type === "video" && asset.signedUrl &&
+        hasRequestedActionEvidence(asset, prompt) && hasRequestedSubjectEvidence(asset, prompt)).length;
+      const waitingReason = savedVideoCount > 0 && subjectActionMatchedVideoCount === 0
+        ? "NYX has " + savedVideoCount + " saved video file(s), but none has source evidence matching the requested subject or action. Recording location is optional metadata."
         : requiresVerifiedKenyaFinanceBillEvidence
           ? (savedVideoCount
             ? "NYX has " + savedVideoCount + " saved video file(s), but none has source metadata verifying the Kenya 2024 Finance Bill protests. It is waiting for a verified source and will not use unrelated footage."
