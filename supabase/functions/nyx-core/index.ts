@@ -5564,7 +5564,7 @@ async function executeStudioCollaboration(
               "Preserve approved canon and creator constraints. Treat unapproved canon as a draft. Do not invent names, characters, powers, locations, timeline events or major facts.",
               "Do not claim external research, media inspection, generation, rendering, publishing or file creation unless a connected service actually completed it.",
               "Label assumptions and approval needs. Ask one question only if truly blocked. Return a focused contribution in no more than 150 tokens."
-            ].join("\\n")
+            ].join("\n")
           },
           {
             role: "user",
@@ -5585,7 +5585,7 @@ async function executeStudioCollaboration(
               String(memory.contextText || "").slice(0, 100),
               "",
               "Create this studio's contribution now."
-            ].join("\\n")
+            ].join("\n")
           }
         ], { maxInputChars: 3_200, maxTokens: 150 });
 
@@ -5693,7 +5693,7 @@ async function executeStudioCollaboration(
           "Return one complete, polished response as valid structured JSON exactly following the schema below.",
           buildMemoryActionInstructions(detectExplicitMemoryIntent(context.message)),
           buildStructuredOutputInstructions(detectExplicitMemoryIntent(context.message))
-        ].join("\\n");
+        ].join("\n");
         const integrationUser = [
           "CREATOR REQUEST:",
           String(context.message || "").slice(0, 1_000),
@@ -5714,8 +5714,8 @@ async function executeStudioCollaboration(
           String(memory.contextText || "").slice(0, 100),
           "",
           "COMPLETED SPECIALIST CONTRIBUTIONS:",
-          successfulContributions.map(item => `--- ${item.studioName} ---\\n${String(item.output || "").slice(0, 320)}`).join("\\n\\n")
-        ].join("\\n");
+          successfulContributions.map(item => `--- ${item.studioName} ---\n${String(item.output || "").slice(0, 320)}`).join("\n\n")
+        ].join("\n");
         const integration = await runNYXIntelligence([
           { role: "system", content: integrationSystem },
           { role: "user", content: integrationUser }
