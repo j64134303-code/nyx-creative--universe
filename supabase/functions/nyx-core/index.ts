@@ -4156,9 +4156,15 @@ function extractProviderContent(
    4. CALL AN AI PROVIDER
 ------------------------- */
 
+type NYXProviderCallOptions = {
+  maxInputChars?: number;
+  maxTokens?: number;
+};
+
 async function callNYXProvider(
   provider: AIProvider,
-  messages: NYXProviderMessage[]
+  messages: NYXProviderMessage[],
+  options: NYXProviderCallOptions = {}
 ): Promise<NYXProviderResult> {
   const configuration =
     getProviderConfiguration(provider);
@@ -4189,7 +4195,7 @@ async function callNYXProvider(
         model: configuration.model,
         messages: compactProviderMessages(messages),
         temperature: 0.7,
-        max_tokens: 1800,
+        max_tokens: Math.max(300, Math.min(1800, Math.floor(Number(options.maxTokens) || 1400))),
         stream: false,
         tool_choice: "none"
       })
@@ -4252,7 +4258,8 @@ async function callNYXProvider(
 
 async function callNYXProviderWithDiagnostics(
   provider: AIProvider,
-  messages: NYXProviderMessage[]
+  messages: NYXProviderMessage[],
+  options: NYXProviderCallOptions = {}
 ): Promise<NYXProviderResult> {
   const configuration = getProviderConfiguration(provider);
   const startedAt = Date.now();
@@ -4263,7 +4270,7 @@ async function callNYXProviderWithDiagnostics(
   });
 
   try {
-    const result = await callNYXProvider(provider, messages);
+    const result = await callNYXProvider(provider, messages, options);
     console.log("NYX provider attempt completed", {
       provider,
       model: result.model,
@@ -4316,8 +4323,9 @@ function canUseFallback(
 
 const MAX_PROVIDER_INPUT_CHARS = 18_000;
 
-function compactProviderMessages(messages: NYXProviderMessage[]): NYXProviderMessage[] {
-  let remaining = MAX_PROVIDER_INPUT_CHARS;
+function compactProviderMessages(messages: NYXProviderMessage[], requestedMaxChars?: number): NYXProviderMessage[] {
+  const maxChars = Math.max(1000, Math.min(MAX_PROVIDER_INPUT_CHARS, Math.floor(Number(requestedMaxChars) || MAX_PROVIDER_INPUT_CHARS)));
+  let remaining = maxChars;
   const compacted = messages.map(message => ({ ...message, content: "" }));
   for (let index = messages.length - 1; index >= 0; index--) {
     if (remaining <= 0) break;
@@ -4328,11 +4336,12 @@ function compactProviderMessages(messages: NYXProviderMessage[]): NYXProviderMes
   return compacted.filter(message => message.content.length > 0);
 }
 async function runNYXIntelligence(
-  messages: NYXProviderMessage[]
+  messages: NYXProviderMessage[],
+  options: NYXProviderCallOptions = {}
 ): Promise<NYXProviderResult> {
   if (GROQ_API_KEY) {
     try {
-      return await callNYXProviderWithDiagnostics("groq", messages);
+      return await callNYXProviderWithDiagnostics("groq", messages, options);
     } catch (error) {
       if (error instanceof NYXProviderError && error.status === 429) {
         // A 429 means Groq's shared token-per-minute budget is exhausted.
@@ -4354,7 +4363,7 @@ async function runNYXIntelligence(
   }
 
   if (OPENROUTER_API_KEY) {
-    return await callNYXProviderWithDiagnostics("openrouter", messages);
+    return await callNYXProviderWithDiagnostics("openrouter", messages, options);
   }
 
   throw new Error("No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY.");
@@ -5676,7 +5685,7 @@ async function executeStudioCollaboration(
           "\n\n" +
           buildStructuredOutputInstructions(detectExplicitMemoryIntent(context.message));
 
-        const integration = await runNYXIntelligence(baseMessages);
+        const integration = await runNYXIntelligence(baseMessages, { maxInputChars: 14_000, maxTokens: 1_400 });
         leadParsed = parseNYXOutput(integration.content);
         leadProvider = integration.provider;
         leadModel = integration.model;
