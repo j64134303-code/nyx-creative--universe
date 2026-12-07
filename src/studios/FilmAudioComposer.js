@@ -41,15 +41,21 @@ function makeNoise(context, seconds, colour = "pink") {
 
 function envelope(context, node, start, duration, peak, attack = 0.04, release = 0.2) {
   const gain = context.createGain();
+  const safeDuration = Math.max(0.012, duration);
+  const safeAttack = Math.min(Math.max(0.004, attack), safeDuration * 0.42);
+  const safeRelease = Math.min(Math.max(0.004, release), safeDuration * 0.42);
+  const peakTime = start + safeAttack;
+  const releaseTime = Math.max(peakTime, start + safeDuration - safeRelease);
   gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), start + Math.max(0.005, attack));
-  gain.gain.setValueAtTime(Math.max(0.0002, peak), Math.max(start + attack, start + duration - release));
-  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), peakTime);
+  gain.gain.setValueAtTime(Math.max(0.0002, peak), releaseTime);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + safeDuration);
   node.connect(gain); gain.connect(context.destination);
   return gain;
 }
 
 function addTone(context, frequency, start, duration, peak, type = "sine", detune = 0) {
+  if (!Number.isFinite(duration) || duration < 0.025) return;
   const oscillator = context.createOscillator();
   oscillator.type = type; oscillator.frequency.setValueAtTime(frequency, start); oscillator.detune.value = detune;
   envelope(context, oscillator, start, duration, peak, 0.08, Math.min(1.2, duration * 0.35));
