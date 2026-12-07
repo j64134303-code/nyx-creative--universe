@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { estimateFrameTranslation, estimateRobustCameraMotion, trackVisualSubject, calculateReframeCrop, createPersonSegmenter, personBoundsFromMask, applyPersonMaskToImageData, extractPersonSegmentation, interpolateMotionCompensatedFrames, evaluateKeyframeCurves } from "./FilmAdvancedEffects";
 import { createRifeInterpolator } from "./FilmRifeInterpolation";
 import { analyzeVideoShotWindows, buildAutomaticEditPlan } from "./FilmAutoDirector";
+import { createFilmAudioFile } from "./FilmAudioComposer";
 
 const MIN_EXPORT_SECONDS = 15;
 function readVideoDuration(url) {
@@ -2082,7 +2083,53 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           let importedCount = 0;
           const failures = [];
           try {
+            let originalCount = 0;
             for (const task of tasks) {
+              // Compose an original, royalty-free procedural cue on-device first.
+              // This is real rendered WAV audio, not a prompt-only placeholder.
+              try {
+                const generatedFile = await createFilmAudioFile({
+                  kind: task.type,
+                  prompt: autoCommand.prompt,
+                  durationSeconds: Math.max(15, Math.min(90, Number(autoCommand.targetDuration || duration || 30))),
+                  commandId: autoCommand.id
+                });
+                const generatedAsset = await onSaveAudio(generatedFile, {
+                  createdBy: "nyx-offline-film-audio-composer",
+                  autoCommandId: autoCommand.id,
+                  compositionType: task.type === "music" ? "procedural-original-score" : "procedural-original-soundscape",
+                  prompt: String(autoCommand.prompt || "").slice(0, 1200),
+                  durationSeconds: Math.max(15, Math.min(90, Number(autoCommand.targetDuration || duration || 30))),
+                  sampleRate: 24000,
+                  channels: 1,
+                  generatedLocally: true,
+                  noExternalProvider: true
+                });
+                if (!generatedAsset?.id) throw new Error("The generated audio could not be saved to Project Files.");
+                setAudioTracks(current => [...current, {
+                  id: "nyx-generated-audio-" + autoCommand.id + "-" + task.type,
+                  assetId: generatedAsset.id,
+                  autoCommandId: autoCommand.id,
+                  type: task.type,
+                  startAt: 0,
+                  inPoint: 0,
+                  outPoint: null,
+                  volume: task.type === "music" ? 30 : 62,
+                  fadeIn: task.type === "music" ? 1.2 : 0.15,
+                  fadeOut: task.type === "music" ? 2 : 0.8,
+                  muted: false,
+                  solo: false,
+                  pan: 0,
+                  bass: 0,
+                  treble: 0
+                }]);
+                if (task.type === "music") setMusicId(generatedAsset.id);
+                importedCount += 1;
+                originalCount += 1;
+                continue;
+              } catch (compositionError) {
+                failures.push(task.type + " original composition: " + (compositionError?.message || "unavailable; trying licensed audio"));
+              }
               let candidate = null;
               let providerFailure = "";
               for (const audioQuery of task.queries) {
@@ -2115,8 +2162,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               importedCount += 1;
             }
             const status = importedCount
-              ? importedCount + " licensed audio track(s) saved to Project Files and added to the timeline." + (failures.length ? " Unavailable: " + failures.join("; ") : "")
-              : "No licensed soundtrack or natural-sound file was imported. " + failures.join("; ");
+              ? importedCount + " audio track(s) saved to Project Files and added to the timeline." +
+                (originalCount ? " " + originalCount + " original cue(s) were composed and rendered locally as WAV." : "") +
+                (importedCount > originalCount ? " Remaining cue(s) use licensed library recordings." : "") +
+                (failures.length ? " Notes: " + failures.join("; ") : "")
+              : "No usable soundtrack or soundscape was saved. " + failures.join("; ");
             autoAudioStatusRef.current = status;
             setMessage(status + (autoCommand.autoDirector ? " The film task remains open and will continue when matching footage arrives." : ""));
             if (!importedCount) setError(status);
