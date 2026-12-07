@@ -7301,7 +7301,6 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   let fileUrl: URL, pageUrl: URL;
   try { fileUrl = new URL(downloadUrl); pageUrl = new URL(sourceUrl); } catch { throw new Error("The research source URL is invalid."); }
   if (!allowedHost(fileUrl) || !allowedHost(pageUrl)) throw new Error("For safety, NYX can import direct media only from supported public media libraries and archives.");
-  if (mediaType === "image" && reuseStatus !== "reuse-cleared") throw new Error("This image does not have a reuse-cleared licence. Keep it as a reference or obtain permission before importing it.");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!serviceRoleKey) throw new Error("Secure server-side media import is not configured. No file was saved.");
   const admin = createClient(SUPABASE_URL, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
@@ -7349,7 +7348,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
     await admin.storage.from("nyx-project-assets").remove([storagePath]);
     throw new Error("The file reached storage, but NYX could not create its Project Files record.");
   }
-  return new Response(JSON.stringify({ success: true, saved: true, asset, message: "Research media downloaded, file signature checked and saved to Project Files. Browser playback verification is still pending." }), {
+  return new Response(JSON.stringify({ success: true, saved: true, asset, message: reuseStatus === "reuse-cleared" ? "Research media downloaded, file signature checked and saved to Project Files. Browser playback verification is still pending." : "Research media saved to Project Files as a private working-draft reference. Public reuse permission is not established; obtain permission before publication. Browser playback verification is still pending." }), {
     status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" }
   });
 }
