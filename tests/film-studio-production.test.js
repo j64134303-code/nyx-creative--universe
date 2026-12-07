@@ -834,7 +834,9 @@ test("Film chat commands control soundtrack speed, camera reframing and meme ove
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(workspace, /const musicPlaybackRate = musicSpeedMatch/);
-  assert.match(workspace, /preserveTimeline: !\(/);
+  assert.match(workspace, /const explicitEditOnly =/);
+  assert.match(workspace, /preserveTimeline: explicitEditOnly \|\|/);
+  assert.match(workspace, /autoDirector: !explicitEditOnly/);
   assert.match(workspace, /musicPlaybackRate,/);
   assert.match(workspace, /const cameraAngle =/);
   assert.match(workspace, /autoReframe: autoReframe \|\| cameraAngle/);
