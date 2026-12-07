@@ -564,7 +564,7 @@ test("automatic soundtrack search uses short mood-focused licensed-audio queries
   assert.ok(editor.includes("sorrowful ambient piano strings cinematic instrumental score"));
   assert.ok(editor.includes("const wantsNaturalSound ="));
   assert.ok(editor.includes("type: \"sfx\""));
-  assert.ok(editor.includes("importOpenverseAudio(candidate, task.type, 0)"));
+  assert.ok(editor.includes("importOpenverseAudio(candidate, task.type, 0, 1, autoCommand.id)"));
   assert.ok(editor.includes("page_size: \"20\""));
   assert.ok(editor.includes("No licensed soundtrack or natural-sound file was imported."));
   assert.ok(editor.includes("No compatible \" + task.type + \" result was found after three focused searches."));
@@ -592,11 +592,11 @@ test("matching Kenya footage is not rejected or deleted because filming location
 
 test("NYX studio collaboration receives live research and project-library context", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.match(core, /LIVE RESEARCH RESULTS/);
+  assert.match(core, /LIVE RESEARCH \(preserve source URLs and uncertainty\)/);
   assert.match(core, /PROJECT LIBRARY INVENTORY/);
   assert.match(core, /from\("nyx_project_assets"\)/);
   assert.match(core, /research\.sources\.slice\(0, 18\)/);
-  assert.match(core, /Complete this studio's assigned specialist work now/);
+  assert.match(core, /Complete this studio's assigned work now as a concrete deliverable/);
 });
 
 test("NYX collaboration status distinguishes persisted work from ephemeral execution", async () => {
@@ -616,7 +616,7 @@ test("AI provider content accepts text-block arrays as well as plain strings", a
 test("NYX specialist handoffs avoid parallel provider bursts and reject unexecuted tool calls", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /for \(const task of supportingTasks\)/);
-  assert.match(core, /maxInputChars: 6_500, maxTokens: 500/);
+  assert.match(core, /maxInputChars: 3_200, maxTokens: 150/);
   assert.match(core, /tool_choice: "none"/);
   assert.match(core, /unexecuted tool call\(s\)/);
   assert.match(core, /finish reason:/);
@@ -748,7 +748,7 @@ test("Film can source soundtrack and natural ambience while footage is pending",
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /const wantsNaturalSound =/);
   assert.match(editor, /type: "sfx"/);
-  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, 0\)/);
+  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, 0, 1, autoCommand\.id\)/);
   assert.match(editor, /The film task remains open and will continue when matching footage arrives/);
 });
 
@@ -909,7 +909,7 @@ test("Original AI-video requests bypass external footage research and go straigh
   assert.ok(generationBranch >= 0 && researchBranch > generationBranch);
   const generationCode = workspace.slice(generationBranch, workspace.indexOf("} else if (isRunwayConnectionQuestion)", generationBranch));
   assert.match(generationCode, /provider: "NYX Film Generator"/);
-  assert.match(generationCode, /videoPrompt: recentCreatorBrief/);
+  assert.match(generationCode, /videoPrompt: videoPromptWithShotPlan/);
   assert.match(generationCode, /Review the generation estimate/);
   assert.match(workspace, /!isVideoCreationRequest\) \{/);
   assert.match(workspace, /setFilmVideoRequest\([\s\S]*?mode: "ai-generation"/);
@@ -922,7 +922,7 @@ test("Original AI-video prompt preserves one substantive creator scene brief", a
   assert.ok(workspace.includes("seen.has(key)"));
   assert.ok(workspace.includes("unique.at(-1)"));
   assert.ok(workspace.includes("latestBrief.slice(0, 1000)"));
-  assert.ok(workspace.includes("videoPrompt: recentCreatorBrief"));
+  assert.ok(workspace.includes("videoPrompt: videoPromptWithShotPlan"));
 });
 
 
@@ -974,8 +974,8 @@ test("Saved AI video is scoped into its own edit while audio is added in the sam
 test("Film export refuses a silent or missing soundtrack when automatic sound design is required", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /soundtrackRequired = Boolean\(autoCommand\?\.autoDirector \|\| autoCommand\?\.autoAudioWithEdit \|\| autoCommand\?\.autoAudioOnly\)/);
-  assert.match(editor, /if \(soundtrackRequired && !hasActiveSavedAudioTrack\)/);
-  assert.match(editor, /NYX stopped export because this production requires its soundtrack or sound-effect tracks/);
+  assert.match(editor, /if \(soundtrackRequired && \(!hasActiveSavedAudioTrack \|\| missingRequiredSoundDesignTypes\.length\)\)/);
+  assert.match(editor, /NYX stopped export because this production requires usable soundtrack audio/);
   assert.match(editor, /selected audio track because its saved project file is missing or unavailable/);
 });
 
@@ -993,4 +993,94 @@ test("Automatic soundtrack mood matching uses real regular-expression word bound
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /new RegExp\("\\\\b" \+ term \+ "\\\\b", "i"\)/);
   assert.doesNotMatch(editor, /new RegExp\("\\\\\\\\b" \+ term \+ "\\\\\\\\b", "i"\)/);
+});
+
+test("NYX provider call options enforce specialist token and input budgets", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /type NYXProviderCallOptions = \{/);
+  assert.match(core, /options\.maxInputChars/);
+  assert.match(core, /options\.maxTokens/);
+  assert.match(core, /compactProviderMessages\(messages, options\.maxInputChars\)/);
+  assert.match(core, /const systemIndex = messages\.findIndex\(message => message\.role === "system"\)/);
+  assert.match(core, /const systemBudget = Math\.min\(2_500, Math\.max\(1_400, Math\.floor\(maxChars \* 0\.5\)\)\)/);
+  assert.match(core, /callNYXProviderWithDiagnostics\("groq", messages, boundedOptions\)/);
+  assert.match(core, /maxInputChars: options\.maxInputChars \?\? 7_000/);
+  assert.match(core, /maxTokens: options\.maxTokens \?\? 500/);
+  assert.match(core, /maxInputChars: 3_200, maxTokens: 150/);
+  assert.match(core, /maxInputChars: 7_000, maxTokens: 500/);
+  assert.match(core, /const integrationUser = \[/);
+  assert.match(core, /successfulContributions\.map\(item =>/);
+  assert.match(core, /COMPLETED SPECIALIST CONTRIBUTIONS:/);
+  assert.match(core, /Return a focused contribution in no more than 150 tokens/);
+});
+
+test("Film visual analysis recovers JSON fences and marks missing sampled frames unassessed", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /function parseFilmSceneAnalysis\(raw: string, expectedFrames/);
+  assert.match(core, /const extracted = extractJSONContent\(raw\)/);
+  assert.match(core, /assessmentStatus: "unassessed"/);
+  assert.match(core, /relevance: 0/);
+  assert.match(core, /unassessedFrameIds/);
+  assert.match(core, /No frame was approved/);
+});
+
+test("Film visual analysis retries incomplete model output through the free multimodal fallback", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /\(!analysis \|\| !analysis\.complete\).*OPENROUTER_API_KEY/);
+  assert.match(core, /requestOpenRouterVision/);
+  assert.match(core, /fallbackAnalysis\.unassessedFrameIds\.length < analysis\.unassessedFrameIds\.length/);
+});
+
+test("Film continuity and scene-shot managers are visible, saved to Project Files, and passed into production context", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /import FilmSceneShotManager from "\.\/FilmSceneShotManager"/);
+  assert.match(workspace, /<FilmContinuityManager/);
+  assert.match(workspace, /open=\{showFilmContinuity\}/);
+  assert.match(workspace, /setShowFilmContinuity\(event\.currentTarget\.open\)/);
+  assert.match(workspace, /<FilmSceneShotManager/);
+  assert.match(workspace, /onSavePlan=\{async \(file, metadata\) =>/);
+  assert.match(workspace, /nyx-film-scene-shot-plan\.json/);
+  assert.match(workspace, /SAVED FILM SCENE AND SHOT PLAN/);
+  assert.match(workspace, /sceneShotPlanContext/);
+  assert.match(workspace, /sceneShotPlanPrompt/);
+  assert.match(workspace, /\.filter\(shot => \["READY", "COMPLETED"\]\.includes/);
+  assert.match(workspace, /Shot direction:/);
+});
+
+test("NYX marks stale text handoffs failed without expiring paid video-generation tasks", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /async function markStaleStudioContributions/);
+  assert.match(core, /Date\.now\(\) - 30 \* 60 \* 1000/);
+  assert.match(core, /\.in\("task_type", \["lead_studio_work", "studio_handoff"\]\)/);
+  assert.match(core, /\.in\("status", \["planned", "queued", "running"\]\)/);
+  assert.match(core, /if \(context\.projectId\) await markStaleStudioContributions\(client, context\)/);
+  assert.doesNotMatch(core.slice(core.indexOf("async function markStaleStudioContributions"), core.indexOf("async function persistStudioTaskPlan")), /runway_video_generation/);
+});
+
+test("Multi-studio lead integration receives all completed contributions in its own bounded user prompt", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const lead = core.slice(core.indexOf("const integrationSystem ="), core.indexOf("const integratedOutput"));
+  assert.match(lead, /const integrationUser = \[/);
+  assert.match(lead, /COMPLETED SPECIALIST CONTRIBUTIONS:/);
+  assert.match(lead, /successfulContributions\.map\(item =>/);
+  assert.match(lead, /role: "user", content: integrationUser/);
+  assert.doesNotMatch(lead, /baseMessages\[0\]\.content \+=/);
+});
+
+test("Automatic full-film export requires both music and scene sound-effect tracks", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /requiredSoundDesignTypes = autoCommand\?\.autoDirector \|\| autoCommand\?\.autoAudioWithEdit/);
+  assert.match(editor, /\? \["music", "sfx"\]/);
+  assert.match(editor, /missingRequiredSoundDesignTypes = requiredSoundDesignTypes\.filter/);
+  assert.match(editor, /track\.type === type && track\.autoCommandId === autoCommand\?\.id && hasUsableAudioTrack\(track\)/);
+  assert.match(editor, /Missing required track type\(s\):/);
+});
+
+test("Automatic sound tracks are tied to the current production command, not stale project audio", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /async function importOpenverseAudio\(item, requestedType = "music", startAt = 0, playbackRate = 1, autoCommandId = ""\)/);
+  assert.match(editor, /autoCommandId: autoCommandId \|\| null/);
+  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, 0, 1, autoCommand\.id\)/);
+  assert.match(editor, /track\.autoCommandId === autoCommand\?\.id/);
+  assert.match(editor, /track\.type === type && track\.autoCommandId === autoCommand\?\.id/);
 });

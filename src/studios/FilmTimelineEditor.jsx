@@ -826,7 +826,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     finally { setAudioSearching(false); }
   }
 
-  async function importOpenverseAudio(item, requestedType = "music", startAt = 0, playbackRate = 1) {
+  async function importOpenverseAudio(item, requestedType = "music", startAt = 0, playbackRate = 1, autoCommandId = "") {
     if (!onSaveAudio) { setAudioSearchError("Project audio saving is not connected in this workspace yet."); return; }
     setAudioImporting(item.id); setAudioSearchError("");
     try {
@@ -839,12 +839,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const safeTitle = String(item.title || "openverse-audio").replace(/[^a-z0-9_-]+/gi, "-").slice(0, 70) || "openverse-audio";
       const mimeType = blob.type && blob.type.startsWith("audio/") ? blob.type : (extension === "wav" ? "audio/wav" : extension === "ogg" ? "audio/ogg" : "audio/mpeg");
       const file = new File([blob], safeTitle + "." + extension, { type: mimeType });
-      const metadata = { createdBy: "nyx-openverse-audio-search", provider: item.provider || item.source || "Openverse", sourceUrl: item.foreign_landing_url, mediaUrl: item.url, title: item.title || "", creator: item.creator || "", creatorUrl: item.creator_url || "", license: item.license || "", licenseVersion: item.license_version || "", licenseUrl: item.license_url || "", attribution: item.attribution || "", commercialUseFiltered: true, modificationUseFiltered: true };
+      const metadata = { createdBy: "nyx-openverse-audio-search", autoCommandId: autoCommandId || null, provider: item.provider || item.source || "Openverse", sourceUrl: item.foreign_landing_url, mediaUrl: item.url, title: item.title || "", creator: item.creator || "", creatorUrl: item.creator_url || "", license: item.license || "", licenseVersion: item.license_version || "", licenseUrl: item.license_url || "", attribution: item.attribution || "", commercialUseFiltered: true, modificationUseFiltered: true };
       const saved = await onSaveAudio(file, metadata);
       if (!saved?.id) throw new Error("The audio downloaded, but NYX did not return a saved project-file record.");
       const track = {
         id: "openverse-" + item.id + "-" + requestedType,
         assetId: saved.id,
+        autoCommandId: autoCommandId || null,
         type: requestedType,
         startAt: Math.max(0, Number(startAt) || 0),
         inPoint: 0,
@@ -1159,11 +1160,24 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const effectiveAudioTracks = audioTracks.length ? audioTracks : (musicId ? [{ id: "legacy-music", assetId: musicId, type: "music", startAt: 0, inPoint: 0, outPoint: null, volume: 35, fadeIn: musicSettings.fadeIn == null ? 0.5 : Number(musicSettings.fadeIn), fadeOut: musicSettings.fadeOut == null ? 0.5 : Number(musicSettings.fadeOut) }] : []);
       const includeClipAudio = prepared.some(item => item.asset.asset_type === "video" && item.clip.audioEnabled !== false);
       const soundtrackRequired = Boolean(autoCommand?.autoDirector || autoCommand?.autoAudioWithEdit || autoCommand?.autoAudioOnly);
-      const hasActiveSavedAudioTrack = effectiveAudioTracks.some(track =>
-        !track.muted && assets.some(asset => asset.id === track.assetId && asset.asset_type === "audio" && asset.signedUrl)
+      const hasUsableAudioTrack = track =>
+        !track.muted &&
+        Number(track.volume ?? 100) > 0 &&
+        Number(track.startAt || 0) < total &&
+        (!soundtrackRequired || track.autoCommandId === autoCommand?.id) &&
+        assets.some(asset => asset.id === track.assetId && asset.asset_type === "audio" && asset.signedUrl);
+      const hasActiveSavedAudioTrack = effectiveAudioTracks.some(hasUsableAudioTrack);
+      const requiredSoundDesignTypes = autoCommand?.autoDirector || autoCommand?.autoAudioWithEdit
+        ? ["music", "sfx"]
+        : [];
+      const missingRequiredSoundDesignTypes = requiredSoundDesignTypes.filter(type =>
+        !effectiveAudioTracks.some(track => track.type === type && track.autoCommandId === autoCommand?.id && hasUsableAudioTrack(track))
       );
-      if (soundtrackRequired && !hasActiveSavedAudioTrack) {
-        throw new Error("NYX stopped export because this production requires its soundtrack or sound-effect tracks, but no usable audio track is ready. Wait for sound design to finish or add an audio file before exporting.");
+      if (soundtrackRequired && (!hasActiveSavedAudioTrack || missingRequiredSoundDesignTypes.length)) {
+        const missing = missingRequiredSoundDesignTypes.length
+          ? " Missing required track type(s): " + missingRequiredSoundDesignTypes.join(", ") + "."
+          : "";
+        throw new Error("NYX stopped export because this production requires usable soundtrack audio. " + (missing || "No usable audio track is ready.") + " Wait for sound design to finish or add the missing audio before exporting.");
       }
       if (effectiveAudioTracks.length || includeClipAudio) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -2092,8 +2106,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               }
               const slowedSound = task.type === "sfx" && /\bslow(?:ed|ing)?\b/i.test(prompt);
               const imported = slowedSound
-                ? await importOpenverseAudio(candidate, task.type, 0, 0.75)
-                : await importOpenverseAudio(candidate, task.type, 0);
+                ? await importOpenverseAudio(candidate, task.type, 0, 0.75, autoCommand.id)
+                : await importOpenverseAudio(candidate, task.type, 0, 1, autoCommand.id);
               if (!imported) {
                 failures.push(task.type + ": " + (autoAudioStatusRef.current || "the file could not be imported"));
                 continue;

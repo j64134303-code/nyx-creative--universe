@@ -55,6 +55,7 @@ import FilmTimelineEditor from "./FilmTimelineEditor";
 import { inferTargetRuntime } from "./FilmAutoDirector";
 import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
 import FilmContinuityManager from "./FilmContinuityManager";
+import FilmSceneShotManager from "./FilmSceneShotManager";
 import MediaSourceCard from "./MediaSourceCard";
 import VideoRetrievalEngine from "./VideoRetrievalEngine";
 import { searchFilmVisualReferences, importFilmImageReference } from "./FilmVisualResearch";
@@ -833,6 +834,8 @@ export default function StudioWorkspace({
       }
 
       let continuityBibleContext = "";
+      let sceneShotPlanContext = "";
+      let sceneShotPlanPrompt = "";
       if (studioId === "film" && projectForRequest) {
         const continuityAsset = requestAssets
           .filter(asset => asset.file_name === "nyx-film-continuity-bible.json" && asset.signedUrl)
@@ -853,11 +856,52 @@ export default function StudioWorkspace({
             throw new Error("NYX could not load the project's continuity bible. No production request was started.");
           }
         }
+        const sceneShotAsset = requestAssets
+          .filter(asset => asset.file_name === "nyx-film-scene-shot-plan.json" && asset.signedUrl)
+          .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
+        if (sceneShotAsset) {
+          try {
+            const sceneShotResponse = await fetch(sceneShotAsset.signedUrl);
+            if (!sceneShotResponse.ok) throw new Error("Could not read the saved scene and shot plan.");
+            const sceneShotPayload = await sceneShotResponse.json();
+            if (sceneShotPayload?.projectId && sceneShotPayload.projectId !== projectForRequest) {
+              throw new Error("The saved scene and shot plan belongs to a different project.");
+            }
+            if (Array.isArray(sceneShotPayload?.scenes)) {
+              sceneShotPlanContext = "SAVED FILM SCENE AND SHOT PLAN (shot statuses are preserved; only READY or COMPLETED shots may guide an original AI-video prompt):\n" + JSON.stringify(sceneShotPayload.scenes).slice(0, 9000);
+              const readyShots = sceneShotPayload.scenes.flatMap(scene =>
+                (Array.isArray(scene.shots) ? scene.shots : [])
+                  .filter(shot => ["READY", "COMPLETED"].includes(String(shot.status || "").toUpperCase()))
+                  .map(shot => ({
+                    scene: scene.title || "Untitled scene",
+                    location: scene.location || "",
+                    time: scene.time || "",
+                    framing: shot.framing || "",
+                    camera: shot.camera || "",
+                    movement: shot.movement || "",
+                    action: shot.action || "",
+                    dialogue: shot.dialogue || "",
+                    sound: shot.sound || ""
+                  }))
+              ).slice(0, 4);
+              if (readyShots.length) {
+                sceneShotPlanPrompt = readyShots.map(shot =>
+                  [shot.scene, shot.location, shot.time, shot.framing, shot.camera, shot.movement, shot.action, shot.dialogue, shot.sound]
+                    .filter(Boolean).join(" / ")
+                ).join("; ").slice(0, 280);
+              }
+            }
+          } catch (sceneShotError) {
+            setAssetNotice("The saved scene and shot plan could not be loaded. Refresh Project Files and retry before production.");
+            throw new Error("NYX could not load the project's scene and shot plan. No production request was started.");
+          }
+        }
       }
 
       const workspaceContext = [
         studio.purpose,
         continuityBibleContext,
+        sceneShotPlanContext,
         contextDraft ? "CREATOR-EDITED WORKSPACE CONTEXT:\n" + contextDraft : "",
         requestAssets.length
           ? [
@@ -938,12 +982,15 @@ export default function StudioWorkspace({
 
       if (isVideoCreationRequest) {
         const recentCreatorBrief = buildOriginalVideoPrompt(previousMessages, creatorMessage);
+        const videoPromptWithShotPlan = sceneShotPlanPrompt
+          ? (recentCreatorBrief.slice(0, Math.max(1, 1000 - sceneShotPlanPrompt.length - 18)) + "\nShot direction: " + sceneShotPlanPrompt).slice(0, 1000)
+          : recentCreatorBrief;
         output = {
           response: "I’ve routed this as an original AI-generated video, not a footage search. Review the generation estimate below; NYX will not spend credits until you explicitly approve it.",
           sources: [],
           provider: "NYX Film Generator",
           deliverables: [],
-          videoPrompt: recentCreatorBrief
+          videoPrompt: videoPromptWithShotPlan
         };
       } else if (isRunwayConnectionQuestion) {
         if (!projectForRequest) {
@@ -2408,16 +2455,38 @@ export default function StudioWorkspace({
               </span>
             </summary>
             <div style={{ padding: "0 10px 12px" }}>
-              {showFilmContinuity && <FilmContinuityManager
-                projectId={projectId}
-                projectAssets={projectAssets}
-                onSave={async (file, metadata) => {
-                  await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
-                  const refreshed = await listProjectAssets({ projectId });
-                  setProjectAssets(refreshed);
-                }}
-                onSendToChat={prompt => handleSubmit(null, prompt)}
-              />}
+              <details className="nyx-film-manager-panel" open={showFilmContinuity} onToggle={event => setShowFilmContinuity(event.currentTarget.open)}>
+                <summary style={{ cursor: "pointer", padding: "10px 12px", color: "#d8b4fe", fontSize: 11, fontWeight: 700 }}>
+                  Continuity Bible
+                  <span style={{ display: "block", marginTop: 3, color: "#a99bb7", fontSize: 10, fontWeight: 400 }}>Characters · canon · props · performance · approvals</span>
+                </summary>
+                <FilmContinuityManager
+                  projectId={projectId}
+                  projectAssets={projectAssets}
+                  onSave={async (file, metadata) => {
+                    await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
+                    const refreshed = await listProjectAssets({ projectId });
+                    setProjectAssets(refreshed);
+                  }}
+                  onSendToChat={prompt => handleSubmit(null, prompt)}
+                />
+              </details>
+              <details className="nyx-film-manager-panel">
+                <summary style={{ cursor: "pointer", padding: "10px 12px", color: "#d8b4fe", fontSize: 11, fontWeight: 700 }}>
+                  Scene & Shot Manager
+                  <span style={{ display: "block", marginTop: 3, color: "#a99bb7", fontSize: 10, fontWeight: 400 }}>Scenes · shot coverage · camera · dialogue · sound · continuity</span>
+                </summary>
+                <FilmSceneShotManager
+                  projectId={projectId}
+                  projectAssets={projectAssets}
+                  onSavePlan={async (file, metadata) => {
+                    await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
+                    const refreshed = await listProjectAssets({ projectId });
+                    setProjectAssets(refreshed);
+                  }}
+                  onSendToChat={prompt => handleSubmit(null, prompt)}
+                />
+              </details>
               <FilmWorkspaceErrorBoundary label="Footage retrieval"><VideoRetrievalEngine projectId={projectId} onImported={async () => { const refreshed = await listProjectAssets({ projectId }); setProjectAssets(refreshed); }} /></FilmWorkspaceErrorBoundary>
               <FilmWorkspaceErrorBoundary label="Timeline editor">
               <FilmTimelineEditor
