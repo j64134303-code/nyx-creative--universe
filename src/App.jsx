@@ -1226,6 +1226,7 @@ export default function App() {
 
         <ResearchHub
           studio={activeStudio || findStudio("research")}
+          projectId={activeSharedProjectId || null}
           onBack={() => setPage(researchReturnPage)}
           onAttach={attachReferences}
         />
