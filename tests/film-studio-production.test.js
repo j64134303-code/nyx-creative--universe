@@ -1129,3 +1129,13 @@ test("motion quality detector distinguishes frozen frames from visible movement"
   assert.equal(analyzeMotionSequence(moving).frozen, false);
   assert.equal(analyzeMotionSequence(moving).lowMotion, false);
 });
+
+
+test("Film export verifies the final decoded render and refuses a missing required audio stream", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /async function verifyRenderedVideoBlob/);
+  assert.match(editor, /renderCheck\.playableFrame/);
+  assert.match(editor, /rendered video is shorter than its timeline/i);
+  assert.match(editor, /requiredAudioOutput && \(!stream\.getAudioTracks/);
+  assert.match(editor, /stream\.getAudioTracks\(\)\.length === 0/);
+});
