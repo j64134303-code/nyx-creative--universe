@@ -1084,3 +1084,19 @@ test("Automatic sound tracks are tied to the current production command, not sta
   assert.match(editor, /track\.autoCommandId === autoCommand\?\.id/);
   assert.match(editor, /track\.type === type && track\.autoCommandId === autoCommand\?\.id/);
 });
+
+test("Film chat production can render original music and scene soundscapes into saved WAV project tracks", async () => {
+  const composer = await read("../src/studios/FilmAudioComposer.js");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(composer, /export async function createFilmAudioFile/);
+  assert.match(composer, /OfflineAudioContext/);
+  assert.match(composer, /function writeWav/);
+  assert.match(composer, /function composeMusic/);
+  assert.match(composer, /function composeSoundscape/);
+  assert.match(composer, /procedural-original-score/);
+  assert.match(editor, /import \{ createFilmAudioFile \} from "\.\/FilmAudioComposer"/);
+  assert.match(editor, /createdBy: "nyx-offline-film-audio-composer"/);
+  assert.match(editor, /generatedLocally: true/);
+  assert.match(editor, /autoCommandId: autoCommand\.id/);
+  assert.match(editor, /original cue\(s\) were composed and rendered locally as WAV/);
+});
