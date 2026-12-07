@@ -2478,6 +2478,72 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
   return [...collected.values()].slice(0, 15);
 }
 
+async function searchCommonsImages(message: string): Promise<ResearchSource[]> {
+  const terms = buildBroadMediaSearchTerms(message, 8);
+  if (!terms.length) return [];
+  const endpoint = "https://commons.wikimedia.org/w/api.php";
+  const queries = [...new Set([
+    terms.join(" ") + " filetype:bitmap",
+    terms.slice(0, 5).join(" ") + " photograph"
+  ])];
+  const pages = await Promise.all(queries.map(async query => {
+    try {
+      const url = new URL(endpoint);
+      url.search = new URLSearchParams({
+        action: "query", generator: "search", gsrsearch: query,
+        gsrnamespace: "6", gsrlimit: "16", prop: "imageinfo|coordinates",
+        iiprop: "url|size|mime|extmetadata", coprop: "country|region|name|globe",
+        format: "json"
+      }).toString();
+      const response = await fetch(url.toString(), {
+        headers: { "User-Agent": "NYXCreativeStudio/1.0 (visual research)" },
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!response.ok) return [];
+      const payload = await response.json();
+      return Object.values(payload?.query?.pages || {}) as Record<string, unknown>[];
+    } catch (error) {
+      console.error("Wikimedia Commons image search failed:", error);
+      return [];
+    }
+  }));
+  const results = new Map<number, ResearchSource>();
+  for (const page of pages.flat()) {
+    const info = (page.imageinfo as Record<string, unknown>[] | undefined)?.[0];
+    const mime = safeString(info?.mime, 80).toLowerCase();
+    const size = Number(info?.size || 0);
+    const downloadUrl = safeString(info?.url, 2000);
+    const pageUrl = safeString(info?.descriptionurl, 2000);
+    if (!info || !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(mime) ||
+        !downloadUrl || !pageUrl || !(size > 0 && size <= 50 * 1024 * 1024)) continue;
+    const metadata = (info.extmetadata || {}) as Record<string, { value?: string }>;
+    const plain = (key: string) => String(metadata[key]?.value || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+    const title = safeString(page.title, 300).replace(/^File:/i, "");
+    const description = plain("ImageDescription");
+    const creator = plain("Artist") || plain("Credit");
+    const license = plain("LicenseShortName");
+    const licenseUrl = plain("LicenseUrl");
+    const searchable = (title + " " + description).toLowerCase();
+    const match = terms.find(term => searchable.includes(term) || (term.endsWith("s") && searchable.includes(term.slice(0, -1))));
+    if (!match) continue;
+    const reusable = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) &&
+      !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
+    const pageId = Number(page.pageid || 0);
+    if (!pageId) continue;
+    results.set(pageId, {
+      title, url: pageUrl, previewUrl: downloadUrl, downloadUrl,
+      description: [description, creator ? "Creator: " + creator : "", license ? "Licence: " + license : "Reuse licence not established."].filter(Boolean).join(" "),
+      platform: "Wikimedia Commons", creator: creator || undefined,
+      verified: true, contentEvidence: "Commons title/description matches requested topic: " + match + ".",
+      license: license || undefined, licenseUrl: licenseUrl || undefined,
+      reuseStatus: reusable ? "reuse-cleared" : "reference-only",
+      attribution: [creator, title, license, pageUrl].filter(Boolean).join(" — "),
+      resourceType: "image", fileSizeBytes: size
+    } as ResearchSource);
+  }
+  return [...results.values()].slice(0, 16);
+}
+
 async function searchInternetArchiveVideos(message: string): Promise<ResearchSource[]> {
   const terms = buildBroadMediaSearchTerms(message, 10);
   if (!terms.length) return [];
@@ -2630,11 +2696,12 @@ async function createResearchResult(
 
   if (!requested) return unavailable;
   if (!TAVILY_API_KEY) {
-    const [commonsOnly, archiveOnly] = await Promise.all([
+    const [commonsOnly, archiveOnly, commonsImagesOnly] = await Promise.all([
       searchCommonsVideos(context.message),
-      searchInternetArchiveVideos(context.message)
+      searchInternetArchiveVideos(context.message),
+      searchCommonsImages(context.message)
     ]);
-    const archiveResults = [...commonsOnly, ...archiveOnly]
+    const archiveResults = [...commonsImagesOnly, ...commonsOnly, ...archiveOnly]
       .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index);
     if (!archiveResults.length) return unavailable;
     return {
@@ -2642,7 +2709,7 @@ async function createResearchResult(
       available: true,
       verified: archiveResults.some(source => source.verified && source.filmingLocationStatus === "verified"),
       saved: false,
-      saveMessage: "Archive searches completed. Candidate records are listed separately from location-verified files; live web research is not configured, so broadcaster and publisher reference leads could not be checked.",
+      saveMessage: "Wikimedia Commons image and video searches and Internet Archive video searches completed. Candidate records are listed separately from confirmed reuse rights; live web research is not configured, so broader web, document and publisher references could not be checked.",
       sources: archiveResults
     };
   }
