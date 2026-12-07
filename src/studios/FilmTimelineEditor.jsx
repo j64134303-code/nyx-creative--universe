@@ -1922,8 +1922,18 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       .filter(word => word.length > 3 && !["make", "film", "video", "with", "from", "that", "this", "into", "real", "footage", "clips"].includes(word));
     const requiresVerifiedKenyaFinanceBillEvidence = /\bkenya\b/i.test(prompt) && /\bfinance bill\b/i.test(prompt);
     const requiresRealFootage = /\breal[- ]footage\b|\bactual footage\b|\bexisting footage\b|\bsource videos?\b|\bvideo footage\b|\b(retrieve|find|search|source|use)\b[\s\S]{0,60}\bvideos?\b/i.test(prompt);
+    // A saved AI-generated video is already the approved source for its follow-on
+    // audio edit. Scope by its exact project asset ID before archive-evidence filters.
+    const requestedSourceAssetIds = Array.isArray(autoCommand.sourceAssetIds) && autoCommand.sourceAssetIds.length
+      ? new Set(autoCommand.sourceAssetIds.filter(value => typeof value === "string"))
+      : null;
     const allVisualAssets = assets
       .filter(asset => {
+        if (requestedSourceAssetIds) {
+          return requestedSourceAssetIds.has(asset.id) &&
+            ["image", "video"].includes(asset.asset_type) &&
+            Boolean(asset.signedUrl);
+        }
         const isPreviousNYXExport = autoCommand.autoDirector && (
           asset.metadata?.createdBy === "nyx-conversational-film-editor" ||
           /^nyx-edit-.*\.(mp4|webm)$/i.test(String(asset.file_name || ""))
@@ -1968,9 +1978,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         return { asset, score: hintScore + taggedScore };
       }).filter(item => item.score > 0).sort((a,b) => b.score - a.score).slice(0, multiOverlay ? 4 : 1).map(item => item.asset) : [];
     const overlayIds = new Set(overlayAssets.map(asset => asset.id));
-    const requestedSourceAssetIds = Array.isArray(autoCommand.sourceAssetIds) && autoCommand.sourceAssetIds.length
-      ? new Set(autoCommand.sourceAssetIds.filter(value => typeof value === "string"))
-      : null;
     const scopedDurationReadyAssets = requestedSourceAssetIds
       ? durationReadyAssets.filter(asset => requestedSourceAssetIds.has(asset.id))
       : durationReadyAssets;
@@ -2016,7 +2023,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       }
       // Every full auto-directed production receives an automatic soundtrack and scene soundscape.
       // Explicit audio requests also work independently of full-film assembly.
-      const wantsAutomaticSoundtrack = Boolean(autoCommand.autoDirector || autoCommand.autoAudioOnly);
+      const wantsAutomaticSoundtrack = Boolean(autoCommand.autoDirector || autoCommand.autoAudioOnly || autoCommand.autoAudioWithEdit);
       const wantsAudio = wantsAutomaticSoundtrack || (/\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|natural sound|wildlife ambience|nature ambience|animal calls|african sound|animal sound|wildlife sound|savannah sound)\b/i.test(prompt) &&
         /\b(add|include|find|search|source|retrieve|create|make|build|prepare|compose|mix)\b/i.test(prompt));
       const wantsMusic = wantsAutomaticSoundtrack || /\b(music|soundtrack|score|song|orchestral|instrumental)\b/i.test(prompt);
@@ -2028,7 +2035,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         (async () => {
           const tasks = [];
           const moodTerms = ["sorrowful", "sorrow", "grief", "sad", "rage", "defiant", "defiance", "emotional", "dark", "hopeful", "determined", "cinematic", "orchestral", "piano", "strings", "folk", "ambient", "instrumental", "funny", "fun", "comedy", "playful", "romantic", "tense", "suspenseful", "uplifting"]
-            .filter(term => new RegExp("\\\\b" + term + "\\\\b", "i").test(String(autoCommand.prompt || "")));
+            .filter(term => new RegExp("\\b" + term + "\\b", "i").test(String(autoCommand.prompt || "")));
           if (wantsMusic) {
             tasks.push({
               type: "music",
