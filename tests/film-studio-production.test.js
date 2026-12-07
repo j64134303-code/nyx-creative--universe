@@ -1100,3 +1100,15 @@ test("Film chat production can render original music and scene soundscapes into 
   assert.match(editor, /autoCommandId: autoCommand\.id/);
   assert.match(editor, /original cue\(s\) were composed and rendered locally as WAV/);
 });
+
+
+test("Film export samples decoded video frames and blocks frozen footage when action is required", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const motion = await read("../src/studios/FilmMotionQuality.js");
+  assert.match(editor, /import \{ analyzeMotionSequence \} from "\.\/FilmMotionQuality"/);
+  assert.match(editor, /expectsSubjectMotion/);
+  assert.match(editor, /video\.currentTime = sampleTime/);
+  assert.match(editor, /Motion check failed/);
+  assert.match(motion, /export function analyzeMotionSequence/);
+  assert.match(motion, /const frozen = averageDifference <= freezeDifference && changedPixelRatio <= freezeChangedRatio/);
+});
