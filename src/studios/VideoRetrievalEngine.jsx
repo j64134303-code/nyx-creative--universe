@@ -332,7 +332,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
         .slice(0, 40);
       setItems(combined);
       setNotice((combined.length
-        ? "Found " + combined.length + " results. Only Wikimedia Commons and Internet Archive files with provider metadata can be imported; web-search leads and publisher previews remain reference-only until independently verified."
+        ? "Found " + combined.length + " results. Only direct media files are imported; player-only previews remain references. Location and reuse metadata are recorded separately and do not block private-draft imports."
         : "No matching video candidates were returned by the archive search. Try a broader subject or different search terms.") +
         (liveResearchNotice ? " Live research: " + liveResearchNotice : ""));
     } catch (err) {
@@ -346,16 +346,8 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
       setError("This source is an external player preview, not a direct video file. NYX cannot place it on the editable timeline without a downloadable video file from the source.");
       return;
     }
-    if (item.filmingLocationStatus === "unverified") {
-      setError("This result does not have source metadata verifying the requested filming location. NYX can show the preview, but it cannot be imported as a location-matched clip.");
-      return;
-    }
     if (item.contentMatchStatus === false) {
       setError("The source title and description do not establish the requested action. NYX will keep it as a reference, not import it as a matching clip.");
-      return;
-    }
-    if (item.reuseStatus !== "reuse-cleared") {
-      setError("This video's reuse licence is not cleared. Keep it as a reference or obtain permission before importing it.");
       return;
     }
     if (item.size > MAX_BYTES) { setError("This file exceeds NYX's 50 MB project upload limit."); return; }
@@ -408,7 +400,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
               <a href={item.sourceUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Open original source ↗</a>
               {item.licenseUrl && <a href={item.licenseUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Licence details ↗</a>}
             </div>
-            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || item.filmingLocationStatus === "unverified" || item.reuseStatus !== "reuse-cleared" || item.contentMatchStatus === false || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || item.filmingLocationStatus === "unverified" || item.reuseStatus !== "reuse-cleared" || item.contentMatchStatus === false ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) ? "External preview only — source file unavailable" : item.filmingLocationStatus === "unverified" ? "Import disabled — filming location unverified" : item.reuseStatus !== "reuse-cleared" ? "Import disabled — reuse licence not cleared" : item.contentMatchStatus === false ? "Import disabled — requested action not established" : "Import verified video to Project Files"}</button>
+            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || item.contentMatchStatus === false || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || item.contentMatchStatus === false ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) ? "External preview only — source file unavailable" : item.contentMatchStatus === false ? "Import disabled — requested subject/action not established" : "Import direct file to private Project Files"}</button>
           </article>
         ))}
       </div>
