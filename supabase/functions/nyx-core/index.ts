@@ -4195,7 +4195,7 @@ async function callNYXProvider(
         model: configuration.model,
         messages: compactProviderMessages(messages, options.maxInputChars),
         temperature: 0.7,
-        max_tokens: Math.max(300, Math.min(1800, Math.floor(Number(options.maxTokens) || 600))),
+        max_tokens: Math.max(150, Math.min(1800, Math.floor(Number(options.maxTokens) || 500))),
         stream: false,
         tool_choice: "none"
       })
@@ -4352,8 +4352,8 @@ async function runNYXIntelligence(
   options: NYXProviderCallOptions = {}
 ): Promise<NYXProviderResult> {
   const boundedOptions: NYXProviderCallOptions = {
-    maxInputChars: options.maxInputChars ?? 8_000,
-    maxTokens: options.maxTokens ?? 600
+    maxInputChars: options.maxInputChars ?? 7_000,
+    maxTokens: options.maxTokens ?? 500
   };
   if (GROQ_API_KEY) {
     try {
@@ -5513,8 +5513,7 @@ async function executeStudioCollaboration(
     task => task.studioId !== orchestration.leadStudio
   );
 
-  // Supporting studios work independently from the same approved brief.
-  // Run them concurrently to avoid multiplying provider wait time.
+  // Supporting studios work from the same creator brief and project context.
   // Run specialist calls one at a time. Parallel fan-out previously
   // exhausted Groq's shared TPM budget and caused every handoff to fall
   // through to the slower free router. Keep each contribution compact.
@@ -5558,51 +5557,37 @@ async function executeStudioCollaboration(
             role: "system",
             content: [
               `You are the ${studio.name} specialist inside NYX Creative Universe.`,
-              studio.description,
-              "Work only on this studio's specialist contribution.",
-              "Use the creator brief and shared project context below.",
-              "Other supporting studios may work concurrently, so do not assume their outputs are already available.",
-              "Complete this studio's assigned specialist work now. Return the finished text deliverable or concrete decision, not a proposal to do it later.",
-              "Use the live research results and project-library inventory supplied below. Never ask the creator to repeat information already present there.",
-              "Do not ask optional questions. Make sensible defaults and clearly label assumptions; ask one question only if a missing fact truly blocks the work.",
-              "If a required external action is unavailable, state the exact unavailable action and still complete every useful part that can be done here.",
-              "Do not claim external research, media generation, rendering, publishing or file creation occurred unless a connected service actually did it.",
-              "Clearly label assumptions and anything needing creator approval.",
-              "Follow the shared project continuity rules and supplied canon or saved draft exactly.",
-              "The canon may be an unapproved draft: preserve its NOT APPROVED status, but use it as the current working continuity reference.",
-              "Do not introduce new named or speaking characters unless the creator explicitly asks. If the creator says to use only listed characters, introduce no additional characters.",
-              "Do not invent character powers, supernatural effects, locations, timeline events or major plot facts. Use only abilities and facts explicitly established in the supplied canon.",
-              "Treat open questions and items requiring creator approval as unresolved, never as established facts.",
-              "Before returning your contribution, check it against the supplied character list, roles, abilities, setting, timeline, storyline and creator constraints; remove unsupported additions.",
-              "If a request conflicts with canon, flag the conflict instead of silently changing it.",
-              "Keep the contribution focused and practical."
-            ].join("\n")
+              studio.description.slice(0, 180),
+              `Assigned responsibilities: ${responsibility.slice(0, 320)}`,
+              "Complete this studio's assigned work now as a concrete deliverable, not a proposal.",
+              "Use the creator brief, shared project context, live research and project asset inventory below; never ask the creator to repeat available information.",
+              "Preserve approved canon and creator constraints. Treat unapproved canon as a draft. Do not invent names, characters, powers, locations, timeline events or major facts.",
+              "Do not claim external research, media inspection, generation, rendering, publishing or file creation unless a connected service actually completed it.",
+              "Label assumptions and approval needs. Ask one question only if truly blocked. Return a focused contribution in no more than 150 tokens."
+            ].join("\\n")
           },
           {
             role: "user",
             content: [
               "CREATOR'S ORIGINAL BRIEF:",
-              context.message,
-              "",
-              "THIS STUDIO'S RESPONSIBILITIES:",
-              responsibility,
+              String(context.message || "").slice(0, 850),
               "",
               "SHARED PROJECT CONTEXT:",
-              context.studioContext || "No additional studio context supplied.",
+              String(context.studioContext || "No additional studio context supplied.").slice(0, 500),
               "",
-              "LIVE RESEARCH RESULTS (authoritative evidence returned by NYX research; preserve source URLs and uncertainty):",
-              researchContext,
+              "LIVE RESEARCH (preserve source URLs and uncertainty):",
+              researchContext.slice(0, 450),
               "",
-              "PROJECT LIBRARY INVENTORY (metadata only; do not claim file contents were inspected unless supplied separately):",
-              projectAssetContext,
+              "PROJECT LIBRARY INVENTORY (metadata only):",
+              projectAssetContext.slice(0, 150),
               "",
-              "CENTRAL MEMORY AND SHARED PROJECT CANON:",
-              memory.contextText,
+              "CENTRAL MEMORY / CANON:",
+              String(memory.contextText || "").slice(0, 100),
               "",
               "Create this studio's contribution now."
-            ].join("\n")
+            ].join("\\n")
           }
-        ], { maxInputChars: 2_500, maxTokens: 200 });
+        ], { maxInputChars: 3_200, maxTokens: 150 });
 
         const output = result.content.trim();
         if (!output) throw new Error("The specialist returned an empty contribution.");
@@ -5697,36 +5682,44 @@ async function executeStudioCollaboration(
           memory,
           research
         );
-
-        const successfulContributions = specialistResults.filter(
-          item => item.status === "completed"
-        );
-
-        baseMessages[0].content += "\n\n" + [
-          "LEAD STUDIO FINAL INTEGRATION",
-          `You are the lead ${leadStudio.name} studio.`,
-          "Review every completed specialist contribution below.",
-          "Integrate them into one coherent, useful final response to the creator.",
-          "Do not append or reproduce specialist drafts. Produce exactly ONE final answer for the creator.",
-          "Treat approved project canon and explicit creator instructions as authoritative over every specialist suggestion.",
-          "If the creator has not established a canon for this request, choose one coherent set of names, roles, facts and story events; discard conflicting alternatives from specialist drafts.",
-          "Never present competing versions of the same character, premise, scene or deliverable in the final answer.",
-          "Do not silently change any creator-approved character name, appearance, age, role, history or other continuity detail.",
-          "Resolve disagreements by preserving creator-established facts; label genuinely unresolved questions briefly rather than inventing answers.",
-          "Use specialist outputs as internal working material only. Do not add separate studio contribution sections, raw handoff text or repeated drafts.",
-          "If a specialist failed, continue with the available work and mention the missing specialist input in one short sentence only when it materially affects the result.",
-          "Return one complete, polished, internally consistent deliverable in the required structured JSON exactly as specified."
-        ].join("\n") + "\n\n" +
-          "COMPLETED SPECIALIST CONTRIBUTIONS:\n" +
-          successfulContributions.map(item =>
-            `\n--- ${item.studioName} ---\n${item.output}`
-          ).join("\n") +
-          "\n\n" +
-          buildMemoryActionInstructions(detectExplicitMemoryIntent(context.message)) +
-          "\n\n" +
-          buildStructuredOutputInstructions(detectExplicitMemoryIntent(context.message));
-
-        const integration = await runNYXIntelligence(baseMessages, { maxInputChars: 4_800, maxTokens: 600 });
+        const successfulContributions = specialistResults.filter(item => item.status === "completed");
+        const integrationSystem = [
+          "NYX LEAD STUDIO FINAL INTEGRATION",
+          `You are the lead ${leadStudio.name} studio inside NYX Creative Universe.`,
+          "Integrate every completed specialist contribution into one coherent, useful final deliverable. Do not reproduce raw drafts or create competing versions.",
+          "Creator instructions and approved project canon outrank all specialist suggestions. Preserve approved names, roles, appearance, ages, history, setting and timeline. Treat unapproved canon as a draft and flag conflicts instead of silently changing facts.",
+          "Do not claim external research, media inspection, generation, rendering, publishing or file creation unless a connected service actually completed it. Preserve source URLs and uncertainty.",
+          "If a specialist failed, continue with available work and mention missing input only when it materially affects the result.",
+          "Return one complete, polished response as valid structured JSON exactly following the schema below.",
+          buildMemoryActionInstructions(detectExplicitMemoryIntent(context.message)),
+          buildStructuredOutputInstructions(detectExplicitMemoryIntent(context.message))
+        ].join("\\n");
+        const integrationUser = [
+          "CREATOR REQUEST:",
+          String(context.message || "").slice(0, 1_000),
+          "",
+          "RECENT CONVERSATION:",
+          String(baseMessages[1]?.content || "").slice(-250),
+          "",
+          "SHARED PROJECT CONTEXT:",
+          String(context.studioContext || "").slice(0, 400),
+          "",
+          "LIVE RESEARCH:",
+          researchContext.slice(0, 300),
+          "",
+          "PROJECT ASSET INVENTORY:",
+          projectAssetContext.slice(0, 100),
+          "",
+          "MEMORY:",
+          String(memory.contextText || "").slice(0, 100),
+          "",
+          "COMPLETED SPECIALIST CONTRIBUTIONS:",
+          successfulContributions.map(item => `--- ${item.studioName} ---\\n${String(item.output || "").slice(0, 320)}`).join("\\n\\n")
+        ].join("\\n");
+        const integration = await runNYXIntelligence([
+          { role: "system", content: integrationSystem },
+          { role: "user", content: integrationUser }
+        ], { maxInputChars: 7_000, maxTokens: 500 });
         leadParsed = parseNYXOutput(integration.content);
         leadProvider = integration.provider;
         leadModel = integration.model;
