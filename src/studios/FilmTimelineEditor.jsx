@@ -2022,7 +2022,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       autoCommand.overlayRequested || autoCommand.autoReframe ||
       Number.isFinite(autoCommand.zoom) || Number.isFinite(autoCommand.rotation) ||
       Number.isFinite(autoCommand.panX) || Number.isFinite(autoCommand.panY) ||
-      /\\bmemes?\\b/i.test(prompt)
+      /\bmemes?\b/i.test(prompt)
     )) {
       const failure = "Add a video or image to the timeline before applying this visual edit.";
       setError(failure); setMessage(failure);
@@ -2031,7 +2031,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       return;
     }
     const forceAudioOnly = editOnlyWithoutTimeline &&
-      /\\b(?:add|include|create|make|find|search|source|retrieve|compose|build)\\b[\\s\\S]{0,45}\\b(?:music|soundtrack|score|audio|sound effects?|sfx)\\b/i.test(prompt);
+      /\b(?:add|include|create|make|find|search|source|retrieve|compose|build)\b[\s\S]{0,45}\b(?:music|soundtrack|score|audio|sound effects?|sfx)\b/i.test(prompt);
     const wantsDialogue = /\b(two people|two speakers|dialogue|conversation|one asks|someone asks)\b/i.test(prompt);
     const wantsNarration = /\b(narration|voice.?over|voiceover|spoken introduction|male voice|female voice|deep voice|dialogue|conversation|two people)\b/i.test(prompt);
     const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt) || (/\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt) && wantsNarration);
