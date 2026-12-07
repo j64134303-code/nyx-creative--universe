@@ -982,7 +982,7 @@ export default function StudioWorkspace({
       if (isVideoCreationRequest) {
         const recentCreatorBrief = buildOriginalVideoPrompt(previousMessages, creatorMessage);
         const videoPromptWithShotPlan = sceneShotPlanPrompt
-          ? (recentCreatorBrief.slice(0, Math.max(1, 1000 - sceneShotPlanPrompt.length - 18)) + "\\nShot direction: " + sceneShotPlanPrompt).slice(0, 1000)
+          ? (recentCreatorBrief.slice(0, Math.max(1, 1000 - sceneShotPlanPrompt.length - 18)) + "\nShot direction: " + sceneShotPlanPrompt).slice(0, 1000)
           : recentCreatorBrief;
         output = {
           response: "I’ve routed this as an original AI-generated video, not a footage search. Review the generation estimate below; NYX will not spend credits until you explicitly approve it.",
