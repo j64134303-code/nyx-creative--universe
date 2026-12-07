@@ -1481,6 +1481,8 @@ export default function StudioWorkspace({
             { time: Math.max(0.1, Math.min(30, Number(keyframeMatch[4]))), value: Number(keyframeMatch[3]) * keyframeScale, easing: keyframeEasing }
           ]
         } : undefined;
+        const explicitEditOnly = /^\s*(?:please\s+)?(?:edit|change|adjust|speed|slow|trim|crop|zoom|pan|rotate|reframe|stabilize|stabilise|add|remove|move|mute|unmute|increase|decrease|turn up|turn down)\b/i.test(creatorMessage) ||
+          /^\s*make\s+(?:it|this|(?:the\s+)?(?:video|clip|footage|music|soundtrack))\b/i.test(creatorMessage);
         const playbackRate = /\b(?:slow motion|slow[- ]?mo|slowmo|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed)\b/i.test(creatorMessage) ? 0.5 :
           /\bquarter speed\b/i.test(creatorMessage) ? 0.25 :
           /\bdouble speed|twice as fast\b/i.test(creatorMessage) ? 2 :
@@ -1489,10 +1491,10 @@ export default function StudioWorkspace({
           id: "film-edit-" + Date.now().toString(36),
           prompt: creatorMessage,
           sourceSearchCompleted: asksForRealMedia && isFilmEditRequest,
-          preserveTimeline: !(/\b(create|make|produce|build|assemble|turn)\b[\s\S]{0,100}\b(film|video|movie|montage|reel|trailer|sequence|edit)\b/i.test(creatorMessage) && !/\b(?:preserve|keep)\b[\s\S]{0,35}\b(?:timeline|clips?)\b/i.test(creatorMessage)) ||
+          preserveTimeline: explicitEditOnly || !(/\b(create|make|produce|build|assemble|turn)\b[\s\S]{0,100}\b(film|video|movie|montage|reel|trailer|sequence|edit)\b/i.test(creatorMessage) && !/\b(?:preserve|keep)\b[\s\S]{0,35}\b(?:timeline|clips?)\b/i.test(creatorMessage)) ||
             /\b(?:existing|current|already|keep)\b[\s\S]{0,45}\b(?:timeline|clips?|videos?)\b/i.test(creatorMessage) ||
             /\b(?:keep|preserve)\b[\s\S]{0,35}\b(?:all|the)\b[\s\S]{0,20}\b(?:clips?|videos?)\b/i.test(creatorMessage),
-          autoDirector: /\b(create|make|produce|build|assemble|turn)\b[\s\S]{0,100}\b(film|video|movie|montage|reel|trailer|sequence|edit)\b/i.test(creatorMessage) && !/\b(?:preserve|keep)\b[\s\S]{0,35}\b(?:timeline|clips?)\b/i.test(creatorMessage),
+          autoDirector: !explicitEditOnly && /\b(create|make|produce|build|assemble|turn)\b[\s\S]{0,100}\b(film|video|movie|montage|reel|trailer|sequence|edit)\b/i.test(creatorMessage) && !/\b(?:preserve|keep)\b[\s\S]{0,35}\b(?:timeline|clips?)\b/i.test(creatorMessage),
           targetDuration: inferTargetRuntime(creatorMessage, requestAssets.reduce((sum, asset) => sum + Number(asset.metadata?.durationSeconds || 0), 0)),
           title: requestedTitle,
           subtitle: requestedSubtitle,
