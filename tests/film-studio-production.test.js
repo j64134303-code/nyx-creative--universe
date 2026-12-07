@@ -320,7 +320,7 @@ test("Real-footage research requests run retrieval before the local timeline edi
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const directEdit = workspace.slice(workspace.indexOf("const isDirectTimelineEdit ="), workspace.indexOf("const isVagueFilmFeedback"));
   assert.match(directEdit, /!asksForRealMedia/);
-  assert.match(workspace, /else if \(isFilmEditRequest && !isTextOnlyProductionRequest\)/);
+  assert.match(workspace, /else if \(isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest\)/);
   assert.match(workspace, /asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration/);
 });
 
