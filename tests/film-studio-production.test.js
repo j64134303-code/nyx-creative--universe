@@ -970,3 +970,11 @@ test("Saved AI video is scoped into its own edit while audio is added in the sam
   assert.match(workspace, /sourceAssetIds: \[savedAsset\.id\]/);
   assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, approvedPrompt\)/);
 });
+
+test("Film export refuses a silent or missing soundtrack when automatic sound design is required", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /soundtrackRequired = Boolean\(autoCommand\?\.autoDirector \|\| autoCommand\?\.autoAudioWithEdit \|\| autoCommand\?\.autoAudioOnly\)/);
+  assert.match(editor, /if \(soundtrackRequired && !hasActiveSavedAudioTrack\)/);
+  assert.match(editor, /NYX stopped export because this production requires its soundtrack or sound-effect tracks/);
+  assert.match(editor, /selected audio track because its saved project file is missing or unavailable/);
+});
