@@ -2601,7 +2601,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           ...orderedAudio.filter(item => item.type === "sfx").slice(0, 2)
         ]
       : orderedAudio.slice(0, 8);
-    const nextAudioTracks = selectedAudio.map(({ asset, type }, index) => ({
+    const makeAutoAudioTrack = ({ asset, type }, index) => ({
       id: "nyx-auto-audio-" + autoCommand.id + "-" + index,
       assetId: asset.id,
       type,
@@ -2615,7 +2615,28 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       fadeIn: autoCommand.audioFadeIn ?? (type === "music" ? 0.5 : 0.15),
       fadeOut: autoCommand.audioFadeOut ?? (type === "music" ? 0.5 : 0.3),
       playbackRate: type === "music" ? clamp(autoCommand.musicPlaybackRate ?? 1, 0.5, 4) : 1
-    }));
+    });
+    const nextAudioTracks = autoCommand.preserveTimeline
+      ? [
+          ...audioTracks.map(track => ({
+            ...track,
+            ...(track.type === "music" && Number.isFinite(autoCommand.musicPlaybackRate)
+              ? { playbackRate: clamp(autoCommand.musicPlaybackRate, 0.5, 4) } : {}),
+            ...(track.type === "music" && Number.isFinite(autoCommand.musicVolume)
+              ? { volume: clamp(autoCommand.musicVolume, 0, 100) } : {}),
+            ...(track.type === "dialogue" && Number.isFinite(autoCommand.dialogueVolume)
+              ? { volume: clamp(autoCommand.dialogueVolume, 0, 100) } : {}),
+            ...(track.type === "sfx" && Number.isFinite(autoCommand.sfxVolume)
+              ? { volume: clamp(autoCommand.sfxVolume, 0, 100) } : {})
+          })),
+          ...selectedAudio
+            .filter(({ asset, type }) =>
+              !audioTracks.some(track => track.assetId === asset.id && track.type === type) &&
+              (type === "music" ? wantsMusic : type === "sfx" ? wantsSoundEffects : type === "dialogue" ? wantsNarration : false)
+            )
+            .map((item, index) => makeAutoAudioTrack(item, index))
+        ]
+      : selectedAudio.map(makeAutoAudioTrack);
     setAudioTracks(nextAudioTracks);
     const firstMusic = nextAudioTracks.find(track => track.type === "music");
     if (firstMusic) setMusicId(firstMusic.assetId);
