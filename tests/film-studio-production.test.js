@@ -156,7 +156,7 @@ test("Direct Film timeline edits bypass creative AI and dispatch to the editor",
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /const isDirectTimelineEdit = studioId === "film"/);
   assert.match(workspace, /!explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest &&/);
-  assert.match(workspace, /(!asksForRealMedia \\|\\| preservesCurrentMediaForEdit) && !asksForAudioTrack/);
+  assert.match(workspace, /(!asksForRealMedia \|\| preservesCurrentMediaForEdit) && !asksForAudioTrack/);
   assert.match(workspace, /meme\|memes\|subtitle\|caption/);
   assert.match(workspace, /speed\|angle\|framing\|zoom\|crop\|pan/);
   assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \|\|/);
@@ -178,7 +178,7 @@ test("Film timeline avoids the named-song temporal dead zone and keeps research 
 test("Ordinary Film editing commands do not launch unrelated research and research imports use the server downloader", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /const isDirectTimelineEdit = studioId === "film"/);
-  assert.match(workspace, /(!asksForRealMedia \\|\\| preservesCurrentMediaForEdit) && !asksForAudioTrack/);
+  assert.match(workspace, /(!asksForRealMedia \|\| preservesCurrentMediaForEdit) && !asksForAudioTrack/);
   assert.match(workspace, /await importResearchMedia\(/);
   const researchImport = workspace.indexOf("await importResearchMedia({");
   const nextImport = workspace.indexOf("await importDirectVideoUrl({", researchImport);
