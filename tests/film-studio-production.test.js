@@ -927,3 +927,17 @@ test("Short follow-ups to an established AI-video brief do not need to repeat th
   assert.match(workspace, /const isVideoCreationRequest = studioId === "film" && explicitlyRequestsAIGeneration/);
   assert.doesNotMatch(workspace, /const isVideoCreationRequest = studioId === "film" &&[\s\S]{0,180}normalizedCreatorMessage/);
 });
+
+
+test("Original AI-video generation sends one deduplicated brief within Kling's 1,000-character limit", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /export function buildOriginalVideoPrompt/);
+  assert.match(workspace, /buildOriginalVideoPrompt\(previousMessages, creatorMessage\)/);
+  assert.match(workspace, /latestBrief\.slice\(0, 1000\)/);
+  assert.doesNotMatch(workspace, /\.join\("\\n\\n"\)\.slice\(-16000\)/);
+  assert.match(generator, /const approvedPrompt = String\(prompt \|\| request\?\.prompt \|\| ""\)\.trim\(\)\.slice\(0, 1000\)/);
+  assert.match(generator, /promptText: approvedPrompt/);
+  assert.match(core, /Kling accepts up to 1,000/);
+});
