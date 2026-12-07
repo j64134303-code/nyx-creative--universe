@@ -958,3 +958,15 @@ test("Every auto-directed film receives licensed music and scene-matched sound b
   assert.match(workspace, /autoAudioOnly: true/);
   assert.match(workspace, /Automatically complete the sound design for the newly saved AI-generated video/);
 });
+
+test("Saved AI video is scoped into its own edit while audio is added in the same production command", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
+  assert.match(editor, /requestedSourceAssetIds = Array\.isArray\(autoCommand\.sourceAssetIds\)/);
+  assert.match(editor, /autoAudioWithEdit\) return/);
+  assert.match(editor, /!autoCommand\.autoAudioWithEdit/);
+  assert.match(workspace, /autoAudioWithEdit: true/);
+  assert.match(workspace, /sourceAssetIds: \[savedAsset\.id\]/);
+  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, approvedPrompt\)/);
+});
