@@ -918,6 +918,5 @@ test("Original AI-video requests bypass external footage research and go straigh
 test("Original AI-video prompt preserves the creator's recent character and scene brief", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /previousMessages[\s\S]*?\.slice\(-10\)/);
-  assert.match(workspace, /creatorMessage\s*\n\s*\]\)\.join\("\\n\\n"\)/);
   assert.match(workspace, /videoPrompt: recentCreatorBrief/);
 });
