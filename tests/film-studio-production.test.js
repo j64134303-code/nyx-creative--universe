@@ -1021,3 +1021,13 @@ test("Film continuity and scene-shot managers are visible, saved to Project File
   assert.match(workspace, /\.filter\(shot => \["READY", "COMPLETED"\]\.includes/);
   assert.match(workspace, /Shot direction:/);
 });
+
+test("NYX marks stale text handoffs failed without expiring paid video-generation tasks", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /async function markStaleStudioContributions/);
+  assert.match(core, /Date\.now\(\) - 30 \* 60 \* 1000/);
+  assert.match(core, /\.in\("task_type", \["lead_studio_work", "studio_handoff"\]\)/);
+  assert.match(core, /\.in\("status", \["planned", "queued", "running"\]\)/);
+  assert.match(core, /if \(context\.projectId\) await markStaleStudioContributions\(client, context\)/);
+  assert.doesNotMatch(core.slice(core.indexOf("async function markStaleStudioContributions"), core.indexOf("async function persistStudioTaskPlan")), /runway_video_generation/);
+});
