@@ -1078,19 +1078,24 @@ export default function StudioWorkspace({
           deliverables: []
         };
        } else if (isDirectTimelineEdit) {
-         output = {
-           response: "NYX is completing your requested edit.",
-           sources: [],
-           provider: "NYX Film Editor",
-           deliverables: []
-         };
+         // Route every direct edit through the shared chat controller first.
+         output = await runStudioRequest({
+           studioId,
+           message: finalCreatorMessage,
+           attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
+           history: previousMessages,
+           projectId: projectForRequest || null,
+           workspaceContext
+         });
        } else if (isVagueFilmFeedback) {
-         output = {
-           response: "What should I change in the video?",
-           sources: [],
-           provider: "NYX Film Editor",
-           deliverables: []
-         };
+         output = await runStudioRequest({
+           studioId,
+           message: finalCreatorMessage,
+           attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
+           history: previousMessages,
+           projectId: projectForRequest || null,
+           workspaceContext
+         });
       } else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest) {
         let filmResearch = null;
         let filmResearchError = "";
@@ -1499,6 +1504,9 @@ export default function StudioWorkspace({
           !musicOnlySpeed && Number.isFinite(explicitSpeed) && explicitSpeed >= 0.25 && explicitSpeed <= 4 ? explicitSpeed : undefined;
         setFilmEditCommand({
           id: "film-edit-" + Date.now().toString(36),
+           controllerStudio: output?.orchestration?.leadStudio || studioId,
+           controllerAssignments: Array.isArray(output?.orchestration?.selectedStudios) ? output.orchestration.selectedStudios : [studioId],
+           controllerResponse: String(output?.response || "").slice(0, 3000),
           prompt: creatorMessage,
           sourceSearchCompleted: asksForRealMedia && isFilmEditRequest,
           preserveTimeline: explicitEditOnly || !(/\b(create|make|produce|build|assemble|turn)\b[\s\S]{0,100}\b(film|video|movie|montage|reel|trailer|sequence|edit)\b/i.test(creatorMessage) && !/\b(?:preserve|keep)\b[\s\S]{0,35}\b(?:timeline|clips?)\b/i.test(creatorMessage)) ||
