@@ -592,7 +592,7 @@ test("matching Kenya footage is not rejected or deleted because filming location
 
 test("NYX studio collaboration receives live research and project-library context", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.match(core, /LIVE RESEARCH RESULTS/);
+  assert.match(core, /LIVE RESEARCH \(preserve source URLs and uncertainty\)/);
   assert.match(core, /PROJECT LIBRARY INVENTORY/);
   assert.match(core, /from\("nyx_project_assets"\)/);
   assert.match(core, /research\.sources\.slice\(0, 18\)/);
@@ -616,7 +616,7 @@ test("AI provider content accepts text-block arrays as well as plain strings", a
 test("NYX specialist handoffs avoid parallel provider bursts and reject unexecuted tool calls", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /for \(const task of supportingTasks\)/);
-  assert.match(core, /maxInputChars: 6_500, maxTokens: 500/);
+  assert.match(core, /maxInputChars: 3_200, maxTokens: 150/);
   assert.match(core, /tool_choice: "none"/);
   assert.match(core, /unexecuted tool call\(s\)/);
   assert.match(core, /finish reason:/);
@@ -909,7 +909,7 @@ test("Original AI-video requests bypass external footage research and go straigh
   assert.ok(generationBranch >= 0 && researchBranch > generationBranch);
   const generationCode = workspace.slice(generationBranch, workspace.indexOf("} else if (isRunwayConnectionQuestion)", generationBranch));
   assert.match(generationCode, /provider: "NYX Film Generator"/);
-  assert.match(generationCode, /videoPrompt: recentCreatorBrief/);
+  assert.match(generationCode, /videoPrompt: videoPromptWithShotPlan/);
   assert.match(generationCode, /Review the generation estimate/);
   assert.match(workspace, /!isVideoCreationRequest\) \{/);
   assert.match(workspace, /setFilmVideoRequest\([\s\S]*?mode: "ai-generation"/);
@@ -922,7 +922,7 @@ test("Original AI-video prompt preserves one substantive creator scene brief", a
   assert.ok(workspace.includes("seen.has(key)"));
   assert.ok(workspace.includes("unique.at(-1)"));
   assert.ok(workspace.includes("latestBrief.slice(0, 1000)"));
-  assert.ok(workspace.includes("videoPrompt: recentCreatorBrief"));
+  assert.ok(workspace.includes("videoPrompt: videoPromptWithShotPlan"));
 });
 
 
@@ -974,8 +974,8 @@ test("Saved AI video is scoped into its own edit while audio is added in the sam
 test("Film export refuses a silent or missing soundtrack when automatic sound design is required", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /soundtrackRequired = Boolean\(autoCommand\?\.autoDirector \|\| autoCommand\?\.autoAudioWithEdit \|\| autoCommand\?\.autoAudioOnly\)/);
-  assert.match(editor, /if \(soundtrackRequired && !hasActiveSavedAudioTrack\)/);
-  assert.match(editor, /NYX stopped export because this production requires its soundtrack or sound-effect tracks/);
+  assert.match(editor, /if \(soundtrackRequired && \(!hasActiveSavedAudioTrack \|\| missingRequiredSoundDesignTypes\.length\)\)/);
+  assert.match(editor, /NYX stopped export because this production requires usable soundtrack audio/);
   assert.match(editor, /selected audio track because its saved project file is missing or unavailable/);
 });
 
@@ -1072,7 +1072,7 @@ test("Automatic full-film export requires both music and scene sound-effect trac
   assert.match(editor, /requiredSoundDesignTypes = autoCommand\?\.autoDirector \|\| autoCommand\?\.autoAudioWithEdit/);
   assert.match(editor, /\? \["music", "sfx"\]/);
   assert.match(editor, /missingRequiredSoundDesignTypes = requiredSoundDesignTypes\.filter/);
-  assert.match(editor, /track\.type === type && hasUsableAudioTrack\(track\)/);
+  assert.match(editor, /track\.type === type && track\.autoCommandId === autoCommand\?\.id && hasUsableAudioTrack\(track\)/);
   assert.match(editor, /Missing required track type\(s\):/);
 });
 
