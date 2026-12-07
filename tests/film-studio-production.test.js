@@ -155,7 +155,8 @@ test("Film chat follow-up style requests are routed back through the automatic e
 test("Direct Film timeline edits bypass creative AI and dispatch to the editor", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /const isDirectTimelineEdit = studioId === "film"/);
-  assert.match(workspace, /!explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest && !asksForRealMedia && !asksForAudioTrack/);
+  assert.match(workspace, /!explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest &&/);
+  assert.match(workspace, /(!asksForRealMedia \\|\\| preservesCurrentMediaForEdit) && !asksForAudioTrack/);
   assert.match(workspace, /meme\|memes\|subtitle\|caption/);
   assert.match(workspace, /speed\|angle\|framing\|zoom\|crop\|pan/);
   assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \|\|/);
@@ -167,7 +168,7 @@ test("Direct Film timeline edits bypass creative AI and dispatch to the editor",
 test("Film timeline avoids the named-song temporal dead zone and keeps research results collapsed", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const namedSongDeclaration = editor.indexOf('const namedSongRequest =');
-  const wantsMusicDeclaration = editor.indexOf('const wantsMusic =');
+  const wantsMusicDeclaration = editor.indexOf('const wantsMusic =', namedSongDeclaration);
   assert.ok(namedSongDeclaration >= 0 && wantsMusicDeclaration > namedSongDeclaration, "namedSongRequest must be initialized before wantsMusic reads it");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /<details className="nyx-chat-sources">/);
@@ -177,7 +178,7 @@ test("Film timeline avoids the named-song temporal dead zone and keeps research 
 test("Ordinary Film editing commands do not launch unrelated research and research imports use the server downloader", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /const isDirectTimelineEdit = studioId === "film"/);
-  assert.match(workspace, /!asksForRealMedia && !asksForAudioTrack/);
+  assert.match(workspace, /(!asksForRealMedia \\|\\| preservesCurrentMediaForEdit) && !asksForAudioTrack/);
   assert.match(workspace, /await importResearchMedia\(/);
   const researchImport = workspace.indexOf("await importResearchMedia({");
   const nextImport = workspace.indexOf("await importDirectVideoUrl({", researchImport);
