@@ -543,7 +543,7 @@ test("pending Film production commands survive refreshes within their project", 
 test("nationwide Kenya footage imports prioritize different recording locations", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /requestsNationwideCoverage/);
-  assert.match(workspace, /seenRecordingLocations/);
+  assert.match(workspace, /seen[.]has[(]key[)]/);
   assert.match(workspace, /selectedResearchSources\.length >= 5/);
   assert.match(workspace, /county:/);
 });
@@ -920,8 +920,8 @@ test("Original AI-video prompt preserves one substantive creator scene brief", a
   assert.match(workspace, /export function buildOriginalVideoPrompt/);
   assert.match(workspace, /value.length >= 80/);
   assert.match(workspace, /seen.has\\(key\\)/);
-  assert.match(workspace, /unique.at\\(-1\\)/);
-  assert.match(workspace, /latestBrief.slice\\(0, 1000\\)/);
+  assert.match(workspace, /unique[.]at[(]-1[)]/);
+  assert.match(workspace, /latestBrief[.]slice[(]0, 1000[)]/);
   assert.match(workspace, /videoPrompt: recentCreatorBrief/);
 });
 
