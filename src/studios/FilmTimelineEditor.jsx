@@ -2000,6 +2000,38 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       return;
     }
     const prompt = String(autoCommand.prompt || "").toLowerCase();
+    const editOnlyWithoutTimeline = Boolean(autoCommand.preserveTimeline && !autoCommand.autoDirector && !clips.length);
+    if (editOnlyWithoutTimeline && Number.isFinite(autoCommand.musicPlaybackRate)) {
+      const musicTracks = audioTracks.filter(track => track.type === "music");
+      if (!musicTracks.length) {
+        const failure = "There is no music track in the current project to change. Add or import a soundtrack first.";
+        setError(failure); setMessage(failure);
+        onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
+      } else {
+        setAudioTracks(current => current.map(track => track.type === "music"
+          ? { ...track, playbackRate: clamp(autoCommand.musicPlaybackRate, 0.5, 4) }
+          : track));
+        const success = "Soundtrack speed changed to " + autoCommand.musicPlaybackRate + "×.";
+        setError(""); setMessage(success);
+        onAutoResult?.({ id: autoCommand.id, success: true, message: success });
+      }
+      lastAutoCommandRef.current = autoCommand.id;
+      return;
+    }
+    if (editOnlyWithoutTimeline && (
+      autoCommand.overlayRequested || autoCommand.autoReframe ||
+      Number.isFinite(autoCommand.zoom) || Number.isFinite(autoCommand.rotation) ||
+      Number.isFinite(autoCommand.panX) || Number.isFinite(autoCommand.panY) ||
+      /\\bmemes?\\b/i.test(prompt)
+    )) {
+      const failure = "Add a video or image to the timeline before applying this visual edit.";
+      setError(failure); setMessage(failure);
+      onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
+      lastAutoCommandRef.current = autoCommand.id;
+      return;
+    }
+    const forceAudioOnly = editOnlyWithoutTimeline &&
+      /\\b(?:add|include|create|make|find|search|source|retrieve|compose|build)\\b[\\s\\S]{0,45}\\b(?:music|soundtrack|score|audio|sound effects?|sfx)\\b/i.test(prompt);
     const wantsDialogue = /\b(two people|two speakers|dialogue|conversation|one asks|someone asks)\b/i.test(prompt);
     const wantsNarration = /\b(narration|voice.?over|voiceover|spoken introduction|male voice|female voice|deep voice|dialogue|conversation|two people)\b/i.test(prompt);
     const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt) || (/\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt) && wantsNarration);
@@ -2069,7 +2101,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       ? durationReadyAssets.filter(asset => requestedSourceAssetIds.has(asset.id))
       : durationReadyAssets;
     const mainVisualAssets = scopedDurationReadyAssets.filter(asset => !overlayIds.has(asset.id));
-    const visualAssets = mainVisualAssets.length ? mainVisualAssets : requestedSourceAssetIds ? [] : durationReadyAssets;
+    const visualAssets = forceAudioOnly ? [] : mainVisualAssets.length ? mainVisualAssets : requestedSourceAssetIds ? [] : durationReadyAssets;
     const unreadableSourceVideos = allVisualAssets.filter(asset =>
       asset.asset_type === "video" &&
       Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) &&
