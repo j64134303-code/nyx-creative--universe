@@ -6,6 +6,38 @@ import { createFilmAudioFile } from "./FilmAudioComposer";
 import { analyzeMotionSequence } from "./FilmMotionQuality";
 
 const MIN_EXPORT_SECONDS = 15;
+
+async function verifyRenderedVideoBlob(blob, expectedDuration) {
+  if (!(blob instanceof Blob) || blob.size < 1024) throw new Error("The rendered video file is empty or incomplete.");
+  const url = URL.createObjectURL(blob);
+  const video = document.createElement("video");
+  video.preload = "auto"; video.muted = true; video.playsInline = true; video.src = url;
+  try {
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("The rendered file could not be decoded for playback verification.")), 30000);
+      const cleanup = () => { clearTimeout(timeout); video.removeEventListener("loadedmetadata", onMetadata); video.removeEventListener("error", onError); };
+      const onMetadata = () => {
+        if (!(video.videoWidth > 0 && video.videoHeight > 0 && Number.isFinite(video.duration) && video.duration > 0)) { cleanup(); reject(new Error("The rendered file has no valid video picture or duration.")); return; }
+        if (video.duration < Math.min(expectedDuration * 0.8, expectedDuration - 0.5)) { cleanup(); reject(new Error("The rendered video is shorter than its timeline. Please retry the export.")); return; }
+        cleanup(); resolve();
+      };
+      const onError = () => { cleanup(); reject(new Error("The rendered video file failed browser decoding. Try exporting again.")); };
+      video.addEventListener("loadedmetadata", onMetadata, { once: true });
+      video.addEventListener("error", onError, { once: true });
+      video.load();
+    });
+    await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error("The rendered video did not decode a playable frame.")), 15000);
+      const cleanup = () => { clearTimeout(timeout); video.removeEventListener("loadeddata", onFrame); video.removeEventListener("error", onError); };
+      const onFrame = () => { cleanup(); resolve(); };
+      const onError = () => { cleanup(); reject(new Error("The rendered video frame could not be decoded.")); };
+      video.addEventListener("loadeddata", onFrame, { once: true });
+      video.addEventListener("error", onError, { once: true });
+      if (video.readyState >= 2) onFrame(); else video.load();
+    });
+    return { duration: video.duration, width: video.videoWidth, height: video.videoHeight, playableFrame: true };
+  } finally { video.pause(); video.removeAttribute("src"); video.load(); URL.revokeObjectURL(url); }
+}
 function readVideoDuration(url) {
   return new Promise((resolve, reject) => {
     const video = document.createElement("video");
@@ -1276,6 +1308,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         }
         destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
       }
+      const requiredAudioOutput = soundtrackRequired || includeClipAudio;
+      if (requiredAudioOutput && (!stream.getAudioTracks || stream.getAudioTracks().length === 0)) {
+        throw new Error("NYX stopped export because the final render has no audio stream. Check the audio mixer and source tracks, then retry.");
+      }
       recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: videoBitrate * 1000000, audioBitsPerSecond: 192000 });
       const chunks = [];
       recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
@@ -1633,6 +1669,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (cancelExportRef.current) { setMessage("Export cancelled. Your editable project and source media are unchanged."); return; }
       const blob = new Blob(chunks, { type: mimeType });
       if (!blob.size) throw new Error("The export produced an empty file. Try a shorter edit.");
+      const renderCheck = await verifyRenderedVideoBlob(blob, total);
+      if (!renderCheck.playableFrame) throw new Error("NYX could not verify a playable frame in the final render.");
       const url = URL.createObjectURL(blob);
       const fileExtension = mimeType.includes("mp4") ? "mp4" : "webm";
       const fileName = `nyx-edit-${Date.now()}.${fileExtension}`;
