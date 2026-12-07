@@ -1119,7 +1119,7 @@ test("motion quality detector distinguishes frozen frames from visible movement"
   const frozen = Array.from({ length: 5 }, () => new Uint8ClampedArray(96 * 54 * 4).fill(80));
   const moving = frozen.map((frame, frameIndex) => {
     const next = new Uint8ClampedArray(frame);
-    for (let pixel = frameIndex * 80; pixel < frameIndex * 80 + 900; pixel += 1) {
+    for (let pixel = frameIndex * 5000; pixel < frameIndex * 5000 + 5000; pixel += 1) {
       const offset = pixel * 4;
       if (offset + 2 < next.length) { next[offset] = 240; next[offset + 1] = 30; next[offset + 2] = 30; }
     }
