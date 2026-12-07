@@ -155,11 +155,22 @@ test("Film chat follow-up style requests are routed back through the automatic e
 test("Direct Film timeline edits bypass creative AI and dispatch to the editor", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /const isDirectTimelineEdit = studioId === "film"/);
-  assert.match(workspace, /hasVideoProjectAssets && !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest && !asksForRealMedia/);
+  assert.match(workspace, /!explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest && !asksForRealMedia && !asksForAudioTrack/);
+  assert.match(workspace, /meme\|memes\|subtitle\|caption/);
+  assert.match(workspace, /speed\|angle\|framing\|zoom\|crop\|pan/);
   assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \|\|/);
   const directBranch = workspace.indexOf("} else if (isDirectTimelineEdit)");
   const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
   assert.ok(directBranch >= 0 && directBranch < aiResearchBranch, "direct editing must run before the AI research request");
+});
+
+test("Ordinary Film editing commands do not launch unrelated research and research imports use the server downloader", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /const isDirectTimelineEdit = studioId === "film"/);
+  assert.match(workspace, /!asksForRealMedia && !asksForAudioTrack/);
+  assert.match(workspace, /await importResearchMedia\(/);
+  assert.doesNotMatch(workspace, /await importDirectVideoUrl\(\{/);
+  assert.match(workspace, /referenceLeads\.slice\(0, 3\)/);
 });
 
 test("Chat-directed Film edits preserve the existing timeline order and source ranges", async () => {
