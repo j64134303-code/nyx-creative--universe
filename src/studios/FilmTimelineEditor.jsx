@@ -37,43 +37,39 @@ async function verifyRenderedVideoBlob(blob, expectedDuration) {
   } finally { video.pause(); video.removeAttribute("src"); video.load(); URL.revokeObjectURL(url); }
 }
 function readVideoDuration(url) {
+  // Timeline geometry needs container metadata, not a decoded/seeked frame.
+  // Frame decoding is checked later by scene analysis and the renderer.
   return new Promise((resolve, reject) => {
     const video = document.createElement("video");
-    let duration = 0;
-    let seeked = false;
-    let frameReady = false;
     let settled = false;
-    const timeout = setTimeout(() => finish(new Error("NYX could not decode and seek this video. The file may use an unsupported codec or incomplete download.")), 20000);
-    const finish = (error, value) => {
-      if (settled) return;
-      settled = true;
+    const timeout = setTimeout(() => finish(new Error("NYX could not read video container metadata. Check the source connection or file integrity.")), 20000);
+    const cleanup = () => {
       clearTimeout(timeout);
+      video.onloadedmetadata = null;
+      video.onerror = null;
       video.pause();
       video.removeAttribute("src");
       video.load();
+    };
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       if (error) reject(error);
       else resolve(value);
     };
-    const complete = () => {
-      if (seeked && frameReady && video.videoWidth > 0 && video.videoHeight > 0) finish(null, duration);
-    };
-    video.preload = "auto";
+    video.preload = "metadata";
     video.muted = true;
     video.playsInline = true;
     video.onloadedmetadata = () => {
-      duration = Number(video.duration);
+      const duration = Number(video.duration);
       if (!Number.isFinite(duration) || duration <= 0) {
-        finish(new Error("The video has no readable duration."));
+        finish(new Error("The video container does not provide a valid duration."));
         return;
       }
-      const target = Math.min(Math.max(0.05, duration * 0.25), Math.max(0.05, duration - 0.05));
-      try { video.currentTime = target; }
-      catch { finish(new Error("NYX could not seek inside this video file.")); }
+      finish(null, duration);
     };
-    video.onloadeddata = () => { frameReady = video.readyState >= 2; complete(); };
-    video.oncanplay = () => { frameReady = video.readyState >= 2; complete(); };
-    video.onseeked = () => { seeked = true; complete(); };
-    video.onerror = () => finish(new Error("NYX could not decode this video file in the browser."));
+    video.onerror = () => finish(new Error("The browser could not read this video's container metadata."));
     video.src = url;
     video.load();
   });
@@ -2477,14 +2473,18 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     // Add requested meme/reaction beats at real cut points. Prefer creator-supplied
     // meme media; otherwise create original, editable meme-style intertitles.
-    const memeRequested = /\b(memes?|reaction inserts?|funny cutaways?|meme interludes?)\b/i.test(prompt) && !/\b(?:no|without|do not|don't|dont|never)\b[\s\S]{0,28}\bmemes?\b/i.test(prompt);
+    const quotedMeme = String(autoCommand.prompt || "").match(/(?:meme|caption|saying|says|text|reading)\\s*(?:[:=]|that says|saying)?\\s*["“]([^"”]{2,100})["”]/i)?.[1] ||
+      String(autoCommand.prompt || "").match(/["“]([^"”]{2,100})["”]/)?.[1];
+    // A quoted text layer is a visual deliverable even when described as a
+    // caption or overlay rather than by a particular effect name.
+    const memeRequested = (/\\b(memes?|reaction inserts?|funny cutaways?|meme interludes?)\\b/i.test(prompt) ||
+      (Boolean(autoCommand.overlayRequested) && Boolean(quotedMeme))) &&
+      !/\\b(?:no|without|do not|don't|dont|never)\\b[\\s\\S]{0,28}\\bmemes?\\b/i.test(prompt);
     if (memeRequested && nextClips.length > 0) {
       const memeAssets = assets.filter(asset =>
         ["image", "video"].includes(asset.asset_type) && asset.signedUrl &&
         /meme|reaction|sticker|funny|laugh|emoji|gif/i.test(String(asset.file_name || ""))
       );
-      const quotedMeme = String(autoCommand.prompt || "").match(/(?:meme|caption|saying|says|text)\s*(?:[:=]|that says|saying)?\s*["“]([^"”]{2,100})["”]/i)?.[1] ||
-        String(autoCommand.prompt || "").match(/["“]([^"”]{2,100})["”]/)?.[1];
       let cursor = 0;
       const memeLayers = (nextClips.length === 1 ? [nextClips[0]] : nextClips.slice(0, -1)).map((clip, index) => {
         const sourceAsset = visualAssets.find(asset => asset.id === clip.id);
