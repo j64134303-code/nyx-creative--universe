@@ -1097,24 +1097,14 @@ export default function StudioWorkspace({
        } else if (executionPlan?.mode === "clarification" || isVagueFilmFeedback) {
          output = coreFilmResponse;
       } else if (executionPlan?.mode === "research" && executionPlan.researchRequired) {
-        let filmResearch = null;
-        let filmResearchError = "";
-        if (projectForRequest) {
-          // Research failures must not cancel the independent local editor command.
-          try {
-            const { data: researchData, error: researchError } = await supabase.functions.invoke("nyx-core", {
-              body: { action: "film_research", studioId: "film", message: finalCreatorMessage, history: previousMessages, projectId: projectForRequest, studioContext: workspaceContext }
-            });
-            if (researchError) throw new Error(await getFilmFunctionError(researchError, "NYX Film research request failed."));
-            if (!researchData?.success) throw new Error(researchData?.error || "NYX Film research could not complete.");
-            filmResearch = researchData;
-          } catch (researchFailure) {
-            filmResearchError = String(researchFailure?.message || "Live research is temporarily unavailable.").replace(/Bearer\s+\S+/gi, "Bearer [redacted]").slice(0, 240);
-            filmResearch = { sources: [], research: { available: false, sources: [] } };
-          }
-        }
-
-        const allResearchSources = filmResearch?.research?.sources || [];
+        // Reuse the single research result already produced by NYX CORE.
+        // Do not launch a second independent research request from the browser.
+        const filmResearch = {
+          sources: output?.sources || [],
+          research: output?.research || { available: false, sources: [] }
+        };
+        const filmResearchError = filmResearch.research?.available ? "" : "NYX CORE returned no available research sources.";
+        const allResearchSources = filmResearch.research?.sources || [];
         const requiresKenyaLocationEvidence = /\b(kenya|kenyan)\b/i.test(finalCreatorMessage);
         // Location is descriptive metadata, not an eligibility gate. Never
         // delete a previously imported clip solely because its location is unknown.
@@ -1575,6 +1565,8 @@ export default function StudioWorkspace({
           overlayBlendMode,
           overlayChromaKey,
           transition: requestedTransition || "fade"
+          // Structured CORE parameters take precedence over legacy local defaults.
+          ...((executionPlan?.operations || []).find(operation => operation.studioId === "film")?.parameters || {})
         });
       }
       setConversations(items => items.map(item => item.id === threadId ? { ...item, title: activeTitle, updated_at: new Date().toISOString() } : item));
