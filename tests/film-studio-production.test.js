@@ -1407,9 +1407,9 @@ test("Film export refreshes expiring private-storage URLs for every existing med
 test("A full Film create builds a fresh timeline without deleting existing project media", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /preserveTimeline: executionPlan\\?\\.mode !== "create" && executionPlan\\?\\.preserveExistingAssets !== false/);
-  assert.match(workspace, /autoDirector: executionPlan\\?\\.mode === "create"/);
+  assert.match(workspace, /preserveTimeline: executionPlan\?\.mode !== "create" && executionPlan\?\.preserveExistingAssets !== false/);
+  assert.match(workspace, /autoDirector: executionPlan\?\.mode === "create"/);
   assert.match(editor, /if \(!autoCommand\.preserveTimeline\) \{/);
-  assert.match(editor, /setClips\(\[\]\);[\\s\\S]*setAudioTracks\(\[\]\);/);
+  assert.match(editor, /setClips\(\[\]\);[\s\\S]*setAudioTracks\(\[\]\);/);
   assert.match(workspace, /listProjectAssets\(\{ projectId: projectForRequest \}\)/);
 });
