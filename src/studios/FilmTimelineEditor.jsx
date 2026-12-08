@@ -2473,13 +2473,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     // Add requested meme/reaction beats at real cut points. Prefer creator-supplied
     // meme media; otherwise create original, editable meme-style intertitles.
-    const quotedMeme = String(autoCommand.prompt || "").match(/(?:meme|caption|saying|says|text|reading)\\s*(?:[:=]|that says|saying)?\\s*["“]([^"”]{2,100})["”]/i)?.[1] ||
+    const quotedMeme = String(autoCommand.prompt || "").match(/(?:meme|caption|saying|says|text|reading)\s*(?:[:=]|that says|saying)?\s*["“]([^"”]{2,100})["”]/i)?.[1] ||
       String(autoCommand.prompt || "").match(/["“]([^"”]{2,100})["”]/)?.[1];
     // A quoted text layer is a visual deliverable even when described as a
     // caption or overlay rather than by a particular effect name.
-    const memeRequested = (/\\b(memes?|reaction inserts?|funny cutaways?|meme interludes?)\\b/i.test(prompt) ||
+    const memeRequested = (/\b(memes?|reaction inserts?|funny cutaways?|meme interludes?)\b/i.test(prompt) ||
       (Boolean(autoCommand.overlayRequested) && Boolean(quotedMeme))) &&
-      !/\\b(?:no|without|do not|don't|dont|never)\\b[\\s\\S]{0,28}\\bmemes?\\b/i.test(prompt);
+      !/\b(?:no|without|do not|don't|dont|never)\b[\s\S]{0,28}\bmemes?\b/i.test(prompt);
     if (memeRequested && nextClips.length > 0) {
       const memeAssets = assets.filter(asset =>
         ["image", "video"].includes(asset.asset_type) && asset.signedUrl &&
