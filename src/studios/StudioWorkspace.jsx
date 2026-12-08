@@ -921,7 +921,7 @@ export default function StudioWorkspace({
       const hasFilmVideoSearchOperation = plannedOperations.some(operation =>
         operation.studioId === "film" && operation.operation === "search_videos"
       );
-      if (explicitFilmProductionRequest && executionPlan?.mode !== "clarification" &&
+      if (explicitFilmProductionRequest &&
           (!hasFilmAssemblyOperation || (requiresRealFootage && !hasFilmVideoSearchOperation) || executionPlan?.mode !== "create")) {
         const titleMatch = finalCreatorMessage.match(/(?:project\s+title|title)\s*:\s*([^\n]+)/i);
         const projectTitle = String(titleMatch?.[1] || "NYX Film Production").replace(/^["']|["']$/g, "").trim().slice(0, 180);
