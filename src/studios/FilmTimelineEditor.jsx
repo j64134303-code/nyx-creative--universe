@@ -2019,11 +2019,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           effect: "none"
         }].slice(0, 30);
       });
-      const success = "Added one timed caption to the existing timeline. Original footage, clip order, music, dialogue, sound effects and synchronization were left unchanged. Preview the edit, then export the video.";
+      const status = "Caption applied to the existing timeline. Original footage, clip order, music, dialogue, sound effects and synchronization are preserved. NYX is now rendering the updated video.";
       setError("");
-      setMessage(success);
+      setMessage(status);
       lastAutoCommandRef.current = autoCommand.id;
-      onAutoResult?.({ id: autoCommand.id, success: true, message: success });
+      setAutoExportId(autoCommand.id);
       return;
     }
 
