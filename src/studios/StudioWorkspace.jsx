@@ -909,12 +909,20 @@ export default function StudioWorkspace({
       // language model returns a service roster or an incomplete work order,
       // normalize the request into concrete Film operations instead of stopping
       // at "requires_service". This does not invent footage or bypass paid APIs.
-      const explicitFilmProductionRequest = studioId === "film" &&
-        /\b(?:create|make|produce|assemble|render|edit|finish)\b/i.test(finalCreatorMessage) &&
-        /\b(?:video|film|documentary)\b/i.test(finalCreatorMessage) &&
-        /\b(?:complete|full|finished|production|export|final)\b/i.test(finalCreatorMessage);
-      const requiresRealFootage = /\b(?:real|authentic|actual)\b[\s\S]{0,45}\b(?:footage|video|recordings?)\b/i.test(finalCreatorMessage) ||
-        /\b(?:find|search|source|retrieve|import)\b[\s\S]{0,55}\b(?:footage|videos?)\b/i.test(finalCreatorMessage);
+      const isFullFilmBrief = value =>
+        /\b(?:create|make|produce|assemble|render|edit|finish)\b/i.test(String(value || "")) &&
+        /\b(?:video|film|documentary)\b/i.test(String(value || "")) &&
+        /\b(?:complete|full|finished|production|export|final)\b/i.test(String(value || ""));
+      const previousFullFilmBrief = [...previousMessages].reverse().find(item =>
+        item.role === "user" && isFullFilmBrief(item.content)
+      );
+      const isProductionContinuation = /^(?:do it|proceed|go ahead|continue|i grant(?: you)? permission|you have my permission)[.!\s]*$/i.test(finalCreatorMessage);
+      const filmProductionMessage = isFullFilmBrief(finalCreatorMessage)
+        ? finalCreatorMessage
+        : isProductionContinuation ? String(previousFullFilmBrief?.content || "") : "";
+      const explicitFilmProductionRequest = studioId === "film" && Boolean(filmProductionMessage);
+      const requiresRealFootage = /\b(?:real|authentic|actual)\b[\s\S]{0,45}\b(?:footage|video|recordings?)\b/i.test(filmProductionMessage) ||
+        /\b(?:find|search|source|retrieve|import)\b[\s\S]{0,55}\b(?:footage|videos?)\b/i.test(filmProductionMessage);
       const hasFilmAssemblyOperation = plannedOperations.some(operation =>
         operation.studioId === "film" && ["create_timeline", "render_video"].includes(operation.operation)
       );
@@ -923,7 +931,7 @@ export default function StudioWorkspace({
       );
       if (explicitFilmProductionRequest &&
           (!hasFilmAssemblyOperation || (requiresRealFootage && !hasFilmVideoSearchOperation) || executionPlan?.mode !== "create")) {
-        const titleMatch = finalCreatorMessage.match(/(?:project\s+title|title)\s*:\s*([^\n]+)/i);
+        const titleMatch = filmProductionMessage.match(/(?:project\s+title|title)\s*:\s*([^\n]+)/i);
         const projectTitle = String(titleMatch?.[1] || "NYX Film Production").replace(/^["']|["']$/g, "").trim().slice(0, 180);
         const operations = plannedOperations.filter(operation => operation.studioId === "film");
         const addOperation = (operation, parameters = {}) => {
@@ -931,7 +939,7 @@ export default function StudioWorkspace({
             operations.push({ studioId: "film", operation, parameters, dependsOn: [] });
           }
         };
-        if (requiresRealFootage) addOperation("search_videos", { query: finalCreatorMessage.slice(0, 900) });
+        if (requiresRealFootage) addOperation("search_videos", { query: filmProductionMessage.slice(0, 900) });
         addOperation("develop_script", { title: projectTitle });
         addOperation("create_storyboard", { title: projectTitle });
         addOperation("prepare_audio", { title: projectTitle });
