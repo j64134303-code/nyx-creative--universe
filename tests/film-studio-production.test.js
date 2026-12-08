@@ -518,7 +518,7 @@ test("direct publisher video files can be imported privately after topic checks 
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(workspace, /isDirectPublisherFile = source\.resourceType === "video" && Boolean\(source\.downloadUrl\) && !playerOnlySource/);
-  assert.match(workspace, /const playerOnlySource = \\//);
+  assert.ok(workspace.includes("const playerOnlySource = /"));
   assert.match(workspace, /!playerOnlySource/);
   assert.doesNotMatch(workspace, /source\.verified === true/);
   assert.doesNotMatch(workspace, /!requiresKenyaLocationEvidence \|\| Boolean\(source\.locationEvidence\)/);
