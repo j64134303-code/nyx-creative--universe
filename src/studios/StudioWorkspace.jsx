@@ -916,7 +916,7 @@ export default function StudioWorkspace({
       const previousFullFilmBrief = [...previousMessages].reverse().find(item =>
         item.role === "user" && isFullFilmBrief(item.content)
       );
-      const isProductionContinuation = /^(?:do it|proceed|go ahead|continue|i grant(?: you)? permission|you have my permission)[.!\s]*$/i.test(finalCreatorMessage);
+      const isProductionContinuation = /^(?:do it|proceed|go ahead|continue|i grant(?: you)? (?:the )?permission|you have my permission)[.!\s]*$/i.test(finalCreatorMessage);
       const filmProductionMessage = isFullFilmBrief(finalCreatorMessage)
         ? finalCreatorMessage
         : isProductionContinuation ? String(previousFullFilmBrief?.content || "") : "";
