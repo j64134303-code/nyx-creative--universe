@@ -202,37 +202,46 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
           liveVideoReferences = researchSources
             .filter(source => source?.resourceType === "video")
             .map((source, index) => {
-              let sourceUrl = String(source.url || "");
-              let parsed;
-              try { parsed = new URL(sourceUrl); } catch { return null; }
-              if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) return null;
-              const host = parsed.hostname.replace(/^www\./i, "").toLowerCase();
-              let previewUrl = "";
-              if (host === "youtube.com" || host === "youtu.be" || host.endsWith(".youtube.com")) {
-                const videoId = host === "youtu.be" ? parsed.pathname.split("/").filter(Boolean)[0] : parsed.searchParams.get("v") || parsed.pathname.split("/").filter(Boolean).pop();
-                if (videoId && /^[A-Za-z0-9_-]{6,20}$/.test(videoId)) previewUrl = "https://www.youtube-nocookie.com/embed/" + videoId;
-              }
-              // AI/Tavily results are discovery leads, not provider evidence.
-              // Never trust model-supplied file URLs, creators, licence claims,
-              // file sizes or filming-location assertions for an import decision.
+              const sourceUrl = String(source.url || "");
+              const directUrl = String(source.downloadUrl || "");
+              let page, file;
+              try { page = new URL(sourceUrl); } catch { return null; }
+              try { file = new URL(directUrl); } catch { file = null; }
+              if (!["http:", "https:"].includes(page.protocol) || page.username || page.password) return null;
+              const pageHost = page.hostname.replace(/^www\\./i, "").toLowerCase();
+              const supportedPage = pageHost === "archive.org" || pageHost.endsWith(".archive.org") ||
+                pageHost === "commons.wikimedia.org" || pageHost === "wikimedia.org";
+              const fileHost = file?.hostname.replace(/^www\\./i, "").toLowerCase() || "";
+              const supportedFile = Boolean(file && file.protocol === "https:" && !file.username && !file.password &&
+                (fileHost === "archive.org" || fileHost.endsWith(".archive.org") || fileHost === "upload.wikimedia.org") &&
+                /\\.(mp4|webm|ogv|ogg|mov|m4v)$/i.test(file.pathname));
+              const fileSize = Number(source.fileSizeBytes || source.size || 0);
+              const verifiedDirectFile = source.verified === true && supportedPage && supportedFile &&
+                (!fileSize || fileSize <= MAX_BYTES);
+              // Search pages and player previews remain references. Only a direct
+              // archive/library file independently inspected by NYX becomes importable.
               return {
                 id: "live:" + sourceUrl,
-                provider: host,
+                provider: source.platform || pageHost,
                 title: source.title || "Unverified video reference",
                 description: source.description || "",
-                previewUrl,
-                downloadUrl: "",
+                previewUrl: verifiedDirectFile ? file.toString() : "",
+                downloadUrl: verifiedDirectFile ? file.toString() : "",
                 sourceUrl,
-                creator: "",
-                license: "Source licence not verified",
-                licenseUrl: "",
-                reuseStatus: "reference-only",
-                filmingLocationStatus: "unverified",
-                locationEvidence: "The source page and recording location have not yet been independently verified.",
-                contentEvidence: "Discovery lead only. Confirm the original source and footage before use.",
-                size: 0,
-                mime: "video/*",
-                date: ""
+                creator: verifiedDirectFile ? (source.creator || "") : "",
+                license: verifiedDirectFile ? (source.license || "Licence not established") : "Source licence not verified",
+                licenseUrl: verifiedDirectFile ? (source.licenseUrl || "") : "",
+                reuseStatus: verifiedDirectFile ? (source.reuseStatus || "reference-only") : "reference-only",
+                filmingLocationStatus: source.locationVerified ? "verified" : "unverified",
+                locationEvidence: source.locationEvidence || "The source page and recording location have not yet been independently verified.",
+                contentEvidence: verifiedDirectFile
+                  ? (source.contentEvidence || "NYX inspected the archive catalogue metadata and identified a direct video file.")
+                  : "Discovery lead only. No verified direct downloadable video file was supplied.",
+                contentMatchStatus: source.contentMatchStatus !== false,
+                size: fileSize,
+                mime: source.mimeType || "video/*",
+                date: source.publishedDate || "",
+                verifiedDirectFile
               };
             }).filter(Boolean);
           liveResearchNotice = liveVideoReferences.length
