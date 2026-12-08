@@ -1487,3 +1487,20 @@ test("Full Film production automatically imports and verifies up to six supporte
   assert.ok(workspace.includes("setProjectAssets(refreshedAssets)"));
   assert.ok(workspace.includes("requestAssets = refreshedAssets"));
 });
+
+
+test("Research import duplicate lookup tolerates repeated prior rows and exposes database errors", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /\.order\("created_at", \{ ascending: false \}\)/);
+  assert.match(core, /\.limit\(100\)/);
+  assert.match(core, /priorAssets \|\| \[\]/);
+  assert.match(core, /could not check existing project files: " \+ safeString\(existingError\.message, 240\)/);
+});
+
+test("Nairobi street-life production rejects unrelated locations and subjects before import", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /const asksForNairobi/);
+  assert.match(workspace, /const cityVerified = !asksForNairobi/);
+  assert.match(workspace, /const streetLifeVerified = !asksForStreetLife/);
+  assert.match(workspace, /sizeValid && cityVerified && streetLifeVerified/);
+});
