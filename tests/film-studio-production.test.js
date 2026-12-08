@@ -1413,3 +1413,15 @@ test("A full Film create builds a fresh timeline without deleting existing proje
   assert.match(editor, /setClips\(\[\]\);[\s\\S]*setAudioTracks\(\[\]\);/);
   assert.match(workspace, /listProjectAssets\(\{ projectId: projectForRequest \}\)/);
 });
+
+
+test("Explicit full Film production is normalized into executable Film-only operations", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /explicitFilmProductionRequest/);
+  assert.match(workspace, /requiresRealFootage/);
+  assert.match(workspace, /addOperation\("search_videos"/);
+  assert.match(workspace, /addOperation\("create_timeline"/);
+  assert.match(workspace, /addOperation\("render_video"/);
+  assert.match(workspace, /supportingStudios: \[\]/);
+  assert.match(workspace, /productionStatus: "preparing"/);
+});
