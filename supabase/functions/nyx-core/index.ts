@@ -7581,7 +7581,8 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   };
   let fileUrl: URL, pageUrl: URL;
   try { fileUrl = new URL(downloadUrl); pageUrl = new URL(sourceUrl); } catch { throw new Error("The research source URL is invalid."); }
-  if (!allowedHost(fileUrl) || !allowedHost(pageUrl)) throw new Error("For safety, NYX can import direct media only from supported public media libraries and archives.");
+  if (!allowedHost(fileUrl)) throw new Error("Unsupported direct media host: " + fileUrl.hostname + ". NYX imports only approved archive/media file hosts.");
+  if (!allowedHost(pageUrl)) throw new Error("Unsupported source page host: " + pageUrl.hostname + ". NYX imports only approved archive/media source pages.");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!serviceRoleKey) throw new Error("Secure server-side media import is not configured. No file was saved.");
   const admin = createClient(SUPABASE_URL, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
@@ -7607,7 +7608,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   if (!response.ok) throw new Error("The media host refused the download (HTTP " + response.status + ").");
   let finalUrl: URL;
   try { finalUrl = new URL(response.url || fileUrl.toString()); } catch { throw new Error("The media host returned an invalid redirect."); }
-  if (!allowedHost(finalUrl)) throw new Error("The media host redirected to an unsupported domain. No file was saved.");
+  if (!allowedHost(finalUrl)) throw new Error("The media download redirected to unsupported host " + finalUrl.hostname + ". No file was saved.");
   if (Number(response.headers.get("content-length") || 0) > 50 * 1024 * 1024) throw new Error("This media file exceeds NYX's 50 MB import limit.");
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (!bytes.length || bytes.length > 50 * 1024 * 1024) throw new Error("The retrieved media is empty or exceeds NYX's 50 MB import limit.");
