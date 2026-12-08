@@ -2781,7 +2781,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         description: [description, "Internet Archive video file; catalogue metadata inspected.",
           "Licence/rights: " + license, creator ? "Creator: " + creator : ""].filter(Boolean).join(" "),
         platform: "Internet Archive", creator: creator || undefined,
-        resourceType: "video", mimeType: /\\.webm$/i.test(fileName) ? "video/webm" : /\\.mov$/i.test(fileName) ? "video/quicktime" : "video/mp4",
+        resourceType: "video", mimeType: /\.webm$/i.test(fileName) ? "video/webm" : /\.mov$/i.test(fileName) ? "video/quicktime" : "video/mp4",
         publishedDate: safeString(metadata.date || doc.year || "", 40) || undefined,
         verified: Boolean(contentEvidence),
         previewUrl: downloadUrl,
