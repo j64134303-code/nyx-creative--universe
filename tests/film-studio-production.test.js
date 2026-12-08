@@ -923,15 +923,15 @@ test("Named-place Film searches retain location evidence without making it an im
   assert.match(retrieval, /Import direct file to private Project Files/);
 });
 
-test("Video import verifies browser decoding and a seeked frame before saving", async () => {
+test("Video import verifies browser decoding while timeline duration uses metadata only", async () => {
   const assets = await read("../src/studios/ProjectAssets.js");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(assets, /verifyPlayableVideoBlob/);
   assert.match(assets, /playbackVerification: "browser-decoded-and-seeked"/);
-  assert.match(editor, /function readVideoDuration\(url\)/);
-  assert.match(editor, /function verifyRenderedVideoBlob\(blob, expectedDuration\)/);
-  assert.match(editor, /video\.videoWidth > 0 && video\.videoHeight > 0/);
-  assert.match(editor, /verifiedVideoDurations\[asset\.id\] \?\? asset\.metadata/);
+  assert.ok(editor.includes("function readVideoDuration(url)"));
+  assert.ok(editor.includes("function verifyRenderedVideoBlob(blob, expectedDuration)"));
+  assert.ok(editor.includes("video.videoWidth > 0 && video.videoHeight > 0"));
+  assert.ok(editor.includes("verifiedVideoDurations[asset.id] ?? asset.metadata"));
 });
 
 test("Auto Director matches requested subject and action while treating location as descriptive", async () => {
