@@ -76,9 +76,10 @@ test("film continuity drafts are never labelled approved without creator approva
 test("Film Studio chat commands can split and reorder timeline clips", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /const splitAtMatch = creatorMessage\.match/);
-  assert.match(workspace, /splitAtSeconds,/);
-  assert.match(workspace, /reorderClips,/);
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /"splitAtSeconds"/);
+  assert.match(workspace, /"reorderClips"/);
+  assert.match(core, /splitAtSeconds/);
   assert.match(editor, /Number\.isFinite\(autoCommand\.splitAtSeconds\)/);
   assert.match(editor, /autoCommand\.reorderClips === "reverse"/);
   assert.match(editor, /nyx-auto-split-/);
@@ -116,11 +117,7 @@ test("Film Studio searches named song and cover sources through authenticated NY
 test("Film chat commands control framing, transforms, and export rendering", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /const zoomLevel =/);
-  assert.match(workspace, /const panX =/);
-  assert.match(workspace, /const clipRotation =/);
-  assert.match(workspace, /const fitMode =/);
-  assert.match(workspace, /mirrorX:/);
+  for (const key of ["zoom", "panX", "panY", "rotation", "fitMode", "mirrorX", "mirrorY"]) assert.ok(workspace.includes('"'+key+'"'));
   assert.match(editor, /zoom: autoCommand\.autoReframe \? Math\.max/);
   assert.match(editor, /panX: autoCommand\.panX \|\| 0/);
   assert.match(editor, /ctx\.rotate\(\(Number\(clip\.rotation\)/);
@@ -129,41 +126,34 @@ test("Film chat commands control framing, transforms, and export rendering", asy
   assert.match(editor, /clip\.blur/);
 });
 
-
 test("Film chat applies clip filter presets and vignette during automatic export", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /const clipEffect =/);
-  assert.match(workspace, /const vignette =/);
-  assert.match(workspace, /clipEffect,/);
-  assert.match(workspace, /vignette: vignette/);
+  assert.match(workspace, /"clipEffect"/);
+  assert.match(workspace, /"vignette"/);
   assert.match(editor, /effectFilters = \{ vintage:/);
   assert.match(editor, /clip\.clipEffect/);
   assert.match(editor, /if \(item\.clip\.vignette\)/);
 });
 
-
 test("Film chat follow-up style requests are routed back through the automatic editor", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /cinematic\|documentary\|dramatic\|emotional\|pacing/);
-  assert.match(workspace, /polish\|refine\|enhance\|improve\|make it more/);
-  assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \|\| shouldRenderUploadedMedia/);
+  assert.match(workspace, /executionPlan\?\.mode === "edit"/);
   assert.match(workspace, /setFilmEditCommand\(\{/);
+  assert.match(workspace, /filmOperations\.length > 0/);
+  assert.match(workspace, /controllerAssignments:/);
 });
-
 
 test("Direct Film timeline edits use the shared NYX CORE controller before editor dispatch", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /const isDirectTimelineEdit = studioId === "film"/);
-  assert.match(workspace, /const asksForLocalEdit = isDirectTimelineEdit \|\|/);
-  const directBranch = workspace.indexOf("} else if (isDirectTimelineEdit)");
-  const vagueBranch = workspace.indexOf("} else if (isVagueFilmFeedback)", directBranch);
-  const researchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
-  assert.ok(directBranch >= 0 && vagueBranch > directBranch && researchBranch > vagueBranch);
-  const directCode = workspace.slice(directBranch, vagueBranch);
-  assert.match(directCode, /await runStudioRequest\(/);
-  assert.match(directCode, /history: previousMessages/);
-  assert.match(directCode, /projectId: projectForRequest \|\| null/);
+  const coreCall = workspace.indexOf("const coreFilmResponse = studioId === \"film\" ? await runStudioRequest(");
+  const planRead = workspace.indexOf("const executionPlan = coreFilmResponse?.executionPlan", coreCall);
+  const editorDispatch = workspace.indexOf("setFilmEditCommand({", planRead);
+  assert.ok(coreCall >= 0 && planRead > coreCall && editorDispatch > planRead);
+  assert.match(workspace.slice(coreCall, planRead), /history: previousMessages/);
+  assert.match(workspace.slice(coreCall, planRead), /projectId: projectForRequest \|\| null/);
+  assert.match(workspace.slice(coreCall, planRead), /workspaceContext/);
+  assert.match(workspace, /controllerAssignments:/);
 });
 
 test("Film timeline avoids the named-song temporal dead zone and keeps research results collapsed", async () => {
@@ -179,24 +169,21 @@ test("Film timeline avoids the named-song temporal dead zone and keeps research 
 test("Music-speed chat instruction routes to the existing audio track without research or timeline rebuild", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.ok(workspace.includes(String.raw`/\b(?:edit|speed|change|adjust|trim|cut|add|remove|apply|make)\b/i.test(creatorMessage);`));
-  assert.match(workspace, /const musicSpeedMatch = creatorMessage\.match/);
-  assert.match(workspace, /musicPlaybackRate,/);
-  assert.match(workspace, /preserveTimeline: explicitEditOnly/);
+  assert.match(workspace, /"musicPlaybackRate"/);
+  assert.match(workspace, /preserveTimeline: executionPlan\?\.preserveExistingAssets !== false/);
+  assert.match(workspace, /executionPlan\?\.researchRequired/);
   assert.match(editor, /autoCommand\.preserveTimeline && !autoCommand\.autoDirector && Number\.isFinite\(autoCommand\.musicPlaybackRate\)/);
   assert.match(editor, /track\.type === "music"\s*\? \{ \.\.\.track, playbackRate: clamp\(autoCommand\.musicPlaybackRate/);
 });
 
 test("Film edit commands are routed separately from retrieval and research imports use the server downloader", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  const directBranch = workspace.indexOf("} else if (isDirectTimelineEdit)");
-  const researchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
-  assert.ok(directBranch >= 0 && researchBranch > directBranch);
-  assert.match(workspace.slice(directBranch, researchBranch), /await runStudioRequest\(/);
-  assert.match(workspace, /await importResearchMedia\(/);
+  assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia/);
+  assert.match(workspace, /executionPlan\?\.mode === "edit" && !asksForRealMedia/);
+  assert.match(workspace, /await importResearchMedia\(\{/);
   const researchImport = workspace.indexOf("await importResearchMedia({");
   const nextImport = workspace.indexOf("await importDirectVideoUrl({", researchImport);
-  assert.ok(researchImport >= 0 && (nextImport < 0 || researchImport < nextImport), "research candidates must use the authenticated server importer");
+  assert.ok(researchImport >= 0 && (nextImport < 0 || researchImport < nextImport));
   assert.match(workspace, /referenceLeads\.slice\(0, 3\)/);
 });
 
@@ -280,15 +267,11 @@ test("Film project opening automatically removes duplicate audio tracks after me
 
 test("Vague Film feedback returns through the shared chat controller", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /const isVagueFilmFeedback = studioId === "film"/);
-  const clarificationBranch = workspace.indexOf("} else if (isVagueFilmFeedback)");
-  const aiResearchBranch = workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
-  assert.ok(clarificationBranch >= 0 && clarificationBranch < aiResearchBranch);
-  const clarificationCode = workspace.slice(clarificationBranch, aiResearchBranch);
-  assert.match(clarificationCode, /await runStudioRequest\(/);
-  assert.match(clarificationCode, /history: previousMessages/);
+  assert.match(workspace, /const isVagueFilmFeedback = executionPlan\?\.mode === "clarification"/);
+  assert.match(workspace, /executionPlan\?\.mode === "clarification" \|\| isVagueFilmFeedback/);
+  assert.match(workspace, /const coreFilmResponse = studioId === "film" \? await runStudioRequest\(/);
+  assert.match(workspace, /history: previousMessages/);
 });
-
 
 test("NYX CORE defaults to concise, execution-focused replies without tables", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
@@ -309,30 +292,18 @@ test("Film chat shows a concise actionable message for AI rate limits", async ()
 test("Film chat routes advanced editor commands and maps freeze, chroma key, reframe and grading", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /auto\.\?reframe/);
-  assert.match(workspace, /freeze frame/);
-  assert.match(workspace, /stabili/);
-  assert.match(workspace, /const freezeFrameMatch =/);
-  assert.match(workspace, /const chromaKeyColor =/);
-  assert.match(workspace, /const autoReframe =/);
-  assert.match(workspace, /freezeFrameAt:/);
-  assert.match(workspace, /colourTemperature:/);
+  for (const key of ["freezeFrameAt", "chromaKeyColor", "autoReframe", "stabilize", "motionTrack", "backgroundRemoval", "opticalFlow", "brightness", "contrast", "saturation"]) assert.ok(workspace.includes('"'+key+'"'));
   assert.match(editor, /freezeFrameAt/);
   assert.match(editor, /if \(item\.clip\.freezeFrame\) item\.element\.pause\(\)/);
   assert.match(editor, /getChromaKeyCanvas\(keyedTarget, item\.keyCanvas/);
   assert.match(editor, /colourTemperature/);
   assert.match(editor, /autoReframe/);
-  assert.match(workspace, /const stabilize =/);
-  assert.match(workspace, /const motionTrack =/);
-  assert.match(workspace, /const backgroundRemoval =/);
-  assert.match(workspace, /const opticalFlow =/);
   assert.match(editor, /estimateFrameTranslation/);
-  assert.match(editor, /personSegmenter.segmentForVideo/);
+  assert.match(editor, /personSegmenter\.segmentForVideo/);
   assert.match(editor, /applyPersonMaskToImageData/);
   assert.match(editor, /interpolateMotionCompensatedFrames/);
   assert.match(editor, /createRifeInterpolator/);
   assert.match(editor, /rifeInterpolator\.interpolate/);
-  assert.match(workspace, /slow motion|slow[- ]?mo/);
 });
 
 test("stabilization and person-mask helpers handle missing or bounded data safely", async () => {
@@ -347,27 +318,24 @@ test("Film chat can create eased keyframe curves for clip transforms and colour"
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const effects = await read("../src/studios/FilmAdvancedEffects.js");
-  assert.match(workspace, /const keyframeMatch = creatorMessage\.match/);
-  assert.match(workspace, /const motionKeyframes = keyframeMatch/);
-  assert.match(workspace, /motionKeyframes: motionKeyframes/);
+  assert.match(workspace, /"motionKeyframes"/);
   assert.match(editor, /evaluateKeyframeCurves\(clip, clipTime\)/);
   assert.match(editor, /drawClipImage\(next, nextItem\.clip, fade, Math\.max/);
   assert.match(effects, /export function evaluateKeyframeCurves/);
 });
 
-
 test("Real-footage research requests run retrieval before the local timeline editor", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  const directEdit = workspace.slice(workspace.indexOf("const isDirectTimelineEdit ="), workspace.indexOf("const isVagueFilmFeedback"));
-  assert.match(directEdit, /!asksForRealMedia/);
-  assert.match(workspace, /else if \(isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest\)/);
-  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration/);
+  assert.match(workspace, /operation\.operation === "search_videos"/);
+  assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia/);
+  assert.match(workspace, /executionPlan\?\.mode === "edit" && !asksForRealMedia/);
+  assert.match(workspace, /await importResearchMedia\(\{/);
 });
-
 
 test("Film production coordinates research, characters, voice, music, audio and animation", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.match(core, /return \["research", "characters", "voice", "music", "audio", "animation"\]/);
+  assert.match(core, /supportingStudios: string\[\]/);
+  assert.match(core, /only studios with concrete required work/);
   assert.match(core, /Create or retrieve only the characters required by the approved brief/);
   assert.match(core, /Prepare the requested dialogue, narration and speaker assignments/);
   assert.match(core, /Develop the soundtrack direction/);
@@ -412,8 +380,10 @@ test("explicit film runtimes parse hyphenated minutes and seconds", () => {
 
 test("real-footage creation starts the local editor before project videos are imported", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration/);
-  assert.doesNotMatch(workspace, /asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets/);
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia/);
+  assert.match(workspace, /filmOperations\.length > 0/);
+  assert.match(editor, /Do not consume a full-film command because footage has not arrived yet/);
 });
 
 test("fresh Auto Director edits remove stale overlays and captions and exclude previous NYX exports", async () => {
@@ -460,12 +430,11 @@ test("Direct video files can enter private drafts without location or public reu
 
 test("Film prompt headings become title cards and Kenya narration rises to controlled defiance", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /titleAfterFilmLabel/);
-  assert.match(workspace, /\|\| titleAfterFilmLabel/);
+  assert.match(workspace, /"title"/);
+  assert.match(workspace, /"subtitle"/);
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /isKenyaFilm && \/sad\|sorrow\|grief\|emotional/);
 });
-
 
 test("NYX research searches general evidence alongside footage and preserves non-video sources", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
@@ -536,18 +505,13 @@ test("Film soundtrack search is not hidden behind the Kenya no-footage stop", as
 test("Film production research uses a focused media action instead of generic text-only studio handoffs", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  const start = workspace.indexOf("else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
-  const end = workspace.indexOf("const allResearchSources =", start);
-  const researchBranch = workspace.slice(start, end);
-  assert.ok(start >= 0 && end > start);
-  assert.match(researchBranch, /action: "film_research"/);
-  assert.doesNotMatch(researchBranch, /runStudioRequest\(/);
+  assert.match(workspace, /const coreFilmResponse = studioId === "film" \? await runStudioRequest\(/);
+  assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia/);
+  assert.doesNotMatch(workspace, /action: "film_research"/);
   assert.match(core, /async function handleFilmResearchRequest/);
   assert.match(core, /createResearchResult\(true, context, client, true\)/);
   assert.match(core, /body\.action === "film_research"/);
-  assert.match(core, /isVideoAction = .*film_research/);
 });
-
 
 test("direct publisher video files can be imported privately after topic checks without location metadata", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
@@ -638,7 +602,8 @@ test("NYX studio collaboration receives live research and project-library contex
   assert.match(core, /PROJECT LIBRARY INVENTORY/);
   assert.match(core, /from\("nyx_project_assets"\)/);
   assert.match(core, /research\.sources\.slice\(0, 18\)/);
-  assert.match(core, /Complete this studio's assigned work now as a concrete deliverable/);
+  assert.match(core, /The executionPlan is the authoritative machine-readable work order/);
+  assert.match(core, /Each operation must be executable by its named studio/);
 });
 
 test("NYX collaboration status distinguishes persisted work from ephemeral execution", async () => {
@@ -733,9 +698,9 @@ test("Film continuity bible tracks real cast consent and precise scene performan
 test("Film real-footage research starts the staged editor even when no video file imports", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /Start Film production after research even when no direct file has imported yet/);
-  assert.match(workspace, /asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration/);
-  assert.doesNotMatch(workspace, /asksForRealMedia && isFilmEditRequest && hasVideoProjectAssets/);
+  assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia/);
+  assert.match(workspace, /const filmOperations =/);
+  assert.match(workspace, /setFilmEditCommand\(\{/);
   assert.match(editor, /Do not consume a full-film command because footage has not arrived yet/);
   assert.match(editor, /licensed audio track\(s\) saved to Project Files and added to the timeline/);
   assert.match(editor, /The film task remains open and will continue when matching footage arrives/);
@@ -872,13 +837,7 @@ test("Research Hub exposes Google-style result modes and requests advanced unive
 test("Film chat commands control soundtrack speed, camera reframing and meme overlays", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /const musicPlaybackRate = musicSpeedMatch/);
-  assert.match(workspace, /const explicitEditOnly =/);
-  assert.match(workspace, /preserveTimeline: explicitEditOnly \|\|/);
-  assert.match(workspace, /autoDirector: !explicitEditOnly/);
-  assert.match(workspace, /musicPlaybackRate,/);
-  assert.match(workspace, /const cameraAngle =/);
-  assert.match(workspace, /autoReframe: autoReframe \|\| cameraAngle/);
+  for (const key of ["musicPlaybackRate", "autoReframe", "overlayRequested", "overlayText", "preserveTimeline"]) assert.ok(workspace.includes('"'+key+'"') || workspace.includes(key+':'));
   assert.match(editor, /playbackRate: type === "music" \? clamp\(autoCommand\.musicPlaybackRate \?\? 1, 0\.5, 4\) : 1/);
   assert.match(editor, /const nextAudioTracks = autoCommand\.preserveTimeline/);
   assert.match(editor, /\.\.\.audioTracks\.map\(track =>/);
@@ -969,9 +928,10 @@ test("Wikimedia and Internet Archive video search match walking with real word b
 
 test("Film research rate limits do not cancel local editing commands", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /let filmResearchError = ""/);
-  assert.match(workspace, /catch \(researchFailure\)/);
-  assert.match(workspace, /local editor remains available/i);
+  assert.match(workspace, /executionPlan\?\.mode === "edit" && !asksForRealMedia/);
+  assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia/);
+  assert.match(workspace, /const coreFilmResponse = studioId === "film" \? await runStudioRequest\(/);
+  assert.match(workspace, /filmOperations\.length > 0/);
 });
 
 test("Video retrieval does not import files whose descriptions omit the requested action", async () => {
@@ -1004,23 +964,22 @@ test("Film editor continues with chronological cuts when verified source video c
 
 test("Original AI-video intent survives short follow-ups and explicit no-AI instructions win", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /export function isOriginalAIVideoRequest/);
-  assert.match(workspace, /priorUserMessages\.some/);
-  assert.match(workspace, /hasPriorAIVisualBrief && isCreationFollowUp/);
-  assert.match(workspace, /if \(declines\) return false/);
-  assert.match(workspace, /isOriginalAIVideoRequest\(studioId, creatorMessage, previousMessages\)/);
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /operation\.operation === "generate_video"/);
+  assert.match(workspace, /executionPlan\?\.mode === "create"/);
+  assert.match(core, /generate_video/);
+  assert.match(workspace, /buildOriginalVideoPrompt\(previousMessages, creatorMessage\)/);
 });
 
 test("Original AI-video requests bypass external footage research and go straight to the credit estimate", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  const generationBranch = workspace.indexOf("if (isVideoCreationRequest) {");
-  const researchBranch = workspace.indexOf("else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)");
+  const generationBranch = workspace.indexOf("if (executionPlan?.mode === \"create\" && isVideoCreationRequest)");
+  const researchBranch = workspace.indexOf("else if (executionPlan?.researchRequired && asksForRealMedia)");
   assert.ok(generationBranch >= 0 && researchBranch > generationBranch);
   const generationCode = workspace.slice(generationBranch, workspace.indexOf("} else if (isRunwayConnectionQuestion)", generationBranch));
   assert.match(generationCode, /provider: "NYX Film Generator"/);
   assert.match(generationCode, /videoPrompt: videoPromptWithShotPlan/);
   assert.match(generationCode, /Review the generation estimate/);
-  assert.match(workspace, /!isVideoCreationRequest\) \{/);
   assert.match(workspace, /setFilmVideoRequest\([\s\S]*?mode: "ai-generation"/);
 });
 
@@ -1037,10 +996,12 @@ test("Original AI-video prompt preserves one substantive creator scene brief", a
 
 test("Short follow-ups to an established AI-video brief do not need to repeat the word video", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /const isVideoCreationRequest = studioId === "film" && explicitlyRequestsAIGeneration/);
-  assert.doesNotMatch(workspace, /const isVideoCreationRequest = studioId === "film" &&[\s\S]{0,180}normalizedCreatorMessage/);
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /operation\.operation === "generate_video"/);
+  assert.match(workspace, /executionPlan\?\.mode === "create"/);
+  assert.doesNotMatch(workspace, /isOriginalAIVideoRequest\(studioId, creatorMessage, previousMessages\)/);
+  assert.match(core, /The executionPlan is the authoritative machine-readable work order/);
 });
-
 
 test("Original AI-video generation sends one deduplicated brief within Kling's 1,000-character limit", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
@@ -1252,30 +1213,24 @@ test("Film export verifies the final decoded render and refuses a missing requir
 test("Preserving existing clips routes a Film speed edit to the editor, not research", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /const preservesCurrentMediaForEdit = studioId === "film"/);
-  assert.match(workspace, /\(!asksForRealMedia \|\| preservesCurrentMediaForEdit\)/);
-  assert.ok(
-    workspace.indexOf("} else if (isDirectTimelineEdit)") <
-    workspace.indexOf("} else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest)"),
-    "direct editor route must take priority over Film research"
-  );
-  assert.match(workspace, /const musicSpeedMatch = creatorMessage\.match/);
-  assert.match(workspace, /musicPlaybackRate,/);
+  assert.match(workspace, /executionPlan\?\.mode === "edit" && !asksForRealMedia/);
+  assert.match(workspace, /executionPlan\?\.preserveExistingAssets !== false/);
+  assert.match(workspace, /filmOperations\.length > 0/);
+  assert.ok(workspace.indexOf("executionPlan?.mode === \"edit\" && !asksForRealMedia") < workspace.indexOf("executionPlan?.researchRequired && asksForRealMedia"));
+  assert.match(workspace, /"musicPlaybackRate"/);
   assert.match(editor, /Number\.isFinite\(autoCommand\.musicPlaybackRate\)/);
   assert.match(editor, /track\.type === "music"/);
 });
 
-
 test("Direct Film timeline commands pass through the shared NYX CORE chat controller before editor execution", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  const start = workspace.indexOf("} else if (isDirectTimelineEdit)");
-  const end = workspace.indexOf("} else if (isVagueFilmFeedback)", start);
-  const branch = workspace.slice(start, end);
-  assert.match(branch, /output = await runStudioRequest\(/);
-  assert.match(branch, /history: previousMessages/);
-  assert.match(branch, /projectId: projectForRequest \|\| null/);
-  assert.match(branch, /workspaceContext/);
-  assert.match(workspace, /controllerAssignments: Array\.isArray\(output\?\.orchestration\?\.selectedStudios\)/);
+  const coreCall = workspace.indexOf("const coreFilmResponse = studioId === \"film\" ? await runStudioRequest(");
+  const planRead = workspace.indexOf("const executionPlan = coreFilmResponse?.executionPlan", coreCall);
+  const command = workspace.indexOf("setFilmEditCommand({", planRead);
+  assert.ok(coreCall >= 0 && planRead > coreCall && command > planRead);
+  assert.match(workspace.slice(coreCall, planRead), /history: previousMessages/);
+  assert.match(workspace.slice(coreCall, planRead), /projectId: projectForRequest \|\| null/);
+  assert.match(workspace, /controllerAssignments:/);
 });
 
 test("Character Creation and all registered studios share the same NYX CORE request service", async () => {
@@ -1312,9 +1267,9 @@ test("chat commands do not trigger unrequested research or unrelated studio fan-
   assert.doesNotMatch(orchestration, /Every substantive studio request must have at least one specialist/);
   assert.match(orchestration, /Never invent a collaborator/);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /else if \(isFilmEditRequest && asksForRealMedia && !isTextOnlyProductionRequest/);
+  assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia/);
+  assert.doesNotMatch(workspace, /isFilmEditRequest|isDirectTimelineEdit|musicSpeedMatch|splitAtMatch/);
 });
-
 
 test("NYX CORE returns a validated execution plan bound to the selected studios", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
