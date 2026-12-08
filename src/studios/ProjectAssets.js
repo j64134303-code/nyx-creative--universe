@@ -116,6 +116,54 @@ export async function listProjectAssets({ projectId, studioId } = {}) {
   }));
 }
 
+export async function verifyResearchMediaPlayback(asset) {
+  const user = await getOwner();
+  if (!asset?.id) throw new Error("NYX did not return a saved video asset to verify.");
+  const { data: record, error: lookupError } = await supabase
+    .from("nyx_project_assets")
+    .select("id, project_id, storage_bucket, storage_path, metadata, mime_type, file_name")
+    .eq("id", asset.id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (lookupError || !record) throw new Error("The downloaded video is saved, but NYX could not reopen its Project Files record for playback verification.");
+  await assertProjectOwner(record.project_id, user.id);
+  const bucket = record.storage_bucket || BUCKET;
+  const { data: signed, error: signedError } = await supabase.storage
+    .from(bucket)
+    .createSignedUrl(record.storage_path, 60 * 5);
+  if (signedError || !signed?.signedUrl) throw new Error("The video is saved, but NYX could not create a secure playback URL: " + (signedError?.message || "signed URL unavailable"));
+  let durationSeconds;
+  try {
+    const response = await fetch(signed.signedUrl, { cache: "no-store" });
+    if (!response.ok) throw new Error("Stored video playback URL returned HTTP " + response.status + ".");
+    const blob = await response.blob();
+    if (!blob.size || blob.size > MAX_FILE_BYTES) throw new Error("Stored video is empty or exceeds NYX's 50 MB verification limit.");
+    durationSeconds = await verifyPlayableVideoBlob(blob);
+  } catch (error) {
+    const failure = String(error?.message || "The stored video could not be decoded.").slice(0, 400);
+    await supabase.from("nyx_project_assets").update({
+      metadata: { ...(record.metadata || {}), playbackVerified: false, playbackVerification: "browser-decode-failed", playbackError: failure }
+    }).eq("id", record.id).eq("user_id", user.id);
+    throw new Error("The video was downloaded and saved, but browser playback verification failed: " + failure);
+  }
+  const metadata = {
+    ...(record.metadata || {}),
+    playbackVerified: true,
+    playbackVerification: "stored-file-browser-decoded-and-seeked",
+    playbackVerifiedAt: new Date().toISOString(),
+    durationSeconds
+  };
+  const { data: updated, error: updateError } = await supabase
+    .from("nyx_project_assets")
+    .update({ metadata })
+    .eq("id", record.id)
+    .eq("user_id", user.id)
+    .select("*")
+    .single();
+  if (updateError || !updated) throw new Error("The video plays, but NYX could not save its playback-verification status.");
+  return { ...updated, signedUrl: signed.signedUrl, durationSeconds };
+}
+
 async function verifyPlayableVideoBlob(blob) {
   const objectUrl = URL.createObjectURL(blob);
   try {
