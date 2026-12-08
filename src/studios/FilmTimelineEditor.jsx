@@ -971,15 +971,23 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     return data.signedUrl;
   };
-  const waitForMediaLoad = async (element, timeoutMs = 90000) => {
+  const waitForMediaLoad = async (element, asset, timeoutMs = 25000) => {
     try {
       await waitFor(element, "loadedmetadata", timeoutMs);
+      return;
     } catch (firstError) {
+      // A retry must use a newly signed URL. Calling load() on the same expired
+      // URL only repeats the same failure and can leave the production command locked.
+      setMessage("Refreshing access to “" + (asset?.file_name || "the selected clip") + "” and retrying once…");
+      element.pause();
+      element.removeAttribute("src");
+      element.load();
       try {
+        element.src = await getFreshRenderUrl(asset);
         element.load();
         await waitFor(element, "loadedmetadata", timeoutMs);
       } catch (retryError) {
-        throw new Error("NYX tried loading “" + (element.dataset?.nyxMediaName || "the selected media") + "” twice but the browser still could not decode it. " + (retryError.message || firstError.message));
+        throw new Error("NYX could not prepare “" + (asset?.file_name || "the selected clip") + "” after refreshing its file access. " + (retryError.message || firstError.message));
       }
     }
   };
@@ -1068,9 +1076,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
-    if (!ctx) { setError("The video preview canvas is unavailable."); return; }
+    if (!ctx) { const message = "The video preview canvas is unavailable."; setError(message); if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message }); return; }
     const mimeType = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
-    if (!mimeType) { setError("This browser cannot export a supported WebM video format."); return; }
+    if (!mimeType) { const message = "This browser cannot export a supported WebM video format."; setError(message); if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message }); return; }
 
     cancelExportRef.current = false;
     setExporting(true); setProgress(0); setError(""); setMessage("Preparing your timeline…");
@@ -1156,7 +1164,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           video.playsInline = true;
           video.src = await getFreshRenderUrl(asset);
           video.load();
-          await waitForMediaLoad(video, 90000);
+          await waitForMediaLoad(video, asset, 25000);
           const max = Number(video.duration);
           if (!Number.isFinite(max) || max <= 0.5) {
             video.removeAttribute("src");
@@ -1706,7 +1714,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (recorder?.state && recorder.state !== "inactive") recorder.stop();
       const failureMessage = err.message || "NYX could not export this edit.";
       setError(failureMessage);
-      if (autoCommand?.id && autoExportId) onAutoResult?.({ id: autoCommand.id, success: false, message: failureMessage });
+      if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message: failureMessage });
     } finally {
       cancelAnimationFrame(raf);
       if (rifeInterpolator) await rifeInterpolator.dispose().catch(() => {});
