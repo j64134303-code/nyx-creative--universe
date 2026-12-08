@@ -1287,3 +1287,15 @@ test("Character Creation and all registered studios share the same NYX CORE requ
   assert.match(registry, /id: "characters"/);
   assert.match(registry, /id: "research"/);
 });
+
+test("Film metadata duration does not depend on a seeked decoded frame, and quoted overlay text is executable", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const durationReader = editor.slice(editor.indexOf("function readVideoDuration(url)"), editor.indexOf("\n}", editor.indexOf("function readVideoDuration(url)")) + 2);
+  assert.match(durationReader, /preload = "metadata"/);
+  assert.match(durationReader, /onloadedmetadata/);
+  assert.doesNotMatch(durationReader, /currentTime\s*=|onseeked|onloadeddata|frameReady/);
+  assert.match(editor, /Boolean\(autoCommand\.overlayRequested\) && Boolean\(quotedMeme\)/);
+  assert.match(editor, /reading\)\s*\?/);
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /result\.id !== filmEditCommand\.id/);
+});
