@@ -1974,6 +1974,59 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       return;
     }
     const prompt = String(autoCommand.prompt || "").toLowerCase();
+
+    // Direct edits to an existing timeline are applied in-place. Do not rebuild
+    // picture/audio tracks or create one caption per source clip.
+    const captionText = String(autoCommand.overlayText || "").trim() ||
+      (String(autoCommand.prompt || "").match(/[“"]([^”"]{2,120})[”"]/u)?.[1] || "").trim();
+    if (autoCommand.preserveTimeline && !autoCommand.autoDirector &&
+        autoCommand.overlayRequested && captionText && clips.length > 0) {
+      const timelineLength = Math.max(1, Number(duration) || clips.reduce((sum, clip) =>
+        sum + Math.max(0, Number(clip.end || 0) - Number(clip.start || 0)), 0));
+      const startAt = Math.max(0, Math.min(timelineLength - 1, timelineLength * 0.35));
+      const endAt = Math.min(timelineLength, startAt + Math.min(4, Math.max(2, timelineLength * 0.08)));
+      const normalizedCaption = captionText.toLocaleLowerCase().replace(/\s+/g, " ").trim();
+      setOverlayLayers(current => {
+        const retained = current.filter(layer =>
+          !(layer.type === "text" &&
+            String(layer.text || "").toLocaleLowerCase().replace(/\s+/g, " ").trim() === normalizedCaption)
+        );
+        return [...retained, {
+          id: "nyx-caption-" + autoCommand.id,
+          type: "text",
+          text: captionText,
+          startAt,
+          endAt,
+          x: 50,
+          y: 82,
+          opacity: 100,
+          fontSize: 58,
+          fontWeight: "900",
+          fontFamily: "Arial Black, Arial, sans-serif",
+          color: "#ffffff",
+          outlineColor: "#000000",
+          outlineWidth: 5,
+          textAlign: "center",
+          backgroundEnabled: true,
+          backgroundColor: "#08070d",
+          backgroundOpacity: 72,
+          shadowEnabled: true,
+          shadowColor: "#000000",
+          shadowBlur: 12,
+          shadowX: 0,
+          shadowY: 3,
+          motion: "zoom-in",
+          effect: "none"
+        }].slice(0, 30);
+      });
+      const success = "Added one timed caption to the existing timeline. Original footage, clip order, music, dialogue, sound effects and synchronization were left unchanged. Preview the edit, then export the video.";
+      setError("");
+      setMessage(success);
+      lastAutoCommandRef.current = autoCommand.id;
+      onAutoResult?.({ id: autoCommand.id, success: true, message: success });
+      return;
+    }
+
     const editOnlyWithoutTimeline = Boolean(autoCommand.preserveTimeline && !autoCommand.autoDirector && !clips.length);
     // Apply music-only speed edits directly to the existing soundtrack, even
     // when the project already has video clips. Do not enter the rebuild pipeline.
