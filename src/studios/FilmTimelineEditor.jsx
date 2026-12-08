@@ -2003,8 +2003,12 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       return;
     }
     if (autoCommand.autoDirector && autoShotAnalysisError) {
-      setMessage("Automatic editing stopped because scene analysis failed: " + autoShotAnalysisError);
-      return;
+      // Scene understanding is an enhancement, not a gate to editing.
+      // The source files have already passed playback/duration verification;
+      // buildAutomaticEditPlan can safely make chronological cuts from them.
+      setMessage("Visual scene analysis was unavailable. NYX is continuing with chronological cuts from the verified source footage. " + autoShotAnalysisError);
+      setAutoShotWindows({});
+      shotAnalysisCompletedRef.current = true;
     }
     const prompt = String(autoCommand.prompt || "").toLowerCase();
 
@@ -2910,10 +2914,17 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }, [autoCommand?.id, assets, assetsReady, verifiedVideoDurations, clips, autoShotAnalysisCommandId, autoShotWindows, autoShotAnalysisError]);
 
   useEffect(() => {
-    if (!autoExportId || !clips.length || autoAudioPending || autoBeatPending || autoVoicePending || autoCaptionPending) return undefined;
+    if (!autoExportId || autoAudioPending || autoBeatPending || autoVoicePending || autoCaptionPending) return undefined;
     const commandId = autoExportId;
     const timer = setTimeout(() => {
       setAutoExportId("");
+      if (!clips.length) {
+        const message = "Automatic export stopped: NYX completed the requested preparation but no playable clips reached the timeline. Check the footage import or scene-planning error above; no finished video was created.";
+        setError(message);
+        setMessage(message);
+        onAutoResult?.({ id: commandId, success: false, message });
+        return;
+      }
       exportVideo().then(() => {
         // exportVideo reports the actual result through the callback below.
       });
