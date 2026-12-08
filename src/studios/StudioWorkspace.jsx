@@ -1096,7 +1096,7 @@ export default function StudioWorkspace({
            projectId: projectForRequest || null,
            workspaceContext
          });
-      } else if (isFilmEditRequest && !isTextOnlyProductionRequest && !isVideoCreationRequest) {
+      } else if (isFilmEditRequest && asksForRealMedia && !isTextOnlyProductionRequest && !isVideoCreationRequest) {
         let filmResearch = null;
         let filmResearchError = "";
         if (projectForRequest) {
