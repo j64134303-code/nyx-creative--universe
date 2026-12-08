@@ -1360,7 +1360,7 @@ test("Film chat does not start a second planner request while an edit is renderi
 test("full Film production plans dispatch through Auto Director when script, storyboard or audio stages are present", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /"prepare_audio",[\s\S]*?"create_storyboard",[\s\S]*?"develop_script"/);
-  assert.match(workspace, /executionPlan\?\.mode === "create" &&[\s\S]*?plannedOperations\.some\(operation => operation\.studioId === "film"\)/);
+  assert.match(workspace, /const asksForLocalEdit = executionPlan\?\.mode === "create" \|\|/);
   assert.match(workspace, /autoDirector: executionPlan\?\.mode === "create"/);
   assert.match(workspace, /narrationScript/);
 });
