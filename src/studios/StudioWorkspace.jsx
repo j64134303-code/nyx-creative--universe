@@ -963,6 +963,32 @@ export default function StudioWorkspace({
           executionPlan
         };
       }
+      if (explicitFilmProductionRequest && requiresRealFootage &&
+          !((Array.isArray(output?.research?.sources) && output.research.sources.length) ||
+            (Array.isArray(output?.sources) && output.sources.some(source => source?.resourceType === "video")))) {
+        try {
+          const { data: researchData, error: researchError } = await supabase.functions.invoke("nyx-core", {
+            body: {
+              action: "film_research",
+              studioId: "film",
+              projectId: projectForRequest,
+              message: filmProductionMessage
+            }
+          });
+          if (researchError) throw researchError;
+          if (!researchData?.success) throw new Error(researchData?.error || "Film footage research returned no successful result.");
+          output = {
+            ...output,
+            sources: [...(output?.sources || []), ...(researchData.sources || [])],
+            research: researchData.research || { available: false, sources: [], saveMessage: "Research returned no structured source list." }
+          };
+        } catch (researchError) {
+          output = {
+            ...output,
+            research: { available: false, sources: [], saveMessage: "Automatic footage research failed: " + String(researchError?.message || "source unavailable").slice(0, 240) }
+          };
+        }
+      }
       const isVideoCreationRequest = studioId === "film" &&
         executionPlan?.mode === "create" &&
         plannedOperations.some(operation => operation.studioId === "film" && operation.operation === "generate_video");
