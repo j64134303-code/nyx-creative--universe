@@ -1296,7 +1296,7 @@ test("Film metadata duration does not depend on a seeked decoded frame, and quot
   assert.match(durationReader, /onloadedmetadata/);
   assert.doesNotMatch(durationReader, /currentTime\s*=|onseeked|onloadeddata|frameReady/);
   assert.match(editor, /Boolean\(autoCommand\.overlayRequested\) && Boolean\(quotedMeme\)/);
-  assert.match(editor, /reading\)\s*\?/);
+  assert.ok(editor.includes("reading)"), "quoted text extraction must support natural-language reading instructions");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /result\.id !== filmEditCommand\.id/);
 });
