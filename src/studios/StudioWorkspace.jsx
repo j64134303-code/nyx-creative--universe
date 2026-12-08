@@ -917,74 +917,9 @@ export default function StudioWorkspace({
 
       let output;
       let importedResearchSources = [];
-      const normalizedCreatorMessage = creatorMessage.toLowerCase();
-      const asksForRealMedia =
-        /\b(real|actual|existing|public|news|archive|playable|downloadable)\b[\s,\-\w]{0,45}\b(footage|videos?|clips?|photos?|images?)\b/i.test(creatorMessage) ||
-        /\b(research|find|search for|look for|discover|source|collect|retrieve|download|fetch|obtain|pull)\b[\s\S]{0,100}\b(videos?|clips?|footage|photos?|images?)\b/i.test(creatorMessage) ||
-        /\b(videos?|clips?|footage|photos?|images?)\b[\s\S]{0,70}\b(retrieve|download|fetch|find|source|collect)\b/i.test(creatorMessage);
-      const asksToUseOwnMedia = /\b(my|these|those|uploaded|attached|provided)\b[\s\S]{0,45}\b(photos?|pictures?|videos?|clips?|footage)\b/i.test(creatorMessage) ||
-        /\b(using|with|from)\b[\s\S]{0,35}\b(my|these|those|uploaded|attached)\b/i.test(creatorMessage);
-      // AI generation is opt-in only. Carry an explicit AI-video brief across
-      // short follow-ups such as "make them" / "make the test", while a current
-      // no-AI or real-footage-only instruction always takes priority.
-      const explicitlyDeclinesAIGeneration = /\b(?:do not|don't|dont|never|no|without|cancel|stop|avoid|disable)\b[\s\S]{0,65}\b(?:ai|kling|synthetic|generated video|paid render|video generation)\b/i.test(creatorMessage) ||
-        (/\b(?:real|actual|existing)\s+(?:source\s+)?footage\b/i.test(creatorMessage) && /\b(?:only|exclusively|not ai|no ai)\b/i.test(creatorMessage));
-      const explicitlyRequestsAIGeneration = !explicitlyDeclinesAIGeneration &&
-        isOriginalAIVideoRequest(studioId, creatorMessage, previousMessages);
-      // The conversation-aware classifier has already verified either a
-      // complete AI-video request or a short follow-up to that approved brief.
-      const isVideoCreationRequest = studioId === "film" && explicitlyRequestsAIGeneration;
-      const isTextOnlyProductionRequest = studioId === "film" &&
-        /\btext[- ]only\b/i.test(creatorMessage) &&
-        /\b(?:do not|don't|dont|without|no)\b[\s\S]{0,80}\b(?:search|retrieve|download|load|import)\b[\s\S]{0,50}\b(?:media|video|footage|files?)\b/i.test(creatorMessage);
-      const isFilmEditRequest = studioId === "film" && (
-        isVideoCreationRequest ||
-        // A request to find/source real footage is itself an executable
-        // film workflow. Route it through live research and the import path,
-        // even when the wording does not also say "edit", "montage" or "make".
-        asksForRealMedia ||
-        /\b(edit|assemble|cut|trim|montage|caption|subtitle|transition|overlay|layer|composit(?:e|ing)|keyframe|chroma|mask|blend|opacity|colour|color|brightness|contrast|saturation|filter|effect|fade|dissolve|wipe|music|audio|soundtrack|score|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|dialogue|voiceover|narration|mute|volume|beat.?sync|bpm|synchroni[sz]e|sync|slow|speed|zoom|crop|pan|darken|lighten|rotate|mirror|vignette|vintage|retro|noir|dreamy|cinematic|documentary|dramatic|emotional|pacing|opening|ending|closing|story flow|colour grade|color grade|reframe|auto.?reframe|make it vertical|make it portrait|fit for tiktok|fit for reels|freeze frame|hold frame|stabili[sz]e|motion track(?:ing)?|track the subject|optical flow|frame interpolation|animate|keyframe|remove .*background|green screen|blue screen|polish|refine|enhance|improve|make it more|change the mood|change the look|turn .* into|put .* together|make .* video|create .* video .* (from|using)|create .* montage .* (from|using))\b/i.test(creatorMessage) ||
-        (asksForRealMedia && /\b(make|create|produce|build|assemble|edit|turn)\b[\s\S]{0,90}\b(film|video|montage|reel|trailer|sequence)\b/i.test(creatorMessage))
-      );
       const hasVideoProjectAssets = requestAssets.some(asset => asset.asset_type === "video" && asset.signedUrl);
       const hasVisualProjectAssets = requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
-      const isRealFootageOnlyRequest = studioId === "film" && !explicitlyRequestsAIGeneration && (
-        /\breal[- ]footage\b|\bactual footage\b|\bexisting footage\b|\bsource videos?\b/i.test(creatorMessage) ||
-        (explicitlyDeclinesAIGeneration && (asksForRealMedia || asksToUseOwnMedia || isFilmEditRequest))
-      );
-      const externalVideoLinkCount = (creatorMessage.match(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|facebook\.com|instagram\.com|tiktok\.com|theguardian\.com)[^\s]*/gi) || []).length;
-      // Photos and videos are both valid visual timelines; do not block image-led films.
-      const shouldRenderUploadedMedia = isFilmEditRequest && Boolean(projectForRequest) && hasVisualProjectAssets && !explicitlyRequestsAIGeneration;
-      // Direct timeline work must never wait for the creative model. The editor
-      // already owns the clips, rendering, narration, captions and audio tasks.
-      // Route concrete edit commands straight to its local command parser.
-      const asksForAudioTrack = studioId === "film" &&
-        /\b(find|search|source|retrieve|download|fetch|obtain|add|include|use)\b[\s\S]{0,100}\b(music|soundtrack|score|song|track|audio)\b/i.test(creatorMessage);
-      // "Keep/preserve existing clips" describes what an edit must retain;
-      // it is not a request to search for more footage. Give that instruction
-      // priority over the broad media-search detector.
-      const preservesCurrentMediaForEdit = studioId === "film" &&
-        /\b(?:keep|preserve)\b[\s\S]{0,45}\b(?:all|the|existing|current)\b[\s\S]{0,35}\b(?:video clips?|clips?|footage|timeline)\b/i.test(creatorMessage) &&
-        /\b(?:edit|speed|change|adjust|trim|cut|add|remove|apply|make)\b/i.test(creatorMessage);
-      const isDirectTimelineEdit = studioId === "film" && Boolean(projectForRequest) &&
-        !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest &&
-        (!asksForRealMedia || preservesCurrentMediaForEdit) && !asksForAudioTrack &&
-        /\b(edit|assemble|combine|join|arrange|reorder|trim|cut|split|transition|colour|color|grade|cinematic|documentary|dramatic|emotional|opening|ending|closing|title|overlay|meme|memes|subtitle|caption|narration|voiceover|voice-over|dialogue|soundtrack|music|song|sound effects?|sfx|export|render|auto.?reframe|freeze frame|hold frame|stabili[sz]e|motion track|track the subject|remove .*background|green screen|blue screen|polish|refine|enhance|improve|speed|angle|framing|zoom|crop|pan)\b/i.test(creatorMessage) &&
-        !(/\b(?:find|search|research|retrieve|download)\b[\s\S]{0,70}\b(?:videos?|clips?|footage)\b/i.test(creatorMessage) && !/\b(?:edit|assemble|combine|make|create|produce)\b/i.test(creatorMessage));
-      // Vague dissatisfaction is a clarification moment, not an AI-writing task.
-       // Keep it local so provider rate limits cannot turn a simple follow-up into an error.
-       const isVagueFilmFeedback = studioId === "film" && Boolean(projectForRequest) &&
-         hasVideoProjectAssets && !explicitlyRequestsAIGeneration && !isTextOnlyProductionRequest &&
-         /\b(this isn't what i wanted|this is not what i wanted|not what i asked for|that's not right|that is not right|wrong result|not the result|redo it|try again)\b/i.test(creatorMessage) &&
-         !/\b(change|make|add|remove|replace|use|keep|cut|trim|edit|fix|include|exclude)\b/i.test(creatorMessage);
-      const shouldSearchAudioOnly = studioId === "film" && Boolean(projectForRequest) && !hasVisualProjectAssets &&
-        /\b(find|search|source|retrieve|add|include|put|place|choose)\b[\s\S]{0,100}\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|roar|wind|rain|thunder|footsteps|whoosh|explosion|fire|water|ocean|birds|horse|sword|battle|crowd|creature)\b/i.test(creatorMessage);
-      // Only treat a message as a Runway status question when the creator
-      // directly asks about Runway's connection. A negative instruction such
-      // as "do not use Runway" must never trigger a provider check.
-      const isRunwayConnectionQuestion =
-        studioId === "film" && !isRealFootageOnlyRequest && !explicitlyDeclinesAIGeneration &&
-        /(?:is\s+runway\s+connected|check\s+runway(?:'s)?\s+(?:connection|status|credentials)|runway\s+(?:connection|status|credentials)\s+(?:check|status))/i.test(creatorMessage);
+      const externalVideoLinkCount = (creatorMessage.match(/https?:\\/\\/(?:www\\.)?(?:youtube\\.com|youtu\\.be|facebook\\.com|instagram\\.com|tiktok\\.com|theguardian\\.com)[^\\s]*/gi) || []).length;
 
       // NYX CORE is the sole planner for every Film chat command. The local
       // workspace consumes its structured execution plan; it does not decide
@@ -999,6 +934,25 @@ export default function StudioWorkspace({
       }) : null;
       if (coreFilmResponse) output = coreFilmResponse;
       const executionPlan = coreFilmResponse?.executionPlan || null;
+      const plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+      const isVideoCreationRequest = studioId === "film" &&
+        executionPlan?.mode === "create" &&
+        plannedOperations.some(operation => operation.studioId === "film" && operation.operation === "generate_video");
+      const asksForRealMedia = studioId === "film" &&
+        executionPlan?.mode === "research" && executionPlan?.researchRequired === true;
+      const asksForAudioTrack = studioId === "film" &&
+        plannedOperations.some(operation => operation.studioId === "film" &&
+          (operation.operation === "prepare_audio" ||
+           operation.parameters?.mediaType === "audio" ||
+           operation.parameters?.assetType === "audio"));
+      const isTextOnlyProductionRequest = studioId === "film" &&
+        plannedOperations.some(operation => operation.studioId === "film" &&
+          ["develop_script", "create_storyboard", "create_document"].includes(operation.operation)) &&
+        !asksForRealMedia;
+      const isVagueFilmFeedback = executionPlan?.mode === "clarification";
+      const isRealFootageOnlyRequest = asksForRealMedia && !isVideoCreationRequest;
+      const isRunwayConnectionQuestion = studioId === "film" &&
+        /(?:is\\s+runway\\s+connected|check\\s+runway(?:'s)?\\s+(?:connection|status|credentials)|runway\\s+(?:connection|status|credentials)\\s+(?:check|status))/i.test(creatorMessage);
 
       if (executionPlan?.mode === "create" && isVideoCreationRequest) {
         const recentCreatorBrief = buildOriginalVideoPrompt(previousMessages, creatorMessage);
@@ -1300,9 +1254,9 @@ export default function StudioWorkspace({
 
       // Film chat visual research: find scene-matched still photographs and landmarks
       // in the same conversation as footage and written research.
-      const asksForFilmVisualResearch = studioId === "film" && !isTextOnlyProductionRequest &&
-        /\b(research|find|search|look for|discover|gather|collect|show|identify|locate)\b/i.test(finalCreatorMessage) &&
-        /\b(images?|photos?|pictures?|visual references?|scenarios?|scenes?|shots?|locations?|landmarks?|attractions?|sites?|riots?|protests?|crowds?|streets?|buildings?|historical details?)\b/i.test(finalCreatorMessage);
+      const asksForFilmVisualResearch = studioId === "film" &&
+        executionPlan?.mode === "research" && executionPlan?.researchRequired === true &&
+        plannedOperations.some(operation => operation.studioId === "film" && operation.operation === "search_images");
       if (asksForFilmVisualResearch) {
         try {
           const visualSources = await searchFilmVisualReferences(finalCreatorMessage);
