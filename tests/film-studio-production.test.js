@@ -1299,7 +1299,7 @@ test("NYX CORE returns a validated execution plan bound to the selected studios"
   assert.match(core, /researchRequired: research\.requested/);
   assert.match(core, /orchestration\.selectedStudios\.includes\(operation\.studioId\)/);
   assert.match(engine, /executionPlan: result\.executionPlan/);
-  assert.match(workspace, /const executionPlan = coreFilmResponse\?\.executionPlan/);
+  assert.match(workspace, /let executionPlan = coreFilmResponse\?\.executionPlan/);
   assert.match(workspace, /executionPlan\?\.mode === "edit"/);
   assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia/);
 });
