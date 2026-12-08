@@ -675,6 +675,10 @@ export default function StudioWorkspace({
     event?.preventDefault?.();
     const creatorMessage = String(overrideMessage ?? message).trim();
     if ((!creatorMessage && stagedAttachments.length === 0) || loading) return;
+    if (studioId === "film" && filmEditCommand?.id && stagedAttachments.length === 0) {
+      setError("NYX is still rendering your current edit. The finished video or the exact export error will appear here when rendering ends.");
+      return;
+    }
     const finalCreatorMessage = creatorMessage || "Please review the attached file(s) and tell me what you can identify.";
 
     setMessage("");
@@ -1312,7 +1316,7 @@ export default function StudioWorkspace({
           "zoom", "panX", "panY", "rotation", "blur", "fitMode", "mirrorX", "mirrorY",
           "clipEffect", "vignette", "freezeFrame", "freezeFrameAt", "chromaKeyColor",
           "autoReframe", "stabilize", "motionTrack", "backgroundRemoval", "opticalFlow",
-          "motionKeyframes", "overlayRequested", "overlayText", "overlayOpacity",
+          "motionKeyframes", "overlayRequested", "overlayText", "overlayStartSeconds", "overlayDurationSeconds", "overlayOpacity",
           "overlayScale", "overlayBlur", "overlayPosition", "overlayMotion", "overlayEffect",
           "overlayBlendMode", "overlayChromaKey", "requestedTransition", "musicVolume",
           "dialogueVolume", "sfxVolume", "audioFadeIn", "audioFadeOut", "muteDialogue",
@@ -2368,6 +2372,7 @@ export default function StudioWorkspace({
                     metadata: { provider: "NYX Film Editor", sources: [] }
                   };
                   setMessages(current => [...current, item]);
+                  setFilmEditCommand(current => current?.id === result.id ? null : current);
                   if (activeConversationId) {
                     try {
                       await saveStudioMessage({
