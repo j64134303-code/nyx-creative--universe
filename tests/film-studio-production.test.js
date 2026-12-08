@@ -1428,3 +1428,19 @@ test("Explicit full Film production is normalized into executable Film-only oper
   assert.match(workspace, /supportingStudios: \[\]/);
   assert.match(workspace, /productionStatus: "preparing"/);
 });
+
+
+test("Film create generates full-length original music and soundscape for long-form edits", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const composer = await read("../src/studios/FilmAudioComposer.js");
+  assert.match(editor, /Math\.min\(300, Number\(autoCommand\.targetDuration/);
+  assert.match(composer, /clamp\(durationSeconds, 8, 300\)/);
+});
+
+test("Film production follow-ups run footage research when the planner omitted it", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /isProductionContinuation/);
+  assert.match(workspace, /action: "film_research"/);
+  assert.match(workspace, /filmProductionMessage/);
+  assert.match(workspace, /researchData\.research/);
+});
