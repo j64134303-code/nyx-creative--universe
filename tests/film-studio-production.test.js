@@ -1440,6 +1440,7 @@ test("Film create generates full-length original music and soundscape for long-f
 test("Film production follow-ups run footage research when the planner omitted it", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /isProductionContinuation/);
+  assert.match(workspace, /i grant\(\?: you\)\? \(\?:the \)\?permission/);
   assert.match(workspace, /action: "film_research"/);
   assert.match(workspace, /filmProductionMessage/);
   assert.match(workspace, /researchData\.research/);
