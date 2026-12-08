@@ -1335,4 +1335,7 @@ test("A supporting studio cannot be handed work without an executable operation 
   assert.match(routing, /operationStudioIds\.has\(studioId\)/);
   assert.match(routing, /hasResearchOperation/);
   assert.match(routing, /plan\.researchRequired === true && hasResearchOperation/);
+  const instructions = core.slice(core.indexOf("function buildStructuredOutputInstructions("), core.indexOf("/* -------------------------\\n   15. NORMALIZE DELIVERABLES"));
+  assert.match(instructions, /Interpret the creator's intended action and outcome, not isolated words/);
+  assert.match(instructions, /Treat prohibitions, exclusions, and preservation constraints as hard limits/);
 });
