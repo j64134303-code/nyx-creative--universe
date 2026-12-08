@@ -230,14 +230,14 @@ test("Automatic Film polish removes duplicate text and corrects music-track clas
 
 test("Film export waits for slow media and decodes each clip before recording", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(editor, /timeoutMs = 90000/);
+  assert.match(editor, /timeoutMs = 25000/);
   assert.match(editor, /video\.preload = "metadata"/);
-  assert.match(editor, /await waitForMediaLoad\(video, 90000\)/);
-  assert.match(editor, /element\.load\(\);\s*await waitFor\(element, "loadedmetadata", timeoutMs\)/);
+  assert.match(editor, /await waitForMediaLoad\(video, asset, 25000\)/);
+  assert.match(editor, /element\.src = await getFreshRenderUrl\(asset\);\s*element\.load\(\);\s*await waitFor\(element, "loadedmetadata", timeoutMs\)/);
   assert.match(editor, /Preparing clip .* of .*:/);
   assert.match(editor, /await waitFor\(item\.element, "seeked", 90000\)/);
   assert.match(editor, /await waitFor\(item\.element, "canplay", 90000\)/);
-  assert.match(editor, /could not load .*within 90 seconds/);
+  assert.match(editor, /after refreshing its file access/);
 });
 
 test("Film automatic audio mix deduplicates repeated files and classifies piano as music", async () => {
@@ -1360,6 +1360,8 @@ test("Film chat does not start a second planner request while an edit is renderi
 test("Film export reports unsupported browser and empty-timeline failures to the chat controller", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.ok(editor.includes("if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message }"));
+  assert.ok(editor.includes("if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message: failureMessage })"));
+  assert.ok(editor.includes("if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message });"));
 });
 
 test("Film export refreshes expiring private-storage URLs for every existing media track before rendering", async () => {
