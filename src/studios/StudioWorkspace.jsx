@@ -1165,23 +1165,33 @@ export default function StudioWorkspace({
         };
         const filmResearchError = filmResearch.research?.available ? "" : "NYX CORE returned no available research sources.";
         const allResearchSources = filmResearch.research?.sources || [];
-        const requiresKenyaLocationEvidence = /\b(kenya|kenyan)\b/i.test(finalCreatorMessage);
-        // Location is descriptive metadata, not an eligibility gate. Never
-        // delete a previously imported clip solely because its location is unknown.
+        const requiresKenyaLocationEvidence = /\\b(kenya|kenyan|nairobi)\\b/i.test(finalCreatorMessage);
+        const asksForNairobi = /\\bnairobi\\b/i.test(finalCreatorMessage);
+        const asksForStreetLife = /street\\s*life|street\\s*scene|city\\s*life|daily\\s*life|urban\\s*life/i.test(finalCreatorMessage);
+        // Search snippets can contain unrelated links, tags and page chrome.
+        // A named city and requested subject must be supported by source evidence.
         const researchSources = allResearchSources.filter(source => {
           const platform = String(source.platform || "");
           const sourceUrl = String(source.url || "");
-          const playerOnlySource = /youtube\.com|youtu\.be|facebook\.com|instagram\.com|tiktok\.com|vimeo\.com/i.test(platform + " " + sourceUrl);
+          const title = String(source.title || "");
+          const description = String(source.description || "");
+          const location = String(source.locationEvidence || "");
+          const content = String(source.contentEvidence || "");
+          const playerOnlySource = /youtube\\.com|youtu\\.be|facebook\\.com|instagram\\.com|tiktok\\.com|vimeo\\.com/i.test(platform + " " + sourceUrl);
           const isArchiveFile = ["Wikimedia Commons", "Internet Archive"].includes(platform);
           const isDirectPublisherFile = source.resourceType === "video" && Boolean(source.downloadUrl) && !playerOnlySource;
           const fileSize = Number(source.fileSizeBytes || 0);
           const sizeValid = isArchiveFile
             ? fileSize > 0 && fileSize <= 50 * 1024 * 1024
-            : isDirectPublisherFile;
+            : isDirectPublisherFile && (!fileSize || fileSize <= 50 * 1024 * 1024);
+          const evidenceText = [title, description, location, content].join(" ").toLowerCase();
+          const cityVerified = !asksForNairobi || /\\bnairobi\\b/.test(evidenceText);
+          const streetLifeVerified = !asksForStreetLife ||
+            /(street|market|matatu|bus|traffic|commuter|pedestrian|vendor|shop|town|city centre|city center|urban|roadside|neighbourhood|neighborhood)/i.test(evidenceText);
           return (isArchiveFile || isDirectPublisherFile) &&
             Boolean(source.contentEvidence) &&
             Boolean(source.downloadUrl) &&
-            sizeValid;
+            sizeValid && cityVerified && streetLifeVerified;
         });
         // Player-only previews remain reference leads. Direct downloadable
         // files enter a private working draft when source metadata matches the
