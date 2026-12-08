@@ -928,7 +928,8 @@ test("Video import verifies browser decoding and a seeked frame before saving", 
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(assets, /verifyPlayableVideoBlob/);
   assert.match(assets, /playbackVerification: "browser-decoded-and-seeked"/);
-  assert.match(editor, /video\.onseeked/);
+  assert.match(editor, /function readVideoDuration\(url\)/);
+  assert.match(editor, /function verifyRenderedVideoBlob\(blob, expectedDuration\)/);
   assert.match(editor, /video\.videoWidth > 0 && video\.videoHeight > 0/);
   assert.match(editor, /verifiedVideoDurations\[asset\.id\] \?\? asset\.metadata/);
 });
