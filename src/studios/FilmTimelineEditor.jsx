@@ -1054,9 +1054,16 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }
 
   async function exportVideo() {
-    if (!clips.length) { setError("Add at least one photo or video to the timeline."); return; }
+    if (!clips.length) {
+      const message = "Add at least one photo or video to the timeline.";
+      setError(message);
+      if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message });
+      return;
+    }
     if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
-      setError("This browser does not support in-browser video export. Try the latest Chrome on Android or desktop Chrome.");
+      const message = "This browser does not support in-browser video export. Try the latest Chrome on Android or desktop Chrome.";
+      setError(message);
+      if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message });
       return;
     }
     const canvas = canvasRef.current;
@@ -2001,8 +2008,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         autoCommand.overlayRequested && captionText && clips.length > 0) {
       const timelineLength = Math.max(1, Number(duration) || clips.reduce((sum, clip) =>
         sum + Math.max(0, Number(clip.end || 0) - Number(clip.start || 0)), 0));
-      const startAt = Math.max(0, Math.min(timelineLength - 1, timelineLength * 0.35));
-      const endAt = Math.min(timelineLength, startAt + Math.min(4, Math.max(2, timelineLength * 0.08)));
+      const requestedStart = Number.isFinite(autoCommand.overlayStartSeconds) ? autoCommand.overlayStartSeconds : 0;
+      const startAt = clamp(requestedStart, 0, Math.max(0, timelineLength - 0.25));
+      const requestedDuration = Number.isFinite(autoCommand.overlayDurationSeconds) ? autoCommand.overlayDurationSeconds : 4;
+      const endAt = Math.min(timelineLength, startAt + clamp(requestedDuration, 0.5, 12));
       const normalizedCaption = captionText.toLocaleLowerCase().replace(/\s+/g, " ").trim();
       setOverlayLayers(current => {
         const retained = current.filter(layer =>
