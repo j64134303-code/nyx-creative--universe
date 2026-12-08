@@ -5474,7 +5474,15 @@ function buildNYXResponseData(
     summary: parsed.summary,
     studio: context.studio,
     orchestration,
-    executionPlan: parsed.executionPlan,
+    executionPlan: {
+      ...parsed.executionPlan,
+      leadStudio: orchestration.leadStudio,
+      supportingStudios: orchestration.supportingStudios,
+      researchRequired: research.requested,
+      operations: parsed.executionPlan.operations.filter(operation =>
+        orchestration.selectedStudios.includes(operation.studioId)
+      )
+    },
     deliverables: normalizeNYXDeliverables(
       parsed.deliverables
     ),
