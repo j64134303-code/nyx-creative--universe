@@ -1789,20 +1789,26 @@ function buildOrchestrationFromExecutionPlan(
   plan: NYXExecutionPlan
 ): Orchestration {
   const leadStudioId = input.studio.id;
+  const hasResearchOperation = plan.operations.some(operation => operation.studioId === "research");
+  const researchAuthorized = plan.researchRequired === true && hasResearchOperation;
   const operationStudioIds = new Set(
     plan.operations
-      .filter(operation => Boolean(getStudio(operation.studioId)))
+      .filter(operation =>
+        Boolean(getStudio(operation.studioId)) &&
+        (operation.studioId !== "research" || researchAuthorized)
+      )
       .map(operation => operation.studioId)
   );
   const requestedSupport = new Set([
-    ...plan.supportingStudios.filter(studioId => Boolean(getStudio(studioId))),
+    ...plan.supportingStudios.filter(studioId =>
+      Boolean(getStudio(studioId)) &&
+      (studioId !== "research" || researchAuthorized)
+    ),
     ...operationStudioIds
   ]);
   const supporting = [...requestedSupport]
     .filter(studioId => studioId !== leadStudioId && operationStudioIds.has(studioId))
     .slice(0, 5);
-  const hasResearchOperation = plan.operations.some(operation => operation.studioId === "research");
-  const researchAuthorized = plan.researchRequired === true && hasResearchOperation;
   if (researchAuthorized && leadStudioId !== "research" && !supporting.includes("research")) {
     supporting.push("research");
   }
