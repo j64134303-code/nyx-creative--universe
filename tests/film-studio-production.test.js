@@ -1339,3 +1339,17 @@ test("A supporting studio cannot be handed work without an executable operation 
   assert.match(instructions, /Interpret the creator's intended action and outcome, not isolated words/);
   assert.match(instructions, /Treat prohibitions, exclusions, and preservation constraints as hard limits/);
 });
+
+
+test("Film export refreshes expiring private-storage URLs for every existing media track before rendering", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /createSignedUrl\(asset\.storage_path, 60 \* 10\)/);
+  assert.match(editor, /const getFreshRenderUrl = async asset =>/);
+  assert.match(editor, /img\.src = await getFreshRenderUrl\(asset\)/);
+  assert.match(editor, /video\.src = await getFreshRenderUrl\(asset\)/);
+  assert.match(editor, /image\.src = await getFreshRenderUrl\(asset\)/);
+  assert.match(editor, /video\.src = await getFreshRenderUrl\(asset\); video\.load\(\)/);
+  assert.match(editor, /const freshAudioUrl = await getFreshRenderUrl\(asset\)/);
+  assert.match(editor, /\.from\(asset\.storage_bucket \|\| "nyx-project-assets"\)/);
+  assert.match(editor, /saved storage path is missing/);
+});
