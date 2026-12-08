@@ -1483,4 +1483,5 @@ test("Full Film production automatically imports and verifies up to six supporte
   assert.ok(workspace.includes("await importResearchMedia("));
   assert.ok(workspace.includes("await verifyResearchMediaPlayback(savedAsset)"));
   assert.ok(workspace.includes("setProjectAssets(refreshedAssets)"));
+  assert.ok(workspace.includes("requestAssets = refreshedAssets"));
 });
