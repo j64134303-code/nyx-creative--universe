@@ -1449,8 +1449,10 @@ function detectSupportingStudios(
   leadStudioId: string
 ): string[] {
   const normalizedMessage = normalizeStudioKeywordText(message);
+  const researchWasRequested = detectResearchRequest(message);
   const explicitlyNamed = STUDIOS
     .filter(studio => studio.id !== leadStudioId)
+    .filter(studio => studio.id !== "research" || researchWasRequested)
     .filter(studio => {
       const normalizedName = normalizeStudioKeywordText(studio.name);
       return normalizedName.length > 0 &&
@@ -1471,6 +1473,7 @@ function detectSupportingStudios(
 
   for (const studio of STUDIOS) {
     if (studio.id === leadStudioId) continue;
+    if (studio.id === "research" && !researchWasRequested) continue;
 
     const score = getStudioMatchScore(
       message,
@@ -5690,8 +5693,9 @@ async function executeStudioCollaboration(
               `You are the ${studio.name} specialist inside NYX Creative Universe.`,
               studio.description.slice(0, 180),
               `Assigned responsibilities: ${responsibility.slice(0, 320)}`,
-              "Complete this studio's assigned work now as a concrete deliverable, not a proposal.",
-              "Use the creator brief, shared project context, live research and project asset inventory below; never ask the creator to repeat available information.",
+              "Complete only this studio's assigned work as a concrete deliverable. The creator's latest chatbox command is the scope and priority.",
+              "Do not add unsolicited research, references, downloads, assets, edits, music, effects, characters, story details or recommendations. Do not expand the task or change protected project content.",
+              "Use only the creator brief, shared project context, and dependencies actually assigned to this task. Live research is usable only when the creator explicitly requested research or retrieval; otherwise ignore research context entirely.",
               "Preserve approved canon and creator constraints. Treat unapproved canon as a draft. Do not invent names, characters, powers, locations, timeline events or major facts.",
               "Do not claim external research, media inspection, generation, rendering, publishing or file creation unless a connected service actually completed it.",
               "Label assumptions and approval needs. Ask one question only if truly blocked. Return a focused contribution in no more than 150 tokens."
