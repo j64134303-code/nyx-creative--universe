@@ -1310,3 +1310,29 @@ test("Film research reuses the single NYX CORE result instead of launching a sec
   assert.ok(researchBranch >= 0);
   assert.equal(duplicateAction, -1);
 });
+
+
+test("NYX interprets one authoritative execution plan before Research or studio handoffs", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const handler = core.slice(core.indexOf("async function handleNYXRequest("));
+  const planning = handler.indexOf("const planningResult = await generateNYXStructuredResponse(");
+  const research = handler.indexOf("research = await createResearchResult(researchAuthorized, context, client)");
+  const tasks = handler.indexOf("await persistStudioTaskPlan(client, context, orchestration)");
+  assert.ok(planning >= 0 && research > planning && tasks > research);
+  assert.match(handler.slice(planning, research), /plannedExecution\.operations\.some\(operation => operation\.studioId === "research"\)/);
+  assert.match(core, /function buildOrchestrationFromExecutionPlan\(/);
+  assert.match(core, /plan\.operations[\s\S]*\.map\(operation => operation\.studioId\)/);
+  const initialRouting = core.slice(core.indexOf("function buildOrchestration("), core.indexOf("function buildOrchestrationFromExecutionPlan("));
+  assert.match(initialRouting, /const recommendations: string\[\] = \[\]/);
+  assert.doesNotMatch(initialRouting, /detectSupportingStudios\(/);
+});
+
+test("A supporting studio cannot be handed work without an executable operation in the approved plan", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const routing = core.slice(core.indexOf("function buildOrchestrationFromExecutionPlan("), core.indexOf("/* -------------------------\n   12. FORMAT SHARED PROJECT"));
+  assert.match(routing, /operationStudioIds/);
+  assert.match(routing, /plan\.supportingStudios/);
+  assert.match(routing, /operationStudioIds\.has\(studioId\)/);
+  assert.match(routing, /hasResearchOperation/);
+  assert.match(routing, /plan\.researchRequired === true && hasResearchOperation/);
+});
