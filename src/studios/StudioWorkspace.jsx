@@ -939,7 +939,10 @@ export default function StudioWorkspace({
         executionPlan?.mode === "create" &&
         plannedOperations.some(operation => operation.studioId === "film" && operation.operation === "generate_video");
       const asksForRealMedia = studioId === "film" &&
-        executionPlan?.mode === "research" && executionPlan?.researchRequired === true;
+        executionPlan?.mode === "research" && executionPlan?.researchRequired === true &&
+        plannedOperations.some(operation => operation.studioId === "film" &&
+          (operation.operation === "search_videos" ||
+           operation.operation === "import_media" && operation.parameters?.mediaType === "video"));
       const asksForAudioTrack = studioId === "film" &&
         plannedOperations.some(operation => operation.studioId === "film" &&
           (operation.operation === "prepare_audio" ||
@@ -1050,7 +1053,7 @@ export default function StudioWorkspace({
          output = coreFilmResponse;
        } else if (executionPlan?.mode === "clarification" || isVagueFilmFeedback) {
          output = coreFilmResponse;
-      } else if (executionPlan?.mode === "research" && executionPlan.researchRequired) {
+      } else if (executionPlan?.mode === "research" && executionPlan.researchRequired && asksForRealMedia) {
         // Reuse the single research result already produced by NYX CORE.
         // Do not launch a second independent research request from the browser.
         const filmResearch = {
