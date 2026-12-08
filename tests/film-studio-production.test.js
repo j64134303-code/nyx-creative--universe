@@ -1314,3 +1314,26 @@ test("chat commands do not trigger unrequested research or unrelated studio fan-
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /else if \(isFilmEditRequest && asksForRealMedia && !isTextOnlyProductionRequest/);
 });
+
+
+test("NYX CORE returns a validated execution plan bound to the selected studios", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const engine = await read("../src/studios/StudioEngine.js");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(core, /type NYXExecutionPlan =/);
+  assert.match(core, /executionPlan: \{/);
+  assert.match(core, /researchRequired: research\.requested/);
+  assert.match(core, /orchestration\.selectedStudios\.includes\(operation\.studioId\)/);
+  assert.match(engine, /executionPlan: result\.executionPlan/);
+  assert.match(workspace, /const executionPlan = coreFilmResponse\?\.executionPlan/);
+  assert.match(workspace, /executionPlan\?\.mode === "edit"/);
+  assert.match(workspace, /executionPlan\?\.mode === "research" && executionPlan\.researchRequired/);
+});
+
+test("Film research reuses the single NYX CORE result instead of launching a second research request", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const researchBranch = workspace.indexOf("const filmResearch = {");
+  const duplicateAction = workspace.indexOf('action: "film_research"');
+  assert.ok(researchBranch >= 0);
+  assert.equal(duplicateAction, -1);
+});
