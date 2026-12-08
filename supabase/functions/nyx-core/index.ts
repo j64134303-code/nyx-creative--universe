@@ -5506,8 +5506,12 @@ async function generateNYXStructuredResponse(
       ? "\n\n" + buildProjectCanonInstructions(canonIntent)
       : "");
 
+  // Structured planning and execution responses contain the complete
+  // execution plan plus deliverables. The generic 500-token chat budget
+  // was too small: reasoning models could exhaust it before emitting text.
   const result = await runNYXIntelligence(
-    messages
+    messages,
+    { maxInputChars: 7_000, maxTokens: 1_800 }
   );
 
   const parsed = parseNYXOutput(
