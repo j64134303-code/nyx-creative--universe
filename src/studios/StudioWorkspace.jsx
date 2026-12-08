@@ -1229,30 +1229,37 @@ export default function StudioWorkspace({
           selectedSourceUrls.add(source.url);
         }
         for (const source of selectedResearchSources) {
-          const alreadySaved = requestAssets.some(asset =>
+          const alreadySaved = requestAssets.find(asset =>
             asset.metadata?.sourceUrl === source.url ||
             asset.metadata?.downloadUrl === source.downloadUrl
           );
-          if (alreadySaved) continue;
           try {
-            await importResearchMedia({
-              projectId: projectForRequest,
-              studioId: "film",
-              mediaType: "video",
-              source: {
-                url: source.url,
-                downloadUrl: source.downloadUrl,
-                title: source.title || "",
-                platform: source.platform || "",
-                creator: source.creator || "",
-                license: source.license || "",
-                licenseUrl: source.licenseUrl || "",
-                attribution: source.attribution || "",
-                locationEvidence: source.locationEvidence || "",
-                contentEvidence: source.contentEvidence || "",
-                reuseStatus: source.reuseStatus || "unverified"
-              }
-            });
+            let savedAsset = alreadySaved;
+            if (!savedAsset) {
+              savedAsset = await importResearchMedia({
+                projectId: projectForRequest,
+                studioId: "film",
+                mediaType: "video",
+                source: {
+                  url: source.url,
+                  downloadUrl: source.downloadUrl,
+                  title: source.title || "",
+                  platform: source.platform || "",
+                  creator: source.creator || "",
+                  license: source.license || "",
+                  licenseUrl: source.licenseUrl || "",
+                  attribution: source.attribution || "",
+                  locationEvidence: source.locationEvidence || "",
+                  contentEvidence: source.contentEvidence || "",
+                  reuseStatus: source.reuseStatus || "unverified"
+                }
+              });
+            }
+            // A successful storage response is not proof of a usable video.
+            // Decode and seek the stored object before it enters the edit plan.
+            if (savedAsset.metadata?.playbackVerified !== true) {
+              savedAsset = await verifyResearchMediaPlayback(savedAsset);
+            }
             importedResearchSources.push(source);
           } catch (importError) {
             importFailures.push(source.title + ": " + (importError.message || "download unavailable"));
