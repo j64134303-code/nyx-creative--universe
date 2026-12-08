@@ -208,13 +208,13 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
               try { page = new URL(sourceUrl); } catch { return null; }
               try { file = new URL(directUrl); } catch { file = null; }
               if (!["http:", "https:"].includes(page.protocol) || page.username || page.password) return null;
-              const pageHost = page.hostname.replace(/^www\\./i, "").toLowerCase();
+              const pageHost = page.hostname.replace(/^www\./i, "").toLowerCase();
               const supportedPage = pageHost === "archive.org" || pageHost.endsWith(".archive.org") ||
                 pageHost === "commons.wikimedia.org" || pageHost === "wikimedia.org";
-              const fileHost = file?.hostname.replace(/^www\\./i, "").toLowerCase() || "";
+              const fileHost = file?.hostname.replace(/^www\./i, "").toLowerCase() || "";
               const supportedFile = Boolean(file && file.protocol === "https:" && !file.username && !file.password &&
                 (fileHost === "archive.org" || fileHost.endsWith(".archive.org") || fileHost === "upload.wikimedia.org") &&
-                /\\.(mp4|webm|ogv|ogg|mov|m4v)$/i.test(file.pathname));
+                /\.(mp4|webm|ogv|ogg|mov|m4v)$/i.test(file.pathname));
               const fileSize = Number(source.fileSizeBytes || source.size || 0);
               const verifiedDirectFile = source.verified === true && supportedPage && supportedFile &&
                 (!fileSize || fileSize <= MAX_BYTES);
@@ -232,7 +232,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
                 license: verifiedDirectFile ? (source.license || "Licence not established") : "Source licence not verified",
                 licenseUrl: verifiedDirectFile ? (source.licenseUrl || "") : "",
                 reuseStatus: verifiedDirectFile ? (source.reuseStatus || "reference-only") : "reference-only",
-                filmingLocationStatus: source.locationVerified ? "verified" : "unverified",
+                filmingLocationStatus: source.filmingLocationStatus === "verified" ? "verified" : "unverified",
                 locationEvidence: source.locationEvidence || "The source page and recording location have not yet been independently verified.",
                 contentEvidence: verifiedDirectFile
                   ? (source.contentEvidence || "NYX inspected the archive catalogue metadata and identified a direct video file.")
