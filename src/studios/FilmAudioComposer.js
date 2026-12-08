@@ -158,7 +158,7 @@ function composeSoundscape(context, duration, prompt) {
 export async function createFilmAudioFile({ kind = "music", prompt = "", durationSeconds = 30, commandId = "" } = {}) {
   const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
   if (!Offline) throw new Error("This browser does not support offline audio synthesis. NYX can still search licensed audio.");
-  const duration = clamp(durationSeconds, 8, 90);
+  const duration = clamp(durationSeconds, 8, 300);
   const sampleRate = 24000;
   const frames = Math.ceil(duration * sampleRate);
   const context = new Offline(1, frames, sampleRate);
