@@ -1357,6 +1357,21 @@ test("Film chat does not start a second planner request while an edit is renderi
   assert.ok(workspace.includes("setFilmEditCommand(current => current?.id === result.id ? null : current)"));
 });
 
+test("full Film production plans dispatch through Auto Director when script, storyboard or audio stages are present", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /"prepare_audio",[\s\S]*?"create_storyboard",[\s\S]*?"develop_script"/);
+  assert.match(workspace, /executionPlan\?\.mode === "create" &&[\s\S]*?plannedOperations\.some\(operation => operation\.studioId === "film"\)/);
+  assert.match(workspace, /autoDirector: executionPlan\?\.mode === "create"/);
+  assert.match(workspace, /narrationScript/);
+});
+
+test("full productions save script and storyboard deliverables even when footage research is also requested", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /filmDocumentDeliverables = studioId === "film"/);
+  assert.match(workspace, /isTextOnlyProductionRequest \|\| filmDocumentDeliverables\.length > 0/);
+  assert.match(workspace, /createdBy: "nyx-film-production-deliverable"/);
+});
+
 test("Film export reports unsupported browser and empty-timeline failures to the chat controller", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.ok(editor.includes("if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message }"));
