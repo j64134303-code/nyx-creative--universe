@@ -4884,6 +4884,21 @@ function buildNYXConversationMessages(
    9. STRUCTURED OUTPUT SHAPE
 ------------------------- */
 
+type NYXExecutionPlan = {
+  mode: "conversation" | "research" | "edit" | "create" | "handoff" | "clarification";
+  leadStudio: string;
+  supportingStudios: string[];
+  preserveExistingAssets: boolean;
+  researchRequired: boolean;
+  operations: Array<{
+    studioId: string;
+    operation: string;
+    parameters: Record<string, unknown>;
+    dependsOn: string[];
+  }>;
+  clarification: string | null;
+};
+
 type NYXStructuredOutput = {
   response: string;
   summary: string;
@@ -4897,6 +4912,7 @@ type NYXStructuredOutput = {
     | "requires_service";
   memoryUpdate: unknown | null;
   projectCanon: Record<string, unknown> | null;
+  executionPlan: NYXExecutionPlan;
 };
 
 function createEmptyStructuredOutput(
@@ -4910,7 +4926,16 @@ function createEmptyStructuredOutput(
     followUpQuestion: null,
     productionStatus: "planning",
     memoryUpdate: null,
-    projectCanon: null
+    projectCanon: null,
+    executionPlan: {
+      mode: "conversation",
+      leadStudio: "unknown",
+      supportingStudios: [],
+      preserveExistingAssets: true,
+      researchRequired: false,
+      operations: [],
+      clarification: null
+    }
   };
 }
 
@@ -5104,26 +5129,36 @@ function validateNYXStructuredOutput(
       ? safeString(value.followUpQuestion, 1000)
       : null;
 
+  const rawPlan = isPlainObject(value.executionPlan) ? value.executionPlan : {};
+  const allowedModes = ["conversation", "research", "edit", "create", "handoff", "clarification"];
+  const planMode = allowedModes.includes(String(rawPlan.mode)) ? rawPlan.mode as NYXExecutionPlan["mode"] : "conversation";
+  const operations = Array.isArray(rawPlan.operations)
+    ? rawPlan.operations.slice(0, 12).filter(isPlainObject).map((operation) => ({
+        studioId: getSafeText(operation.studioId, "unknown", 80),
+        operation: getSafeText(operation.operation, "complete_requested_work", 120),
+        parameters: isPlainObject(operation.parameters) ? operation.parameters : {},
+        dependsOn: getSafeArray(operation.dependsOn, 8).filter((item): item is string => typeof item === "string").map(item => item.slice(0, 80))
+      }))
+    : [];
+
   return {
     response,
     summary,
-    deliverables: getSafeArray(
-      value.deliverables,
-      MAX_DELIVERABLES
-    ),
-    sources: getSafeArray(
-      value.sources,
-      MAX_SOURCES
-    ),
+    deliverables: getSafeArray(value.deliverables, MAX_DELIVERABLES),
+    sources: getSafeArray(value.sources, MAX_SOURCES),
     followUpQuestion,
-    productionStatus: getProductionStatus(
-      value.productionStatus
-    ),
-    memoryUpdate:
-      isPlainObject(value.memoryUpdate)
-        ? value.memoryUpdate
-        : null,
-    projectCanon: validateProjectCanon(value.projectCanon)
+    productionStatus: getProductionStatus(value.productionStatus),
+    memoryUpdate: isPlainObject(value.memoryUpdate) ? value.memoryUpdate : null,
+    projectCanon: validateProjectCanon(value.projectCanon),
+    executionPlan: {
+      mode: planMode,
+      leadStudio: getSafeText(rawPlan.leadStudio, "unknown", 80),
+      supportingStudios: getSafeArray(rawPlan.supportingStudios, 6).filter((item): item is string => typeof item === "string").map(item => item.slice(0, 80)),
+      preserveExistingAssets: rawPlan.preserveExistingAssets !== false,
+      researchRequired: rawPlan.researchRequired === true,
+      operations,
+      clarification: typeof rawPlan.clarification === "string" ? safeString(rawPlan.clarification, 1000) : null
+    }
   };
 }
 
@@ -5179,12 +5214,20 @@ function buildStructuredOutputInstructions(
     '  "followUpQuestion": null,',
     '  "productionStatus": "planning",',
     '  "memoryUpdate": null,',
-    '  "projectCanon": null',
+    '  "projectCanon": null,',
+    '  "executionPlan": { "mode": "conversation", "leadStudio": "active studio id", "supportingStudios": [], "preserveExistingAssets": true, "researchRequired": false, "operations": [], "clarification": null }',
     "}",
     "",
     "DELIVERABLE RULES",
     "- The response field MUST contain natural, creator-facing prose. Prefer a short answer over headings, tables or long explanations.",
     "- CONCISENESS IS REQUIRED: default to 1–3 short sentences. Use bullets only when they make actions clearer. Do not restate the user request, repeat analysis already given, or narrate internal studio coordination.",
+    "- The executionPlan is the authoritative machine-readable work order consumed by the studio, not decorative prose.",
+    "- Use mode edit for changes to existing project assets, create for new authored production, research only when the creator explicitly requests investigation or discovery, handoff only when another studio has a concrete dependency, clarification only when execution is blocked, otherwise conversation.",
+    "- researchRequired is true only for an explicit research request. Editing, creating, changing speed, captions, sound or framing does not itself authorize research.",
+    "- Assign the active studio as leadStudio. supportingStudios contains only studios with concrete required work; never assign studios for optional ideas.",
+    "- Each operation must be executable by its named studio and include structured parameters. Do not invent unsupported operations. If no concrete operation can be specified, return no operations and explain the limitation.",
+    "- Preserve existing assets and timeline by default. Set preserveExistingAssets false only when the creator explicitly authorizes replacement or a new-from-scratch build.",
+    "- Never report an operation as completed merely because it appears in executionPlan. The client must confirm execution.",
     "- For a direct editing command, briefly confirm the edit and show the actual rendered result. Do not produce a long edit plan unless the creator asks for one.",
     "- Do not ask for optional preferences when a sensible default exists. Choose a professional default and proceed; ask only when a missing detail blocks execution.",
     "- Never claim an edit was rendered, exported, downloaded or saved unless the application reports a real output file and its save location. If only a timeline or edit plan was created, say so plainly.",
@@ -5431,6 +5474,7 @@ function buildNYXResponseData(
     summary: parsed.summary,
     studio: context.studio,
     orchestration,
+    executionPlan: parsed.executionPlan,
     deliverables: normalizeNYXDeliverables(
       parsed.deliverables
     ),
