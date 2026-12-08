@@ -1246,12 +1246,17 @@ export default function StudioWorkspace({
 
       // Text-only Film & Video production is independent of footage retrieval.
       // Save the generated production dossier as a real project asset when requested.
-      if (studioId === "film" && isTextOnlyProductionRequest && projectForRequest) {
-        const deliverableDocs = Array.isArray(output.deliverables)
-          ? output.deliverables.filter(item => typeof item?.content === "string" && item.content.trim())
-          : [];
-        const docsToSave = deliverableDocs.length
-          ? deliverableDocs.map((item, index) => ({
+      // Save actual script/storyboard/production documents even when the same
+      // request also performs footage research. Previously this block ran only
+      // for text-only requests, so full productions silently discarded their
+      // written deliverables while the timeline waited for media.
+      const filmDocumentDeliverables = studioId === "film" && Array.isArray(output.deliverables)
+        ? output.deliverables.filter(item => typeof item?.content === "string" && item.content.trim())
+        : [];
+      if (studioId === "film" && projectForRequest &&
+        (isTextOnlyProductionRequest || filmDocumentDeliverables.length > 0)) {
+        const docsToSave = filmDocumentDeliverables.length
+          ? filmDocumentDeliverables.map((item, index) => ({
               name: String(item.title || "film-production-deliverable-" + (index + 1))
                 .replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + ".md",
               content: item.content,
@@ -1263,6 +1268,7 @@ export default function StudioWorkspace({
               type: "production-dossier"
             }];
         let savedDocs = 0;
+        const savedDocNames = [];
         for (const doc of docsToSave) {
           if (!doc.content) continue;
           try {
@@ -1272,16 +1278,17 @@ export default function StudioWorkspace({
               studioId: "film",
               file,
               assetType: "document",
-              metadata: { createdBy: "nyx-text-only-film-production", deliverableType: doc.type }
+              metadata: { createdBy: "nyx-film-production-deliverable", deliverableType: doc.type }
             });
             savedDocs += 1;
+            savedDocNames.push(doc.name);
           } catch (saveError) {
             console.error("NYX film document save failed:", saveError);
           }
         }
         output.response += savedDocs
-          ? "\n\nSaved " + savedDocs + " text production document(s) to this NYX project's Files."
-          : "\n\nThe text production response was generated, but NYX could not save it to Project Files.";
+          ? "\n\nSaved " + savedDocs + " production document(s) to Project Files: " + savedDocNames.join(", ") + "."
+          : "\n\nThe production documents were generated, but NYX could not save them to Project Files.";
       }
 
       const assistantMessage = await saveStudioMessage({
@@ -1299,18 +1306,25 @@ export default function StudioWorkspace({
         });
       }
       // Start Film production after research even when no direct file has imported yet. The editor can run independent audio/narration stages and keep the same command waiting for footage.
+      // A create request must enter the real Film editor pipeline when its
+      // work order includes any executable production stage, not only the
+      // three final timeline verbs. Otherwise plans containing script,
+      // storyboard, narration/audio or research dependencies never reach the
+      // Auto Director and the chat returns a studio roster instead of work.
       const filmOperations = (executionPlan?.operations || [])
         .filter(operation => operation.studioId === "film" &&
-          ["edit_timeline", "create_timeline", "render_video"].includes(operation.operation));
+          ["edit_timeline", "create_timeline", "render_video", "prepare_audio",
+           "create_storyboard", "develop_script", "create_document", "search_audio"].includes(operation.operation));
       const asksForLocalEdit = ["edit", "create", "handoff"].includes(executionPlan?.mode) &&
-        filmOperations.length > 0;
+        (filmOperations.length > 0 || executionPlan?.mode === "create" &&
+          plannedOperations.some(operation => operation.studioId === "film"));
       if (asksForLocalEdit) {
         // Only concrete editor-capable Film operations enter the timeline.
         // A research/import task or an empty plan must never masquerade as an edit.
         const filmPlanParameters = filmOperations
           .reduce((combined, operation) => ({ ...combined, ...(operation.parameters || {}) }), {});
         const allowedFilmParameterKeys = [
-          "title", "subtitle", "captions", "aspectRatio", "colour", "resolution",
+          "title", "subtitle", "captions", "narrationScript", "aspectRatio", "colour", "resolution",
           "frameRate", "videoBitrate", "targetDuration", "clipDuration", "trimStartSeconds",
           "trimEndSeconds", "splitAtSeconds", "reorderClips", "playbackRate", "musicPlaybackRate",
           "zoom", "panX", "panY", "rotation", "blur", "fitMode", "mirrorX", "mirrorY",
@@ -1325,6 +1339,12 @@ export default function StudioWorkspace({
         const safeFilmPlanParameters = Object.fromEntries(
           Object.entries(filmPlanParameters).filter(([key]) => allowedFilmParameterKeys.includes(key))
         );
+        const scriptDeliverable = filmDocumentDeliverables.find(item =>
+          /script|narration|voiceover|voice-over/i.test(String(item.type || "") + " " + String(item.title || ""))
+        );
+        const plannedNarrationScript = typeof filmPlanParameters.narrationScript === "string"
+          ? filmPlanParameters.narrationScript
+          : typeof scriptDeliverable?.content === "string" ? scriptDeliverable.content : "";
         setFilmEditCommand({
           id: "film-edit-" + Date.now().toString(36),
           controllerStudio: executionPlan?.leadStudio || studioId,
@@ -1335,6 +1355,7 @@ export default function StudioWorkspace({
           sourceSearchCompleted: executionPlan?.researchRequired === true,
           preserveTimeline: executionPlan?.preserveExistingAssets !== false,
           autoDirector: executionPlan?.mode === "create",
+          ...(plannedNarrationScript ? { narrationScript: plannedNarrationScript.slice(0, 12000) } : {}),
           ...safeFilmPlanParameters
         });
       }
