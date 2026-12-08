@@ -2005,6 +2005,12 @@ function detectResearchRequest(
   const normalized =
     normalizeStudioKeywordText(message);
 
+  // Negative instructions override research terms: "do not research" is
+  // a prohibition and must never start the research pipeline.
+  const explicitlyForbidsResearch =
+    /\b(?:do not|dont|without|no)\b.{0,100}\b(?:research|search|browse|retrieve|download)\b/.test(normalized);
+  if (explicitlyForbidsResearch) return false;
+
   const explicitResearch = RESEARCH_KEYWORDS.some((keyword) =>
     normalized.includes(normalizeStudioKeywordText(keyword))
   );
