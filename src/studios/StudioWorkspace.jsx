@@ -1352,7 +1352,9 @@ export default function StudioWorkspace({
           prompt: creatorMessage,
           executionPlan,
           sourceSearchCompleted: executionPlan?.researchRequired === true,
-          preserveTimeline: executionPlan?.preserveExistingAssets !== false,
+          // A create request builds a fresh edit timeline while preserving every source file in Project Files.
+          // preserveExistingAssets controls library retention, not whether an old edit should be reused.
+          preserveTimeline: executionPlan?.mode !== "create" && executionPlan?.preserveExistingAssets !== false,
           autoDirector: executionPlan?.mode === "create",
           ...(plannedNarrationScript ? { narrationScript: plannedNarrationScript.slice(0, 12000) } : {}),
           ...safeFilmPlanParameters
