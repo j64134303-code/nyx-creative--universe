@@ -939,7 +939,7 @@ export default function StudioWorkspace({
         executionPlan?.mode === "create" &&
         plannedOperations.some(operation => operation.studioId === "film" && operation.operation === "generate_video");
       const asksForRealMedia = studioId === "film" &&
-        executionPlan?.mode === "research" && executionPlan?.researchRequired === true &&
+        executionPlan?.researchRequired === true &&
         plannedOperations.some(operation => operation.studioId === "film" &&
           (operation.operation === "search_videos" ||
            operation.operation === "import_media" && operation.parameters?.mediaType === "video"));
@@ -1048,12 +1048,12 @@ export default function StudioWorkspace({
           provider: "NYX",
           deliverables: []
         };
-       } else if (executionPlan?.mode === "edit") {
+       } else if (executionPlan?.mode === "edit" && !asksForRealMedia) {
          // The authoritative CORE plan decides this is an editor operation.
          output = coreFilmResponse;
        } else if (executionPlan?.mode === "clarification" || isVagueFilmFeedback) {
          output = coreFilmResponse;
-      } else if (executionPlan?.mode === "research" && executionPlan.researchRequired && asksForRealMedia) {
+      } else if (executionPlan?.researchRequired && asksForRealMedia) {
         // Reuse the single research result already produced by NYX CORE.
         // Do not launch a second independent research request from the browser.
         const filmResearch = {
