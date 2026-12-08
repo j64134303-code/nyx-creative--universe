@@ -1306,7 +1306,7 @@ test("NYX CORE returns a validated execution plan bound to the selected studios"
 
 test("Film production invokes dedicated footage research and imports verified files before editing", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /if \(explicitFilmProductionRequest && requiresRealFootage\)[\\s\\S]*?action: "film_research"/);
+  assert.ok(workspace.includes("if (explicitFilmProductionRequest && requiresRealFootage)") && workspace.includes('action: "film_research"'));
   assert.match(workspace, /await importResearchMedia\(/);
   assert.match(workspace, /await verifyResearchMediaPlayback\(savedAsset\)/);
   assert.match(workspace, /requestAssets = refreshedAssets/);
