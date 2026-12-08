@@ -1184,7 +1184,10 @@ export default function StudioWorkspace({
           const sizeValid = isArchiveFile
             ? fileSize > 0 && fileSize <= 50 * 1024 * 1024
             : isDirectPublisherFile && (!fileSize || fileSize <= 50 * 1024 * 1024);
-          const evidenceText = [title, description, location, content].join(" ").toLowerCase();
+          // Filming location is optional metadata. Match the requested city from
+          // descriptive/content evidence, but never reject a subject-matched file
+          // merely because the publisher did not record its filming location.
+          const evidenceText = [title, description, content].join(" ").toLowerCase();
           const cityVerified = !asksForNairobi || /\\bnairobi\\b/.test(evidenceText);
           const streetLifeVerified = !asksForStreetLife ||
             /(street|market|matatu|bus|traffic|commuter|pedestrian|vendor|shop|town|city centre|city center|urban|roadside|neighbourhood|neighborhood)/i.test(evidenceText);
