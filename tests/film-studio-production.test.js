@@ -1282,7 +1282,7 @@ test("NYX CORE returns a validated execution plan bound to the selected studios"
   assert.match(engine, /executionPlan: result\.executionPlan/);
   assert.match(workspace, /const executionPlan = coreFilmResponse\?\.executionPlan/);
   assert.match(workspace, /executionPlan\?\.mode === "edit"/);
-  assert.match(workspace, /executionPlan\?\.mode === "research" && executionPlan\.researchRequired/);
+  assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia/);
 });
 
 test("Film research reuses the single NYX CORE result instead of launching a second research request", async () => {
