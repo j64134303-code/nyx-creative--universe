@@ -2473,7 +2473,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     // Add requested meme/reaction beats at real cut points. Prefer creator-supplied
     // meme media; otherwise create original, editable meme-style intertitles.
-    const quotedMeme = String(autoCommand.prompt || "").match(/(?:meme|caption|saying|says|text|reading)\s*(?:[:=]|that says|saying)?\s*["“]([^"”]{2,100})["”]/i)?.[1] ||
+    const quotedMeme = String(autoCommand.prompt || "").match(/(?:meme|caption|saying|says|text)\s*(?:[:=]|that says|saying)?\s*["“]([^"”]{2,100})["”]/i)?.[1] ||
       String(autoCommand.prompt || "").match(/["“]([^"”]{2,100})["”]/)?.[1];
     // A quoted text layer is a visual deliverable even when described as a
     // caption or overlay rather than by a particular effect name.
