@@ -979,7 +979,7 @@ export default function StudioWorkspace({
           if (!researchData?.success) throw new Error(researchData?.error || "Film footage research returned no successful result.");
           output = {
             ...output,
-            sources: [...(output?.sources || []), ...(researchData.sources || [])],
+            sources: [...(Array.isArray(output?.sources) ? output.sources : []), ...(Array.isArray(researchData.sources) ? researchData.sources : [])],
             research: researchData.research || { available: false, sources: [], saveMessage: "Research returned no structured source list." }
           };
         } catch (researchError) {
