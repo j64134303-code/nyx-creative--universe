@@ -2375,7 +2375,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             ? "NYX has " + savedVideoCount + " saved video file(s), but none has source metadata verifying the Kenya 2024 Finance Bill protests. It is waiting for a verified source and will not use unrelated footage."
             : "NYX is waiting for a downloadable video with evidence verifying the Kenya 2024 Finance Bill protests. Publisher player previews are references, not editable files.")
           : "NYX is waiting for usable photos or videos in Project Files.";
-      setMessage(waitingReason + (autoCommand.autoDirector && wantsAudio ? " The soundtrack stage can run independently." : " The edit will resume when media is imported."));
+      const waitingStatus = waitingReason + (autoCommand.autoDirector && wantsAudio ? " The soundtrack stage can run independently." : " The edit will resume when media is imported.");
+      setMessage(waitingStatus);
+      if (autoCommand.autoDirector) {
+        // Close the chat's spinner with the actual blocker. Do not leave the
+        // creator waiting forever for an export that cannot start without clips.
+        const failure = "No finished video was created because no verified visual clips reached the timeline. " + waitingReason;
+        setError(failure);
+        onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
+      }
       return;
     }
     lastAutoCommandRef.current = autoCommand.id;
