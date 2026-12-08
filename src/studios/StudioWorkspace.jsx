@@ -923,14 +923,14 @@ export default function StudioWorkspace({
       const explicitFilmProductionRequest = studioId === "film" && Boolean(filmProductionMessage);
       const requiresRealFootage = /\b(?:real|authentic|actual)\b[\s\S]{0,45}\b(?:footage|video|recordings?)\b/i.test(filmProductionMessage) ||
         /\b(?:find|search|source|retrieve|import)\b[\s\S]{0,55}\b(?:footage|videos?)\b/i.test(filmProductionMessage);
-      const hasFilmAssemblyOperation = plannedOperations.some(operation =>
-        operation.studioId === "film" && ["create_timeline", "render_video"].includes(operation.operation)
+      const requiredFilmOperations = [
+        "develop_script", "create_storyboard", "prepare_audio", "create_timeline", "render_video",
+        ...(requiresRealFootage ? ["search_videos"] : [])
+      ];
+      const hasMissingFilmOperation = requiredFilmOperations.some(operation =>
+        !plannedOperations.some(item => item.studioId === "film" && item.operation === operation)
       );
-      const hasFilmVideoSearchOperation = plannedOperations.some(operation =>
-        operation.studioId === "film" && operation.operation === "search_videos"
-      );
-      if (explicitFilmProductionRequest &&
-          (!hasFilmAssemblyOperation || (requiresRealFootage && !hasFilmVideoSearchOperation) || executionPlan?.mode !== "create")) {
+      if (explicitFilmProductionRequest && (hasMissingFilmOperation || executionPlan?.mode !== "create")) {
         const titleMatch = filmProductionMessage.match(/(?:project\s+title|title)\s*:\s*([^\n]+)/i);
         const projectTitle = String(titleMatch?.[1] || "NYX Film Production").replace(/^["']|["']$/g, "").trim().slice(0, 180);
         const operations = plannedOperations.filter(operation => operation.studioId === "film");
