@@ -1341,6 +1341,27 @@ test("A supporting studio cannot be handed work without an executable operation 
 });
 
 
+test("A requested overlay defaults to the beginning and supports explicit timing without changing the existing timeline", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(editor, /const requestedStart = Number\\.isFinite\\(autoCommand\\.overlayStartSeconds\\) \\? autoCommand\\.overlayStartSeconds : 0/);
+  assert.match(editor, /const requestedDuration = Number\\.isFinite\\(autoCommand\\.overlayDurationSeconds\\) \\? autoCommand\\.overlayDurationSeconds : 4/);
+  assert.match(workspace, /"overlayStartSeconds", "overlayDurationSeconds"/);
+  assert.match(core, /If the creator says beginning or start, set overlayStartSeconds to 0/);
+});
+
+test("Film chat does not start a second planner request while an edit is rendering and clears the pending command on completion", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /NYX is still rendering your current edit/);
+  assert.match(workspace, /setFilmEditCommand\\(current => current\\?\\.id === result\\.id \\? null : current\\)/);
+});
+
+test("Film export reports unsupported browser and empty-timeline failures to the chat controller", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /if \\(autoCommand\\?\\.id\\) onAutoResult\\?\\.\\(\\{ id: autoCommand\\.id, success: false, message \\}\\)/);
+});
+
 test("Film export refreshes expiring private-storage URLs for every existing media track before rendering", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /createSignedUrl\(asset\.storage_path, 60 \* 10\)/);
