@@ -1365,6 +1365,17 @@ test("full Film production plans dispatch through Auto Director when script, sto
   assert.match(workspace, /narrationScript/);
 });
 
+test("Film create plans always start Auto Director even if the model omits a redundant timeline verb", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /const asksForLocalEdit = executionPlan\?\.mode === "create" \|\|/);
+});
+
+test("end-to-end Film production planning requires executable Film operations instead of a studio roster", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /For an end-to-end Film & Video production request[\s\S]*?issue an executable Film lead operation/);
+  assert.match(core, /Never answer an execution request with a JSON roster/);
+});
+
 test("full productions save script and storyboard deliverables even when footage research is also requested", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /filmDocumentDeliverables = studioId === "film"/);
