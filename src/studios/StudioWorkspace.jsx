@@ -902,8 +902,59 @@ export default function StudioWorkspace({
         workspaceContext
       }) : null;
       if (coreFilmResponse) output = coreFilmResponse;
-      const executionPlan = coreFilmResponse?.executionPlan || null;
-      const plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+      let executionPlan = coreFilmResponse?.executionPlan || null;
+      let plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+
+      // Full productions belong to Film Studio's own execution pipeline. If the
+      // language model returns a service roster or an incomplete work order,
+      // normalize the request into concrete Film operations instead of stopping
+      // at "requires_service". This does not invent footage or bypass paid APIs.
+      const explicitFilmProductionRequest = studioId === "film" &&
+        /\\b(?:create|make|produce|assemble|render|edit|finish)\\b/i.test(finalCreatorMessage) &&
+        /\\b(?:video|film|documentary)\\b/i.test(finalCreatorMessage) &&
+        /\\b(?:complete|full|finished|production|export|final)\\b/i.test(finalCreatorMessage);
+      const requiresRealFootage = /\\b(?:real|authentic|actual)\\b[\\s\\S]{0,45}\\b(?:footage|video|recordings?)\\b/i.test(finalCreatorMessage) ||
+        /\\b(?:find|search|source|retrieve|import)\\b[\\s\\S]{0,55}\\b(?:footage|videos?)\\b/i.test(finalCreatorMessage);
+      const hasFilmAssemblyOperation = plannedOperations.some(operation =>
+        operation.studioId === "film" && ["create_timeline", "render_video"].includes(operation.operation)
+      );
+      const hasFilmVideoSearchOperation = plannedOperations.some(operation =>
+        operation.studioId === "film" && operation.operation === "search_videos"
+      );
+      if (explicitFilmProductionRequest && executionPlan?.mode !== "clarification" &&
+          (!hasFilmAssemblyOperation || (requiresRealFootage && !hasFilmVideoSearchOperation) || executionPlan?.mode !== "create")) {
+        const titleMatch = finalCreatorMessage.match(/(?:project\\s+title|title)\\s*:\\s*([^\\n]+)/i);
+        const projectTitle = String(titleMatch?.[1] || "NYX Film Production").replace(/^["']|["']$/g, "").trim().slice(0, 180);
+        const operations = plannedOperations.filter(operation => operation.studioId === "film");
+        const addOperation = (operation, parameters = {}) => {
+          if (!operations.some(item => item.operation === operation)) {
+            operations.push({ studioId: "film", operation, parameters, dependsOn: [] });
+          }
+        };
+        if (requiresRealFootage) addOperation("search_videos", { query: finalCreatorMessage.slice(0, 900) });
+        addOperation("develop_script", { title: projectTitle });
+        addOperation("create_storyboard", { title: projectTitle });
+        addOperation("prepare_audio", { title: projectTitle });
+        addOperation("create_timeline", { title: projectTitle, aspectRatio: "9:16", targetDuration: 180 });
+        addOperation("render_video", { title: projectTitle, aspectRatio: "9:16", targetDuration: 180 });
+        executionPlan = {
+          ...(executionPlan || {}),
+          mode: "create",
+          leadStudio: "film",
+          supportingStudios: [],
+          preserveExistingAssets: true,
+          researchRequired: Boolean(executionPlan?.researchRequired || requiresRealFootage),
+          operations,
+          clarification: null
+        };
+        plannedOperations = operations;
+        output = {
+          ...(output || {}),
+          response: "Film Studio is executing this as one production workflow. It will use its own editor, audio composer and browser renderer, and will report any footage or playback limitation it cannot resolve.",
+          productionStatus: "preparing",
+          executionPlan
+        };
+      }
       const isVideoCreationRequest = studioId === "film" &&
         executionPlan?.mode === "create" &&
         plannedOperations.some(operation => operation.studioId === "film" && operation.operation === "generate_video");
