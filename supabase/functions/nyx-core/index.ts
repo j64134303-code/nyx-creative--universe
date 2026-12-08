@@ -1794,9 +1794,10 @@ function buildOrchestrationFromExecutionPlan(
       .filter(operation => Boolean(getStudio(operation.studioId)))
       .map(operation => operation.studioId)
   );
-  const requestedSupport = new Set(
-    plan.supportingStudios.filter(studioId => Boolean(getStudio(studioId)))
-  );
+  const requestedSupport = new Set([
+    ...plan.supportingStudios.filter(studioId => Boolean(getStudio(studioId))),
+    ...operationStudioIds
+  ]);
   const supporting = [...requestedSupport]
     .filter(studioId => studioId !== leadStudioId && operationStudioIds.has(studioId))
     .slice(0, 5);
