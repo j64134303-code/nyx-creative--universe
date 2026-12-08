@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { importResearchMedia } from "./ProjectAssets";
+import { importResearchMedia, verifyResearchMediaPlayback } from "./ProjectAssets";
 import { supabase } from "../lib/supabase";
 
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -373,9 +373,11 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
           reuseStatus: item.reuseStatus || "reference-only"
         }
       });
-      onImported?.(saved);
-      setNotice("Downloaded " + item.title + " to Project Files. NYX still needs to verify browser playback before placing it on the timeline. " +
-        (item.reuseStatus === "reuse-cleared" ? "The source licence is identified." : "This is a private working-draft import; public reuse permission remains unverified."));
+      const playable = await verifyResearchMediaPlayback(saved);
+      onImported?.(playable);
+      setNotice("Downloaded and playback-verified " + item.title + " in Project Files (" +
+        Number(playable.durationSeconds || 0).toFixed(1) + " seconds). " +
+        (item.reuseStatus === "reuse-cleared" ? "The source licence is identified." : "It is available for private working-draft editing; public reuse permission remains unverified."));
     } catch (err) {
       setError(err.name === "AbortError" ? "The video download timed out after 45 seconds. No file was saved." : (err.message || "NYX could not retrieve this video file. The source may block browser downloads."));
     } finally { setImporting(""); }
