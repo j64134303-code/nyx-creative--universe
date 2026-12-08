@@ -1255,6 +1255,8 @@ test("a direct caption edit changes only one overlay on the existing timeline", 
   assert.match(directEdit, /setOverlayLayers\(current =>/);
   assert.match(directEdit, /fontWeight: "900"/);
   assert.match(directEdit, /lastAutoCommandRef\.current = autoCommand\.id/);
+  assert.match(directEdit, /setAutoExportId\(autoCommand\.id\)/);
+  assert.doesNotMatch(directEdit, /onAutoResult\?\.\(\{ id: autoCommand\.id, success: true/);
   assert.doesNotMatch(directEdit, /setClips\(|setAudioTracks\(/);
 });
 
