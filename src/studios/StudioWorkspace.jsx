@@ -1373,7 +1373,9 @@ export default function StudioWorkspace({
         });
       }
       // Start Film production after research even when no direct file has imported yet. The editor can run independent audio/narration stages and keep the same command waiting for footage.
-      const asksForLocalEdit = isDirectTimelineEdit || shouldRenderUploadedMedia || importedResearchSources.length > 0 || (asksForRealMedia && isFilmEditRequest && !explicitlyRequestsAIGeneration) || (shouldSearchAudioOnly && !asksForRealMedia);
+      const asksForLocalEdit = executionPlan?.mode === "edit" ||
+        executionPlan?.operations?.some(operation => operation.studioId === "film") ||
+        (executionPlan?.mode === "research" && importedResearchSources.length > 0);
       if (asksForLocalEdit) {
         const titleAfterFilmLabel = creatorMessage.match(/\b(?:film|video|movie)\s*:\s*\n\s*([A-Z][A-Z0-9'’ —:-]{5,70})/i)?.[1]?.trim();
         const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim() || titleAfterFilmLabel;
@@ -1492,6 +1494,25 @@ export default function StudioWorkspace({
           /\bquarter speed\b/i.test(creatorMessage) ? 0.25 :
           /\bdouble speed|twice as fast\b/i.test(creatorMessage) ? 2 :
           !musicOnlySpeed && Number.isFinite(explicitSpeed) && explicitSpeed >= 0.25 && explicitSpeed <= 4 ? explicitSpeed : undefined;
+        const filmPlanParameters = (executionPlan?.operations || [])
+          .filter(operation => operation.studioId === "film")
+          .reduce((combined, operation) => ({ ...combined, ...(operation.parameters || {}) }), {});
+        const allowedFilmParameterKeys = [
+          "title", "subtitle", "captions", "aspectRatio", "colour", "resolution",
+          "frameRate", "videoBitrate", "clipDuration", "trimStartSeconds", "trimEndSeconds",
+          "splitAtSeconds", "reorderClips", "playbackRate", "musicPlaybackRate", "zoom",
+          "panX", "panY", "rotation", "blur", "fitMode", "mirrorX", "mirrorY",
+          "clipEffect", "vignette", "freezeFrame", "freezeFrameAt", "chromaKeyColor",
+          "autoReframe", "stabilize", "motionTrack", "backgroundRemoval", "opticalFlow",
+          "motionKeyframes", "overlayRequested", "overlayText", "overlayOpacity",
+          "overlayScale", "overlayBlur", "overlayPosition", "overlayMotion", "overlayEffect",
+          "overlayBlendMode", "overlayChromaKey", "requestedTransition", "musicVolume",
+          "dialogueVolume", "sfxVolume", "audioFadeIn", "audioFadeOut", "muteDialogue",
+          "muteMusic", "muteSfx", "beatSync", "brightness", "contrast", "saturation"
+        ];
+        const safeFilmPlanParameters = Object.fromEntries(
+          Object.entries(filmPlanParameters).filter(([key]) => allowedFilmParameterKeys.includes(key))
+        );
         setFilmEditCommand({
           id: "film-edit-" + Date.now().toString(36),
            controllerStudio: executionPlan?.leadStudio || output?.orchestration?.leadStudio || studioId,
@@ -1566,7 +1587,7 @@ export default function StudioWorkspace({
           overlayChromaKey,
           transition: requestedTransition || "fade"
           // Structured CORE parameters take precedence over legacy local defaults.
-          ...((executionPlan?.operations || []).find(operation => operation.studioId === "film")?.parameters || {})
+          ...safeFilmPlanParameters
         });
       }
       setConversations(items => items.map(item => item.id === threadId ? { ...item, title: activeTitle, updated_at: new Date().toISOString() } : item));
