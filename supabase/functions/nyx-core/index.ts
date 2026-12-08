@@ -1819,7 +1819,10 @@ function buildOrchestrationFromExecutionPlan(
     const assigned = plan.operations
       .filter(operation => operation.studioId === studioId)
       .map(operation => operation.operation + ": " + JSON.stringify(operation.parameters).slice(0, 700));
-    if (assigned.length) responsibilities[studioId] = assigned;
+    if (assigned.length) {
+      responsibilities[studioId] = assigned;
+      reasons[studioId] = "Assigned by the approved execution plan because this studio has a concrete operation.";
+    }
   }
 
   return {
