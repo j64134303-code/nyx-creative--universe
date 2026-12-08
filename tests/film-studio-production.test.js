@@ -1410,7 +1410,7 @@ test("A full Film create builds a fresh timeline without deleting existing proje
   assert.match(workspace, /preserveTimeline: executionPlan\?\.mode !== "create" && executionPlan\?\.preserveExistingAssets !== false/);
   assert.match(workspace, /autoDirector: executionPlan\?\.mode === "create"/);
   assert.match(editor, /if \(!autoCommand\.preserveTimeline\) \{/);
-  assert.match(editor, /setClips\(\[\]\);[\s\\S]*setAudioTracks\(\[\]\);/);
+  assert.ok(editor.includes("setClips([])") && editor.includes("setAudioTracks([])"));
   assert.match(workspace, /listProjectAssets\(\{ projectId: projectForRequest \}\)/);
 });
 
