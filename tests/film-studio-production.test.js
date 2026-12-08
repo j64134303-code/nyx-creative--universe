@@ -170,7 +170,7 @@ test("Music-speed chat instruction routes to the existing audio track without re
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(workspace, /"musicPlaybackRate"/);
-  assert.match(workspace, /preserveTimeline: executionPlan\?\.preserveExistingAssets !== false/);
+  assert.match(workspace, /preserveTimeline: executionPlan\?\.mode !== "create" && executionPlan\?\.preserveExistingAssets !== false/);
   assert.match(workspace, /executionPlan\?\.researchRequired/);
   assert.match(editor, /autoCommand\.preserveTimeline && !autoCommand\.autoDirector && Number\.isFinite\(autoCommand\.musicPlaybackRate\)/);
   assert.match(editor, /track\.type === "music"\s*\? \{ \.\.\.track, playbackRate: clamp\(autoCommand\.musicPlaybackRate/);
@@ -1401,4 +1401,15 @@ test("Film export refreshes expiring private-storage URLs for every existing med
   assert.match(editor, /const freshAudioUrl = await getFreshRenderUrl\(asset\)/);
   assert.match(editor, /\.from\(asset\.storage_bucket \|\| "nyx-project-assets"\)/);
   assert.match(editor, /saved storage path is missing/);
+});
+
+
+test("A full Film create builds a fresh timeline without deleting existing project media", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(workspace, /preserveTimeline: executionPlan\\?\\.mode !== "create" && executionPlan\\?\\.preserveExistingAssets !== false/);
+  assert.match(workspace, /autoDirector: executionPlan\\?\\.mode === "create"/);
+  assert.match(editor, /if \(!autoCommand\.preserveTimeline\) \{/);
+  assert.match(editor, /setClips\(\[\]\);[\\s\\S]*setAudioTracks\(\[\]\);/);
+  assert.match(workspace, /listProjectAssets\(\{ projectId: projectForRequest \}\)/);
 });
