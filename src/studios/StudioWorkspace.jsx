@@ -963,9 +963,7 @@ export default function StudioWorkspace({
           executionPlan
         };
       }
-      if (explicitFilmProductionRequest && requiresRealFootage &&
-          !((Array.isArray(output?.research?.sources) && output.research.sources.length) ||
-            (Array.isArray(output?.sources) && output.sources.some(source => source?.resourceType === "video")))) {
+      if (explicitFilmProductionRequest && requiresRealFootage) {
         try {
           const { data: researchData, error: researchError } = await supabase.functions.invoke("nyx-core", {
             body: {
@@ -988,13 +986,13 @@ export default function StudioWorkspace({
               try {
                 const page = new URL(String(source.url || ""));
                 const file = new URL(String(source.downloadUrl || ""));
-                const pageHost = page.hostname.replace(/^www\\./i, "").toLowerCase();
-                const fileHost = file.hostname.replace(/^www\\./i, "").toLowerCase();
+                const pageHost = page.hostname.replace(/^www\./i, "").toLowerCase();
+                const fileHost = file.hostname.replace(/^www\./i, "").toLowerCase();
                 const supportedPage = page.protocol === "https:" &&
                   (pageHost === "archive.org" || pageHost.endsWith(".archive.org") || pageHost === "commons.wikimedia.org");
                 const supportedFile = file.protocol === "https:" &&
                   (fileHost === "archive.org" || fileHost.endsWith(".archive.org") || fileHost === "upload.wikimedia.org") &&
-                  /\\.(mp4|webm|mov)$/i.test(file.pathname);
+                  /\.(mp4|webm|mov)$/i.test(file.pathname);
                 const size = Number(source.fileSizeBytes || 0);
                 return supportedPage && supportedFile && (!size || size <= 50 * 1024 * 1024);
               } catch { return false; }
@@ -1029,7 +1027,7 @@ export default function StudioWorkspace({
           output = {
             ...output,
             footageImport: { candidates: directVideoSources.length, playable: importedPlayableVideos, errors: footageImportErrors },
-            response: String(output?.response || "") + "\\n\\nFOOTAGE IMPORT: " + footageSummary +
+            response: String(output?.response || "") + "\n\nFOOTAGE IMPORT: " + footageSummary +
               (footageImportErrors.length ? " Import/playback errors: " + footageImportErrors.join(" | ") : "")
           };
         } catch (researchError) {
