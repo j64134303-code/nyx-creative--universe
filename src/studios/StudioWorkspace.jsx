@@ -1315,9 +1315,8 @@ export default function StudioWorkspace({
         .filter(operation => operation.studioId === "film" &&
           ["edit_timeline", "create_timeline", "render_video", "prepare_audio",
            "create_storyboard", "develop_script", "create_document", "search_audio"].includes(operation.operation));
-      const asksForLocalEdit = ["edit", "create", "handoff"].includes(executionPlan?.mode) &&
-        (filmOperations.length > 0 || executionPlan?.mode === "create" &&
-          plannedOperations.some(operation => operation.studioId === "film"));
+      const asksForLocalEdit = executionPlan?.mode === "create" ||
+        (["edit", "handoff"].includes(executionPlan?.mode) && filmOperations.length > 0);
       if (asksForLocalEdit) {
         // Only concrete editor-capable Film operations enter the timeline.
         // A research/import task or an empty plan must never masquerade as an edit.
