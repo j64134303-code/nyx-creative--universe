@@ -1300,3 +1300,17 @@ test("Film metadata duration does not depend on a seeked decoded frame, and quot
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /result\.id !== filmEditCommand\.id/);
 });
+
+test("chat commands do not trigger unrequested research or unrelated studio fan-out", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const detection = core.slice(core.indexOf("function detectResearchRequest("), core.indexOf("/* -------------------------\n   2. RESEARCH REQUIREMENTS"));
+  assert.match(detection, /Research is opt-in/);
+  assert.doesNotMatch(detection, /isFilmVideoCreation/);
+  assert.match(detection, /return explicitResearch \|\| isExplicitMediaDiscovery/);
+  const orchestration = core.slice(core.indexOf("function detectSupportingStudios("), core.indexOf("/* -------------------------\n   11. BUILD ORCHESTRATION"));
+  assert.doesNotMatch(orchestration, /return \["research", "characters", "voice", "music", "audio", "animation"\]/);
+  assert.doesNotMatch(orchestration, /Every substantive studio request must have at least one specialist/);
+  assert.match(orchestration, /Never invent a collaborator/);
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /else if \(isFilmEditRequest && asksForRealMedia && !isTextOnlyProductionRequest/);
+});
