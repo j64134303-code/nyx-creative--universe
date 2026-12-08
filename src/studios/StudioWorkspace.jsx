@@ -1377,131 +1377,16 @@ export default function StudioWorkspace({
         executionPlan?.operations?.some(operation => operation.studioId === "film") ||
         (executionPlan?.mode === "research" && importedResearchSources.length > 0);
       if (asksForLocalEdit) {
-        const titleAfterFilmLabel = creatorMessage.match(/\b(?:film|video|movie)\s*:\s*\n\s*([A-Z][A-Z0-9'’ —:-]{5,70})/i)?.[1]?.trim();
-        const requestedTitle = creatorMessage.match(/\b(?:title|call it|name it)\s+(?:the video\s+)?["']?([^"'.\n]{2,60})/i)?.[1]?.trim() || titleAfterFilmLabel;
-        const aspectRatio = /\b(landscape|horizontal|16:9)\b/i.test(creatorMessage) ? "16:9" :
-          /\b(square|1:1)\b/i.test(creatorMessage) ? "1:1" :
-          /\b(vertical|portrait|reel|tiktok|9:16)\b/i.test(creatorMessage) ? "9:16" : undefined;
-        const colour = /\bblack and white|monochrome|mono\b/i.test(creatorMessage) ? "mono" :
-          /\bwarm\b/i.test(creatorMessage) ? "warm" :
-          /\bcool\b/i.test(creatorMessage) ? "cool" :
-          /\bvivid|vibrant\b/i.test(creatorMessage) ? "vivid" : undefined;
-        const requestedSubtitle = creatorMessage.match(/\b(?:subtitle|caption|lower caption)\s*[:=]?\s*["“]([^"”\n]{1,120})["”]/i)?.[1]?.trim();
-        const toSeconds = value => {
-          const parts = value.split(":").map(Number);
-          return parts.length === 2 ? parts[0] * 60 + parts[1] : 0;
-        };
-        const timedCaptions = [];
-        const captionPattern = /^\s*\[?(\d{1,2}:\d{2}(?:\.\d+)?)\s*(?:-|–|to|>)\s*(\d{1,2}:\d{2}(?:\.\d+)?)\]?\s*[:|-]?\s*(.+?)\s*$/gim;
-        let captionMatch;
-        while ((captionMatch = captionPattern.exec(creatorMessage)) !== null && timedCaptions.length < 100) {
-          const start = toSeconds(captionMatch[1]);
-          const end = toSeconds(captionMatch[2]);
-          const text = captionMatch[3].trim();
-          if (end > start && text) timedCaptions.push({ start, end, text: text.slice(0, 180) });
-        }
-        const clipDuration = Number(creatorMessage.match(/\b(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\s*(?:each|per photo|per image|per clip)\b/i)?.[1]) || undefined;
-        const trimStartSeconds = Number(creatorMessage.match(/\b(?:remove|cut|trim|skip)\s+(?:the\s+)?(?:first|opening)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\b/i)?.[1]) || 0;
-        const trimEndSeconds = Number(creatorMessage.match(/\b(?:remove|cut|trim)\s+(?:the\s+)?(?:last|final|ending)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\b/i)?.[1]) || 0;
-        const splitAtMatch = creatorMessage.match(/\b(?:split|cut)\s+(?:the\s+)?(?:clip|video|timeline)\s+(?:at|on)\s+(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)\b/i);
-        const splitAtSeconds = splitAtMatch ? Math.max(0, Math.min(3600, Number(splitAtMatch[1]))) : undefined;
-        const reorderClips = /\b(reverse|reorder|reverse the clips)\b/i.test(creatorMessage) ? "reverse" :
-          /\b(?:move|put)\s+(?:the\s+)?(?:last|final)\s+clip\s+(?:first|at the beginning)\b/i.test(creatorMessage) ? "last-first" :
-          /\b(?:move|put)\s+(?:the\s+)?(?:first|opening)\s+clip\s+(?:last|at the end)\b/i.test(creatorMessage) ? "first-last" : undefined;
-        const resolution = /\b1080(?:p)?\b/i.test(creatorMessage) ? "1080" : /\b720(?:p)?\b/i.test(creatorMessage) ? "720" : undefined;
-        const frameRateMatch = creatorMessage.match(/\b(24|25|30|48|50|60)\s*fps\b/i);
-        const bitrateMatch = creatorMessage.match(/\b(?:bitrate|video bitrate|quality)\s*(?:to\s*)?(\d{1,2})\s*mbps\b/i);
-        const musicVolumeMatch = creatorMessage.match(/\b(?:music|audio)\s+(?:(?:at|to)|volume\s+to)\s*(\d{1,3})\s*%/i);
-        const dialogueVolumeMatch = creatorMessage.match(/\b(?:dialogue|voice|narration)\s+(?:at|to|volume\s+to)\s*(\d{1,3})\s*%/i);
-        const sfxVolumeMatch = creatorMessage.match(/\b(?:sfx|sound effects?)\s+(?:at|to|volume\s+to)\s*(\d{1,3})\s*%/i);
-        const fadeInMatch = creatorMessage.match(/\b(?:fade in|fade-in)\s*(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)?/i);
-        const fadeOutMatch = creatorMessage.match(/\b(?:fade out|fade-out)\s*(\d+(?:\.\d+)?)\s*(?:seconds?|secs?)?/i);
-        const muteDialogue = /\b(?:mute|silence|turn off)\s+(?:the\s+)?(?:dialogue|voice|narration)\b/i.test(creatorMessage);
-        const muteMusic = /\b(?:mute|silence|turn off)\s+(?:the\s+)?(?:music|soundtrack|score)\b/i.test(creatorMessage);
-        const muteSfx = /\b(?:mute|silence|turn off)\s+(?:the\s+)?(?:sfx|sound effects?)\b/i.test(creatorMessage);
-        const beatSync = /\b(?:sync|synchroni[sz]e|align|cut)\b[\s\S]{0,45}\b(?:to|with|on)\s+(?:the\s+)?beat\b|\bbeatsync\b|\bbeat[- ]sync\b/i.test(creatorMessage);
-        const brightnessMatch = creatorMessage.match(/\bbrightness\s*(?:to\s*)?(\d{2,3})\s*%/i);
-        const contrastMatch = creatorMessage.match(/\bcontrast\s*(?:to\s*)?(\d{2,3})\s*%/i);
-        const saturationMatch = creatorMessage.match(/\bsaturation\s*(?:to\s*)?(\d{1,3})\s*%/i);
-        const overlayRequested = /\b(overlay|picture.?in.?picture|logo|watermark|layers?|composit(?:e|ing)|put .{1,40} (?:over|above|on top of)|place .{1,40} (?:over|above|on top of)|add .{1,40} (?:over|above|on top of)|show .{1,40} above)\b/i.test(creatorMessage);
-        const overlayOpacityMatch = creatorMessage.match(/\bopacity\s*(?:to\s*)?(\d{1,3})\s*%/i);
-        const overlayScaleMatch = creatorMessage.match(/\b(?:overlay\s+)?(?:scale|size)\s*(?:to\s*)?(\d{1,3})\s*%/i);
-        const overlayBlurMatch = creatorMessage.match(/\bblur\s*(?:to\s*)?(\d{1,2})\s*(?:px)?/i);
-        const overlayPosition = /\btop left\b/i.test(creatorMessage) ? { x: 22, y: 18 } : /\btop right\b/i.test(creatorMessage) ? { x: 78, y: 18 } : /\bbottom left\b/i.test(creatorMessage) ? { x: 22, y: 82 } : /\bbottom right\b/i.test(creatorMessage) ? { x: 78, y: 82 } : /\bcentre|center\b/i.test(creatorMessage) ? { x: 50, y: 50 } : undefined;
-        const overlayMotion = /\bslide (?:in )?from left\b/i.test(creatorMessage) ? "slide-left" : /\bslide (?:in )?from right\b/i.test(creatorMessage) ? "slide-right" : /\bzoom in\b/i.test(creatorMessage) ? "zoom-in" : /\bzoom out\b/i.test(creatorMessage) ? "zoom-out" : /\bfade in\b/i.test(creatorMessage) ? "fade-in" : /\bfade out\b/i.test(creatorMessage) ? "fade-out" : undefined;
-        const overlayEffect = /\bsepia\b/i.test(creatorMessage) ? "sepia" : /\bblack and white|monochrome\b/i.test(creatorMessage) ? "mono" : /\bvivid|vibrant\b/i.test(creatorMessage) ? "vivid" : /\binvert\b/i.test(creatorMessage) ? "invert" : /\bcool shift\b/i.test(creatorMessage) ? "cool" : undefined;
-        const overlayBlendMode = /\bscreen blend\b/i.test(creatorMessage) ? "screen" : /\bmultiply blend\b/i.test(creatorMessage) ? "multiply" : /\boverlay blend\b/i.test(creatorMessage) ? "overlay" : /\blighten blend\b/i.test(creatorMessage) ? "lighten" : /\bdarken blend\b/i.test(creatorMessage) ? "darken" : /\bdifference blend\b/i.test(creatorMessage) ? "difference" : undefined;
-        const overlayChromaKey = /\bgreen screen|key out green\b/i.test(creatorMessage) ? "green" : /\bblue screen|key out blue\b/i.test(creatorMessage) ? "blue" : undefined;
-        const requestedTransition = creatorMessage.match(/\b(?:transition|transitions|between clips)[^.\n]{0,35}\b(cut|fade|dissolve|wipe|zoom)\b/i)?.[1]?.toLowerCase() || creatorMessage.match(/\b(cut|fade|dissolve|wipe|zoom)\s+transition\b/i)?.[1]?.toLowerCase();
-        const explicitSpeed = Number(creatorMessage.match(/\b(0?\.\d+|[1-4](?:\.\d+)?)\s*x\b/i)?.[1]);
-        const musicSpeedMatch = creatorMessage.match(/\b(?:music|soundtrack|score)\b[^.\n]{0,55}?\b(0?\.\d+|[1-4](?:\.\d+)?)\s*x\b/i);
-        const musicPlaybackRate = musicSpeedMatch
-          ? Math.max(0.5, Math.min(4, Number(musicSpeedMatch[1])))
-          : /\b(?:speed|speeding)\s+up\b[^.\n]{0,35}\b(?:music|soundtrack|score)\b|\b(?:music|soundtrack|score)\b[^.\n]{0,35}\b(?:speed|speeding)\s+up\b/i.test(creatorMessage) ? 1.25
-          : /\b(?:slow|slow down)\b[^.\n]{0,35}\b(?:music|soundtrack|score)\b|\b(?:music|soundtrack|score)\b[^.\n]{0,35}\bslow(?:\s+down)?\b/i.test(creatorMessage) ? 0.85
-          : undefined;
-        const musicOnlySpeed = Number.isFinite(musicPlaybackRate) && /\b(?:music|soundtrack|score)\b/i.test(creatorMessage) && !/\b(?:video|clip|footage)\b/i.test(creatorMessage);
-        const cameraAngle = /\b(?:change|switch|different|new|another)\s+(?:the\s+)?(?:camera\s+)?angle\b|\b(?:high|low|left|right|overhead|top[- ]down|close[- ]up|wide)\s+(?:camera\s+)?angle\b/i.test(creatorMessage);
-        const cameraAngleZoom = /\b(?:close[- ]up|closer|tighten(?:\s+the)?\s+frame)\b/i.test(creatorMessage) ? 1.35
-          : /\b(?:wide angle|wider shot|pull back|wide shot)\b/i.test(creatorMessage) ? 0.85
-          : cameraAngle ? 1.12 : undefined;
-        const cameraAnglePanX = /\b(?:left|camera left)\s+(?:angle|view|framing)\b/i.test(creatorMessage) ? -14
-          : /\b(?:right|camera right)\s+(?:angle|view|framing)\b/i.test(creatorMessage) ? 14 : cameraAngle ? 10 : 0;
-        const cameraAnglePanY = /\b(?:high|overhead|top[- ]down)\s+(?:camera\s+)?angle\b/i.test(creatorMessage) ? -12
-          : /\b(?:low)\s+(?:camera\s+)?angle\b/i.test(creatorMessage) ? 12 : 0;
-        const zoomLevel = /\bzoom\s+(?:right )?in\b/i.test(creatorMessage) ? 1.2 : /\bzoom\s+out\b/i.test(creatorMessage) ? 0.85 : Number(creatorMessage.match(/\bzoom\s+(\d{2,3})\s*%/i)?.[1]) / 100;
-        const panX = /\bpan\s+left\b/i.test(creatorMessage) ? -12 : /\bpan\s+right\b/i.test(creatorMessage) ? 12 : 0;
-        const panY = /\bpan\s+up\b/i.test(creatorMessage) ? -12 : /\bpan\s+down\b/i.test(creatorMessage) ? 12 : 0;
-        const rotationMatch = creatorMessage.match(/\b(?:rotate|rotation)\s+(?:to\s+)?(-?\d{1,3})\s*(?:degrees?|°)?/i);
-        const clipRotation = rotationMatch ? Math.max(-180, Math.min(180, Number(rotationMatch[1]))) : 0;
-        const clipBlurMatch = creatorMessage.match(/\b(?:blur|soften)\s+(?:the\s+)?(?:footage|video|clip)?\s*(\d{1,2})\s*(?:px)?/i);
-        const clipBlur = clipBlurMatch ? Math.max(0, Math.min(20, Number(clipBlurMatch[1]))) : undefined;
-        const fitMode = /\b(?:fit|contain|show the whole frame)\b/i.test(creatorMessage) ? "contain" : /\b(?:fill frame|fill screen|crop to fill)\b/i.test(creatorMessage) ? "cover" : undefined;
-        const mirrorX = /\b(?:mirror|flip)\s+(?:it\s+)?horizontally\b|\bhorizontal mirror\b/i.test(creatorMessage);
-        const mirrorY = /\b(?:mirror|flip)\s+(?:it\s+)?vertically\b|\bvertical mirror\b/i.test(creatorMessage);
-        const clipEffect = /\bvintage|retro|old film\b/i.test(creatorMessage) ? "vintage" :
-          /\bnoir|film noir\b/i.test(creatorMessage) ? "noir" :
-          /\bdreamy|soft focus\b/i.test(creatorMessage) ? "dreamy" :
-          /\binvert(?:ed)? colours?|negative effect\b/i.test(creatorMessage) ? "invert" :
-          /\bsepia\b/i.test(creatorMessage) ? "sepia" : undefined;
-        const vignette = /\bvignette|darken the edges|dark edges\b/i.test(creatorMessage);
-        const freezeFrameMatch = creatorMessage.match(/\bfreeze(?:\s+the)?\s+frame(?:\s+at)?\s+(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)\b/i);
-        const freezeFrame = /\b(?:freeze|hold)\s+(?:the\s+)?(?:last\s+)?frame\b/i.test(creatorMessage);
-        const chromaKeyColor = /\b(?:remove|key out)\s+(?:the\s+)?blue\s+(?:screen|background)\b/i.test(creatorMessage) ? "blue" :
-          /\b(?:remove|key out)\s+(?:the\s+)?green\s+(?:screen|background)\b/i.test(creatorMessage) ? "green" : undefined;
-        const autoReframe = /\b(?:auto.?reframe|reframe for|reframe to|make it vertical|make it portrait|fit for tiktok|fit for reels)\b/i.test(creatorMessage);
-        const stabilize = /\b(?:stabilize|stabilise|reduce camera shake|steady the footage)\b/i.test(creatorMessage);
-        const motionTrack = /\b(?:motion tracking|track the subject|follow the subject|track the person|follow the person|track the face|follow the face)\b/i.test(creatorMessage);
-        const backgroundRemoval = /\b(?:remove the background|remove background|background removal|cut out the person|isolate the person)\b/i.test(creatorMessage);
-        const opticalFlow = /\b(?:optical flow|frame interpolation|slow motion|slow[- ]?mo|slowmo|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed|quarter speed)\b/i.test(creatorMessage) || (Number.isFinite(explicitSpeed) && explicitSpeed < 1);
-        const colourTemperatureMatch = creatorMessage.match(/\b(?:temperature|warmth)\s+(-?\d{1,3})\b/i);
-        const tintMatch = creatorMessage.match(/\btint\s+(-?\d{1,3})\b/i);
-        const highlightsMatch = creatorMessage.match(/\bhighlights?\s+(-?\d{1,3})\b/i);
-        const shadowsMatch = creatorMessage.match(/\bshadows?\s+(-?\d{1,3})\b/i);
-        const keyframeMatch = creatorMessage.match(/\b(zoom|rotation|rotate|pan\s*x|pan\s*y|brightness|contrast|saturation|temperature|warmth|tint|highlights?|shadows?|opacity)\s+from\s+(-?\d+(?:\.\d+)?)\s*%?\s+to\s+(-?\d+(?:\.\d+)?)\s*%?\s+over\s+(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)\b/i);
-        const keyframeEasing = /\bease[ -]?in[ -]?out\b/i.test(creatorMessage) ? "ease-in-out" : /\bease[ -]?in\b/i.test(creatorMessage) ? "ease-in" : /\bease[ -]?out\b/i.test(creatorMessage) ? "ease-out" : "linear";
-        const keyframeProperty = keyframeMatch ? ({ rotate: "rotation", "pan x": "panX", "pan y": "panY", temperature: "colourTemperature", warmth: "colourTemperature", highlights: "highlights", highlight: "highlights", shadows: "shadows", shadow: "shadows" }[keyframeMatch[1].toLowerCase()] || keyframeMatch[1].toLowerCase()) : null;
-        const keyframeScale = keyframeProperty === "zoom" ? 0.01 : 1;
-        const motionKeyframes = keyframeMatch ? {
-          [keyframeProperty]: [
-            { time: 0, value: Number(keyframeMatch[2]) * keyframeScale, easing: keyframeEasing },
-            { time: Math.max(0.1, Math.min(30, Number(keyframeMatch[4]))), value: Number(keyframeMatch[3]) * keyframeScale, easing: keyframeEasing }
-          ]
-        } : undefined;
-        const explicitEditOnly = /^\s*(?:please\s+)?(?:edit|change|adjust|speed|slow|trim|crop|zoom|pan|rotate|reframe|stabilize|stabilise|add|remove|move|mute|unmute|increase|decrease|turn up|turn down)\b/i.test(creatorMessage) ||
-          /^\s*make\s+(?:it|this|(?:the\s+)?(?:video|clip|footage|music|soundtrack))\b/i.test(creatorMessage);
-        const playbackRate = /\b(?:slow motion|slow[- ]?mo|slowmo|slow(?:\s+(?:it|the clip|the video))?\s+down|make it slower|half speed)\b/i.test(creatorMessage) ? 0.5 :
-          /\bquarter speed\b/i.test(creatorMessage) ? 0.25 :
-          /\bdouble speed|twice as fast\b/i.test(creatorMessage) ? 2 :
-          !musicOnlySpeed && Number.isFinite(explicitSpeed) && explicitSpeed >= 0.25 && explicitSpeed <= 4 ? explicitSpeed : undefined;
+        // The CORE work order supplies editor settings. The browser does not
+        // reinterpret the creator's sentence into a second command language.
         const filmPlanParameters = (executionPlan?.operations || [])
           .filter(operation => operation.studioId === "film")
           .reduce((combined, operation) => ({ ...combined, ...(operation.parameters || {}) }), {});
         const allowedFilmParameterKeys = [
           "title", "subtitle", "captions", "aspectRatio", "colour", "resolution",
-          "frameRate", "videoBitrate", "clipDuration", "trimStartSeconds", "trimEndSeconds",
-          "splitAtSeconds", "reorderClips", "playbackRate", "musicPlaybackRate", "zoom",
-          "panX", "panY", "rotation", "blur", "fitMode", "mirrorX", "mirrorY",
+          "frameRate", "videoBitrate", "targetDuration", "clipDuration", "trimStartSeconds",
+          "trimEndSeconds", "splitAtSeconds", "reorderClips", "playbackRate", "musicPlaybackRate",
+          "zoom", "panX", "panY", "rotation", "blur", "fitMode", "mirrorX", "mirrorY",
           "clipEffect", "vignette", "freezeFrame", "freezeFrameAt", "chromaKeyColor",
           "autoReframe", "stabilize", "motionTrack", "backgroundRemoval", "opticalFlow",
           "motionKeyframes", "overlayRequested", "overlayText", "overlayOpacity",
@@ -1515,78 +1400,14 @@ export default function StudioWorkspace({
         );
         setFilmEditCommand({
           id: "film-edit-" + Date.now().toString(36),
-           controllerStudio: executionPlan?.leadStudio || output?.orchestration?.leadStudio || studioId,
-           controllerAssignments: Array.isArray(executionPlan?.supportingStudios) ? [executionPlan.leadStudio, ...executionPlan.supportingStudios] : (Array.isArray(output?.orchestration?.selectedStudios) ? output.orchestration.selectedStudios : [studioId]),
-           controllerResponse: String(output?.response || "").slice(0, 3000),
+          controllerStudio: executionPlan?.leadStudio || studioId,
+          controllerAssignments: [executionPlan?.leadStudio || studioId, ...(executionPlan?.supportingStudios || [])],
+          controllerResponse: String(output?.response || "").slice(0, 3000),
           prompt: creatorMessage,
           executionPlan,
           sourceSearchCompleted: executionPlan?.researchRequired === true,
-          preserveTimeline: explicitEditOnly || !(/\b(create|make|produce|build|assemble|turn)\b[\s\S]{0,100}\b(film|video|movie|montage|reel|trailer|sequence|edit)\b/i.test(creatorMessage) && !/\b(?:preserve|keep)\b[\s\S]{0,35}\b(?:timeline|clips?)\b/i.test(creatorMessage)) ||
-            /\b(?:existing|current|already|keep)\b[\s\S]{0,45}\b(?:timeline|clips?|videos?)\b/i.test(creatorMessage) ||
-            /\b(?:keep|preserve)\b[\s\S]{0,35}\b(?:all|the)\b[\s\S]{0,20}\b(?:clips?|videos?)\b/i.test(creatorMessage),
-          autoDirector: !explicitEditOnly && /\b(create|make|produce|build|assemble|turn)\b[\s\S]{0,100}\b(film|video|movie|montage|reel|trailer|sequence|edit)\b/i.test(creatorMessage) && !/\b(?:preserve|keep)\b[\s\S]{0,35}\b(?:timeline|clips?)\b/i.test(creatorMessage),
-          targetDuration: inferTargetRuntime(creatorMessage, requestAssets.reduce((sum, asset) => sum + Number(asset.metadata?.durationSeconds || 0), 0)),
-          title: requestedTitle,
-          subtitle: requestedSubtitle,
-          captions: timedCaptions,
-          aspectRatio,
-          colour,
-          resolution,
-          frameRate: frameRateMatch ? Number(frameRateMatch[1]) : undefined,
-          videoBitrate: bitrateMatch ? Math.max(4, Math.min(12, Number(bitrateMatch[1]))) : undefined,
-          clipDuration: clipDuration ? Math.min(30, Math.max(1, clipDuration)) : undefined,
-          trimStartSeconds: trimStartSeconds ? Math.min(120, trimStartSeconds) : undefined,
-          trimEndSeconds: trimEndSeconds ? Math.min(120, trimEndSeconds) : undefined,
-          splitAtSeconds,
-          reorderClips,
-          playbackRate,
-          musicPlaybackRate,
-          zoom: Number.isFinite(zoomLevel) ? Math.max(0.5, Math.min(3, zoomLevel)) : cameraAngleZoom,
-          panX: panX || cameraAnglePanX || undefined,
-          panY: panY || cameraAnglePanY || undefined,
-          rotation: clipRotation || undefined,
-          blur: clipBlur,
-          fitMode,
-          mirrorX: mirrorX || undefined,
-          mirrorY: mirrorY || undefined,
-          clipEffect,
-          vignette: vignette || undefined,
-          freezeFrame: freezeFrame || undefined,
-          freezeFrameAt: freezeFrameMatch ? Math.max(0, Number(freezeFrameMatch[1])) : undefined,
-          chromaKeyColor,
-          autoReframe: autoReframe || cameraAngle || undefined,
-          stabilize: stabilize || undefined,
-          motionTrack: motionTrack || undefined,
-          backgroundRemoval: backgroundRemoval || undefined,
-          opticalFlow: opticalFlow || undefined,
-          motionKeyframes: motionKeyframes || undefined,
-          colourTemperature: colourTemperatureMatch ? Math.max(-100, Math.min(100, Number(colourTemperatureMatch[1]))) : undefined,
-          tint: tintMatch ? Math.max(-100, Math.min(100, Number(tintMatch[1]))) : undefined,
-          highlights: highlightsMatch ? Math.max(-100, Math.min(100, Number(highlightsMatch[1]))) : undefined,
-          shadows: shadowsMatch ? Math.max(-100, Math.min(100, Number(shadowsMatch[1]))) : undefined,
-          musicVolume: musicVolumeMatch ? Math.min(100, Number(musicVolumeMatch[1])) : undefined,
-          dialogueVolume: dialogueVolumeMatch ? Math.min(100, Number(dialogueVolumeMatch[1])) : undefined,
-          sfxVolume: sfxVolumeMatch ? Math.min(100, Number(sfxVolumeMatch[1])) : undefined,
-          audioFadeIn: fadeInMatch ? Math.min(10, Number(fadeInMatch[1])) : undefined,
-          audioFadeOut: fadeOutMatch ? Math.min(10, Number(fadeOutMatch[1])) : undefined,
-          muteDialogue,
-          muteMusic,
-          muteSfx,
-          beatSync,
-          brightness: brightnessMatch ? Math.max(50, Math.min(150, Number(brightnessMatch[1]))) : undefined,
-          contrast: contrastMatch ? Math.max(50, Math.min(150, Number(contrastMatch[1]))) : undefined,
-          saturation: saturationMatch ? Math.max(0, Math.min(200, Number(saturationMatch[1]))) : undefined,
-          overlayRequested: overlayRequested || /\bmemes?|reaction inserts?|funny cutaways?\b/i.test(creatorMessage),
-          overlayOpacity: overlayOpacityMatch ? Math.max(0, Math.min(100, Number(overlayOpacityMatch[1]))) : undefined,
-          overlayScale: overlayScaleMatch ? Math.max(5, Math.min(200, Number(overlayScaleMatch[1]))) : undefined,
-          overlayBlur: overlayBlurMatch ? Math.max(0, Math.min(24, Number(overlayBlurMatch[1]))) : undefined,
-          overlayPosition,
-          overlayMotion,
-          overlayEffect,
-          overlayBlendMode,
-          overlayChromaKey,
-          transition: requestedTransition || "fade"
-          // Structured CORE parameters take precedence over legacy local defaults.
+          preserveTimeline: executionPlan?.preserveExistingAssets !== false,
+          autoDirector: executionPlan?.mode === "create",
           ...safeFilmPlanParameters
         });
       }
