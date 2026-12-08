@@ -1422,6 +1422,8 @@ test("Explicit full Film production is normalized into executable Film-only oper
   assert.match(workspace, /isProductionContinuation/);
   assert.match(workspace, /filmProductionMessage/);
   assert.match(workspace, /requiresRealFootage/);
+  assert.match(workspace, /requiredFilmOperations/);
+  assert.match(workspace, /hasMissingFilmOperation/);
   assert.match(workspace, /addOperation\("search_videos"/);
   assert.match(workspace, /addOperation\("create_timeline"/);
   assert.match(workspace, /addOperation\("render_video"/);
