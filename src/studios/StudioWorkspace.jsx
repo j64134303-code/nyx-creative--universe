@@ -1373,14 +1373,15 @@ export default function StudioWorkspace({
         });
       }
       // Start Film production after research even when no direct file has imported yet. The editor can run independent audio/narration stages and keep the same command waiting for footage.
-      const asksForLocalEdit = executionPlan?.mode === "edit" ||
-        executionPlan?.operations?.some(operation => operation.studioId === "film") ||
-        (executionPlan?.mode === "research" && importedResearchSources.length > 0);
+      const filmOperations = (executionPlan?.operations || [])
+        .filter(operation => operation.studioId === "film" &&
+          ["edit_timeline", "create_timeline", "render_video"].includes(operation.operation));
+      const asksForLocalEdit = ["edit", "create", "handoff"].includes(executionPlan?.mode) &&
+        filmOperations.length > 0;
       if (asksForLocalEdit) {
-        // The CORE work order supplies editor settings. The browser does not
-        // reinterpret the creator's sentence into a second command language.
-        const filmPlanParameters = (executionPlan?.operations || [])
-          .filter(operation => operation.studioId === "film")
+        // Only concrete editor-capable Film operations enter the timeline.
+        // A research/import task or an empty plan must never masquerade as an edit.
+        const filmPlanParameters = filmOperations
           .reduce((combined, operation) => ({ ...combined, ...(operation.parameters || {}) }), {});
         const allowedFilmParameterKeys = [
           "title", "subtitle", "captions", "aspectRatio", "colour", "resolution",
