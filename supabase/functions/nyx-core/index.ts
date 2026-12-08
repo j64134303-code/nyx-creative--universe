@@ -212,6 +212,7 @@ type NYXResponse = {
     message: string;
   };
   productionStatus: "planning" | "preparing" | "ready" | "requires_service";
+  executionPlan: NYXExecutionPlan;
 };
 
 /* -------------------------
