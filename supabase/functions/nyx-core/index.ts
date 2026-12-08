@@ -7585,9 +7585,23 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!serviceRoleKey) throw new Error("Secure server-side media import is not configured. No file was saved.");
   const admin = createClient(SUPABASE_URL, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
-  const { data: existing, error: existingError } = await admin.from("nyx_project_assets").select("id, file_name, mime_type, size_bytes, created_at")
-    .eq("project_id", context.projectId).eq("user_id", context.user.id).eq("metadata->>sourceUrl", sourceUrl).maybeSingle();
-  if (existingError) throw new Error("NYX could not check for an earlier import. Please retry.");
+  // A source can have multiple earlier rows after failed/retried imports.
+  // Read a bounded project inventory, then match sourceUrl in JSON metadata locally.
+  const { data: priorAssets, error: existingError } = await admin.from("nyx_project_assets")
+    .select("id, file_name, mime_type, size_bytes, created_at, metadata")
+    .eq("project_id", context.projectId)
+    .eq("user_id", context.user.id)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (existingError) {
+    console.error("NYX research import duplicate check failed:", existingError);
+    throw new Error("NYX could not check existing project files: " + safeString(existingError.message, 240));
+  }
+  const existing = (priorAssets || []).find(asset => asset.metadata?.sourceUrl === sourceUrl);
+  if (existing) {
+    const { metadata: _metadata, ...publicAsset } = existing;
+    return new Response(JSON.stringify({ success: true, saved: true, alreadySaved: true, asset: publicAsset }), { status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" } });
+  }
   if (existing) return new Response(JSON.stringify({ success: true, saved: true, alreadySaved: true, asset: existing }), { status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" } });
   const response = await fetch(fileUrl.toString(), { method: "GET", redirect: "follow", headers: { "Accept": mediaType === "image" ? "image/*" : "video/*,application/octet-stream" }, signal: AbortSignal.timeout(45000) });
   if (!response.ok) throw new Error("The media host refused the download (HTTP " + response.status + ").");
