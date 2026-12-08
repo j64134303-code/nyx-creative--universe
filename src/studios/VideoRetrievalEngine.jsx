@@ -210,7 +210,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
               if (!["http:", "https:"].includes(page.protocol) || page.username || page.password) return null;
               const pageHost = page.hostname.replace(/^www\./i, "").toLowerCase();
               const supportedPage = pageHost === "archive.org" || pageHost.endsWith(".archive.org") ||
-                pageHost === "commons.wikimedia.org" || pageHost === "wikimedia.org";
+                pageHost === "commons.wikimedia.org";
               const fileHost = file?.hostname.replace(/^www\./i, "").toLowerCase() || "";
               const supportedFile = Boolean(file && file.protocol === "https:" && !file.username && !file.password &&
                 (fileHost === "archive.org" || fileHost.endsWith(".archive.org") || fileHost === "upload.wikimedia.org") &&
@@ -244,9 +244,14 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
                 verifiedDirectFile
               };
             }).filter(Boolean);
-          liveResearchNotice = liveVideoReferences.length
-            ? "Live web search returned " + liveVideoReferences.length + " unverified reference lead(s); they will not be treated as downloadable media."
-            : (data.research?.saveMessage || "Live research returned no video-file candidates.");
+          const verifiedFileCount = liveVideoReferences.filter(item => item.verifiedDirectFile).length;
+          const referenceCount = liveVideoReferences.length - verifiedFileCount;
+          liveResearchNotice = verifiedFileCount
+            ? "Live research found " + verifiedFileCount + " verified direct video file(s)" +
+              (referenceCount ? " and " + referenceCount + " player/reference-only lead(s)." : ".")
+            : referenceCount
+              ? "Live web search returned " + referenceCount + " reference lead(s), but no verified direct video files."
+              : (data.research?.saveMessage || "Live research returned no video-file candidates.");
         } catch (liveError) {
           liveResearchNotice = "Live research could not be completed: " + String(liveError?.message || "provider unavailable").slice(0, 220);
         }
