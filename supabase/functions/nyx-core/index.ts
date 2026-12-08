@@ -1458,17 +1458,9 @@ function detectSupportingStudios(
     })
     .map(studio => studio.id);
 
-  // A full film/video production is a shared production pipeline, not a
-  // two-studio consultation. Route specialist work to every relevant craft
-  // studio so the lead editor receives research, character, story/voice,
-  // music, sound and motion-design contributions in the same project.
-  const isFilmVideoCreation = leadStudioId === "film" &&
-    /\b(create|make|produce|generate|edit|assemble|build|turn|continue)\b/i.test(message) &&
-    /\b(video|film|movie|montage|reel|trailer|footage|clip|sequence|documentary)\b/i.test(message);
-  if (isFilmVideoCreation) {
-    return ["research", "characters", "voice", "music", "audio", "animation"];
-  }
-
+  // A specialist is assigned only when the creator explicitly names it or
+  // the request itself demonstrates a concrete dependency. Do not fan out
+  // every film command to unrelated studios.
   // Explicitly named collaborators take priority for other studio requests.
   if (explicitlyNamed.length > 0) return explicitlyNamed.slice(0, 2);
 
@@ -1506,29 +1498,14 @@ function detectSupportingStudios(
     }
   }
 
-  // Research is available as a supporting capability
-  // across every studio workflow.
-  const researchMatch = scored.find(
-    (item) => item.studioId === "research"
-  );
-
-  if (researchMatch) {
-    researchMatch.score += 2;
-  }
-
   const ranked = scored
     .filter((item) => item.score >= 2)
     .sort((a, b) => b.score - a.score)
     .slice(0, 2)
     .map((item) => item.studioId);
 
-  // Every substantive studio request must have at least one specialist
-  // handoff. If no keyword match is strong enough, use a declared dependency.
-  if (ranked.length === 0) {
-    const fallback = dependencies.find((id) => id !== leadStudioId) ??
-      STUDIOS.find((studio) => studio.id !== leadStudioId)?.id;
-    if (fallback) ranked.push(fallback);
-  }
+  // A focused request may be completed by its lead studio alone.
+  // Never invent a collaborator merely to make the workflow look coordinated.
 
   return ranked;
 }
@@ -2027,11 +2004,12 @@ function detectResearchRequest(
   const explicitResearch = RESEARCH_KEYWORDS.some((keyword) =>
     normalized.includes(normalizeStudioKeywordText(keyword))
   );
-  const isFilmVideoCreation = /\b(create|make|produce|generate|edit|assemble|build|turn)\b/.test(normalized) &&
-    /\b(video|film|montage|reel|trailer|footage|clip|sequence)\b/.test(normalized);
-  const isFootageDiscovery = /\b(find|search|discover|locate|source)\b/.test(normalized) &&
+  // Research is opt-in. Editing, creating or refining a project is not
+  // permission to browse, retrieve files or attach unrelated references.
+  // A direct request to find/source media remains an explicit retrieval task.
+  const isExplicitMediaDiscovery = /\b(find|search|discover|locate|source|retrieve|download)\b/.test(normalized) &&
     /\b(footage|videos?|clips?|photos?|images?|recordings?)\b/.test(normalized);
-  return explicitResearch || isFilmVideoCreation || isFootageDiscovery;
+  return explicitResearch || isExplicitMediaDiscovery;
 }
 
 /* -------------------------
