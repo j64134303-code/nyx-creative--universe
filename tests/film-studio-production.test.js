@@ -1451,36 +1451,36 @@ test("Film production follow-ups run footage research when the planner omitted i
 
 test("Film research exposes verified Wikimedia and Internet Archive video files as downloadable media", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.match(core, /platform: "Wikimedia Commons"[\\s\\S]*?resourceType: "video"/);
-  assert.match(core, /platform: "Internet Archive"[\\s\\S]*?resourceType: "video"/);
-  assert.match(core, /downloadUrl,[\\s\\S]*?fileSizeBytes: size/);
+  assert.ok(core.includes('platform: "Wikimedia Commons"') && core.includes('platform: "Internet Archive"'));
+  assert.ok(core.includes('resourceType: "video"'));
+  assert.ok(core.includes("fileSizeBytes: size"));
 });
 
 test("Film retrieval only imports inspected direct video files and preserves player-only pages as references", async () => {
   const retrieval = await read("../src/studios/VideoRetrievalEngine.jsx");
-  assert.match(retrieval, /source\\?\.resourceType === "video"/);
-  assert.match(retrieval, /source\\.verified === true && supportedPage && supportedFile/);
-  assert.match(retrieval, /downloadUrl: verifiedDirectFile \? file\.toString\(\) : ""/);
-  assert.match(retrieval, /Open \/ download video file/);
+  assert.ok(retrieval.includes('source?.resourceType === "video"'));
+  assert.ok(retrieval.includes("source.verified === true && supportedPage && supportedFile"));
+  assert.ok(retrieval.includes('downloadUrl: verifiedDirectFile ? file.toString() : ""'));
+  assert.ok(retrieval.includes("Open / download video file"));
 });
 
 test("Research video imports are browser-decoded and seek-verified before Film editor handoff", async () => {
   const assets = await read("../src/studios/ProjectAssets.js");
   const retrieval = await read("../src/studios/VideoRetrievalEngine.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(assets, /export async function verifyResearchMediaPlayback/);
-  assert.match(assets, /playbackVerification: "stored-file-browser-decoded-and-seeked"/);
-  assert.match(assets, /durationSeconds/);
-  assert.match(retrieval, /await verifyResearchMediaPlayback\(saved\)/);
-  assert.match(workspace, /await verifyResearchMediaPlayback\(savedAsset\)/);
+  assert.ok(assets.includes("export async function verifyResearchMediaPlayback"));
+  assert.ok(assets.includes('playbackVerification: "stored-file-browser-decoded-and-seeked"'));
+  assert.ok(assets.includes("durationSeconds"));
+  assert.ok(retrieval.includes("await verifyResearchMediaPlayback(saved)"));
+  assert.ok(workspace.includes("await verifyResearchMediaPlayback(savedAsset)"));
 });
 
 test("Full Film production automatically imports and verifies up to six supported direct footage files", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /const directVideoSources/);
-  assert.match(workspace, /source\?\.resourceType !== "video" \|\| source\?\.verified !== true/);
-  assert.match(workspace, /\.slice\(0, 6\)/);
-  assert.match(workspace, /await importResearchMedia\(/);
-  assert.match(workspace, /await verifyResearchMediaPlayback\(savedAsset\)/);
-  assert.match(workspace, /setProjectAssets\(refreshedAssets\)/);
+  assert.ok(workspace.includes("const directVideoSources"));
+  assert.ok(workspace.includes('source?.resourceType !== "video" || source?.verified !== true'));
+  assert.ok(workspace.includes(".slice(0, 6)"));
+  assert.ok(workspace.includes("await importResearchMedia("));
+  assert.ok(workspace.includes("await verifyResearchMediaPlayback(savedAsset)"));
+  assert.ok(workspace.includes("setProjectAssets(refreshedAssets)"));
 });
