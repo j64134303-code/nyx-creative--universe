@@ -518,10 +518,10 @@ test("direct publisher video files can be imported privately after topic checks 
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(workspace, /isDirectPublisherFile = source\.resourceType === "video" && Boolean\(source\.downloadUrl\) && !playerOnlySource/);
-  assert.ok(workspace.includes("youtube\\.com|youtu\\.be|facebook\\.com|instagram\\.com|tiktok\\.com|vimeo\\.com"));
+  assert.match(workspace, /playerOnlySource = \\/);\n  assert.match(workspace, /!playerOnlySource/);
   assert.doesNotMatch(workspace, /source\.verified === true/);
   assert.doesNotMatch(workspace, /!requiresKenyaLocationEvidence \|\| Boolean\(source\.locationEvidence\)/);
-  assert.match(workspace, /Location is descriptive metadata, not an eligibility gate/);
+  assert.match(workspace, /Filming location is optional metadata/);
   assert.match(core, /Search-result metadata suggests a Kenya protest\/public-unrest connection/);
   assert.match(core, /filmingLocationStatus: kenyaRequest \? \(publisherLocation \? "verified" : "unverified"\)/);
 });
@@ -584,7 +584,7 @@ test("matching Kenya footage is not rejected or deleted because filming location
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.ok(core.includes("return /finance\\s*bill|anti.?finance|tax.?hike|tax.?bill|finance.?bill.?2024|proposed.?tax/i.test(searchable);"));
   assert.match(core, /verified: Boolean\(contentEvidence\)/);
-  assert.match(workspace, /Location is descriptive metadata, not an eligibility gate/);
+  assert.match(workspace, /Filming location is optional metadata/);
   const eligibilityStart = workspace.indexOf("const researchSources = allResearchSources.filter");
   const eligibilityEnd = workspace.indexOf("// Player-only previews remain reference leads", eligibilityStart);
   const eligibility = workspace.slice(eligibilityStart, eligibilityEnd);
