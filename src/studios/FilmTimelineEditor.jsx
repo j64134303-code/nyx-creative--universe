@@ -1709,7 +1709,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const subtitlesStatus = captionStatus ? " Subtitles: " + captionStatus : "";
       const successMessage = "Your edited video has been exported as " + fileExtension.toUpperCase() + ". Open your phone Downloads to play or share it." + savedMessage + audioStatus + beatStatus + voiceStatus + subtitlesStatus;
       setMessage(successMessage);
-      if (autoCommand?.id && autoExportId) onAutoResult?.({ id: autoCommand.id, success: true, message: successMessage, videoUrl: url, fileName, mimeType });
+      if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: true, message: successMessage, videoUrl: url, fileName, mimeType });
     } catch (err) {
       if (recorder?.state && recorder.state !== "inactive") recorder.stop();
       const failureMessage = err.message || "NYX could not export this edit.";
