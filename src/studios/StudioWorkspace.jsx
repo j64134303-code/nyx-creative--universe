@@ -1175,7 +1175,6 @@ export default function StudioWorkspace({
           const sourceUrl = String(source.url || "");
           const title = String(source.title || "");
           const description = String(source.description || "");
-          const location = String(source.locationEvidence || "");
           const content = String(source.contentEvidence || "");
           const playerOnlySource = /youtube\\.com|youtu\\.be|facebook\\.com|instagram\\.com|tiktok\\.com|vimeo\\.com/i.test(platform + " " + sourceUrl);
           const isArchiveFile = ["Wikimedia Commons", "Internet Archive"].includes(platform);
