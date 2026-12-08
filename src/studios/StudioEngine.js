@@ -322,6 +322,7 @@ STUDIO RULES:
     provider: result.provider || "NYX CORE",
     model: result.model || null,
     orchestration: result.orchestration || null,
+    executionPlan: result.executionPlan && typeof result.executionPlan === "object" ? result.executionPlan : null,
     deliverables: Array.isArray(result.deliverables) ? result.deliverables : [],
     research: {
       requested: Boolean(result.research?.requested ?? result.researchRequested),
