@@ -1019,6 +1019,7 @@ export default function StudioWorkspace({
           }
           if (directVideoSources.length) {
             const refreshedAssets = await listProjectAssets({ projectId: projectForRequest });
+            requestAssets = refreshedAssets;
             setProjectAssets(refreshedAssets);
           }
           const footageSummary = directVideoSources.length
