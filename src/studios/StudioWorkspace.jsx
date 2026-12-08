@@ -2600,7 +2600,8 @@ export default function StudioWorkspace({
                   setProjectAssets(refreshed);
                 }}
                 onAutoResult={async result => {
-                  if (!result?.message) return;
+                  // Ignore delayed callbacks from an earlier chat command.
+                  if (!result?.message || !filmEditCommand?.id || result.id !== filmEditCommand.id) return;
                   if (result.success && result.videoUrl) setFilmRenderedVideo({ url: result.videoUrl, fileName: result.fileName || "nyx-edited-video" });
                   const item = {
                     id: "film-edit-result-" + result.id,
