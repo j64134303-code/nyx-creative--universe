@@ -1746,10 +1746,9 @@ function buildOrchestration(
 ): Orchestration {
   const leadStudioId = input.studio.id;
 
-  const recommendations = detectSupportingStudios(
-    input.message,
-    leadStudioId
-  );
+  // Raw-message keyword matching cannot authorize studio handoffs.
+  // The validated execution plan selects specialists after intent analysis.
+  const recommendations: string[] = [];
 
   const selectedStudios = mergeStudioSelections(
     leadStudioId,
@@ -1779,6 +1778,54 @@ function buildOrchestration(
     leadStudio: leadStudioId,
     selectedStudios,
     supportingStudios,
+    responsibilities,
+    reasons,
+    executionStatus: "planned"
+  };
+}
+
+function buildOrchestrationFromExecutionPlan(
+  input: Pick<RequestContext, "message" | "studio" | "selectionMode" | "selectedStudios">,
+  plan: NYXExecutionPlan
+): Orchestration {
+  const leadStudioId = input.studio.id;
+  const operationStudioIds = new Set(
+    plan.operations
+      .filter(operation => Boolean(getStudio(operation.studioId)))
+      .map(operation => operation.studioId)
+  );
+  const requestedSupport = new Set(
+    plan.supportingStudios.filter(studioId => Boolean(getStudio(studioId)))
+  );
+  const supporting = [...requestedSupport]
+    .filter(studioId => studioId !== leadStudioId && operationStudioIds.has(studioId))
+    .slice(0, 5);
+  const hasResearchOperation = plan.operations.some(operation => operation.studioId === "research");
+  const researchAuthorized = plan.researchRequired === true && hasResearchOperation;
+  if (researchAuthorized && leadStudioId !== "research" && !supporting.includes("research")) {
+    supporting.push("research");
+  }
+
+  const selectedStudios = [
+    leadStudioId,
+    ...input.selectedStudios.filter(studioId => studioId !== leadStudioId && Boolean(getStudio(studioId))),
+    ...supporting
+  ].filter((studioId, index, all) => all.indexOf(studioId) === index).slice(0, MAX_SELECTED_STUDIOS);
+
+  const responsibilities = buildStudioResponsibilities(selectedStudios, leadStudioId);
+  const reasons = buildStudioReasons(selectedStudios, input.message, leadStudioId, input.selectedStudios);
+  for (const studioId of supporting) {
+    const assigned = plan.operations
+      .filter(operation => operation.studioId === studioId)
+      .map(operation => operation.operation + ": " + JSON.stringify(operation.parameters).slice(0, 700));
+    if (assigned.length) responsibilities[studioId] = assigned;
+  }
+
+  return {
+    mode: input.selectionMode,
+    leadStudio: leadStudioId,
+    selectedStudios,
+    supportingStudios: selectedStudios.filter(studioId => studioId !== leadStudioId),
     responsibilities,
     reasons,
     executionStatus: "planned"
@@ -1862,7 +1909,7 @@ function formatOrchestrationContext(
     "- Respect creator permissions and approval requirements."
   );
   lines.push(
-    "- Collaboration is mandatory for substantive work: one lead studio and at least one relevant supporting studio."
+    "- Use a supporting studio only when the creator's interpreted request contains a concrete dependency and the authoritative execution plan assigns it an operation. A focused request may be completed by the lead studio alone."
   );
   lines.push(
     "- In manual mode, preserve creator choices and add only the minimum specialist handoff needed to prevent the lead studio carrying unrelated work alone."
@@ -6824,28 +6871,22 @@ async function handleNYXRequest(
     const attachmentAnalysis = await analyzeNYXAttachments(context.attachments);
     if (attachmentAnalysis) context.message = context.message + attachmentAnalysis;
 
-    // 2. Decide which studios should work together
-    const orchestration = buildOrchestration(context);
+    // 2. Start with a lead-only planning context. No message keywords may
+    // launch Research or supporting studios before the creator's intent is parsed.
+    const planningOrchestration = buildOrchestration(context);
 
-    // 3–4. Research and memory are independent; load them concurrently
-    // so the creator does not wait for two sequential network/database paths.
-    const [research, memory, initialProjectCanon] = await Promise.all([
-      createResearchResult(
-        detectResearchRequest(context.message),
-        context,
-        client
-      ),
-      loadMemoryContext(
-        client,
-        context.user.id,
-        context.projectId
-      ),
-      loadProjectCanon(
-        client,
-        context.user.id,
-        context.projectId
-      )
+    const [memory, initialProjectCanon] = await Promise.all([
+      loadMemoryContext(client, context.user.id, context.projectId),
+      loadProjectCanon(client, context.user.id, context.projectId)
     ]);
+    let research: ResearchResult = {
+      requested: false,
+      available: false,
+      verified: false,
+      saved: false,
+      saveMessage: "No research sources were saved.",
+      sources: []
+    };
 
     // Load the shared canon from the authenticated project record.
     let projectCanon = initialProjectCanon;
@@ -6921,6 +6962,24 @@ async function handleNYXRequest(
       memory.contextText = formatProjectCanonContext(projectCanon);
     }
 
+    // Interpret the request before any Research or specialist work starts.
+    // The plan is constrained by the active lead studio and concrete operations.
+    const planningResult = await generateNYXStructuredResponse(
+      context,
+      planningOrchestration,
+      memory,
+      research,
+      canonIntent
+    );
+    const plannedExecution = planningResult.parsed.executionPlan;
+    const researchAuthorized = plannedExecution.researchRequired === true &&
+      plannedExecution.operations.some(operation => operation.studioId === "research");
+    const orchestration = buildOrchestrationFromExecutionPlan(context, plannedExecution);
+
+    // Research is opt-in at the plan level and requires an explicit Research
+    // operation. Negative instructions and incidental terms cannot start it.
+    research = await createResearchResult(researchAuthorized, context, client);
+
     // Canon drafting/review is a creator approval stage, not a studio handoff.
     // A single-studio request is handled by one AI call. Do not create a
     // redundant task record or run a second lead-studio integration pass.
@@ -6975,13 +7034,15 @@ async function handleNYXRequest(
         generated = fallback;
       }
     } else {
-      generated = await generateNYXStructuredResponse(
-        context,
-        orchestration,
-        memory,
-        research,
-        canonIntent
-      );
+      generated = research.requested
+        ? await generateNYXStructuredResponse(
+            context,
+            orchestration,
+            memory,
+            research,
+            canonIntent
+          )
+        : planningResult;
 
       if (taskPlan.length > 0 && orchestration.selectedStudios.length > 1) {
         const collaboration = await executeStudioCollaboration(
