@@ -47,7 +47,7 @@ import {
   editStudioMessage,
   updateStudioConversationProject
 } from "./StudioEngine";
-import { deleteProjectAsset, importResearchMedia, listProjectAssets, saveProjectAsset } from "./ProjectAssets";
+import { deleteProjectAsset, importResearchMedia, verifyResearchMediaPlayback, listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import "./studios.css";
 import MessageContent from "../components/MessageContent";
 import FilmTimelineEditor from "./FilmTimelineEditor";
@@ -981,6 +981,56 @@ export default function StudioWorkspace({
             ...output,
             sources: [...(Array.isArray(output?.sources) ? output.sources : []), ...(Array.isArray(researchData.sources) ? researchData.sources : [])],
             research: researchData.research || { available: false, sources: [], saveMessage: "Research returned no structured source list." }
+          };
+          const directVideoSources = (Array.isArray(researchData.sources) ? researchData.sources : [])
+            .filter(source => {
+              if (source?.resourceType !== "video" || source?.verified !== true) return false;
+              try {
+                const page = new URL(String(source.url || ""));
+                const file = new URL(String(source.downloadUrl || ""));
+                const pageHost = page.hostname.replace(/^www\\./i, "").toLowerCase();
+                const fileHost = file.hostname.replace(/^www\\./i, "").toLowerCase();
+                const supportedPage = page.protocol === "https:" &&
+                  (pageHost === "archive.org" || pageHost.endsWith(".archive.org") || pageHost === "commons.wikimedia.org");
+                const supportedFile = file.protocol === "https:" &&
+                  (fileHost === "archive.org" || fileHost.endsWith(".archive.org") || fileHost === "upload.wikimedia.org") &&
+                  /\\.(mp4|webm|mov)$/i.test(file.pathname);
+                const size = Number(source.fileSizeBytes || 0);
+                return supportedPage && supportedFile && (!size || size <= 50 * 1024 * 1024);
+              } catch { return false; }
+            }).slice(0, 6);
+          let importedPlayableVideos = 0;
+          const footageImportErrors = [];
+          for (const source of directVideoSources) {
+            try {
+              const savedAsset = await importResearchMedia({
+                projectId: projectForRequest, studioId: "film", mediaType: "video",
+                source: {
+                  title: source.title, url: source.url, downloadUrl: source.downloadUrl,
+                  platform: source.platform, creator: source.creator, license: source.license,
+                  licenseUrl: source.licenseUrl, attribution: source.attribution,
+                  locationEvidence: source.locationEvidence, contentEvidence: source.contentEvidence,
+                  reuseStatus: source.reuseStatus || "reference-only"
+                }
+              });
+              await verifyResearchMediaPlayback(savedAsset);
+              importedPlayableVideos += 1;
+            } catch (importError) {
+              footageImportErrors.push(String(importError?.message || "A researched video could not be imported or played.").slice(0, 240));
+            }
+          }
+          if (directVideoSources.length) {
+            const refreshedAssets = await listProjectAssets({ projectId: projectForRequest });
+            setProjectAssets(refreshedAssets);
+          }
+          const footageSummary = directVideoSources.length
+            ? importedPlayableVideos + " of " + directVideoSources.length + " direct footage file(s) downloaded, saved and browser-playback verified."
+            : "No verified direct downloadable video files were returned by the archives; player-only references were not imported.";
+          output = {
+            ...output,
+            footageImport: { candidates: directVideoSources.length, playable: importedPlayableVideos, errors: footageImportErrors },
+            response: String(output?.response || "") + "\\n\\nFOOTAGE IMPORT: " + footageSummary +
+              (footageImportErrors.length ? " Import/playback errors: " + footageImportErrors.join(" | ") : "")
           };
         } catch (researchError) {
           output = {
