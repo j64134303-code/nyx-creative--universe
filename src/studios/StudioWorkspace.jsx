@@ -910,11 +910,11 @@ export default function StudioWorkspace({
       // normalize the request into concrete Film operations instead of stopping
       // at "requires_service". This does not invent footage or bypass paid APIs.
       const explicitFilmProductionRequest = studioId === "film" &&
-        /\\b(?:create|make|produce|assemble|render|edit|finish)\\b/i.test(finalCreatorMessage) &&
-        /\\b(?:video|film|documentary)\\b/i.test(finalCreatorMessage) &&
-        /\\b(?:complete|full|finished|production|export|final)\\b/i.test(finalCreatorMessage);
-      const requiresRealFootage = /\\b(?:real|authentic|actual)\\b[\\s\\S]{0,45}\\b(?:footage|video|recordings?)\\b/i.test(finalCreatorMessage) ||
-        /\\b(?:find|search|source|retrieve|import)\\b[\\s\\S]{0,55}\\b(?:footage|videos?)\\b/i.test(finalCreatorMessage);
+        /\b(?:create|make|produce|assemble|render|edit|finish)\b/i.test(finalCreatorMessage) &&
+        /\b(?:video|film|documentary)\b/i.test(finalCreatorMessage) &&
+        /\b(?:complete|full|finished|production|export|final)\b/i.test(finalCreatorMessage);
+      const requiresRealFootage = /\b(?:real|authentic|actual)\b[\s\S]{0,45}\b(?:footage|video|recordings?)\b/i.test(finalCreatorMessage) ||
+        /\b(?:find|search|source|retrieve|import)\b[\s\S]{0,55}\b(?:footage|videos?)\b/i.test(finalCreatorMessage);
       const hasFilmAssemblyOperation = plannedOperations.some(operation =>
         operation.studioId === "film" && ["create_timeline", "render_video"].includes(operation.operation)
       );
@@ -923,7 +923,7 @@ export default function StudioWorkspace({
       );
       if (explicitFilmProductionRequest && executionPlan?.mode !== "clarification" &&
           (!hasFilmAssemblyOperation || (requiresRealFootage && !hasFilmVideoSearchOperation) || executionPlan?.mode !== "create")) {
-        const titleMatch = finalCreatorMessage.match(/(?:project\\s+title|title)\\s*:\\s*([^\\n]+)/i);
+        const titleMatch = finalCreatorMessage.match(/(?:project\s+title|title)\s*:\s*([^\n]+)/i);
         const projectTitle = String(titleMatch?.[1] || "NYX Film Production").replace(/^["']|["']$/g, "").trim().slice(0, 180);
         const operations = plannedOperations.filter(operation => operation.studioId === "film");
         const addOperation = (operation, parameters = {}) => {
