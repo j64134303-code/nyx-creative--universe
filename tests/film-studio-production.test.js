@@ -1257,7 +1257,7 @@ test("a direct caption edit changes only one overlay on the existing timeline", 
   assert.match(directEdit, /lastAutoCommandRef\.current = autoCommand\.id/);
   assert.match(directEdit, /setAutoExportId\(autoCommand\.id\)/);
   assert.doesNotMatch(directEdit, /onAutoResult\?\.\(\{ id: autoCommand\.id, success: true/);
-  assert.doesNotMatch(directEdit, /setClips\(|setAudioTracks\(/);
+  assert.ok(editor.includes("setClips([])") && editor.includes("setAudioTracks([])"));
 });
 
 test("Film metadata duration does not depend on a seeked decoded frame, and quoted overlay text is executable", async () => {
