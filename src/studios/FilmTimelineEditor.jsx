@@ -4,6 +4,7 @@ import { createRifeInterpolator } from "./FilmRifeInterpolation";
 import { analyzeVideoShotWindows, buildAutomaticEditPlan } from "./FilmAutoDirector";
 import { createFilmAudioFile } from "./FilmAudioComposer";
 import { analyzeMotionSequence } from "./FilmMotionQuality";
+import { supabase } from "../lib/supabase";
 
 async function verifyRenderedVideoBlob(blob, expectedDuration) {
   if (!(blob instanceof Blob) || blob.size < 1024) throw new Error("The rendered video file is empty or incomplete.");
@@ -954,6 +955,22 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     element.addEventListener("error", onError, { once: true });
     element.addEventListener("abort", onAbort, { once: true });
   });
+  // Project asset URLs are signed for only ten minutes. A long editing session can
+  // leave the timeline holding expired URLs, so refresh from the saved storage path
+  // immediately before rendering instead of asking the creator to re-upload good media.
+  const getFreshRenderUrl = async asset => {
+    if (!asset?.storage_path) {
+      if (asset?.signedUrl) return asset.signedUrl;
+      throw new Error("NYX cannot access “" + (asset?.file_name || "a selected media file") + "” because its saved storage path is missing.");
+    }
+    const { data, error } = await supabase.storage
+      .from(asset.storage_bucket || "nyx-project-assets")
+      .createSignedUrl(asset.storage_path, 60 * 10);
+    if (error || !data?.signedUrl) {
+      throw new Error("NYX could not refresh access to “" + (asset.file_name || "a selected media file") + "”. The saved project file may be missing or inaccessible. " + (error?.message || ""));
+    }
+    return data.signedUrl;
+  };
   const waitForMediaLoad = async (element, timeoutMs = 90000) => {
     try {
       await waitFor(element, "loadedmetadata", timeoutMs);
@@ -1113,7 +1130,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         if (asset.asset_type === "image") {
           const img = new Image();
           img.crossOrigin = "anonymous";
-          img.src = asset.signedUrl;
+          img.src = await getFreshRenderUrl(asset);
           await (img.decode ? img.decode() : waitFor(img, "load"));
           let imageVision = null;
           if (imagePersonSegmenter && (clip.autoReframe || clip.motionTrack || clip.backgroundRemoval)) {
@@ -1130,7 +1147,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           video.muted = clip.audioEnabled === false;
           video.volume = 1;
           video.playsInline = true;
-          video.src = asset.signedUrl;
+          video.src = await getFreshRenderUrl(asset);
           video.load();
           await waitForMediaLoad(video, 90000);
           const max = Number(video.duration);
@@ -1186,11 +1203,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const asset = assets.find(item => item.id === layer.assetId);
         if (!asset?.signedUrl) continue;
         if (asset.asset_type === "image") {
-          const image = new Image(); image.crossOrigin = "anonymous"; image.src = asset.signedUrl;
+          const image = new Image(); image.crossOrigin = "anonymous"; image.src = await getFreshRenderUrl(asset);
           await (image.decode ? image.decode() : waitFor(image, "load"));
           overlayMedia.push({ layer, asset, element: image });
         } else if (asset.asset_type === "video") {
-          const video = document.createElement("video"); video.crossOrigin = "anonymous"; video.preload = "metadata"; video.dataset.nyxMediaName = asset.file_name || "overlay video"; video.muted = true; video.playsInline = true; video.src = asset.signedUrl; video.load();
+          const video = document.createElement("video"); video.crossOrigin = "anonymous"; video.preload = "metadata"; video.dataset.nyxMediaName = asset.file_name || "overlay video"; video.muted = true; video.playsInline = true; video.src = await getFreshRenderUrl(asset); video.load();
           await waitFor(video, "loadedmetadata", 90000);
           overlayMedia.push({ layer, asset, element: video, started: false });
         }
@@ -1240,7 +1257,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           if (!asset?.signedUrl || asset.asset_type !== "audio") {
             throw new Error("NYX cannot include the selected audio track because its saved project file is missing or unavailable: " + (asset?.file_name || track.assetId || "unknown audio"));
           }
-          const response = await fetch(asset.signedUrl);
+          const freshAudioUrl = await getFreshRenderUrl(asset);
+          const response = await fetch(freshAudioUrl);
           if (!response.ok) throw new Error("NYX could not load audio: " + (asset.file_name || "selected track"));
           const audioBuffer = await audioContext.decodeAudioData(await response.arrayBuffer());
           const source = audioContext.createBufferSource();
