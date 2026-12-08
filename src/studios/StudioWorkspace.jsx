@@ -919,7 +919,7 @@ export default function StudioWorkspace({
       let importedResearchSources = [];
       const hasVideoProjectAssets = requestAssets.some(asset => asset.asset_type === "video" && asset.signedUrl);
       const hasVisualProjectAssets = requestAssets.some(asset => ["image", "video"].includes(asset.asset_type) && asset.signedUrl);
-      const externalVideoLinkCount = (creatorMessage.match(/https?:\\/\\/(?:www\\.)?(?:youtube\\.com|youtu\\.be|facebook\\.com|instagram\\.com|tiktok\\.com|theguardian\\.com)[^\\s]*/gi) || []).length;
+      const externalVideoLinkCount = (creatorMessage.match(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be|facebook\.com|instagram\.com|tiktok\.com|theguardian\.com)[^\s]*/gi) || []).length;
 
       // NYX CORE is the sole planner for every Film chat command. The local
       // workspace consumes its structured execution plan; it does not decide
@@ -952,7 +952,7 @@ export default function StudioWorkspace({
       const isVagueFilmFeedback = executionPlan?.mode === "clarification";
       const isRealFootageOnlyRequest = asksForRealMedia && !isVideoCreationRequest;
       const isRunwayConnectionQuestion = studioId === "film" &&
-        /(?:is\\s+runway\\s+connected|check\\s+runway(?:'s)?\\s+(?:connection|status|credentials)|runway\\s+(?:connection|status|credentials)\\s+(?:check|status))/i.test(creatorMessage);
+        /(?:is\s+runway\s+connected|check\s+runway(?:'s)?\s+(?:connection|status|credentials)|runway\s+(?:connection|status|credentials)\s+(?:check|status))/i.test(creatorMessage);
 
       if (executionPlan?.mode === "create" && isVideoCreationRequest) {
         const recentCreatorBrief = buildOriginalVideoPrompt(previousMessages, creatorMessage);
