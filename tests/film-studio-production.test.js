@@ -1244,6 +1244,20 @@ test("Character Creation and all registered studios share the same NYX CORE requ
   assert.match(registry, /id: "research"/);
 });
 
+test("a direct caption edit changes only one overlay on the existing timeline", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const directEdit = editor.slice(
+    editor.indexOf("// Direct edits to an existing timeline are applied in-place."),
+    editor.indexOf("const editOnlyWithoutTimeline", editor.indexOf("// Direct edits to an existing timeline are applied in-place."))
+  );
+  assert.match(directEdit, /autoCommand\.preserveTimeline/);
+  assert.match(directEdit, /autoCommand\.overlayRequested/);
+  assert.match(directEdit, /setOverlayLayers\(current =>/);
+  assert.match(directEdit, /fontWeight: "900"/);
+  assert.match(directEdit, /lastAutoCommandRef\.current = autoCommand\.id/);
+  assert.doesNotMatch(directEdit, /setClips\(|setAudioTracks\(/);
+});
+
 test("Film metadata duration does not depend on a seeked decoded frame, and quoted overlay text is executable", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const durationReader = editor.slice(editor.indexOf("function readVideoDuration(url)"), editor.indexOf("\n}", editor.indexOf("function readVideoDuration(url)")) + 2);
@@ -1259,6 +1273,8 @@ test("Film metadata duration does not depend on a seeked decoded frame, and quot
 test("chat commands do not trigger unrequested research or unrelated studio fan-out", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const detection = core.slice(core.indexOf("function detectResearchRequest("), core.indexOf("/* -------------------------\n   2. RESEARCH REQUIREMENTS"));
+  assert.match(detection, /explicitlyForbidsResearch/);
+  assert.match(detection, /if \(explicitlyForbidsResearch\) return false/);
   assert.match(detection, /Research is opt-in/);
   assert.doesNotMatch(detection, /isFilmVideoCreation/);
   assert.match(detection, /return explicitResearch \|\| isExplicitMediaDiscovery/);
