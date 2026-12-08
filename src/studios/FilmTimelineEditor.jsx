@@ -2259,7 +2259,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                 const generatedFile = await createFilmAudioFile({
                   kind: task.type,
                   prompt: autoCommand.prompt,
-                  durationSeconds: Math.max(15, Math.min(90, Number(autoCommand.targetDuration || duration || 30))),
+                  durationSeconds: Math.max(15, Math.min(300, Number(autoCommand.targetDuration || duration || 30))),
                   commandId: autoCommand.id
                 });
                 const generatedAsset = await onSaveAudio(generatedFile, {
@@ -2267,7 +2267,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                   autoCommandId: autoCommand.id,
                   compositionType: task.type === "music" ? "procedural-original-score" : "procedural-original-soundscape",
                   prompt: String(autoCommand.prompt || "").slice(0, 1200),
-                  durationSeconds: Math.max(15, Math.min(90, Number(autoCommand.targetDuration || duration || 30))),
+                  durationSeconds: Math.max(15, Math.min(300, Number(autoCommand.targetDuration || duration || 30))),
                   sampleRate: 24000,
                   channels: 1,
                   generatedLocally: true,
