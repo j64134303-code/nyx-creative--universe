@@ -7593,7 +7593,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   if (Number(response.headers.get("content-length") || 0) > 50 * 1024 * 1024) throw new Error("This media file exceeds NYX's 50 MB import limit.");
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (!bytes.length || bytes.length > 50 * 1024 * 1024) throw new Error("The retrieved media is empty or exceeds NYX's 50 MB import limit.");
-  const mime = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  let mime = (response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   const head = new TextDecoder().decode(bytes.slice(0, 16));
   const imageSignature = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ||
     bytes[0] === 0x89 && head.slice(1,4) === "PNG" || head.startsWith("GIF87a") || head.startsWith("GIF89a") ||
@@ -7604,6 +7604,11 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   if (mediaType === "video" && (!(mime.startsWith("video/") || mime === "application/octet-stream") || !videoSignature)) throw new Error("The source did not return a recognised video file.");
   const extension = finalUrl.pathname.match(/\.(jpe?g|png|webp|gif|mp4|webm|mov|ogv|ogg|m4v)$/i)?.[1]?.toLowerCase() ||
     (mediaType === "image" ? (mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg") : (mime.includes("webm") ? "webm" : "mp4"));
+  if (mediaType === "video" && mime === "application/octet-stream") {
+    mime = extension === "webm" ? "video/webm"
+      : extension === "mov" ? "video/quicktime"
+        : extension === "ogv" || extension === "ogg" ? "video/ogg" : "video/mp4";
+  }
   const fileName = (sourceTitle.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/-+/g, "-").slice(0, 90) || "research-media") + "." + extension;
   const storagePath = context.user.id + "/" + context.projectId + "/" + crypto.randomUUID() + "-" + fileName;
   const { error: uploadError } = await admin.storage.from("nyx-project-assets").upload(storagePath, bytes, { contentType: mime, upsert: false });
