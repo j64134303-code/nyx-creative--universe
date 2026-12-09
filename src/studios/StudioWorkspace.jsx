@@ -8,6 +8,8 @@ import BeatMakerWorkspace from "./BeatMakerWorkspace";
 import GameProductionWorkspace from "./GameProductionWorkspace";
 import VoiceProductionWorkspace from "./VoiceProductionWorkspace";
 import ResearchProductionWorkspace from "./ResearchProductionWorkspace";
+import AudioProductionWorkspace from "./AudioProductionWorkspace";
+import AnimationProductionWorkspace from "./AnimationProductionWorkspace";
 
 class FilmWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -2694,6 +2696,14 @@ export default function StudioWorkspace({
         />}
         {studioId === "research" && <ResearchProductionWorkspace
           studioId={studioId}
+          projectId={projectId}
+          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+        />}
+        {studioId === "audio" && <AudioProductionWorkspace
+          projectId={projectId}
+          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+        />}
+        {studioId === "animation" && <AnimationProductionWorkspace
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
