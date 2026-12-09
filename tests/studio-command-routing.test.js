@@ -69,7 +69,7 @@ test("Marketing executes ad-copy requests as ad copy rather than creating an unr
  assert.match(marketing,/Actual Marketing deliverables received/);
  assert.doesNotMatch(marketing,/templates\.map\(\(t,i\)=>\(/);
  assert.match(core,/Do not issue arrange_music, create_melody or master_audio as completed Music jobs/);
- assert.match(core,/Use mix_audio only when the shared project contains the source audio files/);\n assert.match(core,/Do not issue edit_audio or master_audio as completed jobs/);
+ assert.match(core,/Use mix_audio when the creator asks to combine or edit existing audio/);\n assert.match(core,/Do not issue edit_audio or master_audio as completed jobs/);
 });
 test("Character Studio image jobs execute when another studio leads the shared project",()=>{
  assert.match(workspace,/operation\?\.operation === "generate_character" && operation\?\.studioId === "characters"/);
