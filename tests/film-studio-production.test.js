@@ -1254,6 +1254,23 @@ test("Character Creation and all registered studios share the same NYX CORE requ
   assert.match(registry, /id: "research"/);
 });
 
+test("Film character creation generates and stores a reusable visual identity through Character Studio", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const characterEngine = await read("../src/studios/CharacterCreationEngine.js");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const planner = await read("../src/studios/StudioEngine.js");
+  assert.match(workspace, /operation === "generate_character"/);
+  assert.match(workspace, /generateCharacterReference\(/);
+  assert.match(workspace, /identityReference/);
+  assert.match(characterEngine, /action: "character_generate_image"/);
+  assert.match(core, /async function handleCharacterImageGenerationRequest/);
+  assert.match(core, /verifyProjectOwnership\(client, user\.id, projectId\)/);
+  assert.match(core, /references\.push\(\{ type: "image_url", image_url: \{ url: signed\.signedUrl \} \}\)/);
+  assert.match(core, /storage\.from\("nyx-project-assets"\)\.upload\(storagePath, bytes/);
+  assert.match(core, /createdBy: "nyx-character-generation-engine"/);
+  assert.match(planner, /operation generate_character/);
+});
+
 test("a direct caption edit changes only one overlay on the existing timeline", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const directEdit = editor.slice(
