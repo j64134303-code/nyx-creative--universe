@@ -126,14 +126,18 @@ export function buildAutomaticEditPlan(assets, durations, options = {}) {
   const cinematic = /cinematic|documentary|storytelling|dramatic|film look/.test(prompt);
   const shotLength = fast ? 3.2 : emotional ? 5.8 : cinematic ? 5.2 : 4.4;
   const sources = (Array.isArray(assets) ? assets : []).map(asset => {
-    const duration = asset.asset_type === "image"
+    const rawDuration = asset.asset_type === "image"
       ? shotLength
       : Number(durations?.[asset.id] ?? asset.metadata?.durationSeconds ?? asset.metadata?.duration ?? 0);
+    const duration = Number.isFinite(rawDuration) && rawDuration > 0 ? rawDuration : 0;
     return { asset, duration };
   }).filter(item => item.asset?.signedUrl && (item.asset.asset_type === "image" || item.duration >= 1.5));
   const availableSeconds = sources.reduce((sum, item) => sum + item.duration, 0);
-  const targetSeconds = clamp(options.targetDuration || inferTargetRuntime(prompt, availableSeconds), 15, 3600);
-  if (!sources.length) return { clips: [], availableSeconds: 0, targetSeconds, complete: false };
+  const requestedDuration = Number(options.targetDuration);
+  const targetSeconds = clamp(Number.isFinite(requestedDuration) && requestedDuration > 0
+    ? requestedDuration
+    : inferTargetRuntime(prompt, availableSeconds), 15, 3600);
+  if (!sources.length) return { clips: [], availableSeconds: 0, targetSeconds, plannedSeconds: 0, complete: false };
 
   const pools = sources.map(({ asset, duration }) => {
     if (asset.asset_type === "image") return [{ start: 0, end: shotLength, score: 0 }];
