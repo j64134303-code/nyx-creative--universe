@@ -1104,6 +1104,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     let audioTrackSource = null;
     let rifeInterpolator = null;
     const fileName = `nyx-edit-${Date.now()}.mp4`;
+    const mimeType = "video/mp4";
     let raf = 0;
     let overlayMedia = [];
     let projectSavedBeforeExport = false;
@@ -1356,6 +1357,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         quality: new Quality({ bitrate: Math.max(500000, Number(videoBitrate) * 1000000 || 4000000) })
       });
       output.addVideoTrack(videoSource, { frameRate: frameRateValue });
+      let encoderError = null;
       const mixedAudioTrack = stream.getAudioTracks?.()[0];
       if (mixedAudioTrack) {
         if (typeof window.AudioEncoder === "undefined") throw new Error("This browser cannot encode AAC audio for the MP4. Update Chrome or check this device's WebCodecs audio support.");
@@ -1367,7 +1369,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         audioTrackSource.errorPromise?.catch(error => { encoderError = error; });
       }
       await output.start();
-      let encoderError = null;
 
 
       const stabilizationCanvas = document.createElement("canvas");
