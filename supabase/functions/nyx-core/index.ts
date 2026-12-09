@@ -1199,93 +1199,6 @@ function getSafeErrorMessage(
    1. STUDIO KNOWLEDGE
 ------------------------- */
 
-const STUDIO_KEYWORDS: Record<string, string[]> = {
-  film: [
-    "film", "movie", "cinema", "screenplay", "script",
-    "scene", "director", "cinematography", "trailer",
-    "short film", "video production", "visual storytelling"
-  ],
-
-  music: [
-    "music", "song", "beat", "melody", "instrumental",
-    "lyrics", "album", "soundtrack", "compose",
-    "composition", "music production"
-  ],
-
-  books: [
-    "book", "novel", "ebook", "chapter", "writing",
-    "author", "manuscript", "publish", "editing",
-    "story", "fiction", "nonfiction"
-  ],
-
-  voice: [
-    "voice", "voiceover", "dialogue", "character voice",
-    "accent", "pitch", "narration", "speech",
-    "voice acting", "voice sample", "voice recording"
-  ],
-
-  games: [
-    "game", "gaming", "gameplay", "player", "level",
-    "quest", "game design", "game mechanics",
-    "game world", "interactive story"
-  ],
-
-  marketing: [
-    "marketing", "advert", "advertising", "campaign",
-    "brand", "promotion", "social media", "audience",
-    "product launch", "content strategy"
-  ],
-
-  characters: [
-    "character", "characters", "personality",
-    "backstory", "character design", "hero",
-    "villain", "protagonist", "antagonist",
-    "character development"
-  ],
-
-  audio: [
-    "audio", "sound effects", "sfx", "podcast",
-    "mixing", "mastering", "sound design",
-    "background sound", "audio editing"
-  ],
-
-  animation: [
-    "animation", "animated", "cartoon", "2d", "3d",
-    "motion graphics", "animate", "visual effects",
-    "animated film"
-  ],
-
-  comedy: [
-    "comedy", "funny", "joke", "humour", "humor",
-    "sketch", "satire", "parody", "stand up",
-    "comic scene"
-  ],
-
-  audiobooks: [
-    "audiobook", "audio book", "book narration",
-    "narrate a book", "chapter audio",
-    "audiobook production", "listen to my book"
-  ],
-
-  research: [
-    "research", "investigate", "discover",
-    "references", "trends", "facts", "sources",
-    "inspiration", "market research",
-    "creative research", "reference material",
-    "ancient history", "mythology", "folklore",
-    "archaeology", "traditional knowledge",
-    "historical sources", "current trends",
-    "emerging technology"
-  ]
-};
-
-/* -------------------------
-   2. STUDIO COLLABORATION
-   Dependencies describe useful
-   working relationships, not
-   automatic execution.
-------------------------- */
-
 const STUDIO_DEPENDENCIES: Record<string, string[]> = {
   film: [
     "research", "characters", "voice",
@@ -1362,45 +1275,12 @@ function normalizeStudioKeywordText(
 }
 
 /* -------------------------
-   4. KEYWORD MATCHING
-------------------------- */
-
-function getStudioMatchScore(
-  message: string,
-  studioId: string
-): number {
-  const normalizedMessage =
-    ` ${normalizeStudioKeywordText(message)} `;
-
-  const keywords = STUDIO_KEYWORDS[studioId] ?? [];
-
-  let score = 0;
-
-  for (const keyword of keywords) {
-    const normalizedKeyword =
-      normalizeStudioKeywordText(keyword);
-
-    if (!normalizedKeyword) continue;
-
-    if (
-      normalizedMessage.includes(
-        ` ${normalizedKeyword} `
-      )
-    ) {
-      score += normalizedKeyword.includes(" ") ? 4 : 2;
-    }
-  }
-
-  return score;
-}
-
-/* -------------------------
    5. RECOMMENDATION REASONS
 ------------------------- */
 
 function getStudioRecommendationReason(
   studioId: string,
-  message: string,
+  _message: string,
   leadStudioId: string
 ): string {
   const studio = getStudio(studioId);
@@ -1412,21 +1292,6 @@ function getStudioRecommendationReason(
 
   if (studioId === leadStudioId) {
     return `${studio.name} is leading the project because it is the creator's selected main studio.`;
-  }
-
-  const normalizedMessage =
-    normalizeStudioKeywordText(message);
-
-  const matchedKeyword =
-    (STUDIO_KEYWORDS[studioId] ?? []).find(
-      (keyword) =>
-        normalizedMessage.includes(
-          normalizeStudioKeywordText(keyword)
-        )
-    );
-
-  if (matchedKeyword) {
-    return `${studio.name} is recommended because your request relates to ${matchedKeyword}.`;
   }
 
   const leadDependencies =
