@@ -60,7 +60,8 @@ test("Marketing executes ad-copy requests as ad copy rather than creating an unr
  const marketing=readFileSync(new URL("../src/studios/MarketingProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.match(marketing,/op\.operation==="write_ad_copy"/);
  assert.match(marketing,/returnedDeliverables\.map/);
- assert.match(marketing,/Ad copy/);
+ assert.match(marketing,/Actual Marketing deliverables received/);
+ assert.doesNotMatch(marketing,/templates\.map\(\(t,i\)=>\(/);
  assert.match(core,/Do not issue arrange_music, create_melody, mix_audio or master_audio as completed audio jobs/);
  assert.match(core,/Do not issue edit_audio, mix_audio or master_audio as completed jobs/);
 });
