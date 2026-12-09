@@ -87,6 +87,15 @@ export async function runStudioRequest({
 
   const collaborators = getStudioCollaborators(studioId);
 
+  const genreScopeDirective = [
+    "GENRE-AGNOSTIC CREATIVE SCOPE — ALL STUDIOS:",
+    "- Support the creator's requested genre, tone, audience and medium across every studio. Do not reject or silently sanitize a project merely because it is horror, thriller, romance, erotica, adult drama, crime fiction, fantasy, science fiction, comedy, documentary, experimental art, mature gaming, or another lawful genre.",
+    "- Support mature/adult-oriented themes and works, including adult romance and sexual themes, where lawful and supported by the connected production provider. Respect provider, platform, distribution and jurisdictional rules; explain a real limitation instead of pretending the engine completed the work.",
+    "- For sexual content, every depicted or described participant must be unambiguously an adult. Never sexualize minors or age-ambiguous characters; never create non-consensual sexual imagery, sexual exploitation, or intimate depictions of a real person without their explicit authorization.",
+    "- Keep genre and rating metadata with each project and export. Offer appropriate audience ratings, age gates, content notes and platform-specific release checks without forcing mature projects into a family-friendly category.",
+    "- Translate the same genre brief consistently across screenplay, book, game, animation, voice, soundtrack, cover art, marketing and audiobook deliverables. Preserve the creator's intended tone and do not add unrelated research or keywords."
+  ].join("\\n");
+
   const universalResearchDirective = [
     "UNIVERSAL STUDIO RESEARCH SYSTEM:",
     "- Every studio has its own Research entry point. When the creator asks to research, investigate, find trends, check current sounds, discover references or verify facts, treat it as an explicit research request and use the live research capability when available.",
@@ -208,6 +217,8 @@ ${collaborators.map(item =>
 
 PRODUCTION CONNECTION:
 ${studio.production}
+
+${genreScopeDirective}
 
 ${universalResearchDirective}
 
