@@ -2724,7 +2724,8 @@ export default function StudioWorkspace({
           <summary>Research & Discovery · {studio.name}</summary>
           <ResearchProductionWorkspace
             execution={studioExecution ? { ...studioExecution, studioId: "research" } : null}
-            studioId={studioId}
+            studioId="research"
+            requestingStudioId={studioId}
             projectId={projectId}
             onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
           />
