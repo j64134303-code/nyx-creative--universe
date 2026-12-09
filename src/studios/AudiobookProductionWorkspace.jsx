@@ -58,20 +58,20 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
     if (operation.operation === "assemble_audiobook") {
       handledExecution.current = execution.id;
       if (!projectId) { setError("Audiobook assembly needs a saved NYX project."); return; }
-      const nextTitle = String(params.title || title || "NYX Audiobook");
-      setTitle(nextTitle);
       (async () => {
         setBusy("assemble"); setError(""); setStatus("Loading saved audiobook chapters…");
         try {
           const assets = await listProjectAssets({ projectId, studioId: "audiobooks" });
-          const chapterAssets = assets
-            .filter(asset => asset.asset_type === "audio" &&
-              asset.metadata?.deliverableType === "audiobook-chapter-wav" &&
-              asset.signedUrl)
+          const candidates = assets.filter(asset => asset.asset_type === "audio" &&
+            asset.metadata?.deliverableType === "audiobook-chapter-wav" && asset.signedUrl);
+          const nextTitle = String(params.title || candidates[0]?.metadata?.bookTitle || title || "NYX Audiobook").trim();
+          const chapterAssets = candidates
+            .filter(asset => String(asset.metadata?.bookTitle || "").trim().toLowerCase() === nextTitle.toLowerCase())
             .sort((a, b) => Number(a.metadata?.chapterIndex ?? 0) - Number(b.metadata?.chapterIndex ?? 0));
           if (!chapterAssets.length) {
-            throw new Error("No saved audiobook chapter WAVs were found in this project. Narrate the chapters first.");
+            throw new Error("No saved chapter WAVs for “" + nextTitle + "” were found in this project. Narrate its chapters first.");
           }
+          setTitle(nextTitle);
           const chapterBlobs = [];
           for (const asset of chapterAssets) {
             const response = await fetch(asset.signedUrl);
