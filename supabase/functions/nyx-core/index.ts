@@ -1454,6 +1454,7 @@ function detectSupportingStudios(
   // Routing is performed by the structured NYX planner using the full request,
   // project context and concrete executable capabilities. Do not infer studio
   // assignments from keyword lists or phrase matches in the client request.
+  // Never invent a collaborator; the structured planner must assign concrete executable work.
   return [];
 }
 
