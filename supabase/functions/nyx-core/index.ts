@@ -7616,7 +7616,10 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   const admin = createClient(SUPABASE_URL, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
   // A source can have multiple earlier rows after failed/retried imports.
   // Read a bounded project inventory, then match sourceUrl in JSON metadata locally.
-  const { data: priorAssets, error: existingError } = await admin.from("nyx_project_assets")
+  // Read through the authenticated owner-scoped client. The service-role
+  // key is reserved for private Storage operations; this table read must obey
+  // the creator's RLS policy and must not depend on elevated table grants.
+  const { data: priorAssets, error: existingError } = await client.from("nyx_project_assets")
     .select("id, file_name, mime_type, size_bytes, created_at, metadata")
     .eq("project_id", context.projectId)
     .eq("user_id", context.user.id)
@@ -7629,9 +7632,11 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   const existing = (priorAssets || []).find(asset => asset.metadata?.sourceUrl === sourceUrl);
   if (existing) {
     const { metadata: _metadata, ...publicAsset } = existing;
-    return new Response(JSON.stringify({ success: true, saved: true, alreadySaved: true, asset: publicAsset }), { status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ success: true, saved: true, alreadySaved: true, asset: publicAsset }), {
+      status: 200,
+      headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" }
+    });
   }
-  if (existing) return new Response(JSON.stringify({ success: true, saved: true, alreadySaved: true, asset: existing }), { status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" } });
   const downloadHeaders = { "Accept": mediaType === "image" ? "image/*" : mediaType === "audio" ? "audio/*,application/octet-stream" : mediaType === "document" ? "application/pdf,application/epub+zip,application/vnd.openxmlformats-officedocument.*,text/plain,text/csv,application/json,application/octet-stream" : "video/*,application/octet-stream" };
   let response = await fetch(fileUrl.toString(), {
     method: "GET", redirect: "follow", headers: downloadHeaders, signal: AbortSignal.timeout(45000)
@@ -7738,7 +7743,10 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
     publicationReuseStatus: reuseStatus === "reuse-cleared" ? "source-licence-cleared" : "permission-not-established",
     privateDraftNotice: reuseStatus === "reuse-cleared" ? "" : "Imported for private working-draft use only. Public reuse permission is not established; obtain permission before publication."
   };
-  const { data: asset, error: recordError } = await admin.from("nyx_project_assets").insert({
+  // Insert the asset row through the authenticated client so RLS enforces
+  // project ownership. Storage remains private and is uploaded with the server
+  // client above; on a row failure the uploaded object is removed.
+  const { data: asset, error: recordError } = await client.from("nyx_project_assets").insert({
     project_id: context.projectId, user_id: context.user.id, studio_id: context.studio.id, asset_type: mediaType,
     storage_bucket: "nyx-project-assets", storage_path: storagePath, file_name: fileName, mime_type: mime, size_bytes: bytes.length, metadata
   }).select("id, file_name, mime_type, size_bytes, created_at").single();
