@@ -7575,7 +7575,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   });
   if (!context.projectId || !isValidUUID(context.projectId)) throw new Error("Select a saved NYX project before importing media.");
   const mediaType = safeString(body.mediaType, 12).toLowerCase();
-  if (mediaType !== "image" && mediaType !== "video") throw new Error("Only image and video research imports are supported.");
+  if (!["image", "video", "audio"].includes(mediaType)) throw new Error("Only verified image, video and audio research imports are supported.");
   const downloadUrl = safeString(body.downloadUrl, 3000);
   const sourceUrl = safeString(body.sourceUrl, 3000);
   const sourceTitle = safeString(body.sourceTitle, 240) || "Research media";
@@ -7585,6 +7585,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
     const host = value.hostname.toLowerCase();
     return value.protocol === "https:" && !value.username && !value.password && (
       host === "upload.wikimedia.org" || host === "commons.wikimedia.org" || host === "archive.org" || host.endsWith(".archive.org") ||
+      host === "freesound.org" || host.endsWith(".freesound.org") ||
       host === "pexels.com" || host.endsWith(".pexels.com") || host === "pixabay.com" || host.endsWith(".pixabay.com") ||
       host === "coverr.co" || host.endsWith(".coverr.co") || host === "mixkit.co" || host.endsWith(".mixkit.co") ||
       host === "videvo.net" || host.endsWith(".videvo.net")
@@ -7615,7 +7616,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
     return new Response(JSON.stringify({ success: true, saved: true, alreadySaved: true, asset: publicAsset }), { status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" } });
   }
   if (existing) return new Response(JSON.stringify({ success: true, saved: true, alreadySaved: true, asset: existing }), { status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" } });
-  const downloadHeaders = { "Accept": mediaType === "image" ? "image/*" : "video/*,application/octet-stream" };
+  const downloadHeaders = { "Accept": mediaType === "image" ? "image/*" : mediaType === "audio" ? "audio/*,application/octet-stream" : "video/*,application/octet-stream" };
   let response = await fetch(fileUrl.toString(), {
     method: "GET", redirect: "follow", headers: downloadHeaders, signal: AbortSignal.timeout(45000)
   });
@@ -7623,7 +7624,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   // Internet Archive's public download gateway can reject an otherwise valid
   // file URL while its item metadata exposes working storage mirrors. Resolve
   // the exact requested filename and retry those mirrors before failing.
-  if (!response.ok && pageUrl.hostname === "archive.org" && mediaType === "video") {
+  if (!response.ok && pageUrl.hostname === "archive.org" && (mediaType === "video" || mediaType === "audio")) {
     try {
       const pageParts = pageUrl.pathname.split("/").filter(Boolean);
       const identifier = pageParts[0] === "details" ? decodeURIComponent(pageParts[1] || "") : "";
@@ -7682,14 +7683,25 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
     head.slice(0,4) === "RIFF" && head.slice(8,12) === "WEBP";
   const videoSignature = head.slice(4,8) === "ftyp" || bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3 ||
     head.startsWith("OggS") || head.startsWith("RIFF") || head.startsWith("FLV");
+  const audioSignature = head.startsWith("ID3") || bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0 ||
+    head.startsWith("RIFF") && head.slice(8,12) === "WAVE" || head.startsWith("OggS") ||
+    head.startsWith("fLaC") || head.slice(4,8) === "ftyp";
   if (mediaType === "image" && (!mime.startsWith("image/") || !imageSignature)) throw new Error("The source did not return a recognised image file.");
   if (mediaType === "video" && (!(mime.startsWith("video/") || mime === "application/octet-stream") || !videoSignature)) throw new Error("The source did not return a recognised video file.");
-  const extension = finalUrl.pathname.match(/\.(jpe?g|png|webp|gif|mp4|webm|mov|ogv|ogg|m4v)$/i)?.[1]?.toLowerCase() ||
-    (mediaType === "image" ? (mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg") : (mime.includes("webm") ? "webm" : "mp4"));
+  if (mediaType === "audio" && (!(mime.startsWith("audio/") || mime === "application/octet-stream" || mime === "video/mp4") || !audioSignature)) throw new Error("The source did not return a recognised audio file.");
+  const extension = finalUrl.pathname.match(/\.(jpe?g|png|webp|gif|mp4|webm|mov|ogv|ogg|m4v|mp3|wav|m4a|flac|aac)$/i)?.[1]?.toLowerCase() ||
+    (mediaType === "image" ? (mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg")
+      : mediaType === "audio" ? (mime.includes("wav") ? "wav" : mime.includes("ogg") ? "ogg" : mime.includes("flac") ? "flac" : mime.includes("mp4") ? "m4a" : "mp3")
+      : (mime.includes("webm") ? "webm" : "mp4"));
   if (mediaType === "video" && mime === "application/octet-stream") {
     mime = extension === "webm" ? "video/webm"
       : extension === "mov" ? "video/quicktime"
         : extension === "ogv" || extension === "ogg" ? "video/ogg" : "video/mp4";
+  }
+  if (mediaType === "audio" && mime === "application/octet-stream") {
+    mime = extension === "wav" ? "audio/wav" : extension === "ogg" ? "audio/ogg"
+      : extension === "flac" ? "audio/flac" : extension === "m4a" ? "audio/mp4"
+        : extension === "aac" ? "audio/aac" : "audio/mpeg";
   }
   const fileName = (sourceTitle.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/-+/g, "-").slice(0, 90) || "research-media") + "." + extension;
   const storagePath = context.user.id + "/" + context.projectId + "/" + crypto.randomUUID() + "-" + fileName;
