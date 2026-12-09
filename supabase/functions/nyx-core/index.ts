@@ -7732,7 +7732,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   });
   if (!context.projectId || !isValidUUID(context.projectId)) throw new Error("Select a saved NYX project before importing media.");
   const mediaType = safeString(body.mediaType, 12).toLowerCase();
-  if (!["image", "video", "audio"].includes(mediaType)) throw new Error("Only verified image, video and audio research imports are supported.");
+  if (!["image", "video", "audio", "document"].includes(mediaType)) throw new Error("Only verified image, video, audio and document research imports are supported.");
   const downloadUrl = safeString(body.downloadUrl, 3000);
   const sourceUrl = safeString(body.sourceUrl, 3000);
   const sourceTitle = safeString(body.sourceTitle, 240) || "Research media";
@@ -7777,7 +7777,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
     return new Response(JSON.stringify({ success: true, saved: true, alreadySaved: true, asset: publicAsset }), { status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" } });
   }
   if (existing) return new Response(JSON.stringify({ success: true, saved: true, alreadySaved: true, asset: existing }), { status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" } });
-  const downloadHeaders = { "Accept": mediaType === "image" ? "image/*" : mediaType === "audio" ? "audio/*,application/octet-stream" : "video/*,application/octet-stream" };
+  const downloadHeaders = { "Accept": mediaType === "image" ? "image/*" : mediaType === "audio" ? "audio/*,application/octet-stream" : mediaType === "document" ? "application/pdf,application/epub+zip,application/vnd.openxmlformats-officedocument.*,text/plain,text/csv,application/json,application/octet-stream" : "video/*,application/octet-stream" };
   let response = await fetch(fileUrl.toString(), {
     method: "GET", redirect: "follow", headers: downloadHeaders, signal: AbortSignal.timeout(45000)
   });
@@ -7847,10 +7847,13 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   const audioSignature = head.startsWith("ID3") || bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0 ||
     head.startsWith("RIFF") && head.slice(8,12) === "WAVE" || head.startsWith("OggS") ||
     head.startsWith("fLaC") || head.slice(4,8) === "ftyp";
+  const documentSignature = head.startsWith("%PDF-") || (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) ||
+    (bytes.length > 0 && !bytes.slice(0, 2048).includes(0));
   if (mediaType === "image" && (!mime.startsWith("image/") || !imageSignature)) throw new Error("The source did not return a recognised image file.");
   if (mediaType === "video" && (!(mime.startsWith("video/") || mime === "application/octet-stream") || !videoSignature)) throw new Error("The source did not return a recognised video file.");
   if (mediaType === "audio" && (!(mime.startsWith("audio/") || mime === "application/octet-stream" || mime === "video/mp4") || !audioSignature)) throw new Error("The source did not return a recognised audio file.");
-  const extension = finalUrl.pathname.match(/\.(jpe?g|png|webp|gif|mp4|webm|mov|ogv|ogg|m4v|mp3|wav|m4a|flac|aac)$/i)?.[1]?.toLowerCase() ||
+  if (mediaType === "document" && (!documentSignature || !/^(pdf|docx|xlsx|pptx|epub|csv|json|txt)$/.test(extension) || !(/^(application\/pdf|application\/epub\+zip|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation)|text\/(plain|csv)|application\/json)$/.test(mime)))) throw new Error("The source did not return a supported, verifiable document file.");
+  const extension = finalUrl.pathname.match(/\.(jpe?g|png|webp|gif|mp4|webm|mov|ogv|ogg|m4v|mp3|wav|m4a|flac|aac|pdf|docx|xlsx|pptx|epub|csv|json|txt)$/i)?.[1]?.toLowerCase() ||
     (mediaType === "image" ? (mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg")
       : mediaType === "audio" ? (mime.includes("wav") ? "wav" : mime.includes("ogg") ? "ogg" : mime.includes("flac") ? "flac" : mime.includes("mp4") ? "m4a" : "mp3")
       : (mime.includes("webm") ? "webm" : "mp4"));
@@ -7858,6 +7861,9 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
     mime = extension === "webm" ? "video/webm"
       : extension === "mov" ? "video/quicktime"
         : extension === "ogv" || extension === "ogg" ? "video/ogg" : "video/mp4";
+  }
+  if (mediaType === "document" && mime === "application/octet-stream") {
+    mime = extension === "pdf" ? "application/pdf" : extension === "epub" ? "application/epub+zip" : extension === "docx" ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : extension === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : extension === "pptx" ? "application/vnd.openxmlformats-officedocument.presentationml.presentation" : extension === "csv" ? "text/csv" : extension === "json" ? "application/json" : "text/plain";
   }
   if (mediaType === "audio" && mime === "application/octet-stream") {
     mime = extension === "wav" ? "audio/wav" : extension === "ogg" ? "audio/ogg"
