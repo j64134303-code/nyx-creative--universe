@@ -7634,7 +7634,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
               try {
                 const mirrorBase = new URL("https://" + String(mirror));
                 if (!allowedHost(mirrorBase)) continue;
-                const mirrorUrl = new URL(directory.replace(/^\\/+|\\/+$/g, "") + "/" + encodeURIComponent(fileNameFromUrl), mirrorBase);
+                const mirrorUrl = new URL(directory.split("/").filter(Boolean).join("/") + "/" + encodeURIComponent(fileNameFromUrl), mirrorBase);
                 if (!allowedHost(mirrorUrl)) continue;
                 const mirrorResponse = await fetch(mirrorUrl.toString(), {
                   method: "GET", redirect: "follow", headers: downloadHeaders, signal: AbortSignal.timeout(45000)
