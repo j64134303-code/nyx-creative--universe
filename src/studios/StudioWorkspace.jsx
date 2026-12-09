@@ -840,6 +840,40 @@ export default function StudioWorkspace({
         await updateStudioConversationProject({ conversationId: threadId, projectId: projectForRequest });
       }
 
+      // Film opens a clean chat thread, but production follow-ups must retain
+      // the creator's original brief from another conversation in the same
+      // project. Recover only visible, same-project history; never mix projects.
+      let projectHistoryMessages = previousMessages;
+      const hasSubstantiveCurrentBrief = previousMessages.some(item =>
+        item?.role === "user" &&
+        typeof item.content === "string" &&
+        item.content.trim().length >= 80 &&
+        /\b(video|film|production|story|scene|edit|create)\b/i.test(item.content)
+      );
+      if (studioId === "film" && projectForRequest && !hasSubstantiveCurrentBrief) {
+        const priorProjectConversations = conversations
+          .filter(item => item.id !== threadId && item.project_id === projectForRequest)
+          .sort((a, b) => new Date(b.updated_at || b.created_at || 0).getTime() - new Date(a.updated_at || a.created_at || 0).getTime())
+          .slice(0, 5);
+        for (const priorConversation of priorProjectConversations) {
+          try {
+            const priorMessages = await listStudioMessages(priorConversation.id);
+            const containsOriginalBrief = priorMessages.some(item =>
+              item?.role === "user" &&
+              typeof item.content === "string" &&
+              item.content.trim().length >= 80 &&
+              /\b(video|film|production|story|scene|edit|create)\b/i.test(item.content)
+            );
+            if (containsOriginalBrief) {
+              projectHistoryMessages = [...priorMessages.slice(-14), ...previousMessages.slice(-10)].slice(-24);
+              break;
+            }
+          } catch (historyError) {
+            console.warn("NYX could not recover prior same-project Film context.", historyError);
+          }
+        }
+      }
+
       const userMessage = await saveStudioMessage({
         conversationId: threadId,
         role: "user",
@@ -1019,7 +1053,7 @@ export default function StudioWorkspace({
         studioId,
         message: finalCreatorMessage,
         attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
-        history: previousMessages,
+        history: projectHistoryMessages,
         projectId: projectForRequest || null,
         workspaceContext
       });
@@ -1109,7 +1143,7 @@ export default function StudioWorkspace({
         /(?:is\s+runway\s+connected|check\s+runway(?:'s)?\s+(?:connection|status|credentials)|runway\s+(?:connection|status|credentials)\s+(?:check|status))/i.test(creatorMessage);
 
       if (executionPlan?.mode === "create" && isVideoCreationRequest) {
-        const recentCreatorBrief = buildOriginalVideoPrompt(previousMessages, creatorMessage);
+        const recentCreatorBrief = buildOriginalVideoPrompt(projectHistoryMessages, creatorMessage);
         const videoPromptWithShotPlan = sceneShotPlanPrompt
           ? (recentCreatorBrief.slice(0, Math.max(1, 1000 - sceneShotPlanPrompt.length - 18)) + "\nShot direction: " + sceneShotPlanPrompt).slice(0, 1000)
           : recentCreatorBrief;
