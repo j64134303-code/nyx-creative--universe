@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { saveProjectAsset } from "./ProjectAssets";
 import { BEAT_GENRES, generateBeat } from "./BeatMakerEngine";
 
@@ -7,12 +7,32 @@ function download(blob,name){
  link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();
  window.setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
-export default function BeatMakerWorkspace({projectId,onProjectSaved}){
+export default function BeatMakerWorkspace({projectId,onProjectSaved,execution}){\n const handledExecution=useRef("");
  const [genre,setGenre]=useState("hip-hop"),[bpm,setBpm]=useState(100),[bars,setBars]=useState(4),[swing,setSwing]=useState(0);
  const [beat,setBeat]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
  const [audioUrl,setAudioUrl]=useState("");
  useEffect(()=>()=>{if(audioUrl)URL.revokeObjectURL(audioUrl);},[audioUrl]);
  const make=()=>{setError("");setStatus("");try{const result=generateBeat({genre,bpm,bars,swing});setBeat(result);setAudioUrl(URL.createObjectURL(result.blob));setStatus("Beat generated. Preview or download the WAV.");}catch(err){setError(err.message||"Beat generation failed.");}};
+ useEffect(()=>{
+  if(!execution?.id||execution.studioId!=="music"||handledExecution.current===execution.id)return;
+  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="music"&&item.operation==="create_beat");
+  if(!op)return;
+  handledExecution.current=execution.id;
+  const p=op.parameters||{};
+  const next={genre:BEAT_GENRES.includes(String(p.genre||"").toLowerCase())?String(p.genre).toLowerCase():"hip-hop",bpm:Number(p.bpm)||100,bars:Number(p.bars)||4,swing:Number(p.swing)||0};
+  setGenre(next.genre);setBpm(next.bpm);setBars(next.bars);setSwing(next.swing);
+  try{
+   const result=generateBeat(next);setBeat(result);setAudioUrl(URL.createObjectURL(result.blob));setStatus("Your chat instruction generated a beat. Saving it to NYX…");
+   if(projectId){
+    setBusy(true);
+    const file=new File([result.blob],"nyx-"+next.genre+"-"+result.bpm+"bpm.wav",{type:"audio/wav"});
+    saveProjectAsset({projectId,studioId:"music",file,assetType:"audio",metadata:{deliverableType:"generated-beat-wav",...next,bpm:result.bpm,bars:result.bars,sampleRate:result.sampleRate,durationSeconds:result.durationSeconds,engine:"NYX procedural beat engine",createdFromChat:true}})
+     .then(asset=>{onProjectSaved?.(asset);setStatus("Beat generated from your chat instruction and saved to NYX Project Files.");})
+     .catch(err=>setError(err.message||"Beat generated but could not be saved."))
+     .finally(()=>setBusy(false));
+   }else setStatus("Beat generated. Select a project to save it.");
+  }catch(err){setError(err.message||"Beat generation failed.");}
+ },[execution,projectId,onProjectSaved]);
  const save=async()=>{
   setError("");setStatus("");
   if(!beat){setError("Generate a beat before saving.");return;}
