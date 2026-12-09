@@ -7720,7 +7720,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
     downloadUrl: finalUrl.origin + finalUrl.pathname, sourceTitle, creator: safeString(body.creator, 200),
     license: safeString(body.license, 200), licenseUrl: safeString(body.licenseUrl, 1000), attribution: safeString(body.attribution, 1000),
     locationEvidence: safeString(body.locationEvidence, 500), contentEvidence: safeString(body.contentEvidence, 500),
-    sourceAttributionRequired: true, retrievalVerified: true, playbackVerified: false, playbackVerification: "pending-browser-decode", reuseStatus, draftUseOnly: reuseStatus !== "reuse-cleared",
+    sourceAttributionRequired: true, retrievalVerified: true, playbackVerified: false, playbackVerification: "pending-browser-decode", reuseStatus, memeOverlay: body.memeOverlay === true, draftUseOnly: reuseStatus !== "reuse-cleared",
     publicationReuseStatus: reuseStatus === "reuse-cleared" ? "source-licence-cleared" : "permission-not-established",
     privateDraftNotice: reuseStatus === "reuse-cleared" ? "" : "Imported for private working-draft use only. Public reuse permission is not established; obtain permission before publication."
   };
