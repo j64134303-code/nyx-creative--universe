@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { saveProjectAsset } from "./ProjectAssets";
-import { combineWavFiles, decodeBase64Audio } from "./AudiobookStudioEngine";
+import { combineWavFiles, decodeBase64Audio, splitNarrationText } from "./AudiobookStudioEngine";
 
 function downloadAudio(blob, name) {
   const url = URL.createObjectURL(blob);
@@ -9,6 +9,22 @@ function downloadAudio(blob, name) {
   link.href = url; link.download = name; document.body.appendChild(link); link.click(); link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
+
+async function requestNarrationPart({projectId,script,voice,direction}) {
+  let lastError=null;
+  for(let attempt=0;attempt<3;attempt++){
+    const result=await supabase.functions.invoke("nyx-core",{body:{action:"film_narration",projectId,script,voice,direction}});
+    const status=Number(result.error?.context?.status||result.data?.status||0);
+    if(!result.error&&result.data?.success&&Array.isArray(result.data.chunks)&&result.data.chunks.length)return result.data;
+    const message=result.error?.message||result.data?.error||result.data?.warning||"NYX did not return usable narration audio.";
+    lastError=new Error(message);
+    const retryable=[429,500,502,503,504].includes(status)||/rate.?limit|too many requests|temporarily unavailable|timeout/i.test(message);
+    if(!retryable||attempt===2)break;
+    await new Promise(resolve=>window.setTimeout(resolve,900*Math.pow(2,attempt)));
+  }
+  throw lastError||new Error("Audiobook narration failed.");
+}
+
 function fileBase(value) {
   return String(value || "nyx-audiobook").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,70) || "nyx-audiobook";
 }
@@ -53,15 +69,11 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
           const chapter = sourceChapters[index];
           const text = String(chapter.text || "").trim();
           if (!text) continue;
-          const parts = [];
-          for (let offset = 0; offset < text.length; offset += 2800) parts.push(text.slice(offset, offset + 2800));
+          const parts = splitNarrationText(text,2800);
           const renderedParts = [];
           for (const part of parts) {
-            const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", { body: { action: "film_narration", projectId, script: part, voice: nextVoice, direction: nextDirection } });
-            if (invokeError) throw new Error(invokeError.message || "Audiobook narration failed.");
-            if (!data?.success) throw new Error(data?.error || "NYX did not confirm audiobook narration.");
+            const data = await requestNarrationPart({projectId,script:part,voice:nextVoice,direction:nextDirection});
             const chunks = Array.isArray(data.chunks) ? data.chunks : [];
-            if (!chunks.length) throw new Error(data.warning || "The voice provider returned no audio.");
             renderedParts.push(...chunks.map(item => decodeBase64Audio(item.audioBase64)));
           }
           const wav = combineWavFiles(renderedParts);
@@ -86,28 +98,25 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
     const chapter=chapters[active];
     if(!projectId){setError("Send a message in this studio first so NYX can create your project.");return;}
     if(!chapter?.text.trim()){setError("Add the chapter text before generating narration.");return;}
-    if(chapter.text.trim().length>3000){setError("This narration endpoint supports up to 3,000 characters per generation. Split this chapter into shorter parts.");return;}
     setBusy("generate");
     try{
-      const {data,error:invokeError}=await supabase.functions.invoke("nyx-core",{body:{
-        action:"film_narration",projectId,script:chapter.text.trim(),voice,direction
-      }});
-      if(invokeError)throw new Error(invokeError.message||"NYX narration request failed.");
-      if(!data?.success)throw new Error(data?.error||"NYX did not confirm audio generation.");
-      const chunks=Array.isArray(data.chunks)?data.chunks:[];
-      if(!chunks.length)throw new Error(data.warning||"The voice provider returned no audio. No empty audiobook file was saved.");
+      const narrationParts=splitNarrationText(chapter.text,2800),responses=[];
+      for(const part of narrationParts)responses.push(await requestNarrationPart({projectId,script:part,voice,direction}));
+      const chunks=responses.flatMap(data=>Array.isArray(data.chunks)?data.chunks:[]);
+      if(!chunks.length)throw new Error("The voice provider returned no audio. No empty audiobook file was saved.");
       const wavParts=chunks.map(item=>decodeBase64Audio(item.audioBase64));
       const wav=combineWavFiles(wavParts);
+      const partial=responses.some(data=>data.partial===true),warning=responses.map(data=>data.warning).filter(Boolean).join(" ");
       const chapterName=fileBase(chapter.title||("chapter-"+(active+1)));
       const file=new File([wav],base+"-"+chapterName+".wav",{type:"audio/wav"});
       const saved=await saveProjectAsset({projectId,studioId:"audiobooks",file,assetType:"audio",metadata:{
         deliverableType:"audiobook-chapter-wav",bookTitle:title,chapterTitle:chapter.title,
-        chapterIndex:active,voice,direction,completedSegments:data.completedSegments,totalSegments:data.totalSegments,
-        partial:data.partial===true,provider:"Groq Orpheus"
+        chapterIndex:active,voice,direction,completedSegments:responses.reduce((sum,data)=>sum+Number(data.completedSegments||0),0),totalSegments:responses.reduce((sum,data)=>sum+Number(data.totalSegments||0),0),
+        partial,provider:"Groq Orpheus"
       }});
       onProjectSaved?.(saved);
-      setAudioByChapter(items=>({...items,[active]:{blob:wav,fileName:file.name,asset:saved,partial:data.partial===true,warning:data.warning||""}}));
-      setStatus("Generated and saved this chapter's narration to NYX Project Files."+(data.warning?" Some speech segments were not generated: "+data.warning:""));
+      setAudioByChapter(items=>({...items,[active]:{blob:wav,fileName:file.name,asset:saved,partial,warning}}));
+      setStatus("Generated and saved this chapter's narration to NYX Project Files."+(warning?" Some speech segments were not generated: "+warning:""));
     }catch(err){setError(err.message||"Audiobook narration failed.");}
     finally{setBusy("");}
   };
