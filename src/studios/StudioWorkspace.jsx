@@ -932,9 +932,8 @@ export default function StudioWorkspace({
 
       // Explicit research requests from every studio use the same live
       // research executor, scoped to the active studio and its project.
-      if (executionPlan?.researchRequired === true && studioId !== "film") {
+      if (executionPlan?.researchRequired === true) {
         const researchOperation = plannedOperations.find(operation =>
-          operation.studioId === studioId &&
           ["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts"].includes(operation.operation)
         );
         const searchType = researchOperation?.operation === "search_images" ? "images"
@@ -2756,12 +2755,15 @@ export default function StudioWorkspace({
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
-        {studioId === "research" && studioExecution?.studioId === studioId && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "research" && ["research_web","search_images","search_videos","search_audio","search_documents","verify_facts"].includes(operation.operation)) && <ResearchProductionWorkspace
-          execution={studioExecution?.studioId === studioId ? studioExecution : null}
-          studioId={studioId}
-          projectId={projectId}
-          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
-        />}
+        <details className="nyx-universal-research" open={studioId === "research"}>
+          <summary>Research & Discovery · {studio.name}</summary>
+          <ResearchProductionWorkspace
+            execution={studioExecution?.studioId === studioId ? studioExecution : null}
+            studioId={studioId}
+            projectId={projectId}
+            onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+          />
+        </details>
         {studioId === "audio" && studioExecution?.studioId === studioId && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "audio" && ["create_sound_effect"].includes(operation.operation)) && <AudioProductionWorkspace
           execution={studioExecution?.studioId === studioId ? studioExecution : null}
           projectId={projectId}
@@ -2777,6 +2779,7 @@ export default function StudioWorkspace({
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
+        <style>{`.nyx-universal-research{margin:8px 12px;border:1px solid #49365f;border-radius:12px;background:#100b17;color:#eee6f7}.nyx-universal-research>summary{padding:11px 13px;cursor:pointer;font-size:12px;font-weight:600}.nyx-universal-research .nyx-research-workspace{margin:0;border:0;border-top:1px solid #382a47;border-radius:0}`}</style>
         <section className="nyx-chat-scroll">
           {messages.length === 0 && (
             <div className="nyx-chat-welcome">
