@@ -1453,27 +1453,35 @@ export default function StudioWorkspace({
         }
       }
 
-      // Every studio must persist its actual written deliverables, not only Film.
-      // Film keeps its legacy dossier fallback when no structured deliverables exist.
+      // Save only deliverables owned by the active lead studio. Supporting
+      // studios persist their own outputs through their real workspace callbacks;
+      // copying every shared deliverable into Film would create false ownership.
       const studioDocumentDeliverables = Array.isArray(output.deliverables)
-        ? output.deliverables.filter(item => typeof item?.content === "string" && item.content.trim())
+        ? output.deliverables.filter(item => {
+            if (typeof item?.content !== "string" || !item.content.trim()) return false;
+            const label = String(item.type || "") + " " + String(item.title || "");
+            const ownershipPatterns = {
+              film: /storyboard|shot.?list|scene.?breakdown|director.?bible|continuity|film.?brief/i,
+              books: /script|book|chapter|story/i,
+              marketing: /marketing|ad.?copy|campaign/i,
+              comedy: /comedy|sketch|stand.?up/i,
+              games: /game|quest|level/i,
+              audiobooks: /audiobook|narration|chapter/i,
+              research: /research|source|report/i
+            };
+            const pattern = ownershipPatterns[studioId];
+            return !pattern || pattern.test(label);
+          })
         : [];
-      const shouldSaveStudioDocuments = Boolean(projectForRequest) &&
-        (studioDocumentDeliverables.length > 0 || (studioId === "film" && isTextOnlyProductionRequest));
+      const shouldSaveStudioDocuments = Boolean(projectForRequest) && studioDocumentDeliverables.length > 0;
       const savedStudioAssets = [];
       if (shouldSaveStudioDocuments) {
-        const docsToSave = studioDocumentDeliverables.length
-          ? studioDocumentDeliverables.map((item, index) => ({
-              name: String(item.title || "nyx-" + studioId + "-deliverable-" + (index + 1))
-                .replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + ".md",
-              content: item.content,
-              type: item.type || "studio-document"
-            }))
-          : [{
-              name: "nyx-film-production-dossier.md",
-              content: String(output.response || "").trim(),
-              type: "production-dossier"
-            }];
+        const docsToSave = studioDocumentDeliverables.map((item, index) => ({
+          name: String(item.title || "nyx-" + studioId + "-deliverable-" + (index + 1))
+            .replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + ".md",
+          content: item.content,
+          type: item.type || "studio-document"
+        }));
         let savedDocs = 0;
         const savedDocNames = [];
         for (const doc of docsToSave) {
