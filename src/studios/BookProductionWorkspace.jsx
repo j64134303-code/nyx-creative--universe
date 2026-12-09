@@ -70,7 +70,10 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, exe
       item.studioId === "books" && ["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript"].includes(item.operation)
     );
     if (!operation) return;
-    const deliverables = (execution.output?.deliverables || []).filter(item => typeof item.content === "string" && item.content.trim());
+    const deliverables = (execution.output?.deliverables || []).filter(item =>
+      typeof item.content === "string" && item.content.trim() &&
+      /script|chapter|book|story/i.test(String(item.type || "") + " " + String(item.title || ""))
+    );
     if (!deliverables.length) {
       handledExecution.current = execution.id;
       setError("The chat request reached Books, but NYX did not return complete chapter text to save.");
