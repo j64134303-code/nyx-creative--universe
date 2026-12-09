@@ -1453,23 +1453,20 @@ export default function StudioWorkspace({
         }
       }
 
-      // Text-only Film & Video production is independent of footage retrieval.
-      // Save the generated production dossier as a real project asset when requested.
-      // Save actual script/storyboard/production documents even when the same
-      // request also performs footage research. Previously this block ran only
-      // for text-only requests, so full productions silently discarded their
-      // written deliverables while the timeline waited for media.
-      const filmDocumentDeliverables = studioId === "film" && Array.isArray(output.deliverables)
+      // Every studio must persist its actual written deliverables, not only Film.
+      // Film keeps its legacy dossier fallback when no structured deliverables exist.
+      const studioDocumentDeliverables = Array.isArray(output.deliverables)
         ? output.deliverables.filter(item => typeof item?.content === "string" && item.content.trim())
         : [];
-      if (studioId === "film" && projectForRequest &&
-        (isTextOnlyProductionRequest || filmDocumentDeliverables.length > 0)) {
-        const docsToSave = filmDocumentDeliverables.length
-          ? filmDocumentDeliverables.map((item, index) => ({
-              name: String(item.title || "film-production-deliverable-" + (index + 1))
+      const shouldSaveStudioDocuments = Boolean(projectForRequest) &&
+        (studioDocumentDeliverables.length > 0 || (studioId === "film" && isTextOnlyProductionRequest));
+      if (shouldSaveStudioDocuments) {
+        const docsToSave = studioDocumentDeliverables.length
+          ? studioDocumentDeliverables.map((item, index) => ({
+              name: String(item.title || "nyx-" + studioId + "-deliverable-" + (index + 1))
                 .replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + ".md",
               content: item.content,
-              type: item.type || "production-document"
+              type: item.type || "studio-document"
             }))
           : [{
               name: "nyx-film-production-dossier.md",
@@ -1484,20 +1481,20 @@ export default function StudioWorkspace({
             const file = new File([doc.content], doc.name, { type: "text/markdown;charset=utf-8" });
             await saveProjectAsset({
               projectId: projectForRequest,
-              studioId: "film",
+              studioId,
               file,
               assetType: "document",
-              metadata: { createdBy: "nyx-film-production-deliverable", deliverableType: doc.type }
+              metadata: { createdBy: "nyx-studio-deliverable", studioId, deliverableType: doc.type }
             });
             savedDocs += 1;
             savedDocNames.push(doc.name);
           } catch (saveError) {
-            console.error("NYX film document save failed:", saveError);
+            console.error("NYX studio document save failed:", studioId, saveError);
           }
         }
         output.response += savedDocs
-          ? "\n\nSaved " + savedDocs + " production document(s) to Project Files: " + savedDocNames.join(", ") + "."
-          : "\n\nThe production documents were generated, but NYX could not save them to Project Files.";
+          ? "\n\nSaved " + savedDocs + " deliverable(s) to Project Files: " + savedDocNames.join(", ") + "."
+          : "\n\nNYX generated the deliverables, but could not save them to Project Files.";
       }
 
       const assistantMessage = await saveStudioMessage({
