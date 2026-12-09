@@ -1265,7 +1265,10 @@ test("Film character creation generates and stores a reusable visual identity th
   assert.match(characterEngine, /action: "character_generate_image"/);
   assert.match(core, /async function handleCharacterImageGenerationRequest/);
   assert.match(core, /verifyProjectOwnership\(client, user\.id, projectId\)/);
-  assert.match(core, /references\.push\(\{ type: "image_url", image_url: \{ url: signed\.signedUrl \} \}\)/);
+  assert.match(core, /form\.append\("input_image_" \+ attachedReferences/);
+  assert.match(core, /CLOUDFLARE_ACCOUNT_ID/);
+  assert.match(core, /CLOUDFLARE_API_TOKEN/);
+  assert.match(core, /flux-2-klein-4b/);
   assert.match(core, /storage\.from\("nyx-project-assets"\)\.upload\(storagePath, bytes/);
   assert.match(core, /createdBy: "nyx-character-generation-engine"/);
   assert.match(core, /operation generate_character and parameters characterName, visualPrompt and characterBible/);
