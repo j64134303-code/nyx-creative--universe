@@ -4,25 +4,25 @@ import{ANIMATION_PRESETS,renderAnimationFrame}from"./AnimationStudioEngine";
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(u),1500);}
 export default function AnimationProductionWorkspace({projectId,onProjectSaved,execution,projectAssets=[]}){
  const handledExecution=useRef("");const autoSaveAfterRender=useRef(false);const renderedDurationRef=useRef(5);const pendingRenderDuration=useRef(null);const characterImageRef=useRef(null);
- const canvasRef=useRef(null),[preset,setPreset]=useState("bounce"),[title,setTitle]=useState("NYX Animation"),[duration,setDuration]=useState(5),[colour,setColour]=useState("#b68ae8"),[recording,setRecording]=useState(false),[clip,setClip]=useState(null),[url,setUrl]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[characterAssetId,setCharacterAssetId]=useState(""),[characterImage,setCharacterImage]=useState(null),[characterImageError,setCharacterImageError]=useState("");
+ const canvasRef=useRef(null),[preset,setPreset]=useState("bounce"),[title,setTitle]=useState("NYX Animation"),[duration,setDuration]=useState(5),[colour,setColour]=useState("#b68ae8"),[recording,setRecording]=useState(false),[clip,setClip]=useState(null),[url,setUrl]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[characterAssetId,setCharacterAssetId]=useState(""),[characterImage,setCharacterImage]=useState(null),[loadedCharacterAssetId,setLoadedCharacterAssetId]=useState(""),[characterImageError,setCharacterImageError]=useState("");
  useEffect(()=>{let raf=0,start=performance.now(),alive=true;const canvas=canvasRef.current,ctx=canvas?.getContext("2d");if(!ctx)return;const draw=now=>{if(!alive)return;renderAnimationFrame(ctx,{preset,time:(now-start)/1000,width:canvas.width,height:canvas.height,title,colour,characterImage});raf=requestAnimationFrame(draw);};raf=requestAnimationFrame(draw);return()=>{alive=false;cancelAnimationFrame(raf);};},[preset,title,colour,characterImage]);
  useEffect(()=>{
-  characterImageRef.current=null;setCharacterImage(null);setCharacterImageError("");
+  characterImageRef.current=null;setCharacterImage(null);setLoadedCharacterAssetId("");setCharacterImageError("");
   if(!characterAssetId)return;
   const asset=projectAssets.find(item=>item.id===characterAssetId);
   if(!asset?.signedUrl){setCharacterImageError("The selected character reference has no current secure image URL. Refresh Project Files and try again.");return;}
   const image=new Image();image.crossOrigin="anonymous";
-  image.onload=()=>{characterImageRef.current=image;setCharacterImage(image);setCharacterImageError("");};
+  image.onload=()=>{characterImageRef.current=image;setCharacterImage(image);setLoadedCharacterAssetId(characterAssetId);setCharacterImageError("");};
   image.onerror=()=>setCharacterImageError("NYX could not load this private character reference for animation. Refresh the project assets and try again.");
   image.src=asset.signedUrl;
   return()=>{image.onload=null;image.onerror=null;};
  },[characterAssetId,projectAssets]);
  useEffect(()=>{
   if(pendingRenderDuration.current===null)return;
-  if(characterAssetId&&!characterImage){if(characterImageError){setError(characterImageError);pendingRenderDuration.current=null;}return;}
+  if(characterAssetId&&(!characterImage||loadedCharacterAssetId!==characterAssetId)){if(characterImageError){setError(characterImageError);pendingRenderDuration.current=null;}return;}
   const seconds=pendingRenderDuration.current;pendingRenderDuration.current=null;
   window.setTimeout(()=>record(seconds),120);
- },[characterImage,characterImageError,characterAssetId]);
+ },[characterImage,loadedCharacterAssetId,characterImageError,characterAssetId]);
  const record=(requestedDuration=duration)=>{setError("");setStatus("");const clipDuration=Math.max(1,Math.min(30,Number(requestedDuration)||5));renderedDurationRef.current=clipDuration;const canvas=canvasRef.current;if(!canvas?.captureStream||typeof MediaRecorder==="undefined"){setError("This browser does not support canvas video recording. The live animation preview still works.");return;}try{const stream=canvas.captureStream(30),mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9")?"video/webm;codecs=vp9":"video/webm";const recorder=new MediaRecorder(stream,{mimeType:mime}),parts=[];setRecording(true);recorder.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};recorder.onerror=()=>{setRecording(false);stream.getTracks().forEach(t=>t.stop());setError("The browser could not encode this animation.");};recorder.onstop=()=>{stream.getTracks().forEach(t=>t.stop());const blob=new Blob(parts,{type:"video/webm"});setClip(blob);setUrl(URL.createObjectURL(blob));setRecording(false);setStatus("Animation clip rendered as WebM.");};recorder.start();window.setTimeout(()=>{if(recorder.state==="recording")recorder.stop();},clipDuration*1000);}catch(e){setRecording(false);setError(e.message||"Animation recording failed.");}};
  useEffect(()=>{
   if(!execution?.id||execution.studioId!=="animation"||handledExecution.current===execution.id)return;
@@ -63,7 +63,7 @@ export default function AnimationProductionWorkspace({projectId,onProjectSaved,e
  <label htmlFor="nyx-animation-character">Approved character reference</label><select id="nyx-animation-character" value={characterAssetId} onChange={e=>setCharacterAssetId(e.target.value)}><option value="">No character image</option>{projectAssets.filter(asset=>asset.asset_type==="image"&&asset.metadata?.identityReference===true&&asset.signedUrl).map(asset=><option key={asset.id} value={asset.id}>{asset.metadata?.characterName||asset.file_name||"Character reference"}</option>)}</select>{characterImageError&&<div className="nyx-animation-error" role="alert">{characterImageError}</div>}\n <label htmlFor="nyx-animation-preset">Motion</label><select id="nyx-animation-preset" value={preset} onChange={e=>setPreset(e.target.value)}>{ANIMATION_PRESETS.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select>
  <label htmlFor="nyx-animation-colour">Main colour</label><input id="nyx-animation-colour" type="color" value={colour} onChange={e=>setColour(e.target.value)}/>
  <canvas ref={canvasRef} width="960" height="540" aria-label="Live animation preview"/>
- <button type="button" className="primary" disabled={recording} onClick={()=>{if(characterAssetId&&!characterImage){setError(characterImageError||"Wait for the character reference to finish loading.");return;}record(duration);}}>{recording?"Rendering…":"Render WebM"}</button>
+ <button type="button" className="primary" disabled={recording} onClick={()=>{if(characterAssetId&&(!characterImage||loadedCharacterAssetId!==characterAssetId)){setError(characterImageError||"Wait for the character reference to finish loading.");return;}record(duration);}}>{recording?"Rendering…":"Render WebM"}</button>
  {clip&&<><video controls src={url}/><button type="button" onClick={()=>download(clip,"nyx-"+preset+"-animation.webm")}>Download WebM</button><button type="button" className="primary" disabled={busy} onClick={save}>{busy?"Saving…":"Save animation in NYX"}</button></>}
  {error&&<div className="nyx-animation-error" role="alert">{error}</div>}{status&&<div className="nyx-animation-status" role="status">{status}</div>}
  </section>;
