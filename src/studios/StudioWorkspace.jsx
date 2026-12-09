@@ -1328,6 +1328,7 @@ export default function StudioWorkspace({
         : [];
       const shouldSaveStudioDocuments = Boolean(projectForRequest) &&
         (studioDocumentDeliverables.length > 0 || (studioId === "film" && isTextOnlyProductionRequest));
+      const savedStudioAssets = [];
       if (shouldSaveStudioDocuments) {
         const docsToSave = studioDocumentDeliverables.length
           ? studioDocumentDeliverables.map((item, index) => ({
@@ -1343,7 +1344,6 @@ export default function StudioWorkspace({
             }];
         let savedDocs = 0;
         const savedDocNames = [];
-        const savedStudioAssets = [];
         for (const doc of docsToSave) {
           if (!doc.content) continue;
           try {
