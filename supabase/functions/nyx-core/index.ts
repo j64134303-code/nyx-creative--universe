@@ -7605,8 +7605,60 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
     return new Response(JSON.stringify({ success: true, saved: true, alreadySaved: true, asset: publicAsset }), { status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" } });
   }
   if (existing) return new Response(JSON.stringify({ success: true, saved: true, alreadySaved: true, asset: existing }), { status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" } });
-  const response = await fetch(fileUrl.toString(), { method: "GET", redirect: "follow", headers: { "Accept": mediaType === "image" ? "image/*" : "video/*,application/octet-stream" }, signal: AbortSignal.timeout(45000) });
-  if (!response.ok) throw new Error("The media host refused the download (HTTP " + response.status + ").");
+  const downloadHeaders = { "Accept": mediaType === "image" ? "image/*" : "video/*,application/octet-stream" };
+  let response = await fetch(fileUrl.toString(), {
+    method: "GET", redirect: "follow", headers: downloadHeaders, signal: AbortSignal.timeout(45000)
+  });
+  let downloadAttempts = [fileUrl.hostname + " (HTTP " + response.status + ")"];
+  // Internet Archive's public download gateway can reject an otherwise valid
+  // file URL while its item metadata exposes working storage mirrors. Resolve
+  // the exact requested filename and retry those mirrors before failing.
+  if (!response.ok && pageUrl.hostname === "archive.org" && mediaType === "video") {
+    try {
+      const pageParts = pageUrl.pathname.split("/").filter(Boolean);
+      const identifier = pageParts[0] === "details" ? decodeURIComponent(pageParts[1] || "") : "";
+      const fileNameFromUrl = decodeURIComponent(fileUrl.pathname.split("/").pop() || "");
+      if (identifier && /^[a-zA-Z0-9._-]+$/.test(identifier) && fileNameFromUrl) {
+        const metadataResponse = await fetch("https://archive.org/metadata/" + encodeURIComponent(identifier), {
+          headers: { "Accept": "application/json" }, signal: AbortSignal.timeout(10000)
+        });
+        if (metadataResponse.ok) {
+          const item = await metadataResponse.json();
+          const exactFile = (Array.isArray(item?.files) ? item.files : []).find((file: Record<string, unknown>) =>
+            String(file.name || "") === fileNameFromUrl
+          );
+          const directory = safeString(item?.dir, 1000);
+          const mirrors = [item?.d1, item?.d2].filter((host: unknown) => typeof host === "string");
+          if (exactFile && directory) {
+            for (const mirror of mirrors) {
+              try {
+                const mirrorBase = new URL("https://" + String(mirror));
+                if (!allowedHost(mirrorBase)) continue;
+                const mirrorUrl = new URL(directory.replace(/^\\/+|\\/+$/g, "") + "/" + encodeURIComponent(fileNameFromUrl), mirrorBase);
+                if (!allowedHost(mirrorUrl)) continue;
+                const mirrorResponse = await fetch(mirrorUrl.toString(), {
+                  method: "GET", redirect: "follow", headers: downloadHeaders, signal: AbortSignal.timeout(45000)
+                });
+                downloadAttempts.push(mirrorBase.hostname + " (HTTP " + mirrorResponse.status + ")");
+                if (mirrorResponse.ok) {
+                  response = mirrorResponse;
+                  break;
+                }
+                response = mirrorResponse;
+              } catch (mirrorError) {
+                downloadAttempts.push(String(mirror) + " (" + (mirrorError instanceof Error ? mirrorError.message : "request failed").slice(0, 100) + ")");
+              }
+            }
+          }
+        } else {
+          downloadAttempts.push("Archive metadata (HTTP " + metadataResponse.status + ")");
+        }
+      }
+    } catch (mirrorLookupError) {
+      downloadAttempts.push("Archive mirror lookup (" + (mirrorLookupError instanceof Error ? mirrorLookupError.message : "failed").slice(0, 120) + ")");
+    }
+  }
+  if (!response.ok) throw new Error("The media download failed after trying its available source routes: " + downloadAttempts.join("; ") + ".");
   let finalUrl: URL;
   try { finalUrl = new URL(response.url || fileUrl.toString()); } catch { throw new Error("The media host returned an invalid redirect."); }
   if (!allowedHost(finalUrl)) throw new Error("The media download redirected to unsupported host " + finalUrl.hostname + ". No file was saved.");
