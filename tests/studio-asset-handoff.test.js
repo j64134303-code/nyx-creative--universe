@@ -8,7 +8,7 @@ test("cross-studio handoffs resolve voice scripts from complete written delivera
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /completeScriptDeliverable/);
   assert.match(workspace, /parameters\.script = completeScriptText/);
-  assert.match(workspace, /!\/\^asset:/);
+  assert.match(workspace, /\|\| \/\^asset:/);
   assert.match(workspace, /savedAssetInventory/);
 });
 
