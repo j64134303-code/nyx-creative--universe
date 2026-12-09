@@ -545,6 +545,9 @@ test("pending Film production commands survive refreshes within their project", 
   assert.match(workspace, /localStorage\.setItem\(storageKey, JSON\.stringify\(filmEditCommand\)\)/);
   assert.match(workspace, /localStorage\.removeItem\(storageKey\)/);
   assert.match(workspace, /typeof saved\.prompt === "string"/);
+  assert.match(workspace, /Number\.isFinite\(commandAge\)/);
+  assert.match(workspace, /commandAge <= 3 \* 60 \* 1000/);
+  assert.match(workspace, /createdAt: Date\.now\(\)/);
 });
 
 
@@ -1517,4 +1520,12 @@ test("Film auto-director scene analysis is time-bounded and cannot hold producti
   assert.match(analysis, /clearTimeout\(analysisTimeout\)/);
   assert.match(analysis, /chronological cuts/);
   assert.match(analysis, /analysableSourceVideos\.slice\(0, 4\)/);
+});
+
+test("abandoned Film commands from an earlier page session cannot keep the chat locked", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /Browser-side rendering cannot continue after a page reload/);
+  assert.match(workspace, /commandAge <= 3 \* 60 \* 1000/);
+  assert.match(workspace, /if \(saved && !validCommand\)/);
+  assert.match(workspace, /localStorage\.removeItem\(storageKey\)/);
 });
