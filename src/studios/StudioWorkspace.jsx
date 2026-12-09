@@ -1115,9 +1115,6 @@ export default function StudioWorkspace({
         };
         const filmResearchError = filmResearch.research?.available ? "" : "NYX CORE returned no available research sources.";
         const allResearchSources = filmResearch.research?.sources || [];
-        const requiresKenyaLocationEvidence = /\\b(kenya|kenyan|nairobi)\\b/i.test(finalCreatorMessage);
-        const asksForNairobi = /\\bnairobi\\b/i.test(finalCreatorMessage);
-        const asksForStreetLife = /street\\s*life|street\\s*scene|city\\s*life|daily\\s*life|urban\\s*life/i.test(finalCreatorMessage);
         // Search snippets can contain unrelated links, tags and page chrome.
         // A named city and requested subject must be supported by source evidence.
         const researchSources = allResearchSources.filter(source => {
@@ -1133,17 +1130,13 @@ export default function StudioWorkspace({
           const sizeValid = isArchiveFile
             ? fileSize > 0 && fileSize <= 50 * 1024 * 1024
             : isDirectPublisherFile && (!fileSize || fileSize <= 50 * 1024 * 1024);
-          // Filming location is optional metadata. Match the requested city from
-          // descriptive/content evidence, but never reject a subject-matched file
-          // merely because the publisher did not record its filming location.
-          const evidenceText = [title, description, content].join(" ").toLowerCase();
-          const cityVerified = !asksForNairobi || /\\bnairobi\\b/.test(evidenceText);
-          const streetLifeVerified = !asksForStreetLife ||
-            /(street|market|matatu|bus|traffic|commuter|pedestrian|vendor|shop|town|city centre|city center|urban|roadside|neighbourhood|neighborhood)/i.test(evidenceText);
+          // NYX CORE already evaluated subject and named-place relevance.
+          // The client only enforces direct-file, source and size safety; it
+          // must not invent extra phrase filters or reject missing GPS metadata.
           return (isArchiveFile || isDirectPublisherFile) &&
             Boolean(source.contentEvidence) &&
             Boolean(source.downloadUrl) &&
-            sizeValid && cityVerified && streetLifeVerified;
+            sizeValid;
         });
         // Player-only previews remain reference leads. Direct downloadable
         // files enter a private working draft when source metadata matches the
@@ -1156,24 +1149,10 @@ export default function StudioWorkspace({
         const importFailures = [];
         const selectedResearchSources = [];
         const selectedSourceUrls = new Set();
-        const requestsNationwideCoverage = requiresKenyaLocationEvidence &&
-          /\b(across|throughout|nationwide|countrywide|all counties|47 counties)\b/i.test(finalCreatorMessage);
-        if (requestsNationwideCoverage) {
-          const seenRecordingLocations = new Set();
-          for (const source of researchSources) {
-            const evidence = String(source.locationEvidence || "");
-            const match = evidence.match(/county:\s*([^.;]+)|mapped to\s*([^.;]+)|identifies\s+([^.;]+)/i);
-            const location = String(match?.[1] || match?.[2] || match?.[3] || "")
-              .toLowerCase().replace(/\s+/g, " ").trim();
-            if (!location || seenRecordingLocations.has(location)) continue;
-            seenRecordingLocations.add(location);
-            selectedResearchSources.push(source);
-            selectedSourceUrls.add(source.url);
-            if (selectedResearchSources.length >= 5) break;
-          }
-        }
-        for (const source of researchSources) {
-          if (selectedResearchSources.length >= 5) break;
+        // Source relevance and location evidence are already assessed by
+        // NYX CORE. Keep the strongest returned direct-file candidates; never
+        // infer a coverage mode from words in the browser.
+        for (const source of researchSources.slice(0, 5)) {
           if (selectedSourceUrls.has(source.url)) continue;
           selectedResearchSources.push(source);
           selectedSourceUrls.add(source.url);
