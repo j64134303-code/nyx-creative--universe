@@ -2900,7 +2900,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     autoAudioStatusRef.current = "";
     autoBeatStatusRef.current = "";
     const namedSongUnavailable = namedSongRequest && /\b(background music|music|soundtrack|score|song|instrumental|cover|released track)\b/i.test(prompt);
-    const requestsLibraryAudio = wantsSoundEffects || (wantsMusic && !namedSongRequest);
+    const hasStudioMusic = requestedStudioAudio.some(item => item.type === "music");
+    const hasStudioSfx = requestedStudioAudio.some(item => item.type === "sfx");
+    const requestsLibraryAudio = (wantsSoundEffects && !hasStudioSfx) || (wantsMusic && !namedSongRequest && !hasStudioMusic);
     if (namedSongRequest && wantsMusic) {
       autoAudioStatusRef.current = "NYX is searching for the exact requested song or cover. It will not substitute generic music.";
     }
@@ -2915,7 +2917,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (namedSongRequest && wantsMusic) {
         audioTasks.push({ type: "named-song", query: /coldplay|the scientist/i.test(prompt) ? "Coldplay The Scientist male vocal cover" : String(autoCommand.prompt || prompt).slice(0, 180), startAt: 0 });
       }
-      if (wantsMusic && !namedSongRequest) {
+      if (wantsMusic && !namedSongRequest && !hasStudioMusic) {
         const musicQuery = /dark|emotional|sad|sorrow|rage/i.test(prompt)
           ? "dark emotional cinematic orchestral background music"
           : /comedy|funny|meme/i.test(prompt)
@@ -2923,14 +2925,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             : "cinematic instrumental film soundtrack";
         audioTasks.push({ type: "music", query: musicQuery, startAt: 0 });
       }
-      if (wantsSoundEffects) {
+      if (wantsSoundEffects && !hasStudioSfx) {
         if (/siren/i.test(prompt) && !hasExistingSfxMatch(/siren/i)) audioTasks.push({ type: "sfx", query: "police siren distant emergency ambience sound effect", startAt: 0 });
         if (/gunshot|gunfire|shots/i.test(prompt) && !hasExistingSfxMatch(/gunfire|gunshot|shots/i)) audioTasks.push({ type: "sfx", query: "distant cinematic gunfire sound effect", startAt: 1.5 });
         if (/crowd|protest/i.test(prompt) && !hasExistingSfxMatch(/crowd|chant|demonstration/i)) audioTasks.push({ type: "sfx", query: "large crowd ambience chanting street demonstration sound effect", startAt: 0 });
         if (!hasExistingSfxMatch(/whoosh|swish|sweep|transition/i)) audioTasks.push({ type: "sfx", query: "cinematic whoosh transition sweep sound effect", startAt: Math.max(0, editRuntime * 0.34) });
         if (!hasExistingSfxMatch(/impact|riser|boom|hit|stinger/i)) audioTasks.push({ type: "sfx", query: "cinematic impact boom hit stinger sound effect", startAt: Math.max(0, editRuntime * 0.68) });
       }
-      if (!audioTasks.length && wantsMusic && !namedSongRequest) audioTasks.push({ type: "music", query: "cinematic film background music", startAt: 0 });
+      if (!audioTasks.length && wantsMusic && !namedSongRequest && !hasStudioMusic) audioTasks.push({ type: "music", query: "cinematic film background music", startAt: 0 });
       (async () => {
         let importedCount = 0;
         const failures = [];
