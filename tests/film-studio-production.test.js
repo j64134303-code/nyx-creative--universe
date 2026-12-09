@@ -1529,3 +1529,38 @@ test("abandoned Film commands from an earlier page session cannot keep the chat 
   assert.match(workspace, /if \(saved && !validCommand\)/);
   assert.match(workspace, /localStorage\.removeItem\(storageKey\)/);
 });
+
+
+test("full Film production uses the creator's requested runtime instead of a fixed three-minute minimum", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /const requestedTargetDuration = inferTargetRuntime\(filmProductionMessage, 60\)/);
+  assert.match(workspace, /targetDuration: requestedTargetDuration/);
+  assert.doesNotMatch(workspace, /targetDuration: 180/);
+});
+
+test("Auto Director sanitises invalid durations and always reports a numeric planned duration", async () => {
+  const director = await read("../src/studios/FilmAutoDirector.js");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(director, /Number\.isFinite\(rawDuration\)/);
+  assert.match(director, /plannedSeconds: 0, complete: false/);
+  assert.match(editor, /Number\.isFinite\(Number\(directorPlan\.plannedSeconds\)\)/);
+});
+
+test("research import exposes the actual Edge Function response body instead of hiding it behind a generic non-2xx error", async () => {
+  const assets = await read("../src/studios/ProjectAssets.js");
+  assert.match(assets, /response\.clone\(\)\.text\(\)/);
+  assert.match(assets, /body\?\.error \|\| body\?\.message/);
+});
+
+test("Nairobi production does not import footage without Nairobi evidence", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /const cityMatches = !\/\\bnairobi\\b\/i\.test\(filmProductionMessage\) \|\| \/\\bnairobi\\b\/i\.test\(evidence\)/);
+  assert.match(workspace, /if \(!cityMatches \|\| !subjectMatches\) return false/);
+});
+
+test("general Kenya city footage searches are not replaced by Kenya protest-event searches", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /const isKenyaEventRequest =/);
+  assert.match(core, /const eventTerms = isKenyaEventRequest \? KENYA_EVENT_SEARCH_TERMS : topicTerms/);
+  assert.match(core, /\.\.\.\(isKenyaEventRequest \? \["Kenya protests filetype:video"/);
+});
