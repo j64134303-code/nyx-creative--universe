@@ -1448,78 +1448,14 @@ function getStudioRecommendationReason(
 ------------------------- */
 
 function detectSupportingStudios(
-  message: string,
-  leadStudioId: string
+  _message: string,
+  _leadStudioId: string
 ): string[] {
-  const normalizedMessage = normalizeStudioKeywordText(message);
-  const researchWasRequested = detectResearchRequest(message);
-  const explicitlyNamed = STUDIOS
-    .filter(studio => studio.id !== leadStudioId)
-    .filter(studio => studio.id !== "research" || researchWasRequested)
-    .filter(studio => {
-      const normalizedName = normalizeStudioKeywordText(studio.name);
-      return normalizedName.length > 0 &&
-        normalizedMessage.includes(normalizedName);
-    })
-    .map(studio => studio.id);
-
-  // A specialist is assigned only when the creator explicitly names it or
-  // the request itself demonstrates a concrete dependency. Do not fan out
-  // every film command to unrelated studios.
-  // Explicitly named collaborators take priority for other studio requests.
-  if (explicitlyNamed.length > 0) return explicitlyNamed.slice(0, 2);
-
-  const scored: Array<{
-    studioId: string;
-    score: number;
-  }> = [];
-
-  for (const studio of STUDIOS) {
-    if (studio.id === leadStudioId) continue;
-    if (studio.id === "research" && !researchWasRequested) continue;
-
-    const score = getStudioMatchScore(
-      message,
-      studio.id
-    );
-
-    if (score > 0) {
-      scored.push({
-        studioId: studio.id,
-        score
-      });
-    }
-  }
-
-  const dependencies =
-    STUDIO_DEPENDENCIES[leadStudioId] ?? [];
-
-  for (const dependency of dependencies) {
-    const existing = scored.find(
-      (item) => item.studioId === dependency
-    );
-
-    if (existing) {
-      existing.score += 1;
-    }
-  }
-
-  const ranked = scored
-    .filter((item) => item.score >= 2)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 2)
-    .map((item) => item.studioId);
-
-  // A focused request may be completed by its lead studio alone.
-  // Never invent a collaborator merely to make the workflow look coordinated.
-
-  return ranked;
+  // Routing is performed by the structured NYX planner using the full request,
+  // project context and concrete executable capabilities. Do not infer studio
+  // assignments from keyword lists or phrase matches in the client request.
+  return [];
 }
-
-/* =========================================================
-   PART 3 — STUDIO INTELLIGENCE & ORCHESTRATION
-   SECTION 2 OF 2
-========================================================= */
 
 /* -------------------------
    7. COMBINE CREATOR CHOICES
