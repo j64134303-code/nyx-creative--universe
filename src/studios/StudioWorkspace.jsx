@@ -320,6 +320,21 @@ export default function StudioWorkspace({
         ...completedAudioIds
       ])];
     }
+    if (sourceOperation.studioId === "audiobooks" && sourceOperation.operation === "assemble_audiobook") {
+      const voiceChapterIds = queue.savedAssets
+        .filter(asset => asset.asset_type === "audio" && asset.studio_id === "voice" &&
+          asset.metadata?.deliverableType === "voice-performance-wav" && asset.id)
+        .map(asset => asset.id);
+      if (!voiceChapterIds.length) {
+        activeStudioOperationRef.current = null;
+        studioExecutionQueueRef.current = null;
+        setStudioExecution(null);
+        setError("Audiobook Studio did not receive a saved Voice narration asset. Assembly stopped; Film render was not started.");
+        return;
+      }
+      parameters.chapterAudioAssetIds = voiceChapterIds;
+      parameters.title = parameters.title || "A Small Beginning";
+    }
     if (sourceOperation.studioId === "animation" && sourceOperation.operation === "create_animation" &&
         !parameters.characterAssetId && !parameters.referenceAssetId) {
       const characterAsset = [...queue.knownAssets, ...queue.savedAssets].find(asset =>
