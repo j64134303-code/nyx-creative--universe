@@ -2,10 +2,25 @@ import React,{useEffect,useRef,useState}from"react";
 import{saveProjectAsset}from"./ProjectAssets";
 import{ANIMATION_PRESETS,renderAnimationFrame}from"./AnimationStudioEngine";
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(u),1500);}
-export default function AnimationProductionWorkspace({projectId,onProjectSaved}){
+export default function AnimationProductionWorkspace({projectId,onProjectSaved,execution}){\n const handledExecution=useRef("");const autoSaveAfterRender=useRef(false);
  const canvasRef=useRef(null),[preset,setPreset]=useState("bounce"),[title,setTitle]=useState("NYX Animation"),[colour,setColour]=useState("#b68ae8"),[recording,setRecording]=useState(false),[clip,setClip]=useState(null),[url,setUrl]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
  useEffect(()=>{let raf=0,start=performance.now(),alive=true;const canvas=canvasRef.current,ctx=canvas?.getContext("2d");if(!ctx)return;const draw=now=>{if(!alive)return;renderAnimationFrame(ctx,{preset,time:(now-start)/1000,width:canvas.width,height:canvas.height,title,colour});raf=requestAnimationFrame(draw);};raf=requestAnimationFrame(draw);return()=>{alive=false;cancelAnimationFrame(raf);};},[preset,title,colour]);
  const record=()=>{setError("");setStatus("");const canvas=canvasRef.current;if(!canvas?.captureStream||typeof MediaRecorder==="undefined"){setError("This browser does not support canvas video recording. The live animation preview still works.");return;}try{const stream=canvas.captureStream(30),mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9")?"video/webm;codecs=vp9":"video/webm";const recorder=new MediaRecorder(stream,{mimeType:mime}),parts=[];setRecording(true);recorder.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};recorder.onerror=()=>{setRecording(false);stream.getTracks().forEach(t=>t.stop());setError("The browser could not encode this animation.");};recorder.onstop=()=>{stream.getTracks().forEach(t=>t.stop());const blob=new Blob(parts,{type:"video/webm"});setClip(blob);setUrl(URL.createObjectURL(blob));setRecording(false);setStatus("Animation clip rendered as WebM.");};recorder.start();window.setTimeout(()=>{if(recorder.state==="recording")recorder.stop();},5000);}catch(e){setRecording(false);setError(e.message||"Animation recording failed.");}};
+ useEffect(()=>{
+  if(!execution?.id||execution.studioId!=="animation"||handledExecution.current===execution.id)return;
+  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="animation"&&item.operation==="create_animation");
+  if(!op)return;handledExecution.current=execution.id;const p=op.parameters||{};
+  const nextPreset=ANIMATION_PRESETS.some(item=>item.id===p.preset)?p.preset:"bounce";
+  setPreset(nextPreset);setTitle(String(p.title||"NYX Animation"));autoSaveAfterRender.current=true;
+  setStatus("Rendering the animation requested in chat…");
+  window.setTimeout(()=>record(),180);
+ },[execution]);
+ useEffect(()=>{
+  if(!clip||!autoSaveAfterRender.current)return;
+  autoSaveAfterRender.current=false;
+  if(!projectId){setError("Animation rendered, but no project is available to save it.");return;}
+  (async()=>{setBusy(true);try{const file=new File([clip],"nyx-"+preset+"-animation.webm",{type:"video/webm"});const asset=await saveProjectAsset({projectId,studioId:"animation",file,assetType:"video",metadata:{deliverableType:"rendered-2d-animation-webm",preset,title,frameRate:30,durationSeconds:5,renderer:"NYX Canvas Animation Engine",createdFromChat:true}});onProjectSaved?.(asset);setStatus("Animation rendered from chat and saved to NYX Project Files.");}catch(err){setError(err.message||"Animation rendered but could not be saved.");}finally{setBusy(false);}})();
+ },[clip]);
  const save=async()=>{if(!clip||!projectId){setError("Render an animation clip first and open a NYX project.");return;}setBusy(true);setError("");try{const file=new File([clip],"nyx-"+preset+"-animation.webm",{type:"video/webm"});const asset=await saveProjectAsset({projectId,studioId:"animation",file,assetType:"video",metadata:{deliverableType:"rendered-2d-animation-webm",preset,title,frameRate:30,durationSeconds:5,renderer:"NYX Canvas Animation Engine"}});onProjectSaved?.(asset);setStatus("Rendered animation saved to NYX Project Files.");}catch(e){setError(e.message||"Could not save animation.");}finally{setBusy(false);}};
  return <section className="nyx-animation-workspace" aria-label="Animation production workspace"><style>{`
  .nyx-animation-workspace{margin:10px 12px 12px;padding:13px;border:1px solid #49365f;border-radius:13px;background:#120d1a;color:#eee6f7}.nyx-animation-workspace h2{margin:0 0 5px;font-size:15px}.nyx-animation-workspace p{margin:0 0 11px;color:#aa9ab9;font-size:11px;line-height:1.5}
