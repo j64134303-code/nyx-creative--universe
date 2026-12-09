@@ -1746,9 +1746,11 @@ export default function StudioWorkspace({
         const safeFilmPlanParameters = Object.fromEntries(
           Object.entries(filmPlanParameters).filter(([key]) => allowedFilmParameterKeys.includes(key))
         );
-        const scriptDeliverable = filmDocumentDeliverables.find(item =>
-          /script|narration|voiceover|voice-over/i.test(String(item.type || "") + " " + String(item.title || ""))
-        );
+        const scriptDeliverable = completeScriptDeliverable ||
+          (output.deliverables || []).find(item =>
+            typeof item?.content === "string" && item.content.trim() &&
+            /script|narration|voiceover|voice-over/i.test(String(item.type || "") + " " + String(item.title || ""))
+          );
         if (filmPlanParameters.memeOverlayRequested === true && projectForRequest) {
           try {
             const memeBrief = String(filmPlanParameters.memeSearchBrief || creatorMessage).slice(0, 500);
@@ -1770,9 +1772,10 @@ export default function StudioWorkspace({
             console.warn("NYX could not import a reusable meme visual:", memeResearchError);
           }
         }
-        const plannedNarrationScript = typeof filmPlanParameters.narrationScript === "string"
-          ? filmPlanParameters.narrationScript
-          : typeof scriptDeliverable?.content === "string" ? scriptDeliverable.content : "";
+        const suppliedFilmNarrationScript = String(filmPlanParameters.narrationScript || "").trim();
+        const plannedNarrationScript = (!suppliedFilmNarrationScript || /^asset:\/\//i.test(suppliedFilmNarrationScript))
+          ? String(completeScriptText || scriptDeliverable?.content || "")
+          : suppliedFilmNarrationScript;
         // A creator's short confirmation (for example, "Yes") must continue the
         // original production brief. An explicit timeline/render operation is
         // a new assembly request, even when CORE labels the follow-up as handoff.
