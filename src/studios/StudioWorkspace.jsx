@@ -1130,21 +1130,37 @@ export default function StudioWorkspace({
         const characterBible = parameters.characterBible && typeof parameters.characterBible === "object"
           ? parameters.characterBible : { description: String(parameters.characterBible || parameters.prompt || "").slice(0, 5000) };
         const characterPrompt = String(parameters.visualPrompt || parameters.prompt || parameters.description || "").slice(0, 6500);
-        if (!characterPrompt.trim()) throw new Error("Character Studio received an empty visual design brief. No image was generated.");
-        const priorCharacterReferences = requestAssets.filter(asset => asset.asset_type === "image" && asset.metadata?.identityReference === true)
-          .slice(0, 4).map(asset => asset.id);
-        const generatedCharacter = await generateCharacterReference({
-          projectId: projectForRequest, characterName, prompt: characterPrompt, characterBible, referenceAssetIds: priorCharacterReferences
-        });
-        requestAssets = await listProjectAssets({ projectId: projectForRequest });
-        setProjectAssets(requestAssets);
-        output = {
-          ...(output || {}),
-          response: String(output?.response || "Film production is underway.") +
-            " Character Studio generated and saved the visual reference for " + characterName +
-            ". Its identity reference and canon are now available in shared Project Files for the assigned studios.",
-          characterCreated: true, characterAssetId: generatedCharacter.id
-        };
+        if (!characterPrompt.trim()) {
+          output = {
+            ...(output || {}),
+            response: String(output?.response || "Film production is underway.") +
+              " Character Studio received no usable visual design brief; Animation will use its local procedural renderer."
+          };
+        } else {
+          const priorCharacterReferences = requestAssets.filter(asset => asset.asset_type === "image" && asset.metadata?.identityReference === true)
+            .slice(0, 4).map(asset => asset.id);
+          try {
+            const generatedCharacter = await generateCharacterReference({
+              projectId: projectForRequest, characterName, prompt: characterPrompt, characterBible, referenceAssetIds: priorCharacterReferences
+            });
+            requestAssets = await listProjectAssets({ projectId: projectForRequest });
+            setProjectAssets(requestAssets);
+            output = {
+              ...(output || {}),
+              response: String(output?.response || "Film production is underway.") +
+                " Character Studio generated and saved the visual reference for " + characterName +
+                ". Its identity reference and canon are now available in shared Project Files for the assigned studios.",
+              characterCreated: true, characterAssetId: generatedCharacter.id
+            };
+          } catch (characterError) {
+            output = {
+              ...(output || {}),
+              response: String(output?.response || "Film production is underway.") +
+                " Character image generation was unavailable: " + (characterError?.message || "no image was saved") +
+                ". Animation will continue with NYX's local procedural renderer; no paid video generator was started."
+            };
+          }
+        }
       }
 
 
