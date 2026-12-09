@@ -5,6 +5,7 @@ import { getStudio } from "./StudioRegistry";
 import BookProductionWorkspace from "./BookProductionWorkspace";
 import AudiobookProductionWorkspace from "./AudiobookProductionWorkspace";
 import BeatMakerWorkspace from "./BeatMakerWorkspace";
+import GameProductionWorkspace from "./GameProductionWorkspace";
 
 class FilmWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -2678,6 +2679,10 @@ export default function StudioWorkspace({
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
         {studioId === "music" && <BeatMakerWorkspace
+          projectId={projectId}
+          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+        />}
+        {studioId === "games" && <GameProductionWorkspace
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
