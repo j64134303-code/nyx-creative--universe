@@ -1343,17 +1343,19 @@ export default function StudioWorkspace({
             }];
         let savedDocs = 0;
         const savedDocNames = [];
+        const savedStudioAssets = [];
         for (const doc of docsToSave) {
           if (!doc.content) continue;
           try {
             const file = new File([doc.content], doc.name, { type: "text/markdown;charset=utf-8" });
-            await saveProjectAsset({
+            const savedAsset = await saveProjectAsset({
               projectId: projectForRequest,
               studioId,
               file,
               assetType: "document",
               metadata: { createdBy: "nyx-studio-deliverable", studioId, deliverableType: doc.type }
             });
+            if (savedAsset?.id) savedStudioAssets.push(savedAsset);
             savedDocs += 1;
             savedDocNames.push(doc.name);
           } catch (saveError) {
@@ -1363,6 +1365,46 @@ export default function StudioWorkspace({
         output.response += savedDocs
           ? "\n\nSaved " + savedDocs + " deliverable(s) to Project Files: " + savedDocNames.join(", ") + "."
           : "\n\nNYX generated the deliverables, but could not save them to Project Files.";
+      }
+
+      // Resolve cross-studio references against real project assets before any
+      // specialist workspace receives the plan. The planner's asset:// paths
+      // are descriptive placeholders, never storage IDs.
+      const savedAssetInventory = [...requestAssets, ...savedStudioAssets];
+      const knownAssetIds = new Set(savedAssetInventory.map(asset => asset?.id).filter(Boolean));
+      const completeScriptDeliverable = (output.deliverables || []).find(item =>
+        typeof item?.content === "string" && item.content.trim() &&
+        /script|narration|voiceover|voice-over|chapter/i.test(String(item.type || "") + " " + String(item.title || ""))
+      ) || (output.deliverables || []).find(item => typeof item?.content === "string" && item.content.trim());
+      const completeScriptText = String(completeScriptDeliverable?.content || "").trim();
+      if (executionPlan?.operations?.length) {
+        executionPlan = {
+          ...executionPlan,
+          operations: executionPlan.operations.map(operation => {
+            const parameters = { ...(operation.parameters || {}) };
+            if (operation.studioId === "voice" && ["generate_voice", "direct_performance"].includes(operation.operation)) {
+              const suppliedScript = String(parameters.script || parameters.text || parameters.narrationScript || "").trim();
+              if ((!suppliedScript || /^asset:\/\//i.test(suppliedScript)) && completeScriptText) {
+                parameters.script = completeScriptText.slice(0, 12000);
+              }
+            }
+            if (operation.studioId === "audio" && operation.operation === "mix_audio") {
+              const requestedIds = Array.isArray(parameters.assetIds) ? parameters.assetIds : [];
+              // Keep only exact IDs that exist in this project. An empty list
+              // intentionally means "do not mix"; Audio Studio must not guess
+              // by mixing every unrelated audio file in the project.
+              parameters.assetIds = requestedIds.filter(id => typeof id === "string" && knownAssetIds.has(id));
+            }
+            if (operation.studioId === "animation" && operation.operation === "create_animation") {
+              const requestedCharacterId = String(parameters.characterAssetId || parameters.referenceAssetId || "");
+              if (!requestedCharacterId && output.characterAssetId && knownAssetIds.has(output.characterAssetId)) {
+                parameters.characterAssetId = output.characterAssetId;
+              }
+            }
+            return { ...operation, parameters };
+          })
+        };
+        plannedOperations = executionPlan.operations;
       }
 
       setStudioExecution({
@@ -2613,6 +2655,8 @@ export default function StudioWorkspace({
         />}
         {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "comedy" && ["write_sketch","write_standup","write_comedy_scene","revise_comedy","create_document"].includes(operation.operation)) && <ComedyProductionWorkspace
           execution={{...studioExecution, studioId: "comedy"}}
+          projectId={projectId}
+          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
         <style>{`.nyx-universal-research{margin:8px 12px;border:1px solid #49365f;border-radius:12px;background:#100b17;color:#eee6f7}.nyx-universal-research>summary{padding:11px 13px;cursor:pointer;font-size:12px;font-weight:600}.nyx-universal-research .nyx-research-workspace{margin:0;border:0;border-top:1px solid #382a47;border-radius:0}`}</style>
         <section className="nyx-chat-scroll">
