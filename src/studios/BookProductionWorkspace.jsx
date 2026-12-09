@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { saveProjectAsset } from "./ProjectAssets";
 import { buildBookEpub, buildBookMarkdown, buildBookText, normalizeBook, validateBook } from "./BookStudioEngine";
 
@@ -17,7 +17,7 @@ function safeName(value) {
   return String(value || "nyx-book").normalize("NFKD").replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "nyx-book";
 }
 
-export default function BookProductionWorkspace({ projectId, onProjectSaved }) {
+export default function BookProductionWorkspace({ projectId, onProjectSaved, execution }) {\n  const handledExecution = useRef("");
   const [title, setTitle] = useState("Untitled Book");
   const [author, setAuthor] = useState("");
   const [description, setDescription] = useState("");
@@ -63,6 +63,48 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved }) {
     } catch (err) { setError(err.message || "NYX could not save the book."); }
     finally { setBusy(""); }
   };
+  useEffect(() => {
+    if (!execution?.id || execution.studioId !== "books" || handledExecution.current === execution.id) return;
+    const operation = (execution.plan?.operations || []).find(item =>
+      item.studioId === "books" && ["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript"].includes(item.operation)
+    );
+    if (!operation) return;
+    const deliverables = (execution.output?.deliverables || []).filter(item => typeof item.content === "string" && item.content.trim());
+    if (!deliverables.length) {
+      handledExecution.current = execution.id;
+      setError("The chat request reached Books, but NYX did not return complete chapter text to save.");
+      return;
+    }
+    handledExecution.current = execution.id;
+    const params = operation.parameters || {};
+    const nextBook = normalizeBook({
+      title: params.title || deliverables[0].title || title,
+      author: params.author || author || "NYX Creator",
+      description: params.description || description,
+      language: params.language || language,
+      chapters: deliverables.map((item, index) => ({ title: item.title || "Chapter " + (index + 1), content: item.content }))
+    });
+    setTitle(nextBook.title); setAuthor(nextBook.author); setDescription(nextBook.description);
+    setLanguage(nextBook.language); setChapters(nextBook.chapters); setActiveChapter(0);
+    setStatus("Book content generated from your chat instruction. Saving the manuscript and ebook…");
+    if (!projectId) { setError("Book content was generated, but no project is available to save it."); return; }
+    (async () => {
+      setBusy("save");
+      try {
+        const manuscript = new File([buildBookMarkdown(nextBook)], safeName(nextBook.title) + "-manuscript.md", { type: "text/markdown;charset=utf-8" });
+        const manuscriptAsset = await saveProjectAsset({ projectId, studioId: "books", file: manuscript, assetType: "document", metadata: { deliverableType: "editable-book-manuscript", title: nextBook.title, author: nextBook.author, chapterCount: nextBook.chapters.length, createdFromChat: true } });
+        onProjectSaved?.(manuscriptAsset);
+        if (validateBook(nextBook).valid) {
+          const epub = new File([buildBookEpub(nextBook)], safeName(nextBook.title) + ".epub", { type: "application/epub+zip" });
+          const epubAsset = await saveProjectAsset({ projectId, studioId: "books", file: epub, assetType: "document", metadata: { deliverableType: "ebook-epub", title: nextBook.title, author: nextBook.author, language: nextBook.language, chapterCount: nextBook.chapters.length, createdFromChat: true } });
+          onProjectSaved?.(epubAsset);
+          setStatus("Book manuscript and EPUB generated from chat and saved to NYX Project Files.");
+        } else setStatus("Book manuscript saved. Add any missing book details to export the EPUB.");
+      } catch (err) { setError(err.message || "Book content generated but could not be saved."); }
+      finally { setBusy(""); }
+    })();
+  }, [execution, projectId, onProjectSaved]);
+
   const saveManuscript = async () => {
     setError(""); setStatus("");
     if (!projectId) { setError("Open or create a NYX project before saving this manuscript."); return; }
