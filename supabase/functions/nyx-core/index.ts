@@ -5442,9 +5442,98 @@ async function generateNYXStructuredResponse(
     { maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }
   );
 
-  const parsed = parseNYXOutput(
-    result.content
+  let parsed = parseNYXOutput(result.content);
+
+  const hasContentDeliverable = (pattern: RegExp) => parsed.deliverables.some(item =>
+    isPlainObject(item) &&
+    typeof item.content === "string" &&
+    item.content.trim().length > 40 &&
+    pattern.test(String(item.type || "") + " " + String(item.title || ""))
   );
+  const operations = parsed.executionPlan.operations;
+  const needsScript = operations.some(operation =>
+    (operation.studioId === "books" && ["write_book", "write_chapter"].includes(operation.operation)) ||
+    (operation.studioId === "film" && operation.operation === "develop_script")
+  );
+  const needsMarketing = operations.some(operation =>
+    operation.studioId === "marketing" && ["write_ad_copy", "create_campaign"].includes(operation.operation)
+  );
+  const needsComedy = operations.some(operation =>
+    operation.studioId === "comedy" && ["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy"].includes(operation.operation)
+  );
+  const missingWrittenAssets = (needsScript && !hasContentDeliverable(/script|chapter|narration|voice.?over/i)) ||
+    (needsMarketing && !hasContentDeliverable(/marketing|ad.?copy|campaign/i)) ||
+    (needsComedy && !hasContentDeliverable(/comedy|sketch|stand.?up/i));
+
+  // The planner sometimes returns the correct studio roster but only placeholder
+  // descriptions (or asset:// paths), not the actual text those engines need.
+  // Run one focused completion pass before any studio is allowed to execute.
+  if (operations.length && missingWrittenAssets) {
+    try {
+      const repairMessages = [
+        ...messages,
+        { role: "assistant" as const, content: result.content.slice(0, 9000) },
+        {
+          role: "user" as const,
+          content: [
+            "PRODUCTION DELIVERABLE REPAIR — the previous work order is retained, but its written deliverables are missing or only placeholders.",
+            "Return exactly one valid JSON object using the required NYX response schema.",
+            "Keep the same executionPlan operations and dependencies. Do not place the work order in the response field.",
+            "Populate deliverables[].content with the complete usable text required by the assigned studios:",
+            needsScript ? "- A complete timed 30-second vertical production script titled A Small Beginning, with visual beats, voice-over narration, on-screen subtitle text and transitions." : "",
+            needsMarketing ? "- Complete ready-to-use marketing ad copy for the A Small Beginning short video, including hook, caption, CTA and platform variants." : "",
+            needsComedy ? "- One complete short comedy moment/sketch that fits A Small Beginning, with dialogue and timing." : "",
+            "Use deliverable types script, marketing-ad-copy and comedy-script as appropriate, with clear titles.",
+            "Do not use asset:// references as content, do not invent saved file IDs, and do not claim any media has been generated, rendered or saved.",
+            "Keep response to 1–3 natural creator-facing sentences. Put all full written artifacts only in deliverables[].content."
+          ].filter(Boolean).join("\n")
+        }
+      ];
+      const repairedResult = await runNYXIntelligence(
+        repairMessages,
+        { maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }
+      );
+      const repairedParsed = parseNYXOutput(repairedResult.content);
+      const repairedHasScript = !needsScript || repairedParsed.deliverables.some(item =>
+        isPlainObject(item) && typeof item.content === "string" && item.content.trim().length > 40 &&
+        /script|chapter|narration|voice.?over/i.test(String(item.type || "") + " " + String(item.title || ""))
+      );
+      const repairedHasMarketing = !needsMarketing || repairedParsed.deliverables.some(item =>
+        isPlainObject(item) && typeof item.content === "string" && item.content.trim().length > 40 &&
+        /marketing|ad.?copy|campaign/i.test(String(item.type || "") + " " + String(item.title || ""))
+      );
+      const repairedHasComedy = !needsComedy || repairedParsed.deliverables.some(item =>
+        isPlainObject(item) && typeof item.content === "string" && item.content.trim().length > 40 &&
+        /comedy|sketch|stand.?up/i.test(String(item.type || "") + " " + String(item.title || ""))
+      );
+
+      if (repairedHasScript && repairedHasMarketing && repairedHasComedy) {
+        parsed = {
+          ...parsed,
+          response: repairedParsed.response || "NYX has prepared the production work order and complete written assets. The assigned studios can now execute.",
+          summary: repairedParsed.summary || parsed.summary,
+          deliverables: repairedParsed.deliverables,
+          productionStatus: "preparing"
+        };
+        return {
+          parsed,
+          provider: repairedResult.provider,
+          model: repairedResult.model
+        };
+      }
+    } catch (repairError) {
+      console.warn("NYX could not complete missing production deliverables before execution.", {
+        message: repairError instanceof Error ? repairError.message : String(repairError)
+      });
+    }
+
+    parsed = {
+      ...parsed,
+      response: "NYX recovered the studio work order, but it could not generate the complete script and supporting written assets required by the assigned studios. No dependent studio operations or Film render were started.",
+      productionStatus: "requires_service",
+      executionPlan: { ...parsed.executionPlan, operations: [] }
+    };
+  }
 
   return {
     parsed,
