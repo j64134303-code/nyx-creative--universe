@@ -1091,8 +1091,17 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!ctx) { const message = "The video preview canvas is unavailable."; setError(message); if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message }); return; }
-    const mimeType = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
-    if (!mimeType) { const message = "This browser cannot export a supported WebM video format."; setError(message); if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message }); return; }
+    const requestedOutputFormat = String(autoCommand?.outputFormat || "").trim().toLowerCase();
+    const mp4MimeType = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4"].find(type => MediaRecorder.isTypeSupported(type));
+    const fallbackMimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
+    if (requestedOutputFormat === "mp4" && !mp4MimeType) {
+      const message = "This browser cannot encode MP4. NYX stopped instead of substituting a WebM file; use a browser/device with MP4 MediaRecorder support to finish this export.";
+      setError(message);
+      if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message });
+      return;
+    }
+    const mimeType = requestedOutputFormat === "mp4" ? mp4MimeType : (mp4MimeType || fallbackMimeType);
+    if (!mimeType) { const message = "This browser cannot export a supported video format."; setError(message); if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message }); return; }
 
     cancelExportRef.current = false;
     setExporting(true); setProgress(0); setError(""); setMessage("Preparing your timeline…");
