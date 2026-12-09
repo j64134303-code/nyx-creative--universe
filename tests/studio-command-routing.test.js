@@ -15,6 +15,7 @@ test("research handoffs are semantic and execute inside the requesting studio pr
  const research=readFileSync(new URL("../src/studios/ResearchProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.doesNotMatch(core,/const RESEARCH_KEYWORDS/);
  assert.ok(core.includes("function detectSupportingStudios(") && core.includes("return [];"));
+ assert.doesNotMatch(core,/STUDIO_KEYWORDS|getStudioMatchScore|matchedKeyword/);
  assert.match(workspace,/execution=\{studioExecution \? \{ \.\.\.studioExecution, studioId: "research" \} : null\}/);
  assert.match(workspace,/requestingStudioId=\{studioId\}/);
  assert.match(research,/operation\.parameters\?\.importMedia === true/);
