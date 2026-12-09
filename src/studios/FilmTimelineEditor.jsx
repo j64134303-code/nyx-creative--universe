@@ -1126,7 +1126,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const height = aspectRatio === "16:9" ? Math.round(width * 9 / 16) : aspectRatio === "1:1" ? width : Math.round(width * 16 / 9);
       canvas.width = width;
       canvas.height = height;
-      stream = canvas.captureStream(frameRate);
+      stream = new MediaStream();
       const prepared = [];
       let personSegmenter = null;
       let imagePersonSegmenter = null;
@@ -1668,6 +1668,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
 
       let elapsedTotal = 0;
       const transitionSeconds = beatBpm ? Math.min(1, 60 / beatBpm) : 0.6;
+      let lastEncodedFrame = -1;
       for (let index = 0; index < prepared.length; index++) {
         const item = prepared[index];
         const nextItem = prepared[index + 1];
@@ -1686,7 +1687,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         }
         const started = performance.now();
         await new Promise((resolve, reject) => {
-          let lastEncodedFrame = -1;
           const tick = now => {
             if (cancelExportRef.current) { resolve(); return; }
             const local = Math.min(length, (now - started) / 1000);
