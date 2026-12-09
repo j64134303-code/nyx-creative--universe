@@ -10,6 +10,8 @@ test("assemble_audiobook reopens saved chapter WAVs and does not rerun narration
   assert.match(workspace, /listProjectAssets, saveProjectAsset/);
   assert.match(workspace, /operation\.operation === "assemble_audiobook"/);
   assert.match(workspace, /deliverableType === "audiobook-chapter-wav"/);
+  assert.match(workspace, /metadata\?\.bookTitle \\|\\| title/);
+  assert.match(workspace, /toLowerCase\(\) === nextTitle\.toLowerCase\(\)/);
   assert.match(workspace, /chapterAssets[\s\S]*?\.sort\(\(a, b\) => Number\(a\.metadata\?\.chapterIndex/);
   assert.match(workspace, /fetch\(asset\.signedUrl\)/);
   assert.match(workspace, /new Uint8Array\(await response\.arrayBuffer\(\)\)/);
