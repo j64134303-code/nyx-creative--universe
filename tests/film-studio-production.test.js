@@ -1445,41 +1445,33 @@ test("A full Film create builds a fresh timeline without deleting existing proje
 });
 
 
-test("Explicit full Film production is normalized into executable Film-only operations", async () => {
+test("Film production follows the shared planner without client-side keyword fallback", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /explicitFilmProductionRequest/);
-  assert.match(workspace, /previousFullFilmBrief/);
-  assert.match(workspace, /isProductionContinuation/);
-  assert.match(workspace, /filmProductionMessage/);
-  assert.match(workspace, /requiresRealFootage/);
-  assert.match(workspace, /requiredFilmOperations/);
-  assert.match(workspace, /hasMissingFilmOperation/);
-  assert.match(workspace, /addOperation\("search_videos"/);
-  assert.match(workspace, /addOperation\("create_timeline"/);
-  assert.match(workspace, /addOperation\("render_video"/);
-  assert.match(workspace, /supportingStudios: \[\]/);
-  assert.match(workspace, /productionStatus: "preparing"/);
-});
-
-
-test("Film create generates full-length original music and soundscape for long-form edits", async () => {
+  const engine = await read("../src/studios/StudioEngine.js");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /const coreFilmResponse = await runStudioRequest\(/);
+  assert.match(workspace, /let executionPlan = coreFilmResponse\?\.executionPlan/);
+  assert.doesNotMatch(workspace, /explicitFilmProductionRequest|previousFullFilmBrief|isProductionContinuation|filmProductionMessage|requiresRealFootage|hasMissingFilmOperation/);
+  assert.match(engine, /FILM & VIDEO PRODUCTION DIRECTIVE/);
+  assert.match(engine, /automatic, command-led filmmaker/);
+  assert.match(core, /render_video/);
+  assert.match(core, /create_storyboard/);
+});test("Film create generates full-length original music and soundscape for long-form edits", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const composer = await read("../src/studios/FilmAudioComposer.js");
   assert.match(editor, /Math\.min\(300, Number\(autoCommand\.targetDuration/);
   assert.match(composer, /clamp\(durationSeconds, 8, 300\)/);
 });
 
-test("Film production follow-ups run footage research when the planner omitted it", async () => {
+test("Film follow-ups reuse conversation history and never launch a duplicate client research request", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /isProductionContinuation/);
-  assert.match(workspace, /i grant\(\?: you\)\? \(\?:the \)\?permission/);
-  assert.match(workspace, /action: "film_research"/);
-  assert.match(workspace, /filmProductionMessage/);
-  assert.match(workspace, /researchData\.research/);
-});
-
-
-test("Film research exposes verified Wikimedia and Internet Archive video files as downloadable media", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /history: previousMessages/);
+  assert.match(workspace, /workspaceContext/);
+  assert.doesNotMatch(workspace, /isProductionContinuation|action: "film_research"/);
+  assert.match(core, /async function handleFilmResearchRequest/);
+  assert.match(core, /body\.action === "film_research"/);
+});test("Film research exposes verified Wikimedia and Internet Archive video files as downloadable media", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.ok(core.includes('platform: "Wikimedia Commons"') && core.includes('platform: "Internet Archive"'));
   assert.ok(core.includes('resourceType: "video"'));
@@ -1505,19 +1497,17 @@ test("Research video imports are browser-decoded and seek-verified before Film e
   assert.ok(workspace.includes("await verifyResearchMediaPlayback(savedAsset)"));
 });
 
-test("Full Film production automatically imports and verifies up to six supported direct footage files", async () => {
+test("Film imports only planner-returned direct footage and verifies playback before editing", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.ok(workspace.includes("const directVideoSources"));
-  assert.ok(workspace.includes('source?.resourceType !== "video" || source?.verified !== true'));
-  assert.ok(workspace.includes(".slice(0, 6)"));
-  assert.ok(workspace.includes("await importResearchMedia("));
-  assert.ok(workspace.includes("await verifyResearchMediaPlayback(savedAsset)"));
-  assert.ok(workspace.includes("setProjectAssets(refreshedAssets)"));
-  assert.ok(workspace.includes("requestAssets = refreshedAssets"));
-});
-
-
-test("Research import duplicate lookup tolerates repeated prior rows and exposes database errors", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia/);
+  assert.match(workspace, /const researchSources = allResearchSources\.filter/);
+  assert.match(workspace, /source\.contentEvidence/);
+  assert.match(workspace, /researchSources\.slice\(0, 5\)/);
+  assert.match(workspace, /await importResearchMedia\(/);
+  assert.match(workspace, /await verifyResearchMediaPlayback\(savedAsset\)/);
+  assert.match(core, /async function handleFilmResearchRequest/);
+});test("Research import duplicate lookup tolerates repeated prior rows and exposes database errors", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /\.order\("created_at", \{ ascending: false \}\)/);
   assert.match(core, /\.limit\(100\)/);
@@ -1555,14 +1545,13 @@ test("abandoned Film commands from an earlier page session cannot keep the chat 
 });
 
 
-test("full Film production uses the creator's requested runtime instead of a fixed three-minute minimum", async () => {
-  const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /const requestedTargetDuration = inferTargetRuntime\(filmProductionMessage, 60\)/);
-  assert.match(workspace, /targetDuration: requestedTargetDuration/);
-  assert.doesNotMatch(workspace, /targetDuration: 180/);
-});
-
-test("Auto Director sanitises invalid durations and always reports a numeric planned duration", async () => {
+test("Film Auto Director respects the creator's requested runtime", async () => {
+  const director = await read("../src/studios/FilmAutoDirector.js");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(director, /const requestedDuration = Number\(options\.targetDuration\)/);
+  assert.match(director, /inferTargetRuntime\(prompt, availableSeconds\)/);
+  assert.match(editor, /Number\.isFinite\(Number\(directorPlan\.plannedSeconds\)\)/);
+});test("Auto Director sanitises invalid durations and always reports a numeric planned duration", async () => {
   const director = await read("../src/studios/FilmAutoDirector.js");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(director, /Number\.isFinite\(rawDuration\)/);
@@ -1576,16 +1565,14 @@ test("research import exposes the actual Edge Function response body instead of 
   assert.match(assets, /body\?\.error \|\| body\?\.message/);
 });
 
-test("Named-place footage relevance is checked in the shared research source, not a client city patch", async () => {
+test("Named-place footage relevance is checked by shared research, not a client city patch", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /extractRequestedRecordingPlace/);
   assert.match(core, /requestedPlace && !locationEvidence/);
-  assert.match(workspace, /source\?\.verified !== true/);
-  assert.doesNotMatch(workspace, /cityMatches = !\/\\bnairobi\\b/);
-});
-
-test("general Kenya city footage searches are not replaced by Kenya protest-event searches", async () => {
+  assert.doesNotMatch(workspace, /asksForNairobi|cityVerified|cityMatches/);
+  assert.match(workspace, /source\.contentEvidence/);
+});test("general Kenya city footage searches are not replaced by Kenya protest-event searches", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /const isKenyaEventRequest =/);
   assert.match(core, /const eventTerms = isKenyaEventRequest \? KENYA_EVENT_SEARCH_TERMS : topicTerms/);
@@ -1602,18 +1589,13 @@ test("Film imports retry valid Internet Archive files through the item's verifie
   assert.match(core, /available source routes/);
 });
 
-test("Film creation preserves the requested runtime and rejects invalid source durations safely", async () => {
-  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+test("Film creation preserves requested runtime and rejects invalid source durations safely", async () => {
   const director = await read("../src/studios/FilmAutoDirector.js");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /inferTargetRuntime\(filmProductionMessage, 60\)/);
-  assert.doesNotMatch(workspace, /targetDuration: 180/);
   assert.match(director, /Number\.isFinite\(rawDuration\) && rawDuration > 0/);
   assert.match(director, /Number\.isFinite\(requestedDuration\) && requestedDuration > 0/);
   assert.match(editor, /Number\.isFinite\(Number\(directorPlan\.plannedSeconds\)\)/);
-});
-
-test("Archive footage search honours a named city even when phrased as a subject", async () => {
+});test("Archive footage search honours a named city even when phrased as a subject", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /const knownPlaces = \[\.\.\.new Set\(/);
   assert.match(core, /const explicitPlace = knownPlaces\.find/);
@@ -1665,12 +1647,12 @@ test("Film meme work orders reach the overlay layer without prompt keyword patch
 
 test("Film footage relevance does not hardcode Nairobi or street-life phrase filters in the client", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  const directImport = workspace.slice(workspace.indexOf("const directVideoSources"), workspace.indexOf("let importedPlayableVideos"));
-  assert.doesNotMatch(directImport, /nairobi|street\\s\*life|city\\s\*life|urban\\s\*life/i);
-  assert.match(directImport, /source\?\.verified !== true/);
-});
-
-test("Film audio preparation does not stop the Auto Director before visual timeline assembly", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.doesNotMatch(workspace, /asksForNairobi|asksForStreetLife|cityVerified|streetLifeVerified|requiresKenyaLocationEvidence/);
+  assert.match(workspace, /Boolean\(source\.contentEvidence\)/);
+  assert.match(workspace, /Boolean\(source\.downloadUrl\)/);
+  assert.match(core, /extractRequestedRecordingPlace/);
+});test("Film audio preparation does not stop the Auto Director before visual timeline assembly", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /if \(!autoCommand\.autoAudioWithEdit && !autoCommand\.autoDirector\) return/);
   assert.match(editor, /setAutoAudioPending\(true\)/);
