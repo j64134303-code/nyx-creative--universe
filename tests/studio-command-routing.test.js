@@ -7,7 +7,7 @@ const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import
 const components=[
  ["books","BookProductionWorkspace"],["audiobooks","AudiobookProductionWorkspace"],
  ["music","BeatMakerWorkspace"],["games","GameProductionWorkspace"],["voice","VoiceProductionWorkspace"],
- ["research","ResearchProductionWorkspace"],["audio","AudioProductionWorkspace"],
+["audio","AudioProductionWorkspace"],
  ["animation","AnimationProductionWorkspace"],["marketing","MarketingProductionWorkspace"]
 ];
 
