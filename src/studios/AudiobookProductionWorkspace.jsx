@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { saveProjectAsset } from "./ProjectAssets";
+import { listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import { combineWavFiles, decodeBase64Audio, splitNarrationText } from "./AudiobookStudioEngine";
 
 function downloadAudio(blob, name) {
@@ -51,6 +51,54 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
     );
     if (!operation) return;
     const params = operation.parameters || {};
+
+    // Assembly is a file operation, not another narration request. Reopen the
+    // chapter WAVs already saved in this project and combine them in chapter
+    // order without calling the speech provider or duplicating narration cost.
+    if (operation.operation === "assemble_audiobook") {
+      handledExecution.current = execution.id;
+      if (!projectId) { setError("Audiobook assembly needs a saved NYX project."); return; }
+      (async () => {
+        setBusy("assemble"); setError(""); setStatus("Loading saved audiobook chapters…");
+        try {
+          const assets = await listProjectAssets({ projectId, studioId: "audiobooks" });
+          const candidates = assets.filter(asset => asset.asset_type === "audio" &&
+            asset.metadata?.deliverableType === "audiobook-chapter-wav" && asset.signedUrl);
+          const nextTitle = String(params.title || candidates[0]?.metadata?.bookTitle || title || "NYX Audiobook").trim();
+          const chapterAssets = candidates
+            .filter(asset => String(asset.metadata?.bookTitle || "").trim().toLowerCase() === nextTitle.toLowerCase())
+            .sort((a, b) => Number(a.metadata?.chapterIndex ?? 0) - Number(b.metadata?.chapterIndex ?? 0));
+          if (!chapterAssets.length) {
+            throw new Error("No saved chapter WAVs for “" + nextTitle + "” were found in this project. Narrate its chapters first.");
+          }
+          setTitle(nextTitle);
+          const chapterBlobs = [];
+          for (const asset of chapterAssets) {
+            const response = await fetch(asset.signedUrl);
+            if (!response.ok) throw new Error("NYX could not reopen the saved chapter “" + (asset.file_name || "audio") + "”.");
+            chapterBlobs.push(new Uint8Array(await response.arrayBuffer()));
+          }
+          const full = combineWavFiles(chapterBlobs);
+          const fullFile = new File([full], safeName(nextTitle) + ".wav", { type: "audio/wav" });
+          const fullAsset = await saveProjectAsset({
+            projectId, studioId: "audiobooks", file: fullFile, assetType: "audio",
+            metadata: {
+              deliverableType: "complete-audiobook-wav", bookTitle: nextTitle,
+              chapterCount: chapterAssets.length, chapterAssets: chapterAssets.map(asset => asset.id),
+              assembledFromSavedChapters: true, createdFromChat: true
+            }
+          });
+          onProjectSaved?.(fullAsset);
+          setStatus("Assembled " + chapterAssets.length + " saved chapters into a complete audiobook and saved it to NYX Project Files.");
+        } catch (err) {
+          setError(err.message || "Audiobook assembly failed.");
+        } finally {
+          setBusy("");
+        }
+      })();
+      return;
+    }
+
     const deliverables = (execution.output?.deliverables || []).filter(item => typeof item.content === "string" && item.content.trim());
     const sourceChapters = deliverables.length
       ? deliverables.map((item, index) => ({ title: item.title || "Chapter " + (index + 1), text: item.content }))
