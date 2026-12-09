@@ -16,6 +16,8 @@ const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 
 const GROQ_API_KEY = Deno.env.get("GROQ_API_KEY") ?? "";
 const OPENROUTER_API_KEY = Deno.env.get("OPENROUTER_API_KEY") ?? "";
+const CLOUDFLARE_ACCOUNT_ID = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") ?? "";
+const CLOUDFLARE_API_TOKEN = Deno.env.get("CLOUDFLARE_API_TOKEN") ?? "";
 const TAVILY_API_KEY = Deno.env.get("TAVILY_API_KEY") ?? "";
 
 const GROQ_MODEL =
@@ -7573,12 +7575,38 @@ async function handleFilmShotAnalysisRequest(request: Request, body: Record<stri
 // Research imports are server-fetched so browser CORS cannot block a valid archive file.
 // Import success is returned only after both object storage and the asset row exist.
 
+function getSmallReferenceImageDimensions(bytes: Uint8Array): { width: number; height: number } | null {
+  if (bytes.length >= 24 && bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return { width: view.getUint32(16), height: view.getUint32(20) };
+  }
+  if (bytes.length >= 4 && bytes[0] === 255 && bytes[1] === 216) {
+    let offset = 2;
+    while (offset + 9 < bytes.length) {
+      if (bytes[offset] !== 255) { offset++; continue; }
+      const marker = bytes[offset + 1];
+      const length = (bytes[offset + 2] << 8) | bytes[offset + 3];
+      if (length < 2 || offset + 2 + length > bytes.length) break;
+      if ([192, 193, 194, 195, 197, 198, 199, 201, 202, 203, 205, 206, 207].includes(marker)) {
+        return {
+          height: (bytes[offset + 5] << 8) | bytes[offset + 6],
+          width: (bytes[offset + 7] << 8) | bytes[offset + 8]
+        };
+      }
+      offset += 2 + length;
+    }
+  }
+  return null;
+}
+
 async function handleCharacterImageGenerationRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
   const { client, user } = await authenticateRequest(request);
   const projectId = safeString(body.projectId, 128);
   if (!isValidUUID(projectId)) throw new Error("Select a saved NYX project before generating a character.");
   await verifyProjectOwnership(client, user.id, projectId);
-  if (!OPENROUTER_API_KEY) throw new Error("Character image generation is not configured. Add OPENROUTER_API_KEY to NYX CORE secrets.");
+  if (!CLOUDFLARE_ACCOUNT_ID || !CLOUDFLARE_API_TOKEN) {
+    throw new Error("Character image generation is not configured. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to NYX CORE secrets.");
+  }
   const characterName = safeString(body.characterName, 120) || "Original character";
   const visualPrompt = safeString(body.prompt, 7000);
   if (visualPrompt.length < 20) throw new Error("The character needs a visual design description before image generation.");
@@ -7587,58 +7615,74 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!serviceRoleKey) throw new Error("Secure character storage is not configured. No image was saved.");
   const admin = createClient(SUPABASE_URL, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
-  const references: Array<{ type: "image_url"; image_url: { url: string } }> = [];
-  if (referenceIds.length) {
-    const { data: rows, error } = await admin.from("nyx_project_assets").select("id, storage_bucket, storage_path")
-      .in("id", referenceIds).eq("project_id", projectId).eq("user_id", user.id).eq("asset_type", "image");
-    if (error) throw new Error("NYX could not load the approved character reference images.");
-    for (const row of rows || []) {
-      const { data: signed, error: signError } = await admin.storage.from(row.storage_bucket || "nyx-project-assets").createSignedUrl(row.storage_path, 600);
-      if (!signError && signed?.signedUrl) references.push({ type: "image_url", image_url: { url: signed.signedUrl } });
-    }
-  }
-  const model = safeString(Deno.env.get("OPENROUTER_IMAGE_MODEL"), 120) || "openai/gpt-image-1";
+  const form = new FormData();
   const prompt = [
-    "Create a production-ready original character reference sheet for a film.",
+    "Create a production-ready original character reference image for a film.",
     "Show one character only, full body, readable silhouette, neutral uncluttered studio background.",
-    "Include a front three-quarter full-body view and a smaller face close-up on the same sheet.",
-    "Maintain coherent anatomy, distinctive features, detailed materials and clear costume construction.",
+    "Include a front three-quarter full-body view and a clear face close-up in a coherent reference-sheet composition.",
+    "Maintain coherent anatomy, distinctive facial features, detailed materials and clear costume construction.",
     "No text, labels, watermark, logos, extra people or unrelated props.",
     "Character: " + characterName + ".",
     "Creator visual direction: " + visualPrompt,
     "Character canon (preserve exactly): " + JSON.stringify(characterBible).slice(0, 3500),
-    references.length ? "Use supplied approved reference images to preserve identity. Do not redesign face, proportions, costume or signature features." : ""
+    referenceIds.length ? "Use the attached approved images as identity references. Preserve the same face, proportions, signature features and costume details." : ""
   ].filter(Boolean).join("\n");
-  const apiResponse = await fetch("https://openrouter.ai/api/v1/images", {
+  form.append("prompt", prompt);
+  // 448px output remains eligible as a later FLUX.2 Klein identity reference (<512px).
+  form.append("width", "448");
+  form.append("height", "448");
+  form.append("guidance", "4");
+
+  const { data: rows, error: referenceQueryError } = referenceIds.length
+    ? await admin.from("nyx_project_assets").select("id, storage_bucket, storage_path")
+      .in("id", referenceIds).eq("project_id", projectId).eq("user_id", user.id).eq("asset_type", "image")
+    : { data: [], error: null };
+  if (referenceQueryError) throw new Error("NYX could not load the approved character reference images.");
+  let attachedReferences = 0;
+  for (const row of rows || []) {
+    if (attachedReferences >= 4) break;
+    const { data: signed, error: signError } = await admin.storage.from(row.storage_bucket || "nyx-project-assets").createSignedUrl(row.storage_path, 600);
+    if (signError || !signed?.signedUrl) continue;
+    const referenceResponse = await fetch(signed.signedUrl, { signal: AbortSignal.timeout(20000) });
+    if (!referenceResponse.ok) continue;
+    const referenceBytes = new Uint8Array(await referenceResponse.arrayBuffer());
+    if (!referenceBytes.length || referenceBytes.length > 8 * 1024 * 1024) continue;
+    const dimensions = getSmallReferenceImageDimensions(referenceBytes);
+    if (!dimensions || dimensions.width >= 512 || dimensions.height >= 512) continue;
+    const mime = (referenceResponse.headers.get("content-type") || "image/png").split(";")[0].toLowerCase();
+    if (!["image/png", "image/jpeg"].includes(mime)) continue;
+    form.append("input_image_" + attachedReferences, new Blob([referenceBytes], { type: mime }), "identity-reference-" + attachedReferences + (mime === "image/jpeg" ? ".jpg" : ".png"));
+    attachedReferences++;
+  }
+
+  const model = "@cf/black-forest-labs/flux-2-klein-4b";
+  const apiUrl = "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(CLOUDFLARE_ACCOUNT_ID) + "/ai/run/" + model;
+  const apiResponse = await fetch(apiUrl, {
     method: "POST",
-    headers: { "Authorization": "Bearer " + OPENROUTER_API_KEY, "Content-Type": "application/json", "HTTP-Referer": "https://nyx-creative--universe.pages.dev", "X-Title": "NYX Character Studio" },
-    body: JSON.stringify({ model, prompt, aspect_ratio: "2:3", quality: "high", output_format: "png", n: 1, ...(references.length ? { input_references: references } : {}) }),
+    headers: { "Authorization": "Bearer " + CLOUDFLARE_API_TOKEN },
+    body: form,
     signal: AbortSignal.timeout(120000)
   });
   const payload = await apiResponse.json().catch(() => ({}));
-  if (!apiResponse.ok) {
-    const detail = safeString(payload?.error?.message || payload?.error || payload?.message, 350);
-    throw new Error("Character image provider failed (HTTP " + apiResponse.status + "). " + (detail || "Check the image model and OpenRouter account balance."));
+  if (!apiResponse.ok || payload?.success === false) {
+    const detail = safeString(payload?.errors?.map((item: unknown) => isPlainObject(item) ? item.message : "").filter(Boolean).join("; ") || payload?.error || payload?.message, 350);
+    throw new Error("Cloudflare character image generation failed (HTTP " + apiResponse.status + "). " + (detail || "Check the Workers AI token permissions and account access."));
   }
-  const image = Array.isArray(payload?.data) ? payload.data[0] : null;
+  const imageBase64 = typeof payload?.result?.image === "string" ? payload.result.image : "";
+  if (!imageBase64) throw new Error("Cloudflare completed the request without returning an image file.");
   let bytes: Uint8Array;
-  let mimeType = safeString(image?.media_type, 40).toLowerCase() || "image/png";
-  if (typeof image?.b64_json === "string" && image.b64_json.length) {
-    const binary = atob(image.b64_json); bytes = new Uint8Array(binary.length);
+  try {
+    const binary = atob(imageBase64);
+    bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  } else if (typeof image?.url === "string" && /^https:\/\//i.test(image.url)) {
-    const imageResponse = await fetch(image.url, { signal: AbortSignal.timeout(45000) });
-    if (!imageResponse.ok) throw new Error("The image provider returned a link that NYX could not retrieve.");
-    mimeType = (imageResponse.headers.get("content-type") || mimeType).split(";")[0].toLowerCase();
-    bytes = new Uint8Array(await imageResponse.arrayBuffer());
-  } else throw new Error("The image provider completed without returning an image file.");
+  } catch {
+    throw new Error("Cloudflare returned image data that NYX could not decode.");
+  }
+  const mimeType = "image/png";
   if (!bytes.length || bytes.length > 25 * 1024 * 1024) throw new Error("The generated character image is empty or exceeds NYX's 25 MB image limit.");
-  if (!["image/png", "image/jpeg", "image/webp"].includes(mimeType)) mimeType = "image/png";
-  const validImage = mimeType === "image/png" ? bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71
-    : mimeType === "image/jpeg" ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255
-    : String.fromCharCode(...bytes.slice(0,4)) === "RIFF" && String.fromCharCode(...bytes.slice(8,12)) === "WEBP";
-  if (!validImage) throw new Error("The image provider returned data that is not a valid image.");
-  const extension = mimeType === "image/jpeg" ? "jpg" : mimeType === "image/webp" ? "webp" : "png";
+  const validImage = bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71;
+  if (!validImage) throw new Error("Cloudflare returned data that is not a valid PNG image.");
+  const extension = "png";
   const fileName = ("character-" + characterName).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) + "-reference." + extension;
   const storagePath = user.id + "/" + projectId + "/" + crypto.randomUUID() + "-" + fileName;
   const { error: uploadError } = await admin.storage.from("nyx-project-assets").upload(storagePath, bytes, { contentType: mimeType, upsert: false });
@@ -7646,18 +7690,17 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
   const { data: asset, error: recordError } = await admin.from("nyx_project_assets").insert({
     project_id: projectId, user_id: user.id, studio_id: "film", asset_type: "image", storage_bucket: "nyx-project-assets",
     storage_path: storagePath, file_name: fileName, mime_type: mimeType, size_bytes: bytes.length,
-    metadata: { createdBy: "nyx-character-generation-engine", characterName, characterBible, visualPrompt, model, referenceAssetIds: referenceIds, generatedAt: new Date().toISOString(), identityReference: true }
+    metadata: { createdBy: "nyx-character-generation-engine", characterName, characterBible, visualPrompt, model, referenceAssetIds: referenceIds, attachedReferenceCount: attachedReferences, generatedAt: new Date().toISOString(), identityReference: true }
   }).select("id, project_id, studio_id, asset_type, storage_bucket, storage_path, file_name, mime_type, size_bytes, created_at, metadata").single();
   if (recordError || !asset) {
     await admin.storage.from("nyx-project-assets").remove([storagePath]);
     throw new Error("The character image was generated, but its Project Files record could not be saved.");
   }
   const { data: signed } = await admin.storage.from("nyx-project-assets").createSignedUrl(storagePath, 3600);
-  return new Response(JSON.stringify({ success: true, saved: true, asset: { ...asset, signedUrl: signed?.signedUrl || null }, model, usage: payload?.usage || null }), {
+  return new Response(JSON.stringify({ success: true, saved: true, asset: { ...asset, signedUrl: signed?.signedUrl || null }, model, provider: "cloudflare-workers-ai", attachedReferenceCount: attachedReferences }), {
     status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" }
   });
 }
-
 async function handleResearchMediaImportRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
   const { client, context } = await buildRequestContext(request, {
     ...body,
