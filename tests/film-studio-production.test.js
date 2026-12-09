@@ -1593,3 +1593,52 @@ test("Archive footage search honours a named city even when phrased as a subject
   assert.match(core, /findRequestedPlaceRecordingLocationEvidence\(\[\.\.\.recordingLocationFields, title, description, subjects\]/);
   assert.match(core, /requestedPlace && !locationEvidence/);
 });
+
+test("Film audio discovery imports verified reusable audio through NYX CORE into Project Files", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const assets = await read("../src/studios/ProjectAssets.js");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /onImportAudio=\{async item =>/);
+  assert.match(workspace, /mediaType: "audio"/);
+  assert.match(editor, /onImportAudio\(item\)/);
+  assert.match(editor, /Secure audio import is not connected to NYX CORE/);
+  assert.match(assets, /action: "research_import_media"/);
+  assert.match(core, /mediaType !== "image" && mediaType !== "video"/);
+  assert.match(core, /mediaType === "audio"/);
+  assert.match(core, /audioSignature/);
+  assert.match(core, /adaptation and commercial use/);
+  assert.match(core, /freesound\.org/);
+});
+
+test("Film audio searches creator-directed requests before composing a local fallback", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const planner = await read("../supabase/functions/nyx-core/index.ts");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(planner, /audioRequests array in prepare_audio parameters/);
+  assert.match(planner, /preserveExact true/);
+  assert.match(workspace, /"audioRequests", "audioSearchBrief"/);
+  assert.match(editor, /plannedAudioRequests/);
+  assert.match(editor, /request\.query/);
+  assert.match(editor, /task\.preserveExact/);
+  assert.match(editor, /composeOriginalFallback/);
+  assert.ok(editor.indexOf("const params = new URLSearchParams({ q: audioQuery") < editor.indexOf("await composeOriginalFallback(task)"), "search must run before a generated substitute");
+  assert.match(editor, /no legally reusable downloadable recording was verified; no substitute was added/);
+});
+
+test("Film meme work orders reach the overlay layer without prompt keyword patches", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const planner = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /"memeOverlayRequested", "memeSearchBrief"/);
+  assert.match(planner, /memeOverlayRequested true/);
+  assert.match(editor, /Boolean\(autoCommand\.memeOverlayRequested\)/);
+  assert.match(editor, /autoCommand\.memeSearchBrief/);
+});
+
+test("Film footage relevance does not hardcode Nairobi or street-life phrase filters in the client", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const directImport = workspace.slice(workspace.indexOf("const directVideoSources"), workspace.indexOf("let importedPlayableVideos"));
+  assert.doesNotMatch(directImport, /nairobi|street\\s\*life|city\\s\*life|urban\\s\*life/i);
+  assert.match(directImport, /source\?\.verified !== true/);
+});
