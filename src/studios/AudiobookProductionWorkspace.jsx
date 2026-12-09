@@ -13,7 +13,8 @@ function fileBase(value) {
   return String(value || "nyx-audiobook").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,70) || "nyx-audiobook";
 }
 
-export default function AudiobookProductionWorkspace({ projectId, onProjectSaved, execution }) {\n  const handledExecution = useRef("");
+export default function AudiobookProductionWorkspace({ projectId, onProjectSaved, execution }) {
+  const handledExecution = useRef("");
   const [title,setTitle] = useState("Untitled Audiobook");
   const [chapters,setChapters] = useState([{title:"Chapter 1",text:""}]);
   const [active,setActive] = useState(0);
