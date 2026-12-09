@@ -2745,7 +2745,7 @@ export default function StudioWorkspace({
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
-        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "games" && ["create_game"].includes(operation.operation)) && <GameProductionWorkspace
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "games" && ["create_game","create_level","implement_mechanics"].includes(operation.operation)) && <GameProductionWorkspace
           execution={{...studioExecution, studioId: "games"}}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
