@@ -2598,8 +2598,8 @@ export default function StudioWorkspace({
             onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
           />
         </details>
-        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "audio" && ["create_sound_effect","mix_audio"].includes(operation.operation)) && <AudioProductionWorkspace
-          execution={{...studioExecution, studioId: "audio"}}
+        {(studioId === "audio" || (studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "audio" && ["create_sound_effect","mix_audio"].includes(operation.operation)))) && <AudioProductionWorkspace
+          execution={studioExecution ? {...studioExecution, studioId: "audio"} : null}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
