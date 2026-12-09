@@ -12,10 +12,26 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,execut
  const html=useMemo(()=>createGameHtml(options),[options]),name=fileName(title);
  useEffect(()=>{
   if(!execution?.id||execution.studioId!=="games"||handledExecution.current===execution.id)return;
-  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="games"&&["create_game","create_level","implement_mechanics","test_game"].includes(item.operation));
+  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="games"&&["create_document","create_game","create_level","implement_mechanics","test_game"].includes(item.operation));
   if(!op)return;
   handledExecution.current=execution.id;
   const p=op.parameters||{};
+  if(op.operation==="create_document"){
+   const concept=(execution.output?.deliverables||[]).find(item=>
+    typeof item.content==="string"&&item.content.trim()&&/game|concept|mechanic|level/i.test(String(item.type||"")+" "+String(item.title||""))
+   );
+   if(!concept){setError("Games Studio did not receive a complete game concept. No placeholder document was saved.");return;}
+   if(!projectId){setError("Open a NYX project before saving the game concept.");return;}
+   const conceptTitle=String(concept.title||p.title||"A Small Beginning — Game Concept");
+   setTitle(conceptTitle);
+   setBusy(true);setError("");setStatus("Saving the complete game concept to NYX Project Files…");
+   const file=new File([concept.content],fileName(conceptTitle)+".md",{type:"text/markdown;charset=utf-8"});
+   saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"game-concept",title:conceptTitle,engine:"NYX Games Studio",createdFromChat:true}})
+    .then(asset=>{onProjectSaved?.(asset);setStatus("Game concept saved to NYX Project Files.");})
+    .catch(err=>setError(err.message||"Game concept could not be saved."))
+    .finally(()=>setBusy(false));
+   return;
+  }
   if(op.operation==="test_game"){
    if(!projectId){setError("Testing needs a saved NYX game project.");return;}
    (async()=>{
