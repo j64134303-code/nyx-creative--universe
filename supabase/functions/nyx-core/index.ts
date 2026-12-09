@@ -2382,6 +2382,16 @@ function findKenyaRecordingLocationEvidence(values: unknown[], requireCounty = f
     : "";
 }
 function extractRequestedRecordingPlace(message: string): string {
+  const normalizedMessage = " " + String(message || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
+  const knownPlaces = [...new Set([
+    ...KENYA_RECORDING_LOCATIONS.filter(name => name !== "kenya"),
+    ...Object.keys(KENYA_LOCATION_ALIASES)
+  ])].sort((a, b) => b.length - a.length);
+  const explicitPlace = knownPlaces.find(place => {
+    const normalizedPlace = place.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    return normalizedMessage.includes(" " + normalizedPlace + " ");
+  });
+  if (explicitPlace) return explicitPlace;
   const match = String(message || "").match(/\b(?:in|at|near|around|through|throughout|from|across)\s+(?:the\s+)?([a-z][a-z0-9'’-]*(?:\s+[a-z][a-z0-9'’-]*){0,2})/i);
   const candidate = safeString(match?.[1], 100).split(/\s+(?:and|or|on|during|while|for|with|using|where|which|that)\s+/i)[0].replace(/\s+/g, " ").trim();
   if (!candidate || /^(wild|nature|safari|sunset|sunrise|the wild|a video|the video|the film|the footage|the park|the world|africa|the savannah|savannah|grassland|forest|water|river|lake|ocean|beach|city|town|country)$/i.test(candidate)) return "";
@@ -2765,7 +2775,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
       const extractedPlace = extractRequestedRecordingPlace(message);
       const requestedPlace = extractedPlace && !/^kenya$/i.test(extractedPlace) ? extractedPlace : "";
       const locationEvidence = requestedPlace
-        ? findRequestedPlaceRecordingLocationEvidence(recordingLocationFields, requestedPlace)
+        ? findRequestedPlaceRecordingLocationEvidence([...recordingLocationFields, title, description, subjects], requestedPlace)
         : isKenyaRequest ? findKenyaRecordingLocationEvidence(recordingLocationFields, isKenyaWide) : "";
       const locationMatches = !requestedPlace || Boolean(locationEvidence);
       const actionMatches = !/\bwalk(?:ing|ed|s)?\b/i.test(message) || /\bwalk(?:ing|ed|s)?\b/i.test(searchable);
@@ -2774,7 +2784,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         message,
         Boolean(locationEvidence)
       );
-      if (!contentEvidence || !kenyaRelevant || !actionMatches) return null;
+      if (!contentEvidence || !kenyaRelevant || !actionMatches || (requestedPlace && !locationEvidence)) return null;
       const downloadUrl = "https://archive.org/download/" + encodeURIComponent(identifier) + "/" + encodeURIComponent(fileName);
       const pageUrl = "https://archive.org/details/" + encodeURIComponent(identifier);
       return {
