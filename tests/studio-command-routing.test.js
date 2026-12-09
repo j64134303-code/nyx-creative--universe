@@ -204,8 +204,11 @@ test("orchestration preserves all studios with concrete operations up to the twe
 test("NYX structured planning uses provider JSON mode and never presents raw prose as an executed studio plan",()=>{
  assert.match(core,/jsonMode\?: boolean/);
  assert.match(core,/options\.jsonMode \? \{ response_format: \{ type: "json_object" \} \} : \{\}/);
- assert.match(core,/maxInputChars: 7_000, maxTokens: 1_800, jsonMode: true/);
+ assert.match(core,/maxInputChars: 18_000, maxTokens: 1_800, jsonMode: true/);
  assert.match(core,/Use only the 12 canonical NYX studios and their exact IDs/);
+ assert.match(core,/function buildCompactStudioExecutorContract\(\)/);
+ assert.match(core,/buildCompactStudioExecutorContract\(\)/);
+ assert.match(core,/CURRENT EXECUTION INPUT — use this exact request and orchestration/);
  assert.match(core,/Never invent workspace:\/\/ addresses, output workspace paths, task IDs, saved files, media renders or completed work/);
  assert.match(core,/No studio engines were started and no production outputs were created/);
 });
