@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { getStudio } from "./StudioRegistry";
+import BookProductionWorkspace from "./BookProductionWorkspace";
 
 class FilmWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -697,16 +698,17 @@ export default function StudioWorkspace({
     const previousMessages = messages;
 
     try {
-      // Film creation should not require the creator to manually create/select a
-      // project first. Create a private working project silently and use it for
-      // this conversation, uploads, generated media and exports.
+      // Every studio gets a private working project automatically so its
+      // deliverables, source files and exports have a durable home in NYX.
       let projectForRequest = projectId;
-      if (studioId === "film" && !projectForRequest) {
+      let createdProjectForRequest = false;
+      if (!projectForRequest) {
         const quickProject = await createUserProject({
-          title: "Film edit — " + new Date().toLocaleDateString(),
-          leadStudioId: "film"
+          title: studio.name + " — " + new Date().toLocaleDateString(),
+          leadStudioId: studioId
         });
         projectForRequest = quickProject.id;
+        createdProjectForRequest = true;
         setProjects(items => [quickProject, ...items.filter(item => item.id !== quickProject.id)]);
         setProjectId(quickProject.id);
         try { localStorage.setItem("nyx-active-project-id", quickProject.id); } catch {}
@@ -726,6 +728,9 @@ export default function StudioWorkspace({
         setActiveConversationId(row.id);
         setConversationTitle(row.title);
         setConversations(items => [row, ...items]);
+      }
+      if (createdProjectForRequest && threadId) {
+        await updateStudioConversationProject({ conversationId: threadId, projectId: projectForRequest });
       }
 
       const userMessage = await saveStudioMessage({
@@ -2662,6 +2667,10 @@ export default function StudioWorkspace({
             </div>
           </details>
         )}
+        {studioId === "books" && <BookProductionWorkspace
+          projectId={projectId}
+          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+        />}
         <section className="nyx-chat-scroll">
           {messages.length === 0 && (
             <div className="nyx-chat-welcome">
