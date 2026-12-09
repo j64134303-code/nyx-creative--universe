@@ -2,6 +2,16 @@ import React, { useEffect, useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { getStudio } from "./StudioRegistry";
+import BookProductionWorkspace from "./BookProductionWorkspace";
+import AudiobookProductionWorkspace from "./AudiobookProductionWorkspace";
+import BeatMakerWorkspace from "./BeatMakerWorkspace";
+import GameProductionWorkspace from "./GameProductionWorkspace";
+import VoiceProductionWorkspace from "./VoiceProductionWorkspace";
+import ResearchProductionWorkspace from "./ResearchProductionWorkspace";
+import AudioProductionWorkspace from "./AudioProductionWorkspace";
+import AnimationProductionWorkspace from "./AnimationProductionWorkspace";
+import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
+import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
 
 class FilmWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -51,7 +61,6 @@ import { deleteProjectAsset, importResearchMedia, verifyResearchMediaPlayback, l
 import "./studios.css";
 import MessageContent from "../components/MessageContent";
 import FilmTimelineEditor from "./FilmTimelineEditor";
-import { inferTargetRuntime } from "./FilmAutoDirector";
 import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
 import FilmContinuityManager from "./FilmContinuityManager";
 import { generateCharacterReference } from "./CharacterCreationEngine";
@@ -242,6 +251,7 @@ export default function StudioWorkspace({
   const [filmEditCommandStorageKey, setFilmEditCommandStorageKey] = useState("");
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
+  const [studioExecution, setStudioExecution] = useState(null);
 
 
   const bottomRef = useRef(null);
@@ -697,16 +707,17 @@ export default function StudioWorkspace({
     const previousMessages = messages;
 
     try {
-      // Film creation should not require the creator to manually create/select a
-      // project first. Create a private working project silently and use it for
-      // this conversation, uploads, generated media and exports.
+      // Every studio gets a private working project automatically so its
+      // deliverables, source files and exports have a durable home in NYX.
       let projectForRequest = projectId;
-      if (studioId === "film" && !projectForRequest) {
+      let createdProjectForRequest = false;
+      if (!projectForRequest) {
         const quickProject = await createUserProject({
-          title: "Film edit — " + new Date().toLocaleDateString(),
-          leadStudioId: "film"
+          title: studio.name + " — " + new Date().toLocaleDateString(),
+          leadStudioId: studioId
         });
         projectForRequest = quickProject.id;
+        createdProjectForRequest = true;
         setProjects(items => [quickProject, ...items.filter(item => item.id !== quickProject.id)]);
         setProjectId(quickProject.id);
         try { localStorage.setItem("nyx-active-project-id", quickProject.id); } catch {}
@@ -727,6 +738,9 @@ export default function StudioWorkspace({
         setConversationTitle(row.title);
         setConversations(items => [row, ...items]);
       }
+      if (createdProjectForRequest && threadId) {
+        await updateStudioConversationProject({ conversationId: threadId, projectId: projectForRequest });
+      }
 
       const userMessage = await saveStudioMessage({
         conversationId: threadId,
@@ -745,9 +759,9 @@ export default function StudioWorkspace({
         userMessage.metadata = { ...(userMessage.metadata || {}), attachments: uploadedAttachments.map(file => ({ ...file, status: "Uploaded", preview: file.url })) };
         setMessages(previous => previous.map(item => item.id === userMessage.id ? { ...item, metadata: userMessage.metadata } : item));
 
-        // Also copy creator-supplied media into the Film project so the
-        // hidden one-command renderer can use stable project asset URLs.
-        if (studioId === "film" && projectForRequest) {
+        // Every studio copies creator-supplied media into the shared project
+        // library under the active studio, not only Film.
+        if (projectForRequest) {
           const mediaFiles = stagedAttachments
             .map(item => item?.file)
             .filter(file => file && /^(image|video|audio)\//i.test(file.type || ""));
@@ -761,10 +775,10 @@ export default function StudioWorkspace({
             try {
               await saveProjectAsset({
                 projectId: projectForRequest,
-                studioId: "film",
+                studioId,
                 file,
                 assetType: file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : "audio",
-                metadata: { uploadedFrom: "film-chat", sourceMessageId: userMessage.id }
+                metadata: { uploadedFrom: studioId + "-chat", sourceMessageId: userMessage.id }
               });
               savedNames.push(file.name);
             } catch (assetSaveError) {
@@ -773,7 +787,7 @@ export default function StudioWorkspace({
           }
           if (savedNames.length || skippedNames.length) {
             setAssetNotice(
-              (savedNames.length ? savedNames.length + " media file(s) added to the Film project. " : "") +
+              (savedNames.length ? savedNames.length + " media file(s) added to the " + studio.name + " project. " : "") +
               (skippedNames.length ? "Not added: " + skippedNames.join(", ") + "." : "")
             );
           }
@@ -801,11 +815,11 @@ export default function StudioWorkspace({
         setConversations(items => items.map(item => item.id === threadId ? { ...item, title } : item));
       }
 
-      // Refresh signed project URLs immediately before a Film Studio request.
-      // Asset URLs are short-lived; stale or missing URLs previously caused the
-      // hidden editor to be skipped even though the project contained uploads.
+      // Refresh the shared project asset manifest before every studio request.
+      // Supporting studios need the same approved references, and signed URLs
+      // must be fresh before a renderer or media inspector can read them.
       let requestAssets = projectAssets;
-      if (studioId === "film" && projectForRequest) {
+      if (projectForRequest) {
         requestAssets = await listProjectAssets({ projectId: projectForRequest });
         setProjectAssets(requestAssets);
       }
@@ -887,7 +901,7 @@ export default function StudioWorkspace({
                 const size = Number(asset.size_bytes || 0);
                 const type = asset.asset_type || "file";
                 const identity = asset.metadata?.identityReference === true ? ` | CHARACTER IDENTITY REFERENCE: ${JSON.stringify({ characterName: asset.metadata.characterName, characterBible: asset.metadata.characterBible, visualPrompt: asset.metadata.visualPrompt }).slice(0, 1800)}` : "";
-                return `- ${asset.file_name || "Unnamed asset"} | type: ${type} | MIME: ${asset.mime_type || "unknown"} | bytes: ${size} | uploaded: ${asset.created_at || "unknown"}${identity}`;
+                return `- assetId: ${asset.id} | ${asset.file_name || "Unnamed asset"} | type: ${type} | MIME: ${asset.mime_type || "unknown"} | bytes: ${size} | uploaded: ${asset.created_at || "unknown"}${identity}`;
               }),
               "Use this manifest only to refer to saved project files. Do not use it to decide whether a current chat attachment exists. Current chat attachments are supplied separately for analysis. Do not claim to have viewed, heard, transcribed, or edited any asset unless a connected media-analysis or production service actually did so."
             ].join("\n")
@@ -903,26 +917,51 @@ export default function StudioWorkspace({
       // NYX CORE is the sole planner for every Film chat command. The local
       // workspace consumes its structured execution plan; it does not decide
       // independently whether this request is an edit, research task or creation.
-      const coreFilmResponse = studioId === "film" ? await runStudioRequest({
+      const coreFilmResponse = await runStudioRequest({
         studioId,
         message: finalCreatorMessage,
         attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
         history: previousMessages,
         projectId: projectForRequest || null,
         workspaceContext
-      }) : null;
+      });
       if (coreFilmResponse) output = coreFilmResponse;
       let executionPlan = coreFilmResponse?.executionPlan || null;
 
       let plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
 
+      // NYX CORE has already completed any authorised research as part of
+      // the shared plan. The Research workspace displays and imports those
+      // results; do not issue a second paid/duplicate search from the client.
+
+      // Character creation needs a persistent project to store the approved
+      // identity reference. Create one only when the planner actually requests
+      // a character render; ordinary chat does not create empty projects.
+      const requestsCharacterRender = plannedOperations.some(operation =>
+        operation?.operation === "generate_character" && operation?.studioId === "characters"
+      );
+      if (requestsCharacterRender && !projectForRequest) {
+        const characterProject = await createUserProject({
+          title: "Character creation — " + new Date().toLocaleDateString(),
+          leadStudioId: "characters"
+        });
+        projectForRequest = characterProject.id;
+        setProjects(items => [characterProject, ...items.filter(item => item.id !== characterProject.id)]);
+        setProjectId(characterProject.id);
+        try { localStorage.setItem("nyx-active-project-id", characterProject.id); } catch {}
+        if (threadId) {
+          await updateStudioConversationProject({ conversationId: threadId, projectId: projectForRequest });
+        }
+      }
+
       // Character Studio generates the visual identity before Film assembles
       // scenes. The planner supplies canon and a visual brief; the generated
       // image is saved into the same project so other studios can reuse it.
+      // Character Studio owns image generation even when another studio leads the project.
       const characterJob = plannedOperations.find(operation =>
-        operation?.operation === "generate_character" && ["characters", "film"].includes(operation?.studioId)
+        operation?.operation === "generate_character" && operation?.studioId === "characters"
       );
-      if (studioId === "film" && characterJob && projectForRequest) {
+      if (characterJob && projectForRequest) {
         const parameters = characterJob.parameters || {};
         const characterName = String(parameters.characterName || "Film character").slice(0, 120);
         const characterBible = parameters.characterBible && typeof parameters.characterBible === "object"
@@ -946,140 +985,9 @@ export default function StudioWorkspace({
       }
 
 
-      // Full productions belong to Film Studio's own execution pipeline. If the
-      // language model returns a service roster or an incomplete work order,
-      // normalize the request into concrete Film operations instead of stopping
-      // at "requires_service". This does not invent footage or bypass paid APIs.
-      const isFullFilmBrief = value =>
-        /\b(?:create|make|produce|assemble|render|edit|finish)\b/i.test(String(value || "")) &&
-        /\b(?:video|film|documentary)\b/i.test(String(value || "")) &&
-        /\b(?:complete|full|finished|production|export|final)\b/i.test(String(value || ""));
-      const previousFullFilmBrief = [...previousMessages].reverse().find(item =>
-        item.role === "user" && isFullFilmBrief(item.content)
-      );
-      const isProductionContinuation = /^(?:do it|proceed|go ahead|continue|i grant(?: you)? (?:the )?permission|you have my permission)[.!\s]*$/i.test(finalCreatorMessage);
-      const filmProductionMessage = isFullFilmBrief(finalCreatorMessage)
-        ? finalCreatorMessage
-        : isProductionContinuation ? String(previousFullFilmBrief?.content || "") : "";
-      const explicitFilmProductionRequest = studioId === "film" && Boolean(filmProductionMessage);
-      const requiresRealFootage = /\b(?:real|authentic|actual)\b[\s\S]{0,45}\b(?:footage|video|recordings?)\b/i.test(filmProductionMessage) ||
-        /\b(?:find|search|source|retrieve|import)\b[\s\S]{0,55}\b(?:footage|videos?)\b/i.test(filmProductionMessage);
-      const requiredFilmOperations = [
-        "develop_script", "create_storyboard", "prepare_audio", "create_timeline", "render_video",
-        ...(requiresRealFootage ? ["search_videos"] : [])
-      ];
-      const hasMissingFilmOperation = requiredFilmOperations.some(operation =>
-        !plannedOperations.some(item => item.studioId === "film" && item.operation === operation)
-      );
-      if (explicitFilmProductionRequest && (hasMissingFilmOperation || executionPlan?.mode !== "create")) {
-        const titleMatch = filmProductionMessage.match(/(?:project\s+title|title)\s*:\s*([^\n]+)/i);
-        const projectTitle = String(titleMatch?.[1] || "NYX Film Production").replace(/^["']|["']$/g, "").trim().slice(0, 180);
-        const operations = plannedOperations.filter(operation => operation.studioId === "film");
-        const addOperation = (operation, parameters = {}) => {
-          if (!operations.some(item => item.operation === operation)) {
-            operations.push({ studioId: "film", operation, parameters, dependsOn: [] });
-          }
-        };
-        const requestedTargetDuration = inferTargetRuntime(filmProductionMessage, 60);
-        if (requiresRealFootage) addOperation("search_videos", { query: filmProductionMessage.slice(0, 900) });
-        addOperation("develop_script", { title: projectTitle });
-        addOperation("create_storyboard", { title: projectTitle });
-        addOperation("prepare_audio", { title: projectTitle });
-        addOperation("create_timeline", { title: projectTitle, aspectRatio: "9:16", targetDuration: requestedTargetDuration });
-        addOperation("render_video", { title: projectTitle, aspectRatio: "9:16", targetDuration: requestedTargetDuration });
-        executionPlan = {
-          ...(executionPlan || {}),
-          mode: "create",
-          leadStudio: "film",
-          supportingStudios: [],
-          preserveExistingAssets: true,
-          researchRequired: Boolean(executionPlan?.researchRequired || requiresRealFootage),
-          operations,
-          clarification: null
-        };
-        plannedOperations = operations;
-        output = {
-          ...(output || {}),
-          response: "Film Studio is executing this as one production workflow. It will use its own editor, audio composer and browser renderer, and will report any footage or playback limitation it cannot resolve.",
-          productionStatus: "preparing",
-          executionPlan
-        };
-      }
-      if (explicitFilmProductionRequest && requiresRealFootage) {
-        try {
-          const { data: researchData, error: researchError } = await supabase.functions.invoke("nyx-core", {
-            body: {
-              action: "film_research",
-              studioId: "film",
-              projectId: projectForRequest,
-              message: filmProductionMessage
-            }
-          });
-          if (researchError) throw researchError;
-          if (!researchData?.success) throw new Error(researchData?.error || "Film footage research returned no successful result.");
-          output = {
-            ...output,
-            sources: [...(Array.isArray(output?.sources) ? output.sources : []), ...(Array.isArray(researchData.sources) ? researchData.sources : [])],
-            research: researchData.research || { available: false, sources: [], saveMessage: "Research returned no structured source list." }
-          };
-          const directVideoSources = (Array.isArray(researchData.sources) ? researchData.sources : [])
-            .filter(source => {
-              if (source?.resourceType !== "video" || source?.verified !== true) return false;
-              try {
-                const page = new URL(String(source.url || ""));
-                const file = new URL(String(source.downloadUrl || ""));
-                const pageHost = page.hostname.replace(/^www\./i, "").toLowerCase();
-                const fileHost = file.hostname.replace(/^www\./i, "").toLowerCase();
-                const supportedPage = page.protocol === "https:" &&
-                  (pageHost === "archive.org" || pageHost.endsWith(".archive.org") || pageHost === "commons.wikimedia.org");
-                const supportedFile = file.protocol === "https:" &&
-                  (fileHost === "archive.org" || fileHost.endsWith(".archive.org") || fileHost === "upload.wikimedia.org") &&
-                  /\.(mp4|webm|mov)$/i.test(file.pathname);
-                const size = Number(source.fileSizeBytes || 0);
-                return supportedPage && supportedFile && (!size || size <= 50 * 1024 * 1024);
-              } catch { return false; }
-            }).slice(0, 6);
-          let importedPlayableVideos = 0;
-          const footageImportErrors = [];
-          for (const source of directVideoSources) {
-            try {
-              const savedAsset = await importResearchMedia({
-                projectId: projectForRequest, studioId: "film", mediaType: "video",
-                source: {
-                  title: source.title, url: source.url, downloadUrl: source.downloadUrl,
-                  platform: source.platform, creator: source.creator, license: source.license,
-                  licenseUrl: source.licenseUrl, attribution: source.attribution,
-                  locationEvidence: source.locationEvidence, contentEvidence: source.contentEvidence,
-                  reuseStatus: source.reuseStatus || "reference-only"
-                }
-              });
-              await verifyResearchMediaPlayback(savedAsset);
-              importedPlayableVideos += 1;
-            } catch (importError) {
-              footageImportErrors.push(String(importError?.message || "A researched video could not be imported or played.").slice(0, 240));
-            }
-          }
-          if (directVideoSources.length) {
-            const refreshedAssets = await listProjectAssets({ projectId: projectForRequest });
-            requestAssets = refreshedAssets;
-            setProjectAssets(refreshedAssets);
-          }
-          const footageSummary = directVideoSources.length
-            ? importedPlayableVideos + " of " + directVideoSources.length + " direct footage file(s) downloaded, saved and browser-playback verified."
-            : "No verified direct downloadable video files were returned by the archives; player-only references were not imported.";
-          output = {
-            ...output,
-            footageImport: { candidates: directVideoSources.length, playable: importedPlayableVideos, errors: footageImportErrors },
-            response: String(output?.response || "") + "\n\nFOOTAGE IMPORT: " + footageSummary +
-              (footageImportErrors.length ? " Import/playback errors: " + footageImportErrors.join(" | ") : "")
-          };
-        } catch (researchError) {
-          output = {
-            ...output,
-            research: { available: false, sources: [], saveMessage: "Automatic footage research failed: " + String(researchError?.message || "source unavailable").slice(0, 240) }
-          };
-        }
-      }
+      // NYX CORE's structured plan is the sole authority for Film creation,
+      // editing and research. Do not reconstruct jobs from regex/keyword guesses
+      // or launch a second client-side research request.
       const isVideoCreationRequest = studioId === "film" &&
         executionPlan?.mode === "create" &&
         plannedOperations.some(operation => operation.studioId === "film" && operation.operation === "generate_video");
@@ -1207,9 +1115,6 @@ export default function StudioWorkspace({
         };
         const filmResearchError = filmResearch.research?.available ? "" : "NYX CORE returned no available research sources.";
         const allResearchSources = filmResearch.research?.sources || [];
-        const requiresKenyaLocationEvidence = /\\b(kenya|kenyan|nairobi)\\b/i.test(finalCreatorMessage);
-        const asksForNairobi = /\\bnairobi\\b/i.test(finalCreatorMessage);
-        const asksForStreetLife = /street\\s*life|street\\s*scene|city\\s*life|daily\\s*life|urban\\s*life/i.test(finalCreatorMessage);
         // Search snippets can contain unrelated links, tags and page chrome.
         // A named city and requested subject must be supported by source evidence.
         const researchSources = allResearchSources.filter(source => {
@@ -1225,17 +1130,13 @@ export default function StudioWorkspace({
           const sizeValid = isArchiveFile
             ? fileSize > 0 && fileSize <= 50 * 1024 * 1024
             : isDirectPublisherFile && (!fileSize || fileSize <= 50 * 1024 * 1024);
-          // Filming location is optional metadata. Match the requested city from
-          // descriptive/content evidence, but never reject a subject-matched file
-          // merely because the publisher did not record its filming location.
-          const evidenceText = [title, description, content].join(" ").toLowerCase();
-          const cityVerified = !asksForNairobi || /\\bnairobi\\b/.test(evidenceText);
-          const streetLifeVerified = !asksForStreetLife ||
-            /(street|market|matatu|bus|traffic|commuter|pedestrian|vendor|shop|town|city centre|city center|urban|roadside|neighbourhood|neighborhood)/i.test(evidenceText);
+          // NYX CORE already evaluated subject and named-place relevance.
+          // The client only enforces direct-file, source and size safety; it
+          // must not invent extra phrase filters or reject missing GPS metadata.
           return (isArchiveFile || isDirectPublisherFile) &&
             Boolean(source.contentEvidence) &&
             Boolean(source.downloadUrl) &&
-            sizeValid && cityVerified && streetLifeVerified;
+            sizeValid;
         });
         // Player-only previews remain reference leads. Direct downloadable
         // files enter a private working draft when source metadata matches the
@@ -1248,24 +1149,10 @@ export default function StudioWorkspace({
         const importFailures = [];
         const selectedResearchSources = [];
         const selectedSourceUrls = new Set();
-        const requestsNationwideCoverage = requiresKenyaLocationEvidence &&
-          /\b(across|throughout|nationwide|countrywide|all counties|47 counties)\b/i.test(finalCreatorMessage);
-        if (requestsNationwideCoverage) {
-          const seenRecordingLocations = new Set();
-          for (const source of researchSources) {
-            const evidence = String(source.locationEvidence || "");
-            const match = evidence.match(/county:\s*([^.;]+)|mapped to\s*([^.;]+)|identifies\s+([^.;]+)/i);
-            const location = String(match?.[1] || match?.[2] || match?.[3] || "")
-              .toLowerCase().replace(/\s+/g, " ").trim();
-            if (!location || seenRecordingLocations.has(location)) continue;
-            seenRecordingLocations.add(location);
-            selectedResearchSources.push(source);
-            selectedSourceUrls.add(source.url);
-            if (selectedResearchSources.length >= 5) break;
-          }
-        }
-        for (const source of researchSources) {
-          if (selectedResearchSources.length >= 5) break;
+        // Source relevance and location evidence are already assessed by
+        // NYX CORE. Keep the strongest returned direct-file candidates; never
+        // infer a coverage mode from words in the browser.
+        for (const source of researchSources.slice(0, 5)) {
           if (selectedSourceUrls.has(source.url)) continue;
           selectedResearchSources.push(source);
           selectedSourceUrls.add(source.url);
@@ -1359,14 +1246,9 @@ export default function StudioWorkspace({
           videoPrompt: researchPrompt
         };
       } else {
-        output = await runStudioRequest({
-          studioId,
-          message: finalCreatorMessage,
-          attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
-          history: previousMessages,
-          projectId: projectForRequest || null,
-          workspaceContext
-        });
+        // The shared planner already ran above for every studio. Reuse its
+        // structured response rather than making a second, inconsistent AI call.
+        output = output || coreFilmResponse;
         if (studioId === "film" && asksForRealMedia && Array.isArray(output?.research?.sources)) {
           const candidates = output.research.sources.filter(source => {
             const platform = String(source.platform || "");
@@ -1439,23 +1321,20 @@ export default function StudioWorkspace({
         }
       }
 
-      // Text-only Film & Video production is independent of footage retrieval.
-      // Save the generated production dossier as a real project asset when requested.
-      // Save actual script/storyboard/production documents even when the same
-      // request also performs footage research. Previously this block ran only
-      // for text-only requests, so full productions silently discarded their
-      // written deliverables while the timeline waited for media.
-      const filmDocumentDeliverables = studioId === "film" && Array.isArray(output.deliverables)
+      // Every studio must persist its actual written deliverables, not only Film.
+      // Film keeps its legacy dossier fallback when no structured deliverables exist.
+      const studioDocumentDeliverables = Array.isArray(output.deliverables)
         ? output.deliverables.filter(item => typeof item?.content === "string" && item.content.trim())
         : [];
-      if (studioId === "film" && projectForRequest &&
-        (isTextOnlyProductionRequest || filmDocumentDeliverables.length > 0)) {
-        const docsToSave = filmDocumentDeliverables.length
-          ? filmDocumentDeliverables.map((item, index) => ({
-              name: String(item.title || "film-production-deliverable-" + (index + 1))
+      const shouldSaveStudioDocuments = Boolean(projectForRequest) &&
+        (studioDocumentDeliverables.length > 0 || (studioId === "film" && isTextOnlyProductionRequest));
+      if (shouldSaveStudioDocuments) {
+        const docsToSave = studioDocumentDeliverables.length
+          ? studioDocumentDeliverables.map((item, index) => ({
+              name: String(item.title || "nyx-" + studioId + "-deliverable-" + (index + 1))
                 .replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + ".md",
               content: item.content,
-              type: item.type || "production-document"
+              type: item.type || "studio-document"
             }))
           : [{
               name: "nyx-film-production-dossier.md",
@@ -1470,22 +1349,29 @@ export default function StudioWorkspace({
             const file = new File([doc.content], doc.name, { type: "text/markdown;charset=utf-8" });
             await saveProjectAsset({
               projectId: projectForRequest,
-              studioId: "film",
+              studioId,
               file,
               assetType: "document",
-              metadata: { createdBy: "nyx-film-production-deliverable", deliverableType: doc.type }
+              metadata: { createdBy: "nyx-studio-deliverable", studioId, deliverableType: doc.type }
             });
             savedDocs += 1;
             savedDocNames.push(doc.name);
           } catch (saveError) {
-            console.error("NYX film document save failed:", saveError);
+            console.error("NYX studio document save failed:", studioId, saveError);
           }
         }
         output.response += savedDocs
-          ? "\n\nSaved " + savedDocs + " production document(s) to Project Files: " + savedDocNames.join(", ") + "."
-          : "\n\nThe production documents were generated, but NYX could not save them to Project Files.";
+          ? "\n\nSaved " + savedDocs + " deliverable(s) to Project Files: " + savedDocNames.join(", ") + "."
+          : "\n\nNYX generated the deliverables, but could not save them to Project Files.";
       }
 
+      setStudioExecution({
+        id: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
+        studioId,
+        message: finalCreatorMessage,
+        plan: executionPlan,
+        output
+      });
       const assistantMessage = await saveStudioMessage({
         conversationId: threadId,
         role: "assistant",
@@ -2094,6 +1980,11 @@ export default function StudioWorkspace({
           margin-top: 9px;
         }
 
+        .nyx-chat-deliverables { margin: 10px 0; display: grid; gap: 8px; }
+        .nyx-chat-deliverable { border: 1px solid #49365f; border-radius: 9px; padding: 9px 11px; background: #171020; }
+        .nyx-chat-deliverable summary { cursor: pointer; color: #d9c2ee; font-size: 12px; font-weight: 600; }
+        .nyx-chat-deliverable p { color: #b9a9c8; font-size: 11px; margin: 7px 0; }
+        .nyx-chat-deliverable pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 520px; overflow: auto; color: #eee6f7; font: inherit; font-size: 12px; line-height: 1.6; margin: 8px 0 0; }
         .nyx-chat-sources {
           margin-top: 12px;
           padding-top: 9px;
@@ -2651,6 +2542,61 @@ export default function StudioWorkspace({
             </div>
           </details>
         )}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "books" && ["write_book","write_chapter","format_ebook","revise_manuscript","edit_manuscript"].includes(operation.operation)) && <BookProductionWorkspace
+          execution={{...studioExecution, studioId: "books"}}
+          projectId={projectId}
+          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+        />}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "audiobooks" && ["narrate_chapter","assemble_audiobook"].includes(operation.operation)) && <AudiobookProductionWorkspace
+          execution={{...studioExecution, studioId: "audiobooks"}}
+          projectId={projectId}
+          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+        />}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "music" && ["create_beat"].includes(operation.operation)) && <BeatMakerWorkspace
+          execution={{...studioExecution, studioId: "music"}}
+          projectId={projectId}
+          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+        />}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "games" && ["create_game","create_level","implement_mechanics"].includes(operation.operation)) && <GameProductionWorkspace
+          execution={{...studioExecution, studioId: "games"}}
+          projectId={projectId}
+          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+        />}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "voice" && ["generate_voice","direct_performance"].includes(operation.operation)) && <VoiceProductionWorkspace
+          execution={{...studioExecution, studioId: "voice"}}
+          projectId={projectId}
+          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+        />}
+        <details className="nyx-universal-research" open={studioId === "research"}>
+          <summary>Research & Discovery · {studio.name}</summary>
+          <ResearchProductionWorkspace
+            execution={studioExecution ? { ...studioExecution, studioId: "research" } : null}
+            studioId="research"
+            requestingStudioId={studioId}
+            projectId={projectId}
+            onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+          />
+        </details>
+        {(studioId === "audio" || (studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "audio" && ["create_sound_effect","mix_audio"].includes(operation.operation)))) && <AudioProductionWorkspace
+          execution={studioExecution ? {...studioExecution, studioId: "audio"} : null}
+          projectId={projectId}
+          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+        />}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "animation" && operation.operation === "create_animation") && <AnimationProductionWorkspace
+          execution={{...studioExecution, studioId: "animation"}}
+          projectId={projectId}
+          projectAssets={projectAssets}
+          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+        />}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "marketing" && ["create_campaign","create_content_calendar","write_ad_copy"].includes(operation.operation)) && <MarketingProductionWorkspace
+          execution={{...studioExecution, studioId: "marketing"}}
+          projectId={projectId}
+          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+        />}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "comedy" && ["write_sketch","write_standup","write_comedy_scene","revise_comedy","create_document"].includes(operation.operation)) && <ComedyProductionWorkspace
+          execution={{...studioExecution, studioId: "comedy"}}
+        />}
+        <style>{`.nyx-universal-research{margin:8px 12px;border:1px solid #49365f;border-radius:12px;background:#100b17;color:#eee6f7}.nyx-universal-research>summary{padding:11px 13px;cursor:pointer;font-size:12px;font-weight:600}.nyx-universal-research .nyx-research-workspace{margin:0;border:0;border-top:1px solid #382a47;border-radius:0}`}</style>
         <section className="nyx-chat-scroll">
           {messages.length === 0 && (
             <div className="nyx-chat-welcome">
@@ -2710,16 +2656,27 @@ export default function StudioWorkspace({
                 </div>
               ))}
 
-              {item.sources?.length > 0 && (
+              {(item.sources || item.metadata?.sources || []).length > 0 && (
                 <details className="nyx-chat-sources">
-                  <summary>Research sources, images & playable previews ({item.sources.filter(source => source.url).length})</summary>
+                  <summary>Research sources, images & playable previews ({(item.sources || item.metadata?.sources || []).filter(source => source.url).length})</summary>
 
-                  {item.sources.map((source, index) => (
+                  {(item.sources || item.metadata?.sources || []).map((source, index) => (
                     source.url ? <MediaSourceCard key={index} source={source} onImport={handleResearchSourceImport} importing={assetBusy} /> : null
                   ))}
                 </details>
               )}
 
+              {Array.isArray(item.metadata?.deliverables) && item.metadata.deliverables.length > 0 && (
+                <div className="nyx-chat-deliverables">
+                  {item.metadata.deliverables.map((deliverable, index) => (
+                    <details key={deliverable.id || index} className="nyx-chat-deliverable" open={index === 0}>
+                      <summary>{deliverable.title || "NYX deliverable"} · {deliverable.status || "draft"}</summary>
+                      {deliverable.description && <p>{deliverable.description}</p>}
+                      {deliverable.content && <pre>{deliverable.content}</pre>}
+                    </details>
+                  ))}
+                </div>
+              )}
               {item.provider && studioId !== "film" && (
                 <small>Processed by {item.provider}</small>
               )}

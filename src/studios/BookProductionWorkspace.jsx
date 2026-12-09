@@ -1,0 +1,169 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { saveProjectAsset } from "./ProjectAssets";
+import { buildBookEpub, buildBookMarkdown, buildBookText, normalizeBook, validateBook } from "./BookStudioEngine";
+
+function downloadBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function safeName(value) {
+  return String(value || "nyx-book").normalize("NFKD").replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "nyx-book";
+}
+
+export default function BookProductionWorkspace({ projectId, onProjectSaved, execution }) {
+  const handledExecution = useRef("");
+  const [title, setTitle] = useState("Untitled Book");
+  const [author, setAuthor] = useState("");
+  const [description, setDescription] = useState("");
+  const [language, setLanguage] = useState("en");
+  const [chapters, setChapters] = useState([{ title: "Chapter 1", content: "" }]);
+  const [activeChapter, setActiveChapter] = useState(0);
+  const [busy, setBusy] = useState("");
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const book = useMemo(() => normalizeBook({ title, author, description, language, chapters }), [title, author, description, language, chapters]);
+  const validation = useMemo(() => validateBook(book), [book]);
+  const baseName = safeName(title);
+  const updateChapter = (patch) => setChapters(items => items.map((item, index) => index === activeChapter ? { ...item, ...patch } : item));
+  const addChapter = () => {
+    const next = chapters.length + 1;
+    setChapters(items => [...items, { title: "Chapter " + next, content: "" }]);
+    setActiveChapter(chapters.length);
+  };
+  const runExport = (format) => {
+    setError(""); setStatus("");
+    try {
+      if (!validation.valid) throw new Error(validation.errors.join(" "));
+      const blob = format === "epub" ? buildBookEpub(book) : format === "markdown" ? buildBookMarkdown(book) : buildBookText(book);
+      const extension = format === "epub" ? "epub" : format === "markdown" ? "md" : "txt";
+      downloadBlob(blob, baseName + "." + extension);
+      setStatus("Your " + extension.toUpperCase() + " export was generated and downloaded.");
+    } catch (err) { setError(err.message || "The book export failed."); }
+  };
+  const saveToNyx = async () => {
+    setError(""); setStatus("");
+    if (!projectId) { setError("Open or create a NYX project before saving this book."); return; }
+    if (!validation.valid) { setError(validation.errors.join(" ")); return; }
+    setBusy("save");
+    try {
+      const epub = buildBookEpub(book);
+      const file = new File([epub], baseName + ".epub", { type: "application/epub+zip" });
+      const asset = await saveProjectAsset({
+        projectId, studioId: "books", file, assetType: "document",
+        metadata: { deliverableType: "ebook-epub", title: book.title, author: book.author, language: book.language, chapterCount: book.chapters.length, exportVersion: 1 }
+      });
+      onProjectSaved?.(asset);
+      setStatus("Saved " + file.name + " to this NYX project's Files.");
+    } catch (err) { setError(err.message || "NYX could not save the book."); }
+    finally { setBusy(""); }
+  };
+  useEffect(() => {
+    if (!execution?.id || execution.studioId !== "books" || handledExecution.current === execution.id) return;
+    const operation = (execution.plan?.operations || []).find(item =>
+      item.studioId === "books" && ["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript"].includes(item.operation)
+    );
+    if (!operation) return;
+    const deliverables = (execution.output?.deliverables || []).filter(item => typeof item.content === "string" && item.content.trim());
+    if (!deliverables.length) {
+      handledExecution.current = execution.id;
+      setError("The chat request reached Books, but NYX did not return complete chapter text to save.");
+      return;
+    }
+    handledExecution.current = execution.id;
+    const params = operation.parameters || {};
+    const nextBook = normalizeBook({
+      title: params.title || deliverables[0].title || title,
+      author: params.author || author || "NYX Creator",
+      description: params.description || description,
+      language: params.language || language,
+      chapters: deliverables.map((item, index) => ({ title: item.title || "Chapter " + (index + 1), content: item.content }))
+    });
+    setTitle(nextBook.title); setAuthor(nextBook.author); setDescription(nextBook.description);
+    setLanguage(nextBook.language); setChapters(nextBook.chapters); setActiveChapter(0);
+    setStatus("Book content generated from your chat instruction. Saving the manuscript and ebook…");
+    if (!projectId) { setError("Book content was generated, but no project is available to save it."); return; }
+    (async () => {
+      setBusy("save");
+      try {
+        const manuscript = new File([buildBookMarkdown(nextBook)], safeName(nextBook.title) + "-manuscript.md", { type: "text/markdown;charset=utf-8" });
+        const manuscriptAsset = await saveProjectAsset({ projectId, studioId: "books", file: manuscript, assetType: "document", metadata: { deliverableType: "editable-book-manuscript", title: nextBook.title, author: nextBook.author, chapterCount: nextBook.chapters.length, createdFromChat: true } });
+        onProjectSaved?.(manuscriptAsset);
+        if (validateBook(nextBook).valid) {
+          const epub = new File([buildBookEpub(nextBook)], safeName(nextBook.title) + ".epub", { type: "application/epub+zip" });
+          const epubAsset = await saveProjectAsset({ projectId, studioId: "books", file: epub, assetType: "document", metadata: { deliverableType: "ebook-epub", title: nextBook.title, author: nextBook.author, language: nextBook.language, chapterCount: nextBook.chapters.length, createdFromChat: true } });
+          onProjectSaved?.(epubAsset);
+          setStatus("Book manuscript and EPUB generated from chat and saved to NYX Project Files.");
+        } else setStatus("Book manuscript saved. Add any missing book details to export the EPUB.");
+      } catch (err) { setError(err.message || "Book content generated but could not be saved."); }
+      finally { setBusy(""); }
+    })();
+  }, [execution, projectId, onProjectSaved]);
+
+  const saveManuscript = async () => {
+    setError(""); setStatus("");
+    if (!projectId) { setError("Open or create a NYX project before saving this manuscript."); return; }
+    if (!validation.valid) { setError(validation.errors.join(" ")); return; }
+    setBusy("manuscript");
+    try {
+      const blob = buildBookMarkdown(book);
+      const file = new File([blob], baseName + "-manuscript.md", { type: "text/markdown;charset=utf-8" });
+      const asset = await saveProjectAsset({
+        projectId, studioId: "books", file, assetType: "document",
+        metadata: { deliverableType: "editable-book-manuscript", title: book.title, author: book.author, chapterCount: book.chapters.length }
+      });
+      onProjectSaved?.(asset);
+      setStatus("Manuscript saved to NYX Project Files.");
+    } catch (err) { setError(err.message || "NYX could not save the manuscript."); }
+    finally { setBusy(""); }
+  };
+
+  return (
+    <section className="nyx-book-workspace" aria-label="Book production workspace">
+      <style>{`
+        .nyx-book-workspace{margin:10px 12px 12px;padding:13px;border:1px solid #49365f;border-radius:13px;background:#120d1a;color:#eee6f7}
+        .nyx-book-workspace h2{margin:0 0 5px;font-size:15px}.nyx-book-workspace p{margin:0 0 11px;color:#aa9ab9;font-size:11px;line-height:1.5}
+        .nyx-book-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nyx-book-fields .wide{grid-column:1/-1}
+        .nyx-book-workspace input,.nyx-book-workspace textarea{box-sizing:border-box;width:100%;min-width:0;padding:10px;border:1px solid #49365f;border-radius:8px;background:#0b0712;color:white;font:inherit;font-size:12px}
+        .nyx-book-workspace textarea{min-height:190px;resize:vertical;line-height:1.6}.nyx-book-workspace label{display:block;margin-bottom:5px;color:#cbb9db;font-size:10px}
+        .nyx-book-chapters{display:flex;gap:6px;overflow-x:auto;margin:12px 0}.nyx-book-chapters button,.nyx-book-actions button{flex:0 0 auto;border:1px solid #60447a;border-radius:8px;padding:9px 11px;background:#241832;color:#eee1ff;font-size:11px}
+        .nyx-book-chapters button[aria-pressed=true]{border-color:#b78ae8;background:#39244d}.nyx-book-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.nyx-book-actions button.primary{background:#7137a5;border-color:#9b63c8}
+        .nyx-book-workspace button:disabled{opacity:.5}.nyx-book-status{margin-top:9px;color:#b9edc9;font-size:11px}.nyx-book-error{margin-top:9px;color:#ffb4c5;font-size:11px}.nyx-book-count{margin-top:7px;color:#8f829c;font-size:10px}
+        @media(max-width:390px){.nyx-book-fields{grid-template-columns:1fr}.nyx-book-fields .wide{grid-column:auto}}
+      `}</style>
+      <h2>Book production</h2>
+      <p>Write and organize chapters, export a valid EPUB ebook, or save the manuscript and ebook into your NYX project.</p>
+      <div className="nyx-book-fields">
+        <div><label htmlFor="nyx-book-title">Book title</label><input id="nyx-book-title" value={title} onChange={event => setTitle(event.target.value)} /></div>
+        <div><label htmlFor="nyx-book-author">Author</label><input id="nyx-book-author" value={author} onChange={event => setAuthor(event.target.value)} placeholder="Author name" /></div>
+        <div className="wide"><label htmlFor="nyx-book-description">Description</label><textarea id="nyx-book-description" style={{minHeight:65}} value={description} onChange={event => setDescription(event.target.value)} placeholder="Book description / blurb" /></div>
+        <div><label htmlFor="nyx-book-language">Language code</label><input id="nyx-book-language" value={language} onChange={event => setLanguage(event.target.value)} /></div>
+      </div>
+      <div className="nyx-book-chapters" aria-label="Book chapters">
+        {chapters.map((chapter,index) => <button type="button" key={index} aria-pressed={activeChapter===index} onClick={() => setActiveChapter(index)}>{chapter.title || "Chapter "+(index+1)}</button>)}
+        <button type="button" onClick={addChapter}>＋ Chapter</button>
+      </div>
+      <label htmlFor="nyx-book-chapter-title">Chapter heading</label>
+      <input id="nyx-book-chapter-title" value={chapters[activeChapter]?.title || ""} onChange={event => updateChapter({title:event.target.value})} />
+      <label htmlFor="nyx-book-chapter-body" style={{marginTop:9}}>Chapter text</label>
+      <textarea id="nyx-book-chapter-body" value={chapters[activeChapter]?.content || ""} onChange={event => updateChapter({content:event.target.value})} placeholder="Write or paste this chapter here..." />
+      <div className="nyx-book-count">{chapters.length} chapter(s) · {book.chapters.reduce((sum,chapter)=>sum+chapter.content.split(/\s+/).filter(Boolean).length,0)} words</div>
+      <div className="nyx-book-actions">
+        <button type="button" className="primary" onClick={()=>runExport("epub")}>Download EPUB</button>
+        <button type="button" onClick={()=>runExport("markdown")}>Download manuscript</button>
+        <button type="button" onClick={()=>runExport("text")}>Download TXT</button>
+        <button type="button" disabled={!!busy} onClick={saveManuscript}>{busy==="manuscript"?"Saving…":"Save manuscript in NYX"}</button>
+        <button type="button" className="primary" disabled={!!busy} onClick={saveToNyx}>{busy==="save"?"Saving…":"Save EPUB in NYX"}</button>
+      </div>
+      {error && <div className="nyx-book-error" role="alert">{error}</div>}
+      {status && <div className="nyx-book-status" role="status">{status}</div>}
+      {!validation.valid && <div className="nyx-book-count">Before export: {validation.errors.join(" ")}</div>}
+    </section>
+  );
+}

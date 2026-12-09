@@ -1,0 +1,89 @@
+import React,{useEffect,useRef,useState}from"react";
+import{listProjectAssets,saveProjectAsset}from"./ProjectAssets";
+import{generateSoundEffect,mixAudioTracks,SOUND_EFFECTS}from"./AudioStudioEngine";
+function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(u),1500);}
+export default function AudioProductionWorkspace({projectId,onProjectSaved,execution}){
+ const handledExecution=useRef("");
+ const[type,setType]=useState("impact"),[duration,setDuration]=useState(3),[intensity,setIntensity]=useState(.7),[result,setResult]=useState(null),[url,setUrl]=useState(""),[tracks,setTracks]=useState([]),[mixResult,setMixResult]=useState(null),[mixUrl,setMixUrl]=useState(""),[mixBusy,setMixBusy]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[mixError,setMixError]=useState(""),[status,setStatus]=useState("");
+ useEffect(()=>()=>{if(url)URL.revokeObjectURL(url);if(mixUrl)URL.revokeObjectURL(mixUrl);},[url,mixUrl]);
+ const decodeTrack=async(file)=>{if(file.size>30*1024*1024)throw new Error(file.name+" exceeds the 30 MB per-file audio limit.");const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)throw new Error("This browser cannot decode audio files.");const context=new AudioContextClass();try{const buffer=await context.decodeAudioData(await file.arrayBuffer());if(buffer.duration>180)throw new Error(file.name+" is longer than the three-minute mix limit.");return{id:(globalThis.crypto?.randomUUID?.()||String(Date.now())+Math.random()),name:file.name,channels:Array.from({length:Math.min(2,buffer.numberOfChannels)},(_,index)=>new Float32Array(buffer.getChannelData(index))),sampleRate:buffer.sampleRate,memoryBytes:Array.from({length:Math.min(2,buffer.numberOfChannels)},(_,index)=>buffer.getChannelData(index).length*4).reduce((sum,value)=>sum+value,0),gain:1,pan:0,playbackRate:1,startSeconds:0,muted:false};}finally{await context.close().catch(()=>{});}};
+ const addFiles=async(event)=>{setMixError("");const files=Array.from(event.target.files||[]);event.target.value="";if(!files.length)return;setMixBusy(true);try{const decoded=[];let memory=tracks.reduce((sum,track)=>sum+(track.memoryBytes||0),0);for(const file of files.slice(0,12-tracks.length)){const track=await decodeTrack(file);if(memory+track.memoryBytes>64*1024*1024)throw new Error("These tracks exceed the mobile-safe 64 MB decoded-audio limit.");memory+=track.memoryBytes;decoded.push(track);}setTracks(current=>[...current,...decoded]);setMixResult(null);setStatus(decoded.length+" audio track(s) added to the multitrack mixer.");}catch(e){setMixError(e.message||"Could not load these audio files.");}finally{setMixBusy(false);}};
+ const addEffect=async()=>{if(!result){setMixError("Generate a sound effect first.");return;}setMixBusy(true);try{if(tracks.length>=12)throw new Error("NYX can mix up to 12 tracks at once.");const file=new File([result.blob],"nyx-"+type+".wav",{type:"audio/wav"});const track=await decodeTrack(file);const memory=tracks.reduce((sum,item)=>sum+(item.memoryBytes||0),0);if(memory+track.memoryBytes>64*1024*1024)throw new Error("These tracks exceed the mobile-safe 64 MB decoded-audio limit.");setTracks(current=>[...current,track]);setMixResult(null);setStatus("Generated sound effect added to the multitrack mixer.");}catch(e){setMixError(e.message||"Could not add this effect.");}finally{setMixBusy(false);}};
+ const renderMix=()=>{setMixError("");try{const mixed=mixAudioTracks(tracks);setMixResult(mixed);setMixUrl(URL.createObjectURL(mixed.blob));setStatus("Stereo mix rendered. Preview it, then export or save the WAV.");}catch(e){setMixError(e.message||"Audio mix failed.");}};
+ const saveMix=async()=>{if(!mixResult||!projectId){setMixError("Render a mix and open a NYX project before saving.");return;}setBusy(true);setMixError("");try{const file=new File([mixResult.blob],"nyx-audio-mix.wav",{type:"audio/wav"});const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"multitrack-stereo-mix-wav",trackCount:mixResult.trackCount,durationSeconds:mixResult.durationSeconds,sampleRate:mixResult.sampleRate,peak:mixResult.peakAfter,engine:"NYX offline multitrack mixer"}});onProjectSaved?.(asset);setStatus("Stereo mix saved to NYX Project Files.");}catch(e){setMixError(e.message||"Could not save the mix.");}finally{setBusy(false);}};
+ const make=()=>{setError("");setStatus("");try{const next=generateSoundEffect({type,duration,intensity});setResult(next);setUrl(URL.createObjectURL(next.blob));setStatus("Sound effect generated. Preview or export it.");}catch(e){setError(e.message||"Sound generation failed.");}};
+ useEffect(()=>{
+  if(!execution?.id||execution.studioId!=="audio"||handledExecution.current===execution.id)return;
+  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="audio"&&["create_sound_effect","mix_audio"].includes(item.operation));
+  if(!op)return;
+  const p=op.parameters||{};
+  if(op.operation==="mix_audio"&&!projectId){setMixError("Audio mixing needs a saved NYX project with source audio files.");return;}
+  handledExecution.current=execution.id;
+  if(op.operation==="mix_audio"){
+   (async()=>{
+    setMixBusy(true);setMixError("");setStatus("Audio Studio is loading the assigned project tracks…");
+    try{
+     const inventory=await listProjectAssets({projectId});
+     const requestedIds=Array.isArray(p.assetIds)&&p.assetIds.length?new Set(p.assetIds.filter(id=>typeof id==="string")):null;
+     const sourceAssets=inventory.filter(asset=>asset.asset_type==="audio"&&asset.signedUrl&&(!requestedIds||requestedIds.has(asset.id)))
+      .filter(asset=>requestedIds?.has(asset.id)||asset.metadata?.deliverableType!=="multitrack-stereo-mix-wav")
+      .slice(0,12);
+     if(!sourceAssets.length)throw new Error("No usable saved audio tracks were assigned to this mix. Save or import the source audio into this project first.");
+     const settings=Array.isArray(p.trackSettings)?p.trackSettings:[];
+     const loaded=[];
+     for(const asset of sourceAssets){
+      const response=await fetch(asset.signedUrl,{signal:AbortSignal.timeout(90000)});
+      if(!response.ok)throw new Error("NYX could not download the saved audio track "+(asset.file_name||asset.id)+".");
+      const blob=await response.blob();
+      const file=new File([blob],asset.file_name||"nyx-project-audio",{type:asset.mime_type||blob.type||"audio/wav"});
+      const decoded=await decodeTrack(file);
+      const loadedBytes=loaded.reduce((sum,track)=>sum+(track.memoryBytes||0),0);
+      if(loadedBytes+decoded.memoryBytes>64*1024*1024)throw new Error("The assigned project tracks exceed the mobile-safe 64 MB decoded-audio limit. Mix fewer or shorter tracks.");
+      const trackSettings=settings.find(item=>item.assetId===asset.id)||{};
+      const settingNumber=(key,fallback)=>trackSettings[key]!==undefined&&trackSettings[key]!==null&&Number.isFinite(Number(trackSettings[key]))?Number(trackSettings[key]):fallback;
+      loaded.push({...decoded,sourceAssetId:asset.id,gain:settingNumber("gain",1),pan:settingNumber("pan",0),playbackRate:settingNumber("playbackRate",1),startSeconds:settingNumber("startSeconds",0),muted:trackSettings.muted===true});
+     }
+     const mixed=mixAudioTracks(loaded,{normalize:p.normalize!==false,maxDurationSeconds:180});
+     setTracks(loaded);setMixResult(mixed);setMixUrl(URL.createObjectURL(mixed.blob));
+     const file=new File([mixed.blob],"nyx-audio-mix.wav",{type:"audio/wav"});
+     const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"multitrack-stereo-mix-wav",trackCount:mixed.trackCount,durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,peak:mixed.peakAfter,sourceAssetIds:loaded.map(track=>track.sourceAssetId),engine:"NYX offline multitrack mixer",createdFromChat:true}});
+     onProjectSaved?.(asset);setStatus("Audio Studio mixed "+loaded.length+" assigned project track(s), rendered stereo WAV and saved the result to Project Files.");
+    }catch(err){setMixError(err.message||"NYX could not complete the requested audio mix.");setStatus("");}
+    finally{setMixBusy(false);}
+   })();
+   return;
+  }
+  const nextType=SOUND_EFFECTS.some(item=>item.id===p.type)?p.type:"impact",nextDuration=Number(p.duration)||3,nextIntensity=Number(p.intensity)||.7;
+  setType(nextType);setDuration(nextDuration);setIntensity(nextIntensity);
+  try{const generated=generateSoundEffect({type:nextType,duration:nextDuration,intensity:nextIntensity});setResult(generated);setUrl(URL.createObjectURL(generated.blob));setStatus("Sound effect generated from your chat instruction. Saving it to NYX…");
+   if(projectId){setBusy(true);const file=new File([generated.blob],"nyx-"+nextType+".wav",{type:"audio/wav"});
+    saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"generated-sound-effect",effect:nextType,durationSeconds:generated.durationSeconds,intensity:nextIntensity,sampleRate:generated.sampleRate,createdFromChat:true}})
+     .then(asset=>{onProjectSaved?.(asset);setStatus("Sound effect generated from chat and saved to NYX Project Files.");})
+     .catch(err=>setError(err.message||"Sound generated but could not be saved.")).finally(()=>setBusy(false));
+   }
+  }catch(err){setError(err.message||"Sound generation failed.");}
+ },[execution,projectId,onProjectSaved]);
+ const save=async()=>{if(!result||!projectId){setError("Generate a sound effect first and open a NYX project.");return;}setBusy(true);setError("");try{const file=new File([result.blob],"nyx-"+type+".wav",{type:"audio/wav"});const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"generated-sound-effect",effect:type,durationSeconds:result.durationSeconds,intensity,sampleRate:result.sampleRate}});onProjectSaved?.(asset);setStatus("Sound effect saved to NYX Project Files.");}catch(e){setError(e.message||"Could not save the sound effect.");}finally{setBusy(false);}};
+ return <section className="nyx-audio-workspace" aria-label="Audio production workspace"><style>{`
+ .nyx-audio-workspace{margin:10px 12px 12px;padding:13px;border:1px solid #49365f;border-radius:13px;background:#120d1a;color:#eee6f7}.nyx-audio-workspace h2{margin:0 0 5px;font-size:15px}.nyx-audio-workspace p{margin:0 0 11px;color:#aa9ab9;font-size:11px;line-height:1.5}
+ .nyx-audio-workspace label{display:block;margin:9px 0 5px;color:#cbb9db;font-size:10px}.nyx-audio-workspace input,.nyx-audio-workspace select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #49365f;border-radius:8px;background:#0b0712;color:white;font:inherit;font-size:12px}
+ .nyx-audio-workspace button{margin:9px 7px 0 0;border:1px solid #60447a;border-radius:8px;padding:9px 11px;background:#241832;color:#eee1ff;font-size:11px}.nyx-audio-workspace button.primary{background:#7137a5;border-color:#9b63c8}.nyx-audio-workspace button:disabled{opacity:.5}.nyx-audio-workspace audio{width:100%;margin-top:10px}
+ .nyx-audio-status{margin-top:9px;color:#b9edc9;font-size:11px}.nyx-audio-error{margin-top:9px;color:#ffb4c5;font-size:11px}.nyx-audio-mixer{margin:12px 0;padding:11px;border:1px solid #49365f;border-radius:10px;background:#0e0915}.nyx-audio-track{padding:9px 0;border-top:1px solid #382a47}.nyx-audio-track-head{display:flex;justify-content:space-between;gap:8px;align-items:center;overflow-wrap:anywhere}.nyx-audio-track-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nyx-audio-mixer label{font-size:10px}.nyx-audio-mixer input[type=range]{padding:0}.nyx-audio-mixer input[type=checkbox]{width:auto}
+ `}</style><h2>Audio production</h2><p>Generate original sound effects, preview them, and save WAV files into your project.</p>
+ <div className="nyx-audio-mixer"><strong>Multitrack mixer</strong><p>Load up to 12 tracks (30 MB per file, three minutes per track, 64 MB decoded total), balance levels, pan, mute, offset and change playback speed, then render a stereo WAV mix. Source files remain unchanged.</p>
+ <label htmlFor="nyx-audio-files">Add audio tracks</label><input id="nyx-audio-files" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac" multiple onChange={addFiles} disabled={mixBusy||tracks.length>=24}/>
+ {tracks.map(track=><div key={track.id} className="nyx-audio-track"><div className="nyx-audio-track-head"><strong>{track.name}</strong><button type="button" onClick={()=>{setTracks(items=>items.filter(item=>item.id!==track.id));setMixResult(null);}}>Remove</button></div>
+ <label>Level · {Math.round(track.gain*100)}%</label><input type="range" min="0" max="2" step=".05" value={track.gain} onChange={e=>{const value=Number(e.target.value);setTracks(items=>items.map(item=>item.id===track.id?{...item,gain:value}:item));setMixResult(null);}}/>
+ <div className="nyx-audio-track-grid"><div><label>Pan · {Math.round(track.pan*100)}</label><input type="range" min="-1" max="1" step=".05" value={track.pan} onChange={e=>{const value=Number(e.target.value);setTracks(items=>items.map(item=>item.id===track.id?{...item,pan:value}:item));setMixResult(null);}}/></div><div><label>Speed · {track.playbackRate.toFixed(2)}×</label><input type="range" min=".5" max="2" step=".05" value={track.playbackRate} onChange={e=>{const value=Number(e.target.value);setTracks(items=>items.map(item=>item.id===track.id?{...item,playbackRate:value}:item));setMixResult(null);}}/></div><div><label>Start · {track.startSeconds.toFixed(2)}s</label><input type="range" min="0" max="60" step=".25" value={track.startSeconds} onChange={e=>{const value=Number(e.target.value);setTracks(items=>items.map(item=>item.id===track.id?{...item,startSeconds:value}:item));setMixResult(null);}}/></div></div>
+ <label><input type="checkbox" checked={track.muted} onChange={e=>{const value=e.target.checked;setTracks(items=>items.map(item=>item.id===track.id?{...item,muted:value}:item));setMixResult(null);}}/> Mute track</label></div>)}
+ <button type="button" className="primary" disabled={mixBusy||!tracks.length} onClick={renderMix}>Render stereo mix</button>
+ {mixResult&&<><audio controls src={mixUrl}/><p>{mixResult.trackCount} tracks · {mixResult.durationSeconds.toFixed(1)} seconds · {mixResult.sampleRate} Hz · peak {mixResult.peakAfter.toFixed(2)}</p><button type="button" onClick={()=>download(mixResult.blob,"nyx-audio-mix.wav")}>Download mix WAV</button><button type="button" className="primary" disabled={busy} onClick={saveMix}>{busy?"Saving…":"Save mix in NYX"}</button></>}
+ {mixError&&<div className="nyx-audio-error" role="alert">{mixError}</div>}</div>
+ <label htmlFor="nyx-audio-effect">Sound type</label><select id="nyx-audio-effect" value={type} onChange={e=>setType(e.target.value)}>{SOUND_EFFECTS.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select>
+ <label htmlFor="nyx-audio-duration">Duration · {duration}s</label><input id="nyx-audio-duration" type="range" min="0.5" max="12" step="0.5" value={duration} onChange={e=>setDuration(Number(e.target.value))}/>
+ <label htmlFor="nyx-audio-intensity">Intensity · {Math.round(intensity*100)}%</label><input id="nyx-audio-intensity" type="range" min="0.1" max="1" step="0.05" value={intensity} onChange={e=>setIntensity(Number(e.target.value))}/>
+ <button type="button" className="primary" onClick={make}>Generate sound</button>
+ {result&&<><audio controls src={url}/><button type="button" onClick={addEffect} disabled={mixBusy}>Add effect to mix</button><button type="button" onClick={()=>download(result.blob,"nyx-"+type+".wav")}>Download WAV</button><button type="button" className="primary" disabled={busy} onClick={save}>{busy?"Saving…":"Save in NYX"}</button></>}
+ {error&&<div className="nyx-audio-error" role="alert">{error}</div>}{status&&<div className="nyx-audio-status" role="status">{status}</div>}
+ </section>;
+}

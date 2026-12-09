@@ -1199,93 +1199,6 @@ function getSafeErrorMessage(
    1. STUDIO KNOWLEDGE
 ------------------------- */
 
-const STUDIO_KEYWORDS: Record<string, string[]> = {
-  film: [
-    "film", "movie", "cinema", "screenplay", "script",
-    "scene", "director", "cinematography", "trailer",
-    "short film", "video production", "visual storytelling"
-  ],
-
-  music: [
-    "music", "song", "beat", "melody", "instrumental",
-    "lyrics", "album", "soundtrack", "compose",
-    "composition", "music production"
-  ],
-
-  books: [
-    "book", "novel", "ebook", "chapter", "writing",
-    "author", "manuscript", "publish", "editing",
-    "story", "fiction", "nonfiction"
-  ],
-
-  voice: [
-    "voice", "voiceover", "dialogue", "character voice",
-    "accent", "pitch", "narration", "speech",
-    "voice acting", "voice sample", "voice recording"
-  ],
-
-  games: [
-    "game", "gaming", "gameplay", "player", "level",
-    "quest", "game design", "game mechanics",
-    "game world", "interactive story"
-  ],
-
-  marketing: [
-    "marketing", "advert", "advertising", "campaign",
-    "brand", "promotion", "social media", "audience",
-    "product launch", "content strategy"
-  ],
-
-  characters: [
-    "character", "characters", "personality",
-    "backstory", "character design", "hero",
-    "villain", "protagonist", "antagonist",
-    "character development"
-  ],
-
-  audio: [
-    "audio", "sound effects", "sfx", "podcast",
-    "mixing", "mastering", "sound design",
-    "background sound", "audio editing"
-  ],
-
-  animation: [
-    "animation", "animated", "cartoon", "2d", "3d",
-    "motion graphics", "animate", "visual effects",
-    "animated film"
-  ],
-
-  comedy: [
-    "comedy", "funny", "joke", "humour", "humor",
-    "sketch", "satire", "parody", "stand up",
-    "comic scene"
-  ],
-
-  audiobooks: [
-    "audiobook", "audio book", "book narration",
-    "narrate a book", "chapter audio",
-    "audiobook production", "listen to my book"
-  ],
-
-  research: [
-    "research", "investigate", "discover",
-    "references", "trends", "facts", "sources",
-    "inspiration", "market research",
-    "creative research", "reference material",
-    "ancient history", "mythology", "folklore",
-    "archaeology", "traditional knowledge",
-    "historical sources", "current trends",
-    "emerging technology"
-  ]
-};
-
-/* -------------------------
-   2. STUDIO COLLABORATION
-   Dependencies describe useful
-   working relationships, not
-   automatic execution.
-------------------------- */
-
 const STUDIO_DEPENDENCIES: Record<string, string[]> = {
   film: [
     "research", "characters", "voice",
@@ -1362,45 +1275,12 @@ function normalizeStudioKeywordText(
 }
 
 /* -------------------------
-   4. KEYWORD MATCHING
-------------------------- */
-
-function getStudioMatchScore(
-  message: string,
-  studioId: string
-): number {
-  const normalizedMessage =
-    ` ${normalizeStudioKeywordText(message)} `;
-
-  const keywords = STUDIO_KEYWORDS[studioId] ?? [];
-
-  let score = 0;
-
-  for (const keyword of keywords) {
-    const normalizedKeyword =
-      normalizeStudioKeywordText(keyword);
-
-    if (!normalizedKeyword) continue;
-
-    if (
-      normalizedMessage.includes(
-        ` ${normalizedKeyword} `
-      )
-    ) {
-      score += normalizedKeyword.includes(" ") ? 4 : 2;
-    }
-  }
-
-  return score;
-}
-
-/* -------------------------
    5. RECOMMENDATION REASONS
 ------------------------- */
 
 function getStudioRecommendationReason(
   studioId: string,
-  message: string,
+  _message: string,
   leadStudioId: string
 ): string {
   const studio = getStudio(studioId);
@@ -1412,21 +1292,6 @@ function getStudioRecommendationReason(
 
   if (studioId === leadStudioId) {
     return `${studio.name} is leading the project because it is the creator's selected main studio.`;
-  }
-
-  const normalizedMessage =
-    normalizeStudioKeywordText(message);
-
-  const matchedKeyword =
-    (STUDIO_KEYWORDS[studioId] ?? []).find(
-      (keyword) =>
-        normalizedMessage.includes(
-          normalizeStudioKeywordText(keyword)
-        )
-    );
-
-  if (matchedKeyword) {
-    return `${studio.name} is recommended because your request relates to ${matchedKeyword}.`;
   }
 
   const leadDependencies =
@@ -1448,78 +1313,15 @@ function getStudioRecommendationReason(
 ------------------------- */
 
 function detectSupportingStudios(
-  message: string,
-  leadStudioId: string
+  _message: string,
+  _leadStudioId: string
 ): string[] {
-  const normalizedMessage = normalizeStudioKeywordText(message);
-  const researchWasRequested = detectResearchRequest(message);
-  const explicitlyNamed = STUDIOS
-    .filter(studio => studio.id !== leadStudioId)
-    .filter(studio => studio.id !== "research" || researchWasRequested)
-    .filter(studio => {
-      const normalizedName = normalizeStudioKeywordText(studio.name);
-      return normalizedName.length > 0 &&
-        normalizedMessage.includes(normalizedName);
-    })
-    .map(studio => studio.id);
-
-  // A specialist is assigned only when the creator explicitly names it or
-  // the request itself demonstrates a concrete dependency. Do not fan out
-  // every film command to unrelated studios.
-  // Explicitly named collaborators take priority for other studio requests.
-  if (explicitlyNamed.length > 0) return explicitlyNamed.slice(0, 2);
-
-  const scored: Array<{
-    studioId: string;
-    score: number;
-  }> = [];
-
-  for (const studio of STUDIOS) {
-    if (studio.id === leadStudioId) continue;
-    if (studio.id === "research" && !researchWasRequested) continue;
-
-    const score = getStudioMatchScore(
-      message,
-      studio.id
-    );
-
-    if (score > 0) {
-      scored.push({
-        studioId: studio.id,
-        score
-      });
-    }
-  }
-
-  const dependencies =
-    STUDIO_DEPENDENCIES[leadStudioId] ?? [];
-
-  for (const dependency of dependencies) {
-    const existing = scored.find(
-      (item) => item.studioId === dependency
-    );
-
-    if (existing) {
-      existing.score += 1;
-    }
-  }
-
-  const ranked = scored
-    .filter((item) => item.score >= 2)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 2)
-    .map((item) => item.studioId);
-
-  // A focused request may be completed by its lead studio alone.
-  // Never invent a collaborator merely to make the workflow look coordinated.
-
-  return ranked;
+  // Routing is performed by the structured NYX planner using the full request,
+  // project context and concrete executable capabilities. Do not infer studio
+  // assignments from keyword lists or phrase matches in the client request.
+  // Never invent a collaborator; the structured planner must assign concrete executable work.
+  return [];
 }
-
-/* =========================================================
-   PART 3 — STUDIO INTELLIGENCE & ORCHESTRATION
-   SECTION 2 OF 2
-========================================================= */
 
 /* -------------------------
    7. COMBINE CREATOR CHOICES
@@ -1986,99 +1788,15 @@ function formatCreatorStudioChoices(
    1. RESEARCH DETECTION
 ------------------------- */
 
-const RESEARCH_KEYWORDS = [
-  "research",
-  "investigate",
-  "find sources",
-  "find references",
-  "look up",
-  "verify",
-  "check the facts",
-  "current information",
-  "latest trends",
-  "market research",
-  "competitor research",
-  "discover",
-  "fact check",
-  "evidence",
-  "statistics",
-  "inspiration",
-  "reference images",
-  "reference material",
-  "ancient history",
-  "ancient civilizations",
-  "historical research",
-  "historical sources",
-  "archaeology",
-  "mythology",
-  "folklore",
-  "oral traditions",
-  "traditional knowledge",
-  "historical techniques",
-  "classical literature",
-  "cultural heritage",
-  "latest developments",
-  "current trends",
-  "emerging technology",
-  "find videos using this sound",
-  "videos under this sound",
-  "posts using this sound",
-  "find tiktok videos",
-  "find instagram reels",
-  "videos using this audio",
-  "tiktok sounds",
-  "instagram sounds",
-  "instagram reels audio",
-  "reels audio",
-  "trending sounds",
-  "viral sounds",
-  "trending songs",
-  "new music releases",
-  "find a song",
-  "find songs",
-  "find a real song",
-  "recommend a song",
-  "recommend songs",
-  "song recommendations",
-  "music recommendations",
-  "real artist music",
-  "artist song",
-  "artist's song",
-  "background music",
-  "background song",
-  "background track",
-  "music for my video",
-  "music for my film",
-  "song for my video",
-  "song for my film",
-  "music charts",
-  "platform audio",
-  "social media trends",
-  "viral trends",
-  "creator trends"
-];
-
-function detectResearchRequest(
-  message: string
-): boolean {
-  const normalized =
-    normalizeStudioKeywordText(message);
-
-  // Negative instructions override research terms: "do not research" is
-  // a prohibition and must never start the research pipeline.
-  const explicitlyForbidsResearch =
-    /\b(?:do not|dont|without|no)\b.{0,100}\b(?:research|search|browse|retrieve|download)\b/.test(normalized);
+// Research routing is decided by the structured NYX planner, not phrase matching.
+// This helper intentionally does not infer research from isolated words.
+function detectResearchRequest(message: string): boolean {
+  const normalized = normalizeStudioKeywordText(message);
+  const explicitlyForbidsResearch = /\b(?:do not|dont|without|no)\b.{0,100}\b(?:research|search|browse|retrieve|download)\b/.test(normalized);
   if (explicitlyForbidsResearch) return false;
-
-  const explicitResearch = RESEARCH_KEYWORDS.some((keyword) =>
-    normalized.includes(normalizeStudioKeywordText(keyword))
-  );
-  // Research is opt-in. Editing, creating or refining a project is not
-  // permission to browse, retrieve files or attach unrelated references.
-  // A direct request to find/source media remains an explicit retrieval task.
-  const isExplicitMediaDiscovery = /\b(find|search|discover|locate|source|retrieve|download)\b/.test(normalized) &&
-    /\b(footage|videos?|clips?|photos?|images?|recordings?)\b/.test(normalized);
-  return explicitResearch || isExplicitMediaDiscovery;
+  // Research is opt-in and only the structured planner may authorize it.
+  // Do not infer a positive research request from trigger words or phrase lists.
+  return false;
 }
 
 /* -------------------------
@@ -2811,7 +2529,27 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
       return null;
     }
   }));
-  return inspected.filter((source): source is ResearchSource => Boolean(source)).slice(0, 30);
+  const validSources = inspected.filter((source): source is ResearchSource => Boolean(source));
+  if (!isKenyaWide) return validSources.slice(0, 8);
+  // Keep subject-relevant footage first, while preferring distinct county
+  // evidence when nationwide coverage is requested. Location is descriptive
+  // evidence, not a hard import gate.
+  const selected: ResearchSource[] = [];
+  const seenLocations = new Set<string>();
+  for (const source of validSources) {
+    const evidence = safeString(source.locationEvidence || "", 500);
+    const match = evidence.match(/county:\\s*([^.;]+)|mapped to\\s*([^.;]+)|identifies\\s+([^.;]+)/i);
+    const location = safeString(match?.[1] || match?.[2] || match?.[3] || "", 100).toLowerCase().replace(/\\s+/g, " ").trim();
+    if (!location || seenLocations.has(location)) continue;
+    seenLocations.add(location);
+    selected.push(source);
+    if (selected.length >= 5) break;
+  }
+  for (const source of validSources) {
+    if (selected.length >= 8) break;
+    if (!selected.includes(source)) selected.push(source);
+  }
+  return selected;
 }
 
 /**
@@ -5288,7 +5026,7 @@ function buildStructuredOutputInstructions(
     "{",
     '  "response": "Your complete natural response to the creator",',
     '  "summary": "A short summary",',
-    '  "deliverables": [],',
+    '  "deliverables": [{ "title": "Output title", "type": "artifact type", "description": "What it contains", "content": "Complete usable artifact content", "status": "draft" }],',
     '  "sources": [],',
     '  "followUpQuestion": null,',
     '  "productionStatus": "planning",',
@@ -5307,7 +5045,23 @@ function buildStructuredOutputInstructions(
     "- researchRequired is true only for an explicit research request. Editing, creating, changing speed, captions, sound or framing does not itself authorize research.",
     "- Assign the active studio as leadStudio. supportingStudios contains only studios with concrete required work; never assign studios for optional ideas.",
     "- Each operation must be executable by its named studio and include structured parameters. Do not invent unsupported operations. If no concrete operation can be specified, return no operations and explain the limitation.",
+    "- Do not require special command words, prefixes, slash commands, keywords or studio-specific syntax. Interpret ordinary typed language and voice transcription by intent and context. Route the request to the responsible studio automatically; only ask a question when an essential detail is genuinely missing.",
     "- For Film & Video operations, use operation names edit_timeline, create_timeline, import_media, render_video, generate_video, prepare_audio, create_storyboard, develop_script, search_videos, search_images, search_documents, search_audio, or create_document. When a film needs a newly designed visual character, assign Character Studio as a concrete supporting studio with operation generate_character and parameters characterName, visualPrompt and characterBible. This operation must generate an actual image reference, not only a written description. Use the saved identity reference and canon across Film, Animation and Voice whenever those studios have concrete work.",
+    "- For Music operations, use create_beat for procedural rhythm beds. For an original instrumental arrangement, use create_beat with parameters.arrangement=true and explicit tempo, 4–16 bars, key and scale; the connected engine renders a stereo instrumental mix plus separate rhythm, bass, chord-pad and melody WAV stems and saves them to the project. This is an instrumental draft, not vocals, live instrument performance or professional mastering. Use write_song, create_lyrics or create_document for complete written songwriting deliverables. Do not issue arrange_music, create_melody or master_audio as completed Music jobs until their real executors are connected. If the creator asks to mix existing project audio, assign the concrete mix_audio operation to Audio Production instead of claiming Music has mixed it.",
+    "- For Books & Storytelling operations, use write_book, write_chapter, revise_manuscript, edit_manuscript, create_cover_brief, format_ebook or create_document. Preserve chapter order, canon, genre, audience and creator-approved text. Put the complete chapter/manuscript text in deliverables[].content when requested.",
+    "- For Audiobook operations, use narrate_chapter, assemble_audiobook, edit_narration or create_document. Include exact chapter text, voice, delivery direction and pronunciation notes. The client can render chapters with the connected narration endpoint and assemble compatible WAV segments.",
+    "- For Voice operations, use generate_voice, direct_performance or create_document. Provide the actual performance script, voice choice and delivery direction; client rendering is available through the connected narration engine. Do not claim voice cloning or identity replication unless an authorized service explicitly supports it.",
+    "- For Game Development operations, use create_game, create_level, implement_mechanics, create_game_asset, test_game or create_document. Preserve the requested genre and mechanics. The built-in HTML5 engine currently exports playable 2D starter templates; do not claim a complex 3D game build unless a compatible engine produces it.",
+    "- For Marketing operations, use create_campaign, create_content_calendar, write_ad_copy, create_brand_asset_brief or create_document. Include target audience, objective, platform, content format, CTA and measurement plan when requested. Publishing is separate and requires an authorized platform connection.",
+    "- For Character Studio operations, use generate_character and create_character_bible. Keep approved character identity and canon consistent across all studios.",
+    "- For Audio Production operations, use create_sound_effect for original procedural sound-effect WAVs. Use mix_audio when the creator asks to combine or edit existing audio. If project audio assets exist, include their exact assetIds from the shared project asset manifest (never invent IDs) and optional per-track gain, pan, playbackRate, startSeconds and muted settings in parameters.trackSettings. If no source audio assets exist yet, still assign mix_audio with assetIds:[] so the Audio mixer opens, and clearly ask the creator to add the missing audio files; do not claim a mix was made. When source tracks are available, the connected offline stereo mixer decodes them, applies the settings, renders a PCM WAV and saves it back to the same project. Do not issue edit_audio or master_audio as completed jobs. Do not describe procedural effects as recordings of real-world events.",
+    "- For Animation operations, use create_animation, create_storyboard or create_document. The built-in renderer can create short 2D canvas WebM clips from supported motion presets. When the creator asks to animate a character and an approved identityReference image exists in the shared project asset manifest, set parameters.useCharacterReference=true, include its exact parameters.characterAssetId and characterName, and choose a supported character motion preset (character-bounce, character-slide, character-orbit or character-wave). Never invent an asset ID or substitute an unrelated image. The current character renderer moves the approved full image as a 2D sprite; it does not articulate limbs, change facial expressions, lip-sync or provide skeletal/3D acting. If no approved image exists, request Character Studio to create it first in the same plan, then hand its exact asset ID to Animation; do not claim an animation completed before the image has loaded and the WebM has been saved. Do not issue animate_character as a completed media operation: rigged acting, identity-preserving expression changes, 3D animation and long-form rendering need further engines.",
+    "- Cross-studio execution: when a supporting studio has a concrete task, add its own executable operation to the same executionPlan with that studio's exact ID and structured parameters. NYX mounts that studio's production engine inside the active shared project and passes the same approved brief and assets. Do not merely list a collaborator in supportingStudios; give it an operation that can actually execute. If no connected engine supports the work, return a saved written deliverable or state the specific missing capability honestly.",
+    "- Research is shared across all twelve studios. Interpret the complete request and project context semantically; do not rely on trigger words. When the creator actually asks for investigation/discovery, set researchRequired true and add a Research & Discovery operation with the active studio context in its parameters. Set parameters.importMedia=true only when the creator explicitly asks NYX to download, import, retrieve or save found assets; otherwise leave it false. Research results and import jobs must be delivered to the requesting studio in the same execution. Pass source links, dates, attribution and reuse status to dependent studios. A source page is not a downloaded file; import only a direct downloadable file exposed by an allowed source, and never bypass platform restrictions.",
+    
+    "- For Comedy operations, use write_sketch, write_standup, write_comedy_scene, revise_comedy or create_document. Preserve the requested comedy form, target audience, voice, tone and boundaries; provide complete usable scripts rather than only premises.",
+    "- For Research & Discovery operations, use research_web, search_images, search_videos, search_audio, search_documents, verify_facts or create_research_report. Include source links and publication dates when returned; never invent sources or reuse rights.",
+    "- Every operation must name the studio that owns the work. Add supporting studios only when they have concrete dependent tasks, and pass approved shared project assets/canon between them.";
     "- For an end-to-end Film & Video production request (a finished film/video, not a plan), use mode create and issue an executable Film lead operation for the actual editor pipeline even when supporting studios are also selected. Include create_timeline and render_video when final assembly/export is requested; include prepare_audio when narration/music/effects are requested; include develop_script and create_storyboard when a script/storyboard is part of the requested production. Research operations must remain separate and must only be included when the creator requested research.",
     "- Never answer an execution request with a JSON roster, studio assignments, 'preparing' labels, or a list of services. Those are internal routing details. The response must state what the app is actually doing or identify the exact unavailable executor; the executionPlan must carry the real work order.",
     "- A studio handoff that produces only an AI text draft is not a completed media operation. Keep its status as draft/review until the corresponding project artifact or media action has actually been saved or generated by the app.",
@@ -5326,6 +5080,8 @@ function buildStructuredOutputInstructions(
     "- Never claim an edit was rendered, exported, downloaded or saved unless the application reports a real output file and its save location. If only a timeline or edit plan was created, say so plainly.",
     "- NEVER put a JSON object, JSON array, serialized data structure or code-like payload inside the response string.",
     "- Do not return custom keys such as shortFilmIdeas inside the response; explain each item in readable prose.",
+    "- For every requested written artifact (script, book chapter, game design, quest, character bible, campaign, voice script, sound cue sheet, animation brief, production document or research report), include the COMPLETE usable artifact in deliverables[].content, with a clear title, type and description. Do not put the full artifact only in the short response field.",
+    "- If a creator asks for an actual downloadable media file, only claim it exists after a studio engine creates and saves that file. A written plan is not a playable game, rendered animation, finished song, voice recording or exported film.",
     "- Each deliverable should describe a real proposed or prepared output.",
     "- Never claim an output has been generated when it has only been planned.",
     "- Include the responsible studio when relevant.",
@@ -5395,9 +5151,15 @@ function normalizeNYXDeliverables(
         ? value.status
         : "draft";
 
+    const content = getSafeText(value.content, "", 120000);
+    const type = getSafeText(value.type, "studio-document", 80);
+    const id = getSafeText(value.id, "", 120);
     output.push({
+      ...(id ? { id } : {}),
       title,
+      type,
       description,
+      ...(content ? { content } : {}),
       status
     } as Deliverable);
   }
@@ -7634,7 +7396,7 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
   form.append("guidance", "4");
 
   const { data: rows, error: referenceQueryError } = referenceIds.length
-    ? await admin.from("nyx_project_assets").select("id, storage_bucket, storage_path")
+    ? await client.from("nyx_project_assets").select("id, storage_bucket, storage_path")
       .in("id", referenceIds).eq("project_id", projectId).eq("user_id", user.id).eq("asset_type", "image")
     : { data: [], error: null };
   if (referenceQueryError) throw new Error("NYX could not load the approved character reference images.");
@@ -7687,8 +7449,8 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
   const storagePath = user.id + "/" + projectId + "/" + crypto.randomUUID() + "-" + fileName;
   const { error: uploadError } = await admin.storage.from("nyx-project-assets").upload(storagePath, bytes, { contentType: mimeType, upsert: false });
   if (uploadError) throw new Error("The character was generated, but NYX could not save it to Project Files: " + uploadError.message);
-  const { data: asset, error: recordError } = await admin.from("nyx_project_assets").insert({
-    project_id: projectId, user_id: user.id, studio_id: "film", asset_type: "image", storage_bucket: "nyx-project-assets",
+  const { data: asset, error: recordError } = await client.from("nyx_project_assets").insert({
+    project_id: projectId, user_id: user.id, studio_id: "characters", asset_type: "image", storage_bucket: "nyx-project-assets",
     storage_path: storagePath, file_name: fileName, mime_type: mimeType, size_bytes: bytes.length,
     metadata: { createdBy: "nyx-character-generation-engine", characterName, characterBible, visualPrompt, model, referenceAssetIds: referenceIds, attachedReferenceCount: attachedReferences, generatedAt: new Date().toISOString(), identityReference: true }
   }).select("id, project_id, studio_id, asset_type, storage_bucket, storage_path, file_name, mime_type, size_bytes, created_at, metadata").single();
@@ -7708,16 +7470,18 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   });
   if (!context.projectId || !isValidUUID(context.projectId)) throw new Error("Select a saved NYX project before importing media.");
   const mediaType = safeString(body.mediaType, 12).toLowerCase();
-  if (!["image", "video", "audio"].includes(mediaType)) throw new Error("Only verified image, video and audio research imports are supported.");
+  if (!["image", "video", "audio", "document"].includes(mediaType)) throw new Error("Only verified image, video, audio and document research imports are supported.");
   const downloadUrl = safeString(body.downloadUrl, 3000);
   const sourceUrl = safeString(body.sourceUrl, 3000);
   const sourceTitle = safeString(body.sourceTitle, 240) || "Research media";
-  const reuseStatus = safeString(body.reuseStatus, 40) || "unverified";
+  let reuseStatus = safeString(body.reuseStatus, 40) || "unverified";
   const audioLicense = safeString(body.license, 80).toLowerCase().replace(/[^a-z0-9+.-]/g, "");
   if (!downloadUrl || !sourceUrl) throw new Error("The original source and direct media-file URL are both required.");
-  if (mediaType === "audio" && !["cc0", "pdm", "by", "ccby", "by-sa", "ccbysa", "publicdomain"].includes(audioLicense)) {
+  const audioReuseAllowed = ["cc0", "cc0-1.0", "pdm", "pdm-1.0", "by", "ccby", "ccby3.0", "ccby4.0", "by-sa", "by-sa3.0", "by-sa4.0", "ccbysa", "ccbysa3.0", "ccbysa4.0", "publicdomain"].includes(audioLicense);
+  if (mediaType === "audio" && !audioReuseAllowed) {
     throw new Error("This audio source does not have a verified licence that permits adaptation and commercial use. NYX will not import it into an editable film.");
   }
+  if (mediaType === "audio" && audioReuseAllowed) reuseStatus = "reuse-cleared";
   const allowedHost = (value: URL) => {
     const host = value.hostname.toLowerCase();
     return value.protocol === "https:" && !value.username && !value.password && (
@@ -7737,7 +7501,10 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   const admin = createClient(SUPABASE_URL, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
   // A source can have multiple earlier rows after failed/retried imports.
   // Read a bounded project inventory, then match sourceUrl in JSON metadata locally.
-  const { data: priorAssets, error: existingError } = await admin.from("nyx_project_assets")
+  // Read through the authenticated owner-scoped client. The service-role
+  // key is reserved for private Storage operations; this table read must obey
+  // the creator's RLS policy and must not depend on elevated table grants.
+  const { data: priorAssets, error: existingError } = await client.from("nyx_project_assets")
     .select("id, file_name, mime_type, size_bytes, created_at, metadata")
     .eq("project_id", context.projectId)
     .eq("user_id", context.user.id)
@@ -7750,10 +7517,12 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   const existing = (priorAssets || []).find(asset => asset.metadata?.sourceUrl === sourceUrl);
   if (existing) {
     const { metadata: _metadata, ...publicAsset } = existing;
-    return new Response(JSON.stringify({ success: true, saved: true, alreadySaved: true, asset: publicAsset }), { status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ success: true, saved: true, alreadySaved: true, asset: publicAsset }), {
+      status: 200,
+      headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" }
+    });
   }
-  if (existing) return new Response(JSON.stringify({ success: true, saved: true, alreadySaved: true, asset: existing }), { status: 200, headers: { ...getCorsHeaders(request.headers.get("origin")), "Content-Type": "application/json" } });
-  const downloadHeaders = { "Accept": mediaType === "image" ? "image/*" : mediaType === "audio" ? "audio/*,application/octet-stream" : "video/*,application/octet-stream" };
+  const downloadHeaders = { "Accept": mediaType === "image" ? "image/*" : mediaType === "audio" ? "audio/*,application/octet-stream" : mediaType === "document" ? "application/pdf,application/epub+zip,application/vnd.openxmlformats-officedocument.*,text/plain,text/csv,application/json,application/octet-stream" : "video/*,application/octet-stream" };
   let response = await fetch(fileUrl.toString(), {
     method: "GET", redirect: "follow", headers: downloadHeaders, signal: AbortSignal.timeout(45000)
   });
@@ -7823,18 +7592,24 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   const audioSignature = head.startsWith("ID3") || bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0 ||
     head.startsWith("RIFF") && head.slice(8,12) === "WAVE" || head.startsWith("OggS") ||
     head.startsWith("fLaC") || head.slice(4,8) === "ftyp";
+  const documentSignature = head.startsWith("%PDF-") || (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) ||
+    (bytes.length > 0 && !bytes.slice(0, 2048).includes(0));
   if (mediaType === "image" && (!mime.startsWith("image/") || !imageSignature)) throw new Error("The source did not return a recognised image file.");
   if (mediaType === "video" && (!(mime.startsWith("video/") || mime === "application/octet-stream") || !videoSignature)) throw new Error("The source did not return a recognised video file.");
   if (mediaType === "audio" && (!(mime.startsWith("audio/") || mime === "application/octet-stream" || mime === "video/mp4") || !audioSignature)) throw new Error("The source did not return a recognised audio file.");
-  const extension = finalUrl.pathname.match(/\.(jpe?g|png|webp|gif|mp4|webm|mov|ogv|ogg|m4v|mp3|wav|m4a|flac|aac)$/i)?.[1]?.toLowerCase() ||
+  const extension = finalUrl.pathname.match(/\.(jpe?g|png|webp|gif|mp4|webm|mov|ogv|ogg|m4v|mp3|wav|m4a|flac|aac|pdf|docx|xlsx|pptx|epub|csv|json|txt)$/i)?.[1]?.toLowerCase() ||
     (mediaType === "image" ? (mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg")
       : mediaType === "audio" ? (mime.includes("wav") ? "wav" : mime.includes("ogg") ? "ogg" : mime.includes("flac") ? "flac" : mime.includes("mp4") ? "m4a" : "mp3")
-      : (mime.includes("webm") ? "webm" : "mp4"));
+      : mediaType === "document" ? (mime.includes("pdf") ? "pdf" : mime.includes("epub") ? "epub" : mime.includes("spreadsheet") ? "xlsx" : mime.includes("presentation") ? "pptx" : mime.includes("wordprocessingml") ? "docx" : mime.includes("csv") ? "csv" : mime.includes("json") ? "json" : "txt") : (mime.includes("webm") ? "webm" : "mp4"));
   if (mediaType === "video" && mime === "application/octet-stream") {
     mime = extension === "webm" ? "video/webm"
       : extension === "mov" ? "video/quicktime"
         : extension === "ogv" || extension === "ogg" ? "video/ogg" : "video/mp4";
   }
+  if (mediaType === "document" && (mime === "application/octet-stream" || mime === "application/zip")) {
+    mime = extension === "pdf" ? "application/pdf" : extension === "epub" ? "application/epub+zip" : extension === "docx" ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : extension === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : extension === "pptx" ? "application/vnd.openxmlformats-officedocument.presentationml.presentation" : extension === "csv" ? "text/csv" : extension === "json" ? "application/json" : "text/plain";
+  }
+  if (mediaType === "document" && (!documentSignature || !/^(pdf|docx|xlsx|pptx|epub|csv|json|txt)$/.test(extension) || !(/^(application\/pdf|application\/epub\+zip|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation)|text\/(plain|csv)|application\/json)$/.test(mime)))) throw new Error("The source did not return a supported, verifiable document file.");
   if (mediaType === "audio" && mime === "application/octet-stream") {
     mime = extension === "wav" ? "audio/wav" : extension === "ogg" ? "audio/ogg"
       : extension === "flac" ? "audio/flac" : extension === "m4a" ? "audio/mp4"
@@ -7853,7 +7628,10 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
     publicationReuseStatus: reuseStatus === "reuse-cleared" ? "source-licence-cleared" : "permission-not-established",
     privateDraftNotice: reuseStatus === "reuse-cleared" ? "" : "Imported for private working-draft use only. Public reuse permission is not established; obtain permission before publication."
   };
-  const { data: asset, error: recordError } = await admin.from("nyx_project_assets").insert({
+  // Insert the asset row through the authenticated client so RLS enforces
+  // project ownership. Storage remains private and is uploaded with the server
+  // client above; on a row failure the uploaded object is removed.
+  const { data: asset, error: recordError } = await client.from("nyx_project_assets").insert({
     project_id: context.projectId, user_id: context.user.id, studio_id: context.studio.id, asset_type: mediaType,
     storage_bucket: "nyx-project-assets", storage_path: storagePath, file_name: fileName, mime_type: mime, size_bytes: bytes.length, metadata
   }).select("id, file_name, mime_type, size_bytes, created_at").single();

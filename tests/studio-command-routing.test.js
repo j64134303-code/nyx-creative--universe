@@ -1,0 +1,168 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
+const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
+const components=[
+ ["books","BookProductionWorkspace"],["audiobooks","AudiobookProductionWorkspace"],
+ ["music","BeatMakerWorkspace"],["games","GameProductionWorkspace"],["voice","VoiceProductionWorkspace"],
+["audio","AudioProductionWorkspace"],
+ ["animation","AnimationProductionWorkspace"],["marketing","MarketingProductionWorkspace"]
+];
+
+test("research handoffs are semantic and execute inside the requesting studio project",()=>{
+ const research=readFileSync(new URL("../src/studios/ResearchProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.doesNotMatch(core,/const RESEARCH_KEYWORDS/);
+ assert.ok(core.includes("function detectSupportingStudios(") && core.includes("return [];"));
+ assert.doesNotMatch(core,/STUDIO_KEYWORDS|getStudioMatchScore|matchedKeyword/);
+ assert.match(workspace,/execution=\{studioExecution \? \{ \.\.\.studioExecution, studioId: "research" \} : null\}/);
+ assert.match(workspace,/requestingStudioId=\{studioId\}/);
+ assert.match(research,/operation\.parameters\?\.importMedia === true/);
+ assert.doesNotMatch(research,/explicitlyRequestsImport=.*test\(nextQuery\)/);
+ assert.match(research,/studioId:requestingStudioId/);
+});
+test("studio chat hands its structured execution plan to every production workspace",()=>{
+ assert.match(workspace,/setStudioExecution\(\{/);
+ for(const [id,name] of components){
+  if(id==="audio"){
+   assert.match(workspace,/studioId === "audio" \|\| \(studioExecution &&/);
+   assert.match(workspace,/AudioProductionWorkspace[\s\S]{0,220}execution=\{studioExecution \? \{\.\.\.studioExecution, studioId: "audio"\} : null\}/);
+  }else{
+   assert.match(workspace,new RegExp('studioExecution && \\(studioExecution\\.plan\\?\\.operations \\|\\| \\[\\]\\)\\.some\\(operation => operation\\.studioId === "'+id+'"'));
+   assert.match(workspace,new RegExp(name+'[\\s\\S]{0,220}execution=\\{\\{\\.\\.\\.studioExecution, studioId: "'+id+'"\\}\\}'));
+  }
+ }
+});
+
+test("planner defines natural-language operations for every non-Film production studio",()=>{
+ for(const operation of ["create_beat","write_book","write_chapter","narrate_chapter","generate_voice","create_game","create_campaign","generate_character","create_sound_effect","create_animation","write_sketch","research_web"]){
+  assert.ok(core.includes(operation),"missing operation "+operation);
+ }
+ assert.match(core,/Do not require special command words, prefixes, slash commands, keywords or studio-specific syntax/);
+});
+
+test("all studios persist creator uploads into their own project",()=>{
+ assert.match(workspace,/if \(projectForRequest\) \{/);
+ assert.match(workspace,/studioId \+ "-chat"/);
+});
+
+test("every studio exposes the same live research panel and import workflow",()=>{
+ assert.match(workspace,/<ResearchProductionWorkspace/);
+ assert.match(workspace,/<details className="nyx-universal-research"/);
+ const research=readFileSync(new URL("../src/studios/ResearchProductionWorkspace.jsx",import.meta.url),"utf8");
+ const assets=readFileSync(new URL("../src/studios/ProjectAssets.js",import.meta.url),"utf8");
+ assert.match(research,/importResearchMedia/);
+ assert.match(research,/verifyResearchMediaPlayback/);
+ assert.match(research,/downloadUrl/);
+ assert.match(research,/pdf|docx|xlsx|pptx|epub/);
+ assert.match(assets,/action: "research_import_media"/);
+ assert.match(core,/image, video, audio and document research imports are supported/);
+ assert.match(core,/supported, verifiable document file/);
+ assert.match(assets,/function verifyResearchMediaPlayback/);
+});
+
+test("Marketing executes ad-copy requests as ad copy rather than creating an unrelated calendar",()=>{
+ const marketing=readFileSync(new URL("../src/studios/MarketingProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(marketing,/op\.operation==="write_ad_copy"/);
+ assert.match(marketing,/returnedDeliverables\.map/);
+ assert.match(marketing,/Actual Marketing deliverables received/);
+ assert.match(marketing,/Ad copy variations/);
+ assert.match(marketing,/marketing-ad-copy/);
+ const chatExecution=marketing.slice(marketing.indexOf("const returnedDeliverables"),marketing.indexOf("if(!nextPosts.length"));
+ assert.doesNotMatch(chatExecution,/templates\.map/);
+ assert.match(core,/Do not issue arrange_music, create_melody or master_audio as completed Music jobs/);
+ assert.match(core,/parameters\.arrangement=true/);
+ assert.match(core,/Use mix_audio when the creator asks to combine or edit existing audio/);
+ assert.match(core,/Do not issue edit_audio or master_audio as completed jobs/);
+});
+test("Character Studio image jobs execute when another studio leads the shared project",()=>{
+ assert.match(workspace,/operation\?\.operation === "generate_character" && operation\?\.studioId === "characters"/);
+ assert.match(workspace,/const characterJob = plannedOperations\.find\(operation =>[\s\S]{0,180}operation\?\.studioId === "characters"/);
+ assert.doesNotMatch(workspace,/operation\.studioId === "animation" && \["create_animation","animate_character"\]/);
+});
+test("supporting studio jobs are mounted inside the active studio project",()=>{
+ assert.match(workspace,/characterJob && projectForRequest/);
+ assert.match(workspace,/execution=\{\{\.\.\.studioExecution, studioId: "music"\}\}/);
+ assert.match(workspace,/execution=\{\{\.\.\.studioExecution, studioId: "voice"\}\}/);
+ assert.match(workspace,/execution=\{studioExecution \? \{\.\.\.studioExecution, studioId: "audio"\} : null\}/);
+});
+
+
+test("research media import uses owner-scoped RLS for asset records and service role only for private storage",()=>{
+ const start=core.indexOf("async function handleResearchMediaImportRequest");
+ const end=core.indexOf("\n\nexport const STUDIO_REGISTRY",start);
+ const handler=core.slice(start,end);
+ assert.match(handler,/await client\.from\("nyx_project_assets"\)[\s\S]{0,250}\.eq\("user_id", context\.user\.id\)/);
+ assert.match(handler,/await client\.from\("nyx_project_assets"\)\.insert/);
+ assert.match(handler,/admin\.storage\.from\("nyx-project-assets"\)\.upload/);
+ assert.doesNotMatch(handler,/admin\.from\("nyx_project_assets"\)/);
+ assert.doesNotMatch(handler,/if \(existing\)[\s\S]{0,250}if \(existing\)/);
+});
+
+
+test("Audio Production executes planner-assigned project mixes and persists a stereo WAV",()=>{
+ const audio=readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
+ const engine=readFileSync(new URL("../src/studios/AudioStudioEngine.js",import.meta.url),"utf8");
+ assert.match(workspace,/\["create_sound_effect","mix_audio"\]\.includes\(operation\.operation\)/);
+ assert.match(audio,/operation==="mix_audio"/);
+ assert.match(audio,/listProjectAssets\(\{projectId\}\)/);
+ assert.match(audio,/mixAudioTracks\(loaded/);
+ assert.match(audio,/deliverableType:"multitrack-stereo-mix-wav"/);
+ assert.match(engine,/export function mixAudioTracks/);
+ assert.match(engine,/encodeStereoWav/);
+});
+
+
+test("Character Studio uses owner-scoped RLS for reference reads and generated asset records",()=>{
+ const start=core.indexOf("async function handleCharacterImageGenerationRequest");
+ const end=core.indexOf("async function handleResearchMediaImportRequest",start);
+ const handler=core.slice(start,end);
+ assert.match(handler,/await client\.from\("nyx_project_assets"\)\.select/);
+ assert.match(handler,/await client\.from\("nyx_project_assets"\)\.insert/);
+ assert.match(handler,/admin\.storage\.from\("nyx-project-assets"\)\.upload/);
+ assert.doesNotMatch(handler,/admin\.from\("nyx_project_assets"\)/);
+});
+
+
+test("Animation Studio honours planner duration in the actual WebM recording and saved metadata",()=>{
+ const animation=readFileSync(new URL("../src/studios/AnimationProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(animation,/const nextDuration=Math\.max\(1,Math\.min\(30,Number\(p\.durationSeconds\|\|p\.duration\)\|\|5\)\)/);
+ assert.match(animation,/pendingRenderDuration\.current=nextDuration/);
+ assert.match(animation,/record\(seconds\)/);
+ assert.match(animation,/clipDuration\*1000/);
+ assert.match(animation,/durationSeconds:renderedDurationRef\.current/);
+});
+
+
+test("Music chat can request a real instrumental mix and separate saved stems",()=>{
+ const music=readFileSync(new URL("../src/studios/BeatMakerWorkspace.jsx",import.meta.url),"utf8");
+ const engine=readFileSync(new URL("../src/studios/BeatMakerEngine.js",import.meta.url),"utf8");
+ assert.match(core,/parameters\.arrangement=true/);
+ assert.match(music,/p\.arrangement===true/);
+ assert.match(music,/generateArrangement\(next\)/);
+ assert.match(music,/deliverableType:"instrumental-arrangement-stem"/);
+ assert.match(engine,/export function generateArrangement/);
+ assert.match(engine,/label:"Chord pad"/);
+ assert.match(engine,/label:"Melody"/);
+});
+
+
+test("shared project manifest gives the planner exact asset IDs for production handoffs",()=>{
+ assert.match(workspace,/assetId: \$\{asset\.id\}/);
+ assert.match(core,/include their exact assetIds/);
+});
+
+
+test("Animation receives the approved Character Studio identity reference from shared project assets",()=>{
+ const animation=readFileSync(new URL("../src/studios/AnimationProductionWorkspace.jsx",import.meta.url),"utf8");
+ const engine=readFileSync(new URL("../src/studios/AnimationStudioEngine.js",import.meta.url),"utf8");
+ assert.match(workspace,/projectAssets=\{projectAssets\}/);
+ assert.match(animation,/identityReference===true/);
+ assert.match(animation,/characterAssetId/);
+ assert.match(animation,/renderAnimationFrame\(ctx,\{preset,time:/);
+ assert.match(engine,/ctx\.drawImage\(image/);
+ assert.match(core,/parameters\.useCharacterReference=true/);
+ assert.match(core,/parameters\.characterAssetId/);
+ assert.match(core,/character-bounce/);
+});

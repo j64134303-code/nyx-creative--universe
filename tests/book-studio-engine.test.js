@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  normalizeBook, validateBook, bookToMarkdown, bookToEpubEntries,
+  buildBookEpub, buildBookText
+} from "../src/studios/BookStudioEngine.js";
+
+const sample = {
+  title: "The <Hidden> City & Sea",
+  author: "A. Writer",
+  description: "A story & a promise.",
+  language: "en",
+  chapters: [
+    { title: "The Beginning", content: "First paragraph.\n\nSecond paragraph." },
+    { title: "The Return", content: "A final chapter." }
+  ]
+};
+
+test("book validation requires author and meaningful chapter content", () => {
+  assert.equal(validateBook(sample).valid, true);
+  assert.deepEqual(validateBook({ title: "Empty", chapters: [] }).errors, [
+    "Add an author name.", "Add at least one chapter.", "Add text to at least one chapter."
+  ]);
+});
+
+test("manuscript export preserves chapters and normalizes whitespace", async () => {
+  const markdown = bookToMarkdown(sample);
+  assert.match(markdown, /^# The <Hidden> City & Sea/);
+  assert.match(markdown, /## The Beginning/);
+  assert.match(markdown, /Second paragraph\./);
+  assert.equal(normalizeBook(sample).chapters.length, 2);
+  assert.match(await awaitBlobText(buildBookText(sample)), /The Return/);
+});
+
+function awaitBlobText(blob) {
+  return blob.text();
+}
+
+test("EPUB package contains required mimetype, container, metadata, navigation and chapter XHTML", () => {
+  const entries = bookToEpubEntries(sample);
+  assert.equal(entries[0].name, "mimetype");
+  assert.equal(entries[0].data, "application/epub+zip");
+  assert.ok(entries.some(entry => entry.name === "META-INF/container.xml"));
+  const opf = entries.find(entry => entry.name === "OEBPS/content.opf").data;
+  assert.match(opf, /<dc:title>The &lt;Hidden&gt; City &amp; Sea<\/dc:title>/);
+  assert.match(opf, /<dc:creator>A\. Writer<\/dc:creator>/);
+  assert.match(entries.find(entry => entry.name === "OEBPS/nav.xhtml").data, /The Beginning/);
+  assert.match(entries.find(entry => entry.name === "OEBPS/text/chapter-1.xhtml").data, /First paragraph\./);
+});
+
+test("EPUB output is a ZIP archive with the EPUB MIME type", async () => {
+  const epub = buildBookEpub(sample);
+  assert.equal(epub.type, "application/epub+zip");
+  const bytes = new Uint8Array(await epub.arrayBuffer());
+  assert.deepEqual(Array.from(bytes.slice(0, 4)), [0x50, 0x4b, 0x03, 0x04]);
+  const archiveText = new TextDecoder().decode(bytes);
+  assert.ok(archiveText.includes("application/epub+zip"));
+  assert.ok(archiveText.includes("OEBPS/content.opf"));
+});
+
+test("invalid books cannot be exported as EPUB", () => {
+  assert.throws(() => buildBookEpub({ title: "No chapters", author: "A", chapters: [] }), /Add at least one chapter/);
+});

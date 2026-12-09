@@ -1,0 +1,113 @@
+import React, { useEffect, useRef, useState } from "react";
+import { supabase } from "../lib/supabase";
+import { saveProjectAsset, importResearchMedia, verifyResearchMediaPlayback } from "./ProjectAssets";
+
+const TYPES=[["all","Everything"],["images","Images"],["videos","Videos"],["news","News"],["documents","Documents"],["audio","Audio"]];
+function safeName(value){return String(value||"research").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").slice(0,60)||"research";}
+function mediaKind(source){
+ const type=String(source?.resourceType||"").toLowerCase();
+ if(type==="video"||type==="image"||type==="audio")return type;
+ if(type==="document"||type==="dataset")return "document";
+ const url=String(source?.downloadUrl||source?.url||"").toLowerCase().split("?")[0];
+ if(/\.(mp4|webm|mov|m4v|ogv)$/.test(url))return "video";
+ if(/\.(jpe?g|png|gif|webp|svg)$/.test(url))return "image";
+ if(/\.(mp3|wav|m4a|ogg|flac|aac)$/.test(url))return "audio";
+ if(/\.(pdf|docx?|xlsx?|pptx?|epub|csv|json|txt)$/.test(url))return "document";
+ return "";
+}
+function reportMarkdown(query,studioId,research){const lines=["# NYX Research Report","","**Studio:** "+studioId,"**Research request:** "+query,"**Generated:** "+new Date().toISOString(),""];for(const source of research.sources||[]){lines.push("## "+(source.title||"Untitled source"),"",source.description||source.snippet||"", "",source.url||"",source.platform?"Platform: "+source.platform:"",source.creator?"Creator: "+source.creator:"",source.publishedDate?"Published: "+source.publishedDate:"",source.license?"Licence: "+source.license:"",source.reuseStatus?"Reuse status: "+source.reuseStatus:"","---","");}return lines.join("\n");}
+export default function ResearchProductionWorkspace({studioId,requestingStudioId=studioId,projectId,onProjectSaved,execution}){
+ const handledExecution=useRef(""),handledReport=useRef(""),handledAutoImport=useRef("");
+ const [query,setQuery]=useState(""),[type,setType]=useState("all"),[results,setResults]=useState(null),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[imports,setImports]=useState({});
+ const sourceList=results?.sources||[];
+ const importOne=async(source)=>{
+  const kind=mediaKind(source);
+  if(!projectId)throw new Error("Select a saved NYX project before importing media.");
+  if(!kind||!source?.downloadUrl||!source?.url)throw new Error("This result is a reference page, not a direct downloadable media file.");
+  const key=source.url;
+  setImports(current=>({...current,[key]:{state:"downloading",message:"Downloading and checking the original file…"}}));
+  try{
+   const asset=await importResearchMedia({projectId,studioId:requestingStudioId,mediaType:kind,source});
+   let verifiedAsset=asset;
+   if(kind==="video"){
+    setImports(current=>({...current,[key]:{state:"verifying",asset,message:"Saved. Checking that the video actually plays…"}}));
+    verifiedAsset=await verifyResearchMediaPlayback(asset);
+   }
+   onProjectSaved?.(verifiedAsset);
+   setImports(current=>({...current,[key]:{state:"saved",asset:verifiedAsset,message:kind==="video"?"Imported, saved and playback verified.":"Imported and saved to NYX Project Files."}}));
+   return verifiedAsset;
+  }catch(err){
+   setImports(current=>({...current,[key]:{state:"error",message:err.message||"Import failed."}}));
+   throw err;
+  }
+ };
+ useEffect(()=>{
+  if(!execution?.id||execution.studioId!==studioId||handledExecution.current===execution.id)return;
+  const operation=(execution.plan?.operations||[]).find(item=>["research_web","search_images","search_videos","search_audio","search_documents","verify_facts"].includes(item.operation));
+  if(!operation)return;
+  handledExecution.current=execution.id;
+  const nextResults=execution.output?.research||{sources:execution.output?.sources||[],saveMessage:execution.output?.response||""};
+  const nextQuery=execution.message||"";
+  setQuery(nextQuery);setResults(nextResults);
+  const count=(nextResults.sources||[]).length;
+  setStatus(count+" source(s) returned for "+studioId+".");
+  if(projectId&&count&&handledReport.current!==execution.id){
+   handledReport.current=execution.id;
+   const report=new File([reportMarkdown(nextQuery,studioId,nextResults)],safeName(nextQuery)+"-research.md",{type:"text/markdown;charset=utf-8"});
+   saveProjectAsset({projectId,studioId:requestingStudioId,file:report,assetType:"document",metadata:{deliverableType:"research-report",query:nextQuery,sourceCount:count,searchType:"chat-request",createdFromChat:true}})
+    .then(asset=>{onProjectSaved?.(asset);setStatus(count+" sources found. Research report saved to NYX Project Files.");})
+    .catch(err=>setStatus(count+" sources found, but the research report could not be saved: "+(err.message||"save failed")));
+  }
+  // Import only when the structured plan explicitly authorizes it.
+  // Natural-language interpretation belongs to NYX CORE, not client-side keyword matching.
+  const explicitlyRequestsImport = operation.parameters?.importMedia === true;
+  if(explicitlyRequestsImport&&requestingStudioId!=="film"&&projectId&&handledAutoImport.current!==execution.id){
+   handledAutoImport.current=execution.id;
+   const candidates=(nextResults.sources||[]).filter(source=>source.downloadUrl&&source.url&&mediaKind(source));
+   (async()=>{
+    if(!candidates.length){setStatus("Research completed, but no direct downloadable media files were exposed. Original source pages remain available; no post pages were scraped.");return;}
+    let saved=0,failed=0;
+    for(const source of candidates.slice(0,8)){try{await importOne(source);saved++;}catch{failed++;}}
+    setStatus(saved+" media file(s) imported to "+studioId+" Project Files"+(failed?", "+failed+" failed.":"."));
+   })();
+  }
+ },[execution,studioId,projectId]);
+ const search=async()=>{
+  setError("");setStatus("");setResults(null);
+  if(!query.trim()){setError("Enter what NYX should investigate.");return;}
+  setBusy(true);
+  try{
+   const {data,error:invokeError}=await supabase.functions.invoke("nyx-core",{body:{action:"studio_research",studioId,projectId,message:query.trim(),searchType:type==="all"?"":type}});
+   if(invokeError)throw new Error(invokeError.message||"Research request failed.");
+   if(!data?.success)throw new Error(data?.error||"NYX did not confirm research.");
+   const next=data.research||{sources:data.sources||[],saveMessage:data.response||""};
+   setResults(next);setStatus((next.sources||[]).length+" source(s) returned for "+studioId+".");
+  }catch(err){setError(err.message||"Research could not be completed.");}
+  finally{setBusy(false);}
+ };
+ const save=async()=>{
+  if(!projectId||!results){setError("Run research in a saved NYX project before saving the report.");return;}
+  setSaving(true);setError("");
+  try{
+   const file=new File([reportMarkdown(query,studioId,results)],safeName(query)+".md",{type:"text/markdown;charset=utf-8"});
+   const asset=await saveProjectAsset({projectId,studioId,file,assetType:"document",metadata:{deliverableType:"research-report",query,sourceCount:sourceList.length,searchType:type}});
+   onProjectSaved?.(asset);setStatus("Research report saved to NYX Project Files.");
+  }catch(err){setError(err.message||"Could not save the research report.");}
+  finally{setSaving(false);}
+ };
+ return <section className="nyx-research-workspace" aria-label={studioId+" research workspace"}><style>{`
+ .nyx-research-workspace{margin:10px 12px 12px;padding:13px;border:1px solid #49365f;border-radius:13px;background:#120d1a;color:#eee6f7}.nyx-research-workspace h2{margin:0 0 5px;font-size:15px}.nyx-research-workspace p{margin:0 0 11px;color:#aa9ab9;font-size:11px;line-height:1.5}
+ .nyx-research-workspace label{display:block;margin:9px 0 5px;color:#cbb9db;font-size:10px}.nyx-research-workspace input,.nyx-research-workspace select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #49365f;border-radius:8px;background:#0b0712;color:white;font:inherit;font-size:12px}
+ .nyx-research-workspace button{margin:9px 7px 0 0;border:1px solid #60447a;border-radius:8px;padding:9px 11px;background:#241832;color:#eee1ff;font-size:11px}.nyx-research-workspace button.primary{background:#7137a5;border-color:#9b63c8}.nyx-research-workspace button:disabled{opacity:.5}
+ .nyx-research-result{padding:10px 0;border-top:1px solid #382a47}.nyx-research-result a{color:#c9a7ff;overflow-wrap:anywhere}.nyx-research-result p{margin:5px 0}.nyx-research-meta{font-size:10px;color:#9988a8}.nyx-research-status{margin-top:9px;color:#b9edc9;font-size:11px}.nyx-research-error{margin-top:9px;color:#ffb4c5;font-size:11px}
+ `}</style><h2>Research & Discovery</h2><p>Search current sources, images, video, documents and audio for {studioId}. Import is available only when NYX finds a direct file and the source passes its checks.</p>
+ <label htmlFor={"nyx-research-query-"+studioId}>What should NYX research?</label><input id={"nyx-research-query-"+studioId} value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")search();}} placeholder="Describe the topic in your own words…"/>
+ <label htmlFor={"nyx-research-type-"+studioId}>Research material</label><select id={"nyx-research-type-"+studioId} value={type} onChange={e=>setType(e.target.value)}>{TYPES.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+ <button type="button" className="primary" disabled={busy} onClick={search}>{busy?"Researching…":"Research now"}</button>
+ {results&&<><div className="nyx-research-status">{status}</div>{sourceList.map((source,index)=>{
+  const kind=mediaKind(source),item=imports[source.url]||{};
+  return <div className="nyx-research-result" key={source.url||index}><strong>{source.title||"Untitled source"}</strong><p>{source.description||source.snippet||""}</p><div className="nyx-research-meta">{[source.platform,source.creator,source.publishedDate,source.license,source.resourceType,source.reuseStatus].filter(Boolean).join(" · ")}</div>{source.url&&<a href={source.url} target="_blank" rel="noreferrer">Open original source</a>}{source.downloadUrl&&kind&&<div><button type="button" disabled={!projectId||["downloading","verifying","saved"].includes(item.state)} onClick={()=>importOne(source).catch(err=>setError(err.message||"Media import failed."))}>{item.state==="downloading"?"Downloading…":item.state==="verifying"?"Checking playback…":item.state==="saved"?"Saved in NYX": "Import "+kind+" into NYX"}</button></div>}{item.message&&<div className={item.state==="error"?"nyx-research-error":"nyx-research-meta"}>{item.message}</div>}</div>;
+ })}{!sourceList.length&&<p>No sources were returned. Try a narrower or differently worded query.</p>}<button type="button" disabled={saving||!projectId} onClick={save}>{saving?"Saving…":"Save research report in NYX"}</button></>}
+ {error&&<div className="nyx-research-error" role="alert">{error}</div>}{status&&!results&&<div className="nyx-research-status">{status}</div>}
+ </section>;
+}
