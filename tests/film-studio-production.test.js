@@ -1308,8 +1308,8 @@ test("chat commands do not trigger unrequested research or unrelated studio fan-
   assert.match(detection, /explicitlyForbidsResearch/);
   assert.match(detection, /if \(explicitlyForbidsResearch\) return false/);
   assert.match(detection, /Research is opt-in/);
-  assert.doesNotMatch(detection, /isFilmVideoCreation/);
-  assert.match(detection, /return explicitResearch \|\| isExplicitMediaDiscovery/);
+  assert.doesNotMatch(detection, /RESEARCH_KEYWORDS|explicitResearch|isExplicitMediaDiscovery/);
+  assert.match(detection, /return false/);
   const orchestration = core.slice(core.indexOf("function detectSupportingStudios("), core.indexOf("/* -------------------------\n   11. BUILD ORCHESTRATION"));
   assert.doesNotMatch(orchestration, /return \["research", "characters", "voice", "music", "audio", "animation"\]/);
   assert.doesNotMatch(orchestration, /Every substantive studio request must have at least one specialist/);
