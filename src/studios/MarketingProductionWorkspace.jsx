@@ -26,8 +26,22 @@ export default function MarketingProductionWorkspace({projectId,onProjectSaved,e
   const nextName=String(p.campaignName||p.title||name),nextObjective=String(p.objective||objective),nextAudience=String(p.audience||"Target audience"),nextOffer=String(p.offer||p.product||""),nextTone=String(p.tone||"Confident and engaging");
   const filteredPlatforms=Array.isArray(p.platforms)?p.platforms.filter(v=>["TikTok","Instagram","YouTube","Facebook","X","LinkedIn"].includes(v)):[];
   const nextPlatforms=filteredPlatforms.length?filteredPlatforms:(platforms.length?platforms:["Instagram"]);
-  const templates=[["Short video","Problem-led opening","Show the problem your audience recognizes, then introduce "+(nextOffer||nextName)+".","Learn more"],["Carousel","Three useful takeaways","Share three practical points that help "+nextAudience+".","Save this post"],["Behind the scenes","Show the process","Give people a genuine look at how "+(nextOffer||nextName)+" comes together.","Follow the journey"],["Story","Ask a direct question","Ask your audience what matters most to them about "+nextObjective.toLowerCase()+".","Reply with your answer"],["Proof","Show a real benefit","Demonstrate one verifiable benefit. Use only real testimonials or results with permission.","See the details"],["Creator post","Tell the origin story","Explain why "+(nextOffer||nextName)+" exists and who it is meant to help.","Share with someone"],["Recap","Summarize the week","Recap the strongest lesson and invite the audience to take the next step.","Take the next step"]];
-  const nextPosts=templates.map((t,i)=>({platform:nextPlatforms[i%nextPlatforms.length],format:t[0],hook:t[1],caption:t[2]+" Tone: "+nextTone+".",cta:t[3]}));
+  const templates=[
+   ["Short video","Problem-led opening","Show the problem your audience recognizes, then introduce "+(nextOffer||nextName)+".","Learn more"],
+   ["Carousel","Three useful takeaways","Share three practical points that help "+nextAudience+".","Save this post"],
+   ["Behind the scenes","Show the process","Give people a genuine look at how "+(nextOffer||nextName)+" comes together.","Follow the journey"],
+   ["Story","Ask a direct question","Ask your audience what matters most to them about "+nextObjective.toLowerCase()+".","Reply with your answer"],
+   ["Proof","Show a real benefit","Demonstrate one verifiable benefit. Use only real testimonials or results with permission.","See the details"],
+   ["Creator post","Tell the origin story","Explain why "+(nextOffer||nextName)+" exists and who it is meant to help.","Share the journey"],
+   ["Recap","Summarize the week","Recap the strongest lesson and invite the audience to take the next step.","Take the next step"]
+  ];
+  const returnedDeliverables=(execution.output?.deliverables||[]).filter(item=>typeof item.content==="string"&&item.content.trim());
+  const nextPosts=op.operation==="write_ad_copy"
+   ? (returnedDeliverables.length
+      ? returnedDeliverables.map((item,index)=>({platform:nextPlatforms[index%nextPlatforms.length],format:"Ad copy",hook:String(item.title||"Ad variation"),caption:item.content,cta:String(p.cta||"Learn more")}))
+      : [{platform:nextPlatforms[0],format:"Ad copy",hook:String(p.headline||nextName),caption:String(p.copy||p.text||p.body||""),cta:String(p.cta||"Learn more")}].filter(item=>item.caption))
+   : templates.map((t,i)=>({platform:nextPlatforms[i%nextPlatforms.length],format:t[0],hook:t[1],caption:t[2]+" Tone: "+nextTone+".",cta:t[3]}));
+  if(!nextPosts.length){setError("The chat request reached Marketing, but NYX returned no usable ad copy or campaign content.");setStatus("");return;}
   setName(nextName);setObjective(nextObjective);setAudience(nextAudience);setOffer(nextOffer);setPlatforms(nextPlatforms);setTone(nextTone);setPosts(nextPosts);setStatus("Campaign draft created from your chat instruction. Saving it to NYX…");
   if(projectId){setBusy(true);const content=campaignText({name:nextName,objective:nextObjective,audience:nextAudience,offer:nextOffer,platforms:nextPlatforms,tone:nextTone,posts:nextPosts});const file=new File([content],"nyx-campaign.md",{type:"text/markdown;charset=utf-8"});
    saveProjectAsset({projectId,studioId:"marketing",file,assetType:"document",metadata:{deliverableType:"marketing-campaign-calendar",campaignName:nextName,platforms:nextPlatforms,postCount:nextPosts.length,publicationStatus:"draft",createdFromChat:true}})
