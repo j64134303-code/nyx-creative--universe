@@ -1446,21 +1446,39 @@ export default function StudioWorkspace({
         const plannedNarrationScript = typeof filmPlanParameters.narrationScript === "string"
           ? filmPlanParameters.narrationScript
           : typeof scriptDeliverable?.content === "string" ? scriptDeliverable.content : "";
+        // A creator's short confirmation (for example, "Yes") must continue the
+        // original production brief. An explicit timeline/render operation is
+        // a new assembly request, even when CORE labels the follow-up as handoff.
+        const requestsFreshFilmTimeline = filmOperations.some(operation =>
+          ["create_timeline", "render_video"].includes(operation.operation)
+        );
+        const filmProductionPrompt = requestsFreshFilmTimeline
+          ? buildOriginalVideoPrompt(previousMessages, creatorMessage)
+          : creatorMessage;
+        const requestedFilmDuration = Number(
+          filmPlanParameters.targetDuration ?? filmPlanParameters.durationSeconds
+        );
+        const normalizedFilmParameters = {
+          ...safeFilmPlanParameters,
+          ...(Number.isFinite(requestedFilmDuration) && requestedFilmDuration > 0
+            ? { targetDuration: Math.min(3600, Math.max(15, requestedFilmDuration)) }
+            : {})
+        };
         setFilmEditCommand({
           createdAt: Date.now(),
           id: "film-edit-" + Date.now().toString(36),
           controllerStudio: executionPlan?.leadStudio || studioId,
           controllerAssignments: [executionPlan?.leadStudio || studioId, ...(executionPlan?.supportingStudios || [])],
           controllerResponse: String(output?.response || "").slice(0, 3000),
-          prompt: creatorMessage,
+          prompt: filmProductionPrompt,
           executionPlan,
           sourceSearchCompleted: executionPlan?.researchRequired === true,
-          // A create request builds a fresh edit timeline while preserving every source file in Project Files.
-          // preserveExistingAssets controls library retention, not whether an old edit should be reused.
-          preserveTimeline: executionPlan?.mode !== "create" && executionPlan?.preserveExistingAssets !== false,
-          autoDirector: executionPlan?.mode === "create",
-          ...(plannedNarrationScript ? { narrationScript: plannedNarrationScript.slice(0, 12000) } : {}),
-          ...safeFilmPlanParameters
+          // An explicit create_timeline/render_video operation always replaces
+          // the edit sequence, but never deletes source files from Project Files.
+          preserveTimeline: executionPlan?.mode !== "create" && executionPlan?.preserveExistingAssets !== false && !requestsFreshFilmTimeline,
+          autoDirector: executionPlan?.mode === "create" || requestsFreshFilmTimeline,
+          ...normalizedFilmParameters,
+          ...(plannedNarrationScript ? { narrationScript: plannedNarrationScript.slice(0, 12000) } : {})
         });
       }
       setConversations(items => items.map(item => item.id === threadId ? { ...item, title: activeTitle, updated_at: new Date().toISOString() } : item));

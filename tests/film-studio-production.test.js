@@ -1592,6 +1592,17 @@ test("Film imports retry valid Internet Archive files through the item's verifie
   assert.match(core, /available source routes/);
 });
 
+test("Film render confirmations retain the original brief and requested runtime", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /const requestsFreshFilmTimeline = filmOperations\.some\(operation =>/);
+  assert.match(workspace, /\["create_timeline", "render_video"\]\.includes\(operation\.operation\)/);
+  assert.match(workspace, /buildOriginalVideoPrompt\(previousMessages, creatorMessage\)/);
+  assert.match(workspace, /filmPlanParameters\.targetDuration \?\? filmPlanParameters\.durationSeconds/);
+  assert.match(workspace, /targetDuration: Math\.min\(3600, Math\.max\(15, requestedFilmDuration\)\)/);
+  assert.match(workspace, /preserveTimeline: executionPlan\?\.mode !== "create" && executionPlan\?\.preserveExistingAssets !== false && !requestsFreshFilmTimeline/);
+  assert.match(workspace, /autoDirector: executionPlan\?\.mode === "create" \|\| requestsFreshFilmTimeline/);
+});
+
 test("Film creation preserves requested runtime and rejects invalid source durations safely", async () => {
   const director = await read("../src/studios/FilmAutoDirector.js");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
