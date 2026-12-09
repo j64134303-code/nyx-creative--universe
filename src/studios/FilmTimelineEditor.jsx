@@ -2222,48 +2222,61 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       }
       // Every full auto-directed production receives an automatic soundtrack and scene soundscape.
       // Explicit audio requests also work independently of full-film assembly.
+      const plannedAudioRequests = (Array.isArray(autoCommand.audioRequests) ? autoCommand.audioRequests : [])
+        .filter(item => item && typeof item === "object" && typeof item.query === "string" && item.query.trim())
+        .slice(0, 8)
+        .map(item => ({
+          type: String(item.type || "sfx").toLowerCase(),
+          query: String(item.query).trim().slice(0, 220),
+          startAt: Math.max(0, Number(item.startAt) || 0),
+          preserveExact: item.preserveExact === true
+        }));
       const wantsAutomaticSoundtrack = Boolean(autoCommand.autoDirector || autoCommand.autoAudioOnly || autoCommand.autoAudioWithEdit);
-      const wantsAudio = wantsAutomaticSoundtrack || (/\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|natural sound|wildlife ambience|nature ambience|animal calls|african sound|animal sound|wildlife sound|savannah sound)\b/i.test(prompt) &&
+      const wantsAudio = wantsAutomaticSoundtrack || plannedAudioRequests.length > 0 || (/\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|natural sound)\b/i.test(prompt) &&
         /\b(add|include|find|search|source|retrieve|create|make|build|prepare|compose|mix)\b/i.test(prompt));
-      const wantsMusic = wantsAutomaticSoundtrack || /\b(music|soundtrack|score|song|orchestral|instrumental)\b/i.test(prompt);
-      const wantsNaturalSound = wantsAutomaticSoundtrack || /\b(natural sound|wildlife ambience|nature ambience|animal calls|sound effects?|foley|waterfall|birds|wind|forest ambience|ambient|ambience|african sound|animal sound|wildlife sound|savannah sound)\b/i.test(prompt);
+      const wantsMusic = wantsAutomaticSoundtrack || plannedAudioRequests.some(item => item.type === "music") || /\b(music|soundtrack|score|song|orchestral|instrumental)\b/i.test(prompt);
+      const wantsNaturalSound = wantsAutomaticSoundtrack || plannedAudioRequests.some(item => item.type !== "music") || /\b(sound effects?|foley|ambience|ambient|natural sound)\b/i.test(prompt);
       const audioOnlyRequest = wantsAudio && !autoCommand.autoDirector && !autoCommand.autoAudioWithEdit;
       if (wantsAudio && onSaveAudio && autoAudioCommandRef.current !== autoCommand.id) {
         autoAudioCommandRef.current = autoCommand.id;
         setAutoAudioPending(true);
         (async () => {
           const tasks = [];
-          const moodTerms = ["sorrowful", "sorrow", "grief", "sad", "rage", "defiant", "defiance", "emotional", "dark", "hopeful", "determined", "cinematic", "orchestral", "piano", "strings", "folk", "ambient", "instrumental", "funny", "fun", "comedy", "playful", "romantic", "tense", "suspenseful", "uplifting"]
-            .filter(term => new RegExp("\\b" + term + "\\b", "i").test(String(autoCommand.prompt || "")));
-          if (wantsMusic) {
+          for (const request of plannedAudioRequests) {
+            const exactMedia = request.preserveExact || ["viral", "meme", "recording"].includes(request.type);
+            tasks.push({
+              type: request.type === "music" ? "music" : "sfx",
+              intentType: request.type,
+              preserveExact: exactMedia,
+              startAt: request.startAt,
+              queries: [...new Set([
+                request.query,
+                String(autoCommand.audioSearchBrief || "").slice(0, 220),
+                String(autoCommand.prompt || "").slice(0, 220)
+              ].map(value => value.trim()).filter(Boolean))]
+            });
+          }
+          if (wantsMusic && !tasks.some(task => task.type === "music")) {
             tasks.push({
               type: "music",
-              queries: [
-                ["cinematic", "instrumental", "film score", "piano", "strings", "orchestral", ...moodTerms].join(" "),
-                "emotional cinematic instrumental orchestral piano strings film score",
-                "sorrowful ambient piano strings cinematic instrumental score"
-              ]
+              queries: [...new Set([
+                String(autoCommand.audioSearchBrief || "").slice(0, 220),
+                String(autoCommand.prompt || "").slice(0, 220),
+                "cinematic instrumental film score"
+              ].map(value => value.trim()).filter(Boolean))]
             });
           }
-          if (wantsNaturalSound) {
-            const sceneSoundTerms = [
-              [/\b(gate|door|fence|compound|knock|lock)\b/i, "residential gate latch door opening closing footsteps"],
-              [/\b(street|road|traffic|car|matatu|bus|town|city)\b/i, "Kenyan urban street ambience distant traffic passing vehicles"],
-              [/\b(crowd|protest|march|people|market)\b/i, "crowd voices outdoor public gathering ambience"],
-              [/\b(rain|storm|thunder|wind)\b/i, "rain wind thunder outdoor weather ambience"],
-              [/\b(forest|birds|wildlife|savannah|river|waterfall|animal)\b/i, "nature ambience birds wildlife wind water field recording"],
-              [/\b(room|house|kitchen|indoor|home)\b/i, "quiet home interior room tone household ambience"],
-              [/\b(christmas|holiday|festive)\b/i, "subtle festive bells warm holiday ambience"]
-            ].filter(([pattern]) => pattern.test(String(autoCommand.prompt || ""))).map(([, query]) => query);
+          if (wantsNaturalSound && !tasks.some(task => task.type === "sfx")) {
             tasks.push({
               type: "sfx",
-              queries: [
-                ["scene-matched sound effects ambience field recording", ...sceneSoundTerms].join(" "),
-                sceneSoundTerms.length ? sceneSoundTerms.join(" ") + " clean sound effect" : "cinematic outdoor scene ambience field recording"
-              ]
+              queries: [...new Set([
+                String(autoCommand.audioSearchBrief || "").slice(0, 220),
+                String(autoCommand.prompt || "").slice(0, 220),
+                "scene-matched sound effects and field recordings"
+              ].map(value => value.trim()).filter(Boolean))]
             });
           }
-          if (!tasks.length) tasks.push({ type: "music", queries: ["cinematic instrumental film score"] });
+          if (!tasks.length) tasks.push({ type: "music", queries: [String(autoCommand.prompt || "cinematic instrumental film score").slice(0, 220)] });
           let importedCount = 0;
           const failures = [];
           try {
