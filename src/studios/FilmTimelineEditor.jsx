@@ -2427,7 +2427,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         return;
       }
       if (!directorPlan.complete) {
-        const failure = "NYX found only " + Math.floor(directorPlan.plannedSeconds) + " seconds of relevant footage; " + Math.ceil(directorPlan.targetSeconds) + " seconds are required. It will not pad the film with unrelated or repeated shots.";
+        const plannedSeconds = Number.isFinite(Number(directorPlan.plannedSeconds)) ? Math.max(0, Number(directorPlan.plannedSeconds)) : 0;
+        const targetSeconds = Number.isFinite(Number(directorPlan.targetSeconds)) ? Math.max(0, Number(directorPlan.targetSeconds)) : 0;
+        const failure = "NYX found only " + Math.floor(plannedSeconds) + " seconds of relevant footage; " + Math.ceil(targetSeconds) + " seconds are required. It will not pad the film with unrelated or repeated shots.";
         setMessage(failure);
         setError(failure);
         onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
