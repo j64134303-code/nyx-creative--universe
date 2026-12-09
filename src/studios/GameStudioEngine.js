@@ -31,8 +31,8 @@ button{border:1px solid #73558c;background:#281b37;color:white;border-radius:10p
 <script>
 (()=>{const C=${json},canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),status=document.getElementById("status");
 const W=canvas.width,H=canvas.height,keys=new Set(),difficulty=C.difficulty==="easy"?0.75:C.difficulty==="hard"?1.5:1;
-let player,goal,score,ended,obstacles,frame,jumpQueued=false;
-function reset(){player={x:W/2,y:C.mode==="runner"||C.mode==="platformer"?H-35:H/2,r:19,vx:0,vy:0,grounded:true};jumpQueued=false;goal={x:W*.75,y:H*.5,r:13};score=0;ended=false;frame=0;obstacles=Array.from({length:C.mode==="collect"?3:6},(_,i)=>({x:100+i*130,y:90+(i*79)%350,r:13+((i*7)%10),vx:(i%2?1:-1)*difficulty*(1+i%3),vy:(i%3?1:-1)*difficulty}));status.textContent="Score: 0";}
+let player,goal,score,ended,obstacles,platforms,frame,jumpQueued=false;
+function reset(){player={x:W/2,y:C.mode==="runner"||C.mode==="platformer"?H-35:H/2,r:19,vx:0,vy:0,grounded:true};jumpQueued=false;platforms=C.mode==="platformer"?[{x:100,y:445,width:190,height:16},{x:335,y:365,width:180,height:16},{x:560,y:285,width:180,height:16},{x:770,y:215,width:150,height:16}]:[];goal={x:C.mode==="platformer"?850:W*.75,y:C.mode==="platformer"?190:C.mode==="runner"?H-145:H*.5,r:13};score=0;ended=false;frame=0;obstacles=Array.from({length:C.mode==="collect"?3:6},(_,i)=>({x:100+i*130,y:90+(i*79)%350,r:13+((i*7)%10),vx:(i%2?1:-1)*difficulty*(1+i%3),vy:(i%3?1:-1)*difficulty}));status.textContent="Score: 0";}
 function move(){
 let x=0,y=0;
 if(keys.has("ArrowLeft")||keys.has("a")||keys.has("A"))x--;
@@ -46,8 +46,10 @@ if(C.mode==="runner"||C.mode==="platformer"){
  else player.x+=player.vx;
  if(jumpQueued&&player.grounded){player.vy=-10;player.grounded=false;}
  jumpQueued=false;
+ const previousY=player.y;player.grounded=false;
  player.vy=Math.min(14,player.vy+.42);
  player.y+=player.vy;
+ if(C.mode==="platformer"&&player.vy>=0){for(const platform of platforms){const overlaps=player.x+player.r>platform.x&&player.x-player.r<platform.x+platform.width;if(overlaps&&previousY+player.r<=platform.y&&player.y+player.r>=platform.y){player.y=platform.y-player.r;player.vy=0;player.grounded=true;break;}}}
  if(player.y>H-35){player.y=H-35;player.vy=0;player.grounded=true;}
 }else{
  player.vx=x*speed;player.vy=y*speed;player.x+=player.vx;player.y+=player.vy;
@@ -56,12 +58,12 @@ player.x=Math.max(player.r,Math.min(W-player.r,player.x));
 player.y=Math.max(player.r,Math.min(H-player.r,player.y));
 }
 function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle="#21172c";ctx.fillRect(0,0,W,H);ctx.strokeStyle="#352641";for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
-ctx.fillStyle=C.goalColor;ctx.beginPath();ctx.arc(goal.x,goal.y,goal.r,0,Math.PI*2);ctx.fill();ctx.fillStyle=C.playerColor;ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();
+if(C.mode==="platformer"){ctx.fillStyle="#5b426d";for(const platform of platforms){ctx.fillRect(platform.x,platform.y,platform.width,platform.height);ctx.fillStyle="#b68ae8";ctx.fillRect(platform.x,platform.y,platform.width,4);ctx.fillStyle="#5b426d";}}ctx.fillStyle=C.goalColor;ctx.beginPath();ctx.arc(goal.x,goal.y,goal.r,0,Math.PI*2);ctx.fill();ctx.fillStyle=C.playerColor;ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();
 ctx.fillStyle="#fb7185";for(const o of obstacles){ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill();}
 ctx.fillStyle="#fff";ctx.font="20px system-ui";ctx.fillText("Collect the glowing target. Avoid hazards.",22,34);}
 function loop(){frame++;if(!ended){move();for(const o of obstacles){if(C.mode!=="runner"){o.x+=o.vx;o.y+=o.vy;if(o.x<o.r||o.x>W-o.r)o.vx*=-1;if(o.y<o.r||o.y>H-o.r)o.vy*=-1;}else{o.x-=o.vx*2;if(o.x<0)o.x=W+o.r;}}
 const hit=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<a.r+b.r;
-if(hit(player,goal)){score++;status.textContent="Score: "+score;goal.x=60+Math.random()*(W-120);goal.y=60+Math.random()*(H-120);if(score%3===0)obstacles.push({x:Math.random()*W,y:Math.random()*H,r:14,vx:2*difficulty,vy:-2*difficulty});}
+if(hit(player,goal)){score++;status.textContent="Score: "+score;if(C.mode==="platformer"){const platform=platforms[Math.floor(Math.random()*platforms.length)];goal.x=platform.x+25+Math.random()*Math.max(1,platform.width-50);goal.y=platform.y-25;}else{goal.x=60+Math.random()*(W-120);goal.y=C.mode==="runner"?H-145:60+Math.random()*(H-120);}if(score%3===0)obstacles.push({x:Math.random()*W,y:Math.random()*H,r:14,vx:2*difficulty,vy:-2*difficulty});}
 if(obstacles.some(o=>hit(player,o))){ended=true;status.textContent="Game over · Score: "+score+" · Press Restart";}}
 draw();requestAnimationFrame(loop);}
 window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if(["ArrowUp","w","W"," "].includes(e.key)&&!keys.has(e.key))jumpQueued=true;keys.add(e.key);});
