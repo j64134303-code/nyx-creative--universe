@@ -57,7 +57,7 @@ export default function ResearchProductionWorkspace({studioId,projectId,onProjec
     .catch(err=>setStatus(count+" sources found, but the research report could not be saved: "+(err.message||"save failed")));
   }
   const explicitlyRequestsImport=/\\b(download|import|save|add|bring|retrieve|fetch)\\b/i.test(nextQuery)&&/\\b(video|videos|footage|clip|clips|image|images|photo|photos|audio|music|sound|media|file|files)\\b/i.test(nextQuery);
-  if(explicitlyRequestsImport&&projectId&&handledAutoImport.current!==execution.id){
+  if(explicitlyRequestsImport&&studioId!=="film"&&projectId&&handledAutoImport.current!==execution.id){
    handledAutoImport.current=execution.id;
    const candidates=(nextResults.sources||[]).filter(source=>source.downloadUrl&&source.url&&mediaKind(source));
    (async()=>{
