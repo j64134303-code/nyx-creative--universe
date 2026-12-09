@@ -26,7 +26,7 @@ export default function MarketingProductionWorkspace({projectId,onProjectSaved,e
   const nextName=String(p.campaignName||p.title||name),nextObjective=String(p.objective||objective),nextAudience=String(p.audience||"Target audience"),nextOffer=String(p.offer||p.product||""),nextTone=String(p.tone||"Confident and engaging");
   const filteredPlatforms=Array.isArray(p.platforms)?p.platforms.filter(v=>["TikTok","Instagram","YouTube","Facebook","X","LinkedIn"].includes(v)):[];
   const nextPlatforms=filteredPlatforms.length?filteredPlatforms:(platforms.length?platforms:["Instagram"]);
-  const returnedDeliverables=(execution.output?.deliverables||[]).filter(item=>typeof item.content==="string"&&item.content.trim());
+  const returnedDeliverables=(execution.output?.deliverables||[]).filter(item=>typeof item.content==="string"&&item.content.trim()&&/marketing|ad.?copy|campaign/i.test(String(item.type||"")+" "+String(item.title||"")));
   // The chat workspace must show the actual specialist output. Never replace
   // a missing campaign with invented generic posts or a fabricated calendar.
   const nextPosts=returnedDeliverables.map((item,index)=>({
