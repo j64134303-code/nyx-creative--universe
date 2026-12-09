@@ -31,13 +31,29 @@ button{border:1px solid #73558c;background:#281b37;color:white;border-radius:10p
 <script>
 (()=>{const C=${json},canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),status=document.getElementById("status");
 const W=canvas.width,H=canvas.height,keys=new Set(),difficulty=C.difficulty==="easy"?0.75:C.difficulty==="hard"?1.5:1;
-let player,goal,score,ended,obstacles,frame;
-function reset(){player={x:W/2,y:H/2,r:19,vx:0,vy:0};goal={x:W*.75,y:H*.5,r:13};score=0;ended=false;frame=0;obstacles=Array.from({length:C.mode==="collect"?3:6},(_,i)=>({x:100+i*130,y:90+(i*79)%350,r:13+((i*7)%10),vx:(i%2?1:-1)*difficulty*(1+i%3),vy:(i%3?1:-1)*difficulty}));status.textContent="Score: 0";}
-function move(){let x=0,y=0;if(keys.has("ArrowLeft")||keys.has("a"))x--;if(keys.has("ArrowRight")||keys.has("d"))x++;if(keys.has("ArrowUp")||keys.has("w"))y--;if(keys.has("ArrowDown")||keys.has("s"))y++;
-const speed=C.mode==="runner"?5.8:4.6;player.vx=x*speed;player.vy=y*speed;if(C.mode==="runner"){player.x+=speed*.65; if(player.x>W+20)player.x=-20;}else{player.x+=player.vx;player.y+=player.vy;}
-player.x=Math.max(player.r,Math.min(W-player.r,player.x));player.y=Math.max(player.r,Math.min(H-player.r,player.y));
-if(C.mode==="platformer"&&frame%70===0)player.vy=-9;
-if(C.mode==="platformer"){player.vy+=.32;player.y+=player.vy;if(player.y>H-35){player.y=H-35;player.vy=0;}}
+let player,goal,score,ended,obstacles,frame,jumpQueued=false;
+function reset(){player={x:W/2,y:C.mode==="runner"||C.mode==="platformer"?H-35:H/2,r:19,vx:0,vy:0,grounded:true};jumpQueued=false;goal={x:W*.75,y:H*.5,r:13};score=0;ended=false;frame=0;obstacles=Array.from({length:C.mode==="collect"?3:6},(_,i)=>({x:100+i*130,y:90+(i*79)%350,r:13+((i*7)%10),vx:(i%2?1:-1)*difficulty*(1+i%3),vy:(i%3?1:-1)*difficulty}));status.textContent="Score: 0";}
+function move(){
+let x=0,y=0;
+if(keys.has("ArrowLeft")||keys.has("a")||keys.has("A"))x--;
+if(keys.has("ArrowRight")||keys.has("d")||keys.has("D"))x++;
+if(keys.has("ArrowUp")||keys.has("w")||keys.has("W"))y--;
+if(keys.has("ArrowDown")||keys.has("s")||keys.has("S"))y++;
+const speed=C.mode==="runner"?5.8:4.6;
+if(C.mode==="runner"||C.mode==="platformer"){
+ player.vx=C.mode==="runner"?0:x*speed;
+ if(C.mode==="runner"){player.x+=speed*.65;if(player.x>W+20)player.x=-20;}
+ else player.x+=player.vx;
+ if(jumpQueued&&player.grounded){player.vy=-10;player.grounded=false;}
+ jumpQueued=false;
+ player.vy=Math.min(14,player.vy+.42);
+ player.y+=player.vy;
+ if(player.y>H-35){player.y=H-35;player.vy=0;player.grounded=true;}
+}else{
+ player.vx=x*speed;player.vy=y*speed;player.x+=player.vx;player.y+=player.vy;
+}
+player.x=Math.max(player.r,Math.min(W-player.r,player.x));
+player.y=Math.max(player.r,Math.min(H-player.r,player.y));
 }
 function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle="#21172c";ctx.fillRect(0,0,W,H);ctx.strokeStyle="#352641";for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
 ctx.fillStyle=C.goalColor;ctx.beginPath();ctx.arc(goal.x,goal.y,goal.r,0,Math.PI*2);ctx.fill();ctx.fillStyle=C.playerColor;ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();
@@ -48,7 +64,7 @@ const hit=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<a.r+b.r;
 if(hit(player,goal)){score++;status.textContent="Score: "+score;goal.x=60+Math.random()*(W-120);goal.y=60+Math.random()*(H-120);if(score%3===0)obstacles.push({x:Math.random()*W,y:Math.random()*H,r:14,vx:2*difficulty,vy:-2*difficulty});}
 if(obstacles.some(o=>hit(player,o))){ended=true;status.textContent="Game over · Score: "+score+" · Press Restart";}}
 draw();requestAnimationFrame(loop);}
-window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();keys.add(e.key);});
+window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if(["ArrowUp","w","W"," "].includes(e.key)&&!keys.has(e.key))jumpQueued=true;keys.add(e.key);});
 window.addEventListener("keyup",e=>keys.delete(e.key));
 document.querySelectorAll("[data-key]").forEach(b=>{const key=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();keys.add(key);});["pointerup","pointerleave","pointercancel"].forEach(n=>b.addEventListener(n,()=>keys.delete(key)));});
 document.getElementById("restart").onclick=reset;reset();loop();})();
