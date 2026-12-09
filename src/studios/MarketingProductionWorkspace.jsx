@@ -1,8 +1,8 @@
-import React,{useMemo,useState}from"react";
+import React,{useEffect,useMemo,useRef,useState}from"react";
 import{saveProjectAsset}from"./ProjectAssets";
 function esc(v){return '"'+String(v??"").replace(/"/g,'""')+'"';}
 function campaignText(campaign){return ["# "+campaign.name,"","Objective: "+campaign.objective,"Audience: "+campaign.audience,"Offer: "+campaign.offer,"Platforms: "+campaign.platforms.join(", "),"Tone: "+campaign.tone,"","## Content calendar",...campaign.posts.flatMap((p,i)=>["### Day "+(i+1)+" — "+p.platform,"**Format:** "+p.format,"**Hook:** "+p.hook,"**Caption:** "+p.caption,"**Call to action:** "+p.cta,""])].join("\n");}
-export default function MarketingProductionWorkspace({projectId,onProjectSaved}){
+export default function MarketingProductionWorkspace({projectId,onProjectSaved,execution}){\n const handledExecution=useRef("");
  const [name,setName]=useState("New campaign"),[objective,setObjective]=useState("Build awareness and drive engagement"),[audience,setAudience]=useState("People interested in the product"),[offer,setOffer]=useState(""),[platforms,setPlatforms]=useState(["TikTok","Instagram","YouTube"]),[tone,setTone]=useState("Confident and engaging"),[posts,setPosts]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
  const toggle=p=>setPlatforms(items=>items.includes(p)?items.filter(x=>x!==p):[...items,p]);
  const campaign=useMemo(()=>({name,objective,audience,offer,platforms,tone,posts}),[name,objective,audience,offer,platforms,tone,posts]);
@@ -18,6 +18,21 @@ export default function MarketingProductionWorkspace({projectId,onProjectSaved})
  ];
  const next=templates.map((t,i)=>({platform:platforms[i%platforms.length],format:t[0],hook:t[1],caption:t[2]+" Tone: "+tone+".",cta:t[3]}));
  setPosts(next);setStatus("Seven-day campaign draft created. Edit the copy before publishing.");};
+ useEffect(()=>{
+  if(!execution?.id||execution.studioId!=="marketing"||handledExecution.current===execution.id)return;
+  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="marketing"&&item.operation==="create_campaign");
+  if(!op)return;handledExecution.current=execution.id;const p=op.parameters||{};
+  const nextName=String(p.campaignName||p.title||name),nextObjective=String(p.objective||objective),nextAudience=String(p.audience||"Target audience"),nextOffer=String(p.offer||p.product||""),nextTone=String(p.tone||"Confident and engaging");
+  const nextPlatforms=Array.isArray(p.platforms)&&p.platforms.length?p.platforms.filter(v=>["TikTok","Instagram","YouTube","Facebook","X","LinkedIn"].includes(v)):platforms;
+  const templates=[["Short video","Problem-led opening","Show the problem your audience recognizes, then introduce "+(nextOffer||nextName)+".","Learn more"],["Carousel","Three useful takeaways","Share three practical points that help "+nextAudience+".","Save this post"],["Behind the scenes","Show the process","Give people a genuine look at how "+(nextOffer||nextName)+" comes together.","Follow the journey"],["Story","Ask a direct question","Ask your audience what matters most to them about "+nextObjective.toLowerCase()+".","Reply with your answer"],["Proof","Show a real benefit","Demonstrate one verifiable benefit. Use only real testimonials or results with permission.","See the details"],["Creator post","Tell the origin story","Explain why "+(nextOffer||nextName)+" exists and who it is meant to help.","Share with someone"],["Recap","Summarize the week","Recap the strongest lesson and invite the audience to take the next step.","Take the next step"]];
+  const nextPosts=templates.map((t,i)=>({platform:nextPlatforms[i%nextPlatforms.length],format:t[0],hook:t[1],caption:t[2]+" Tone: "+nextTone+".",cta:t[3]}));
+  setName(nextName);setObjective(nextObjective);setAudience(nextAudience);setOffer(nextOffer);setPlatforms(nextPlatforms);setTone(nextTone);setPosts(nextPosts);setStatus("Campaign draft created from your chat instruction. Saving it to NYX…");
+  if(projectId){setBusy(true);const content=campaignText({name:nextName,objective:nextObjective,audience:nextAudience,offer:nextOffer,platforms:nextPlatforms,tone:nextTone,posts:nextPosts});const file=new File([content],"nyx-campaign.md",{type:"text/markdown;charset=utf-8"});
+   saveProjectAsset({projectId,studioId:"marketing",file,assetType:"document",metadata:{deliverableType:"marketing-campaign-calendar",campaignName:nextName,platforms:nextPlatforms,postCount:nextPosts.length,publicationStatus:"draft",createdFromChat:true}})
+    .then(asset=>{onProjectSaved?.(asset);setStatus("Campaign generated from chat and saved to NYX Project Files. It has not been published.");})
+    .catch(err=>setError(err.message||"Campaign generated but could not be saved.")).finally(()=>setBusy(false));
+  }
+ },[execution,projectId,onProjectSaved]);
  const download=(content,mime,filename)=>{const blob=new Blob([content],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);};
  const save=async()=>{if(!projectId||!posts.length){setError("Generate a campaign draft and open a NYX project before saving.");return;}setBusy(true);setError("");try{const file=new File([campaignText(campaign)],"nyx-campaign.md",{type:"text/markdown;charset=utf-8"});const asset=await saveProjectAsset({projectId,studioId:"marketing",file,assetType:"document",metadata:{deliverableType:"marketing-campaign-calendar",campaignName:name,platforms,postCount:posts.length,publicationStatus:"draft"}});onProjectSaved?.(asset);setStatus("Campaign saved to NYX Project Files. It has not been published.");}catch(e){setError(e.message||"Could not save campaign.");}finally{setBusy(false);}};
  return <section className="nyx-marketing-workspace" aria-label="Marketing campaign workspace"><style>{`
