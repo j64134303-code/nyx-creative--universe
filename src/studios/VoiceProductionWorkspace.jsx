@@ -12,7 +12,7 @@ export default function VoiceProductionWorkspace({projectId,onProjectSaved,execu
  setBusy(true);try{const {data,error:invokeError}=await supabase.functions.invoke("nyx-core",{body:{action:"film_narration",projectId,script:text.trim(),voice,direction}});if(invokeError)throw new Error(invokeError.message||"Voice generation failed.");if(!data?.success)throw new Error(data?.error||"NYX did not confirm voice generation.");const chunks=Array.isArray(data.chunks)?data.chunks:[];if(!chunks.length)throw new Error(data.warning||"No audio was returned.");const wav=combineWavFiles(chunks.map(item=>decodeBase64Audio(item.audioBase64)));if(url)URL.revokeObjectURL(url);setAudio(wav);setUrl(URL.createObjectURL(wav));setStatus("Voice performance generated. Preview, download or save it.");}catch(err){setError(err.message||"Voice production failed.");}finally{setBusy(false);}};
  useEffect(()=>{
   if(!execution?.id||execution.studioId!=="voice"||handledExecution.current===execution.id)return;
-  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="voice"&&item.operation==="generate_voice");
+  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="voice"&&["generate_voice","direct_performance"].includes(item.operation));
   if(!op)return;handledExecution.current=execution.id;
   const p=op.parameters||{},script=String(p.script||p.text||p.narrationScript||"").trim(),nextVoice=String(p.voice||"daniel"),nextDirection=String(p.direction||p.delivery||"warm");
   if(!script){setError("The chat request reached Voice Studio, but the production plan did not include the performance script.");return;}
