@@ -5,7 +5,8 @@ import { saveProjectAsset } from "./ProjectAssets";
 const TYPES=[["all","Everything"],["images","Images"],["videos","Videos"],["news","News"],["documents","Documents"],["audio","Audio"]];
 function safeName(value){return String(value||"research").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").slice(0,60)||"research";}
 function reportMarkdown(query,studioId,research){const lines=["# NYX Research Report","","**Studio:** "+studioId,"**Research request:** "+query,"**Generated:** "+new Date().toISOString(),""];for(const source of research.sources||[]){lines.push("## "+(source.title||"Untitled source"),"",source.description||"", "",source.url||"",source.platform?"Platform: "+source.platform:"",source.creator?"Creator: "+source.creator:"",source.publishedDate?"Published: "+source.publishedDate:"","---","");}return lines.join("\n");}
-export default function ResearchProductionWorkspace({studioId,projectId,onProjectSaved,execution}){\n const handledExecution=useRef("");
+export default function ResearchProductionWorkspace({studioId,projectId,onProjectSaved,execution}){
+ const handledExecution=useRef("");
  const [query,setQuery]=useState(""),[type,setType]=useState("all"),[results,setResults]=useState(null),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
  useEffect(()=>{
   if(!execution?.id||execution.studioId!==studioId||handledExecution.current===execution.id)return;
