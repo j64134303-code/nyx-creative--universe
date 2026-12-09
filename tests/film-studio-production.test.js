@@ -1724,3 +1724,13 @@ test("all twelve studios use one shared planner and Character Studio executes it
   assert.match(registry, /id: "characters"/);
   assert.match(registry, /id: "film"/);
 });
+
+
+test("Every studio saves structured written deliverables into its own Project Files", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /const studioDocumentDeliverables = Array\.isArray\(output\.deliverables\)/);
+  assert.match(workspace, /const shouldSaveStudioDocuments = Boolean\(projectForRequest\)/);
+  assert.match(workspace, /studioId,\s*file,\s*assetType: "document"/);
+  assert.match(workspace, /createdBy: "nyx-studio-deliverable", studioId/);
+  assert.doesNotMatch(workspace, /const filmDocumentDeliverables = studioId === "film"/);
+});
