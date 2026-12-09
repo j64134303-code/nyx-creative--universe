@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { generateArrangement, generateBeat } from "../src/studios/BeatMakerEngine.js";
 
 function readHeader(blob){
- return blob.arrayBuffer().then(buffer=>({bytes:new Uint8Array(buffer),view:new DataView(buffer)});
+ return blob.arrayBuffer().then(buffer=>({bytes:new Uint8Array(buffer),view:new DataView(buffer)}));
 }
 
 test("instrumental arrangement creates a stereo mix and four usable WAV stems",async()=>{
