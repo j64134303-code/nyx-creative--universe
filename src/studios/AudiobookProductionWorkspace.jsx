@@ -76,7 +76,7 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
           for (const asset of chapterAssets) {
             const response = await fetch(asset.signedUrl);
             if (!response.ok) throw new Error("NYX could not reopen the saved chapter “" + (asset.file_name || "audio") + "”.");
-            chapterBlobs.push(await response.blob());
+            chapterBlobs.push(new Uint8Array(await response.arrayBuffer()));
           }
           const full = combineWavFiles(chapterBlobs);
           const fullFile = new File([full], safeName(nextTitle) + ".wav", { type: "audio/wav" });
