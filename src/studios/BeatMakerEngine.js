@@ -117,9 +117,11 @@ export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key
  const beatSeconds=60/tempo,stepSeconds=beatSeconds/4,barSeconds=beatSeconds*4,root=KEY_MIDI[keyName];
  const progression=[0,4,5,3],melodySteps=[0,5,8,12,15];
  for(let bar=0;bar<barCount;bar++){
-  const degree=progression[bar%progression.length],chordRoot=root+intervals[degree%intervals.length];
+  const degree=progression[bar%progression.length];
+  const scaleNote=offset=>root+intervals[(degree+offset)%intervals.length]+Math.floor((degree+offset)/intervals.length)*12;
+  const chordRoot=scaleNote(0);
   const barStart=Math.floor(bar*barSeconds*sr),sectionGain=bar===0?.68:(bar%4===0?1.12:1);
-  const chordNotes=[chordRoot,chordRoot+intervals[(degree+2)%intervals.length]-intervals[degree%intervals.length],chordRoot+intervals[(degree+4)%intervals.length]-intervals[degree%intervals.length]];
+  const chordNotes=[scaleNote(0),scaleNote(2),scaleNote(4)];
   for(const note of chordNotes)addSustain(chords,barStart,Math.floor(barSeconds*.92*sr),sr,midiFrequency(note+12),.105*sectionGain,"triangle");
   const groove=GROOVES[genre]||GROOVES["hip-hop"];
   for(const step of groove.bass){
