@@ -1986,99 +1986,10 @@ function formatCreatorStudioChoices(
    1. RESEARCH DETECTION
 ------------------------- */
 
-const RESEARCH_KEYWORDS = [
-  "research",
-  "investigate",
-  "find sources",
-  "find references",
-  "look up",
-  "verify",
-  "check the facts",
-  "current information",
-  "latest trends",
-  "market research",
-  "competitor research",
-  "discover",
-  "fact check",
-  "evidence",
-  "statistics",
-  "inspiration",
-  "reference images",
-  "reference material",
-  "ancient history",
-  "ancient civilizations",
-  "historical research",
-  "historical sources",
-  "archaeology",
-  "mythology",
-  "folklore",
-  "oral traditions",
-  "traditional knowledge",
-  "historical techniques",
-  "classical literature",
-  "cultural heritage",
-  "latest developments",
-  "current trends",
-  "emerging technology",
-  "find videos using this sound",
-  "videos under this sound",
-  "posts using this sound",
-  "find tiktok videos",
-  "find instagram reels",
-  "videos using this audio",
-  "tiktok sounds",
-  "instagram sounds",
-  "instagram reels audio",
-  "reels audio",
-  "trending sounds",
-  "viral sounds",
-  "trending songs",
-  "new music releases",
-  "find a song",
-  "find songs",
-  "find a real song",
-  "recommend a song",
-  "recommend songs",
-  "song recommendations",
-  "music recommendations",
-  "real artist music",
-  "artist song",
-  "artist's song",
-  "background music",
-  "background song",
-  "background track",
-  "music for my video",
-  "music for my film",
-  "song for my video",
-  "song for my film",
-  "music charts",
-  "platform audio",
-  "social media trends",
-  "viral trends",
-  "creator trends"
-];
-
-function detectResearchRequest(
-  message: string
-): boolean {
-  const normalized =
-    normalizeStudioKeywordText(message);
-
-  // Negative instructions override research terms: "do not research" is
-  // a prohibition and must never start the research pipeline.
-  const explicitlyForbidsResearch =
-    /\b(?:do not|dont|without|no)\b.{0,100}\b(?:research|search|browse|retrieve|download)\b/.test(normalized);
-  if (explicitlyForbidsResearch) return false;
-
-  const explicitResearch = RESEARCH_KEYWORDS.some((keyword) =>
-    normalized.includes(normalizeStudioKeywordText(keyword))
-  );
-  // Research is opt-in. Editing, creating or refining a project is not
-  // permission to browse, retrieve files or attach unrelated references.
-  // A direct request to find/source media remains an explicit retrieval task.
-  const isExplicitMediaDiscovery = /\b(find|search|discover|locate|source|retrieve|download)\b/.test(normalized) &&
-    /\b(footage|videos?|clips?|photos?|images?|recordings?)\b/.test(normalized);
-  return explicitResearch || isExplicitMediaDiscovery;
+// Research routing is decided by the structured NYX planner, not phrase matching.
+// This helper intentionally does not infer research from isolated words.
+function detectResearchRequest(_message: string): boolean {
+  return false;
 }
 
 /* -------------------------
@@ -5319,7 +5230,7 @@ function buildStructuredOutputInstructions(
     "- For Audio Production operations, use create_sound_effect, edit_audio, mix_audio, master_audio or create_document. The client can generate original procedural sound-effect WAVs; do not call them recordings of real-world events.",
     "- For Animation operations, use create_animation, create_storyboard or create_document. The built-in renderer can create short 2D canvas WebM clips from its supported motion presets. Do not issue animate_character as a completed media operation: character-rig animation, identity-preserving acting, 3D animation and long-form rendering need a compatible renderer that is not currently connected.",
     "- Cross-studio execution: when a supporting studio has a concrete task, add its own executable operation to the same executionPlan with that studio's exact ID and structured parameters. NYX mounts that studio's production engine inside the active shared project and passes the same approved brief and assets. Do not merely list a collaborator in supportingStudios; give it an operation that can actually execute. If no connected engine supports the work, return a saved written deliverable or state the specific missing capability honestly.",
-    "- Research is shared across all twelve studios. For any explicit research request, set researchRequired true and include a research_web or relevant search_images/search_videos/search_audio/search_documents operation. Research & Discovery runs in the context of the active lead studio, and source links, dates, attribution and reuse status must be passed to dependent studios. A source page is not a downloaded file; import only a direct downloadable file exposed by an allowed source, and never bypass platform restrictions.",
+    "- Research is shared across all twelve studios. Interpret the complete request and project context semantically; do not rely on trigger words. When the creator actually asks for investigation/discovery, set researchRequired true and add a Research & Discovery operation with the active studio context in its parameters. Set parameters.importMedia=true only when the creator explicitly asks NYX to download, import, retrieve or save found assets; otherwise leave it false. Research results and import jobs must be delivered to the requesting studio in the same execution. Pass source links, dates, attribution and reuse status to dependent studios. A source page is not a downloaded file; import only a direct downloadable file exposed by an allowed source, and never bypass platform restrictions.",
     
     "- For Comedy operations, use write_sketch, write_standup, write_comedy_scene, revise_comedy or create_document. Preserve the requested comedy form, target audience, voice, tone and boundaries; provide complete usable scripts rather than only premises.",
     "- For Research & Discovery operations, use research_web, search_images, search_videos, search_audio, search_documents, verify_facts or create_research_report. Include source links and publication dates when returned; never invent sources or reuse rights.",
