@@ -252,11 +252,109 @@ export default function StudioWorkspace({
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
   const [studioExecution, setStudioExecution] = useState(null);
-
+  const studioExecutionQueueRef = useRef(null);
+  const activeStudioOperationRef = useRef(null);
+  const studioExecutionTimeoutRef = useRef(null);
 
   const bottomRef = useRef(null);
   const productionChecklistRef = useRef(null);
   const recognitionRef = useRef(null);
+
+  function clearStudioExecutionTimeout() {
+    if (studioExecutionTimeoutRef.current) {
+      window.clearTimeout(studioExecutionTimeoutRef.current);
+      studioExecutionTimeoutRef.current = null;
+    }
+  }
+
+  function dispatchNextStudioOperation() {
+    const queue = studioExecutionQueueRef.current;
+    if (!queue) return;
+    clearStudioExecutionTimeout();
+    const sourceOperation = queue.operations[queue.nextIndex++];
+    if (!sourceOperation) {
+      activeStudioOperationRef.current = null;
+      studioExecutionQueueRef.current = null;
+      setStudioExecution(null);
+      if (queue.filmCommand) setFilmEditCommand(queue.filmCommand);
+      return;
+    }
+
+    const parameters = { ...(sourceOperation.parameters || {}) };
+    if (sourceOperation.studioId === "audio" && sourceOperation.operation === "mix_audio") {
+      const completedAudioIds = queue.savedAssets
+        .filter(asset => asset.asset_type === "audio" && asset.id)
+        .map(asset => asset.id);
+      parameters.assetIds = [...new Set([
+        ...(Array.isArray(parameters.assetIds) ? parameters.assetIds : []),
+        ...completedAudioIds
+      ])];
+    }
+    if (sourceOperation.studioId === "animation" && sourceOperation.operation === "create_animation" &&
+        !parameters.characterAssetId && !parameters.referenceAssetId) {
+      const characterAsset = [...queue.knownAssets, ...queue.savedAssets].find(asset =>
+        asset.asset_type === "image" && asset.metadata?.identityReference === true && asset.id
+      );
+      if (characterAsset) parameters.characterAssetId = characterAsset.id;
+    }
+
+    const operation = { ...sourceOperation, parameters };
+    const executionId = queue.id + "-operation-" + queue.nextIndex;
+    activeStudioOperationRef.current = { executionId, studioId: operation.studioId, operation: operation.operation };
+    setStudioExecution({
+      ...queue.baseExecution,
+      id: executionId,
+      studioId: operation.studioId,
+      plan: { ...queue.baseExecution.plan, operations: [operation] }
+    });
+
+    studioExecutionTimeoutRef.current = window.setTimeout(() => {
+      if (activeStudioOperationRef.current?.executionId !== executionId) return;
+      const failed = activeStudioOperationRef.current;
+      activeStudioOperationRef.current = null;
+      studioExecutionQueueRef.current = null;
+      setStudioExecution(null);
+      setError("NYX stopped at " + failed.studioId + " because that studio did not confirm a saved output. Later studios and Film rendering were not started.");
+    }, 180000);
+  }
+
+  async function handleStudioProjectAssetSaved(asset) {
+    if (!asset?.id) return;
+    const queue = studioExecutionQueueRef.current;
+    const activeProjectId = queue?.projectId || projectId;
+    let refreshed = null;
+    if (activeProjectId) {
+      try {
+        refreshed = await listProjectAssets({ projectId: activeProjectId });
+        setProjectAssets(refreshed);
+      } catch (refreshError) {
+        const active = activeStudioOperationRef.current;
+        if (active) {
+          clearStudioExecutionTimeout();
+          activeStudioOperationRef.current = null;
+          studioExecutionQueueRef.current = null;
+          setStudioExecution(null);
+          setError("The file was saved, but NYX could not refresh its secure Project Files URL. The next studio was not started: " + (refreshError.message || "asset refresh failed"));
+        } else {
+          setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)]);
+        }
+        return;
+      }
+    } else {
+      setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)]);
+    }
+
+    const active = activeStudioOperationRef.current;
+    const savedStudioId = asset.studio_id || asset.studioId;
+    if (!active || savedStudioId !== active.studioId) return;
+    const currentQueue = studioExecutionQueueRef.current;
+    if (!currentQueue) return;
+    const refreshedAsset = refreshed?.find(item => item.id === asset.id) || asset;
+    currentQueue.savedAssets.push(refreshedAsset);
+    activeStudioOperationRef.current = null;
+    clearStudioExecutionTimeout();
+    dispatchNextStudioOperation();
+  }
 
   // Keep a pending production command across refreshes. The command is scoped
   // to its project and is removed only when the editor completes or clears it.
@@ -1407,13 +1505,37 @@ export default function StudioWorkspace({
         plannedOperations = executionPlan.operations;
       }
 
-      setStudioExecution({
+      const baseExecution = {
         id: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
         studioId,
         message: finalCreatorMessage,
         plan: executionPlan,
         output
-      });
+      };
+      const specialistOperations = (executionPlan?.operations || []).filter(operation =>
+        operation.studioId !== "film" && operation.studioId !== "characters"
+      );
+      if (specialistOperations.length) {
+        const studioOrder = ["research", "books", "voice", "music", "audio", "animation", "marketing", "games", "comedy", "audiobooks"];
+        const orderedOperations = [...specialistOperations].sort((left, right) => {
+          const leftIndex = studioOrder.indexOf(left.studioId);
+          const rightIndex = studioOrder.indexOf(right.studioId);
+          return (leftIndex < 0 ? 99 : leftIndex) - (rightIndex < 0 ? 99 : rightIndex);
+        });
+        studioExecutionQueueRef.current = {
+          id: baseExecution.id,
+          baseExecution,
+          operations: orderedOperations,
+          nextIndex: 0,
+          savedAssets: [],
+          knownAssets: savedAssetInventory,
+          projectId: projectForRequest,
+          filmCommand: null
+        };
+        dispatchNextStudioOperation();
+      } else {
+        setStudioExecution(baseExecution);
+      }
       const assistantMessage = await saveStudioMessage({
         conversationId: threadId,
         role: "assistant",
@@ -1506,7 +1628,7 @@ export default function StudioWorkspace({
             ? { targetDuration: Math.min(3600, Math.max(15, requestedFilmDuration)) }
             : {})
         };
-        setFilmEditCommand({
+        const nextFilmEditCommand = {
           createdAt: Date.now(),
           id: "film-edit-" + Date.now().toString(36),
           controllerStudio: executionPlan?.leadStudio || studioId,
@@ -1521,7 +1643,12 @@ export default function StudioWorkspace({
           autoDirector: executionPlan?.mode === "create" || requestsFreshFilmTimeline,
           ...normalizedFilmParameters,
           ...(plannedNarrationScript ? { narrationScript: plannedNarrationScript.slice(0, 12000) } : {})
-        });
+        };
+        if (studioExecutionQueueRef.current) {
+          studioExecutionQueueRef.current.filmCommand = nextFilmEditCommand;
+        } else {
+          setFilmEditCommand(nextFilmEditCommand);
+        }
       }
       setConversations(items => items.map(item => item.id === threadId ? { ...item, title: activeTitle, updated_at: new Date().toISOString() } : item));
 
@@ -2605,58 +2732,58 @@ export default function StudioWorkspace({
         {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "books" && ["write_book","write_chapter","format_ebook","revise_manuscript","edit_manuscript"].includes(operation.operation)) && <BookProductionWorkspace
           execution={{...studioExecution, studioId: "books"}}
           projectId={projectId}
-          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+          onProjectSaved={handleStudioProjectAssetSaved}
         />}
         {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "audiobooks" && ["narrate_chapter","assemble_audiobook"].includes(operation.operation)) && <AudiobookProductionWorkspace
           execution={{...studioExecution, studioId: "audiobooks"}}
           projectId={projectId}
-          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+          onProjectSaved={handleStudioProjectAssetSaved}
         />}
         {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "music" && ["create_beat"].includes(operation.operation)) && <BeatMakerWorkspace
           execution={{...studioExecution, studioId: "music"}}
           projectId={projectId}
-          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+          onProjectSaved={handleStudioProjectAssetSaved}
         />}
         {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "games" && ["create_game","create_level","implement_mechanics","test_game"].includes(operation.operation)) && <GameProductionWorkspace
           execution={{...studioExecution, studioId: "games"}}
           projectId={projectId}
-          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+          onProjectSaved={handleStudioProjectAssetSaved}
         />}
         {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "voice" && ["generate_voice","direct_performance"].includes(operation.operation)) && <VoiceProductionWorkspace
           execution={{...studioExecution, studioId: "voice"}}
           projectId={projectId}
-          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+          onProjectSaved={handleStudioProjectAssetSaved}
         />}
         <details className="nyx-universal-research" open={studioId === "research"}>
           <summary>Research & Discovery · {studio.name}</summary>
           <ResearchProductionWorkspace
             execution={studioExecution ? { ...studioExecution, studioId: "research" } : null}
             studioId="research"
-            requestingStudioId={studioId}
+            requestingStudioId={studioExecution?.studioId === "research" ? "research" : studioId}
             projectId={projectId}
-            onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+            onProjectSaved={handleStudioProjectAssetSaved}
           />
         </details>
         {(studioId === "audio" || (studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "audio" && ["create_sound_effect","mix_audio"].includes(operation.operation)))) && <AudioProductionWorkspace
           execution={studioExecution ? {...studioExecution, studioId: "audio"} : null}
           projectId={projectId}
-          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+          onProjectSaved={handleStudioProjectAssetSaved}
         />}
         {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "animation" && operation.operation === "create_animation") && <AnimationProductionWorkspace
           execution={{...studioExecution, studioId: "animation"}}
           projectId={projectId}
           projectAssets={projectAssets}
-          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+          onProjectSaved={handleStudioProjectAssetSaved}
         />}
         {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "marketing" && ["create_campaign","create_content_calendar","write_ad_copy"].includes(operation.operation)) && <MarketingProductionWorkspace
           execution={{...studioExecution, studioId: "marketing"}}
           projectId={projectId}
-          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+          onProjectSaved={handleStudioProjectAssetSaved}
         />}
         {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "comedy" && ["write_sketch","write_standup","write_comedy_scene","revise_comedy","create_document"].includes(operation.operation)) && <ComedyProductionWorkspace
           execution={{...studioExecution, studioId: "comedy"}}
           projectId={projectId}
-          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+          onProjectSaved={handleStudioProjectAssetSaved}
         />}
         <style>{`.nyx-universal-research{margin:8px 12px;border:1px solid #49365f;border-radius:12px;background:#100b17;color:#eee6f7}.nyx-universal-research>summary{padding:11px 13px;cursor:pointer;font-size:12px;font-weight:600}.nyx-universal-research .nyx-research-workspace{margin:0;border:0;border-top:1px solid #382a47;border-radius:0}`}</style>
         <section className="nyx-chat-scroll">
