@@ -1082,8 +1082,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message });
       return;
     }
-    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) {
-      const message = "This browser does not support in-browser video export. Try the latest Chrome on Android or desktop Chrome.";
+    if (typeof window.VideoEncoder === "undefined" || typeof window.HTMLCanvasElement === "undefined") {
+      const message = "This browser does not provide WebCodecs video encoding. Update Chrome or use a device with H.264 WebCodecs support.";
       setError(message);
       if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message });
       return;
@@ -1091,25 +1091,19 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!ctx) { const message = "The video preview canvas is unavailable."; setError(message); if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message }); return; }
-    const requestedOutputFormat = String(autoCommand?.outputFormat || "").trim().toLowerCase();
-    const mp4MimeType = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4"].find(type => MediaRecorder.isTypeSupported(type));
-    const fallbackMimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
-    if (requestedOutputFormat === "mp4" && !mp4MimeType) {
-      const message = "This browser cannot encode MP4. NYX stopped instead of substituting a WebM file; use a browser/device with MP4 MediaRecorder support to finish this export.";
-      setError(message);
-      if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message });
-      return;
-    }
-    const mimeType = requestedOutputFormat === "mp4" ? mp4MimeType : (mp4MimeType || fallbackMimeType);
-    if (!mimeType) { const message = "This browser cannot export a supported video format."; setError(message); if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message }); return; }
 
     cancelExportRef.current = false;
     setExporting(true); setProgress(0); setError(""); setMessage("Preparing your timeline…");
     let audioContext;
     let audioSources = [];
     let stream;
-    let recorder;
+    let output;
+    let outputTarget;
+    let outputFileHandle = null;
+    let videoSource;
+    let audioTrackSource = null;
     let rifeInterpolator = null;
+    const fileName = `nyx-edit-${Date.now()}.mp4`;
     let raf = 0;
     let overlayMedia = [];
     let projectSavedBeforeExport = false;
@@ -1342,14 +1336,38 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (requiredAudioOutput && (!stream.getAudioTracks || stream.getAudioTracks().length === 0)) {
         throw new Error("NYX stopped export because the final render has no audio stream. Check the audio mixer and source tracks, then retry.");
       }
-      recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: videoBitrate * 1000000, audioBitsPerSecond: 192000 });
-      const chunks = [];
-      recorder.ondataavailable = event => { if (event.data?.size) chunks.push(event.data); };
-      const finished = new Promise((resolve, reject) => {
-        recorder.onstop = () => resolve();
-        recorder.onerror = () => reject(new Error("The browser stopped the video export unexpectedly."));
+      const { Output, Mp4OutputFormat, CanvasSource, MediaStreamAudioTrackSource, BufferTarget, StreamTarget, Quality } = await import("mediabunny");
+      const frameRateValue = clamp(frameRate, 12, 60);
+      const estimatedBytes = total * ((Math.max(1, Number(videoBitrate) || 4) * 1000000 + 192000) / 8) * 1.15;
+      if (navigator.storage?.getDirectory) {
+        const opfsRoot = await navigator.storage.getDirectory();
+        outputFileHandle = await opfsRoot.getFileHandle(fileName, { create: true });
+        const writable = await outputFileHandle.createWritable();
+        outputTarget = new StreamTarget(writable, { chunked: true, chunkSize: 1024 * 1024 });
+      } else {
+        if (estimatedBytes > 64 * 1024 * 1024) {
+          throw new Error("This phone does not expose safe on-disk video writing, and this MP4 is too large to build safely in memory. Open NYX in a current Chrome browser with site storage enabled, or shorten the edit before exporting.");
+        }
+        outputTarget = new BufferTarget();
+      }
+      output = new Output({ format: new Mp4OutputFormat(), target: outputTarget });
+      videoSource = new CanvasSource(canvas, {
+        codec: "avc",
+        quality: new Quality({ bitrate: Math.max(500000, Number(videoBitrate) * 1000000 || 4000000) })
       });
-      recorder.start(500);
+      output.addVideoTrack(videoSource, { frameRate: frameRateValue });
+      const mixedAudioTrack = stream.getAudioTracks?.()[0];
+      if (mixedAudioTrack) {
+        if (typeof window.AudioEncoder === "undefined") throw new Error("This browser cannot encode AAC audio for the MP4. Update Chrome or check this device's WebCodecs audio support.");
+        audioTrackSource = new MediaStreamAudioTrackSource(mixedAudioTrack, {
+          codec: "aac",
+          quality: new Quality({ bitrate: 192000 })
+        });
+        output.addAudioTrack(audioTrackSource);
+        audioTrackSource.errorPromise?.catch(error => { encoderError = error; });
+      }
+      await output.start();
+      let encoderError = null;
 
 
       const stabilizationCanvas = document.createElement("canvas");
@@ -1667,7 +1685,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           else await item.element.play();
         }
         const started = performance.now();
-        await new Promise(resolve => {
+        await new Promise((resolve, reject) => {
+          let lastEncodedFrame = -1;
           const tick = now => {
             if (cancelExportRef.current) { resolve(); return; }
             const local = Math.min(length, (now - started) / 1000);
@@ -1681,12 +1700,21 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               nextItem.element.playbackRate = clipRateAtProgress(nextItem.clip, 0);
               nextItem.element.play().catch(() => {});
             }
+            const timelineTime = elapsedTotal + local;
             const fade = nextItem && item.clip.transition !== "cut" ? clamp((local - (length - transitionSeconds)) / transitionSeconds, 0, 1) : 0;
-            drawFrame(item, local, nextItem, fade, elapsedTotal + local);
-            const pct = Math.min(99, Math.round(((elapsedTotal + local) / total) * 100));
+            drawFrame(item, local, nextItem, fade, timelineTime);
+            const frameIndex = Math.floor(timelineTime * frameRateValue + 0.00001);
+            const pct = Math.min(99, Math.round((timelineTime / total) * 100));
             setProgress(pct);
-            if (local < length) raf = requestAnimationFrame(tick);
-            else resolve();
+            const continueRender = () => {
+              if (local < length) raf = requestAnimationFrame(tick);
+              else resolve();
+            };
+            if (frameIndex > lastEncodedFrame) {
+              videoSource.add(frameIndex / frameRateValue, 1 / frameRateValue)
+                .then(() => { lastEncodedFrame = frameIndex; continueRender(); })
+                .catch(reject);
+            } else continueRender();
           };
           raf = requestAnimationFrame(tick);
         });
@@ -1694,16 +1722,23 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         elapsedTotal += length;
         if (cancelExportRef.current) break;
       }
-      recorder.stop();
-      await finished;
-      if (cancelExportRef.current) { setMessage("Export cancelled. Your editable project and source media are unchanged."); return; }
-      const blob = new Blob(chunks, { type: mimeType });
-      if (!blob.size) throw new Error("The export produced an empty file. Try a shorter edit.");
+      if (cancelExportRef.current) {
+        await output.cancel();
+        setMessage("Export cancelled. Your editable project and source media are unchanged.");
+        return;
+      }
+      if (encoderError) throw encoderError;
+      videoSource.close();
+      audioTrackSource?.close();
+      await output.finalize();
+      const blob = outputFileHandle
+        ? await outputFileHandle.getFile()
+        : new Blob([outputTarget.buffer], { type: "video/mp4" });
+      if (!blob.size) throw new Error("The MP4 encoder produced an empty file. Try a shorter edit.");
       const renderCheck = await verifyRenderedVideoBlob(blob, total);
-      if (!renderCheck.playableFrame) throw new Error("NYX could not verify a playable frame in the final render.");
+      if (!renderCheck.playableFrame) throw new Error("NYX could not verify a playable frame in the final MP4.");
       const url = URL.createObjectURL(blob);
-      const fileExtension = mimeType.includes("mp4") ? "mp4" : "webm";
-      const fileName = `nyx-edit-${Date.now()}.${fileExtension}`;
+      const fileExtension = "mp4";
       setRenderedUrl(url);
       setRenderedExtension(fileExtension);
       const link = document.createElement("a");
@@ -1734,7 +1769,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setMessage(successMessage);
       if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: true, message: successMessage, videoUrl: url, fileName, mimeType });
     } catch (err) {
-      if (recorder?.state && recorder.state !== "inactive") recorder.stop();
+      if (output && (output.state === "started" || output.state === "finalizing")) await output.cancel().catch(() => {});
       const failureMessage = err.message || "NYX could not export this edit.";
       setError(failureMessage);
       if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message: failureMessage });
