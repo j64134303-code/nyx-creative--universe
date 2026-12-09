@@ -2275,29 +2275,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         ? autoCommand.audioAssetIds.filter(item => item && typeof item.assetId === "string" && ["dialogue", "music", "sfx"].includes(String(item.type || "")))
         : [];
       if (requestedStudioAudio.length && autoAudioCommandRef.current !== autoCommand.id) {
-        const studioTracks = requestedStudioAudio.map((item, index) => {
-          const asset = assets.find(candidate => candidate.id === item.assetId && candidate.asset_type === "audio" && candidate.signedUrl);
-          if (!asset) return null;
-          return {
-            id: "nyx-studio-audio-" + autoCommand.id + "-" + index,
-            assetId: asset.id,
-            autoCommandId: autoCommand.id,
-            type: item.type,
-            startAt: Math.max(0, Number(item.startAt) || 0),
-            inPoint: 0,
-            outPoint: null,
-            volume: clamp(item.volume ?? (item.type === "music" ? 30 : item.type === "dialogue" ? 88 : 62), 0, 100),
-            fadeIn: Math.max(0, Number(item.fadeIn) || 0),
-            fadeOut: Math.max(0, Number(item.fadeOut) || 0),
-            muted: false,
-            solo: false,
-            pan: 0,
-            bass: 0,
-            treble: 0,
-            playbackRate: 1
-          };
-        }).filter(Boolean);
-        if (studioTracks.length !== requestedStudioAudio.length) {
+        const missingStudioAudio = requestedStudioAudio.filter(item =>
+          !assets.some(asset => asset.id === item.assetId && asset.asset_type === "audio" && asset.signedUrl)
+        );
+        if (missingStudioAudio.length) {
           const message = "NYX could not reopen every saved Voice, Music and Audio track for the final Film mix. The MP4 render was stopped.";
           setError(message);
           setMessage(message);
@@ -2305,12 +2286,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           onAutoResult?.({ id: autoCommand.id, success: false, message });
           return;
         }
+        // Use only the exact assets saved by this production's specialist studios.
+        // The normal soundtrack stage below will build timeline tracks from them.
         autoAudioCommandRef.current = autoCommand.id;
-        setAudioTracks(studioTracks);
-        const savedMusic = studioTracks.find(track => track.type === "music");
-        if (savedMusic) setMusicId(savedMusic.assetId);
-        setMessage("NYX loaded the exact saved Voice, Music and Audio outputs for the final Film mix.");
-        return;
+        setMessage("NYX is loading the exact saved Voice, Music and Audio outputs for the final Film mix.");
       }
       if (wantsAudio && onSaveAudio && autoAudioCommandRef.current !== autoCommand.id) {
         autoAudioCommandRef.current = autoCommand.id;
@@ -2800,12 +2779,20 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         backgroundColor: "#08070d", backgroundOpacity: 88, motion: "fade"
       }].slice(0, 30));
     }
+    const requestedAudioIds = requestedStudioAudio.length
+      ? new Set(requestedStudioAudio.map(item => item.assetId))
+      : null;
     const availableAudio = assets.filter(asset =>
       asset.asset_type === "audio" && asset.signedUrl &&
+      (!requestedAudioIds || requestedAudioIds.has(asset.id)) &&
       !(autoCommand.autoDirector && !autoCommand.preserveTimeline && wantsNarration && asset.metadata?.createdBy === "nyx-groq-narration")
     );
     const classifyAudio = asset => {
+      const deliverableType = String(asset.metadata?.deliverableType || "").toLowerCase();
       const name = (String(asset.file_name || "") + " " + String(asset.metadata?.title || "")).toLowerCase();
+      if (/voice-performance-wav|audiobook-chapter-wav|complete-audiobook-wav/.test(deliverableType)) return "dialogue";
+      if (/instrumental-arrangement-mix-wav|generated-beat-wav/.test(deliverableType)) return "music";
+      if (/generated-sound-effect/.test(deliverableType)) return "sfx";
       if (/dialogue|voice.?over|voiceover|narration|speech|adr/.test(name)) return "dialogue";
       if (/piano|soundscape|soundtrack|instrumental music|cinematic score|\bmusic\b|\bsong\b|\bscore\b|\bbgm\b/.test(name)) return "music";
       if (/riser|swish|whoosh|impact|sfx|sound.?effect|foley|ambience|ambient|wind|rain|thunder|crowd|footsteps/.test(name)) return "sfx";
@@ -2835,16 +2822,18 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         return true;
       })
       .sort((a, b) => ({ music: 0, dialogue: 1, sfx: 2 }[a.type] || 0) - ({ music: 0, dialogue: 1, sfx: 2 }[b.type] || 0));
+    const hasStudioNarrationTrack = requestedStudioAudio.some(item => item.type === "dialogue");
     const selectedAudio = autoCommand.autoDirector && !autoCommand.preserveTimeline
       ? [
           ...orderedAudio.filter(item => item.type === "music").slice(0, 1),
-          ...(wantsNarration ? [] : orderedAudio.filter(item => item.type === "dialogue").slice(0, 1)),
+          ...(wantsNarration && !hasStudioNarrationTrack ? [] : orderedAudio.filter(item => item.type === "dialogue").slice(0, 1)),
           ...orderedAudio.filter(item => item.type === "sfx").slice(0, 2)
         ]
       : orderedAudio.slice(0, 8);
     const makeAutoAudioTrack = ({ asset, type }, index) => ({
       id: "nyx-auto-audio-" + autoCommand.id + "-" + index,
       assetId: asset.id,
+      autoCommandId: autoCommand.id,
       type,
       startAt: 0,
       inPoint: 0,
@@ -3047,7 +3036,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     setAutoExportId(autoCommand.id);
     setMessage("NYX is assembling your footage, dialogue, captions and edit timeline…");
-  }, [autoCommand?.id, assets, assetsReady, verifiedVideoDurations, clips, audioTracks, musicId, autoShotAnalysisCommandId, autoShotWindows, autoShotAnalysisError]);
+  }, [autoCommand?.id, assets, assetsReady, verifiedVideoDurations, clips, autoShotAnalysisCommandId, autoShotWindows, autoShotAnalysisError]);
 
   useEffect(() => {
     if (!autoExportId || autoAudioPending || autoBeatPending || autoVoicePending || autoCaptionPending) return undefined;
