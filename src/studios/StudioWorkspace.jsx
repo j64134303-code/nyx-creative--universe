@@ -992,14 +992,6 @@ export default function StudioWorkspace({
           const directVideoSources = (Array.isArray(researchData.sources) ? researchData.sources : [])
             .filter(source => {
               if (source?.resourceType !== "video" || source?.verified !== true) return false;
-              const evidence = [
-                source.title, source.description, source.contentEvidence,
-                source.locationEvidence, source.url
-              ].filter(Boolean).join(" ").toLowerCase();
-              const cityMatches = !/\bnairobi\b/i.test(filmProductionMessage) || /\bnairobi\b/i.test(evidence);
-              const subjectMatches = !/street\s*life|street\s*scene|city\s*life|urban\s*life/i.test(filmProductionMessage) ||
-                /(street|market|matatu|bus|traffic|commuter|pedestrian|vendor|shop|town|city centre|city center|urban|roadside|neighbourhood|neighborhood)/i.test(evidence);
-              if (!cityMatches || !subjectMatches) return false;
               try {
                 const page = new URL(String(source.url || ""));
                 const file = new URL(String(source.downloadUrl || ""));
