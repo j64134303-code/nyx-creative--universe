@@ -1412,7 +1412,9 @@ test("end-to-end Film production planning requires executable Film operations in
 test("full productions save script and storyboard deliverables even when footage research is also requested", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /studioDocumentDeliverables = Array\.isArray\(output\.deliverables\)/);
-  assert.match(workspace, /studioDocumentDeliverables\.length > 0 \|\| \(studioId === "film" && isTextOnlyProductionRequest\)/);
+  assert.match(workspace, /const shouldSaveStudioDocuments = Boolean\(projectForRequest\) && studioDocumentDeliverables\.length > 0/);
+  assert.match(workspace, /ownershipPatterns = \{/);
+  assert.match(workspace, /film: \/storyboard\|shot/);
   assert.match(workspace, /createdBy: "nyx-studio-deliverable", studioId/);
 });
 
