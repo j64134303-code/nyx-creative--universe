@@ -7855,7 +7855,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   const extension = finalUrl.pathname.match(/\.(jpe?g|png|webp|gif|mp4|webm|mov|ogv|ogg|m4v|mp3|wav|m4a|flac|aac|pdf|docx|xlsx|pptx|epub|csv|json|txt)$/i)?.[1]?.toLowerCase() ||
     (mediaType === "image" ? (mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg")
       : mediaType === "audio" ? (mime.includes("wav") ? "wav" : mime.includes("ogg") ? "ogg" : mime.includes("flac") ? "flac" : mime.includes("mp4") ? "m4a" : "mp3")
-      : (mime.includes("webm") ? "webm" : "mp4"));
+      : mediaType === "document" ? (mime.includes("pdf") ? "pdf" : mime.includes("epub") ? "epub" : mime.includes("spreadsheet") ? "xlsx" : mime.includes("presentation") ? "pptx" : mime.includes("wordprocessingml") ? "docx" : mime.includes("csv") ? "csv" : mime.includes("json") ? "json" : "txt") : (mime.includes("webm") ? "webm" : "mp4"));
   if (mediaType === "video" && mime === "application/octet-stream") {
     mime = extension === "webm" ? "video/webm"
       : extension === "mov" ? "video/quicktime"
