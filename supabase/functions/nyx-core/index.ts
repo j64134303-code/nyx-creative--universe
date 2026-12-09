@@ -7376,7 +7376,7 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
   form.append("guidance", "4");
 
   const { data: rows, error: referenceQueryError } = referenceIds.length
-    ? await admin.from("nyx_project_assets").select("id, storage_bucket, storage_path")
+    ? await client.from("nyx_project_assets").select("id, storage_bucket, storage_path")
       .in("id", referenceIds).eq("project_id", projectId).eq("user_id", user.id).eq("asset_type", "image")
     : { data: [], error: null };
   if (referenceQueryError) throw new Error("NYX could not load the approved character reference images.");
@@ -7429,7 +7429,7 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
   const storagePath = user.id + "/" + projectId + "/" + crypto.randomUUID() + "-" + fileName;
   const { error: uploadError } = await admin.storage.from("nyx-project-assets").upload(storagePath, bytes, { contentType: mimeType, upsert: false });
   if (uploadError) throw new Error("The character was generated, but NYX could not save it to Project Files: " + uploadError.message);
-  const { data: asset, error: recordError } = await admin.from("nyx_project_assets").insert({
+  const { data: asset, error: recordError } = await client.from("nyx_project_assets").insert({
     project_id: projectId, user_id: user.id, studio_id: "characters", asset_type: "image", storage_bucket: "nyx-project-assets",
     storage_path: storagePath, file_name: fileName, mime_type: mimeType, size_bytes: bytes.length,
     metadata: { createdBy: "nyx-character-generation-engine", characterName, characterBible, visualPrompt, model, referenceAssetIds: referenceIds, attachedReferenceCount: attachedReferences, generatedAt: new Date().toISOString(), identityReference: true }
