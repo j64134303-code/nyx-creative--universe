@@ -1370,14 +1370,14 @@ test("Film chat does not start a second planner request while an edit is renderi
 test("full Film production plans dispatch through Auto Director when script, storyboard or audio stages are present", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /"prepare_audio",[\s\S]*?"create_storyboard",[\s\S]*?"develop_script"/);
-  assert.match(workspace, /const asksForLocalEdit = executionPlan\?\.mode === "create" \|\|/);
+  assert.match(workspace, /const asksForLocalEdit = \(executionPlan\?\.mode === "create" && filmOperations\.length > 0\) \|\|/);
   assert.match(workspace, /autoDirector: executionPlan\?\.mode === "create"/);
   assert.match(workspace, /narrationScript/);
 });
 
 test("Film create plans always start Auto Director even if the model omits a redundant timeline verb", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /const asksForLocalEdit = executionPlan\?\.mode === "create" \|\|/);
+  assert.match(workspace, /const asksForLocalEdit = \(executionPlan\?\.mode === "create" && filmOperations\.length > 0\) \|\|/);
 });
 
 test("end-to-end Film production planning requires executable Film operations instead of a studio roster", async () => {
