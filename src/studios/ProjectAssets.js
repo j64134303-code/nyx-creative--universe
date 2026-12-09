@@ -311,7 +311,7 @@ export async function importResearchMedia({ projectId, studioId = "film", mediaT
       sourceTitle: source.title, provider: source.platform, creator: source.creator,
       license: source.license, licenseUrl: source.licenseUrl, attribution: source.attribution,
       locationEvidence: source.locationEvidence, contentEvidence: source.contentEvidence,
-      reuseStatus: source.reuseStatus || "unverified"
+      reuseStatus: source.reuseStatus || "unverified", memeOverlay: source.memeOverlay === true
     }
   });
   if (error) {
