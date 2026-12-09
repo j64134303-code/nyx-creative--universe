@@ -911,7 +911,15 @@ export default function StudioWorkspace({
               /\b(video|film|production|story|scene|edit|create)\b/i.test(item.content)
             );
             if (containsOriginalBrief) {
-              projectHistoryMessages = [...priorMessages.slice(-14), ...previousMessages.slice(-10)].slice(-24);
+              const originalBrief = [...priorMessages].reverse().find(item =>
+                item?.role === "user" &&
+                typeof item.content === "string" &&
+                item.content.trim().length >= 80 &&
+                /\b(video|film|production|story|scene|edit|create)\b/i.test(item.content)
+              );
+              const recentProjectMessages = [...priorMessages.slice(-10), ...previousMessages.slice(-10)]
+                .filter(item => !originalBrief || item.id !== originalBrief.id);
+              projectHistoryMessages = [...(originalBrief ? [originalBrief] : []), ...recentProjectMessages].slice(-24);
               break;
             }
           } catch (historyError) {
