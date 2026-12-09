@@ -5258,6 +5258,30 @@ function prepareAuthorizedNYXMemoryAction(
    18. RUN THE COMPLETE AI RESPONSE
 ------------------------- */
 
+function buildCompactStudioExecutorContract(): string {
+  return [
+    "NYX STUDIO EXECUTOR CONTRACT — AUTHORITATIVE",
+    "Return one JSON object matching the full NYX structured response contract. Never return a Markdown roster.",
+    "Use only these canonical studio IDs and connected executors:",
+    "film: create_storyboard, develop_script, create_document, create_timeline, edit_timeline, render_video, prepare_audio, generate_video, import_media, search_videos, search_images, search_documents, search_audio.",
+    "music: create_beat. Use parameters.arrangement=true for an original instrumental arrangement; the local engine saves a WAV mix and stems.",
+    "books: write_book, write_chapter, revise_manuscript, edit_manuscript, format_ebook, create_cover_brief, create_document.",
+    "voice: generate_voice, direct_performance, create_document. Narration requires the connected speech provider and may fail; never claim a WAV until saved.",
+    "games: create_game, create_level, implement_mechanics, test_game, create_document. The HTML5 engine creates a playable HTML file; testing is creator-led preview, not automated gameplay assertions.",
+    "marketing: create_campaign, create_content_calendar, write_ad_copy, create_document.",
+    "characters: generate_character, create_character_bible. generate_character creates a real image reference through the connected image service.",
+    "audio: create_sound_effect, mix_audio. The local engine creates procedural WAV effects and mixes saved project audio.",
+    "animation: create_animation. The local browser engine renders a 2D WebM clip; do not describe it as 3D or cinematic live action.",
+    "comedy: write_sketch, write_standup, write_comedy_scene, revise_comedy, create_document.",
+    "audiobooks: narrate_chapter, assemble_audiobook. Narration needs the connected speech provider; assembly combines saved chapter WAVs without regenerating them.",
+    "research: research_web, search_images, search_videos, search_audio, search_documents, verify_facts. Import only direct downloadable files with verified reuse/playback checks.",
+    "If the creator explicitly asks all 12 studios to collaborate, assign concrete work to all 12; otherwise choose only relevant studios. Each studio gets at most one executable operation; combine its subtasks in structured parameters.",
+    "Use exact asset IDs from the supplied project manifest. Preserve creator constraints and do not start paid services or consume credits.",
+    "Never invent alternate studio names, workspace:// URIs, file paths, task IDs, generated assets or completed statuses. A plan is planned; only successful executor/save results prove completion.",
+    "The response field must be concise and factual. Put actual written outputs in deliverables[].content. Include operations with studioId, operation, parameters and dependsOn."
+  ].join("\n");
+}
+
 async function generateNYXStructuredResponse(
   context: RequestContext,
   orchestration: Orchestration,
@@ -5290,12 +5314,32 @@ async function generateNYXStructuredResponse(
       ? "\n\n" + buildProjectCanonInstructions(canonIntent)
       : "");
 
-  // Structured planning and execution responses contain the complete
-  // execution plan plus deliverables. The generic 500-token chat budget
-  // was too small: reasoning models could exhaust it before emitting text.
+  // Keep the executor contract and exact current request in separate messages.
+  // The provider compactor prioritizes recent messages, so these critical
+  // sections survive even when the long general NYX identity prompt is reduced.
+  messages.push({
+    role: "system",
+    content: buildCompactStudioExecutorContract()
+  });
+  messages.push({
+    role: "user",
+    content: [
+      "CURRENT EXECUTION INPUT — use this exact request and orchestration.",
+      "Lead studio: " + context.studio.name + " (" + context.studio.id + ")",
+      "Creator request:",
+      context.message,
+      "Selected studios and responsibilities:",
+      formatOrchestrationContext(orchestration),
+      "Project-specific context and saved asset manifest:",
+      String(context.studioContext || "No additional project context supplied.").slice(0, 5000)
+    ].join("\n\n")
+  });
+
+  // Preserve enough of the request, operation contract and project context
+  // for a full structured plan; the old 7k limit discarded the executor map.
   const result = await runNYXIntelligence(
     messages,
-    { maxInputChars: 7_000, maxTokens: 1_800, jsonMode: true }
+    { maxInputChars: 18_000, maxTokens: 1_800, jsonMode: true }
   );
 
   const parsed = parseNYXOutput(
