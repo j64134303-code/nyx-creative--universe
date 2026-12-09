@@ -2145,7 +2145,21 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
 
     const requestedStudioAudio = Array.isArray(autoCommand.audioAssetIds)
       ? autoCommand.audioAssetIds.filter(item => item && typeof item.assetId === "string" && ["dialogue", "music", "sfx"].includes(String(item.type || "")))
-      : [];    const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt) || (/\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt) && wantsNarration);
+      : [];
+    if (requestedStudioAudio.length) {
+      const missingStudioAudio = requestedStudioAudio.filter(item =>
+        !assets.some(asset => asset.id === item.assetId && asset.asset_type === "audio" && asset.signedUrl)
+      );
+      if (missingStudioAudio.length) {
+        const message = "NYX could not reopen every saved Voice, Music and Audio track for the final Film mix. The MP4 render was stopped.";
+        setError(message);
+        setMessage(message);
+        lastAutoCommandRef.current = autoCommand.id;
+        onAutoResult?.({ id: autoCommand.id, success: false, message });
+        return;
+      }
+      autoAudioCommandRef.current = autoCommand.id;
+    }    const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt) || (/\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt) && wantsNarration);
     const isKenyaFilm = /\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt);
     const kenyaNarrationScript = "In June 2024, a generation took to the streets across Kenya with a message: the future of this country belongs to its people. The Finance Bill proposed new taxes at a time when many families were already struggling with the cost of living. Young Kenyans studied the proposals, shared explanations, challenged their leaders and organized through their phones. Then the conversation moved from screens into the streets. Demonstrations spread beyond the capital, carried by people from different towns, backgrounds and generations. They did not all arrive with the same story, but many came with the same demand: listen to us. On the twenty-fifth of June, after Parliament advanced the bill, protesters entered the Parliament grounds. The country watched a moment that would become part of its history. The following day, President William Ruto announced that he would not sign the Finance Bill 2024. But the questions raised by the movement did not disappear with that announcement. People continued to call for accountability, dignity, opportunity and a government that hears the voices of ordinary citizens. Behind every placard was a person. Behind every chant was a hope for a fairer life. Behind every image was a family waiting for someone to come home, a young person imagining a different future, a country asking what justice should look like. The movement was also a reminder that civic participation does not begin and end on election day. It can begin with a question, a shared document, a conversation between friends, or the decision to stand beside a stranger. It can be peaceful, determined and impossible to ignore. The story is not one single crowd or one single city. It is many individual choices joining into a national moment. Some people spoke loudly. Others supported from a distance, documented events, offered help, or carried the memory forward. Every contribution formed part of a wider demand to be treated with dignity. This story is not only about a bill. It is about participation. It is about courage, grief, solidarity and the responsibility to remember. It is about the hopes people carried into the streets and the questions that still deserve honest answers. The streets may grow quiet. The conversations may change. But the voices remain. Kenya belongs to its people. And their voices cannot be silenced.";
     const promptWords = String(autoCommand.prompt || "").toLowerCase()
@@ -2274,21 +2288,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const wantsMusic = wantsAutomaticSoundtrack || plannedAudioRequests.some(item => item.type === "music") || /\b(music|soundtrack|score|song|orchestral|instrumental)\b/i.test(prompt);
       const wantsNaturalSound = wantsAutomaticSoundtrack || plannedAudioRequests.some(item => item.type !== "music") || /\b(sound effects?|foley|ambience|ambient|natural sound)\b/i.test(prompt);
       const audioOnlyRequest = wantsAudio && !autoCommand.autoDirector && !autoCommand.autoAudioWithEdit;
-      if (requestedStudioAudio.length && autoAudioCommandRef.current !== autoCommand.id) {
-        const missingStudioAudio = requestedStudioAudio.filter(item =>
-          !assets.some(asset => asset.id === item.assetId && asset.asset_type === "audio" && asset.signedUrl)
-        );
-        if (missingStudioAudio.length) {
-          const message = "NYX could not reopen every saved Voice, Music and Audio track for the final Film mix. The MP4 render was stopped.";
-          setError(message);
-          setMessage(message);
-          lastAutoCommandRef.current = autoCommand.id;
-          onAutoResult?.({ id: autoCommand.id, success: false, message });
-          return;
-        }
-        // Use only the exact assets saved by this production's specialist studios.
-        // The normal soundtrack stage below will build timeline tracks from them.
-        autoAudioCommandRef.current = autoCommand.id;
+      if (requestedStudioAudio.length) {
+        // The exact saved studio tracks were validated before timeline planning.
         setMessage("NYX is loading the exact saved Voice, Music and Audio outputs for the final Film mix.");
       }
       if (wantsAudio && onSaveAudio && autoAudioCommandRef.current !== autoCommand.id) {
