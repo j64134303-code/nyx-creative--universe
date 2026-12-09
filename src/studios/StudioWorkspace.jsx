@@ -1485,7 +1485,7 @@ export default function StudioWorkspace({
         const filmPlanParameters = filmOperations
           .reduce((combined, operation) => ({ ...combined, ...(operation.parameters || {}) }), {});
         const allowedFilmParameterKeys = [
-          "title", "subtitle", "captions", "narrationScript", "aspectRatio", "colour", "resolution",
+          "title", "subtitle", "captions", "narrationScript", "audioRequests", "audioSearchBrief", "memeOverlayRequested", "memeSearchBrief", "aspectRatio", "colour", "resolution",
           "frameRate", "videoBitrate", "targetDuration", "clipDuration", "trimStartSeconds",
           "trimEndSeconds", "splitAtSeconds", "reorderClips", "playbackRate", "musicPlaybackRate",
           "zoom", "panX", "panY", "rotation", "blur", "fitMode", "mirrorX", "mirrorY",
