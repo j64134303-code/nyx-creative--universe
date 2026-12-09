@@ -21,7 +21,7 @@ export default function MarketingProductionWorkspace({projectId,onProjectSaved,e
  setPosts(next);setStatus("Seven-day campaign draft created. Edit the copy before publishing.");};
  useEffect(()=>{
   if(!execution?.id||execution.studioId!=="marketing"||handledExecution.current===execution.id)return;
-  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="marketing"&&item.operation==="create_campaign");
+  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="marketing"&&["create_campaign","create_content_calendar","write_ad_copy"].includes(item.operation));
   if(!op)return;handledExecution.current=execution.id;const p=op.parameters||{};
   const nextName=String(p.campaignName||p.title||name),nextObjective=String(p.objective||objective),nextAudience=String(p.audience||"Target audience"),nextOffer=String(p.offer||p.product||""),nextTone=String(p.tone||"Confident and engaging");
   const nextPlatforms=Array.isArray(p.platforms)&&p.platforms.length?p.platforms.filter(v=>["TikTok","Instagram","YouTube","Facebook","X","LinkedIn"].includes(v)):platforms;
