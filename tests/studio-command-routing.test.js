@@ -172,3 +172,14 @@ test("NYX CORE planner instruction entries remain comma-separated for Edge Funct
  assert.match(core,/pass approved shared project assets\/canon between them\.",\s*"- For an end-to-end Film/);
  assert.doesNotMatch(core,/pass approved shared project assets\/canon between them\.";\s*"- For an end-to-end Film/);
 });
+
+
+test("engine diagnostics report implemented renderers as unverified instead of not implemented",()=>{
+ assert.match(core,/id: "image-generation"[\s\S]{0,260}CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN/);
+ assert.match(core,/Cloudflare Workers AI FLUX\.2 Klein handler is connected/);
+ assert.match(core,/id: "music-generation"[\s\S]{0,220}status: "built_in_unverified"/);
+ assert.match(core,/id: "animation-render"[\s\S]{0,220}status: "built_in_unverified"/);
+ assert.match(core,/id: "game-build"[\s\S]{0,220}status: "built_in_unverified"/);
+ assert.match(core,/verification: "capability_and_secret_presence_only"/);
+ assert.match(core,/id: "nyx-social"[\s\S]{0,180}status: "not_implemented"/);
+});

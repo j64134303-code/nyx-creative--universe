@@ -1,5 +1,37 @@
 # NYX production engine and readiness matrix
 
+> **Correction — 2026-12-09:** The audit below dated 2026-12-07 is historical. Several status rows below no longer describe the current source. Use this current-source correction first; do not interpret a built-in renderer as a completed live production test.
+
+## Current source and verification status — 2026-12-09
+
+| Capability | What the current source implements | What is still unverified / unsupported |
+|---|---|---|
+| Film editing | Browser timeline, layered compositing, transitions, captions, separate audio tracks, local project state and browser export with output metadata/playback checks | Android playback, audio sync, long exports, memory use and actual end-to-end film delivery still require device tests |
+| Character image generation | NYX CORE has an authenticated Cloudflare Workers AI FLUX.2 Klein handler; it can use approved image references and save a generated PNG into the owned project | Requires `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`; secret presence and a real generated/saved image must be checked separately |
+| Music | Local procedural beat and instrumental arrangement renderers; stereo WAV plus separate rhythm, bass, chord-pad and melody stems | Basic synthetic composition only; no human vocals, live instrument performance, sample-library DAW or professional mastering |
+| Audio Production | Procedural sound-effect WAV generation and offline stereo multitrack mixing with gain, pan, mute, playback speed and start offset | No live recording, advanced spectral editing, denoising or professional mastering; Android performance and listening QC remain |
+| Audiobooks / Voice | Groq Orpheus narration path, chapter chunking, WAV segment combination and project saving | Provider quotas apply; complete long-book generation, full-length playback, pronunciation QC and commercial mastering/distribution remain unverified |
+| Animation | 2D Canvas previews and short WebM recording; approved character images can move as whole-image sprites | No skeletal rigging, articulated limbs, facial acting, lip-sync, 3D or long-form rendering |
+| Games | Playable 2D HTML5 Canvas starter games with touch/keyboard controls and standalone HTML export | Not a general-purpose 3D engine; exported games still need live browser/device play tests |
+| Research & Discovery | Shared live research action and source workflows for web, image, video, audio and documents; media import requires direct-file validation and project save | Provider availability, direct-download success, attribution and reuse rights are item-specific; a search result is not proof of a reusable asset |
+| Books & Writing | Chapter/manuscript workspace and EPUB, TXT/Markdown export paths | Storefront publishing, print distribution and external publisher integrations are not connected |
+| Marketing | Campaign calendars, ad-copy deliverables and Markdown/CSV export paths | Publishing, ad spend and analytics require authorized platform connections |
+| TikTok publishing | OAuth and publishing integration code exists | Requires configured secrets, approved scopes/app review, connected creator account and real publish tests |
+| NYX social network | Reels entry point exists | Full social feed, follows, comments, likes, inbox and two-account data isolation are not implemented |
+
+### Current automated build evidence
+
+- Main commit before this diagnostics correction: `75b4ccd7891ead2ebd17f64c35e5040b33928578`.
+- Existing main-branch quality run: 239 tests passed; Vite production build passed.
+- Diagnostics correction branch: 240 tests passed; Vite production build passed at commit `9b9128ff004adc16b985d10011e02327bdc22f74`.
+- Cloudflare Pages produced a successful branch preview for that commit: https://9fc044a4.nyx-creative--universe.pages.dev.
+- The preview is not the production alias and the branch is not yet merged.
+- The production bundle emits a large-chunk warning; the build output includes a roughly 21.9 MB ONNX Runtime WASM asset and a roughly 1.15 MB main JavaScript bundle before gzip. Treat low-memory Android performance as an open release test.
+- No paid Runway/Kling generation was started. No real Android render, audiobook playback or social publishing test is claimed by this audit.
+
+**Release decision:** Automated tests and build are green, but NYX is not fully production-certified until each promised media workflow is exercised end-to-end, the resulting files are played back on Android, storage save/reopen and failure recovery are verified, and account/provider requirements are tested. The engine-status endpoint reports capability/configuration presence only; it does not run media jobs.
+
+
 Last source audit: 2026-12-07
 Current main commit at update: 0c01ada186496265981556daa9cca7f6f0bd32e7
 
