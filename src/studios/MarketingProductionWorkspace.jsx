@@ -2,7 +2,8 @@ import React,{useEffect,useMemo,useRef,useState}from"react";
 import{saveProjectAsset}from"./ProjectAssets";
 function esc(v){return '"'+String(v??"").replace(/"/g,'""')+'"';}
 function campaignText(campaign){return ["# "+campaign.name,"","Objective: "+campaign.objective,"Audience: "+campaign.audience,"Offer: "+campaign.offer,"Platforms: "+campaign.platforms.join(", "),"Tone: "+campaign.tone,"","## Content calendar",...campaign.posts.flatMap((p,i)=>["### Day "+(i+1)+" — "+p.platform,"**Format:** "+p.format,"**Hook:** "+p.hook,"**Caption:** "+p.caption,"**Call to action:** "+p.cta,""])].join("\n");}
-export default function MarketingProductionWorkspace({projectId,onProjectSaved,execution}){\n const handledExecution=useRef("");
+export default function MarketingProductionWorkspace({projectId,onProjectSaved,execution}){
+ const handledExecution=useRef("");
  const [name,setName]=useState("New campaign"),[objective,setObjective]=useState("Build awareness and drive engagement"),[audience,setAudience]=useState("People interested in the product"),[offer,setOffer]=useState(""),[platforms,setPlatforms]=useState(["TikTok","Instagram","YouTube"]),[tone,setTone]=useState("Confident and engaging"),[posts,setPosts]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
  const toggle=p=>setPlatforms(items=>items.includes(p)?items.filter(x=>x!==p):[...items,p]);
  const campaign=useMemo(()=>({name,objective,audience,offer,platforms,tone,posts}),[name,objective,audience,offer,platforms,tone,posts]);
