@@ -1771,7 +1771,7 @@ test("Film render uses only this production's saved animation and exact speciali
   assert.match(workspace, /productionRunId: queue\.id/);
   assert.match(workspace, /sourceAssetIds: generatedVisualAssets\.map/);
   assert.match(workspace, /audioAssetIds/);
-  assert.match(animation, /productionRunId: execution\.productionRunId/);
+  assert.match(animation, /productionRunId:execution\.productionRunId/);
   assert.match(editor, /isCurrentProductionVisual/);
   assert.match(editor, /const requestedAudioIds = requestedStudioAudio\.length/);
   assert.match(editor, /autoCommandId: autoCommand\.id/);
