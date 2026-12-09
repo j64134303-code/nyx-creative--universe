@@ -502,13 +502,12 @@ test("Film soundtrack search is not hidden behind the Kenya no-footage stop", as
 });
 
 
-test("Film production research uses a focused media action instead of generic text-only studio handoffs", async () => {
+test("Film research is authorized by NYX CORE and shared with the active Film workspace", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(workspace, /const coreFilmResponse = await runStudioRequest\(/);
   assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia/);
-  assert.match(workspace, /action: "film_research"/);
-  assert.match(workspace, /await verifyResearchMediaPlayback\(savedAsset\)/);
+  assert.doesNotMatch(workspace, /action: "film_research"|isFullFilmBrief|requiresRealFootage/);
   assert.match(core, /async function handleFilmResearchRequest/);
   assert.match(core, /createResearchResult\(true, context, client, true\)/);
   assert.match(core, /body\.action === "film_research"/);
@@ -1333,12 +1332,13 @@ test("NYX CORE returns a validated execution plan bound to the selected studios"
   assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia/);
 });
 
-test("Film production invokes dedicated footage research and imports verified files before editing", async () => {
+test("Film production follows the shared planner and does not launch keyword-triggered duplicate research", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.ok(workspace.includes("if (explicitFilmProductionRequest && requiresRealFootage)") && workspace.includes('action: "film_research"'));
+  assert.match(workspace, /const coreFilmResponse = await runStudioRequest\(/);
+  assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia/);
+  assert.doesNotMatch(workspace, /explicitFilmProductionRequest|requiresRealFootage|isFullFilmBrief|action: "film_research"/);
   assert.match(workspace, /await importResearchMedia\(/);
-  assert.match(workspace, /await verifyResearchMediaPlayback\(savedAsset\)/);
-  assert.match(workspace, /requestAssets = refreshedAssets/);
+  assert.match(workspace, /await verifyResearchMediaPlayback\(/);
 });
 
 
