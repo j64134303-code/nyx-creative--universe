@@ -188,7 +188,7 @@ export const STUDIO_REGISTRY = [
       "Production methods"
     ],
     collaborators: ["film", "music", "voice", "animation", "audiobooks"],
-    production: "Includes procedural original sound-effect generation for impacts, risers, ambience, footsteps, lasers and other effects, with WAV export and project storage. Multitrack editing, recording and mastering require advanced audio tools."
+    production: "Includes procedural original sound-effect generation and an offline stereo multitrack mixer with per-track gain, pan, mute, playback speed, WAV export and project storage. Live recording, spectral editing, noise reduction and professional mastering are not yet supported."
   },
   {
     id: "animation",
