@@ -4147,7 +4147,7 @@ async function callNYXProvider(
         model: configuration.model,
         messages: compactProviderMessages(messages, options.maxInputChars),
         temperature: 0.7,
-        max_tokens: Math.max(150, Math.min(1800, Math.floor(Number(options.maxTokens) || 500))),
+        max_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500))),
         stream: false,
         tool_choice: "none",
         ...(options.jsonMode ? { response_format: { type: "json_object" } } : {})
@@ -4309,33 +4309,73 @@ async function runNYXIntelligence(
     maxTokens: options.maxTokens ?? 500,
     jsonMode: options.jsonMode === true
   };
+
+  // Ordinary conversational requests keep the normal fast provider path.
+  if (!boundedOptions.jsonMode) {
+    if (GROQ_API_KEY) {
+      try {
+        return await callNYXProviderWithDiagnostics("groq", messages, boundedOptions);
+      } catch (error) {
+        if (!canUseFallback(error) || !OPENROUTER_API_KEY) throw error;
+        console.warn("NYX Groq failed; switching to OpenRouter.", {
+          status: error instanceof NYXProviderError ? error.status : undefined
+        });
+      }
+    }
+    if (OPENROUTER_API_KEY) {
+      return await callNYXProviderWithDiagnostics("openrouter", messages, boundedOptions);
+    }
+    throw new Error("No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY.");
+  }
+
+  // Structured plans can exceed the old 1,800-token ceiling. Use a bounded
+  // 4,096-token budget and a compact, provider-neutral recovery request.
+  const recoveryOptions: NYXProviderCallOptions = {
+    maxInputChars: Math.min(boundedOptions.maxInputChars ?? 14_000, 14_000),
+    maxTokens: Math.max(2_800, Math.min(4_096, boundedOptions.maxTokens ?? 4_096)),
+    jsonMode: false
+  };
+
+  let groqFailure: unknown = null;
   if (GROQ_API_KEY) {
     try {
       return await callNYXProviderWithDiagnostics("groq", messages, boundedOptions);
     } catch (error) {
-      if (error instanceof NYXProviderError && error.status === 429) {
-        // A 429 means Groq's shared token-per-minute budget is exhausted.
-        // Avoid repeating the same request and use the independent fallback.
-        if (OPENROUTER_API_KEY) {
-          console.warn("NYX Groq rate limit; switching immediately to OpenRouter fallback.");
-        } else {
-          const retryMatch = error.message.match(/try again in\s+([\d.]+)\s*s/i);
-          const requestedWait = retryMatch ? Number(retryMatch[1]) * 1000 : 3000;
-          const waitMs = Math.min(Math.max(Math.ceil(requestedWait) + 300, 1000), 10_000);
-          console.warn("NYX Groq rate limit; retrying once because no fallback key is configured.", { wait_ms: waitMs });
-          await new Promise(resolve => setTimeout(resolve, waitMs));
-          return await callNYXProviderWithDiagnostics("groq", messages);
+      groqFailure = error;
+      console.warn("NYX structured Groq attempt failed; retrying without provider-enforced JSON mode.", {
+        status: error instanceof NYXProviderError ? error.status : undefined,
+        recoverable: canUseFallback(error)
+      });
+
+      // Groq's JSON-mode validation can reject otherwise usable model output.
+      // Retry once with the same explicit JSON contract in the prompt, but no
+      // response_format parameter. Never retry a timeout or a hard size error.
+      if (canUseFallback(error) && !(error instanceof NYXProviderError && error.status === 429)) {
+        try {
+          return await callNYXProviderWithDiagnostics("groq", messages, recoveryOptions);
+        } catch (retryError) {
+          groqFailure = retryError;
+          console.warn("NYX structured Groq recovery failed.", {
+            status: retryError instanceof NYXProviderError ? retryError.status : undefined
+          });
         }
-      } else if (!canUseFallback(error) || !OPENROUTER_API_KEY) {
-        throw error;
       }
     }
   }
 
-  if (OPENROUTER_API_KEY) {
-    return await callNYXProviderWithDiagnostics("openrouter", messages, boundedOptions);
+  if (OPENROUTER_API_KEY && (!groqFailure || canUseFallback(groqFailure))) {
+    try {
+      return await callNYXProviderWithDiagnostics("openrouter", messages, recoveryOptions);
+    } catch (fallbackError) {
+      console.error("NYX structured provider recovery exhausted.", {
+        groqStatus: groqFailure instanceof NYXProviderError ? groqFailure.status : undefined,
+        fallbackStatus: fallbackError instanceof NYXProviderError ? fallbackError.status : undefined
+      });
+      throw new Error("NYX could not obtain a complete structured work order from the configured AI providers. No studio operations were started.");
+    }
   }
 
+  if (groqFailure instanceof Error) throw groqFailure;
   throw new Error("No AI provider is configured. Add GROQ_API_KEY or OPENROUTER_API_KEY.");
 }
 /* -------------------------
@@ -5339,7 +5379,7 @@ async function generateNYXStructuredResponse(
   // for a full structured plan; the old 7k limit discarded the executor map.
   const result = await runNYXIntelligence(
     messages,
-    { maxInputChars: 18_000, maxTokens: 1_800, jsonMode: true }
+    { maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }
   );
 
   const parsed = parseNYXOutput(
