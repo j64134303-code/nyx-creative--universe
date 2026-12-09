@@ -2543,6 +2543,27 @@ export default function StudioWorkspace({
                   const refreshed = await listProjectAssets({ projectId });
                   setProjectAssets(refreshed);
                 }}
+                onImportAudio={async item => {
+                  const saved = await importResearchMedia({
+                    projectId,
+                    studioId: "film",
+                    mediaType: "audio",
+                    source: {
+                      url: item.foreign_landing_url,
+                      downloadUrl: item.url,
+                      title: item.title,
+                      platform: "Openverse",
+                      creator: item.creator,
+                      license: item.license,
+                      licenseUrl: item.license_url,
+                      attribution: item.attribution,
+                      reuseStatus: "reuse-cleared"
+                    }
+                  });
+                  const refreshed = await listProjectAssets({ projectId });
+                  setProjectAssets(refreshed);
+                  return refreshed.find(asset => asset.id === saved.id) || null;
+                }}
                 onSaveAudio={async (file, metadata) => {
                   const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "audio", metadata });
                   const refreshed = await listProjectAssets({ projectId });
