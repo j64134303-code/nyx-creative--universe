@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { saveProjectAsset } from "./ProjectAssets";
 import { combineWavFiles, decodeBase64Audio } from "./AudiobookStudioEngine";
@@ -13,7 +13,7 @@ function fileBase(value) {
   return String(value || "nyx-audiobook").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,70) || "nyx-audiobook";
 }
 
-export default function AudiobookProductionWorkspace({ projectId, onProjectSaved }) {
+export default function AudiobookProductionWorkspace({ projectId, onProjectSaved, execution }) {\n  const handledExecution = useRef("");
   const [title,setTitle] = useState("Untitled Audiobook");
   const [chapters,setChapters] = useState([{title:"Chapter 1",text:""}]);
   const [active,setActive] = useState(0);
@@ -27,6 +27,59 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
   const update = patch => setChapters(items=>items.map((item,index)=>index===active?{...item,...patch}:item));
   const addChapter = () => {setChapters(items=>[...items,{title:"Chapter "+(items.length+1),text:""}]);setActive(chapters.length);};
   const base = fileBase(title);
+  useEffect(() => {
+    if (!execution?.id || execution.studioId !== "audiobooks" || handledExecution.current === execution.id) return;
+    const operation = (execution.plan?.operations || []).find(item =>
+      item.studioId === "audiobooks" && ["narrate_chapter", "assemble_audiobook"].includes(item.operation)
+    );
+    if (!operation) return;
+    const params = operation.parameters || {};
+    const deliverables = (execution.output?.deliverables || []).filter(item => typeof item.content === "string" && item.content.trim());
+    const sourceChapters = deliverables.length
+      ? deliverables.map((item, index) => ({ title: item.title || "Chapter " + (index + 1), text: item.content }))
+      : params.script || params.text ? [{ title: params.chapterTitle || "Chapter 1", text: String(params.script || params.text) }] : [];
+    handledExecution.current = execution.id;
+    if (!sourceChapters.length) { setError("The chat request reached Audiobook Production, but no chapter text was returned."); return; }
+    if (!projectId) { setError("Audiobook content was prepared, but no NYX project is available to save it."); return; }
+    const nextTitle = String(params.title || "NYX Audiobook"), nextVoice = String(params.voice || "daniel"), nextDirection = String(params.direction || params.delivery || "warm");
+    setTitle(nextTitle); setVoice(nextVoice); setDirection(nextDirection); setChapters(sourceChapters); setActive(0);
+    (async () => {
+      setBusy("generate"); setError(""); setStatus("Generating audiobook chapters from your chat instruction…");
+      try {
+        const chapterBlobs = [];
+        const chapterAssets = [];
+        for (let index = 0; index < sourceChapters.length; index++) {
+          const chapter = sourceChapters[index];
+          const text = String(chapter.text || "").trim();
+          if (!text) continue;
+          const parts = [];
+          for (let offset = 0; offset < text.length; offset += 2800) parts.push(text.slice(offset, offset + 2800));
+          const renderedParts = [];
+          for (const part of parts) {
+            const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", { body: { action: "film_narration", projectId, script: part, voice: nextVoice, direction: nextDirection } });
+            if (invokeError) throw new Error(invokeError.message || "Audiobook narration failed.");
+            if (!data?.success) throw new Error(data?.error || "NYX did not confirm audiobook narration.");
+            const chunks = Array.isArray(data.chunks) ? data.chunks : [];
+            if (!chunks.length) throw new Error(data.warning || "The voice provider returned no audio.");
+            renderedParts.push(...chunks.map(item => decodeBase64Audio(item.audioBase64)));
+          }
+          const wav = combineWavFiles(renderedParts);
+          const chapterFile = new File([wav], safeName(chapter.title) + ".wav", { type: "audio/wav" });
+          const asset = await saveProjectAsset({ projectId, studioId: "audiobooks", file: chapterFile, assetType: "audio", metadata: { deliverableType: "audiobook-chapter-wav", bookTitle: nextTitle, chapterTitle: chapter.title, chapterIndex: index, voice: nextVoice, direction: nextDirection, createdFromChat: true } });
+          onProjectSaved?.(asset); chapterBlobs.push(wav); chapterAssets.push(asset);
+          setAudioByChapter(items => ({ ...items, [index]: { blob: wav, fileName: chapterFile.name, asset, partial: false, warning: "" } }));
+        }
+        if (!chapterBlobs.length) throw new Error("No audiobook chapters were rendered.");
+        const full = combineWavFiles(chapterBlobs);
+        const fullFile = new File([full], safeName(nextTitle) + ".wav", { type: "audio/wav" });
+        const fullAsset = await saveProjectAsset({ projectId, studioId: "audiobooks", file: fullFile, assetType: "audio", metadata: { deliverableType: "complete-audiobook-wav", bookTitle: nextTitle, chapterCount: chapterBlobs.length, voice: nextVoice, direction: nextDirection, chapterAssets: chapterAssets.map(asset => asset.id), createdFromChat: true } });
+        onProjectSaved?.(fullAsset);
+        setStatus("Audiobook chapters narrated, assembled and saved to NYX Project Files.");
+      } catch (err) { setError(err.message || "Audiobook production failed."); }
+      finally { setBusy(""); }
+    })();
+  }, [execution, projectId, onProjectSaved]);
+
   const generateChapter = async () => {
     setError("");setStatus("");
     const chapter=chapters[active];
