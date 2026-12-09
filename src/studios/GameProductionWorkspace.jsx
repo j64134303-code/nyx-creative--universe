@@ -12,7 +12,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,execut
  const html=useMemo(()=>createGameHtml(options),[options]),name=fileName(title);
  useEffect(()=>{
   if(!execution?.id||execution.studioId!=="games"||handledExecution.current===execution.id)return;
-  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="games"&&item.operation==="create_game");
+  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="games"&&["create_game","create_level","implement_mechanics"].includes(item.operation));
   if(!op)return;
   handledExecution.current=execution.id;
   const p=op.parameters||{},next={title:String(p.title||title),mode:String(p.mode||p.gameMode||mode),instructions:String(p.instructions||p.mechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor};
