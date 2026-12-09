@@ -99,7 +99,10 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
       return;
     }
 
-    const deliverables = (execution.output?.deliverables || []).filter(item => typeof item.content === "string" && item.content.trim());
+    const deliverables = (execution.output?.deliverables || []).filter(item =>
+      typeof item.content === "string" && item.content.trim() &&
+      /audiobook|narration|script|chapter|voice.?over/i.test(String(item.type || "") + " " + String(item.title || ""))
+    );
     const sourceChapters = deliverables.length
       ? deliverables.map((item, index) => ({ title: item.title || "Chapter " + (index + 1), text: item.content }))
       : params.script || params.text ? [{ title: params.chapterTitle || "Chapter 1", text: String(params.script || params.text) }] : [];
