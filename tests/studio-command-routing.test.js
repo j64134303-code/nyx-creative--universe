@@ -14,7 +14,7 @@ const components=[
 test("studio chat hands its structured execution plan to every production workspace",()=>{
  assert.match(workspace,/setStudioExecution\(\{/);
  for(const [id,name] of components){
-  assert.match(workspace,new RegExp('studioId === "'+id+'" && <'+name));
+  assert.match(workspace,new RegExp('studioId === "'+id+'" && studioExecution\\?\\.studioId === studioId[\\s\\S]{0,240}<'+name));
   assert.match(workspace,new RegExp(name+'[\\s\\S]{0,180}execution=\\{studioExecution'));
  }
 });
