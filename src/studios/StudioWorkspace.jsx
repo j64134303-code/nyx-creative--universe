@@ -276,7 +276,37 @@ export default function StudioWorkspace({
       activeStudioOperationRef.current = null;
       studioExecutionQueueRef.current = null;
       setStudioExecution(null);
-      if (queue.filmCommand) setFilmEditCommand(queue.filmCommand);
+      if (queue.filmCommand) {
+        const generatedVisualAssets = queue.savedAssets.filter(asset =>
+          asset.asset_type === "video" &&
+          asset.studio_id === "animation" &&
+          asset.metadata?.deliverableType === "rendered-2d-animation-webm" &&
+          asset.id
+        );
+        const voiceAsset = queue.savedAssets.find(asset =>
+          asset.asset_type === "audio" && asset.studio_id === "voice" &&
+          asset.metadata?.deliverableType === "voice-performance-wav" && asset.id
+        );
+        const musicAsset = queue.savedAssets.find(asset =>
+          asset.asset_type === "audio" && asset.studio_id === "music" &&
+          /instrumental-arrangement-mix-wav|generated-beat-wav/.test(String(asset.metadata?.deliverableType || "")) && asset.id
+        );
+        const soundEffectAsset = queue.savedAssets.find(asset =>
+          asset.asset_type === "audio" && asset.studio_id === "audio" &&
+          asset.metadata?.deliverableType === "generated-sound-effect" && asset.id
+        );
+        const audioAssetIds = [
+          voiceAsset ? { assetId: voiceAsset.id, type: "dialogue", volume: 88, startAt: 0 } : null,
+          musicAsset ? { assetId: musicAsset.id, type: "music", volume: 30, startAt: 0, fadeIn: 1.2, fadeOut: 2 } : null,
+          soundEffectAsset ? { assetId: soundEffectAsset.id, type: "sfx", volume: 62, startAt: 0.2, fadeIn: 0.15, fadeOut: 0.8 } : null
+        ].filter(Boolean);
+        setFilmEditCommand({
+          ...queue.filmCommand,
+          productionRunId: queue.id,
+          ...(generatedVisualAssets.length ? { sourceAssetIds: generatedVisualAssets.map(asset => asset.id) } : {}),
+          ...(audioAssetIds.length ? { audioAssetIds } : {})
+        });
+      }
       return;
     }
 
@@ -304,6 +334,7 @@ export default function StudioWorkspace({
     setStudioExecution({
       ...queue.baseExecution,
       id: executionId,
+      productionRunId: queue.id,
       studioId: operation.studioId,
       plan: { ...queue.baseExecution.plan, operations: [operation] }
     });
@@ -1704,10 +1735,10 @@ export default function StudioWorkspace({
           ["create_timeline", "render_video"].includes(operation.operation)
         );
         const filmProductionPrompt = requestsFreshFilmTimeline
-          ? buildOriginalVideoPrompt(previousMessages, creatorMessage)
+          ? buildOriginalVideoPrompt(projectHistoryMessages, creatorMessage)
           : creatorMessage;
         const requestedFilmDuration = Number(
-          filmPlanParameters.targetDuration ?? filmPlanParameters.durationSeconds
+          filmPlanParameters.targetDuration ?? filmPlanParameters.durationSeconds ?? filmPlanParameters.timelineDuration ?? filmPlanParameters.duration
         );
         const normalizedFilmParameters = {
           ...safeFilmPlanParameters,
@@ -1718,6 +1749,7 @@ export default function StudioWorkspace({
         const nextFilmEditCommand = {
           createdAt: Date.now(),
           id: "film-edit-" + Date.now().toString(36),
+          productionRunId: baseExecution.id,
           controllerStudio: executionPlan?.leadStudio || studioId,
           controllerAssignments: [executionPlan?.leadStudio || studioId, ...(executionPlan?.supportingStudios || [])],
           controllerResponse: String(output?.response || "").slice(0, 3000),
