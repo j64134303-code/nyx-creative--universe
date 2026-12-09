@@ -1579,20 +1579,8 @@ export default function StudioWorkspace({
               parameters.mode = parameters.mode || "collect";
             }
 
-            // An audiobook assembly job needs saved audiobook chapter WAVs.
-            // When this is a new production, narrate the approved script first;
-            // the audiobook workspace then saves the chapter and full WAV.
             if (operation.studioId === "audiobooks" && normalizedOperation === "assemble_audiobook") {
-              const hasSavedAudiobookChapter = savedAssetInventory.some(asset =>
-                asset.studio_id === "audiobooks" && asset.metadata?.deliverableType === "audiobook-chapter-wav"
-              );
-              if (!hasSavedAudiobookChapter && completeScriptText) {
-                normalizedOperation = "narrate_chapter";
-                parameters.chapterTitle = parameters.chapterTitle || "A Small Beginning";
-                parameters.script = completeScriptText.slice(0, 12000);
-                parameters.direction = parameters.direction || "Warm, clear, hopeful audiobook narration.";
-                parameters.voice = parameters.voice || "daniel";
-              }
+              parameters.title = parameters.title || "A Small Beginning";
             }
             if (operation.studioId === "audiobooks" && normalizedOperation === "narrate_chapter") {
               const suppliedText = String(parameters.script || parameters.text || parameters.chapterText || "").trim();
