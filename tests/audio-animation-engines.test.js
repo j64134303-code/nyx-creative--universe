@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateSoundEffect, SOUND_EFFECTS } from "../src/studios/AudioStudioEngine.js";
+import { generateSoundEffect, mixAudioTracks, SOUND_EFFECTS } from "../src/studios/AudioStudioEngine.js";
 import { renderAnimationFrame, ANIMATION_PRESETS } from "../src/studios/AnimationStudioEngine.js";
 
 test("audio engine produces valid WAV assets for every procedural effect", async()=>{
@@ -26,4 +26,29 @@ test("animation renderer supports every preset and draws into a canvas context",
  const ctx={clearRect:(...a)=>calls.push(["clear",...a]),fillRect:(...a)=>calls.push(["rect",...a]),beginPath:()=>calls.push(["begin"]),moveTo:()=>{},lineTo:()=>{},stroke:()=>{},arc:()=>calls.push(["arc"]),fill:()=>calls.push(["fill"]),fillText:()=>calls.push(["text"])};
  for(const preset of ANIMATION_PRESETS){renderAnimationFrame(ctx,{preset:preset.id,time:1.2,title:"Test"});assert.ok(calls.length>0);}
  assert.ok(calls.some(call=>call[0]==="text"));
+});
+
+
+test("multitrack mixer renders valid stereo WAV and applies speed and gain",async()=>{
+ const samples=new Float32Array(22050);for(let i=0;i<samples.length;i++)samples[i]=Math.sin(i/12)*.4;
+ const result=mixAudioTracks([
+  {channels:[samples],sampleRate:22050,gain:1,pan:-.5,playbackRate:1,startSeconds:0},
+  {channels:[samples],sampleRate:22050,gain:.5,pan:.5,playbackRate:2,startSeconds:0}
+ ],{sampleRate:22050});
+ const bytes=new Uint8Array(await result.blob.arrayBuffer());
+ const view=new DataView(bytes.buffer);
+ assert.equal(result.trackCount,2);
+ assert.equal(result.durationSeconds,1);
+ assert.equal(result.sampleRate,22050);
+ assert.equal(String.fromCharCode(...bytes.slice(0,4)),"RIFF");
+ assert.equal(String.fromCharCode(...bytes.slice(8,12)),"WAVE");
+ assert.equal(view.getUint16(22,true),2);
+ assert.equal(view.getUint16(34,true),16);
+ assert.ok(result.peakAfter<=.981);
+ assert.ok(bytes.length>44);
+});
+
+test("multitrack mixer rejects empty or fully muted sessions",()=>{
+ assert.throws(()=>mixAudioTracks([]),/Add at least one audio track/);
+ assert.throws(()=>mixAudioTracks([{channels:[new Float32Array([1])],sampleRate:44100,muted:true}]),/All audio tracks are muted/);
 });
