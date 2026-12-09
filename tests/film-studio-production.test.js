@@ -1700,3 +1700,14 @@ test("Film editor shares source-video metadata reads across refreshed asset arra
   assert.match(editor, /readVideoDurationOnce\(asset\)\.then\(duration =>/);
   assert.match(editor, /const known = Number\(asset\?\.metadata\?\.durationSeconds\)/);
 });
+
+
+test("Research playback verification uses bounded browser range reads, never full video blobs", async () => {
+  const assets = await read("../src/studios/ProjectAssets.js");
+  const verify = assets.slice(assets.indexOf("export async function verifyResearchMediaPlayback"), assets.indexOf("export async function deleteProjectAsset"));
+  assert.match(verify, /verifyPlayableVideoUrl\(signed\.signedUrl\)/);
+  assert.match(verify, /video\.preload = "metadata"/);
+  assert.doesNotMatch(verify, /fetch\(signed\.signedUrl/);
+  assert.doesNotMatch(verify, /response\.blob\(\)/);
+  assert.doesNotMatch(verify, /verifyPlayableVideoBlob/);
+});
