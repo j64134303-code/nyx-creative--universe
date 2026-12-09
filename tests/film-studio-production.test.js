@@ -1711,3 +1711,16 @@ test("Research playback verification uses bounded browser range reads, never ful
   assert.doesNotMatch(verify, /response\.blob\(\)/);
   assert.doesNotMatch(verify, /verifyPlayableVideoBlob/);
 });
+
+
+test("all twelve studios use one shared planner and Character Studio executes its own image work order", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const registry = await read("../src/studios/StudioRegistry.js");
+  assert.match(workspace, /const coreFilmResponse = await runStudioRequest\(\{/);
+  assert.doesNotMatch(workspace, /studioId === "film" \? await runStudioRequest/);
+  assert.match(workspace, /requestsCharacterRender/);
+  assert.match(workspace, /\["characters", "film"\]\.includes\(studioId\)/);
+  assert.match(workspace, /output = coreFilmResponse \|\| output/);
+  assert.match(registry, /id: "characters"/);
+  assert.match(registry, /id: "film"/);
+});
