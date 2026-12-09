@@ -1774,6 +1774,12 @@ test("Film render uses only this production's saved animation and exact speciali
   assert.match(editor, /const requestedAudioIds = requestedStudioAudio\.length/);
   assert.match(editor, /autoCommandId: autoCommand\.id/);
   assert.match(editor, /requestedOutputFormat === "mp4"/);
+  assert.match(editor, /const hasStudioMusic = requestedStudioAudio\.some/);
+  assert.match(editor, /const hasStudioSfx = requestedStudioAudio\.some/);
+  assert.match(editor, /requestsLibraryAudio = \(wantsSoundEffects && !hasStudioSfx\)/);
+  const audiobook = await read("../src/studios/AudiobookProductionWorkspace.jsx");
+  assert.match(workspace, /parameters\.chapterAudioAssetIds = voiceChapterIds/);
+  assert.match(audiobook, /params\.chapterAudioAssetIds/);
 });
 
 test("Research completes its handoff with an honest saved report even when no sources match", async () => {
