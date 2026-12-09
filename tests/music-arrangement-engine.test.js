@@ -24,6 +24,7 @@ test("instrumental arrangement creates a stereo mix and four usable WAV stems",a
   assert.equal(stem.blob.type,"audio/wav");
   const data=await stem.blob.arrayBuffer();
   assert.ok(data.byteLength>44);
+  assert.ok(new Int16Array(data,44).some(sample=>sample!==0),stem.id+" stem should contain audio");
  }
 });
 
