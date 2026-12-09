@@ -75,6 +75,25 @@ function readVideoDuration(url) {
     video.load();
   });
 }
+// Keep source-video metadata reads shared across editor refreshes/remounts.
+// The editor can receive a freshly-created assets array after unrelated saves;
+// without this cache each refresh re-requests metadata for every source video.
+const videoDurationReadCache = new Map();
+function readVideoDurationOnce(asset) {
+  const known = Number(asset?.metadata?.durationSeconds);
+  if (Number.isFinite(known) && known > 0) return Promise.resolve(known);
+  const key = [asset?.storage_bucket || "nyx-project-assets", asset?.storage_path || asset?.id || "", asset?.id || ""].join(":");
+  if (!key || key.endsWith("::")) return readVideoDuration(asset?.signedUrl || "");
+  if (!videoDurationReadCache.has(key)) {
+    const pending = readVideoDuration(asset?.signedUrl || "").catch(error => {
+      videoDurationReadCache.delete(key);
+      throw error;
+    });
+    videoDurationReadCache.set(key, pending);
+  }
+  return videoDurationReadCache.get(key);
+}
+
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
 function hasVerifiedKenyaFinanceBillEvidence(asset) {
   const metadata = asset?.metadata || {};
@@ -459,7 +478,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     let cancelled = false;
     videoAssets.forEach(asset => {
       if (Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id)) return;
-      readVideoDuration(asset.signedUrl).then(duration => {
+      readVideoDurationOnce(asset).then(duration => {
         if (!cancelled) setVerifiedVideoDurations(current => ({ ...current, [asset.id]: duration }));
       }).catch(() => {
         if (!cancelled) setVerifiedVideoDurations(current => ({ ...current, [asset.id]: 0 }));
