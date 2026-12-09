@@ -1,0 +1,40 @@
+import React,{useMemo,useState}from"react";
+import{saveProjectAsset}from"./ProjectAssets";
+function esc(v){return '"'+String(v??"").replace(/"/g,'""')+'"';}
+function campaignText(campaign){return ["# "+campaign.name,"","Objective: "+campaign.objective,"Audience: "+campaign.audience,"Offer: "+campaign.offer,"Platforms: "+campaign.platforms.join(", "),"Tone: "+campaign.tone,"","## Content calendar",...campaign.posts.flatMap((p,i)=>["### Day "+(i+1)+" — "+p.platform,"**Format:** "+p.format,"**Hook:** "+p.hook,"**Caption:** "+p.caption,"**Call to action:** "+p.cta,""])].join("\n");}
+export default function MarketingProductionWorkspace({projectId,onProjectSaved}){
+ const [name,setName]=useState("New campaign"),[objective,setObjective]=useState("Build awareness and drive engagement"),[audience,setAudience]=useState("People interested in the product"),[offer,setOffer]=useState(""),[platforms,setPlatforms]=useState(["TikTok","Instagram","YouTube"]),[tone,setTone]=useState("Confident and engaging"),[posts,setPosts]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
+ const toggle=p=>setPlatforms(items=>items.includes(p)?items.filter(x=>x!==p):[...items,p]);
+ const campaign=useMemo(()=>({name,objective,audience,offer,platforms,tone,posts}),[name,objective,audience,offer,platforms,tone,posts]);
+ const generate=()=>{setError("");setStatus("");if(!name.trim()||!audience.trim()||!platforms.length){setError("Add a campaign name, target audience and at least one platform.");return;}
+ const templates=[
+ ["Short video","Problem-led opening","Show the problem your audience recognizes, then introduce "+(offer||name)+".","Learn more"],
+ ["Carousel","Three useful takeaways","Share three practical points that help "+audience+".","Save this post"],
+ ["Behind the scenes","Show the process","Give people a genuine look at how "+(offer||name)+" comes together.","Follow the journey"],
+ ["Story","Ask a direct question","Ask your audience what matters most to them about "+objective.toLowerCase()+".","Reply with your answer"],
+ ["Proof","Show a real benefit","Demonstrate one verifiable benefit. Use only real testimonials or results with permission.","See the details"],
+ ["Creator post","Tell the origin story","Explain why "+(offer||name)+" exists and who it is meant to help.","Share with someone"],
+ ["Recap","Summarize the week","Recap the strongest lesson and invite the audience to take the next step.","Take the next step"]
+ ];
+ const next=templates.map((t,i)=>({platform:platforms[i%platforms.length],format:t[0],hook:t[1],caption:t[2]+" Tone: "+tone+".",cta:t[3]}));
+ setPosts(next);setStatus("Seven-day campaign draft created. Edit the copy before publishing.");};
+ const download=(content,mime,filename)=>{const blob=new Blob([content],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);};
+ const save=async()=>{if(!projectId||!posts.length){setError("Generate a campaign draft and open a NYX project before saving.");return;}setBusy(true);setError("");try{const file=new File([campaignText(campaign)],"nyx-campaign.md",{type:"text/markdown;charset=utf-8"});const asset=await saveProjectAsset({projectId,studioId:"marketing",file,assetType:"document",metadata:{deliverableType:"marketing-campaign-calendar",campaignName:name,platforms,postCount:posts.length,publicationStatus:"draft"}});onProjectSaved?.(asset);setStatus("Campaign saved to NYX Project Files. It has not been published.");}catch(e){setError(e.message||"Could not save campaign.");}finally{setBusy(false);}};
+ return <section className="nyx-marketing-workspace" aria-label="Marketing campaign workspace"><style>{`
+ .nyx-marketing-workspace{margin:10px 12px 12px;padding:13px;border:1px solid #49365f;border-radius:13px;background:#120d1a;color:#eee6f7}.nyx-marketing-workspace h2{margin:0 0 5px;font-size:15px}.nyx-marketing-workspace p{margin:0 0 11px;color:#aa9ab9;font-size:11px;line-height:1.5}
+ .nyx-marketing-workspace label{display:block;margin:9px 0 5px;color:#cbb9db;font-size:10px}.nyx-marketing-workspace input,.nyx-marketing-workspace textarea,.nyx-marketing-workspace select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #49365f;border-radius:8px;background:#0b0712;color:white;font:inherit;font-size:12px}.nyx-marketing-workspace textarea{min-height:60px}
+ .nyx-marketing-platforms{display:flex;gap:7px;flex-wrap:wrap}.nyx-marketing-platforms label{display:flex;align-items:center;gap:5px;padding:7px 9px;border:1px solid #49365f;border-radius:8px;margin:0}.nyx-marketing-platforms input{width:auto}
+ .nyx-marketing-workspace button{margin:9px 7px 0 0;border:1px solid #60447a;border-radius:8px;padding:9px 11px;background:#241832;color:#eee1ff;font-size:11px}.nyx-marketing-workspace button.primary{background:#7137a5;border-color:#9b63c8}.nyx-marketing-workspace button:disabled{opacity:.5}
+ .nyx-marketing-post{padding:10px 0;border-top:1px solid #382a47}.nyx-marketing-post textarea{min-height:75px}.nyx-marketing-status{margin-top:9px;color:#b9edc9;font-size:11px}.nyx-marketing-error{margin-top:9px;color:#ffb4c5;font-size:11px}
+ `}</style><h2>Marketing campaign production</h2><p>Create a seven-day campaign draft and export a content calendar. Publishing requires an authorized platform connection and is not triggered here.</p>
+ <label htmlFor="nyx-marketing-name">Campaign name</label><input id="nyx-marketing-name" value={name} onChange={e=>setName(e.target.value)}/>
+ <label htmlFor="nyx-marketing-objective">Campaign objective</label><textarea id="nyx-marketing-objective" value={objective} onChange={e=>setObjective(e.target.value)}/>
+ <label htmlFor="nyx-marketing-audience">Target audience</label><input id="nyx-marketing-audience" value={audience} onChange={e=>setAudience(e.target.value)}/>
+ <label htmlFor="nyx-marketing-offer">Product, service or message</label><input id="nyx-marketing-offer" value={offer} onChange={e=>setOffer(e.target.value)} placeholder="What is the campaign about?"/>
+ <label>Platforms</label><div className="nyx-marketing-platforms">{["TikTok","Instagram","YouTube","Facebook","X","LinkedIn"].map(p=><label key={p}><input type="checkbox" checked={platforms.includes(p)} onChange={()=>toggle(p)}/>{p}</label>)}</div>
+ <label htmlFor="nyx-marketing-tone">Campaign tone</label><input id="nyx-marketing-tone" value={tone} onChange={e=>setTone(e.target.value)}/>
+ <button type="button" className="primary" onClick={generate}>Create campaign calendar</button>
+ {posts.length>0&&<><h3 style={{fontSize:13,marginTop:14}}>Seven-day draft</h3>{posts.map((post,index)=><div className="nyx-marketing-post" key={index}><strong>Day {index+1} · {post.platform} · {post.format}</strong><label>Hook</label><input value={post.hook} onChange={e=>setPosts(items=>items.map((x,i)=>i===index?{...x,hook:e.target.value}:x))}/><label>Caption</label><textarea value={post.caption} onChange={e=>setPosts(items=>items.map((x,i)=>i===index?{...x,caption:e.target.value}:x))}/><label>Call to action</label><input value={post.cta} onChange={e=>setPosts(items=>items.map((x,i)=>i===index?{...x,cta:e.target.value}:x))}/></div>)}<button type="button" onClick={()=>download(campaignText(campaign),"text/markdown;charset=utf-8","nyx-campaign.md")}>Download campaign</button><button type="button" onClick={()=>download(["Day,Platform,Format,Hook,Caption,CTA",...posts.map((p,i)=>[i+1,p.platform,p.format,p.hook,p.caption,p.cta].map(esc).join(","))].join("\n"),"text/csv;charset=utf-8","nyx-campaign.csv")}>Download CSV</button><button type="button" className="primary" disabled={busy} onClick={save}>{busy?"Saving…":"Save campaign in NYX"}</button></>}
+ {error&&<div className="nyx-marketing-error" role="alert">{error}</div>}{status&&<div className="nyx-marketing-status" role="status">{status}</div>}
+ </section>;
+}
