@@ -75,3 +75,15 @@ test("supporting studio jobs are mounted inside the active studio project",()=>{
  assert.match(workspace,/execution=\{\{\.\.\.studioExecution, studioId: "voice"\}\}/);
  assert.match(workspace,/execution=\{\{\.\.\.studioExecution, studioId: "audio"\}\}/);
 });
+
+
+test("research media import uses owner-scoped RLS for asset records and service role only for private storage",()=>{
+ const start=core.indexOf("async function handleResearchMediaImportRequest");
+ const end=core.indexOf("\n\nexport const STUDIO_REGISTRY",start);
+ const handler=core.slice(start,end);
+ assert.match(handler,/await client\.from\("nyx_project_assets"\)[\s\S]{0,250}\.eq\("user_id", context\.user\.id\)/);
+ assert.match(handler,/await client\.from\("nyx_project_assets"\)\.insert/);
+ assert.match(handler,/admin\.storage\.from\("nyx-project-assets"\)\.upload/);
+ assert.doesNotMatch(handler,/admin\.from\("nyx_project_assets"\)/);
+ assert.doesNotMatch(handler,/if \(existing\)[\s\S]{0,250}if \(existing\)/);
+});
