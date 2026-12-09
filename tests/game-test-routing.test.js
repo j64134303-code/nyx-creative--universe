@@ -1,0 +1,17 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const game = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+const workspace = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+
+test("test_game chat operation reopens the latest saved playable HTML project", () => {
+  assert.ok(workspace.includes(`"test_game"].includes(operation.operation)`));
+  assert.ok(game.includes(`"test_game"].includes(item.operation)`));
+  assert.match(game, /listProjectAssets\(\{projectId,studioId:"games"\}\)/);
+  assert.match(game, /deliverableType==="playable-html5-game"/);
+  assert.match(game, /fetch\(savedGame\.signedUrl\)/);
+  assert.match(game, /setPreviewHtml\(source\);setPreview\(true\)/);
+  assert.match(game, /srcDoc=\{previewHtml\|\|html\}/);
+  assert.match(game, /automated gameplay assertions are not available yet/);
+});
