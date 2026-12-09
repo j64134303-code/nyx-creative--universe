@@ -16,7 +16,7 @@ function mediaKind(source){
  return "";
 }
 function reportMarkdown(query,studioId,research){const lines=["# NYX Research Report","","**Studio:** "+studioId,"**Research request:** "+query,"**Generated:** "+new Date().toISOString(),""];for(const source of research.sources||[]){lines.push("## "+(source.title||"Untitled source"),"",source.description||source.snippet||"", "",source.url||"",source.platform?"Platform: "+source.platform:"",source.creator?"Creator: "+source.creator:"",source.publishedDate?"Published: "+source.publishedDate:"",source.license?"Licence: "+source.license:"",source.reuseStatus?"Reuse status: "+source.reuseStatus:"","---","");}return lines.join("\n");}
-export default function ResearchProductionWorkspace({studioId,projectId,onProjectSaved,execution}){
+export default function ResearchProductionWorkspace({studioId,requestingStudioId=studioId,projectId,onProjectSaved,execution}){
  const handledExecution=useRef(""),handledReport=useRef(""),handledAutoImport=useRef("");
  const [query,setQuery]=useState(""),[type,setType]=useState("all"),[results,setResults]=useState(null),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[imports,setImports]=useState({});
  const sourceList=results?.sources||[];
@@ -27,7 +27,7 @@ export default function ResearchProductionWorkspace({studioId,projectId,onProjec
   const key=source.url;
   setImports(current=>({...current,[key]:{state:"downloading",message:"Downloading and checking the original file…"}}));
   try{
-   const asset=await importResearchMedia({projectId,studioId,mediaType:kind,source});
+   const asset=await importResearchMedia({projectId,studioId:requestingStudioId,mediaType:kind,source});
    let verifiedAsset=asset;
    if(kind==="video"){
     setImports(current=>({...current,[key]:{state:"verifying",asset,message:"Saved. Checking that the video actually plays…"}}));
@@ -54,12 +54,14 @@ export default function ResearchProductionWorkspace({studioId,projectId,onProjec
   if(projectId&&count&&handledReport.current!==execution.id){
    handledReport.current=execution.id;
    const report=new File([reportMarkdown(nextQuery,studioId,nextResults)],safeName(nextQuery)+"-research.md",{type:"text/markdown;charset=utf-8"});
-   saveProjectAsset({projectId,studioId,file:report,assetType:"document",metadata:{deliverableType:"research-report",query:nextQuery,sourceCount:count,searchType:"chat-request",createdFromChat:true}})
+   saveProjectAsset({projectId,studioId:requestingStudioId,file:report,assetType:"document",metadata:{deliverableType:"research-report",query:nextQuery,sourceCount:count,searchType:"chat-request",createdFromChat:true}})
     .then(asset=>{onProjectSaved?.(asset);setStatus(count+" sources found. Research report saved to NYX Project Files.");})
     .catch(err=>setStatus(count+" sources found, but the research report could not be saved: "+(err.message||"save failed")));
   }
-  const explicitlyRequestsImport=/\b(download|import|save|add|bring|retrieve|fetch)\b/i.test(nextQuery)&&/\b(video|videos|footage|clip|clips|image|images|photo|photos|audio|music|sound|media|document|documents|paper|papers|report|reports|dataset|datasets|book|books|pdf|file|files)\b/i.test(nextQuery);
-  if(explicitlyRequestsImport&&studioId!=="film"&&projectId&&handledAutoImport.current!==execution.id){
+  // Import only when the structured plan explicitly authorizes it.
+  // Natural-language interpretation belongs to NYX CORE, not client-side keyword matching.
+  const explicitlyRequestsImport = operation.parameters?.importMedia === true;
+  if(explicitlyRequestsImport&&projectId&&handledAutoImport.current!==execution.id){
    handledAutoImport.current=execution.id;
    const candidates=(nextResults.sources||[]).filter(source=>source.downloadUrl&&source.url&&mediaKind(source));
    (async()=>{
