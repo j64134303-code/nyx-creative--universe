@@ -2529,7 +2529,27 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
       return null;
     }
   }));
-  return inspected.filter((source): source is ResearchSource => Boolean(source)).slice(0, 30);
+  const validSources = inspected.filter((source): source is ResearchSource => Boolean(source));
+  if (!isKenyaWide) return validSources.slice(0, 8);
+  // Keep subject-relevant footage first, while preferring distinct county
+  // evidence when nationwide coverage is requested. Location is descriptive
+  // evidence, not a hard import gate.
+  const selected: ResearchSource[] = [];
+  const seenLocations = new Set<string>();
+  for (const source of validSources) {
+    const evidence = safeString(source.locationEvidence || "", 500);
+    const match = evidence.match(/county:\\s*([^.;]+)|mapped to\\s*([^.;]+)|identifies\\s+([^.;]+)/i);
+    const location = safeString(match?.[1] || match?.[2] || match?.[3] || "", 100).toLowerCase().replace(/\\s+/g, " ").trim();
+    if (!location || seenLocations.has(location)) continue;
+    seenLocations.add(location);
+    selected.push(source);
+    if (selected.length >= 5) break;
+  }
+  for (const source of validSources) {
+    if (selected.length >= 8) break;
+    if (!selected.includes(source)) selected.push(source);
+  }
+  return selected;
 }
 
 /**
