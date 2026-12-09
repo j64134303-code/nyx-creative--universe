@@ -2723,7 +2723,7 @@ export default function StudioWorkspace({
         <details className="nyx-universal-research" open={studioId === "research"}>
           <summary>Research & Discovery · {studio.name}</summary>
           <ResearchProductionWorkspace
-            execution={studioExecution?.studioId === studioId ? studioExecution : null}
+            execution={studioExecution ? { ...studioExecution, studioId: "research" } : null}
             studioId={studioId}
             projectId={projectId}
             onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
