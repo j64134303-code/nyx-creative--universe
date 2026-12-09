@@ -30,7 +30,7 @@ test("studio chat hands its structured execution plan to every production worksp
    assert.match(workspace,/AudioProductionWorkspace[\s\S]{0,220}execution=\{studioExecution \? \{\.\.\.studioExecution, studioId: "audio"\} : null\}/);
   }else{
    assert.match(workspace,new RegExp('studioExecution && \\(studioExecution\\.plan\\?\\.operations \\|\\| \\[\\]\\)\\.some\\(operation => operation\\.studioId === "'+id+'"'));
-   assert.match(workspace,new RegExp(name+'[\s\S]{0,220}execution=\\{\\{\\.\\.\\.studioExecution, studioId: "'+id+'"\\}\\}'));
+   assert.match(workspace,new RegExp(name+'[\\s\\S]{0,220}execution=\\{\\{\\.\\.\\.studioExecution, studioId: "'+id+'"\\}\\}'));
   }
  }
 });
@@ -176,7 +176,7 @@ test("NYX CORE planner instruction entries remain comma-separated for Edge Funct
 
 test("engine diagnostics report implemented renderers as unverified instead of not implemented",()=>{
  assert.match(core,/id: "image-generation"[\s\S]{0,260}CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN/);
- assert.match(core,/Cloudflare Workers AI FLUX\\.2 Klein handler is connected/);
+ assert.match(core,/Cloudflare Workers AI FLUX\.2 Klein handler is connected/);
  assert.match(core,/id: "music-generation"[\s\S]{0,220}status: "built_in_unverified"/);
  assert.match(core,/id: "animation-render"[\s\S]{0,220}status: "built_in_unverified"/);
  assert.match(core,/id: "game-build"[\s\S]{0,220}status: "built_in_unverified"/);
