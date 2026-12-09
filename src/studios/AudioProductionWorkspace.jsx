@@ -15,10 +15,11 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,execu
  useEffect(()=>{
   if(!execution?.id||execution.studioId!=="audio"||handledExecution.current===execution.id)return;
   const op=(execution.plan?.operations||[]).find(item=>item.studioId==="audio"&&["create_sound_effect","mix_audio"].includes(item.operation));
-  if(!op)return;handledExecution.current=execution.id;
+  if(!op)return;
   const p=op.parameters||{};
+  if(op.operation==="mix_audio"&&!projectId){setMixError("Audio mixing needs a saved NYX project with source audio files.");return;}
+  handledExecution.current=execution.id;
   if(op.operation==="mix_audio"){
-   if(!projectId){setMixError("Audio mixing needs a saved NYX project with source audio files.");return;}
    (async()=>{
     setMixBusy(true);setMixError("");setStatus("Audio Studio is loading the assigned project tracks…");
     try{
