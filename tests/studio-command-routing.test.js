@@ -67,7 +67,8 @@ test("Marketing executes ad-copy requests as ad copy rather than creating an unr
  assert.match(marketing,/op\.operation==="write_ad_copy"/);
  assert.match(marketing,/returnedDeliverables\.map/);
  assert.match(marketing,/Actual Marketing deliverables received/);
- const chatExecution=marketing.slice(marketing.indexOf("const returnedDeliverables"),marketing.indexOf("if(!nextPosts.length"));\n assert.doesNotMatch(chatExecution,/templates\.map/);
+ const chatExecution=marketing.slice(marketing.indexOf("const returnedDeliverables"),marketing.indexOf("if(!nextPosts.length"));
+ assert.doesNotMatch(chatExecution,/templates\.map/);
  assert.match(core,/Do not issue arrange_music, create_melody or master_audio as completed Music jobs/);
  assert.match(core,/Use mix_audio when the creator asks to combine or edit existing audio/);\n assert.match(core,/Do not issue edit_audio or master_audio as completed jobs/);
 });
