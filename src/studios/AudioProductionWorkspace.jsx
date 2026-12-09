@@ -37,6 +37,8 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,execu
       const blob=await response.blob();
       const file=new File([blob],asset.file_name||"nyx-project-audio",{type:asset.mime_type||blob.type||"audio/wav"});
       const decoded=await decodeTrack(file);
+      const loadedBytes=loaded.reduce((sum,track)=>sum+(track.memoryBytes||0),0);
+      if(loadedBytes+decoded.memoryBytes>64*1024*1024)throw new Error("The assigned project tracks exceed the mobile-safe 64 MB decoded-audio limit. Mix fewer or shorter tracks.");
       const trackSettings=settings.find(item=>item.assetId===asset.id)||{};
       const settingNumber=(key,fallback)=>trackSettings[key]!==undefined&&trackSettings[key]!==null&&Number.isFinite(Number(trackSettings[key]))?Number(trackSettings[key]):fallback;
       loaded.push({...decoded,sourceAssetId:asset.id,gain:settingNumber("gain",1),pan:settingNumber("pan",0),playbackRate:settingNumber("playbackRate",1),startSeconds:settingNumber("startSeconds",0),muted:trackSettings.muted===true});
