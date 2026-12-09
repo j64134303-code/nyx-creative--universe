@@ -1743,7 +1743,11 @@ export default function StudioWorkspace({
             typeof item?.content === "string" && item.content.trim() &&
             /script|narration|voiceover|voice-over/i.test(String(item.type || "") + " " + String(item.title || ""))
           );
-        if (filmPlanParameters.memeOverlayRequested === true && projectForRequest) {
+        const explicitMemeRequest = /\b(meme|memes|sticker|stickers)\b/i.test([
+          creatorMessage,
+          ...projectHistoryMessages.filter(item => item?.role === "user").map(item => String(item.content || ""))
+        ].join(" "));
+        if (filmPlanParameters.memeOverlayRequested === true && explicitMemeRequest && projectForRequest) {
           try {
             const memeBrief = String(filmPlanParameters.memeSearchBrief || creatorMessage).slice(0, 500);
             const memeReferences = await searchFilmVisualReferences(memeBrief);
@@ -1782,6 +1786,7 @@ export default function StudioWorkspace({
         );
         const normalizedFilmParameters = {
           ...safeFilmPlanParameters,
+          memeOverlayRequested: explicitMemeRequest && filmPlanParameters.memeOverlayRequested === true,
           ...(Number.isFinite(requestedFilmDuration) && requestedFilmDuration > 0
             ? { targetDuration: Math.min(3600, Math.max(15, requestedFilmDuration)) }
             : {})
