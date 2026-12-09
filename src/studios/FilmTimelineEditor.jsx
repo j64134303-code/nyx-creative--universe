@@ -1770,7 +1770,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setMessage(successMessage);
       if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: true, message: successMessage, videoUrl: url, fileName, mimeType });
     } catch (err) {
-      if (output && (output.state === "started" || output.state === "finalizing")) await output.cancel().catch(() => {});
+      if (output && output.state !== "finalized" && output.state !== "canceled") await output.cancel().catch(() => {});
       const failureMessage = err.message || "NYX could not export this edit.";
       setError(failureMessage);
       if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message: failureMessage });
