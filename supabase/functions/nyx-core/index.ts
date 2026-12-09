@@ -5461,9 +5461,13 @@ async function generateNYXStructuredResponse(
   const needsComedy = operations.some(operation =>
     operation.studioId === "comedy" && ["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy"].includes(operation.operation)
   );
+  const needsGameConcept = operations.some(operation =>
+    operation.studioId === "games" && operation.operation === "create_document"
+  );
   const missingWrittenAssets = (needsScript && !hasContentDeliverable(/script|chapter|narration|voice.?over/i)) ||
     (needsMarketing && !hasContentDeliverable(/marketing|ad.?copy|campaign/i)) ||
-    (needsComedy && !hasContentDeliverable(/comedy|sketch|stand.?up/i));
+    (needsComedy && !hasContentDeliverable(/comedy|sketch|stand.?up/i)) ||
+    (needsGameConcept && !hasContentDeliverable(/game|concept|mechanic|level/i));
 
   // The planner sometimes returns the correct studio roster but only placeholder
   // descriptions (or asset:// paths), not the actual text those engines need.
@@ -5483,7 +5487,8 @@ async function generateNYXStructuredResponse(
             needsScript ? "- A complete timed 30-second vertical production script titled A Small Beginning, with visual beats, voice-over narration, on-screen subtitle text and transitions." : "",
             needsMarketing ? "- Complete ready-to-use marketing ad copy for the A Small Beginning short video, including hook, caption, CTA and platform variants." : "",
             needsComedy ? "- One complete short comedy moment/sketch that fits A Small Beginning, with dialogue and timing." : "",
-            "Use deliverable types script, marketing-ad-copy and comedy-script as appropriate, with clear titles.",
+            needsGameConcept ? "- A complete game concept inspired by A Small Beginning: premise, player goal, core mechanic, controls, progression, win condition and art/audio direction." : "",
+            "Use deliverable types script, marketing-ad-copy, comedy-script and game-concept as appropriate, with clear titles.",
             "Do not use asset:// references as content, do not invent saved file IDs, and do not claim any media has been generated, rendered or saved.",
             "Keep response to 1–3 natural creator-facing sentences. Put all full written artifacts only in deliverables[].content."
           ].filter(Boolean).join("\n")
@@ -5506,8 +5511,12 @@ async function generateNYXStructuredResponse(
         isPlainObject(item) && typeof item.content === "string" && item.content.trim().length > 40 &&
         /comedy|sketch|stand.?up/i.test(String(item.type || "") + " " + String(item.title || ""))
       );
+      const repairedHasGameConcept = !needsGameConcept || repairedParsed.deliverables.some(item =>
+        isPlainObject(item) && typeof item.content === "string" && item.content.trim().length > 40 &&
+        /game|concept|mechanic|level/i.test(String(item.type || "") + " " + String(item.title || ""))
+      );
 
-      if (repairedHasScript && repairedHasMarketing && repairedHasComedy) {
+      if (repairedHasScript && repairedHasMarketing && repairedHasComedy && repairedHasGameConcept) {
         parsed = {
           ...parsed,
           response: "NYX has prepared the production work order and complete written assets. The assigned studios can now execute.",
