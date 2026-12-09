@@ -183,7 +183,7 @@ test("Audiobook and Game plans use only operations with connected executors",()=
  const game=readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
  const audio=readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.match(audiobook,/\["narrate_chapter", "assemble_audiobook"\]/);
- assert.match(game,/\["create_game","create_level","implement_mechanics","test_game"\]/);
+ assert.match(game,/\["create_document","create_game","create_level","implement_mechanics","test_game"\]/);
  assert.match(audio,/\["create_sound_effect","mix_audio"\]/);
 });
 
