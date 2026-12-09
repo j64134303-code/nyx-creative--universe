@@ -758,9 +758,9 @@ export default function StudioWorkspace({
         userMessage.metadata = { ...(userMessage.metadata || {}), attachments: uploadedAttachments.map(file => ({ ...file, status: "Uploaded", preview: file.url })) };
         setMessages(previous => previous.map(item => item.id === userMessage.id ? { ...item, metadata: userMessage.metadata } : item));
 
-        // Also copy creator-supplied media into the Film project so the
-        // hidden one-command renderer can use stable project asset URLs.
-        if (studioId === "film" && projectForRequest) {
+        // Every studio copies creator-supplied media into the shared project
+        // library under the active studio, not only Film.
+        if (projectForRequest) {
           const mediaFiles = stagedAttachments
             .map(item => item?.file)
             .filter(file => file && /^(image|video|audio)\//i.test(file.type || ""));
@@ -774,10 +774,10 @@ export default function StudioWorkspace({
             try {
               await saveProjectAsset({
                 projectId: projectForRequest,
-                studioId: "film",
+                studioId,
                 file,
                 assetType: file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : "audio",
-                metadata: { uploadedFrom: "film-chat", sourceMessageId: userMessage.id }
+                metadata: { uploadedFrom: studioId + "-chat", sourceMessageId: userMessage.id }
               });
               savedNames.push(file.name);
             } catch (assetSaveError) {
@@ -786,7 +786,7 @@ export default function StudioWorkspace({
           }
           if (savedNames.length || skippedNames.length) {
             setAssetNotice(
-              (savedNames.length ? savedNames.length + " media file(s) added to the Film project. " : "") +
+              (savedNames.length ? savedNames.length + " media file(s) added to the " + studio.name + " project. " : "") +
               (skippedNames.length ? "Not added: " + skippedNames.join(", ") + "." : "")
             );
           }
