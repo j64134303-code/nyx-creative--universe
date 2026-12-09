@@ -1515,12 +1515,12 @@ test("Film imports only planner-returned direct footage and verifies playback be
   assert.match(core, /could not check existing project files: " \+ safeString\(existingError\.message, 240\)/);
 });
 
-test("Nairobi street-life production rejects unrelated locations and subjects before import", async () => {
+test("Nairobi and street-life relevance are handled by shared research, not client phrase filters", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /const asksForNairobi/);
-  assert.match(workspace, /const cityVerified = !asksForNairobi/);
-  assert.match(workspace, /const streetLifeVerified = !asksForStreetLife/);
-  assert.match(workspace, /sizeValid && cityVerified && streetLifeVerified/);
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.doesNotMatch(workspace, /asksForNairobi|asksForStreetLife|cityVerified|streetLifeVerified/);
+  assert.match(core, /extractRequestedRecordingPlace/);
+  assert.match(core, /requestedPlace && !locationEvidence/);
 });
 
 test("Film auto-director scene analysis is time-bounded and cannot hold production open indefinitely", async () => {
