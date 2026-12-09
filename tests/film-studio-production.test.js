@@ -513,15 +513,14 @@ test("Film research is authorized by NYX CORE and shared with the active Film wo
   assert.match(core, /body\.action === "film_research"/);
 });
 
-test("direct publisher video files can be imported privately after topic checks without location metadata", async () => {
+test("direct publisher video imports use planner evidence and do not require filming-location metadata", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(workspace, /isDirectPublisherFile = source\.resourceType === "video" && Boolean\(source\.downloadUrl\) && !playerOnlySource/);
   assert.ok(workspace.includes("const playerOnlySource = /"));
   assert.match(workspace, /!playerOnlySource/);
-  assert.doesNotMatch(workspace, /source\.verified === true/);
-  assert.doesNotMatch(workspace, /!requiresKenyaLocationEvidence \|\| Boolean\(source\.locationEvidence\)/);
-  assert.match(workspace, /Filming location is optional metadata/);
+  assert.doesNotMatch(workspace, /source\.verified === true|requiresKenyaLocationEvidence/);
+  assert.match(workspace, /NYX CORE already evaluated subject and named-place relevance/);
   assert.match(core, /Search-result metadata suggests a Kenya protest\/public-unrest connection/);
   assert.match(core, /filmingLocationStatus: kenyaRequest \? \(publisherLocation \? "verified" : "unverified"\)/);
 });
@@ -550,12 +549,14 @@ test("pending Film production commands survive refreshes within their project", 
 });
 
 
-test("nationwide Kenya footage imports prioritize different recording locations", async () => {
+test("nationwide Kenya footage diversity is selected in NYX CORE, not the browser", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /requestsNationwideCoverage/);
-  assert.match(workspace, /seenRecordingLocations/);
-  assert.match(workspace, /selectedResearchSources\.length >= 5/);
-  assert.match(workspace, /county:/);
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /const isKenyaWide =/);
+  assert.match(core, /buildKenyaCountySearchBatches\(\)/);
+  assert.match(core, /const seenLocations = new Set<string>\(\)/);
+  assert.match(core, /selected\.length >= 5/);
+  assert.doesNotMatch(workspace, /requestsNationwideCoverage|seenRecordingLocations/);
 });
 
 
@@ -587,7 +588,7 @@ test("matching Kenya footage is not rejected or deleted because filming location
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.ok(core.includes("return /finance\\s*bill|anti.?finance|tax.?hike|tax.?bill|finance.?bill.?2024|proposed.?tax/i.test(searchable);"));
   assert.match(core, /verified: Boolean\(contentEvidence\)/);
-  assert.match(workspace, /Filming location is optional metadata/);
+  assert.match(workspace, /NYX CORE already evaluated subject and named-place relevance/);
   const eligibilityStart = workspace.indexOf("const researchSources = allResearchSources.filter");
   const eligibilityEnd = workspace.indexOf("// Player-only previews remain reference leads", eligibilityStart);
   const eligibility = workspace.slice(eligibilityStart, eligibilityEnd);
