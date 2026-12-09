@@ -61,13 +61,20 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
       (async () => {
         setBusy("assemble"); setError(""); setStatus("Loading saved audiobook chapters…");
         try {
-          const assets = await listProjectAssets({ projectId, studioId: "audiobooks" });
-          const candidates = assets.filter(asset => asset.asset_type === "audio" &&
-            asset.metadata?.deliverableType === "audiobook-chapter-wav" && asset.signedUrl);
+          const assets = await listProjectAssets({ projectId });
+          const requestedChapterIds = Array.isArray(params.chapterAudioAssetIds)
+            ? new Set(params.chapterAudioAssetIds.filter(id => typeof id === "string" && id))
+            : null;
+          const candidates = requestedChapterIds?.size
+            ? assets.filter(asset => requestedChapterIds.has(asset.id) && asset.asset_type === "audio" && asset.signedUrl)
+            : assets.filter(asset => asset.studio_id === "audiobooks" && asset.asset_type === "audio" &&
+                asset.metadata?.deliverableType === "audiobook-chapter-wav" && asset.signedUrl);
           const nextTitle = String(params.title || candidates[0]?.metadata?.bookTitle || title || "NYX Audiobook").trim();
-          const chapterAssets = candidates
-            .filter(asset => String(asset.metadata?.bookTitle || "").trim().toLowerCase() === nextTitle.toLowerCase())
-            .sort((a, b) => Number(a.metadata?.chapterIndex ?? 0) - Number(b.metadata?.chapterIndex ?? 0));
+          const chapterAssets = requestedChapterIds?.size
+            ? candidates.sort((a, b) => Number(a.metadata?.chapterIndex ?? 0) - Number(b.metadata?.chapterIndex ?? 0))
+            : candidates
+                .filter(asset => String(asset.metadata?.bookTitle || "").trim().toLowerCase() === nextTitle.toLowerCase())
+                .sort((a, b) => Number(a.metadata?.chapterIndex ?? 0) - Number(b.metadata?.chapterIndex ?? 0));
           if (!chapterAssets.length) {
             throw new Error("No saved chapter WAVs for “" + nextTitle + "” were found in this project. Narrate its chapters first.");
           }
