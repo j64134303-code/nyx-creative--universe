@@ -2713,7 +2713,7 @@ export default function StudioWorkspace({
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
-        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "voice" && ["generate_voice"].includes(operation.operation)) && <VoiceProductionWorkspace
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "voice" && ["generate_voice","direct_performance"].includes(operation.operation)) && <VoiceProductionWorkspace
           execution={{...studioExecution, studioId: "voice"}}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
