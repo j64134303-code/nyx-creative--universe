@@ -7587,17 +7587,17 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!serviceRoleKey) throw new Error("Secure character storage is not configured. No image was saved.");
   const admin = createClient(SUPABASE_URL, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
-  const references: string[] = [];
+  const references: Array<{ type: "image_url"; image_url: { url: string } }> = [];
   if (referenceIds.length) {
     const { data: rows, error } = await admin.from("nyx_project_assets").select("id, storage_bucket, storage_path")
       .in("id", referenceIds).eq("project_id", projectId).eq("user_id", user.id).eq("asset_type", "image");
     if (error) throw new Error("NYX could not load the approved character reference images.");
     for (const row of rows || []) {
       const { data: signed, error: signError } = await admin.storage.from(row.storage_bucket || "nyx-project-assets").createSignedUrl(row.storage_path, 600);
-      if (!signError && signed?.signedUrl) references.push(signed.signedUrl);
+      if (!signError && signed?.signedUrl) references.push({ type: "image_url", image_url: { url: signed.signedUrl } });
     }
   }
-  const model = safeString(Deno.env.get("OPENROUTER_IMAGE_MODEL"), 120) || "openai/gpt-image-2.6-flare";
+  const model = safeString(Deno.env.get("OPENROUTER_IMAGE_MODEL"), 120) || "openai/gpt-image-1";
   const prompt = [
     "Create a production-ready original character reference sheet for a film.",
     "Show one character only, full body, readable silhouette, neutral uncluttered studio background.",
