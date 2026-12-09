@@ -163,44 +163,41 @@ export async function verifyResearchMediaPlayback(asset) {
 
 async function verifyPlayableVideoUrl(url) {
   return new Promise((resolve, reject) => {
-      const video = document.createElement("video");
-      let duration = 0, seeked = false, frameReady = false, settled = false;
-      const timeout = setTimeout(() => finish(new Error("The downloaded file could not be decoded and seeked by the browser. NYX did not import it.")), 15000);
-      const finish = (error, value) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timeout);
-        video.pause();
-        video.removeAttribute("src");
-        video.load();
-        if (error) reject(error); else resolve(value);
-      };
-      const complete = () => {
-        if (seeked && frameReady && video.videoWidth > 0 && video.videoHeight > 0) finish(null, duration);
-      };
-      video.preload = "metadata";
-      video.muted = true;
-      video.playsInline = true;
-      video.onloadedmetadata = () => {
-        duration = Number(video.duration);
-        if (!Number.isFinite(duration) || duration <= 0) {
-          finish(new Error("The downloaded file has no readable video duration."));
-          return;
-        }
-        const target = Math.min(Math.max(0.05, duration * 0.25), Math.max(0.05, duration - 0.05));
-        try { video.currentTime = target; }
-        catch { finish(new Error("The downloaded file cannot seek to a video frame.")); }
-      };
-      video.onloadeddata = () => { frameReady = video.readyState >= 2; complete(); };
-      video.oncanplay = () => { frameReady = video.readyState >= 2; complete(); };
-      video.onseeked = () => { seeked = true; complete(); };
-      video.onerror = () => finish(new Error("The downloaded file is not playable in this browser or uses an unsupported codec."));
-      video.src = url;
+    const video = document.createElement("video");
+    let duration = 0, seeked = false, frameReady = false, settled = false;
+    const timeout = setTimeout(() => finish(new Error("The stored video could not be decoded and seeked by the browser.")), 15000);
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      video.pause();
+      video.removeAttribute("src");
       video.load();
-    });
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
+      if (error) reject(error); else resolve(value);
+    };
+    const complete = () => {
+      if (seeked && frameReady && video.videoWidth > 0 && video.videoHeight > 0) finish(null, duration);
+    };
+    video.preload = "metadata";
+    video.muted = true;
+    video.playsInline = true;
+    video.onloadedmetadata = () => {
+      duration = Number(video.duration);
+      if (!Number.isFinite(duration) || duration <= 0) {
+        finish(new Error("The stored video has no readable duration."));
+        return;
+      }
+      const target = Math.min(Math.max(0.05, duration * 0.25), Math.max(0.05, duration - 0.05));
+      try { video.currentTime = target; }
+      catch { finish(new Error("The stored video cannot seek to a playable frame.")); }
+    };
+    video.onloadeddata = () => { frameReady = video.readyState >= 2; complete(); };
+    video.oncanplay = () => { frameReady = video.readyState >= 2; complete(); };
+    video.onseeked = () => { seeked = true; complete(); };
+    video.onerror = () => finish(new Error("The stored video is not playable in this browser or uses an unsupported codec."));
+    video.src = url;
+    video.load();
+  });
 }
 
 export async function deleteProjectAsset(asset) {
