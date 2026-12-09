@@ -24,10 +24,10 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,execu
     setMixBusy(true);setMixError("");setStatus("Audio Studio is loading the assigned project tracks…");
     try{
      const inventory=await listProjectAssets({projectId});
-     const requestedIds=Array.isArray(p.assetIds)&&p.assetIds.length?new Set(p.assetIds.filter(id=>typeof id==="string")):null;
-     const sourceAssets=inventory.filter(asset=>asset.asset_type==="audio"&&asset.signedUrl&&(!requestedIds||requestedIds.has(asset.id)))
-      .filter(asset=>requestedIds?.has(asset.id)||asset.metadata?.deliverableType!=="multitrack-stereo-mix-wav")
-      .slice(0,12);
+     const requestedIds=new Set(Array.isArray(p.assetIds)?p.assetIds.filter(id=>typeof id==="string"&&inventory.some(asset=>asset.id===id)):[]);
+     if(!requestedIds.size)throw new Error("Audio mix was not started: NYX did not provide exact saved source-audio IDs. No unrelated project audio was selected.");
+     const sourceAssets=inventory.filter(asset=>asset.asset_type==="audio"&&asset.signedUrl&&requestedIds.has(asset.id)&&asset.metadata?.deliverableType!=="multitrack-stereo-mix-wav").slice(0,12);
+     if(sourceAssets.length!==requestedIds.size)throw new Error("One or more assigned source-audio files are missing or unavailable. Audio Studio stopped rather than substituting unrelated files.");
      if(!sourceAssets.length)throw new Error("No usable saved audio tracks were assigned to this mix. Save or import the source audio into this project first.");
      const settings=Array.isArray(p.trackSettings)?p.trackSettings:[];
      const loaded=[];

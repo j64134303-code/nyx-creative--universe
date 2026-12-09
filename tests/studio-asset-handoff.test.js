@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = path => readFile(new URL(path, import.meta.url), "utf8");
+
+test("cross-studio handoffs resolve voice scripts from complete written deliverables", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /completeScriptDeliverable/);
+  assert.match(workspace, /parameters\.script = completeScriptText/);
+  assert.match(workspace, /\|\| \/\^asset:/);
+  assert.match(workspace, /savedAssetInventory/);
+});
+
+test("Audio Studio refuses to mix guessed or unrelated project audio", async () => {
+  const audio = await read("../src/studios/AudioProductionWorkspace.jsx");
+  assert.match(audio, /const requestedIds=new Set\(Array\.isArray\(p\.assetIds\)/);
+  assert.match(audio, /did not provide exact saved source-audio IDs/);
+  assert.match(audio, /requestedIds\.has\(asset\.id\)/);
+  assert.doesNotMatch(audio, /!requestedIds\|\|requestedIds\.has/);
+});
+
+test("chat-generated Comedy scripts are saved as project assets", async () => {
+  const comedy = await read("../src/studios/ComedyProductionWorkspace.jsx");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(comedy, /saveProjectAsset/);
+  assert.match(comedy, /deliverableType: "comedy-script"/);
+  assert.match(comedy, /onProjectSaved\?\.\(asset\)/);
+  assert.match(workspace, /ComedyProductionWorkspace[\s\S]*?onProjectSaved=\{handleStudioProjectAssetSaved\}/);
+});
+
+test("specialist studios execute one at a time and Film waits for confirmed saved assets", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /function dispatchNextStudioOperation\(\)/);
+  assert.match(workspace, /activeStudioOperationRef\.current = \{ executionId, studioId: operation\.studioId/);
+  assert.match(workspace, /function handleStudioProjectAssetSaved\(asset\)/);
+  assert.match(workspace, /listProjectAssets\(\{ projectId: activeProjectId \}\)/);
+  assert.match(workspace, /dispatchNextStudioOperation\(\)/);
+  assert.match(workspace, /studioExecutionQueueRef\.current\.filmCommand = nextFilmEditCommand/);
+  assert.match(workspace, /if \(queue\.filmCommand\) setFilmEditCommand\(queue\.filmCommand\)/);
+  assert.match(workspace, /Later studios and Film rendering were not started/);
+  assert.match(workspace, /onProjectSaved=\{handleStudioProjectAssetSaved\}/);
+});
+
+test("dependent Audio and Animation operations receive saved upstream asset IDs", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /completedAudioIds/);
+  assert.match(workspace, /parameters\.assetIds = \[\.\.\.new Set/);
+  assert.match(workspace, /characterAsset\.id/);
+  assert.match(workspace, /asset\.metadata\?\.identityReference === true/);
+});
