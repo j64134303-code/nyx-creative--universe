@@ -1259,7 +1259,7 @@ test("Film character creation generates and stores a reusable visual identity th
   const characterEngine = await read("../src/studios/CharacterCreationEngine.js");
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const planner = await read("../src/studios/StudioEngine.js");
-  assert.match(workspace, /operation === "generate_character"/);
+  assert.match(workspace, /operation\?\.operation === "generate_character"/);
   assert.match(workspace, /generateCharacterReference\(/);
   assert.match(workspace, /identityReference/);
   assert.match(characterEngine, /action: "character_generate_image"/);
@@ -1268,7 +1268,7 @@ test("Film character creation generates and stores a reusable visual identity th
   assert.match(core, /references\.push\(\{ type: "image_url", image_url: \{ url: signed\.signedUrl \} \}\)/);
   assert.match(core, /storage\.from\("nyx-project-assets"\)\.upload\(storagePath, bytes/);
   assert.match(core, /createdBy: "nyx-character-generation-engine"/);
-  assert.match(planner, /operation generate_character/);
+  assert.match(core, /operation generate_character and parameters characterName, visualPrompt and characterBible/);
 });
 
 test("a direct caption edit changes only one overlay on the existing timeline", async () => {
