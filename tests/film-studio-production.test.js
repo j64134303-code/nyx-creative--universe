@@ -973,7 +973,7 @@ test("Original AI-video intent survives short follow-ups and explicit no-AI inst
   assert.match(workspace, /operation\.operation === "generate_video"/);
   assert.match(workspace, /executionPlan\?\.mode === "create"/);
   assert.match(core, /generate_video/);
-  assert.match(workspace, /buildOriginalVideoPrompt\(previousMessages, creatorMessage\)/);
+  assert.match(workspace, /buildOriginalVideoPrompt\(projectHistoryMessages, creatorMessage\)/);
 });
 
 test("Original AI-video requests bypass external footage research and go straight to the credit estimate", async () => {
@@ -1013,7 +1013,7 @@ test("Original AI-video generation sends one deduplicated brief within Kling's 1
   const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(workspace, /export function buildOriginalVideoPrompt/);
-  assert.match(workspace, /buildOriginalVideoPrompt\(previousMessages, creatorMessage\)/);
+  assert.match(workspace, /buildOriginalVideoPrompt\(projectHistoryMessages, creatorMessage\)/);
   assert.match(workspace, /latestBrief\.slice\(0, 1000\)/);
   assert.doesNotMatch(workspace, /\.join\("\\n\\n"\)\.slice\(-16000\)/);
   assert.match(generator, /const approvedPrompt = String\(prompt \|\| request\?\.prompt \|\| ""\)\.trim\(\)\.slice\(0, 1000\)/);
@@ -1596,7 +1596,7 @@ test("Film render confirmations retain the original brief and requested runtime"
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /const requestsFreshFilmTimeline = filmOperations\.some\(operation =>/);
   assert.match(workspace, /\["create_timeline", "render_video"\]\.includes\(operation\.operation\)/);
-  assert.match(workspace, /buildOriginalVideoPrompt\(previousMessages, creatorMessage\)/);
+  assert.match(workspace, /buildOriginalVideoPrompt\(projectHistoryMessages, creatorMessage\)/);
   assert.match(workspace, /filmPlanParameters\.targetDuration \?\? filmPlanParameters\.durationSeconds/);
   assert.match(workspace, /targetDuration: Math\.min\(3600, Math\.max\(15, requestedFilmDuration\)\)/);
   assert.match(workspace, /preserveTimeline: executionPlan\?\.mode !== "create" && executionPlan\?\.preserveExistingAssets !== false && !requestsFreshFilmTimeline/);
