@@ -6,11 +6,13 @@ const TYPES=[["all","Everything"],["images","Images"],["videos","Videos"],["news
 function safeName(value){return String(value||"research").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").slice(0,60)||"research";}
 function mediaKind(source){
  const type=String(source?.resourceType||"").toLowerCase();
- if(type==="video"||type==="image"||type==="audio")return type;\n if(type==="document"||type==="dataset")return "document";
+ if(type==="video"||type==="image"||type==="audio")return type;
+ if(type==="document"||type==="dataset")return "document";
  const url=String(source?.downloadUrl||source?.url||"").toLowerCase().split("?")[0];
- if(/\\.(mp4|webm|mov|m4v|ogv)$/.test(url))return "video";
- if(/\\.(jpe?g|png|gif|webp|svg)$/.test(url))return "image";
- if(/\\.(mp3|wav|m4a|ogg|flac|aac)$/.test(url))return "audio";\n if(/\\.(pdf|docx?|xlsx?|pptx?|epub|csv|json|txt)$/.test(url))return "document";
+ if(/\.(mp4|webm|mov|m4v|ogv)$/.test(url))return "video";
+ if(/\.(jpe?g|png|gif|webp|svg)$/.test(url))return "image";
+ if(/\.(mp3|wav|m4a|ogg|flac|aac)$/.test(url))return "audio";
+ if(/\.(pdf|docx?|xlsx?|pptx?|epub|csv|json|txt)$/.test(url))return "document";
  return "";
 }
 function reportMarkdown(query,studioId,research){const lines=["# NYX Research Report","","**Studio:** "+studioId,"**Research request:** "+query,"**Generated:** "+new Date().toISOString(),""];for(const source of research.sources||[]){lines.push("## "+(source.title||"Untitled source"),"",source.description||source.snippet||"", "",source.url||"",source.platform?"Platform: "+source.platform:"",source.creator?"Creator: "+source.creator:"",source.publishedDate?"Published: "+source.publishedDate:"",source.license?"Licence: "+source.license:"",source.reuseStatus?"Reuse status: "+source.reuseStatus:"","---","");}return lines.join("\n");}
@@ -56,7 +58,7 @@ export default function ResearchProductionWorkspace({studioId,projectId,onProjec
     .then(asset=>{onProjectSaved?.(asset);setStatus(count+" sources found. Research report saved to NYX Project Files.");})
     .catch(err=>setStatus(count+" sources found, but the research report could not be saved: "+(err.message||"save failed")));
   }
-  const explicitlyRequestsImport=/\\b(download|import|save|add|bring|retrieve|fetch)\\b/i.test(nextQuery)&&/\\b(video|videos|footage|clip|clips|image|images|photo|photos|audio|music|sound|media|document|documents|pdf|file|files)\\b/i.test(nextQuery);
+  const explicitlyRequestsImport=/\b(download|import|save|add|bring|retrieve|fetch)\b/i.test(nextQuery)&&/\b(video|videos|footage|clip|clips|image|images|photo|photos|audio|music|sound|media|document|documents|pdf|file|files)\b/i.test(nextQuery);
   if(explicitlyRequestsImport&&studioId!=="film"&&projectId&&handledAutoImport.current!==execution.id){
    handledAutoImport.current=execution.id;
    const candidates=(nextResults.sources||[]).filter(source=>source.downloadUrl&&source.url&&mediaKind(source));
