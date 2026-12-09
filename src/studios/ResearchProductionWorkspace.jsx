@@ -61,7 +61,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
   // Import only when the structured plan explicitly authorizes it.
   // Natural-language interpretation belongs to NYX CORE, not client-side keyword matching.
   const explicitlyRequestsImport = operation.parameters?.importMedia === true;
-  if(explicitlyRequestsImport&&projectId&&handledAutoImport.current!==execution.id){
+  if(explicitlyRequestsImport&&requestingStudioId!=="film"&&projectId&&handledAutoImport.current!==execution.id){
    handledAutoImport.current=execution.id;
    const candidates=(nextResults.sources||[]).filter(source=>source.downloadUrl&&source.url&&mediaKind(source));
    (async()=>{
