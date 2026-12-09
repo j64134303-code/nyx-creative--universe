@@ -1610,17 +1610,17 @@ function buildOrchestrationFromExecutionPlan(
     ),
     ...operationStudioIds
   ]);
+  // Every studio with a concrete executable operation must survive orchestration.
+  // Prioritize assigned work over optional UI selections, then apply the global
+  // twelve-studio cap (one lead plus up to eleven supporting studios).
   const supporting = [...requestedSupport]
     .filter(studioId => studioId !== leadStudioId && operationStudioIds.has(studioId))
-    .slice(0, 5);
-  if (researchAuthorized && leadStudioId !== "research" && !supporting.includes("research")) {
-    supporting.push("research");
-  }
+    .slice(0, MAX_SELECTED_STUDIOS - 1);
 
   const selectedStudios = [
     leadStudioId,
-    ...input.selectedStudios.filter(studioId => studioId !== leadStudioId && Boolean(getStudio(studioId))),
-    ...supporting
+    ...supporting,
+    ...input.selectedStudios.filter(studioId => studioId !== leadStudioId && Boolean(getStudio(studioId)))
   ].filter((studioId, index, all) => all.indexOf(studioId) === index).slice(0, MAX_SELECTED_STUDIOS);
 
   const responsibilities = buildStudioResponsibilities(selectedStudios, leadStudioId);
