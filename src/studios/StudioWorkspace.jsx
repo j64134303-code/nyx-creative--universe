@@ -2836,11 +2836,11 @@ export default function StudioWorkspace({
                 </div>
               ))}
 
-              {item.sources?.length > 0 && (
+              {(item.sources || item.metadata?.sources || []).length > 0 && (
                 <details className="nyx-chat-sources">
-                  <summary>Research sources, images & playable previews ({item.sources.filter(source => source.url).length})</summary>
+                  <summary>Research sources, images & playable previews ({(item.sources || item.metadata?.sources || []).filter(source => source.url).length})</summary>
 
-                  {item.sources.map((source, index) => (
+                  {(item.sources || item.metadata?.sources || []).map((source, index) => (
                     source.url ? <MediaSourceCard key={index} source={source} onImport={handleResearchSourceImport} importing={assetBusy} /> : null
                   ))}
                 </details>
