@@ -72,6 +72,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, exe
     if (!operation) return;
     const deliverables = (execution.output?.deliverables || []).filter(item =>
       typeof item.content === "string" && item.content.trim() &&
+      !/audiobook/i.test(String(item.type || "") + " " + String(item.title || "")) &&
       /script|chapter|book|story/i.test(String(item.type || "") + " " + String(item.title || ""))
     );
     if (!deliverables.length) {
