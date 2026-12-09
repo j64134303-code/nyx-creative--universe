@@ -1642,3 +1642,23 @@ test("Film footage relevance does not hardcode Nairobi or street-life phrase fil
   assert.doesNotMatch(directImport, /nairobi|street\\s\*life|city\\s\*life|urban\\s\*life/i);
   assert.match(directImport, /source\?\.verified !== true/);
 });
+
+test("Film audio preparation does not stop the Auto Director before visual timeline assembly", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /if \(!autoCommand\.autoAudioWithEdit && !autoCommand\.autoDirector\) return/);
+  assert.match(editor, /setAutoAudioPending\(true\)/);
+  assert.match(editor, /if \(!autoExportId \|\| autoAudioPending/);
+});
+
+test("Film meme image research imports licensed assets and connects them to overlay layers", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const assets = await read("../src/studios/ProjectAssets.js");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(workspace, /searchFilmVisualReferences\(memeBrief\)/);
+  assert.match(workspace, /canImportFilmImageReference\(source\) && source\.reuseStatus === "reuse-cleared"/);
+  assert.match(workspace, /source: \{ \.\.\.source, memeOverlay: true \}/);
+  assert.match(assets, /memeOverlay: source\.memeOverlay === true/);
+  assert.match(core, /memeOverlay: body\.memeOverlay === true/);
+  assert.match(editor, /asset\.metadata\?\.memeOverlay === true/);
+});
