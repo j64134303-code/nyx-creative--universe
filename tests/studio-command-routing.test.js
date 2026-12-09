@@ -11,6 +11,16 @@ const components=[
  ["animation","AnimationProductionWorkspace"],["marketing","MarketingProductionWorkspace"]
 ];
 
+test("research handoffs are semantic and execute inside the requesting studio project",()=>{
+ const research=readFileSync(new URL("../src/studios/ResearchProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.doesNotMatch(core,/const RESEARCH_KEYWORDS/);
+ assert.match(core,/function detectResearchRequest\(_message: string\): boolean \{\s*return false;/);
+ assert.match(workspace,/execution=\{studioExecution \? \{ \.\.\.studioExecution, studioId: "research" \} : null\}/);
+ assert.match(workspace,/requestingStudioId=\{studioId\}/);
+ assert.match(research,/operation\.parameters\?\.importMedia === true/);
+ assert.doesNotMatch(research,/explicitlyRequestsImport=.*test\(nextQuery\)/);
+ assert.match(research,/studioId:requestingStudioId/);
+});
 test("studio chat hands its structured execution plan to every production workspace",()=>{
  assert.match(workspace,/setStudioExecution\(\{/);
  for(const [id,name] of components){
