@@ -145,3 +145,9 @@ test("Music chat can request a real instrumental mix and separate saved stems",(
  assert.match(engine,/label:"Chord pad"/);
  assert.match(engine,/label:"Melody"/);
 });
+
+
+test("shared project manifest gives the planner exact asset IDs for production handoffs",()=>{
+ assert.match(workspace,/assetId: \$\{asset\.id\}/);
+ assert.match(core,/include their exact assetIds/);
+});
