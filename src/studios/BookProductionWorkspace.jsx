@@ -17,7 +17,8 @@ function safeName(value) {
   return String(value || "nyx-book").normalize("NFKD").replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "nyx-book";
 }
 
-export default function BookProductionWorkspace({ projectId, onProjectSaved, execution }) {\n  const handledExecution = useRef("");
+export default function BookProductionWorkspace({ projectId, onProjectSaved, execution }) {
+  const handledExecution = useRef("");
   const [title, setTitle] = useState("Untitled Book");
   const [author, setAuthor] = useState("");
   const [description, setDescription] = useState("");
