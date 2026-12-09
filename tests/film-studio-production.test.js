@@ -1689,3 +1689,14 @@ test("Film meme image research imports licensed assets and connects them to over
   assert.match(core, /memeOverlay: body\.memeOverlay === true/);
   assert.match(editor, /asset\.metadata\?\.memeOverlay === true/);
 });
+
+
+test("Film editor shares source-video metadata reads across refreshed asset arrays", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /const videoDurationReadCache = new Map\(\)/);
+  assert.match(editor, /function readVideoDurationOnce\(asset\)/);
+  assert.match(editor, /videoDurationReadCache\.has\(key\)/);
+  assert.match(editor, /videoDurationReadCache\.set\(key, pending\)/);
+  assert.match(editor, /readVideoDurationOnce\(asset\)\.then\(duration =>/);
+  assert.match(editor, /const known = Number\(asset\?\.metadata\?\.durationSeconds\)/);
+});
