@@ -7791,7 +7791,7 @@ async function handleFilmMusicSearchRequest(request: Request, body: Record<strin
       signal: controller.signal,
       body: JSON.stringify({
         api_key: TAVILY_API_KEY,
-        query: query + " official music track cover version male vocal Bandcamp SoundCloud artist",
+        query,
         topic: "general",
         search_depth: "basic",
         max_results: 8,
