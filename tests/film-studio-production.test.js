@@ -1564,3 +1564,24 @@ test("general Kenya city footage searches are not replaced by Kenya protest-even
   assert.match(core, /const eventTerms = isKenyaEventRequest \? KENYA_EVENT_SEARCH_TERMS : topicTerms/);
   assert.match(core, /\.\.\.\(isKenyaEventRequest \? \["Kenya protests filetype:video"/);
 });
+
+test("Film imports retry valid Internet Archive files through the item's verified storage mirrors", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /archive\.org\/metadata\//);
+  assert.match(core, /fileNameFromUrl/);
+  assert.match(core, /exactFile/);
+  assert.match(core, /item\?\.d1, item\?\.d2/);
+  assert.match(core, /downloadAttempts/);
+  assert.match(core, /available source routes/);
+});
+
+test("Film creation preserves the requested runtime and rejects invalid source durations safely", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const director = await read("../src/studios/FilmAutoDirector.js");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(workspace, /inferTargetRuntime\(filmProductionMessage, 60\)/);
+  assert.doesNotMatch(workspace, /targetDuration: 180/);
+  assert.match(director, /Number\.isFinite\(rawDuration\) && rawDuration > 0/);
+  assert.match(director, /Number\.isFinite\(requestedDuration\) && requestedDuration > 0/);
+  assert.match(editor, /Number\.isFinite\(Number\(directorPlan\.plannedSeconds\)\)/);
+});
