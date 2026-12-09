@@ -4961,63 +4961,123 @@ function formatNestedJSONResponse(value: string): string {
 
   return render(parsed).trim() || value;
 }
+function parseNestedResponsePayload(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("{")) return null;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    return isPlainObject(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 function validateNYXStructuredOutput(
   value: unknown,
   fallbackResponse: string
 ): NYXStructuredOutput {
   if (!isPlainObject(value)) {
-    return createEmptyStructuredOutput(
-      fallbackResponse
-    );
+    return createEmptyStructuredOutput(fallbackResponse);
   }
 
-  const response = formatNestedJSONResponse(getSafeText(
-    value.response,
-    fallbackResponse,
-    12000
-  ));
+  // Some provider responses incorrectly serialize the whole work order inside
+  // the response field. Recover that machine data before formatting it for UI;
+  // otherwise the creator sees a convincing Markdown roster while no executor
+  // receives any operations.
+  const rawResponse = getSafeText(value.response, fallbackResponse, 12000);
+  const nestedPayload = parseNestedResponsePayload(rawResponse);
+  const topPlan = isPlainObject(value.executionPlan) ? value.executionPlan : null;
+  const nestedPlan = isPlainObject(nestedPayload?.executionPlan)
+    ? nestedPayload.executionPlan
+    : nestedPayload;
+  const topOperations = topPlan && Array.isArray(topPlan.operations) ? topPlan.operations : [];
+  const nestedOperations = nestedPlan && Array.isArray(nestedPlan.operations) ? nestedPlan.operations : [];
+  const rawPlan = topOperations.length ? topPlan! : (nestedPlan || topPlan || {});
+  const rawOperations = Array.isArray(rawPlan.operations) ? rawPlan.operations : [];
+  const operations = rawOperations
+    .slice(0, 24)
+    .filter(isPlainObject)
+    .map((operation) => ({
+      studioId: getSafeText(operation.studioId, "unknown", 80),
+      operation: getSafeText(operation.operation, "complete_requested_work", 120),
+      parameters: isPlainObject(operation.parameters) ? operation.parameters : {},
+      dependsOn: getSafeArray(operation.dependsOn, 8)
+        .filter((item): item is string => typeof item === "string")
+        .map(item => item.slice(0, 80))
+    }));
+
+  const nestedHasWorkOrder = nestedOperations.length > 0 && topOperations.length === 0;
+  const response = nestedHasWorkOrder
+    ? getSafeText(
+        nestedPayload?.response || nestedPayload?.summary,
+        "NYX recovered the production work order and is preparing the assigned studios.",
+        12000
+      )
+    : formatNestedJSONResponse(rawResponse);
 
   const summary = getSafeText(
-    value.summary,
+    value.summary || nestedPayload?.summary,
     response,
     3000
   );
 
+  const rawFollowUp = value.followUpQuestion ?? nestedPayload?.followUpQuestion ?? nestedPayload?.question;
   const followUpQuestion =
-    typeof value.followUpQuestion === "string" &&
-    value.followUpQuestion.trim().length > 0
-      ? safeString(value.followUpQuestion, 1000)
+    typeof rawFollowUp === "string" && rawFollowUp.trim().length > 0
+      ? safeString(rawFollowUp, 1000)
       : null;
 
-  const rawPlan = isPlainObject(value.executionPlan) ? value.executionPlan : {};
   const allowedModes = ["conversation", "research", "edit", "create", "handoff", "clarification"];
-  const planMode = allowedModes.includes(String(rawPlan.mode)) ? rawPlan.mode as NYXExecutionPlan["mode"] : "conversation";
-  const operations = Array.isArray(rawPlan.operations)
-    ? rawPlan.operations.slice(0, 24).filter(isPlainObject).map((operation) => ({
-        studioId: getSafeText(operation.studioId, "unknown", 80),
-        operation: getSafeText(operation.operation, "complete_requested_work", 120),
-        parameters: isPlainObject(operation.parameters) ? operation.parameters : {},
-        dependsOn: getSafeArray(operation.dependsOn, 8).filter((item): item is string => typeof item === "string").map(item => item.slice(0, 80))
-      }))
-    : [];
+  const inferredMode = operations.some(operation =>
+    operation.studioId === "film" &&
+    ["create_timeline", "render_video", "generate_video"].includes(operation.operation)
+  ) ? "create" : operations.length > 1 ? "handoff" : "conversation";
+  const rawMode = rawPlan.mode ?? nestedPayload?.mode;
+  const planMode = allowedModes.includes(String(rawMode))
+    ? rawMode as NYXExecutionPlan["mode"]
+    : inferredMode;
+  const leadStudio = getSafeText(rawPlan.leadStudio || nestedPayload?.leadStudio, "unknown", 80);
+  const derivedSupport = [...new Set(operations.map(operation => operation.studioId))]
+    .filter(studioId => studioId !== leadStudio);
+  const rawSupport = Array.isArray(rawPlan.supportingStudios)
+    ? rawPlan.supportingStudios
+    : Array.isArray(nestedPayload?.supportingStudios)
+      ? nestedPayload.supportingStudios
+      : derivedSupport;
+  const deliverableValues = Array.isArray(value.deliverables) && value.deliverables.length
+    ? value.deliverables
+    : getSafeArray(nestedPayload?.deliverables, MAX_DELIVERABLES);
+  const sourceValues = Array.isArray(value.sources) && value.sources.length
+    ? value.sources
+    : getSafeArray(nestedPayload?.sources, MAX_SOURCES);
+  const productionValue = value.productionStatus || nestedPayload?.productionStatus;
 
   return {
     response,
     summary,
-    deliverables: getSafeArray(value.deliverables, MAX_DELIVERABLES),
-    sources: getSafeArray(value.sources, MAX_SOURCES),
+    deliverables: getSafeArray(deliverableValues, MAX_DELIVERABLES),
+    sources: getSafeArray(sourceValues, MAX_SOURCES),
     followUpQuestion,
-    productionStatus: getProductionStatus(value.productionStatus),
-    memoryUpdate: isPlainObject(value.memoryUpdate) ? value.memoryUpdate : null,
-    projectCanon: validateProjectCanon(value.projectCanon),
+    productionStatus: getProductionStatus(productionValue),
+    memoryUpdate: isPlainObject(value.memoryUpdate)
+      ? value.memoryUpdate
+      : isPlainObject(nestedPayload?.memoryUpdate) ? nestedPayload.memoryUpdate : null,
+    projectCanon: validateProjectCanon(value.projectCanon ?? nestedPayload?.projectCanon),
     executionPlan: {
       mode: planMode,
-      leadStudio: getSafeText(rawPlan.leadStudio, "unknown", 80),
-      supportingStudios: getSafeArray(rawPlan.supportingStudios, 6).filter((item): item is string => typeof item === "string").map(item => item.slice(0, 80)),
+      leadStudio,
+      supportingStudios: getSafeArray(rawSupport, 6)
+        .filter((item): item is string => typeof item === "string")
+        .map(item => item.slice(0, 80)),
       preserveExistingAssets: rawPlan.preserveExistingAssets !== false,
-      researchRequired: rawPlan.researchRequired === true,
+      researchRequired: rawPlan.researchRequired === true ||
+        nestedPayload?.researchRequired === true ||
+        operations.some(operation => operation.studioId === "research"),
       operations,
-      clarification: typeof rawPlan.clarification === "string" ? safeString(rawPlan.clarification, 1000) : null
+      clarification: typeof rawPlan.clarification === "string"
+        ? safeString(rawPlan.clarification, 1000)
+        : null
     }
   };
 }
