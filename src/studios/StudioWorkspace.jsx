@@ -2169,6 +2169,11 @@ export default function StudioWorkspace({
           margin-top: 9px;
         }
 
+        .nyx-chat-deliverables { margin: 10px 0; display: grid; gap: 8px; }
+        .nyx-chat-deliverable { border: 1px solid #49365f; border-radius: 9px; padding: 9px 11px; background: #171020; }
+        .nyx-chat-deliverable summary { cursor: pointer; color: #d9c2ee; font-size: 12px; font-weight: 600; }
+        .nyx-chat-deliverable p { color: #b9a9c8; font-size: 11px; margin: 7px 0; }
+        .nyx-chat-deliverable pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 520px; overflow: auto; color: #eee6f7; font: inherit; font-size: 12px; line-height: 1.6; margin: 8px 0 0; }
         .nyx-chat-sources {
           margin-top: 12px;
           padding-top: 9px;
@@ -2841,6 +2846,17 @@ export default function StudioWorkspace({
                 </details>
               )}
 
+              {Array.isArray(item.metadata?.deliverables) && item.metadata.deliverables.length > 0 && (
+                <div className="nyx-chat-deliverables">
+                  {item.metadata.deliverables.map((deliverable, index) => (
+                    <details key={deliverable.id || index} className="nyx-chat-deliverable" open={index === 0}>
+                      <summary>{deliverable.title || "NYX deliverable"} · {deliverable.status || "draft"}</summary>
+                      {deliverable.description && <p>{deliverable.description}</p>}
+                      {deliverable.content && <pre>{deliverable.content}</pre>}
+                    </details>
+                  ))}
+                </div>
+              )}
               {item.provider && studioId !== "film" && (
                 <small>Processed by {item.provider}</small>
               )}
