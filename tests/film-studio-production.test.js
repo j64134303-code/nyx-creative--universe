@@ -146,7 +146,7 @@ test("Film chat follow-up style requests are routed back through the automatic e
 
 test("Direct Film timeline edits use the shared NYX CORE controller before editor dispatch", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  const coreCall = workspace.indexOf("const coreFilmResponse = studioId === \"film\" ? await runStudioRequest(");
+  const coreCall = workspace.indexOf("const coreFilmResponse = await runStudioRequest(");
   const planRead = workspace.indexOf("let executionPlan = coreFilmResponse?.executionPlan", coreCall);
   const editorDispatch = workspace.indexOf("setFilmEditCommand({", planRead);
   assert.ok(coreCall >= 0 && planRead > coreCall && editorDispatch > planRead);
@@ -1234,7 +1234,7 @@ test("Preserving existing clips routes a Film speed edit to the editor, not rese
 
 test("Direct Film timeline commands pass through the shared NYX CORE chat controller before editor execution", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  const coreCall = workspace.indexOf("const coreFilmResponse = studioId === \"film\" ? await runStudioRequest(");
+  const coreCall = workspace.indexOf("const coreFilmResponse = await runStudioRequest(");
   const planRead = workspace.indexOf("let executionPlan = coreFilmResponse?.executionPlan", coreCall);
   const command = workspace.indexOf("setFilmEditCommand({", planRead);
   assert.ok(coreCall >= 0 && planRead > coreCall && command > planRead);
