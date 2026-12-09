@@ -1572,7 +1572,14 @@ export default function StudioWorkspace({
               parameters.outputFormat = String(parameters.outputFormat || parameters.format || "mp4").toLowerCase();
             }
             return { ...operation, operation: normalizedOperation, parameters };
-          })
+          }).concat(
+            executionPlan.mode === "create" &&
+            executionPlan.operations.some(item => item.studioId === "film" && ["create_timeline", "render_video"].includes(item.operation)) &&
+            executionPlan.operations.some(item => item.studioId === "audio" && item.operation === "create_sound_effect") &&
+            !executionPlan.operations.some(item => item.studioId === "audio" && item.operation === "mix_audio")
+              ? [{ studioId: "audio", operation: "mix_audio", parameters: { assetIds: [] }, dependsOn: [] }]
+              : []
+          )
         };
         plannedOperations = executionPlan.operations;
       }
