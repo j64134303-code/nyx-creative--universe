@@ -66,7 +66,7 @@ if(obstacles.some(o=>hit(player,o))){ended=true;status.textContent="Game over ·
 draw();requestAnimationFrame(loop);}
 window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if(["ArrowUp","w","W"," "].includes(e.key)&&!keys.has(e.key))jumpQueued=true;keys.add(e.key);});
 window.addEventListener("keyup",e=>keys.delete(e.key));
-document.querySelectorAll("[data-key]").forEach(b=>{const key=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();keys.add(key);});["pointerup","pointerleave","pointercancel"].forEach(n=>b.addEventListener(n,()=>keys.delete(key)));});
+document.querySelectorAll("[data-key]").forEach(b=>{const key=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();if(key==="ArrowUp")jumpQueued=true;keys.add(key);});["pointerup","pointerleave","pointercancel"].forEach(n=>b.addEventListener(n,()=>keys.delete(key)));});
 document.getElementById("restart").onclick=reset;reset();loop();})();
 </script></body></html>`;
 }
