@@ -10,6 +10,7 @@ import VoiceProductionWorkspace from "./VoiceProductionWorkspace";
 import ResearchProductionWorkspace from "./ResearchProductionWorkspace";
 import AudioProductionWorkspace from "./AudioProductionWorkspace";
 import AnimationProductionWorkspace from "./AnimationProductionWorkspace";
+import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
 
 class FilmWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -2704,6 +2705,10 @@ export default function StudioWorkspace({
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
         {studioId === "animation" && <AnimationProductionWorkspace
+          projectId={projectId}
+          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+        />}
+        {studioId === "marketing" && <MarketingProductionWorkspace
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
