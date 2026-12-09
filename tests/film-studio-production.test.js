@@ -1408,9 +1408,9 @@ test("end-to-end Film production planning requires executable Film operations in
 
 test("full productions save script and storyboard deliverables even when footage research is also requested", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /filmDocumentDeliverables = studioId === "film"/);
-  assert.match(workspace, /isTextOnlyProductionRequest \|\| filmDocumentDeliverables\.length > 0/);
-  assert.match(workspace, /createdBy: "nyx-film-production-deliverable"/);
+  assert.match(workspace, /studioDocumentDeliverables = Array\.isArray\(output\.deliverables\)/);
+  assert.match(workspace, /studioDocumentDeliverables\.length > 0 \|\| \(studioId === "film" && isTextOnlyProductionRequest\)/);
+  assert.match(workspace, /createdBy: "nyx-studio-deliverable", studioId/);
 });
 
 test("Film export reports unsupported browser and empty-timeline failures to the chat controller", async () => {
@@ -1732,7 +1732,7 @@ test("Every studio saves structured written deliverables into its own Project Fi
   assert.match(workspace, /const shouldSaveStudioDocuments = Boolean\(projectForRequest\)/);
   assert.match(workspace, /studioId,\s*file,\s*assetType: "document"/);
   assert.match(workspace, /createdBy: "nyx-studio-deliverable", studioId/);
-  assert.doesNotMatch(workspace, /const filmDocumentDeliverables = studioId === "film"/);
+  assert.match(workspace, /studioDocumentDeliverables = Array\.isArray\(output\.deliverables\)/);
 });
 
 
