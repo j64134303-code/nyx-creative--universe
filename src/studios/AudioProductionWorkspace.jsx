@@ -24,7 +24,7 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,execu
     setMixBusy(true);setMixError("");setStatus("Audio Studio is loading the assigned project tracks…");
     try{
      const inventory=await listProjectAssets({projectId});
-     const requestedIds=Array.isArray(p.assetIds)?new Set(p.assetIds.filter(id=>typeof id==="string")):null;
+     const requestedIds=Array.isArray(p.assetIds)&&p.assetIds.length?new Set(p.assetIds.filter(id=>typeof id==="string")):null;
      const sourceAssets=inventory.filter(asset=>asset.asset_type==="audio"&&asset.signedUrl&&(!requestedIds||requestedIds.has(asset.id)))
       .filter(asset=>requestedIds?.has(asset.id)||asset.metadata?.deliverableType!=="multitrack-stereo-mix-wav")
       .slice(0,12);
