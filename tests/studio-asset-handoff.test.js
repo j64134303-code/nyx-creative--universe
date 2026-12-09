@@ -26,7 +26,7 @@ test("chat-generated Comedy scripts are saved as project assets", async () => {
   assert.match(comedy, /saveProjectAsset/);
   assert.match(comedy, /deliverableType: "comedy-script"/);
   assert.match(comedy, /onProjectSaved\?\.\(asset\)/);
-  assert.match(workspace, /projectId=\{projectId\}[\s\S]*?onProjectSaved=\{asset => setProjectAssets/);
+  assert.match(workspace, /ComedyProductionWorkspace[\s\S]*?onProjectSaved=\{handleStudioProjectAssetSaved\}/);
 });
 
 test("specialist studios execute one at a time and Film waits for confirmed saved assets", async () => {
