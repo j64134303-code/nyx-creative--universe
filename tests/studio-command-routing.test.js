@@ -63,8 +63,8 @@ test("Marketing executes ad-copy requests as ad copy rather than creating an unr
  assert.match(marketing,/returnedDeliverables\.map/);
  assert.match(marketing,/Actual Marketing deliverables received/);
  assert.doesNotMatch(marketing,/templates\.map\(\(t,i\)=>\(/);
- assert.match(core,/Do not issue arrange_music, create_melody, mix_audio or master_audio as completed audio jobs/);
- assert.match(core,/Do not issue edit_audio, mix_audio or master_audio as completed jobs/);
+ assert.match(core,/Do not issue arrange_music, create_melody or master_audio as completed Music jobs/);
+ assert.match(core,/Use mix_audio only when the shared project contains the source audio files/);\n assert.match(core,/Do not issue edit_audio or master_audio as completed jobs/);
 });
 test("Character Studio image jobs execute when another studio leads the shared project",()=>{
  assert.match(workspace,/operation\?\.operation === "generate_character" && operation\?\.studioId === "characters"/);
@@ -88,4 +88,17 @@ test("research media import uses owner-scoped RLS for asset records and service 
  assert.match(handler,/admin\.storage\.from\("nyx-project-assets"\)\.upload/);
  assert.doesNotMatch(handler,/admin\.from\("nyx_project_assets"\)/);
  assert.doesNotMatch(handler,/if \(existing\)[\s\S]{0,250}if \(existing\)/);
+});
+
+
+test("Audio Production executes planner-assigned project mixes and persists a stereo WAV",()=>{
+ const audio=readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
+ const engine=readFileSync(new URL("../src/studios/AudioStudioEngine.js",import.meta.url),"utf8");
+ assert.match(workspace,/\["create_sound_effect","mix_audio"\]\.includes\(operation\.operation\)/);
+ assert.match(audio,/operation==="mix_audio"/);
+ assert.match(audio,/listProjectAssets\(\{projectId\}\)/);
+ assert.match(audio,/mixAudioTracks\(loaded/);
+ assert.match(audio,/deliverableType:"multitrack-stereo-mix-wav"/);
+ assert.match(engine,/export function mixAudioTracks/);
+ assert.match(engine,/encodeStereoWav/);
 });
