@@ -2281,53 +2281,49 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const failures = [];
           try {
             let originalCount = 0;
+            const composeOriginalFallback = async task => {
+              const durationSeconds = Math.max(15, Math.min(300, Number(autoCommand.targetDuration || duration || 30)));
+              const generatedFile = await createFilmAudioFile({
+                kind: task.type,
+                prompt: autoCommand.prompt,
+                durationSeconds,
+                commandId: autoCommand.id
+              });
+              const generatedAsset = await onSaveAudio(generatedFile, {
+                createdBy: "nyx-offline-film-audio-composer",
+                autoCommandId: autoCommand.id,
+                compositionType: task.type === "music" ? "procedural-original-score" : "procedural-original-soundscape",
+                prompt: String(autoCommand.prompt || "").slice(0, 1200),
+                durationSeconds,
+                sampleRate: 24000,
+                channels: 1,
+                generatedLocally: true,
+                noExternalProvider: true
+              });
+              if (!generatedAsset?.id) throw new Error("The generated audio could not be saved to Project Files.");
+              setAudioTracks(current => [...current, {
+                id: "nyx-generated-audio-" + autoCommand.id + "-" + task.type + "-" + importedCount,
+                assetId: generatedAsset.id,
+                autoCommandId: autoCommand.id,
+                type: task.type,
+                startAt: Math.max(0, Number(task.startAt) || 0),
+                inPoint: 0,
+                outPoint: null,
+                volume: task.type === "music" ? 30 : 62,
+                fadeIn: task.type === "music" ? 1.2 : 0.15,
+                fadeOut: task.type === "music" ? 2 : 0.8,
+                muted: false,
+                solo: false,
+                pan: 0,
+                bass: 0,
+                treble: 0,
+                playbackRate: task.type === "music" ? clamp(autoCommand.musicPlaybackRate ?? 1, 0.5, 4) : 1
+              }]);
+              if (task.type === "music") setMusicId(generatedAsset.id);
+              importedCount += 1;
+              originalCount += 1;
+            };
             for (const task of tasks) {
-              // Compose an original, royalty-free procedural cue on-device first.
-              // This is real rendered WAV audio, not a prompt-only placeholder.
-              try {
-                const generatedFile = await createFilmAudioFile({
-                  kind: task.type,
-                  prompt: autoCommand.prompt,
-                  durationSeconds: Math.max(15, Math.min(300, Number(autoCommand.targetDuration || duration || 30))),
-                  commandId: autoCommand.id
-                });
-                const generatedAsset = await onSaveAudio(generatedFile, {
-                  createdBy: "nyx-offline-film-audio-composer",
-                  autoCommandId: autoCommand.id,
-                  compositionType: task.type === "music" ? "procedural-original-score" : "procedural-original-soundscape",
-                  prompt: String(autoCommand.prompt || "").slice(0, 1200),
-                  durationSeconds: Math.max(15, Math.min(300, Number(autoCommand.targetDuration || duration || 30))),
-                  sampleRate: 24000,
-                  channels: 1,
-                  generatedLocally: true,
-                  noExternalProvider: true
-                });
-                if (!generatedAsset?.id) throw new Error("The generated audio could not be saved to Project Files.");
-                setAudioTracks(current => [...current, {
-                  id: "nyx-generated-audio-" + autoCommand.id + "-" + task.type,
-                  assetId: generatedAsset.id,
-                  autoCommandId: autoCommand.id,
-                  type: task.type,
-                  startAt: 0,
-                  inPoint: 0,
-                  outPoint: null,
-                  volume: task.type === "music" ? 30 : 62,
-                  fadeIn: task.type === "music" ? 1.2 : 0.15,
-                  fadeOut: task.type === "music" ? 2 : 0.8,
-                  muted: false,
-                  solo: false,
-                  pan: 0,
-                  bass: 0,
-                  treble: 0,
-                  playbackRate: task.type === "music" ? clamp(autoCommand.musicPlaybackRate ?? 1, 0.5, 4) : 1
-                }]);
-                if (task.type === "music") setMusicId(generatedAsset.id);
-                importedCount += 1;
-                originalCount += 1;
-                continue;
-              } catch (compositionError) {
-                failures.push(task.type + " original composition: " + (compositionError?.message || "unavailable; trying licensed audio"));
-              }
               let candidate = null;
               let providerFailure = "";
               for (const audioQuery of task.queries) {
@@ -2341,20 +2337,48 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                 }
                 const data = await response.json();
                 const results = (Array.isArray(data.results) ? data.results : [])
-                  .filter(item => item.url && item.foreign_landing_url && item.license_url && item.license);
+                  .filter(item => {
+                    if (!item.url || !item.foreign_landing_url || !item.license_url || !["cc0", "pdm", "by", "by-sa"].includes(String(item.license || "").toLowerCase())) return false;
+                    try {
+                      const mediaHost = new URL(item.url).hostname.replace(/^www\./i, "").toLowerCase();
+                      const pageHost = new URL(item.foreign_landing_url).hostname.replace(/^www\./i, "").toLowerCase();
+                      const supportedHost = host => host === "archive.org" || host.endsWith(".archive.org") || host === "upload.wikimedia.org" || host === "commons.wikimedia.org" || host === "freesound.org" || host.endsWith(".freesound.org");
+                      return supportedHost(mediaHost) && supportedHost(pageHost);
+                    } catch { return false; }
+                  });
                 candidate = results.find(item => Number(item.duration || 0) >= (task.type === "music" ? 20 : 5)) || results[0] || null;
                 if (candidate) break;
               }
+              if (!candidate && task.preserveExact && onSearchMusic) {
+                try {
+                  const discovery = await onSearchMusic({ query: task.queries[0] || autoCommand.prompt });
+                  const references = Array.isArray(discovery?.results) ? discovery.results : [];
+                  setMusicResearchResults(current => [...current, ...references].slice(0, 12));
+                  if (references.length) setMusicResearchStatus("Found source pages for the requested recording. They are references only until a permitted downloadable file is verified.");
+                } catch (discoveryError) {
+                  failures.push(task.intentType + " discovery: " + (discoveryError?.message || "search unavailable"));
+                }
+              }
               if (!candidate) {
-                failures.push(task.type + ": " + (providerFailure || "no suitable licensed file was found"));
+                if (task.preserveExact) {
+                  failures.push((task.intentType || task.type) + ": no legally reusable downloadable recording was verified; no substitute was added.");
+                  continue;
+                }
+                try {
+                  await composeOriginalFallback(task);
+                } catch (compositionError) {
+                  failures.push(task.type + " search and original composition: " + (compositionError?.message || providerFailure || "no usable source"));
+                }
                 continue;
               }
               const slowedSound = task.type === "sfx" && /\bslow(?:ed|ing)?\b/i.test(prompt);
-              const imported = slowedSound
-                ? await importOpenverseAudio(candidate, task.type, 0, 0.75, autoCommand.id)
-                : await importOpenverseAudio(candidate, task.type, 0, task.type === "music" ? clamp(autoCommand.musicPlaybackRate ?? 1, 0.5, 4) : 1, autoCommand.id);
+              const imported = await importOpenverseAudio(candidate, task.type, task.startAt || 0, slowedSound ? 0.75 : task.type === "music" ? clamp(autoCommand.musicPlaybackRate ?? 1, 0.5, 4) : 1, autoCommand.id);
               if (!imported) {
                 failures.push(task.type + ": " + (autoAudioStatusRef.current || "the file could not be imported"));
+                if (!task.preserveExact) {
+                  try { await composeOriginalFallback(task); }
+                  catch (compositionError) { failures.push(task.type + " original composition: " + (compositionError?.message || "unavailable")); }
+                }
                 continue;
               }
               importedCount += 1;
