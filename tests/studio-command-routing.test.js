@@ -131,3 +131,16 @@ test("Animation Studio honours planner duration in the actual WebM recording and
  assert.match(animation,/clipDuration\*1000/);
  assert.match(animation,/durationSeconds:renderedDurationRef\.current/);
 });
+
+
+test("Music chat can request a real instrumental mix and separate saved stems",()=>{
+ const music=readFileSync(new URL("../src/studios/BeatMakerWorkspace.jsx",import.meta.url),"utf8");
+ const engine=readFileSync(new URL("../src/studios/BeatMakerEngine.js",import.meta.url),"utf8");
+ assert.match(core,/parameters\.arrangement=true/);
+ assert.match(music,/p\.arrangement===true/);
+ assert.match(music,/generateArrangement\(next\)/);
+ assert.match(music,/deliverableType:"instrumental-arrangement-stem"/);
+ assert.match(engine,/export function generateArrangement/);
+ assert.match(engine,/label:"Chord pad"/);
+ assert.match(engine,/label:"Melody"/);
+});
