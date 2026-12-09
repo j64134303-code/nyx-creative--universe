@@ -4,7 +4,8 @@ import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function fileName(value){return String(value||"nyx-game").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,65)||"nyx-game";}
-export default function GameProductionWorkspace({projectId,onProjectSaved,execution}){\n const handledExecution=useRef("");
+export default function GameProductionWorkspace({projectId,onProjectSaved,execution}){
+ const handledExecution=useRef("");
  const [title,setTitle]=useState("My NYX Game"),[mode,setMode]=useState("collect"),[instructions,setInstructions]=useState("Move with arrow keys or WASD. Collect the glowing target and avoid hazards."),[difficulty,setDifficulty]=useState("normal"),[playerColor,setPlayerColor]=useState("#a78bfa"),[goalColor,setGoalColor]=useState("#fbbf24");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[preview,setPreview]=useState(false);
  const options=useMemo(()=>({title,mode,instructions,difficulty,playerColor,goalColor}),[title,mode,instructions,difficulty,playerColor,goalColor]);
