@@ -1585,3 +1585,11 @@ test("Film creation preserves the requested runtime and rejects invalid source d
   assert.match(director, /Number\.isFinite\(requestedDuration\) && requestedDuration > 0/);
   assert.match(editor, /Number\.isFinite\(Number\(directorPlan\.plannedSeconds\)\)/);
 });
+
+test("Archive footage search honours a named city even when phrased as a subject", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /const knownPlaces = \[\.\.\.new Set\(/);
+  assert.match(core, /const explicitPlace = knownPlaces\.find/);
+  assert.match(core, /findRequestedPlaceRecordingLocationEvidence\(\[\.\.\.recordingLocationFields, title, description, subjects\]/);
+  assert.match(core, /requestedPlace && !locationEvidence/);
+});
