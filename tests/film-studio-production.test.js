@@ -569,16 +569,16 @@ test("broad Kenya film research keeps publisher leads and prioritizes the actual
   assert.ok(core.includes("Broad film research must retain broadcaster/news pages as reference leads"));
 });
 
-test("automatic soundtrack search uses short mood-focused licensed-audio queries", async () => {
+test("automatic soundtrack discovery uses structured creator intent and licensed sources before fallback", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.ok(editor.includes('["cinematic", "instrumental", "film score", "piano", "strings", "orchestral", ...moodTerms]'));
-  assert.ok(editor.includes("sorrowful ambient piano strings cinematic instrumental score"));
-  assert.ok(editor.includes("const wantsNaturalSound ="));
-  assert.ok(editor.includes("type: \"sfx\""));
-  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, 0, task\.type === "music" \? clamp\(autoCommand\.musicPlaybackRate \?\? 1, 0\.5, 4\) : 1, autoCommand\.id\)/);
-  assert.ok(editor.includes("page_size: \"20\""));
-  assert.ok(editor.includes("No licensed soundtrack or natural-sound file was imported."));
-  assert.ok(editor.includes("No compatible \" + task.type + \" result was found after three focused searches."));
+  assert.match(editor, /plannedAudioRequests/);
+  assert.match(editor, /audioSearchBrief/);
+  assert.match(editor, /license_type: "commercial,modification"/);
+  assert.match(editor, /preserveExact/);
+  assert.match(editor, /composeOriginalFallback/);
+  assert.match(editor, /page_size: "20"/);
+  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, task\.startAt \|\| 0/);
+  assert.doesNotMatch(editor, /const moodTerms = \[/);
 });
 
 
@@ -759,8 +759,8 @@ test("Film assistant knows the built-in editor, Openverse audio import and real-
 test("Film can source soundtrack and natural ambience while footage is pending", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /const wantsNaturalSound =/);
-  assert.match(editor, /type: "sfx"/);
-  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, 0, task\.type === "music" \? clamp\(autoCommand\.musicPlaybackRate \?\? 1, 0\.5, 4\) : 1, autoCommand\.id\)/);
+  assert.match(editor, /plannedAudioRequests/);
+  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, task\.startAt \|\| 0/);
   assert.match(editor, /The film task remains open and will continue when matching footage arrives/);
 });
 
@@ -948,10 +948,10 @@ test("Video retrieval does not import files whose descriptions omit the requeste
   assert.match(retrieval, /Import disabled — requested subject\/action not established/);
 });
 
-test("Film editor retrieves African wildlife sound effects and exports slowed audio tracks", async () => {
+test("Film audio imports preserve the requested recording and support slowed track playback", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(editor, /african sound\|animal sound\|wildlife sound\|savannah sound/);
   assert.match(editor, /const slowedSound = task\.type === "sfx"/);
+  assert.match(editor, /preserveExact/);
   assert.match(editor, /playbackRate: clamp\(playbackRate, 0\.5, 4\)/);
   assert.match(editor, /source\.playbackRate\.value = playbackRate/);
   assert.match(editor, /Speed<select value=\{track\.playbackRate \?\? 1\}/);
@@ -1021,25 +1021,25 @@ test("Original AI-video generation sends one deduplicated brief within Kling's 1
   assert.match(core, /Kling accepts up to 1,000/);
 });
 
-test("Every auto-directed film receives licensed music and scene-matched sound by default", async () => {
+test("Every auto-directed film starts music and scene-audio discovery by default", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
   assert.match(editor, /wantsAutomaticSoundtrack = Boolean\(autoCommand\.autoDirector \|\| autoCommand\.autoAudioOnly \|\| autoCommand\.autoAudioWithEdit\)/);
-  assert.match(editor, /scene-matched sound effects ambience field recording/);
-  assert.match(editor, /residential gate latch door opening closing footsteps/);
-  assert.match(editor, /Kenyan urban street ambience distant traffic passing vehicles/);
+  assert.match(editor, /audioSearchBrief/);
+  assert.match(editor, /scene-matched sound effects and field recordings/);
+  assert.match(editor, /composeOriginalFallback/);
   assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, approvedPrompt\)/);
   assert.match(workspace, /autoAudioWithEdit: true/);
   assert.match(workspace, /Automatically complete the sound design for the newly saved AI-generated video/);
 });
 
-test("Saved AI video is scoped into its own edit while audio is added in the same production command", async () => {
+test("Saved AI video is scoped into its own edit while audio preparation continues into assembly", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
   assert.match(editor, /requestedSourceAssetIds = Array\.isArray\(autoCommand\.sourceAssetIds\)/);
-  assert.match(editor, /autoAudioWithEdit\) return/);
+  assert.match(editor, /if \(!autoCommand\.autoAudioWithEdit && !autoCommand\.autoDirector\) return/);
   assert.match(editor, /!autoCommand\.autoAudioWithEdit/);
   assert.match(workspace, /autoAudioWithEdit: true/);
   assert.match(workspace, /sourceAssetIds: \[savedAsset\.id\]/);
@@ -1064,10 +1064,13 @@ test("AI-video follow-on sound design selects the exact saved source before arch
   assert.match(editor, /wantsAutomaticSoundtrack = Boolean\(autoCommand\.autoDirector \|\| autoCommand\.autoAudioOnly \|\| autoCommand\.autoAudioWithEdit\)/);
 });
 
-test("Automatic soundtrack mood matching uses real regular-expression word boundaries", async () => {
+test("Audio selection is driven by structured planner requests rather than hardcoded mood-word lists", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(editor, /new RegExp\("\\\\b" \+ term \+ "\\\\b", "i"\)/);
-  assert.doesNotMatch(editor, /new RegExp\("\\\\\\\\b" \+ term \+ "\\\\\\\\b", "i"\)/);
+  const planner = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(editor, /plannedAudioRequests/);
+  assert.match(editor, /request\.query/);
+  assert.match(planner, /audioRequests array in prepare_audio parameters/);
+  assert.doesNotMatch(editor, /const moodTerms = \[/);
 });
 
 test("NYX provider call options enforce specialist token and input budgets", async () => {
@@ -1152,11 +1155,12 @@ test("Automatic full-film export requires both music and scene sound-effect trac
   assert.match(editor, /Missing required track type\(s\):/);
 });
 
-test("Automatic sound tracks are tied to the current production command, not stale project audio", async () => {
+test("Automatic sound tracks are tied to the current production command and import through NYX CORE", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /async function importOpenverseAudio\(item, requestedType = "music", startAt = 0, playbackRate = 1, autoCommandId = ""\)/);
+  assert.match(editor, /onImportAudio\(item\)/);
   assert.match(editor, /autoCommandId: autoCommandId \|\| null/);
-  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, 0, task\.type === "music" \? clamp\(autoCommand\.musicPlaybackRate \?\? 1, 0\.5, 4\) : 1, autoCommand\.id\)/);
+  assert.match(editor, /importOpenverseAudio\(candidate, task\.type, task\.startAt \|\| 0/);
   assert.match(editor, /track\.autoCommandId === autoCommand\?\.id/);
   assert.match(editor, /track\.type === type && track\.autoCommandId === autoCommand\?\.id/);
 });
@@ -1552,10 +1556,13 @@ test("research import exposes the actual Edge Function response body instead of 
   assert.match(assets, /body\?\.error \|\| body\?\.message/);
 });
 
-test("Nairobi production does not import footage without Nairobi evidence", async () => {
+test("Named-place footage relevance is checked in the shared research source, not a client city patch", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /const cityMatches = !\/\\bnairobi\\b\/i\.test\(filmProductionMessage\) \|\| \/\\bnairobi\\b\/i\.test\(evidence\)/);
-  assert.match(workspace, /if \(!cityMatches \|\| !subjectMatches\) return false/);
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /extractRequestedRecordingPlace/);
+  assert.match(core, /requestedPlace && !locationEvidence/);
+  assert.match(workspace, /source\?\.verified !== true/);
+  assert.doesNotMatch(workspace, /cityMatches = !\/\\bnairobi\\b/);
 });
 
 test("general Kenya city footage searches are not replaced by Kenya protest-event searches", async () => {
