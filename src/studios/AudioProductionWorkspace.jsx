@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState}from"react";
-import{saveProjectAsset}from"./ProjectAssets";
+import{listProjectAssets,saveProjectAsset}from"./ProjectAssets";
 import{generateSoundEffect,mixAudioTracks,SOUND_EFFECTS}from"./AudioStudioEngine";
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(u),1500);}
 export default function AudioProductionWorkspace({projectId,onProjectSaved,execution}){
@@ -14,9 +14,42 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,execu
  const make=()=>{setError("");setStatus("");try{const next=generateSoundEffect({type,duration,intensity});setResult(next);setUrl(URL.createObjectURL(next.blob));setStatus("Sound effect generated. Preview or export it.");}catch(e){setError(e.message||"Sound generation failed.");}};
  useEffect(()=>{
   if(!execution?.id||execution.studioId!=="audio"||handledExecution.current===execution.id)return;
-  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="audio"&&item.operation==="create_sound_effect");
+  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="audio"&&["create_sound_effect","mix_audio"].includes(item.operation));
   if(!op)return;handledExecution.current=execution.id;
-  const p=op.parameters||{},nextType=SOUND_EFFECTS.some(item=>item.id===p.type)?p.type:"impact",nextDuration=Number(p.duration)||3,nextIntensity=Number(p.intensity)||.7;
+  const p=op.parameters||{};
+  if(op.operation==="mix_audio"){
+   if(!projectId){setMixError("Audio mixing needs a saved NYX project with source audio files.");return;}
+   (async()=>{
+    setMixBusy(true);setMixError("");setStatus("Audio Studio is loading the assigned project tracks…");
+    try{
+     const inventory=await listProjectAssets({projectId});
+     const requestedIds=Array.isArray(p.assetIds)?new Set(p.assetIds.filter(id=>typeof id==="string")):null;
+     const sourceAssets=inventory.filter(asset=>asset.asset_type==="audio"&&asset.signedUrl&&(!requestedIds||requestedIds.has(asset.id)))
+      .filter(asset=>requestedIds?.has(asset.id)||asset.metadata?.deliverableType!=="multitrack-stereo-mix-wav")
+      .slice(0,12);
+     if(!sourceAssets.length)throw new Error("No usable saved audio tracks were assigned to this mix. Save or import the source audio into this project first.");
+     const settings=Array.isArray(p.trackSettings)?p.trackSettings:[];
+     const loaded=[];
+     for(const asset of sourceAssets){
+      const response=await fetch(asset.signedUrl,{signal:AbortSignal.timeout(90000)});
+      if(!response.ok)throw new Error("NYX could not download the saved audio track "+(asset.file_name||asset.id)+".");
+      const blob=await response.blob();
+      const file=new File([blob],asset.file_name||"nyx-project-audio",{type:asset.mime_type||blob.type||"audio/wav"});
+      const decoded=await decodeTrack(file);
+      const trackSettings=settings.find(item=>item.assetId===asset.id)||{};
+      loaded.push({...decoded,sourceAssetId:asset.id,gain:Number.isFinite(Number(trackSettings.gain))?Number(trackSettings.gain):1,pan:Number.isFinite(Number(trackSettings.pan))?Number(trackSettings.pan):0,playbackRate:Number.isFinite(Number(trackSettings.playbackRate))?Number(trackSettings.playbackRate):1,muted:trackSettings.muted===true});
+     }
+     const mixed=mixAudioTracks(loaded,{normalize:p.normalize!==false,maxDurationSeconds:300});
+     setTracks(loaded);setMixResult(mixed);setMixUrl(URL.createObjectURL(mixed.blob));
+     const file=new File([mixed.blob],"nyx-audio-mix.wav",{type:"audio/wav"});
+     const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"multitrack-stereo-mix-wav",trackCount:mixed.trackCount,durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,peak:mixed.peakAfter,sourceAssetIds:loaded.map(track=>track.sourceAssetId),engine:"NYX offline multitrack mixer",createdFromChat:true}});
+     onProjectSaved?.(asset);setStatus("Audio Studio mixed "+loaded.length+" assigned project track(s), rendered stereo WAV and saved the result to Project Files.");
+    }catch(err){setMixError(err.message||"NYX could not complete the requested audio mix.");setStatus("");}
+    finally{setMixBusy(false);}
+   })();
+   return;
+  }
+  const nextType=SOUND_EFFECTS.some(item=>item.id===p.type)?p.type:"impact",nextDuration=Number(p.duration)||3,nextIntensity=Number(p.intensity)||.7;
   setType(nextType);setDuration(nextDuration);setIntensity(nextIntensity);
   try{const generated=generateSoundEffect({type:nextType,duration:nextDuration,intensity:nextIntensity});setResult(generated);setUrl(URL.createObjectURL(generated.blob));setStatus("Sound effect generated from your chat instruction. Saving it to NYX…");
    if(projectId){setBusy(true);const file=new File([generated.blob],"nyx-"+nextType+".wav",{type:"audio/wav"});
