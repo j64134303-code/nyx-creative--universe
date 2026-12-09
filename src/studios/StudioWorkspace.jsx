@@ -947,12 +947,13 @@ export default function StudioWorkspace({
             operations.push({ studioId: "film", operation, parameters, dependsOn: [] });
           }
         };
+        const requestedTargetDuration = inferTargetRuntime(filmProductionMessage, 60);
         if (requiresRealFootage) addOperation("search_videos", { query: filmProductionMessage.slice(0, 900) });
         addOperation("develop_script", { title: projectTitle });
         addOperation("create_storyboard", { title: projectTitle });
         addOperation("prepare_audio", { title: projectTitle });
-        addOperation("create_timeline", { title: projectTitle, aspectRatio: "9:16", targetDuration: 180 });
-        addOperation("render_video", { title: projectTitle, aspectRatio: "9:16", targetDuration: 180 });
+        addOperation("create_timeline", { title: projectTitle, aspectRatio: "9:16", targetDuration: requestedTargetDuration });
+        addOperation("render_video", { title: projectTitle, aspectRatio: "9:16", targetDuration: requestedTargetDuration });
         executionPlan = {
           ...(executionPlan || {}),
           mode: "create",
