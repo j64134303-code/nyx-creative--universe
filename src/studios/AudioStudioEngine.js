@@ -56,7 +56,6 @@ export function mixAudioTracks(tracks,{sampleRate=44100,normalize=true,peakLimit
  const frames=Math.ceil(duration*sr),left=new Float32Array(frames),right=new Float32Array(frames);
  for(const track of prepared){
   const startFrame=Math.floor(track.start*sr),endFrame=Math.min(frames,startFrame+Math.ceil(track.length/track.inputRate/track.speed*sr));
-  const leftPan=Math.sqrt((1-track.pan)*0.5),rightPan=Math.sqrt((1+track.pan)*0.5);
   for(let frame=startFrame;frame<endFrame;frame++){
    const position=(frame-startFrame)/sr*track.inputRate*track.speed,index=Math.floor(position),fraction=position-index;
    if(index>=track.length)continue;
