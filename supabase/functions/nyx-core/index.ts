@@ -4110,6 +4110,7 @@ function extractProviderContent(
 type NYXProviderCallOptions = {
   maxInputChars?: number;
   maxTokens?: number;
+  jsonMode?: boolean;
 };
 
 async function callNYXProvider(
@@ -4148,7 +4149,8 @@ async function callNYXProvider(
         temperature: 0.7,
         max_tokens: Math.max(150, Math.min(1800, Math.floor(Number(options.maxTokens) || 500))),
         stream: false,
-        tool_choice: "none"
+        tool_choice: "none",
+        ...(options.jsonMode ? { response_format: { type: "json_object" } } : {})
       })
     }
   );
@@ -4304,7 +4306,8 @@ async function runNYXIntelligence(
 ): Promise<NYXProviderResult> {
   const boundedOptions: NYXProviderCallOptions = {
     maxInputChars: options.maxInputChars ?? 7_000,
-    maxTokens: options.maxTokens ?? 500
+    maxTokens: options.maxTokens ?? 500,
+    jsonMode: options.jsonMode === true
   };
   if (GROQ_API_KEY) {
     try {
@@ -4990,8 +4993,7 @@ function parseNYXOutput(
 
   if (!extracted) {
     return createEmptyStructuredOutput(
-      content.trim() ||
-      "I couldn't prepare a response. Please try again."
+      "NYX could not prepare a valid structured work order. No studio engines were started and no production outputs were created. Please retry the request."
     );
   }
 
@@ -5004,8 +5006,7 @@ function parseNYXOutput(
     );
   } catch {
     return createEmptyStructuredOutput(
-      content.trim() ||
-      "I couldn't understand the AI response. Please try again."
+      "NYX could not validate the structured work order. No studio engines were started and no production outputs were created. Please retry the request."
     );
   }
 }
@@ -5039,6 +5040,9 @@ function buildStructuredOutputInstructions(
     "- The response field MUST contain natural, creator-facing prose. Prefer a short answer over headings, tables or long explanations.",
     "- CONCISENESS IS REQUIRED: default to 1–3 short sentences. Use bullets only when they make actions clearer. Do not restate the user request, repeat analysis already given, or narrate internal studio coordination.",
     "- The executionPlan is the authoritative machine-readable work order consumed by the studio, not decorative prose.",
+    "- Use only the 12 canonical NYX studios and their exact IDs: film, music, books, voice, games, marketing, characters, audio, animation, comedy, audiobooks, research. Never invent alternate studio names or departments.",
+    "- Never invent workspace:// addresses, output workspace paths, task IDs, saved files, media renders or completed work. The only confirmed file location is the actual NYX Project Files asset returned by a successful save.",
+    "- A planned operation is not a completed studio result. Use planning/preparing until an actual executor confirms its output; do not mark media ready or completed merely because a prompt, script or handoff exists.",
     "- Interpret the creator's intended action and outcome, not isolated words. A studio name, tool name, media type, quoted phrase, example, explanation, or discussion is not by itself an instruction to execute that capability.",
     "- Treat prohibitions, exclusions, and preservation constraints as hard limits. Text such as 'do not search', 'without research', 'don't download', or quoted instructions being discussed must never authorize the prohibited operation.",
     "- Use mode edit for changes to existing project assets, create for new authored production, research only when the creator positively requests investigation or discovery, handoff only when another studio has a concrete dependency, clarification only when execution is blocked, otherwise conversation.",
@@ -5291,7 +5295,7 @@ async function generateNYXStructuredResponse(
   // was too small: reasoning models could exhaust it before emitting text.
   const result = await runNYXIntelligence(
     messages,
-    { maxInputChars: 7_000, maxTokens: 1_800 }
+    { maxInputChars: 7_000, maxTokens: 1_800, jsonMode: true }
   );
 
   const parsed = parseNYXOutput(
