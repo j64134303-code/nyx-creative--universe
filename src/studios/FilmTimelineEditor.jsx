@@ -2628,7 +2628,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       String(autoCommand.prompt || "").match(/["“]([^"”]{2,100})["”]/)?.[1];
     // A quoted text layer is a visual deliverable even when described as a
     // caption or overlay rather than by a particular effect name.
-    const memeRequested = (/\b(memes?|reaction inserts?|funny cutaways?|meme interludes?)\b/i.test(prompt) ||
+    const memeRequested = (Boolean(autoCommand.memeOverlayRequested) || /\b(memes?|reaction inserts?|funny cutaways?|meme interludes?)\b/i.test(prompt) ||
       (Boolean(autoCommand.overlayRequested) && Boolean(quotedMeme))) &&
       !/\b(?:no|without|do not|don't|dont|never)\b[\s\S]{0,28}\bmemes?\b/i.test(prompt);
     if (memeRequested && nextClips.length > 0) {
@@ -2662,7 +2662,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             blendMode: "source-over"
           };
         }
-        const topic = String(autoCommand.prompt || "").match(/\b(?:about|when|while|during)\s+([^,.\n]{3,48})/i)?.[1]?.trim();
+        const topic = String(autoCommand.memeSearchBrief || "").trim().slice(0, 48) || String(autoCommand.prompt || "").match(/\b(?:about|when|while|during)\s+([^,.\n]{3,48})/i)?.[1]?.trim();
         return {
           id: "nyx-auto-meme-card-" + autoCommand.id + "-" + index,
           type: "text",
