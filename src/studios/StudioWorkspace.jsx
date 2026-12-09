@@ -1475,9 +1475,7 @@ export default function StudioWorkspace({
           sourceSearchCompleted: executionPlan?.researchRequired === true,
           // An explicit create_timeline/render_video operation always replaces
           // the edit sequence, but never deletes source files from Project Files.
-          preserveTimeline: requestsFreshFilmTimeline
-            ? false
-            : executionPlan?.mode !== "create" && executionPlan?.preserveExistingAssets !== false,
+          preserveTimeline: executionPlan?.mode !== "create" && executionPlan?.preserveExistingAssets !== false && !requestsFreshFilmTimeline,
           autoDirector: executionPlan?.mode === "create" || requestsFreshFilmTimeline,
           ...normalizedFilmParameters,
           ...(plannedNarrationScript ? { narrationScript: plannedNarrationScript.slice(0, 12000) } : {})
