@@ -1750,7 +1750,9 @@ test("Film follow-ups recover the original brief from the same project's earlier
   assert.match(workspace, /const hasSubstantiveCurrentBrief = previousMessages\.some/);
   assert.match(workspace, /item\.project_id === projectForRequest/);
   assert.match(workspace, /listStudioMessages\(priorConversation\.id\)/);
-  assert.match(workspace, /projectHistoryMessages = \[\.\.\.priorMessages/);
+  assert.match(workspace, /const originalBrief = \[\.\.\.priorMessages\]/);
+  assert.match(workspace, /const recentProjectMessages = \[\.\.\.priorMessages\.slice\(-10\)/);
+  assert.match(workspace, /projectHistoryMessages = \[\.\.\.\(originalBrief/);
   assert.match(workspace, /history: projectHistoryMessages/);
 });
 
