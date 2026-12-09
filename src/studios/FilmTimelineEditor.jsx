@@ -1091,8 +1091,17 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!ctx) { const message = "The video preview canvas is unavailable."; setError(message); if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message }); return; }
-    const mimeType = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
-    if (!mimeType) { const message = "This browser cannot export a supported WebM video format."; setError(message); if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message }); return; }
+    const requestedOutputFormat = String(autoCommand?.outputFormat || "").trim().toLowerCase();
+    const mp4MimeType = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4"].find(type => MediaRecorder.isTypeSupported(type));
+    const fallbackMimeType = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find(type => MediaRecorder.isTypeSupported(type));
+    if (requestedOutputFormat === "mp4" && !mp4MimeType) {
+      const message = "This browser cannot encode MP4. NYX stopped instead of substituting a WebM file; use a browser/device with MP4 MediaRecorder support to finish this export.";
+      setError(message);
+      if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message });
+      return;
+    }
+    const mimeType = requestedOutputFormat === "mp4" ? mp4MimeType : (mp4MimeType || fallbackMimeType);
+    if (!mimeType) { const message = "This browser cannot export a supported video format."; setError(message); if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: false, message }); return; }
 
     cancelExportRef.current = false;
     setExporting(true); setProgress(0); setError(""); setMessage("Preparing your timeline…");
@@ -2133,7 +2142,24 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       /\b(?:add|include|create|make|find|search|source|retrieve|compose|build)\b[\s\S]{0,45}\b(?:music|soundtrack|score|audio|sound effects?|sfx)\b/i.test(prompt);
     const wantsDialogue = /\b(two people|two speakers|dialogue|conversation|one asks|someone asks)\b/i.test(prompt);
     const wantsNarration = /\b(narration|voice.?over|voiceover|spoken introduction|male voice|female voice|deep voice|dialogue|conversation|two people)\b/i.test(prompt);
-    const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt) || (/\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt) && wantsNarration);
+
+    const requestedStudioAudio = Array.isArray(autoCommand.audioAssetIds)
+      ? autoCommand.audioAssetIds.filter(item => item && typeof item.assetId === "string" && ["dialogue", "music", "sfx"].includes(String(item.type || "")))
+      : [];
+    if (requestedStudioAudio.length) {
+      const missingStudioAudio = requestedStudioAudio.filter(item =>
+        !assets.some(asset => asset.id === item.assetId && asset.asset_type === "audio" && asset.signedUrl)
+      );
+      if (missingStudioAudio.length) {
+        const message = "NYX could not reopen every saved Voice, Music and Audio track for the final Film mix. The MP4 render was stopped.";
+        setError(message);
+        setMessage(message);
+        lastAutoCommandRef.current = autoCommand.id;
+        onAutoResult?.({ id: autoCommand.id, success: false, message });
+        return;
+      }
+      autoAudioCommandRef.current = autoCommand.id;
+    }    const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt) || (/\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt) && wantsNarration);
     const isKenyaFilm = /\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt);
     const kenyaNarrationScript = "In June 2024, a generation took to the streets across Kenya with a message: the future of this country belongs to its people. The Finance Bill proposed new taxes at a time when many families were already struggling with the cost of living. Young Kenyans studied the proposals, shared explanations, challenged their leaders and organized through their phones. Then the conversation moved from screens into the streets. Demonstrations spread beyond the capital, carried by people from different towns, backgrounds and generations. They did not all arrive with the same story, but many came with the same demand: listen to us. On the twenty-fifth of June, after Parliament advanced the bill, protesters entered the Parliament grounds. The country watched a moment that would become part of its history. The following day, President William Ruto announced that he would not sign the Finance Bill 2024. But the questions raised by the movement did not disappear with that announcement. People continued to call for accountability, dignity, opportunity and a government that hears the voices of ordinary citizens. Behind every placard was a person. Behind every chant was a hope for a fairer life. Behind every image was a family waiting for someone to come home, a young person imagining a different future, a country asking what justice should look like. The movement was also a reminder that civic participation does not begin and end on election day. It can begin with a question, a shared document, a conversation between friends, or the decision to stand beside a stranger. It can be peaceful, determined and impossible to ignore. The story is not one single crowd or one single city. It is many individual choices joining into a national moment. Some people spoke loudly. Others supported from a distance, documented events, offered help, or carried the memory forward. Every contribution formed part of a wider demand to be treated with dignity. This story is not only about a bill. It is about participation. It is about courage, grief, solidarity and the responsibility to remember. It is about the hopes people carried into the streets and the questions that still deserve honest answers. The streets may grow quiet. The conversations may change. But the voices remain. Kenya belongs to its people. And their voices cannot be silenced.";
     const promptWords = String(autoCommand.prompt || "").toLowerCase()
@@ -2157,9 +2183,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           asset.metadata?.createdBy === "nyx-conversational-film-editor" ||
           /^nyx-edit-.*\.(mp4|webm)$/i.test(String(asset.file_name || ""))
         );
+        const isCurrentProductionVisual = Boolean(
+          autoCommand.productionRunId &&
+          asset.metadata?.productionRunId === autoCommand.productionRunId &&
+          asset.metadata?.deliverableType === "rendered-2d-animation-webm"
+        );
         const isUnverifiedKenyaFootage = requiresVerifiedKenyaFinanceBillEvidence &&
-          asset.asset_type === "video" && !hasVerifiedKenyaFinanceBillEvidence(asset);
-        const doesNotMatchRequestedAction = !hasRequestedActionEvidence(asset, prompt) || !hasRequestedSubjectEvidence(asset, prompt);
+          asset.asset_type === "video" && !hasVerifiedKenyaFinanceBillEvidence(asset) && !isCurrentProductionVisual;
+        const doesNotMatchRequestedAction = !isCurrentProductionVisual &&
+          (!hasRequestedActionEvidence(asset, prompt) || !hasRequestedSubjectEvidence(asset, prompt));
         return !isPreviousNYXExport && !isUnverifiedKenyaFootage && !doesNotMatchRequestedAction &&
           (requiresRealFootage ? asset.asset_type === "video" : ["image", "video"].includes(asset.asset_type)) && asset.signedUrl;
       })
@@ -2256,6 +2288,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const wantsMusic = wantsAutomaticSoundtrack || plannedAudioRequests.some(item => item.type === "music") || /\b(music|soundtrack|score|song|orchestral|instrumental)\b/i.test(prompt);
       const wantsNaturalSound = wantsAutomaticSoundtrack || plannedAudioRequests.some(item => item.type !== "music") || /\b(sound effects?|foley|ambience|ambient|natural sound)\b/i.test(prompt);
       const audioOnlyRequest = wantsAudio && !autoCommand.autoDirector && !autoCommand.autoAudioWithEdit;
+      if (requestedStudioAudio.length) {
+        // The exact saved studio tracks were validated before timeline planning.
+        setMessage("NYX is loading the exact saved Voice, Music and Audio outputs for the final Film mix.");
+      }
       if (wantsAudio && onSaveAudio && autoAudioCommandRef.current !== autoCommand.id) {
         autoAudioCommandRef.current = autoCommand.id;
         setAutoAudioPending(true);
@@ -2461,7 +2497,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     let nextClips;
     if (autoCommand.autoDirector) {
       const directorVisualAssets = visualAssets.filter(asset =>
-        asset.asset_type !== "video" || (Array.isArray(autoShotWindows[asset.id]) && autoShotWindows[asset.id].length > 0)
+        asset.asset_type !== "video" ||
+        (autoCommand.productionRunId && asset.metadata?.productionRunId === autoCommand.productionRunId) ||
+        (Array.isArray(autoShotWindows[asset.id]) && autoShotWindows[asset.id].length > 0)
       );
       const directorPlan = buildAutomaticEditPlan(directorVisualAssets, verifiedVideoDurations, {
         prompt,
@@ -2742,12 +2780,20 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         backgroundColor: "#08070d", backgroundOpacity: 88, motion: "fade"
       }].slice(0, 30));
     }
+    const requestedAudioIds = requestedStudioAudio.length
+      ? new Set(requestedStudioAudio.map(item => item.assetId))
+      : null;
     const availableAudio = assets.filter(asset =>
       asset.asset_type === "audio" && asset.signedUrl &&
+      (!requestedAudioIds || requestedAudioIds.has(asset.id)) &&
       !(autoCommand.autoDirector && !autoCommand.preserveTimeline && wantsNarration && asset.metadata?.createdBy === "nyx-groq-narration")
     );
     const classifyAudio = asset => {
+      const deliverableType = String(asset.metadata?.deliverableType || "").toLowerCase();
       const name = (String(asset.file_name || "") + " " + String(asset.metadata?.title || "")).toLowerCase();
+      if (/voice-performance-wav|audiobook-chapter-wav|complete-audiobook-wav/.test(deliverableType)) return "dialogue";
+      if (/instrumental-arrangement-mix-wav|generated-beat-wav/.test(deliverableType)) return "music";
+      if (/generated-sound-effect/.test(deliverableType)) return "sfx";
       if (/dialogue|voice.?over|voiceover|narration|speech|adr/.test(name)) return "dialogue";
       if (/piano|soundscape|soundtrack|instrumental music|cinematic score|\bmusic\b|\bsong\b|\bscore\b|\bbgm\b/.test(name)) return "music";
       if (/riser|swish|whoosh|impact|sfx|sound.?effect|foley|ambience|ambient|wind|rain|thunder|crowd|footsteps/.test(name)) return "sfx";
@@ -2777,16 +2823,18 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         return true;
       })
       .sort((a, b) => ({ music: 0, dialogue: 1, sfx: 2 }[a.type] || 0) - ({ music: 0, dialogue: 1, sfx: 2 }[b.type] || 0));
+    const hasStudioNarrationTrack = requestedStudioAudio.some(item => item.type === "dialogue");
     const selectedAudio = autoCommand.autoDirector && !autoCommand.preserveTimeline
       ? [
           ...orderedAudio.filter(item => item.type === "music").slice(0, 1),
-          ...(wantsNarration ? [] : orderedAudio.filter(item => item.type === "dialogue").slice(0, 1)),
+          ...(wantsNarration && !hasStudioNarrationTrack ? [] : orderedAudio.filter(item => item.type === "dialogue").slice(0, 1)),
           ...orderedAudio.filter(item => item.type === "sfx").slice(0, 2)
         ]
       : orderedAudio.slice(0, 8);
     const makeAutoAudioTrack = ({ asset, type }, index) => ({
       id: "nyx-auto-audio-" + autoCommand.id + "-" + index,
       assetId: asset.id,
+      autoCommandId: autoCommand.id,
       type,
       startAt: 0,
       inPoint: 0,
@@ -2853,7 +2901,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     autoAudioStatusRef.current = "";
     autoBeatStatusRef.current = "";
     const namedSongUnavailable = namedSongRequest && /\b(background music|music|soundtrack|score|song|instrumental|cover|released track)\b/i.test(prompt);
-    const requestsLibraryAudio = wantsSoundEffects || (wantsMusic && !namedSongRequest);
+    const hasStudioMusic = requestedStudioAudio.some(item => item.type === "music");
+    const hasStudioSfx = requestedStudioAudio.some(item => item.type === "sfx");
+    const requestsLibraryAudio = (wantsSoundEffects && !hasStudioSfx) || (wantsMusic && !namedSongRequest && !hasStudioMusic);
     if (namedSongRequest && wantsMusic) {
       autoAudioStatusRef.current = "NYX is searching for the exact requested song or cover. It will not substitute generic music.";
     }
@@ -2868,7 +2918,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (namedSongRequest && wantsMusic) {
         audioTasks.push({ type: "named-song", query: /coldplay|the scientist/i.test(prompt) ? "Coldplay The Scientist male vocal cover" : String(autoCommand.prompt || prompt).slice(0, 180), startAt: 0 });
       }
-      if (wantsMusic && !namedSongRequest) {
+      if (wantsMusic && !namedSongRequest && !hasStudioMusic) {
         const musicQuery = /dark|emotional|sad|sorrow|rage/i.test(prompt)
           ? "dark emotional cinematic orchestral background music"
           : /comedy|funny|meme/i.test(prompt)
@@ -2876,14 +2926,14 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             : "cinematic instrumental film soundtrack";
         audioTasks.push({ type: "music", query: musicQuery, startAt: 0 });
       }
-      if (wantsSoundEffects) {
+      if (wantsSoundEffects && !hasStudioSfx) {
         if (/siren/i.test(prompt) && !hasExistingSfxMatch(/siren/i)) audioTasks.push({ type: "sfx", query: "police siren distant emergency ambience sound effect", startAt: 0 });
         if (/gunshot|gunfire|shots/i.test(prompt) && !hasExistingSfxMatch(/gunfire|gunshot|shots/i)) audioTasks.push({ type: "sfx", query: "distant cinematic gunfire sound effect", startAt: 1.5 });
         if (/crowd|protest/i.test(prompt) && !hasExistingSfxMatch(/crowd|chant|demonstration/i)) audioTasks.push({ type: "sfx", query: "large crowd ambience chanting street demonstration sound effect", startAt: 0 });
         if (!hasExistingSfxMatch(/whoosh|swish|sweep|transition/i)) audioTasks.push({ type: "sfx", query: "cinematic whoosh transition sweep sound effect", startAt: Math.max(0, editRuntime * 0.34) });
         if (!hasExistingSfxMatch(/impact|riser|boom|hit|stinger/i)) audioTasks.push({ type: "sfx", query: "cinematic impact boom hit stinger sound effect", startAt: Math.max(0, editRuntime * 0.68) });
       }
-      if (!audioTasks.length && wantsMusic && !namedSongRequest) audioTasks.push({ type: "music", query: "cinematic film background music", startAt: 0 });
+      if (!audioTasks.length && wantsMusic && !namedSongRequest && !hasStudioMusic) audioTasks.push({ type: "music", query: "cinematic film background music", startAt: 0 });
       (async () => {
         let importedCount = 0;
         const failures = [];

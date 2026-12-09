@@ -276,7 +276,37 @@ export default function StudioWorkspace({
       activeStudioOperationRef.current = null;
       studioExecutionQueueRef.current = null;
       setStudioExecution(null);
-      if (queue.filmCommand) setFilmEditCommand(queue.filmCommand);
+      if (queue.filmCommand) {
+        const generatedVisualAssets = queue.savedAssets.filter(asset =>
+          asset.asset_type === "video" &&
+          asset.studio_id === "animation" &&
+          asset.metadata?.deliverableType === "rendered-2d-animation-webm" &&
+          asset.id
+        );
+        const voiceAsset = queue.savedAssets.find(asset =>
+          asset.asset_type === "audio" && asset.studio_id === "voice" &&
+          asset.metadata?.deliverableType === "voice-performance-wav" && asset.id
+        );
+        const musicAsset = queue.savedAssets.find(asset =>
+          asset.asset_type === "audio" && asset.studio_id === "music" &&
+          /instrumental-arrangement-mix-wav|generated-beat-wav/.test(String(asset.metadata?.deliverableType || "")) && asset.id
+        );
+        const soundEffectAsset = queue.savedAssets.find(asset =>
+          asset.asset_type === "audio" && asset.studio_id === "audio" &&
+          asset.metadata?.deliverableType === "generated-sound-effect" && asset.id
+        );
+        const audioAssetIds = [
+          voiceAsset ? { assetId: voiceAsset.id, type: "dialogue", volume: 88, startAt: 0 } : null,
+          musicAsset ? { assetId: musicAsset.id, type: "music", volume: 30, startAt: 0, fadeIn: 1.2, fadeOut: 2 } : null,
+          soundEffectAsset ? { assetId: soundEffectAsset.id, type: "sfx", volume: 62, startAt: 0.2, fadeIn: 0.15, fadeOut: 0.8 } : null
+        ].filter(Boolean);
+        setFilmEditCommand({
+          ...queue.filmCommand,
+          productionRunId: queue.id,
+          ...(generatedVisualAssets.length ? { sourceAssetIds: generatedVisualAssets.map(asset => asset.id) } : {}),
+          ...(audioAssetIds.length ? { audioAssetIds } : {})
+        });
+      }
       return;
     }
 
@@ -289,6 +319,21 @@ export default function StudioWorkspace({
         ...(Array.isArray(parameters.assetIds) ? parameters.assetIds : []),
         ...completedAudioIds
       ])];
+    }
+    if (sourceOperation.studioId === "audiobooks" && sourceOperation.operation === "assemble_audiobook") {
+      const voiceChapterIds = queue.savedAssets
+        .filter(asset => asset.asset_type === "audio" && asset.studio_id === "voice" &&
+          asset.metadata?.deliverableType === "voice-performance-wav" && asset.id)
+        .map(asset => asset.id);
+      if (!voiceChapterIds.length) {
+        activeStudioOperationRef.current = null;
+        studioExecutionQueueRef.current = null;
+        setStudioExecution(null);
+        setError("Audiobook Studio did not receive a saved Voice narration asset. Assembly stopped; Film render was not started.");
+        return;
+      }
+      parameters.chapterAudioAssetIds = voiceChapterIds;
+      parameters.title = parameters.title || "A Small Beginning";
     }
     if (sourceOperation.studioId === "animation" && sourceOperation.operation === "create_animation" &&
         !parameters.characterAssetId && !parameters.referenceAssetId) {
@@ -304,6 +349,7 @@ export default function StudioWorkspace({
     setStudioExecution({
       ...queue.baseExecution,
       id: executionId,
+      productionRunId: queue.id,
       studioId: operation.studioId,
       plan: { ...queue.baseExecution.plan, operations: [operation] }
     });
@@ -840,6 +886,48 @@ export default function StudioWorkspace({
         await updateStudioConversationProject({ conversationId: threadId, projectId: projectForRequest });
       }
 
+      // Film opens a clean chat thread, but production follow-ups must retain
+      // the creator's original brief from another conversation in the same
+      // project. Recover only visible, same-project history; never mix projects.
+      let projectHistoryMessages = previousMessages;
+      const hasSubstantiveCurrentBrief = previousMessages.some(item =>
+        item?.role === "user" &&
+        typeof item.content === "string" &&
+        item.content.trim().length >= 80 &&
+        /\b(video|film|production|story|scene|edit|create)\b/i.test(item.content)
+      );
+      if (studioId === "film" && projectForRequest && !hasSubstantiveCurrentBrief) {
+        const priorProjectConversations = conversations
+          .filter(item => item.id !== threadId && item.project_id === projectForRequest)
+          .sort((a, b) => new Date(b.updated_at || b.created_at || 0).getTime() - new Date(a.updated_at || a.created_at || 0).getTime())
+          .slice(0, 5);
+        for (const priorConversation of priorProjectConversations) {
+          try {
+            const priorMessages = await listStudioMessages(priorConversation.id);
+            const containsOriginalBrief = priorMessages.some(item =>
+              item?.role === "user" &&
+              typeof item.content === "string" &&
+              item.content.trim().length >= 80 &&
+              /\b(video|film|production|story|scene|edit|create)\b/i.test(item.content)
+            );
+            if (containsOriginalBrief) {
+              const originalBrief = [...priorMessages].reverse().find(item =>
+                item?.role === "user" &&
+                typeof item.content === "string" &&
+                item.content.trim().length >= 80 &&
+                /\b(video|film|production|story|scene|edit|create)\b/i.test(item.content)
+              );
+              const recentProjectMessages = [...priorMessages.slice(-10), ...previousMessages.slice(-10)]
+                .filter(item => !originalBrief || item.id !== originalBrief.id);
+              projectHistoryMessages = [...(originalBrief ? [originalBrief] : []), ...recentProjectMessages].slice(-24);
+              break;
+            }
+          } catch (historyError) {
+            console.warn("NYX could not recover prior same-project Film context.", historyError);
+          }
+        }
+      }
+
       const userMessage = await saveStudioMessage({
         conversationId: threadId,
         role: "user",
@@ -1019,7 +1107,7 @@ export default function StudioWorkspace({
         studioId,
         message: finalCreatorMessage,
         attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
-        history: previousMessages,
+        history: projectHistoryMessages,
         projectId: projectForRequest || null,
         workspaceContext
       });
@@ -1027,6 +1115,9 @@ export default function StudioWorkspace({
       let executionPlan = coreFilmResponse?.executionPlan || null;
 
       let plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+      if (!plannedOperations.length && /###\s*Operations|\*\*Operation:\*\*|asset:\/\//i.test(String(output?.response || ""))) {
+        throw new Error("NYX returned a planning roster instead of an executable work order. No studio operations were started and no MP4 was rendered.");
+      }
 
       // NYX CORE has already completed any authorised research as part of
       // the shared plan. The Research workspace displays and imports those
@@ -1065,21 +1156,37 @@ export default function StudioWorkspace({
         const characterBible = parameters.characterBible && typeof parameters.characterBible === "object"
           ? parameters.characterBible : { description: String(parameters.characterBible || parameters.prompt || "").slice(0, 5000) };
         const characterPrompt = String(parameters.visualPrompt || parameters.prompt || parameters.description || "").slice(0, 6500);
-        if (!characterPrompt.trim()) throw new Error("Character Studio received an empty visual design brief. No image was generated.");
-        const priorCharacterReferences = requestAssets.filter(asset => asset.asset_type === "image" && asset.metadata?.identityReference === true)
-          .slice(0, 4).map(asset => asset.id);
-        const generatedCharacter = await generateCharacterReference({
-          projectId: projectForRequest, characterName, prompt: characterPrompt, characterBible, referenceAssetIds: priorCharacterReferences
-        });
-        requestAssets = await listProjectAssets({ projectId: projectForRequest });
-        setProjectAssets(requestAssets);
-        output = {
-          ...(output || {}),
-          response: String(output?.response || "Film production is underway.") +
-            " Character Studio generated and saved the visual reference for " + characterName +
-            ". Its identity reference and canon are now available in shared Project Files for the assigned studios.",
-          characterCreated: true, characterAssetId: generatedCharacter.id
-        };
+        if (!characterPrompt.trim()) {
+          output = {
+            ...(output || {}),
+            response: String(output?.response || "Film production is underway.") +
+              " Character Studio received no usable visual design brief; Animation will use its local procedural renderer."
+          };
+        } else {
+          const priorCharacterReferences = requestAssets.filter(asset => asset.asset_type === "image" && asset.metadata?.identityReference === true)
+            .slice(0, 4).map(asset => asset.id);
+          try {
+            const generatedCharacter = await generateCharacterReference({
+              projectId: projectForRequest, characterName, prompt: characterPrompt, characterBible, referenceAssetIds: priorCharacterReferences
+            });
+            requestAssets = await listProjectAssets({ projectId: projectForRequest });
+            setProjectAssets(requestAssets);
+            output = {
+              ...(output || {}),
+              response: String(output?.response || "Film production is underway.") +
+                " Character Studio generated and saved the visual reference for " + characterName +
+                ". Its identity reference and canon are now available in shared Project Files for the assigned studios.",
+              characterCreated: true, characterAssetId: generatedCharacter.id
+            };
+          } catch (characterError) {
+            output = {
+              ...(output || {}),
+              response: String(output?.response || "Film production is underway.") +
+                " Character image generation was unavailable: " + (characterError?.message || "no image was saved") +
+                ". Animation will continue with NYX's local procedural renderer; no paid video generator was started."
+            };
+          }
+        }
       }
 
 
@@ -1109,7 +1216,7 @@ export default function StudioWorkspace({
         /(?:is\s+runway\s+connected|check\s+runway(?:'s)?\s+(?:connection|status|credentials)|runway\s+(?:connection|status|credentials)\s+(?:check|status))/i.test(creatorMessage);
 
       if (executionPlan?.mode === "create" && isVideoCreationRequest) {
-        const recentCreatorBrief = buildOriginalVideoPrompt(previousMessages, creatorMessage);
+        const recentCreatorBrief = buildOriginalVideoPrompt(projectHistoryMessages, creatorMessage);
         const videoPromptWithShotPlan = sceneShotPlanPrompt
           ? (recentCreatorBrief.slice(0, Math.max(1, 1000 - sceneShotPlanPrompt.length - 18)) + "\nShot direction: " + sceneShotPlanPrompt).slice(0, 1000)
           : recentCreatorBrief;
@@ -1419,27 +1526,35 @@ export default function StudioWorkspace({
         }
       }
 
-      // Every studio must persist its actual written deliverables, not only Film.
-      // Film keeps its legacy dossier fallback when no structured deliverables exist.
+      // Save only deliverables owned by the active lead studio. Supporting
+      // studios persist their own outputs through their real workspace callbacks;
+      // copying every shared deliverable into Film would create false ownership.
       const studioDocumentDeliverables = Array.isArray(output.deliverables)
-        ? output.deliverables.filter(item => typeof item?.content === "string" && item.content.trim())
+        ? output.deliverables.filter(item => {
+            if (typeof item?.content !== "string" || !item.content.trim()) return false;
+            const label = String(item.type || "") + " " + String(item.title || "");
+            const ownershipPatterns = {
+              film: /storyboard|shot.?list|scene.?breakdown|director.?bible|continuity|film.?brief/i,
+              books: /script|book|chapter|story/i,
+              marketing: /marketing|ad.?copy|campaign/i,
+              comedy: /comedy|sketch|stand.?up/i,
+              games: /game|quest|level/i,
+              audiobooks: /audiobook|narration|chapter/i,
+              research: /research|source|report/i
+            };
+            const pattern = ownershipPatterns[studioId];
+            return !pattern || pattern.test(label);
+          })
         : [];
-      const shouldSaveStudioDocuments = Boolean(projectForRequest) &&
-        (studioDocumentDeliverables.length > 0 || (studioId === "film" && isTextOnlyProductionRequest));
+      const shouldSaveStudioDocuments = Boolean(projectForRequest) && studioDocumentDeliverables.length > 0;
       const savedStudioAssets = [];
       if (shouldSaveStudioDocuments) {
-        const docsToSave = studioDocumentDeliverables.length
-          ? studioDocumentDeliverables.map((item, index) => ({
-              name: String(item.title || "nyx-" + studioId + "-deliverable-" + (index + 1))
-                .replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + ".md",
-              content: item.content,
-              type: item.type || "studio-document"
-            }))
-          : [{
-              name: "nyx-film-production-dossier.md",
-              content: String(output.response || "").trim(),
-              type: "production-dossier"
-            }];
+        const docsToSave = studioDocumentDeliverables.map((item, index) => ({
+          name: String(item.title || "nyx-" + studioId + "-deliverable-" + (index + 1))
+            .replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + ".md",
+          content: item.content,
+          type: item.type || "studio-document"
+        }));
         let savedDocs = 0;
         const savedDocNames = [];
         for (const doc of docsToSave) {
@@ -1479,28 +1594,68 @@ export default function StudioWorkspace({
         executionPlan = {
           ...executionPlan,
           operations: executionPlan.operations.map(operation => {
+            let normalizedOperation = operation.operation;
             const parameters = { ...(operation.parameters || {}) };
-            if (operation.studioId === "voice" && ["generate_voice", "direct_performance"].includes(operation.operation)) {
+
+            if (operation.studioId === "audiobooks" && normalizedOperation === "assemble_audiobook") {
+              parameters.title = parameters.title || "A Small Beginning";
+            }
+            if (operation.studioId === "audiobooks" && normalizedOperation === "narrate_chapter") {
+              const suppliedText = String(parameters.script || parameters.text || parameters.chapterText || "").trim();
+              if ((!suppliedText || /^asset:\/\//i.test(suppliedText)) && completeScriptText) {
+                parameters.script = completeScriptText.slice(0, 12000);
+              }
+              parameters.title = parameters.title || "A Small Beginning — Audiobook";
+              parameters.chapterTitle = parameters.chapterTitle || "A Small Beginning";
+            }
+            if (operation.studioId === "voice" && ["generate_voice", "direct_performance"].includes(normalizedOperation)) {
               const suppliedScript = String(parameters.script || parameters.text || parameters.narrationScript || "").trim();
               if ((!suppliedScript || /^asset:\/\//i.test(suppliedScript)) && completeScriptText) {
                 parameters.script = completeScriptText.slice(0, 12000);
               }
             }
-            if (operation.studioId === "audio" && operation.operation === "mix_audio") {
+            if (operation.studioId === "audio" && normalizedOperation === "mix_audio") {
               const requestedIds = Array.isArray(parameters.assetIds) ? parameters.assetIds : [];
               // Keep only exact IDs that exist in this project. An empty list
               // intentionally means "do not mix"; Audio Studio must not guess
               // by mixing every unrelated audio file in the project.
               parameters.assetIds = requestedIds.filter(id => typeof id === "string" && knownAssetIds.has(id));
             }
-            if (operation.studioId === "animation" && operation.operation === "create_animation") {
+            if (operation.studioId === "animation" && normalizedOperation === "create_animation") {
               const requestedCharacterId = String(parameters.characterAssetId || parameters.referenceAssetId || "");
-              if (!requestedCharacterId && output.characterAssetId && knownAssetIds.has(output.characterAssetId)) {
-                parameters.characterAssetId = output.characterAssetId;
+              const resolvedCharacterId = requestedCharacterId && knownAssetIds.has(requestedCharacterId)
+                ? requestedCharacterId
+                : output.characterAssetId && knownAssetIds.has(output.characterAssetId)
+                  ? output.characterAssetId
+                  : "";
+              if (resolvedCharacterId) {
+                parameters.characterAssetId = resolvedCharacterId;
+                parameters.referenceAssetId = resolvedCharacterId;
+              } else {
+                // asset:// is a planner placeholder, not an identity image.
+                // Fall back to the local procedural animation renderer instead
+                // of stalling the whole film because Character image service is unavailable.
+                delete parameters.characterAssetId;
+                delete parameters.referenceAssetId;
+                delete parameters.characterAsset;
+                delete parameters.characterReference;
+                delete parameters.characterName;
+                parameters.useCharacterReference = false;
+                parameters.preset = parameters.preset || "bounce";
               }
             }
-            return { ...operation, parameters };
-          })
+            if (operation.studioId === "film" && normalizedOperation === "render_video") {
+              parameters.outputFormat = String(parameters.outputFormat || parameters.format || "mp4").toLowerCase();
+            }
+            return { ...operation, operation: normalizedOperation, parameters };
+          }).concat(
+            executionPlan.mode === "create" &&
+            executionPlan.operations.some(item => item.studioId === "film" && ["create_timeline", "render_video"].includes(item.operation)) &&
+            executionPlan.operations.some(item => item.studioId === "audio" && item.operation === "create_sound_effect") &&
+            !executionPlan.operations.some(item => item.studioId === "audio" && item.operation === "mix_audio")
+              ? [{ studioId: "audio", operation: "mix_audio", parameters: { assetIds: [] }, dependsOn: [] }]
+              : []
+          )
         };
         plannedOperations = executionPlan.operations;
       }
@@ -1568,7 +1723,7 @@ export default function StudioWorkspace({
         const filmPlanParameters = filmOperations
           .reduce((combined, operation) => ({ ...combined, ...(operation.parameters || {}) }), {});
         const allowedFilmParameterKeys = [
-          "title", "subtitle", "captions", "narrationScript", "audioRequests", "audioSearchBrief", "memeOverlayRequested", "memeSearchBrief", "aspectRatio", "colour", "resolution",
+          "title", "subtitle", "captions", "narrationScript", "audioRequests", "audioSearchBrief", "memeOverlayRequested", "memeSearchBrief", "aspectRatio", "colour", "resolution", "outputFormat",
           "frameRate", "videoBitrate", "targetDuration", "clipDuration", "trimStartSeconds",
           "trimEndSeconds", "splitAtSeconds", "reorderClips", "playbackRate", "musicPlaybackRate",
           "zoom", "panX", "panY", "rotation", "blur", "fitMode", "mirrorX", "mirrorY",
@@ -1583,9 +1738,11 @@ export default function StudioWorkspace({
         const safeFilmPlanParameters = Object.fromEntries(
           Object.entries(filmPlanParameters).filter(([key]) => allowedFilmParameterKeys.includes(key))
         );
-        const scriptDeliverable = filmDocumentDeliverables.find(item =>
-          /script|narration|voiceover|voice-over/i.test(String(item.type || "") + " " + String(item.title || ""))
-        );
+        const scriptDeliverable = completeScriptDeliverable ||
+          (output.deliverables || []).find(item =>
+            typeof item?.content === "string" && item.content.trim() &&
+            /script|narration|voiceover|voice-over/i.test(String(item.type || "") + " " + String(item.title || ""))
+          );
         if (filmPlanParameters.memeOverlayRequested === true && projectForRequest) {
           try {
             const memeBrief = String(filmPlanParameters.memeSearchBrief || creatorMessage).slice(0, 500);
@@ -1607,9 +1764,10 @@ export default function StudioWorkspace({
             console.warn("NYX could not import a reusable meme visual:", memeResearchError);
           }
         }
-        const plannedNarrationScript = typeof filmPlanParameters.narrationScript === "string"
-          ? filmPlanParameters.narrationScript
-          : typeof scriptDeliverable?.content === "string" ? scriptDeliverable.content : "";
+        const suppliedFilmNarrationScript = String(filmPlanParameters.narrationScript || "").trim();
+        const plannedNarrationScript = (!suppliedFilmNarrationScript || /^asset:\/\//i.test(suppliedFilmNarrationScript))
+          ? String(completeScriptText || scriptDeliverable?.content || "")
+          : suppliedFilmNarrationScript;
         // A creator's short confirmation (for example, "Yes") must continue the
         // original production brief. An explicit timeline/render operation is
         // a new assembly request, even when CORE labels the follow-up as handoff.
@@ -1617,10 +1775,10 @@ export default function StudioWorkspace({
           ["create_timeline", "render_video"].includes(operation.operation)
         );
         const filmProductionPrompt = requestsFreshFilmTimeline
-          ? buildOriginalVideoPrompt(previousMessages, creatorMessage)
+          ? buildOriginalVideoPrompt(projectHistoryMessages, creatorMessage)
           : creatorMessage;
         const requestedFilmDuration = Number(
-          filmPlanParameters.targetDuration ?? filmPlanParameters.durationSeconds
+          filmPlanParameters.targetDuration ?? filmPlanParameters.durationSeconds ?? filmPlanParameters.timelineDuration ?? filmPlanParameters.duration
         );
         const normalizedFilmParameters = {
           ...safeFilmPlanParameters,
@@ -1631,6 +1789,7 @@ export default function StudioWorkspace({
         const nextFilmEditCommand = {
           createdAt: Date.now(),
           id: "film-edit-" + Date.now().toString(36),
+          productionRunId: baseExecution.id,
           controllerStudio: executionPlan?.leadStudio || studioId,
           controllerAssignments: [executionPlan?.leadStudio || studioId, ...(executionPlan?.supportingStudios || [])],
           controllerResponse: String(output?.response || "").slice(0, 3000),
@@ -2744,7 +2903,7 @@ export default function StudioWorkspace({
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
         />}
-        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "games" && ["create_game","create_level","implement_mechanics","test_game"].includes(operation.operation)) && <GameProductionWorkspace
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "games" && ["create_document","create_game","create_level","implement_mechanics","test_game"].includes(operation.operation)) && <GameProductionWorkspace
           execution={{...studioExecution, studioId: "games"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}

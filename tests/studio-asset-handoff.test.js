@@ -37,7 +37,9 @@ test("specialist studios execute one at a time and Film waits for confirmed save
   assert.match(workspace, /listProjectAssets\(\{ projectId: activeProjectId \}\)/);
   assert.match(workspace, /dispatchNextStudioOperation\(\)/);
   assert.match(workspace, /studioExecutionQueueRef\.current\.filmCommand = nextFilmEditCommand/);
-  assert.match(workspace, /if \(queue\.filmCommand\) setFilmEditCommand\(queue\.filmCommand\)/);
+  assert.match(workspace, /if \(queue\.filmCommand\) \{/);
+  assert.match(workspace, /generatedVisualAssets\.map\(asset => asset\.id\)/);
+  assert.match(workspace, /audioAssetIds/);
   assert.match(workspace, /Later studios and Film rendering were not started/);
   assert.match(workspace, /onProjectSaved=\{handleStudioProjectAssetSaved\}/);
 });

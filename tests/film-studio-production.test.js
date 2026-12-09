@@ -150,7 +150,7 @@ test("Direct Film timeline edits use the shared NYX CORE controller before edito
   const planRead = workspace.indexOf("let executionPlan = coreFilmResponse?.executionPlan", coreCall);
   const editorDispatch = workspace.indexOf("setFilmEditCommand({", planRead);
   assert.ok(coreCall >= 0 && planRead > coreCall && editorDispatch > planRead);
-  assert.match(workspace.slice(coreCall, planRead), /history: previousMessages/);
+  assert.match(workspace.slice(coreCall, planRead), /history: projectHistoryMessages/);
   assert.match(workspace.slice(coreCall, planRead), /projectId: projectForRequest \|\| null/);
   assert.match(workspace.slice(coreCall, planRead), /workspaceContext/);
   assert.match(workspace, /controllerAssignments:/);
@@ -270,7 +270,7 @@ test("Vague Film feedback returns through the shared chat controller", async () 
   assert.match(workspace, /const isVagueFilmFeedback = executionPlan\?\.mode === "clarification"/);
   assert.match(workspace, /executionPlan\?\.mode === "clarification" \|\| isVagueFilmFeedback/);
   assert.match(workspace, /const coreFilmResponse = await runStudioRequest\(/);
-  assert.match(workspace, /history: previousMessages/);
+  assert.match(workspace, /history: projectHistoryMessages/);
 });
 
 test("NYX CORE defaults to concise, execution-focused replies without tables", async () => {
@@ -973,7 +973,7 @@ test("Original AI-video intent survives short follow-ups and explicit no-AI inst
   assert.match(workspace, /operation\.operation === "generate_video"/);
   assert.match(workspace, /executionPlan\?\.mode === "create"/);
   assert.match(core, /generate_video/);
-  assert.match(workspace, /buildOriginalVideoPrompt\(previousMessages, creatorMessage\)/);
+  assert.match(workspace, /buildOriginalVideoPrompt\(projectHistoryMessages, creatorMessage\)/);
 });
 
 test("Original AI-video requests bypass external footage research and go straight to the credit estimate", async () => {
@@ -1013,7 +1013,7 @@ test("Original AI-video generation sends one deduplicated brief within Kling's 1
   const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(workspace, /export function buildOriginalVideoPrompt/);
-  assert.match(workspace, /buildOriginalVideoPrompt\(previousMessages, creatorMessage\)/);
+  assert.match(workspace, /buildOriginalVideoPrompt\(projectHistoryMessages, creatorMessage\)/);
   assert.match(workspace, /latestBrief\.slice\(0, 1000\)/);
   assert.doesNotMatch(workspace, /\.join\("\\n\\n"\)\.slice\(-16000\)/);
   assert.match(generator, /const approvedPrompt = String\(prompt \|\| request\?\.prompt \|\| ""\)\.trim\(\)\.slice\(0, 1000\)/);
@@ -1240,7 +1240,7 @@ test("Direct Film timeline commands pass through the shared NYX CORE chat contro
   const planRead = workspace.indexOf("let executionPlan = coreFilmResponse?.executionPlan", coreCall);
   const command = workspace.indexOf("setFilmEditCommand({", planRead);
   assert.ok(coreCall >= 0 && planRead > coreCall && command > planRead);
-  assert.match(workspace.slice(coreCall, planRead), /history: previousMessages/);
+  assert.match(workspace.slice(coreCall, planRead), /history: projectHistoryMessages/);
   assert.match(workspace.slice(coreCall, planRead), /projectId: projectForRequest \|\| null/);
   assert.match(workspace, /controllerAssignments:/);
 });
@@ -1412,7 +1412,9 @@ test("end-to-end Film production planning requires executable Film operations in
 test("full productions save script and storyboard deliverables even when footage research is also requested", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /studioDocumentDeliverables = Array\.isArray\(output\.deliverables\)/);
-  assert.match(workspace, /studioDocumentDeliverables\.length > 0 \|\| \(studioId === "film" && isTextOnlyProductionRequest\)/);
+  assert.match(workspace, /const shouldSaveStudioDocuments = Boolean\(projectForRequest\) && studioDocumentDeliverables\.length > 0/);
+  assert.match(workspace, /ownershipPatterns = \{/);
+  assert.match(workspace, /film: \/storyboard\|shot/);
   assert.match(workspace, /createdBy: "nyx-studio-deliverable", studioId/);
 });
 
@@ -1469,7 +1471,7 @@ test("Film production follows the shared planner without client-side keyword fal
 test("Film follow-ups reuse conversation history and never launch a duplicate client research request", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.match(workspace, /history: previousMessages/);
+  assert.match(workspace, /history: projectHistoryMessages/);
   assert.match(workspace, /workspaceContext/);
   assert.doesNotMatch(workspace, /isProductionContinuation|action: "film_research"/);
   assert.match(core, /async function handleFilmResearchRequest/);
@@ -1596,7 +1598,7 @@ test("Film render confirmations retain the original brief and requested runtime"
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /const requestsFreshFilmTimeline = filmOperations\.some\(operation =>/);
   assert.match(workspace, /\["create_timeline", "render_video"\]\.includes\(operation\.operation\)/);
-  assert.match(workspace, /buildOriginalVideoPrompt\(previousMessages, creatorMessage\)/);
+  assert.match(workspace, /buildOriginalVideoPrompt\(projectHistoryMessages, creatorMessage\)/);
   assert.match(workspace, /filmPlanParameters\.targetDuration \?\? filmPlanParameters\.durationSeconds/);
   assert.match(workspace, /targetDuration: Math\.min\(3600, Math\.max\(15, requestedFilmDuration\)\)/);
   assert.match(workspace, /preserveTimeline: executionPlan\?\.mode !== "create" && executionPlan\?\.preserveExistingAssets !== false && !requestsFreshFilmTimeline/);
@@ -1740,4 +1742,70 @@ test("All studios preserve requested genres and support mature themes with age a
   assert.match(engine, /every depicted or described participant must be unambiguously an adult/);
   assert.match(engine, /non-consensual sexual imagery/);
   assert.match(engine, /Keep genre and rating metadata with each project and export/);
+});
+
+
+test("Film follow-ups recover the original brief from the same project's earlier conversation", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /const hasSubstantiveCurrentBrief = previousMessages\.some/);
+  assert.match(workspace, /item\.project_id === projectForRequest/);
+  assert.match(workspace, /listStudioMessages\(priorConversation\.id\)/);
+  assert.match(workspace, /const originalBrief = \[\.\.\.priorMessages\]/);
+  assert.match(workspace, /const recentProjectMessages = \[\.\.\.priorMessages\.slice\(-10\)/);
+  assert.match(workspace, /projectHistoryMessages = \[\.\.\.\(originalBrief/);
+  assert.match(workspace, /history: projectHistoryMessages/);
+});
+
+test("Structured work orders nested in response text are recovered and missing written assets are repaired", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /function parseNestedResponsePayload/);
+  assert.match(core, /const nestedHasWorkOrder/);
+  assert.match(core, /nestedPayload\?\.deliverables/);
+  assert.match(core, /PRODUCTION DELIVERABLE REPAIR/);
+  assert.match(core, /repairedHasScript/);
+  assert.match(core, /No dependent studio operations or Film render were started/);
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /planning roster instead of an executable work order/);
+  assert.doesNotMatch(workspace, /filmDocumentDeliverables/);
+  assert.match(workspace, /plannedNarrationScript = \(!suppliedFilmNarrationScript/);
+});
+
+test("Film render uses only this production's saved animation and exact specialist audio assets", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const animation = await read("../src/studios/AnimationProductionWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(workspace, /productionRunId: queue\.id/);
+  assert.match(workspace, /sourceAssetIds: generatedVisualAssets\.map/);
+  assert.match(workspace, /audioAssetIds/);
+  assert.match(animation, /productionRunId:execution\.productionRunId/);
+  assert.match(editor, /isCurrentProductionVisual/);
+  assert.match(editor, /const requestedAudioIds = requestedStudioAudio\.length/);
+  assert.match(editor, /autoCommandId: autoCommand\.id/);
+  assert.match(editor, /requestedOutputFormat === "mp4"/);
+  assert.match(editor, /const hasStudioMusic = requestedStudioAudio\.some/);
+  assert.match(editor, /const hasStudioSfx = requestedStudioAudio\.some/);
+  assert.match(editor, /requestsLibraryAudio = \(wantsSoundEffects && !hasStudioSfx\)/);
+  const audiobook = await read("../src/studios/AudiobookProductionWorkspace.jsx");
+  assert.match(workspace, /parameters\.chapterAudioAssetIds = voiceChapterIds/);
+  assert.match(audiobook, /params\.chapterAudioAssetIds/);
+});
+
+test("Research completes its handoff with an honest saved report even when no sources match", async () => {
+  const research = await read("../src/studios/ResearchProductionWorkspace.jsx");
+  assert.match(research, /No matching sources were returned/);
+  assert.match(research, /if\(projectId&&handledReport\.current!==execution\.id\)/);
+});
+
+test("Studio deliverables are filtered by their responsible workspace", async () => {
+  const books = await read("../src/studios/BookProductionWorkspace.jsx");
+  const marketing = await read("../src/studios/MarketingProductionWorkspace.jsx");
+  const comedy = await read("../src/studios/ComedyProductionWorkspace.jsx");
+  const audiobook = await read("../src/studios/AudiobookProductionWorkspace.jsx");
+  const game = await read("../src/studios/GameProductionWorkspace.jsx");
+  assert.match(books, /!\/audiobook\/i\.test/);
+  assert.match(marketing, /marketing\|ad\.\?copy\|campaign/i);
+  assert.match(comedy, /comedy\|sketch\|stand\.\?up/i);
+  assert.match(audiobook, /audiobookTextDeliverables/);
+  assert.match(game, /"create_document","create_game"/);
+  assert.match(game, /deliverableType:"game-concept"/);
 });

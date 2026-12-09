@@ -183,7 +183,7 @@ test("Audiobook and Game plans use only operations with connected executors",()=
  const game=readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
  const audio=readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.match(audiobook,/\["narrate_chapter", "assemble_audiobook"\]/);
- assert.match(game,/\["create_game","create_level","implement_mechanics","test_game"\]/);
+ assert.match(game,/\["create_document","create_game","create_level","implement_mechanics","test_game"\]/);
  assert.match(audio,/\["create_sound_effect","mix_audio"\]/);
 });
 
@@ -196,7 +196,7 @@ test("orchestration preserves all studios with concrete operations up to the twe
  assert.match(orchestration,/leadStudioId,\s*\.\.\.supporting,\s*\.\.\.input\.selectedStudios/);
  assert.doesNotMatch(orchestration,/\.slice\(0, 5\)/);
  assert.match(orchestration,/Every studio with a concrete executable operation must survive orchestration/);
- assert.match(core,/rawPlan\.operations\.slice\(0, 24\)/);
+ assert.match(core,/rawOperations\s*\.slice\(0, 24\)/);
  assert.match(core,/Except for Film, whose editor aggregates all assigned Film stages, assign at most one executable operation per studio/);
 });
 

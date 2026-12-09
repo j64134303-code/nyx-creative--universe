@@ -4961,63 +4961,123 @@ function formatNestedJSONResponse(value: string): string {
 
   return render(parsed).trim() || value;
 }
+function parseNestedResponsePayload(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith("{")) return null;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    return isPlainObject(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 function validateNYXStructuredOutput(
   value: unknown,
   fallbackResponse: string
 ): NYXStructuredOutput {
   if (!isPlainObject(value)) {
-    return createEmptyStructuredOutput(
-      fallbackResponse
-    );
+    return createEmptyStructuredOutput(fallbackResponse);
   }
 
-  const response = formatNestedJSONResponse(getSafeText(
-    value.response,
-    fallbackResponse,
-    12000
-  ));
+  // Some provider responses incorrectly serialize the whole work order inside
+  // the response field. Recover that machine data before formatting it for UI;
+  // otherwise the creator sees a convincing Markdown roster while no executor
+  // receives any operations.
+  const rawResponse = getSafeText(value.response, fallbackResponse, 12000);
+  const nestedPayload = parseNestedResponsePayload(rawResponse);
+  const topPlan = isPlainObject(value.executionPlan) ? value.executionPlan : null;
+  const nestedPlan = isPlainObject(nestedPayload?.executionPlan)
+    ? nestedPayload.executionPlan
+    : nestedPayload;
+  const topOperations = topPlan && Array.isArray(topPlan.operations) ? topPlan.operations : [];
+  const nestedOperations = nestedPlan && Array.isArray(nestedPlan.operations) ? nestedPlan.operations : [];
+  const rawPlan = topOperations.length ? topPlan! : (nestedPlan || topPlan || {});
+  const rawOperations = Array.isArray(rawPlan.operations) ? rawPlan.operations : [];
+  const operations = rawOperations
+    .slice(0, 24)
+    .filter(isPlainObject)
+    .map((operation) => ({
+      studioId: getSafeText(operation.studioId, "unknown", 80),
+      operation: getSafeText(operation.operation, "complete_requested_work", 120),
+      parameters: isPlainObject(operation.parameters) ? operation.parameters : {},
+      dependsOn: getSafeArray(operation.dependsOn, 8)
+        .filter((item): item is string => typeof item === "string")
+        .map(item => item.slice(0, 80))
+    }));
+
+  const nestedHasWorkOrder = nestedOperations.length > 0 && topOperations.length === 0;
+  const response = nestedHasWorkOrder
+    ? getSafeText(
+        nestedPayload?.response || nestedPayload?.summary,
+        "NYX recovered the production work order and is preparing the assigned studios.",
+        12000
+      )
+    : formatNestedJSONResponse(rawResponse);
 
   const summary = getSafeText(
-    value.summary,
+    value.summary || nestedPayload?.summary,
     response,
     3000
   );
 
+  const rawFollowUp = value.followUpQuestion ?? nestedPayload?.followUpQuestion ?? nestedPayload?.question;
   const followUpQuestion =
-    typeof value.followUpQuestion === "string" &&
-    value.followUpQuestion.trim().length > 0
-      ? safeString(value.followUpQuestion, 1000)
+    typeof rawFollowUp === "string" && rawFollowUp.trim().length > 0
+      ? safeString(rawFollowUp, 1000)
       : null;
 
-  const rawPlan = isPlainObject(value.executionPlan) ? value.executionPlan : {};
   const allowedModes = ["conversation", "research", "edit", "create", "handoff", "clarification"];
-  const planMode = allowedModes.includes(String(rawPlan.mode)) ? rawPlan.mode as NYXExecutionPlan["mode"] : "conversation";
-  const operations = Array.isArray(rawPlan.operations)
-    ? rawPlan.operations.slice(0, 24).filter(isPlainObject).map((operation) => ({
-        studioId: getSafeText(operation.studioId, "unknown", 80),
-        operation: getSafeText(operation.operation, "complete_requested_work", 120),
-        parameters: isPlainObject(operation.parameters) ? operation.parameters : {},
-        dependsOn: getSafeArray(operation.dependsOn, 8).filter((item): item is string => typeof item === "string").map(item => item.slice(0, 80))
-      }))
-    : [];
+  const inferredMode = operations.some(operation =>
+    operation.studioId === "film" &&
+    ["create_timeline", "render_video", "generate_video"].includes(operation.operation)
+  ) ? "create" : operations.length > 1 ? "handoff" : "conversation";
+  const rawMode = rawPlan.mode ?? nestedPayload?.mode;
+  const planMode = allowedModes.includes(String(rawMode))
+    ? rawMode as NYXExecutionPlan["mode"]
+    : inferredMode;
+  const leadStudio = getSafeText(rawPlan.leadStudio || nestedPayload?.leadStudio, "unknown", 80);
+  const derivedSupport = [...new Set(operations.map(operation => operation.studioId))]
+    .filter(studioId => studioId !== leadStudio);
+  const rawSupport = Array.isArray(rawPlan.supportingStudios)
+    ? rawPlan.supportingStudios
+    : Array.isArray(nestedPayload?.supportingStudios)
+      ? nestedPayload.supportingStudios
+      : derivedSupport;
+  const deliverableValues = Array.isArray(value.deliverables) && value.deliverables.length
+    ? value.deliverables
+    : getSafeArray(nestedPayload?.deliverables, MAX_DELIVERABLES);
+  const sourceValues = Array.isArray(value.sources) && value.sources.length
+    ? value.sources
+    : getSafeArray(nestedPayload?.sources, MAX_SOURCES);
+  const productionValue = value.productionStatus || nestedPayload?.productionStatus;
 
   return {
     response,
     summary,
-    deliverables: getSafeArray(value.deliverables, MAX_DELIVERABLES),
-    sources: getSafeArray(value.sources, MAX_SOURCES),
+    deliverables: getSafeArray(deliverableValues, MAX_DELIVERABLES),
+    sources: getSafeArray(sourceValues, MAX_SOURCES),
     followUpQuestion,
-    productionStatus: getProductionStatus(value.productionStatus),
-    memoryUpdate: isPlainObject(value.memoryUpdate) ? value.memoryUpdate : null,
-    projectCanon: validateProjectCanon(value.projectCanon),
+    productionStatus: getProductionStatus(productionValue),
+    memoryUpdate: isPlainObject(value.memoryUpdate)
+      ? value.memoryUpdate
+      : isPlainObject(nestedPayload?.memoryUpdate) ? nestedPayload.memoryUpdate : null,
+    projectCanon: validateProjectCanon(value.projectCanon ?? nestedPayload?.projectCanon),
     executionPlan: {
       mode: planMode,
-      leadStudio: getSafeText(rawPlan.leadStudio, "unknown", 80),
-      supportingStudios: getSafeArray(rawPlan.supportingStudios, 6).filter((item): item is string => typeof item === "string").map(item => item.slice(0, 80)),
+      leadStudio,
+      supportingStudios: getSafeArray(rawSupport, 6)
+        .filter((item): item is string => typeof item === "string")
+        .map(item => item.slice(0, 80)),
       preserveExistingAssets: rawPlan.preserveExistingAssets !== false,
-      researchRequired: rawPlan.researchRequired === true,
+      researchRequired: rawPlan.researchRequired === true ||
+        nestedPayload?.researchRequired === true ||
+        operations.some(operation => operation.studioId === "research"),
       operations,
-      clarification: typeof rawPlan.clarification === "string" ? safeString(rawPlan.clarification, 1000) : null
+      clarification: typeof rawPlan.clarification === "string"
+        ? safeString(rawPlan.clarification, 1000)
+        : null
     }
   };
 }
@@ -5382,9 +5442,107 @@ async function generateNYXStructuredResponse(
     { maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }
   );
 
-  const parsed = parseNYXOutput(
-    result.content
+  let parsed = parseNYXOutput(result.content);
+
+  const hasContentDeliverable = (pattern: RegExp) => parsed.deliverables.some(item =>
+    isPlainObject(item) &&
+    typeof item.content === "string" &&
+    item.content.trim().length > 40 &&
+    pattern.test(String(item.type || "") + " " + String(item.title || ""))
   );
+  const operations = parsed.executionPlan.operations;
+  const needsScript = operations.some(operation =>
+    (operation.studioId === "books" && ["write_book", "write_chapter"].includes(operation.operation)) ||
+    (operation.studioId === "film" && operation.operation === "develop_script")
+  );
+  const needsMarketing = operations.some(operation =>
+    operation.studioId === "marketing" && ["write_ad_copy", "create_campaign"].includes(operation.operation)
+  );
+  const needsComedy = operations.some(operation =>
+    operation.studioId === "comedy" && ["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy"].includes(operation.operation)
+  );
+  const needsGameConcept = operations.some(operation =>
+    operation.studioId === "games" && operation.operation === "create_document"
+  );
+  const missingWrittenAssets = (needsScript && !hasContentDeliverable(/script|chapter|narration|voice.?over/i)) ||
+    (needsMarketing && !hasContentDeliverable(/marketing|ad.?copy|campaign/i)) ||
+    (needsComedy && !hasContentDeliverable(/comedy|sketch|stand.?up/i)) ||
+    (needsGameConcept && !hasContentDeliverable(/game|concept|mechanic|level/i));
+
+  // The planner sometimes returns the correct studio roster but only placeholder
+  // descriptions (or asset:// paths), not the actual text those engines need.
+  // Run one focused completion pass before any studio is allowed to execute.
+  if (operations.length && missingWrittenAssets) {
+    try {
+      const repairMessages = [
+        ...messages,
+        { role: "assistant" as const, content: result.content.slice(0, 9000) },
+        {
+          role: "user" as const,
+          content: [
+            "PRODUCTION DELIVERABLE REPAIR — the previous work order is retained, but its written deliverables are missing or only placeholders.",
+            "Return exactly one valid JSON object using the required NYX response schema.",
+            "Keep the same executionPlan operations and dependencies. Do not place the work order in the response field.",
+            "Populate deliverables[].content with the complete usable text required by the assigned studios:",
+            needsScript ? "- A complete timed 30-second vertical production script titled A Small Beginning, with visual beats, voice-over narration, on-screen subtitle text and transitions." : "",
+            needsMarketing ? "- Complete ready-to-use marketing ad copy for the A Small Beginning short video, including hook, caption, CTA and platform variants." : "",
+            needsComedy ? "- One complete short comedy moment/sketch that fits A Small Beginning, with dialogue and timing." : "",
+            needsGameConcept ? "- A complete game concept inspired by A Small Beginning: premise, player goal, core mechanic, controls, progression, win condition and art/audio direction." : "",
+            "Use deliverable types script, marketing-ad-copy, comedy-script and game-concept as appropriate, with clear titles.",
+            "Do not use asset:// references as content, do not invent saved file IDs, and do not claim any media has been generated, rendered or saved.",
+            "Keep response to 1–3 natural creator-facing sentences. Put all full written artifacts only in deliverables[].content."
+          ].filter(Boolean).join("\n")
+        }
+      ];
+      const repairedResult = await runNYXIntelligence(
+        repairMessages,
+        { maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }
+      );
+      const repairedParsed = parseNYXOutput(repairedResult.content);
+      const repairedHasScript = !needsScript || repairedParsed.deliverables.some(item =>
+        isPlainObject(item) && typeof item.content === "string" && item.content.trim().length > 40 &&
+        /script|chapter|narration|voice.?over/i.test(String(item.type || "") + " " + String(item.title || ""))
+      );
+      const repairedHasMarketing = !needsMarketing || repairedParsed.deliverables.some(item =>
+        isPlainObject(item) && typeof item.content === "string" && item.content.trim().length > 40 &&
+        /marketing|ad.?copy|campaign/i.test(String(item.type || "") + " " + String(item.title || ""))
+      );
+      const repairedHasComedy = !needsComedy || repairedParsed.deliverables.some(item =>
+        isPlainObject(item) && typeof item.content === "string" && item.content.trim().length > 40 &&
+        /comedy|sketch|stand.?up/i.test(String(item.type || "") + " " + String(item.title || ""))
+      );
+      const repairedHasGameConcept = !needsGameConcept || repairedParsed.deliverables.some(item =>
+        isPlainObject(item) && typeof item.content === "string" && item.content.trim().length > 40 &&
+        /game|concept|mechanic|level/i.test(String(item.type || "") + " " + String(item.title || ""))
+      );
+
+      if (repairedHasScript && repairedHasMarketing && repairedHasComedy && repairedHasGameConcept) {
+        parsed = {
+          ...parsed,
+          response: "NYX has prepared the production work order and complete written assets. The assigned studios can now execute.",
+          summary: parsed.summary,
+          deliverables: repairedParsed.deliverables,
+          productionStatus: "preparing"
+        };
+        return {
+          parsed,
+          provider: repairedResult.provider,
+          model: repairedResult.model
+        };
+      }
+    } catch (repairError) {
+      console.warn("NYX could not complete missing production deliverables before execution.", {
+        message: repairError instanceof Error ? repairError.message : String(repairError)
+      });
+    }
+
+    parsed = {
+      ...parsed,
+      response: "NYX recovered the studio work order, but it could not generate the complete script and supporting written assets required by the assigned studios. No dependent studio operations or Film render were started.",
+      productionStatus: "requires_service",
+      executionPlan: { ...parsed.executionPlan, operations: [] }
+    };
+  }
 
   return {
     parsed,

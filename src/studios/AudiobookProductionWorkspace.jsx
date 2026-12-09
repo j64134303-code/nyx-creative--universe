@@ -61,13 +61,20 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
       (async () => {
         setBusy("assemble"); setError(""); setStatus("Loading saved audiobook chapters…");
         try {
-          const assets = await listProjectAssets({ projectId, studioId: "audiobooks" });
-          const candidates = assets.filter(asset => asset.asset_type === "audio" &&
-            asset.metadata?.deliverableType === "audiobook-chapter-wav" && asset.signedUrl);
+          const assets = await listProjectAssets({ projectId });
+          const requestedChapterIds = Array.isArray(params.chapterAudioAssetIds)
+            ? new Set(params.chapterAudioAssetIds.filter(id => typeof id === "string" && id))
+            : null;
+          const candidates = requestedChapterIds?.size
+            ? assets.filter(asset => requestedChapterIds.has(asset.id) && asset.asset_type === "audio" && asset.signedUrl)
+            : assets.filter(asset => asset.studio_id === "audiobooks" && asset.asset_type === "audio" &&
+                asset.metadata?.deliverableType === "audiobook-chapter-wav" && asset.signedUrl);
           const nextTitle = String(params.title || candidates[0]?.metadata?.bookTitle || title || "NYX Audiobook").trim();
-          const chapterAssets = candidates
-            .filter(asset => String(asset.metadata?.bookTitle || "").trim().toLowerCase() === nextTitle.toLowerCase())
-            .sort((a, b) => Number(a.metadata?.chapterIndex ?? 0) - Number(b.metadata?.chapterIndex ?? 0));
+          const chapterAssets = requestedChapterIds?.size
+            ? candidates.sort((a, b) => Number(a.metadata?.chapterIndex ?? 0) - Number(b.metadata?.chapterIndex ?? 0))
+            : candidates
+                .filter(asset => String(asset.metadata?.bookTitle || "").trim().toLowerCase() === nextTitle.toLowerCase())
+                .sort((a, b) => Number(a.metadata?.chapterIndex ?? 0) - Number(b.metadata?.chapterIndex ?? 0));
           if (!chapterAssets.length) {
             throw new Error("No saved chapter WAVs for “" + nextTitle + "” were found in this project. Narrate its chapters first.");
           }
@@ -99,7 +106,17 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
       return;
     }
 
-    const deliverables = (execution.output?.deliverables || []).filter(item => typeof item.content === "string" && item.content.trim());
+    const allTextDeliverables = (execution.output?.deliverables || []).filter(item =>
+      typeof item.content === "string" && item.content.trim()
+    );
+    const audiobookTextDeliverables = allTextDeliverables.filter(item =>
+      /audiobook|narration/i.test(String(item.type || "") + " " + String(item.title || ""))
+    );
+    const deliverables = audiobookTextDeliverables.length
+      ? audiobookTextDeliverables
+      : allTextDeliverables.filter(item =>
+          /script|chapter|voice.?over/i.test(String(item.type || "") + " " + String(item.title || ""))
+        );
     const sourceChapters = deliverables.length
       ? deliverables.map((item, index) => ({ title: item.title || "Chapter " + (index + 1), text: item.content }))
       : params.script || params.text ? [{ title: params.chapterTitle || "Chapter 1", text: String(params.script || params.text) }] : [];
@@ -127,7 +144,7 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
           const wav = combineWavFiles(renderedParts);
           const chapterFile = new File([wav], safeName(chapter.title) + ".wav", { type: "audio/wav" });
           const asset = await saveProjectAsset({ projectId, studioId: "audiobooks", file: chapterFile, assetType: "audio", metadata: { deliverableType: "audiobook-chapter-wav", bookTitle: nextTitle, chapterTitle: chapter.title, chapterIndex: index, voice: nextVoice, direction: nextDirection, createdFromChat: true } });
-          onProjectSaved?.(asset); chapterBlobs.push(wav); chapterAssets.push(asset);
+          chapterBlobs.push(wav); chapterAssets.push(asset);
           setAudioByChapter(items => ({ ...items, [index]: { blob: wav, fileName: chapterFile.name, asset, partial: false, warning: "" } }));
         }
         if (!chapterBlobs.length) throw new Error("No audiobook chapters were rendered.");
