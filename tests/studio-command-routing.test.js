@@ -109,3 +109,14 @@ test("Audio Production executes planner-assigned project mixes and persists a st
  assert.match(engine,/export function mixAudioTracks/);
  assert.match(engine,/encodeStereoWav/);
 });
+
+
+test("Character Studio uses owner-scoped RLS for reference reads and generated asset records",()=>{
+ const start=core.indexOf("async function handleCharacterImageGenerationRequest");
+ const end=core.indexOf("async function handleResearchMediaImportRequest",start);
+ const handler=core.slice(start,end);
+ assert.match(handler,/await client\.from\("nyx_project_assets"\)\.select/);
+ assert.match(handler,/await client\.from\("nyx_project_assets"\)\.insert/);
+ assert.match(handler,/admin\.storage\.from\("nyx-project-assets"\)\.upload/);
+ assert.doesNotMatch(handler,/admin\.from\("nyx_project_assets"\)/);
+});
