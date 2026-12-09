@@ -2634,7 +2634,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     if (memeRequested && nextClips.length > 0) {
       const memeAssets = assets.filter(asset =>
         ["image", "video"].includes(asset.asset_type) && asset.signedUrl &&
-        /meme|reaction|sticker|funny|laugh|emoji|gif/i.test(String(asset.file_name || ""))
+        (asset.metadata?.memeOverlay === true || /meme|reaction|sticker|funny|laugh|emoji|gif/i.test(String(asset.file_name || "")))
       );
       let cursor = 0;
       const memeLayers = (nextClips.length === 1 ? [nextClips[0]] : nextClips.slice(0, -1)).map((clip, index) => {
