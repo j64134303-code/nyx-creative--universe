@@ -2769,7 +2769,7 @@ export default function StudioWorkspace({
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
-        {studioId === "animation" && studioExecution?.studioId === studioId && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "animation" && ["create_animation"].includes(operation.operation)) && <AnimationProductionWorkspace
+        {studioId === "animation" && studioExecution?.studioId === studioId && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "animation" && ["create_animation","animate_character"].includes(operation.operation)) && <AnimationProductionWorkspace
           execution={studioExecution?.studioId === studioId ? studioExecution : null}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
