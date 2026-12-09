@@ -1601,10 +1601,25 @@ export default function StudioWorkspace({
             }
             if (operation.studioId === "animation" && normalizedOperation === "create_animation") {
               const requestedCharacterId = String(parameters.characterAssetId || parameters.referenceAssetId || "");
-              if ((!requestedCharacterId || /^asset:\/\//i.test(requestedCharacterId)) &&
-                  output.characterAssetId && knownAssetIds.has(output.characterAssetId)) {
-                parameters.characterAssetId = output.characterAssetId;
-                parameters.referenceAssetId = output.characterAssetId;
+              const resolvedCharacterId = requestedCharacterId && knownAssetIds.has(requestedCharacterId)
+                ? requestedCharacterId
+                : output.characterAssetId && knownAssetIds.has(output.characterAssetId)
+                  ? output.characterAssetId
+                  : "";
+              if (resolvedCharacterId) {
+                parameters.characterAssetId = resolvedCharacterId;
+                parameters.referenceAssetId = resolvedCharacterId;
+              } else {
+                // asset:// is a planner placeholder, not an identity image.
+                // Fall back to the local procedural animation renderer instead
+                // of stalling the whole film because Character image service is unavailable.
+                delete parameters.characterAssetId;
+                delete parameters.referenceAssetId;
+                delete parameters.characterAsset;
+                delete parameters.characterReference;
+                delete parameters.characterName;
+                parameters.useCharacterReference = false;
+                parameters.preset = parameters.preset || "bounce";
               }
             }
             if (operation.studioId === "film" && normalizedOperation === "render_video") {
