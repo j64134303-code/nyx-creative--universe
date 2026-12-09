@@ -903,18 +903,37 @@ export default function StudioWorkspace({
       // NYX CORE is the sole planner for every Film chat command. The local
       // workspace consumes its structured execution plan; it does not decide
       // independently whether this request is an edit, research task or creation.
-      const coreFilmResponse = studioId === "film" ? await runStudioRequest({
+      const coreFilmResponse = await runStudioRequest({
         studioId,
         message: finalCreatorMessage,
         attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
         history: previousMessages,
         projectId: projectForRequest || null,
         workspaceContext
-      }) : null;
+      });
       if (coreFilmResponse) output = coreFilmResponse;
       let executionPlan = coreFilmResponse?.executionPlan || null;
 
       let plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+
+      // Character creation needs a persistent project to store the approved
+      // identity reference. Create one only when the planner actually requests
+      // a character render; ordinary chat does not create empty projects.
+      const requestsCharacterRender = studioId === "characters" &&
+        plannedOperations.some(operation => operation?.operation === "generate_character");
+      if (requestsCharacterRender && !projectForRequest) {
+        const characterProject = await createUserProject({
+          title: "Character creation — " + new Date().toLocaleDateString(),
+          leadStudioId: "characters"
+        });
+        projectForRequest = characterProject.id;
+        setProjects(items => [characterProject, ...items.filter(item => item.id !== characterProject.id)]);
+        setProjectId(characterProject.id);
+        try { localStorage.setItem("nyx-active-project-id", characterProject.id); } catch {}
+        if (threadId) {
+          await updateStudioConversationProject({ conversationId: threadId, projectId: projectForRequest });
+        }
+      }
 
       // Character Studio generates the visual identity before Film assembles
       // scenes. The planner supplies canon and a visual brief; the generated
@@ -922,7 +941,7 @@ export default function StudioWorkspace({
       const characterJob = plannedOperations.find(operation =>
         operation?.operation === "generate_character" && ["characters", "film"].includes(operation?.studioId)
       );
-      if (studioId === "film" && characterJob && projectForRequest) {
+      if (["characters", "film"].includes(studioId) && characterJob && projectForRequest) {
         const parameters = characterJob.parameters || {};
         const characterName = String(parameters.characterName || "Film character").slice(0, 120);
         const characterBible = parameters.characterBible && typeof parameters.characterBible === "object"
@@ -1359,14 +1378,9 @@ export default function StudioWorkspace({
           videoPrompt: researchPrompt
         };
       } else {
-        output = await runStudioRequest({
-          studioId,
-          message: finalCreatorMessage,
-          attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
-          history: previousMessages,
-          projectId: projectForRequest || null,
-          workspaceContext
-        });
+        // The shared planner already ran above for every studio. Reuse its
+        // structured response rather than making a second, inconsistent AI call.
+        output = coreFilmResponse || output;
         if (studioId === "film" && asksForRealMedia && Array.isArray(output?.research?.sources)) {
           const candidates = output.research.sources.filter(source => {
             const platform = String(source.platform || "");
