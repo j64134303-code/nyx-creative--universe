@@ -1,5 +1,5 @@
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   Sparkles, Film, Music, BookOpen, Mic, Gamepad2,
   Megaphone, UserRound, AudioLines, Clapperboard, Laugh,
@@ -12,7 +12,7 @@ import {
 import { supabase } from "./lib/supabase";
 import ResearchHub from "./ResearchHub";
 import Home from "./Home";
-import StudioWorkspace from "./studios/StudioWorkspace";
+const StudioWorkspace = lazy(() => import("./studios/StudioWorkspace"));
 import MessageContent from "./components/MessageContent";
 import TikTokAccountPanel from "./components/TikTokAccountPanel";
 import EngineConnectionsPanel from "./components/EngineConnectionsPanel";
@@ -1072,11 +1072,13 @@ export default function App() {
     return (
       <main className="nyx-app">
         <StudioWorkspaceErrorBoundary onBack={() => setPage("studio")}>
-          <StudioWorkspace
-            studioId={workspaceStudioId}
-            onBack={() => setPage("studio")}
-            onResearch={openResearch}
-          />
+          <Suspense fallback={<section role="status" aria-live="polite" style={{ minHeight: "45vh", display: "grid", placeItems: "center", padding: 24, color: "#e9ddf5", background: "#0b0712" }}>Opening your studio…</section>}>
+            <StudioWorkspace
+              studioId={workspaceStudioId}
+              onBack={() => setPage("studio")}
+              onResearch={openResearch}
+            />
+          </Suspense>
         </StudioWorkspaceErrorBoundary>
 
         <BottomNavigation
