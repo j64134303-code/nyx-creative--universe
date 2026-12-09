@@ -23,13 +23,13 @@ test("book validation requires author and meaningful chapter content", () => {
   ]);
 });
 
-test("manuscript export preserves chapters and normalizes whitespace", () => {
+test("manuscript export preserves chapters and normalizes whitespace", async () => {
   const markdown = bookToMarkdown(sample);
   assert.match(markdown, /^# The <Hidden> City & Sea/);
   assert.match(markdown, /## The Beginning/);
   assert.match(markdown, /Second paragraph\./);
   assert.equal(normalizeBook(sample).chapters.length, 2);
-  assert.match(awaitBlobText(buildBookText(sample)), /The Return/);
+  assert.match(await awaitBlobText(buildBookText(sample)), /The Return/);
 });
 
 function awaitBlobText(blob) {
