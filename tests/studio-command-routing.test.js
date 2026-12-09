@@ -151,3 +151,17 @@ test("shared project manifest gives the planner exact asset IDs for production h
  assert.match(workspace,/assetId: \$\{asset\.id\}/);
  assert.match(core,/include their exact assetIds/);
 });
+
+
+test("Animation receives the approved Character Studio identity reference from shared project assets",()=>{
+ const animation=readFileSync(new URL("../src/studios/AnimationProductionWorkspace.jsx",import.meta.url),"utf8");
+ const engine=readFileSync(new URL("../src/studios/AnimationStudioEngine.js",import.meta.url),"utf8");
+ assert.match(workspace,/projectAssets=\{projectAssets\}/);
+ assert.match(animation,/identityReference===true/);
+ assert.match(animation,/characterAssetId/);
+ assert.match(animation,/renderAnimationFrame\(ctx,\{preset,time:/);
+ assert.match(engine,/ctx\.drawImage\(image/);
+ assert.match(core,/parameters\.useCharacterReference=true/);
+ assert.match(core,/parameters\.characterAssetId/);
+ assert.match(core,/character-bounce/);
+});
