@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateSoundEffect, SOUND_EFFECTS } from "../src/studios/AudioStudioEngine.js";
+import { renderAnimationFrame, ANIMATION_PRESETS } from "../src/studios/AnimationStudioEngine.js";
+
+test("audio engine produces valid WAV assets for every procedural effect", async()=>{
+ for(const effect of SOUND_EFFECTS){
+  const result=generateSoundEffect({type:effect.id,duration:1.5,intensity:.6});
+  assert.equal(result.blob.type,"audio/wav");
+  const bytes=new Uint8Array(await result.blob.arrayBuffer());
+  assert.equal(String.fromCharCode(...bytes.slice(0,4)),"RIFF");
+  assert.equal(String.fromCharCode(...bytes.slice(8,12)),"WAVE");
+  assert.ok(bytes.length>44);
+ }
+});
+
+test("audio engine clamps duration and produces non-silent samples", async()=>{
+ const result=generateSoundEffect({type:"impact",duration:99,intensity:1});
+ assert.equal(result.durationSeconds,12);
+ const bytes=new Uint8Array(await result.blob.arrayBuffer());
+ assert.ok(bytes.slice(44).some(value=>value!==0));
+});
+
+test("animation renderer supports every preset and draws into a canvas context",()=>{
+ const calls=[];
+ const ctx={clearRect:(...a)=>calls.push(["clear",...a]),fillRect:(...a)=>calls.push(["rect",...a]),beginPath:()=>calls.push(["begin"]),moveTo:()=>{},lineTo:()=>{},stroke:()=>{},arc:()=>calls.push(["arc"]),fill:()=>calls.push(["fill"]),fillText:()=>calls.push(["text"])};
+ for(const preset of ANIMATION_PRESETS){renderAnimationFrame(ctx,{preset:preset.id,time:1.2,title:"Test"});assert.ok(calls.length>0);}
+ assert.ok(calls.some(call=>call[0]==="text"));
+});
