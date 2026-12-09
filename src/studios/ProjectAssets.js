@@ -134,11 +134,8 @@ export async function verifyResearchMediaPlayback(asset) {
   if (signedError || !signed?.signedUrl) throw new Error("The video is saved, but NYX could not create a secure playback URL: " + (signedError?.message || "signed URL unavailable"));
   let durationSeconds;
   try {
-    const response = await fetch(signed.signedUrl, { cache: "no-store" });
-    if (!response.ok) throw new Error("Stored video playback URL returned HTTP " + response.status + ".");
-    const blob = await response.blob();
-    if (!blob.size || blob.size > MAX_FILE_BYTES) throw new Error("Stored video is empty or exceeds NYX's 50 MB verification limit.");
-    durationSeconds = await verifyPlayableVideoBlob(blob);
+    // Browser metadata and seek requests verify playback without downloading the full file.
+    durationSeconds = await verifyPlayableVideoUrl(signed.signedUrl);
   } catch (error) {
     const failure = String(error?.message || "The stored video could not be decoded.").slice(0, 400);
     await supabase.from("nyx_project_assets").update({
@@ -164,10 +161,8 @@ export async function verifyResearchMediaPlayback(asset) {
   return { ...updated, signedUrl: signed.signedUrl, durationSeconds };
 }
 
-async function verifyPlayableVideoBlob(blob) {
-  const objectUrl = URL.createObjectURL(blob);
-  try {
-    return await new Promise((resolve, reject) => {
+async function verifyPlayableVideoUrl(url) {
+  return new Promise((resolve, reject) => {
       const video = document.createElement("video");
       let duration = 0, seeked = false, frameReady = false, settled = false;
       const timeout = setTimeout(() => finish(new Error("The downloaded file could not be decoded and seeked by the browser. NYX did not import it.")), 15000);
@@ -183,7 +178,7 @@ async function verifyPlayableVideoBlob(blob) {
       const complete = () => {
         if (seeked && frameReady && video.videoWidth > 0 && video.videoHeight > 0) finish(null, duration);
       };
-      video.preload = "auto";
+      video.preload = "metadata";
       video.muted = true;
       video.playsInline = true;
       video.onloadedmetadata = () => {
@@ -200,7 +195,7 @@ async function verifyPlayableVideoBlob(blob) {
       video.oncanplay = () => { frameReady = video.readyState >= 2; complete(); };
       video.onseeked = () => { seeked = true; complete(); };
       video.onerror = () => finish(new Error("The downloaded file is not playable in this browser or uses an unsupported codec."));
-      video.src = objectUrl;
+      video.src = url;
       video.load();
     });
   } finally {
