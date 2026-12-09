@@ -72,7 +72,6 @@ export default function ResearchProductionWorkspace({studioId,projectId,onProjec
  },[execution,studioId,projectId]);
  const search=async()=>{
   setError("");setStatus("");setResults(null);
-  if(!projectId){setError("Send a message in this studio first so NYX can create its project.");return;}
   if(!query.trim()){setError("Enter what NYX should investigate.");return;}
   setBusy(true);
   try{
