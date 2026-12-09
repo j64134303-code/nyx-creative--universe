@@ -930,6 +930,49 @@ export default function StudioWorkspace({
 
       let plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
 
+      // Explicit research requests from every studio use the same live
+      // research executor, scoped to the active studio and its project.
+      if (executionPlan?.researchRequired === true && studioId !== "film") {
+        const researchOperation = plannedOperations.find(operation =>
+          operation.studioId === studioId &&
+          ["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts"].includes(operation.operation)
+        );
+        const searchType = researchOperation?.operation === "search_images" ? "images"
+          : researchOperation?.operation === "search_videos" ? "videos"
+          : researchOperation?.operation === "search_audio" ? "audio"
+          : researchOperation?.operation === "search_documents" ? "documents"
+          : "all";
+        try {
+          const { data: researchData, error: researchError } = await supabase.functions.invoke("nyx-core", {
+            body: {
+              action: "studio_research",
+              studioId,
+              projectId: projectForRequest,
+              message: finalCreatorMessage,
+              searchType
+            }
+          });
+          if (researchError) throw researchError;
+          if (!researchData?.success) throw new Error(researchData?.error || "Universal research returned no successful result.");
+          const newSources = Array.isArray(researchData.sources) ? researchData.sources : [];
+          output = {
+            ...(output || {}),
+            sources: [...(Array.isArray(output?.sources) ? output.sources : []), ...newSources]
+              .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index),
+            research: researchData.research || output?.research || null,
+            response: String(output?.response || "") + (newSources.length
+              ? "\\n\\nNYX Research returned " + newSources.length + " source(s) for this studio. Original links are included below."
+              : "\\n\\nNYX Research returned no matching sources. The creation work can continue without invented references.")
+          };
+        } catch (researchError) {
+          output = {
+            ...(output || {}),
+            research: { available: false, sources: [], saveMessage: "Research could not be completed: " + String(researchError?.message || "source unavailable").slice(0, 240) },
+            response: String(output?.response || "") + "\\n\\nResearch could not be completed; NYX has not invented any sources."
+          };
+        }
+      }
+
       // Character creation needs a persistent project to store the approved
       // identity reference. Create one only when the planner actually requests
       // a character render; ordinary chat does not create empty projects.
