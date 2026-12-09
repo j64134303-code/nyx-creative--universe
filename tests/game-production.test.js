@@ -8,7 +8,7 @@ test("platformer builds reachable stepped platforms with landing collision physi
  assert.match(html,/previousY\+player\.r<=platform\.y/);
  assert.match(html,/player\.y\+player\.r>=platform\.y/);
  assert.match(html,/player\.grounded=true/);
- assert.match(html,/goal\.y=C\.mode==="platformer"\?190/);
+ assert.match(html,/y:C\.mode==="platformer"\?190/);
 });
 
 test("runner goals remain reachable by jumping and other modes retain keyboard/touch controls",()=>{
