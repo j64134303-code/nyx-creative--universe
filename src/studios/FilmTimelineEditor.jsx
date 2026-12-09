@@ -599,7 +599,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const overlayMedia = overlayAsset.asset_type === "image" ? new Image() : document.createElement("video");
       overlayMedia.crossOrigin = "anonymous";
       if (overlayMedia instanceof HTMLVideoElement) {
-        overlayMedia.muted = true; overlayMedia.playsInline = true; overlayMedia.preload = "auto";
+        overlayMedia.muted = true; overlayMedia.playsInline = true; overlayMedia.preload = "metadata";
         overlayMedia.onloadedmetadata = () => { const offset = Math.max(0, playhead - Number(layer.startAt || 0)); overlayMedia.currentTime = clamp(Number(layer.inPoint || 0) + offset * clamp(layer.playbackRate || 1, 0.25, 4), 0, Math.max(0, overlayMedia.duration - 0.05)); };
         overlayMedia.onseeked = () => { if (baseSource) draw(baseSource); };
       } else overlayMedia.onload = () => { if (baseSource) draw(baseSource); };
@@ -667,7 +667,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       media.crossOrigin = "anonymous";
       media.muted = true;
       media.playsInline = true;
-      media.preload = "auto";
+      media.preload = "metadata";
       media.onloadedmetadata = () => { media.currentTime = clamp(previewSourceTime, 0, Math.max(0, media.duration - 0.05)); };
       media.onloadeddata = () => { if (Math.abs(media.currentTime - previewSourceTime) < 0.15) draw(media); };
       media.onseeked = () => draw(media);
