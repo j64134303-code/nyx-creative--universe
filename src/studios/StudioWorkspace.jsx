@@ -1115,6 +1115,9 @@ export default function StudioWorkspace({
       let executionPlan = coreFilmResponse?.executionPlan || null;
 
       let plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+      if (!plannedOperations.length && /###\s*Operations|\*\*Operation:\*\*|asset:\/\//i.test(String(output?.response || ""))) {
+        throw new Error("NYX returned a planning roster instead of an executable work order. No studio operations were started and no MP4 was rendered.");
+      }
 
       // NYX CORE has already completed any authorised research as part of
       // the shared plan. The Research workspace displays and imports those
