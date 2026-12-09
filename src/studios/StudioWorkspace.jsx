@@ -997,7 +997,7 @@ export default function StudioWorkspace({
       const characterJob = plannedOperations.find(operation =>
         operation?.operation === "generate_character" && ["characters", "film"].includes(operation?.studioId)
       );
-      if (["characters", "film"].includes(studioId) && characterJob && projectForRequest) {
+      if (characterJob && projectForRequest) {
         const parameters = characterJob.parameters || {};
         const characterName = String(parameters.characterName || "Film character").slice(0, 120);
         const characterBible = parameters.characterBible && typeof parameters.characterBible === "object"
@@ -2730,28 +2730,28 @@ export default function StudioWorkspace({
             </div>
           </details>
         )}
-        {studioId === "books" && studioExecution?.studioId === studioId && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "books" && ["write_book","write_chapter","format_ebook","revise_manuscript","edit_manuscript"].includes(operation.operation)) && <BookProductionWorkspace
-          execution={studioExecution?.studioId === studioId ? studioExecution : null}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "books" && ["write_book","write_chapter","format_ebook","revise_manuscript","edit_manuscript"].includes(operation.operation)) && <BookProductionWorkspace
+          execution={{...studioExecution, studioId: "books"}}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
-        {studioId === "audiobooks" && studioExecution?.studioId === studioId && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "audiobooks" && ["narrate_chapter","assemble_audiobook"].includes(operation.operation)) && <AudiobookProductionWorkspace
-          execution={studioExecution?.studioId === studioId ? studioExecution : null}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "audiobooks" && ["narrate_chapter","assemble_audiobook"].includes(operation.operation)) && <AudiobookProductionWorkspace
+          execution={{...studioExecution, studioId: "audiobooks"}}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
-        {studioId === "music" && studioExecution?.studioId === studioId && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "music" && ["create_beat"].includes(operation.operation)) && <BeatMakerWorkspace
-          execution={studioExecution?.studioId === studioId ? studioExecution : null}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "music" && ["create_beat"].includes(operation.operation)) && <BeatMakerWorkspace
+          execution={{...studioExecution, studioId: "music"}}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
-        {studioId === "games" && studioExecution?.studioId === studioId && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "games" && ["create_game"].includes(operation.operation)) && <GameProductionWorkspace
-          execution={studioExecution?.studioId === studioId ? studioExecution : null}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "games" && ["create_game"].includes(operation.operation)) && <GameProductionWorkspace
+          execution={{...studioExecution, studioId: "games"}}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
-        {studioId === "voice" && studioExecution?.studioId === studioId && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "voice" && ["generate_voice"].includes(operation.operation)) && <VoiceProductionWorkspace
-          execution={studioExecution?.studioId === studioId ? studioExecution : null}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "voice" && ["generate_voice"].includes(operation.operation)) && <VoiceProductionWorkspace
+          execution={{...studioExecution, studioId: "voice"}}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
@@ -2764,18 +2764,18 @@ export default function StudioWorkspace({
             onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
           />
         </details>
-        {studioId === "audio" && studioExecution?.studioId === studioId && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "audio" && ["create_sound_effect"].includes(operation.operation)) && <AudioProductionWorkspace
-          execution={studioExecution?.studioId === studioId ? studioExecution : null}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "audio" && ["create_sound_effect"].includes(operation.operation)) && <AudioProductionWorkspace
+          execution={{...studioExecution, studioId: "audio"}}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
-        {studioId === "animation" && studioExecution?.studioId === studioId && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "animation" && ["create_animation","animate_character"].includes(operation.operation)) && <AnimationProductionWorkspace
-          execution={studioExecution?.studioId === studioId ? studioExecution : null}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "animation" && ["create_animation","animate_character"].includes(operation.operation)) && <AnimationProductionWorkspace
+          execution={{...studioExecution, studioId: "animation"}}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
-        {studioId === "marketing" && studioExecution?.studioId === studioId && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "marketing" && ["create_campaign","create_content_calendar","write_ad_copy"].includes(operation.operation)) && <MarketingProductionWorkspace
-          execution={studioExecution?.studioId === studioId ? studioExecution : null}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "marketing" && ["create_campaign","create_content_calendar","write_ad_copy"].includes(operation.operation)) && <MarketingProductionWorkspace
+          execution={{...studioExecution, studioId: "marketing"}}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
