@@ -52,3 +52,14 @@ test("multitrack mixer rejects empty or fully muted sessions",()=>{
  assert.throws(()=>mixAudioTracks([]),/Add at least one audio track/);
  assert.throws(()=>mixAudioTracks([{channels:[new Float32Array([1])],sampleRate:44100,muted:true}]),/All audio tracks are muted/);
 });
+
+
+test("multitrack mixer places tracks at their requested start offsets",async()=>{
+ const samples=new Float32Array(11025).fill(.25);
+ const result=mixAudioTracks([{channels:[samples],sampleRate:22050,gain:1,pan:0,playbackRate:1,startSeconds:.5}],{sampleRate:22050});
+ const bytes=new Uint8Array(await result.blob.arrayBuffer());
+ const view=new DataView(bytes.buffer);
+ assert.equal(result.durationSeconds,1);
+ assert.equal(view.getInt16(44,true),0);
+ assert.ok(Math.abs(view.getInt16(44+11025*4,true))>0);
+});
