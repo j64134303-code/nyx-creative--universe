@@ -1,14 +1,30 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { saveProjectAsset } from "./ProjectAssets";
 import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function fileName(value){return String(value||"nyx-game").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,65)||"nyx-game";}
-export default function GameProductionWorkspace({projectId,onProjectSaved}){
+export default function GameProductionWorkspace({projectId,onProjectSaved,execution}){\n const handledExecution=useRef("");
  const [title,setTitle]=useState("My NYX Game"),[mode,setMode]=useState("collect"),[instructions,setInstructions]=useState("Move with arrow keys or WASD. Collect the glowing target and avoid hazards."),[difficulty,setDifficulty]=useState("normal"),[playerColor,setPlayerColor]=useState("#a78bfa"),[goalColor,setGoalColor]=useState("#fbbf24");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[preview,setPreview]=useState(false);
  const options=useMemo(()=>({title,mode,instructions,difficulty,playerColor,goalColor}),[title,mode,instructions,difficulty,playerColor,goalColor]);
  const html=useMemo(()=>createGameHtml(options),[options]),name=fileName(title);
+ useEffect(()=>{
+  if(!execution?.id||execution.studioId!=="games"||handledExecution.current===execution.id)return;
+  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="games"&&item.operation==="create_game");
+  if(!op)return;
+  handledExecution.current=execution.id;
+  const p=op.parameters||{},next={title:String(p.title||title),mode:String(p.mode||p.gameMode||mode),instructions:String(p.instructions||p.mechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor};
+  const validMode=GAME_MODES.some(item=>item.id===next.mode)?next.mode:"collect";
+  next.mode=validMode;setTitle(next.title);setMode(next.mode);setInstructions(next.instructions);setDifficulty(next.difficulty);
+  const generated=buildGameFile(next);setPreview(true);setStatus("Playable game generated from your chat instruction. Saving it to NYX…");
+  if(projectId){setBusy(true);const file=new File([generated],fileName(next.title)+".html",{type:"text/html;charset=utf-8"});
+   saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"playable-html5-game",gameMode:next.mode,difficulty:next.difficulty,engine:"NYX Canvas 2D",standalone:true,createdFromChat:true}})
+    .then(asset=>{onProjectSaved?.(asset);setStatus("Playable game generated from chat and saved to NYX Project Files.");})
+    .catch(err=>setError(err.message||"Game generated but could not be saved."))
+    .finally(()=>setBusy(false));
+  }else setStatus("Game generated. Select a project to save it.");
+ },[execution,projectId,onProjectSaved]);
  const save=async()=>{setError("");setStatus("");if(!projectId){setError("Send a message in this studio first so NYX can create your project.");return;}setBusy(true);try{const file=new File([buildGameFile(options)],name+".html",{type:"text/html;charset=utf-8"});const asset=await saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"playable-html5-game",gameMode:mode,difficulty,engine:"NYX Canvas 2D",standalone:true}});onProjectSaved?.(asset);setStatus("Playable game saved to NYX Project Files.");}catch(err){setError(err.message||"NYX could not save the game.");}finally{setBusy(false);}};
  return <section className="nyx-game-workspace" aria-label="Game production workspace">
  <style>{`
