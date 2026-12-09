@@ -7852,7 +7852,6 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   if (mediaType === "image" && (!mime.startsWith("image/") || !imageSignature)) throw new Error("The source did not return a recognised image file.");
   if (mediaType === "video" && (!(mime.startsWith("video/") || mime === "application/octet-stream") || !videoSignature)) throw new Error("The source did not return a recognised video file.");
   if (mediaType === "audio" && (!(mime.startsWith("audio/") || mime === "application/octet-stream" || mime === "video/mp4") || !audioSignature)) throw new Error("The source did not return a recognised audio file.");
-  if (mediaType === "document" && (!documentSignature || !/^(pdf|docx|xlsx|pptx|epub|csv|json|txt)$/.test(extension) || !(/^(application\/pdf|application\/epub\+zip|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation)|text\/(plain|csv)|application\/json)$/.test(mime)))) throw new Error("The source did not return a supported, verifiable document file.");
   const extension = finalUrl.pathname.match(/\.(jpe?g|png|webp|gif|mp4|webm|mov|ogv|ogg|m4v|mp3|wav|m4a|flac|aac|pdf|docx|xlsx|pptx|epub|csv|json|txt)$/i)?.[1]?.toLowerCase() ||
     (mediaType === "image" ? (mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg")
       : mediaType === "audio" ? (mime.includes("wav") ? "wav" : mime.includes("ogg") ? "ogg" : mime.includes("flac") ? "flac" : mime.includes("mp4") ? "m4a" : "mp3")
@@ -7862,9 +7861,10 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
       : extension === "mov" ? "video/quicktime"
         : extension === "ogv" || extension === "ogg" ? "video/ogg" : "video/mp4";
   }
-  if (mediaType === "document" && mime === "application/octet-stream") {
+  if (mediaType === "document" && (mime === "application/octet-stream" || mime === "application/zip")) {
     mime = extension === "pdf" ? "application/pdf" : extension === "epub" ? "application/epub+zip" : extension === "docx" ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : extension === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : extension === "pptx" ? "application/vnd.openxmlformats-officedocument.presentationml.presentation" : extension === "csv" ? "text/csv" : extension === "json" ? "application/json" : "text/plain";
   }
+  if (mediaType === "document" && (!documentSignature || !/^(pdf|docx|xlsx|pptx|epub|csv|json|txt)$/.test(extension) || !(/^(application\/pdf|application\/epub\+zip|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation)|text\/(plain|csv)|application\/json)$/.test(mime)))) throw new Error("The source did not return a supported, verifiable document file.");
   if (mediaType === "audio" && mime === "application/octet-stream") {
     mime = extension === "wav" ? "audio/wav" : extension === "ogg" ? "audio/ogg"
       : extension === "flac" ? "audio/flac" : extension === "m4a" ? "audio/mp4"
