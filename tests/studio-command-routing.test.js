@@ -56,6 +56,14 @@ test("every studio exposes the same live research panel and import workflow",()=
  assert.match(assets,/function verifyResearchMediaPlayback/);
 });
 
+test("Marketing executes ad-copy requests as ad copy rather than creating an unrelated calendar",()=>{
+ const marketing=readFileSync(new URL("../src/studios/MarketingProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(marketing,/op\.operation==="write_ad_copy"/);
+ assert.match(marketing,/returnedDeliverables\.map/);
+ assert.match(marketing,/Ad copy/);
+ assert.match(core,/Do not issue arrange_music, create_melody, mix_audio or master_audio as completed audio jobs/);
+ assert.match(core,/Do not issue edit_audio, mix_audio or master_audio as completed jobs/);
+});
 test("Character Studio image jobs execute when another studio leads the shared project",()=>{
  assert.match(workspace,/operation\?\.operation === "generate_character" && operation\?\.studioId === "characters"/);
  assert.match(workspace,/const characterJob = plannedOperations\.find\(operation =>[\s\S]{0,180}operation\?\.studioId === "characters"/);
