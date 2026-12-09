@@ -5288,7 +5288,7 @@ function buildStructuredOutputInstructions(
     "{",
     '  "response": "Your complete natural response to the creator",',
     '  "summary": "A short summary",',
-    '  "deliverables": [],',
+    '  "deliverables": [{ "title": "Output title", "type": "artifact type", "description": "What it contains", "content": "Complete usable artifact content", "status": "draft" }],',
     '  "sources": [],',
     '  "followUpQuestion": null,',
     '  "productionStatus": "planning",',
@@ -5326,6 +5326,8 @@ function buildStructuredOutputInstructions(
     "- Never claim an edit was rendered, exported, downloaded or saved unless the application reports a real output file and its save location. If only a timeline or edit plan was created, say so plainly.",
     "- NEVER put a JSON object, JSON array, serialized data structure or code-like payload inside the response string.",
     "- Do not return custom keys such as shortFilmIdeas inside the response; explain each item in readable prose.",
+    "- For every requested written artifact (script, book chapter, game design, quest, character bible, campaign, voice script, sound cue sheet, animation brief, production document or research report), include the COMPLETE usable artifact in deliverables[].content, with a clear title, type and description. Do not put the full artifact only in the short response field.",
+    "- If a creator asks for an actual downloadable media file, only claim it exists after a studio engine creates and saves that file. A written plan is not a playable game, rendered animation, finished song, voice recording or exported film.",
     "- Each deliverable should describe a real proposed or prepared output.",
     "- Never claim an output has been generated when it has only been planned.",
     "- Include the responsible studio when relevant.",
@@ -5395,9 +5397,15 @@ function normalizeNYXDeliverables(
         ? value.status
         : "draft";
 
+    const content = getSafeText(value.content, "", 120000);
+    const type = getSafeText(value.type, "studio-document", 80);
+    const id = getSafeText(value.id, "", 120);
     output.push({
+      ...(id ? { id } : {}),
       title,
+      type,
       description,
+      ...(content ? { content } : {}),
       status
     } as Deliverable);
   }
