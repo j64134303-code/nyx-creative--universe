@@ -3,6 +3,7 @@ import { Paperclip } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { getStudio } from "./StudioRegistry";
 import BookProductionWorkspace from "./BookProductionWorkspace";
+import AudiobookProductionWorkspace from "./AudiobookProductionWorkspace";
 
 class FilmWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -2668,6 +2669,10 @@ export default function StudioWorkspace({
           </details>
         )}
         {studioId === "books" && <BookProductionWorkspace
+          projectId={projectId}
+          onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+        />}
+        {studioId === "audiobooks" && <AudiobookProductionWorkspace
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
