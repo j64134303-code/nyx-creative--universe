@@ -6,8 +6,8 @@ const game = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx", 
 const workspace = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
 
 test("test_game chat operation reopens the latest saved playable HTML project", () => {
-  assert.match(workspace, /"test_game"\]\)\.includes\(operation\.operation\)/);
-  assert.match(game, /"test_game"\]\)\.includes\(item\.operation\)/);
+  assert.ok(workspace.includes(`"test_game"].includes(operation.operation)`));
+  assert.ok(game.includes(`"test_game"].includes(item.operation)`));
   assert.match(game, /listProjectAssets\(\{projectId,studioId:"games"\}\)/);
   assert.match(game, /deliverableType==="playable-html5-game"/);
   assert.match(game, /fetch\(savedGame\.signedUrl\)/);
