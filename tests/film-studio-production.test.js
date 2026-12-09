@@ -1734,3 +1734,13 @@ test("Every studio saves structured written deliverables into its own Project Fi
   assert.match(workspace, /createdBy: "nyx-studio-deliverable", studioId/);
   assert.doesNotMatch(workspace, /const filmDocumentDeliverables = studioId === "film"/);
 });
+
+
+test("All studios preserve requested genres and support mature themes with age and consent safeguards", async () => {
+  const engine = await read("../src/studios/StudioEngine.js");
+  assert.match(engine, /GENRE-AGNOSTIC CREATIVE SCOPE — ALL STUDIOS/);
+  assert.match(engine, /adult romance and sexual themes/);
+  assert.match(engine, /every depicted or described participant must be unambiguously an adult/);
+  assert.match(engine, /non-consensual sexual imagery/);
+  assert.match(engine, /Keep genre and rating metadata with each project and export/);
+});
