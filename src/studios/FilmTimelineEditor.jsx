@@ -2166,9 +2166,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           asset.metadata?.createdBy === "nyx-conversational-film-editor" ||
           /^nyx-edit-.*\.(mp4|webm)$/i.test(String(asset.file_name || ""))
         );
+        const isCurrentProductionVisual = Boolean(
+          autoCommand.productionRunId &&
+          asset.metadata?.productionRunId === autoCommand.productionRunId &&
+          asset.metadata?.deliverableType === "rendered-2d-animation-webm"
+        );
         const isUnverifiedKenyaFootage = requiresVerifiedKenyaFinanceBillEvidence &&
-          asset.asset_type === "video" && !hasVerifiedKenyaFinanceBillEvidence(asset);
-        const doesNotMatchRequestedAction = !hasRequestedActionEvidence(asset, prompt) || !hasRequestedSubjectEvidence(asset, prompt);
+          asset.asset_type === "video" && !hasVerifiedKenyaFinanceBillEvidence(asset) && !isCurrentProductionVisual;
+        const doesNotMatchRequestedAction = !isCurrentProductionVisual &&
+          (!hasRequestedActionEvidence(asset, prompt) || !hasRequestedSubjectEvidence(asset, prompt));
         return !isPreviousNYXExport && !isUnverifiedKenyaFootage && !doesNotMatchRequestedAction &&
           (requiresRealFootage ? asset.asset_type === "video" : ["image", "video"].includes(asset.asset_type)) && asset.signedUrl;
       })
@@ -2470,7 +2476,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     let nextClips;
     if (autoCommand.autoDirector) {
       const directorVisualAssets = visualAssets.filter(asset =>
-        asset.asset_type !== "video" || (Array.isArray(autoShotWindows[asset.id]) && autoShotWindows[asset.id].length > 0)
+        asset.asset_type !== "video" ||
+        (autoCommand.productionRunId && asset.metadata?.productionRunId === autoCommand.productionRunId) ||
+        (Array.isArray(autoShotWindows[asset.id]) && autoShotWindows[asset.id].length > 0)
       );
       const directorPlan = buildAutomaticEditPlan(directorVisualAssets, verifiedVideoDurations, {
         prompt,
