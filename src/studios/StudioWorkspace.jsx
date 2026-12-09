@@ -262,10 +262,18 @@ export default function StudioWorkspace({
     } catch {
       saved = null;
     }
+    // Browser-side rendering cannot continue after a page reload. Resume only
+    // a recently-created command; discard legacy or abandoned pending commands
+    // so an old task cannot lock the chat or replay against a later project visit.
+    const commandAge = Number(saved?.createdAt) > 0 ? Date.now() - Number(saved.createdAt) : Infinity;
     const validCommand = saved && typeof saved === "object" &&
-      typeof saved.id === "string" && typeof saved.prompt === "string"
+      typeof saved.id === "string" && typeof saved.prompt === "string" &&
+      Number.isFinite(commandAge) && commandAge >= 0 && commandAge <= 3 * 60 * 1000
       ? saved
       : null;
+    if (saved && !validCommand) {
+      try { localStorage.removeItem(storageKey); } catch {}
+    }
     setFilmEditCommand(validCommand);
     setFilmEditCommandStorageKey(storageKey);
   }, [projectId]);
@@ -1498,6 +1506,7 @@ export default function StudioWorkspace({
           ? filmPlanParameters.narrationScript
           : typeof scriptDeliverable?.content === "string" ? scriptDeliverable.content : "";
         setFilmEditCommand({
+          createdAt: Date.now(),
           id: "film-edit-" + Date.now().toString(36),
           controllerStudio: executionPlan?.leadStudio || studioId,
           controllerAssignments: [executionPlan?.leadStudio || studioId, ...(executionPlan?.supportingStudios || [])],
