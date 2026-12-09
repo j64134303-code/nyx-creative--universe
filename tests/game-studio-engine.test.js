@@ -33,3 +33,15 @@ test("invalid game mode falls back to safe default", () => {
   const html=createGameHtml({mode:"unknown"});
   assert.ok(html.includes('"mode":"collect"'));
 });
+
+
+test("runner and platformer use grounded jump physics and mobile touch jump controls",()=>{
+ for(const mode of ["runner","platformer"]){
+  const html=createGameHtml({mode});
+  assert.match(html,/jumpQueued=false/);
+  assert.match(html,/if\(jumpQueued&&player\.grounded\)/);
+  assert.match(html,/player\.vy=Math\.min\(14,player\.vy\+\.42\)/);
+  assert.match(html,/if\(key==="ArrowUp"\)jumpQueued=true/);
+  assert.doesNotMatch(html,/frame%70===0/);
+ }
+});
