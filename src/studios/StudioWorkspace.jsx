@@ -11,6 +11,7 @@ import ResearchProductionWorkspace from "./ResearchProductionWorkspace";
 import AudioProductionWorkspace from "./AudioProductionWorkspace";
 import AnimationProductionWorkspace from "./AnimationProductionWorkspace";
 import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
+import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
 
 class FilmWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -2740,6 +2741,9 @@ export default function StudioWorkspace({
           execution={{...studioExecution, studioId: "marketing"}}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
+        />}
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "comedy" && ["write_sketch","write_standup","write_comedy_scene","revise_comedy","create_document"].includes(operation.operation)) && <ComedyProductionWorkspace
+          execution={{...studioExecution, studioId: "comedy"}}
         />}
         <style>{`.nyx-universal-research{margin:8px 12px;border:1px solid #49365f;border-radius:12px;background:#100b17;color:#eee6f7}.nyx-universal-research>summary{padding:11px 13px;cursor:pointer;font-size:12px;font-weight:600}.nyx-universal-research .nyx-research-workspace{margin:0;border:0;border-top:1px solid #382a47;border-radius:0}`}</style>
         <section className="nyx-chat-scroll">
