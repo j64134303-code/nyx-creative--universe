@@ -57,7 +57,7 @@ import FilmContinuityManager from "./FilmContinuityManager";
 import FilmSceneShotManager from "./FilmSceneShotManager";
 import MediaSourceCard from "./MediaSourceCard";
 import VideoRetrievalEngine from "./VideoRetrievalEngine";
-import { searchFilmVisualReferences, importFilmImageReference } from "./FilmVisualResearch";
+import { searchFilmVisualReferences, importFilmImageReference, canImportFilmImageReference } from "./FilmVisualResearch";
 import AttachmentPicker from "../components/AttachmentPicker";
 import { uploadMessageAttachments, attachmentDisplay, refreshMessageAttachments } from "../lib/MessageAttachments";
 
@@ -1503,6 +1503,27 @@ export default function StudioWorkspace({
         const scriptDeliverable = filmDocumentDeliverables.find(item =>
           /script|narration|voiceover|voice-over/i.test(String(item.type || "") + " " + String(item.title || ""))
         );
+        if (filmPlanParameters.memeOverlayRequested === true && projectForRequest) {
+          try {
+            const memeBrief = String(filmPlanParameters.memeSearchBrief || creatorMessage).slice(0, 500);
+            const memeReferences = await searchFilmVisualReferences(memeBrief);
+            const reusableMemeImages = memeReferences
+              .filter(source => canImportFilmImageReference(source) && source.reuseStatus === "reuse-cleared")
+              .slice(0, 2);
+            for (const source of reusableMemeImages) {
+              await importFilmImageReference({
+                projectId: projectForRequest,
+                source: { ...source, memeOverlay: true }
+              });
+            }
+            if (reusableMemeImages.length) {
+              const refreshed = await listProjectAssets({ projectId: projectForRequest });
+              setProjectAssets(refreshed);
+            }
+          } catch (memeResearchError) {
+            console.warn("NYX could not import a reusable meme visual:", memeResearchError);
+          }
+        }
         const plannedNarrationScript = typeof filmPlanParameters.narrationScript === "string"
           ? filmPlanParameters.narrationScript
           : typeof scriptDeliverable?.content === "string" ? scriptDeliverable.content : "";
