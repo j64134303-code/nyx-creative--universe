@@ -39,7 +39,10 @@ test("every studio exposes the same live research panel and import workflow",()=
  assert.match(research,/importResearchMedia/);
  assert.match(research,/verifyResearchMediaPlayback/);
  assert.match(research,/downloadUrl/);
+ assert.match(research,/pdf|docx|xlsx|pptx|epub/);
  assert.match(assets,/action: "research_import_media"/);
+ assert.match(core,/image, video, audio and document research imports are supported/);
+ assert.match(core,/supported, verifiable document file/);
  assert.match(assets,/function verifyResearchMediaPlayback/);
 });
 
