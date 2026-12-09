@@ -1766,6 +1766,8 @@ test("Structured work orders nested in response text are recovered and missing w
   assert.match(core, /No dependent studio operations or Film render were started/);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /planning roster instead of an executable work order/);
+  assert.doesNotMatch(workspace, /filmDocumentDeliverables/);
+  assert.match(workspace, /plannedNarrationScript = \(!suppliedFilmNarrationScript/);
 });
 
 test("Film render uses only this production's saved animation and exact specialist audio assets", async () => {
