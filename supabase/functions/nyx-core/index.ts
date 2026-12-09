@@ -2418,8 +2418,9 @@ function isKenyaEventMediaRelevant(
 async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
   const terms = buildBroadMediaSearchTerms(message, 8);
   if (!terms.length) return [];
-  const isKenyaRequest = /\b(kenya|kenyan)\b/i.test(message);
-  const isKenyaWide = isKenyaRequest && (
+  const isKenyaRequest = /\b(kenya|kenyan|nairobi)\b/i.test(message);
+  const isKenyaEventRequest = /\b(finance bill|anti.?tax|reject finance bill|protest|demonstration|march|rally|riot|unrest|clash|police brutality|tear gas|water cannon|arrest|strike)\b/i.test(message);
+  const isKenyaWide = isKenyaEventRequest && (
     /\b(finance bill|anti.?tax|reject finance bill)\b/i.test(message) ||
     /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|47 counties|across the country)\b/i.test(message)
   );
@@ -2436,7 +2437,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
     : [...new Set([
         terms.join(" ") + " filetype:video",
         (isKenyaRequest ? "Kenya " : "") + topicTerms.slice(0, 4).join(" ") + " filetype:video",
-        ...(isKenyaRequest ? ["Kenya protests filetype:video", "Kenya demonstrations filetype:video", "Kenya police response filetype:video"] : [])
+        ...(isKenyaEventRequest ? ["Kenya protests filetype:video", "Kenya demonstrations filetype:video", "Kenya police response filetype:video"] : [])
       ])].filter(Boolean);
 
   const queryResults = await Promise.all(searchTerms.map(async (term) => {
@@ -2491,7 +2492,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       : isKenyaRequest ? findKenyaRecordingLocationEvidence(locationFields, isKenyaWide) : "";
     const locationMatches = !requestedPlace || Boolean(locationEvidence);
     const actionMatches = !/\bwalk(?:ing|ed|s)?\b/i.test(message) || /\bwalk(?:ing|ed|s)?\b/i.test(searchable);
-    const kenyaRelevant = !isKenyaRequest || isKenyaEventMediaRelevant(
+    const kenyaRelevant = !isKenyaEventRequest || isKenyaEventMediaRelevant(
       title + " " + description,
       message,
       Boolean(locationEvidence)
@@ -2679,7 +2680,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
     /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|47 counties|across the country)\b/i.test(message)
   );
   const topicTerms = terms.filter(term => !["kenya", "kenyan"].includes(term));
-  const eventTerms = isKenyaRequest ? KENYA_EVENT_SEARCH_TERMS : topicTerms;
+  const eventTerms = isKenyaEventRequest ? KENYA_EVENT_SEARCH_TERMS : topicTerms;
   const countyBatches = isKenyaWide ? buildKenyaCountySearchBatches() : [[]];
   const queryPlans = countyBatches.map((batch, index) => {
     const eventSlice = eventTerms.slice((index % 3) * 5, (index % 3) * 5 + 8);
