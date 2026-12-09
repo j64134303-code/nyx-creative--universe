@@ -23,7 +23,7 @@ test("audio engine clamps duration and produces non-silent samples", async()=>{
 
 test("animation renderer supports every preset and draws into a canvas context",()=>{
  const calls=[];
- const ctx={clearRect:(...a)=>calls.push(["clear",...a]),fillRect:(...a)=>calls.push(["rect",...a]),beginPath:()=>calls.push(["begin"]),moveTo:()=>{},lineTo:()=>{},stroke:()=>{},arc:()=>calls.push(["arc"]),fill:()=>calls.push(["fill"]),fillText:()=>calls.push(["text"])};
+ const ctx={clearRect:(...a)=>calls.push(["clear",...a]),fillRect:(...a)=>calls.push(["rect",...a]),beginPath:()=>calls.push(["begin"]),moveTo:()=>{},lineTo:()=>{},stroke:()=>{},arc:()=>calls.push(["arc"]),fill:()=>calls.push(["fill"]),fillText:()=>calls.push(["text"]),createLinearGradient:()=>({addColorStop:()=>{}}),ellipse:()=>{},save:()=>{},restore:()=>{},translate:()=>{},rotate:()=>{},scale:()=>{},drawImage:()=>{},set shadowColor(v){},set shadowBlur(v){},set shadowOffsetY(v){}};
  for(const preset of ANIMATION_PRESETS){renderAnimationFrame(ctx,{preset:preset.id,time:1.2,title:"Test"});assert.ok(calls.length>0);}
  assert.ok(calls.some(call=>call[0]==="text"));
 });
