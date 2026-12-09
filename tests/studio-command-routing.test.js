@@ -172,3 +172,17 @@ test("NYX CORE planner instruction entries remain comma-separated for Edge Funct
  assert.match(core,/pass approved shared project assets\/canon between them\.",\s*"- For an end-to-end Film/);
  assert.doesNotMatch(core,/pass approved shared project assets\/canon between them\.";\s*"- For an end-to-end Film/);
 });
+
+
+test("Audiobook and Game plans use only operations with connected executors",()=>{
+ assert.match(core,/Do not issue edit_narration as an Audiobook operation/);
+ assert.match(core,/assign mix_audio to Audio Production/);
+ assert.match(core,/Do not issue create_game_asset as a completed operation/);
+ assert.match(core,/test_game opens the latest saved playable game for creator-led manual testing/);
+ const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
+ const game=readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
+ const audio=readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(audiobook,/\["narrate_chapter", "assemble_audiobook"\]/);
+ assert.match(game,/\["create_game","create_level","implement_mechanics","test_game"\]/);
+ assert.match(audio,/\["create_sound_effect","mix_audio"\]/);
+});
