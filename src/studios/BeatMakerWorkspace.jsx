@@ -7,7 +7,8 @@ function download(blob,name){
  link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();
  window.setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
-export default function BeatMakerWorkspace({projectId,onProjectSaved,execution}){\n const handledExecution=useRef("");
+export default function BeatMakerWorkspace({projectId,onProjectSaved,execution}){
+ const handledExecution=useRef("");
  const [genre,setGenre]=useState("hip-hop"),[bpm,setBpm]=useState(100),[bars,setBars]=useState(4),[swing,setSwing]=useState(0);
  const [beat,setBeat]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
  const [audioUrl,setAudioUrl]=useState("");
