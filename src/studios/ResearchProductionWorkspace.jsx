@@ -15,7 +15,7 @@ function mediaKind(source){
  if(/\.(pdf|docx?|xlsx?|pptx?|epub|csv|json|txt)$/.test(url))return "document";
  return "";
 }
-function reportMarkdown(query,studioId,research){const lines=["# NYX Research Report","","**Studio:** "+studioId,"**Research request:** "+query,"**Generated:** "+new Date().toISOString(),""];for(const source of research.sources||[]){lines.push("## "+(source.title||"Untitled source"),"",source.description||source.snippet||"", "",source.url||"",source.platform?"Platform: "+source.platform:"",source.creator?"Creator: "+source.creator:"",source.publishedDate?"Published: "+source.publishedDate:"",source.license?"Licence: "+source.license:"",source.reuseStatus?"Reuse status: "+source.reuseStatus:"","---","");}return lines.join("\n");}
+function reportMarkdown(query,studioId,research){const lines=["# NYX Research Report","","**Studio:** "+studioId,"**Research request:** "+query,"**Generated:** "+new Date().toISOString(),""];if(!(research.sources||[]).length)lines.push("No matching sources were returned. This report records the research result; it does not claim that any source was verified or saved.","");for(const source of research.sources||[]){lines.push("## "+(source.title||"Untitled source"),"",source.description||source.snippet||"", "",source.url||"",source.platform?"Platform: "+source.platform:"",source.creator?"Creator: "+source.creator:"",source.publishedDate?"Published: "+source.publishedDate:"",source.license?"Licence: "+source.license:"",source.reuseStatus?"Reuse status: "+source.reuseStatus:"","---","");}return lines.join("\n");}
 export default function ResearchProductionWorkspace({studioId,requestingStudioId=studioId,projectId,onProjectSaved,execution}){
  const handledExecution=useRef(""),handledReport=useRef(""),handledAutoImport=useRef("");
  const [query,setQuery]=useState(""),[type,setType]=useState("all"),[results,setResults]=useState(null),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[imports,setImports]=useState({});
@@ -51,7 +51,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
   setQuery(nextQuery);setResults(nextResults);
   const count=(nextResults.sources||[]).length;
   setStatus(count+" source(s) returned for "+studioId+".");
-  if(projectId&&count&&handledReport.current!==execution.id){
+  if(projectId&&handledReport.current!==execution.id){
    handledReport.current=execution.id;
    const report=new File([reportMarkdown(nextQuery,studioId,nextResults)],safeName(nextQuery)+"-research.md",{type:"text/markdown;charset=utf-8"});
    saveProjectAsset({projectId,studioId:requestingStudioId,file:report,assetType:"document",metadata:{deliverableType:"research-report",query:nextQuery,sourceCount:count,searchType:"chat-request",createdFromChat:true}})
