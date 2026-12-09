@@ -886,7 +886,8 @@ export default function StudioWorkspace({
               ...requestAssets.map(asset => {
                 const size = Number(asset.size_bytes || 0);
                 const type = asset.asset_type || "file";
-                return `- ${asset.file_name || "Unnamed asset"} | type: ${type} | MIME: ${asset.mime_type || "unknown"} | bytes: ${size} | uploaded: ${asset.created_at || "unknown"}`;
+                const identity = asset.metadata?.identityReference === true ? ` | CHARACTER IDENTITY REFERENCE: ${JSON.stringify({ characterName: asset.metadata.characterName, characterBible: asset.metadata.characterBible, visualPrompt: asset.metadata.visualPrompt }).slice(0, 1800)}` : "";
+                return `- ${asset.file_name || "Unnamed asset"} | type: ${type} | MIME: ${asset.mime_type || "unknown"} | bytes: ${size} | uploaded: ${asset.created_at || "unknown"}${identity}`;
               }),
               "Use this manifest only to refer to saved project files. Do not use it to decide whether a current chat attachment exists. Current chat attachments are supplied separately for analysis. Do not claim to have viewed, heard, transcribed, or edited any asset unless a connected media-analysis or production service actually did so."
             ].join("\n")
