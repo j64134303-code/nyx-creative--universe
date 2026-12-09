@@ -1380,7 +1380,7 @@ export default function StudioWorkspace({
       } else {
         // The shared planner already ran above for every studio. Reuse its
         // structured response rather than making a second, inconsistent AI call.
-        output = coreFilmResponse || output;
+        output = output || coreFilmResponse;
         if (studioId === "film" && asksForRealMedia && Array.isArray(output?.research?.sources)) {
           const candidates = output.research.sources.filter(source => {
             const platform = String(source.platform || "");
