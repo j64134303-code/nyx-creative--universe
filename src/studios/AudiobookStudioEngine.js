@@ -54,3 +54,33 @@ export function decodeBase64Audio(value) {
   for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
   return bytes;
 }
+
+/** Split narration at sentence boundaries while keeping every provider request within its character limit. */
+export function splitNarrationText(value, maxCharacters=2800) {
+  const text=String(value||"").trim(),limit=Math.max(200,Math.min(3000,Number(maxCharacters)||2800));
+  if(!text)return [];
+  const sentences=text.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[text];
+  const chunks=[];let current="";
+  const pushLong=(sentence)=>{
+    let remaining=sentence.trim();
+    while(remaining.length>limit){
+      let cut=remaining.lastIndexOf(" ",limit);
+      if(cut<Math.floor(limit*.55))cut=limit;
+      chunks.push(remaining.slice(0,cut).trim());remaining=remaining.slice(cut).trim();
+    }
+    return remaining;
+  };
+  for(const sentence of sentences){
+    const part=sentence.trim();if(!part)continue;
+    if(part.length>limit){
+      if(current){chunks.push(current);current="";}
+      const remainder=pushLong(part);if(remainder)current=remainder;
+      continue;
+    }
+    if(!current)current=part;
+    else if((current+" "+part).length<=limit)current+=" "+part;
+    else{chunks.push(current);current=part;}
+  }
+  if(current)chunks.push(current);
+  return chunks;
+}
