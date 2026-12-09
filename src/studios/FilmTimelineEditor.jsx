@@ -344,7 +344,7 @@ async function mergeNarrationWavChunks(chunks) {
   }
 }
 
-export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onSaveProject, onGenerateNarration, onTranscribeMedia, onAnalyzeShots, onSearchMusic, autoCommand = null, onAutoResult, hidden = false, assetsReady = true }) {
+export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onImportAudio, onSaveProject, onGenerateNarration, onTranscribeMedia, onAnalyzeShots, onSearchMusic, autoCommand = null, onAutoResult, hidden = false, assetsReady = true }) {
   const [clips, setClips] = useState([]);
   const [keyframeProperty, setKeyframeProperty] = useState("zoom");
   const [draggingKeyframe, setDraggingKeyframe] = useState(null);
@@ -856,23 +856,17 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }
 
   async function importOpenverseAudio(item, requestedType = "music", startAt = 0, playbackRate = 1, autoCommandId = "") {
-    if (!onSaveAudio) { setAudioSearchError("Project audio saving is not connected in this workspace yet."); return; }
-    setAudioImporting(item.id); setAudioSearchError("");
+    if (!onImportAudio) { setAudioSearchError("Secure audio import is not connected to NYX CORE."); return false; }
+    setAudioImporting(item.id || item.url); setAudioSearchError("");
     try {
-      const response = await fetch(item.url, { mode: "cors" });
-      if (!response.ok) throw new Error("The source did not allow the audio file to be retrieved. Open its source page to review it or use another result.");
-      const blob = await response.blob();
-      if (!blob.size) throw new Error("The source returned an empty audio file.");
-      if (blob.size > 50 * 1024 * 1024) throw new Error("This audio file is larger than NYX’s 50 MB project-file limit.");
-      const extension = String(item.filetype || "mp3").replace(/[^a-z0-9]/gi, "").toLowerCase() || "mp3";
-      const safeTitle = String(item.title || "openverse-audio").replace(/[^a-z0-9_-]+/gi, "-").slice(0, 70) || "openverse-audio";
-      const mimeType = blob.type && blob.type.startsWith("audio/") ? blob.type : (extension === "wav" ? "audio/wav" : extension === "ogg" ? "audio/ogg" : "audio/mpeg");
-      const file = new File([blob], safeTitle + "." + extension, { type: mimeType });
-      const metadata = { createdBy: "nyx-openverse-audio-search", autoCommandId: autoCommandId || null, provider: item.provider || item.source || "Openverse", sourceUrl: item.foreign_landing_url, mediaUrl: item.url, title: item.title || "", creator: item.creator || "", creatorUrl: item.creator_url || "", license: item.license || "", licenseVersion: item.license_version || "", licenseUrl: item.license_url || "", attribution: item.attribution || "", commercialUseFiltered: true, modificationUseFiltered: true };
-      const saved = await onSaveAudio(file, metadata);
-      if (!saved?.id) throw new Error("The audio downloaded, but NYX did not return a saved project-file record.");
+      const license = String(item.license || "").toLowerCase();
+      if (!["cc0", "pdm", "by", "by-sa"].includes(license)) {
+        throw new Error("This recording does not have a verified licence for editing and commercial use.");
+      }
+      const saved = await onImportAudio(item);
+      if (!saved?.id) throw new Error("NYX did not confirm that the audio was saved to Project Files.");
       const track = {
-        id: "openverse-" + item.id + "-" + requestedType,
+        id: "openverse-" + String(item.id || saved.id) + "-" + requestedType,
         assetId: saved.id,
         autoCommandId: autoCommandId || null,
         type: requestedType,
@@ -887,16 +881,17 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       setAudioTracks(current => [...current, track]);
       if (requestedType === "music") setMusicId(saved.id);
       autoAudioStatusRef.current = requestedType === "music"
-        ? "Licensed music was imported into Project Files and added as the soundtrack."
-        : "A licensed sound-effect track was imported into Project Files and placed on the edit timeline.";
+        ? "Licensed audio was verified, imported to Project Files and added as the soundtrack."
+        : "Licensed sound was verified, imported to Project Files and placed on the timeline.";
       setMessage(autoAudioStatusRef.current);
       return saved;
     } catch (importError) {
       autoAudioStatusRef.current = "Audio retrieval failed: " + (importError.message || "NYX could not import this audio.");
       setAudioSearchError(importError.message || "NYX could not import this audio.");
       return false;
+    } finally {
+      setAudioImporting("");
     }
-    finally { setAudioImporting(""); }
   }
 
   function addCaption() {
