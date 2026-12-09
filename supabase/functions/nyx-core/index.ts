@@ -5510,8 +5510,8 @@ async function generateNYXStructuredResponse(
       if (repairedHasScript && repairedHasMarketing && repairedHasComedy) {
         parsed = {
           ...parsed,
-          response: repairedParsed.response || "NYX has prepared the production work order and complete written assets. The assigned studios can now execute.",
-          summary: repairedParsed.summary || parsed.summary,
+          response: "NYX has prepared the production work order and complete written assets. The assigned studios can now execute.",
+          summary: parsed.summary,
           deliverables: repairedParsed.deliverables,
           productionStatus: "preparing"
         };
