@@ -1,7 +1,7 @@
 import { supabase } from "../lib/supabase";
 
 export async function generateCharacterReference({ projectId, characterName, prompt, characterBible = {}, referenceAssetIds = [] }) {
-  if (!projectId) throw new Error("Select a saved Film project before creating a character.");
+  if (!projectId) throw new Error("Select a saved NYX project before creating a character.");
   const { data, error } = await supabase.functions.invoke("nyx-core", {
     body: { action: "character_generate_image", projectId, characterName, prompt, characterBible, referenceAssetIds }
   });
