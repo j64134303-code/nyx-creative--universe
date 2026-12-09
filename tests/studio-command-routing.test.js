@@ -14,8 +14,8 @@ const components=[
 test("studio chat hands its structured execution plan to every production workspace",()=>{
  assert.match(workspace,/setStudioExecution\(\{/);
  for(const [id,name] of components){
-  assert.match(workspace,new RegExp('studioId === "'+id+'" && studioExecution\\?\\.studioId === studioId[\\s\\S]{0,240}<'+name));
-  assert.match(workspace,new RegExp(name+'[\\s\\S]{0,180}execution=\\{studioExecution'));
+  assert.match(workspace,new RegExp('studioExecution && \\(studioExecution\\.plan\\?\\.operations \\|\\| \\[\\]\\)\\.some\\(operation => operation\\.studioId === "'+id+'"'));
+  assert.match(workspace,new RegExp(name+'[\\s\\S]{0,220}execution=\\{\\{\\.\\.\\.studioExecution, studioId: "'+id+'"\\}\\}'));
  }
 });
 
@@ -29,4 +29,23 @@ test("planner defines natural-language operations for every non-Film production 
 test("all studios persist creator uploads into their own project",()=>{
  assert.match(workspace,/if \(projectForRequest\) \{/);
  assert.match(workspace,/studioId \+ "-chat"/);
+});
+
+test("every studio exposes the same live research panel and import workflow",()=>{
+ assert.match(workspace,/<ResearchProductionWorkspace/);
+ assert.match(workspace,/<details className="nyx-universal-research"/);
+ const research=readFileSync(new URL("../src/studios/ResearchProductionWorkspace.jsx",import.meta.url),"utf8");
+ const assets=readFileSync(new URL("../src/studios/ProjectAssets.js",import.meta.url),"utf8");
+ assert.match(research,/importResearchMedia/);
+ assert.match(research,/verifyResearchMediaPlayback/);
+ assert.match(research,/downloadUrl/);
+ assert.match(assets,/action: "research_import_media"/);
+ assert.match(assets,/function verifyResearchMediaPlayback/);
+});
+
+test("supporting studio jobs are mounted inside the active studio project",()=>{
+ assert.match(workspace,/characterJob && projectForRequest/);
+ assert.match(workspace,/execution=\{\{\.\.\.studioExecution, studioId: "music"\}\}/);
+ assert.match(workspace,/execution=\{\{\.\.\.studioExecution, studioId: "voice"\}\}/);
+ assert.match(workspace,/execution=\{\{\.\.\.studioExecution, studioId: "audio"\}\}/);
 });
