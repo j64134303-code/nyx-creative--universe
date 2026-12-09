@@ -38,7 +38,8 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,execu
       const file=new File([blob],asset.file_name||"nyx-project-audio",{type:asset.mime_type||blob.type||"audio/wav"});
       const decoded=await decodeTrack(file);
       const trackSettings=settings.find(item=>item.assetId===asset.id)||{};
-      loaded.push({...decoded,sourceAssetId:asset.id,gain:Number.isFinite(Number(trackSettings.gain))?Number(trackSettings.gain):1,pan:Number.isFinite(Number(trackSettings.pan))?Number(trackSettings.pan):0,playbackRate:Number.isFinite(Number(trackSettings.playbackRate))?Number(trackSettings.playbackRate):1,startSeconds:Number.isFinite(Number(trackSettings.startSeconds))?Number(trackSettings.startSeconds):0,muted:trackSettings.muted===true});
+      const settingNumber=(key,fallback)=>trackSettings[key]!==undefined&&trackSettings[key]!==null&&Number.isFinite(Number(trackSettings[key]))?Number(trackSettings[key]):fallback;
+      loaded.push({...decoded,sourceAssetId:asset.id,gain:settingNumber("gain",1),pan:settingNumber("pan",0),playbackRate:settingNumber("playbackRate",1),startSeconds:settingNumber("startSeconds",0),muted:trackSettings.muted===true});
      }
      const mixed=mixAudioTracks(loaded,{normalize:p.normalize!==false,maxDurationSeconds:300});
      setTracks(loaded);setMixResult(mixed);setMixUrl(URL.createObjectURL(mixed.blob));
