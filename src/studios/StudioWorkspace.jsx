@@ -251,6 +251,7 @@ export default function StudioWorkspace({
   const [filmEditCommandStorageKey, setFilmEditCommandStorageKey] = useState("");
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
+  const [studioExecution, setStudioExecution] = useState(null);
 
 
   const bottomRef = useRef(null);
@@ -1510,6 +1511,13 @@ export default function StudioWorkspace({
           : "\n\nNYX generated the deliverables, but could not save them to Project Files.";
       }
 
+      setStudioExecution({
+        id: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
+        studioId,
+        message: finalCreatorMessage,
+        plan: executionPlan,
+        output
+      });
       const assistantMessage = await saveStudioMessage({
         conversationId: threadId,
         role: "assistant",
@@ -2676,39 +2684,48 @@ export default function StudioWorkspace({
           </details>
         )}
         {studioId === "books" && <BookProductionWorkspace
+          execution={studioExecution?.studioId === studioId ? studioExecution : null}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
         {studioId === "audiobooks" && <AudiobookProductionWorkspace
+          execution={studioExecution?.studioId === studioId ? studioExecution : null}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
         {studioId === "music" && <BeatMakerWorkspace
+          execution={studioExecution?.studioId === studioId ? studioExecution : null}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
         {studioId === "games" && <GameProductionWorkspace
+          execution={studioExecution?.studioId === studioId ? studioExecution : null}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
         {studioId === "voice" && <VoiceProductionWorkspace
+          execution={studioExecution?.studioId === studioId ? studioExecution : null}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
         {studioId === "research" && <ResearchProductionWorkspace
+          execution={studioExecution?.studioId === studioId ? studioExecution : null}
           studioId={studioId}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
         {studioId === "audio" && <AudioProductionWorkspace
+          execution={studioExecution?.studioId === studioId ? studioExecution : null}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
         {studioId === "animation" && <AnimationProductionWorkspace
+          execution={studioExecution?.studioId === studioId ? studioExecution : null}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
         {studioId === "marketing" && <MarketingProductionWorkspace
+          execution={studioExecution?.studioId === studioId ? studioExecution : null}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
