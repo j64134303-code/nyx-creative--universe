@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { saveProjectAsset } from "./ProjectAssets";
-import { BEAT_GENRES, generateBeat } from "./BeatMakerEngine";
+import { BEAT_GENRES, generateArrangement, generateBeat } from "./BeatMakerEngine";
 
 function download(blob,name){
  const url=URL.createObjectURL(blob),link=document.createElement("a");
@@ -9,27 +9,27 @@ function download(blob,name){
 }
 export default function BeatMakerWorkspace({projectId,onProjectSaved,execution}){
  const handledExecution=useRef("");
- const [genre,setGenre]=useState("hip-hop"),[bpm,setBpm]=useState(100),[bars,setBars]=useState(4),[swing,setSwing]=useState(0);
+ const [genre,setGenre]=useState("hip-hop"),[bpm,setBpm]=useState(100),[bars,setBars]=useState(4),[swing,setSwing]=useState(0),[key,setKey]=useState("C"),[scale,setScale]=useState("minor");
  const [beat,setBeat]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
  const [audioUrl,setAudioUrl]=useState("");
  useEffect(()=>()=>{if(audioUrl)URL.revokeObjectURL(audioUrl);},[audioUrl]);
- const make=()=>{setError("");setStatus("");try{const result=generateBeat({genre,bpm,bars,swing});setBeat(result);setAudioUrl(URL.createObjectURL(result.blob));setStatus("Beat generated. Preview or download the WAV.");}catch(err){setError(err.message||"Beat generation failed.");}};
+ const make=(asArrangement=false)=>{setError("");setStatus("");try{const result=asArrangement?generateArrangement({genre,bpm,bars,swing,key,scale}):generateBeat({genre,bpm,bars,swing});setBeat(result);setAudioUrl(URL.createObjectURL(result.blob));setStatus(asArrangement?"Instrumental arrangement rendered with separate stems. Preview, download or save it.":"Beat generated. Preview or download the WAV.");}catch(err){setError(err.message||"Music generation failed.");}};
  useEffect(()=>{
   if(!execution?.id||execution.studioId!=="music"||handledExecution.current===execution.id)return;
   const op=(execution.plan?.operations||[]).find(item=>item.studioId==="music"&&item.operation==="create_beat");
   if(!op)return;
   handledExecution.current=execution.id;
   const p=op.parameters||{};
-  const next={genre:BEAT_GENRES.includes(String(p.genre||"").toLowerCase())?String(p.genre).toLowerCase():"hip-hop",bpm:Number(p.bpm)||100,bars:Number(p.bars)||4,swing:Number(p.swing)||0};
+  const next={genre:BEAT_GENRES.includes(String(p.genre||"").toLowerCase())?String(p.genre).toLowerCase():"hip-hop",bpm:Number(p.bpm)||100,bars:Number(p.bars)||4,swing:Number(p.swing)||0,key:["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"].includes(p.key)?p.key:"C",scale:["major","minor","pentatonic"].includes(p.scale)?p.scale:"minor"};
   setGenre(next.genre);setBpm(next.bpm);setBars(next.bars);setSwing(next.swing);
   try{
-   const result=generateBeat(next);setBeat(result);setAudioUrl(URL.createObjectURL(result.blob));setStatus("Your chat instruction generated a beat. Saving it to NYX…");
+   const result=p.arrangement===true||p.mode==="instrumental_arrangement"?generateArrangement(next):generateBeat(next);setBeat(result);setAudioUrl(URL.createObjectURL(result.blob));setStatus(result.arrangement?"Your chat instruction generated an instrumental arrangement. Saving its mix and stems to NYX…":"Your chat instruction generated a beat. Saving it to NYX…");
    if(projectId){
     setBusy(true);
     const file=new File([result.blob],"nyx-"+next.genre+"-"+result.bpm+"bpm.wav",{type:"audio/wav"});
-    saveProjectAsset({projectId,studioId:"music",file,assetType:"audio",metadata:{deliverableType:"generated-beat-wav",...next,bpm:result.bpm,bars:result.bars,sampleRate:result.sampleRate,durationSeconds:result.durationSeconds,engine:"NYX procedural beat engine",createdFromChat:true}})
-     .then(asset=>{onProjectSaved?.(asset);setStatus("Beat generated from your chat instruction and saved to NYX Project Files.");})
-     .catch(err=>setError(err.message||"Beat generated but could not be saved."))
+    saveProjectAsset({projectId,studioId:"music",file,assetType:"audio",metadata:{deliverableType:result.arrangement?"instrumental-arrangement-mix-wav":"generated-beat-wav",...next,bpm:result.bpm,bars:result.bars,sampleRate:result.sampleRate,durationSeconds:result.durationSeconds,engine:result.arrangement?"NYX procedural multi-stem arrangement engine":"NYX procedural beat engine",createdFromChat:true}})
+     .then(async asset=>{onProjectSaved?.(asset);if(result.stems?.length){const stemAssets=await Promise.all(result.stems.map(stem=>{const stemFile=new File([stem.blob],"nyx-"+next.genre+"-"+result.bpm+"bpm-"+stem.id+".wav",{type:"audio/wav"});return saveProjectAsset({projectId,studioId:"music",file:stemFile,assetType:"audio",metadata:{deliverableType:"instrumental-arrangement-stem",stemId:stem.id,stemName:stem.label,genre:next.genre,bpm:result.bpm,bars:result.bars,key:result.key,scale:result.scale,createdFromChat:true}});}));stemAssets.forEach(onProjectSaved);}setStatus(result.arrangement?"Instrumental mix and "+(result.stems||[]).length+" stems saved to NYX Project Files.":"Beat generated from your chat instruction and saved to NYX Project Files.");})
+     .catch(err=>setError(err.message||"Music generated but could not be saved completely."))
      .finally(()=>setBusy(false));
    }else setStatus("Beat generated. Select a project to save it.");
   }catch(err){setError(err.message||"Beat generation failed.");}
@@ -40,9 +40,11 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,execution})
   if(!projectId){setError("Send a message in this studio first so NYX can create your project.");return;}
   setBusy(true);
   try{
-   const file=new File([beat.blob],"nyx-"+genre+"-"+bpm+"bpm.wav",{type:"audio/wav"});
-   const asset=await saveProjectAsset({projectId,studioId:"music",file,assetType:"audio",metadata:{deliverableType:"generated-beat-wav",genre,bpm:beat.bpm,bars:beat.bars,swing,sampleRate:beat.sampleRate,durationSeconds:beat.durationSeconds,engine:"NYX procedural beat engine"}});
-   onProjectSaved?.(asset);setStatus("Beat saved to NYX Project Files.");
+   const file=new File([beat.blob],"nyx-"+genre+"-"+bpm+"bpm"+(beat.arrangement?"-arrangement":"")+".wav",{type:"audio/wav"});
+   const asset=await saveProjectAsset({projectId,studioId:"music",file,assetType:"audio",metadata:{deliverableType:beat.arrangement?"instrumental-arrangement-mix-wav":"generated-beat-wav",genre,bpm:beat.bpm,bars:beat.bars,swing,key:beat.key||key,scale:beat.scale||scale,sampleRate:beat.sampleRate,durationSeconds:beat.durationSeconds,engine:beat.arrangement?"NYX procedural multi-stem arrangement engine":"NYX procedural beat engine"}});
+   onProjectSaved?.(asset);
+   if(beat.stems?.length){const stemAssets=await Promise.all(beat.stems.map(stem=>{const stemFile=new File([stem.blob],"nyx-"+genre+"-"+beat.bpm+"bpm-"+stem.id+".wav",{type:"audio/wav"});return saveProjectAsset({projectId,studioId:"music",file:stemFile,assetType:"audio",metadata:{deliverableType:"instrumental-arrangement-stem",stemId:stem.id,stemName:stem.label,genre,bpm:beat.bpm,bars:beat.bars,key:beat.key,scale:beat.scale}});}));stemAssets.forEach(onProjectSaved);}
+   setStatus(beat.arrangement?"Instrumental mix and separate stems saved to NYX Project Files.":"Beat saved to NYX Project Files.");
   }catch(err){setError(err.message||"NYX could not save this beat.");}
   finally{setBusy(false);}
  };
@@ -57,16 +59,16 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,execution})
    .nyx-beat-status{margin-top:9px;color:#b9edc9;font-size:11px}.nyx-beat-error{margin-top:9px;color:#ffb4c5;font-size:11px}
    @media(max-width:390px){.nyx-beat-grid{grid-template-columns:1fr}}
   `}</style>
-  <h2>Beat maker</h2>
-  <p>Generate an original rhythm bed with adjustable tempo, bars and swing. Export the result as a WAV file.</p>
+  <h2>Music production</h2>
+  <p>Create an original rhythm bed or a multi-stem instrumental draft with drums, bass, chord pad and melody. Export the stereo mix and separate WAV stems.</p>
   <div className="nyx-beat-grid">
    <div><label htmlFor="nyx-beat-genre">Style</label><select id="nyx-beat-genre" value={genre} onChange={e=>setGenre(e.target.value)}>{BEAT_GENRES.map(item=><option key={item} value={item}>{item}</option>)}</select></div>
    <div><label htmlFor="nyx-beat-bpm">Tempo · BPM</label><input id="nyx-beat-bpm" type="number" min="50" max="200" value={bpm} onChange={e=>setBpm(Number(e.target.value))}/></div>
    <div><label htmlFor="nyx-beat-bars">Length · bars</label><input id="nyx-beat-bars" type="number" min="1" max="16" value={bars} onChange={e=>setBars(Number(e.target.value))}/></div>
-   <div><label htmlFor="nyx-beat-swing">Swing · {Math.round(swing*100)}%</label><input id="nyx-beat-swing" type="range" min="0" max="0.6" step="0.05" value={swing} onChange={e=>setSwing(Number(e.target.value))}/></div>
+   <div><label htmlFor="nyx-beat-swing">Swing · {Math.round(swing*100)}%</label><input id="nyx-beat-swing" type="range" min="0" max="0.6" step="0.05" value={swing} onChange={e=>setSwing(Number(e.target.value))}/></div>\n   <div><label htmlFor="nyx-music-key">Key</label><select id="nyx-music-key" value={key} onChange={e=>setKey(e.target.value)}>{["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"].map(item=><option key={item}>{item}</option>)}</select></div>\n   <div><label htmlFor="nyx-music-scale">Scale</label><select id="nyx-music-scale" value={scale} onChange={e=>setScale(e.target.value)}><option value="minor">Minor</option><option value="major">Major</option><option value="pentatonic">Pentatonic</option></select></div>
   </div>
-  <button type="button" className="primary" onClick={make}>Generate beat</button>
-  {beat&&<><audio controls src={audioUrl}/><p>{beat.genre} · {beat.bpm} BPM · {beat.bars} bars · {beat.durationSeconds.toFixed(1)} seconds</p><button type="button" onClick={()=>download(beat.blob,"nyx-"+genre+"-"+beat.bpm+"bpm.wav")}>Download WAV</button><button type="button" className="primary" disabled={busy} onClick={save}>{busy?"Saving…":"Save beat in NYX"}</button></>}
+  <button type="button" className="primary" onClick={()=>make(false)}>Generate beat</button><button type="button" onClick={()=>make(true)}>Generate instrumental arrangement</button>
+  {beat&&<><audio controls src={audioUrl}/><p>{beat.arrangement?"Instrumental arrangement":"Beat"} · {beat.genre} · {beat.bpm} BPM · {beat.bars} bars · {beat.durationSeconds.toFixed(1)} seconds</p><button type="button" onClick={()=>download(beat.blob,"nyx-"+genre+"-"+beat.bpm+"bpm.wav")}>Download mix WAV</button>{beat.stems?.map(stem=><button key={stem.id} type="button" onClick={()=>download(stem.blob,"nyx-"+genre+"-"+beat.bpm+"bpm-"+stem.id+".wav")}>Download {stem.label} stem</button>)}<button type="button" className="primary" disabled={busy} onClick={save}>{busy?"Saving…":beat.arrangement?"Save mix + stems in NYX":"Save beat in NYX"}</button></>}
   {error&&<div className="nyx-beat-error" role="alert">{error}</div>}{status&&<div className="nyx-beat-status" role="status">{status}</div>}
  </section>;
 }
