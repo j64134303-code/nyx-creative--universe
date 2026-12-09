@@ -1801,8 +1801,11 @@ test("Studio deliverables are filtered by their responsible workspace", async ()
   const marketing = await read("../src/studios/MarketingProductionWorkspace.jsx");
   const comedy = await read("../src/studios/ComedyProductionWorkspace.jsx");
   const audiobook = await read("../src/studios/AudiobookProductionWorkspace.jsx");
+  const game = await read("../src/studios/GameProductionWorkspace.jsx");
   assert.match(books, /!\/audiobook\/i\.test/);
   assert.match(marketing, /marketing\|ad\.\?copy\|campaign/i);
   assert.match(comedy, /comedy\|sketch\|stand\.\?up/i);
   assert.match(audiobook, /audiobookTextDeliverables/);
+  assert.match(game, /"create_document","create_game"/);
+  assert.match(game, /deliverableType:"game-concept"/);
 });
