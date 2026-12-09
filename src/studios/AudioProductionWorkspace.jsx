@@ -2,7 +2,8 @@ import React,{useEffect,useRef,useState}from"react";
 import{saveProjectAsset}from"./ProjectAssets";
 import{generateSoundEffect,SOUND_EFFECTS}from"./AudioStudioEngine";
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(u),1500);}
-export default function AudioProductionWorkspace({projectId,onProjectSaved,execution}){\n const handledExecution=useRef("");
+export default function AudioProductionWorkspace({projectId,onProjectSaved,execution}){
+ const handledExecution=useRef("");
  const[type,setType]=useState("impact"),[duration,setDuration]=useState(3),[intensity,setIntensity]=useState(.7),[result,setResult]=useState(null),[url,setUrl]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
  useEffect(()=>()=>{if(url)URL.revokeObjectURL(url);},[url]);
  const make=()=>{setError("");setStatus("");try{const next=generateSoundEffect({type,duration,intensity});setResult(next);setUrl(URL.createObjectURL(next.blob));setStatus("Sound effect generated. Preview or export it.");}catch(e){setError(e.message||"Sound generation failed.");}};
