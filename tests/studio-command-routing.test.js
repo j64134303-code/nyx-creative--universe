@@ -46,6 +46,11 @@ test("every studio exposes the same live research panel and import workflow",()=
  assert.match(assets,/function verifyResearchMediaPlayback/);
 });
 
+test("Character Studio image jobs execute when another studio leads the shared project",()=>{
+ assert.match(workspace,/operation\?\.operation === "generate_character" && operation\?\.studioId === "characters"/);
+ assert.match(workspace,/const characterJob = plannedOperations\.find\(operation =>[\s\S]{0,180}operation\?\.studioId === "characters"/);
+ assert.doesNotMatch(workspace,/operation\.studioId === "animation" && \["create_animation","animate_character"\]/);
+});
 test("supporting studio jobs are mounted inside the active studio project",()=>{
  assert.match(workspace,/characterJob && projectForRequest/);
  assert.match(workspace,/execution=\{\{\.\.\.studioExecution, studioId: "music"\}\}/);
