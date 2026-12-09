@@ -815,11 +815,11 @@ export default function StudioWorkspace({
         setConversations(items => items.map(item => item.id === threadId ? { ...item, title } : item));
       }
 
-      // Refresh signed project URLs immediately before a Film Studio request.
-      // Asset URLs are short-lived; stale or missing URLs previously caused the
-      // hidden editor to be skipped even though the project contained uploads.
+      // Refresh the shared project asset manifest before every studio request.
+      // Supporting studios need the same approved references, and signed URLs
+      // must be fresh before a renderer or media inspector can read them.
       let requestAssets = projectAssets;
-      if (studioId === "film" && projectForRequest) {
+      if (projectForRequest) {
         requestAssets = await listProjectAssets({ projectId: projectForRequest });
         setProjectAssets(requestAssets);
       }
