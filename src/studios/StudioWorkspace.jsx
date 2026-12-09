@@ -2585,6 +2585,7 @@ export default function StudioWorkspace({
         {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "animation" && operation.operation === "create_animation") && <AnimationProductionWorkspace
           execution={{...studioExecution, studioId: "animation"}}
           projectId={projectId}
+          projectAssets={projectAssets}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
         {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "marketing" && ["create_campaign","create_content_calendar","write_ad_copy"].includes(operation.operation)) && <MarketingProductionWorkspace
