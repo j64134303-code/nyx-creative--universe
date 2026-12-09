@@ -1513,27 +1513,65 @@ export default function StudioWorkspace({
         executionPlan = {
           ...executionPlan,
           operations: executionPlan.operations.map(operation => {
+            let normalizedOperation = operation.operation;
             const parameters = { ...(operation.parameters || {}) };
-            if (operation.studioId === "voice" && ["generate_voice", "direct_performance"].includes(operation.operation)) {
+
+            // The Game workspace creates a real playable HTML5 prototype; it
+            // does not consume the generic create_document operation.
+            if (operation.studioId === "games" && normalizedOperation === "create_document") {
+              normalizedOperation = "create_game";
+              parameters.instructions = String(parameters.instructions || parameters.mechanics || parameters.content || parameters.description || "Create a simple tap-to-grow game inspired by A Small Beginning.").slice(0, 3000);
+              parameters.mode = parameters.mode || "collect";
+            }
+
+            // An audiobook assembly job needs saved audiobook chapter WAVs.
+            // When this is a new production, narrate the approved script first;
+            // the audiobook workspace then saves the chapter and full WAV.
+            if (operation.studioId === "audiobooks" && normalizedOperation === "assemble_audiobook") {
+              const hasSavedAudiobookChapter = savedAssetInventory.some(asset =>
+                asset.studio_id === "audiobooks" && asset.metadata?.deliverableType === "audiobook-chapter-wav"
+              );
+              if (!hasSavedAudiobookChapter && completeScriptText) {
+                normalizedOperation = "narrate_chapter";
+                parameters.chapterTitle = parameters.chapterTitle || "A Small Beginning";
+                parameters.script = completeScriptText.slice(0, 12000);
+                parameters.direction = parameters.direction || "Warm, clear, hopeful audiobook narration.";
+                parameters.voice = parameters.voice || "daniel";
+              }
+            }
+            if (operation.studioId === "audiobooks" && normalizedOperation === "narrate_chapter") {
+              const suppliedText = String(parameters.script || parameters.text || parameters.chapterText || "").trim();
+              if ((!suppliedText || /^asset:\/\//i.test(suppliedText)) && completeScriptText) {
+                parameters.script = completeScriptText.slice(0, 12000);
+              }
+              parameters.title = parameters.title || "A Small Beginning — Audiobook";
+              parameters.chapterTitle = parameters.chapterTitle || "A Small Beginning";
+            }
+            if (operation.studioId === "voice" && ["generate_voice", "direct_performance"].includes(normalizedOperation)) {
               const suppliedScript = String(parameters.script || parameters.text || parameters.narrationScript || "").trim();
               if ((!suppliedScript || /^asset:\/\//i.test(suppliedScript)) && completeScriptText) {
                 parameters.script = completeScriptText.slice(0, 12000);
               }
             }
-            if (operation.studioId === "audio" && operation.operation === "mix_audio") {
+            if (operation.studioId === "audio" && normalizedOperation === "mix_audio") {
               const requestedIds = Array.isArray(parameters.assetIds) ? parameters.assetIds : [];
               // Keep only exact IDs that exist in this project. An empty list
               // intentionally means "do not mix"; Audio Studio must not guess
               // by mixing every unrelated audio file in the project.
               parameters.assetIds = requestedIds.filter(id => typeof id === "string" && knownAssetIds.has(id));
             }
-            if (operation.studioId === "animation" && operation.operation === "create_animation") {
+            if (operation.studioId === "animation" && normalizedOperation === "create_animation") {
               const requestedCharacterId = String(parameters.characterAssetId || parameters.referenceAssetId || "");
-              if (!requestedCharacterId && output.characterAssetId && knownAssetIds.has(output.characterAssetId)) {
+              if ((!requestedCharacterId || /^asset:\/\//i.test(requestedCharacterId)) &&
+                  output.characterAssetId && knownAssetIds.has(output.characterAssetId)) {
                 parameters.characterAssetId = output.characterAssetId;
+                parameters.referenceAssetId = output.characterAssetId;
               }
             }
-            return { ...operation, parameters };
+            if (operation.studioId === "film" && normalizedOperation === "render_video") {
+              parameters.outputFormat = String(parameters.outputFormat || parameters.format || "mp4").toLowerCase();
+            }
+            return { ...operation, operation: normalizedOperation, parameters };
           })
         };
         plannedOperations = executionPlan.operations;
@@ -1602,7 +1640,7 @@ export default function StudioWorkspace({
         const filmPlanParameters = filmOperations
           .reduce((combined, operation) => ({ ...combined, ...(operation.parameters || {}) }), {});
         const allowedFilmParameterKeys = [
-          "title", "subtitle", "captions", "narrationScript", "audioRequests", "audioSearchBrief", "memeOverlayRequested", "memeSearchBrief", "aspectRatio", "colour", "resolution",
+          "title", "subtitle", "captions", "narrationScript", "audioRequests", "audioSearchBrief", "memeOverlayRequested", "memeSearchBrief", "aspectRatio", "colour", "resolution", "outputFormat",
           "frameRate", "videoBitrate", "targetDuration", "clipDuration", "trimStartSeconds",
           "trimEndSeconds", "splitAtSeconds", "reorderClips", "playbackRate", "musicPlaybackRate",
           "zoom", "panX", "panY", "rotation", "blur", "fitMode", "mirrorX", "mirrorY",
