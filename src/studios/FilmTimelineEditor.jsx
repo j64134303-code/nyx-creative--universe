@@ -2271,6 +2271,47 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const wantsMusic = wantsAutomaticSoundtrack || plannedAudioRequests.some(item => item.type === "music") || /\b(music|soundtrack|score|song|orchestral|instrumental)\b/i.test(prompt);
       const wantsNaturalSound = wantsAutomaticSoundtrack || plannedAudioRequests.some(item => item.type !== "music") || /\b(sound effects?|foley|ambience|ambient|natural sound)\b/i.test(prompt);
       const audioOnlyRequest = wantsAudio && !autoCommand.autoDirector && !autoCommand.autoAudioWithEdit;
+      const requestedStudioAudio = Array.isArray(autoCommand.audioAssetIds)
+        ? autoCommand.audioAssetIds.filter(item => item && typeof item.assetId === "string" && ["dialogue", "music", "sfx"].includes(String(item.type || "")))
+        : [];
+      if (requestedStudioAudio.length && autoAudioCommandRef.current !== autoCommand.id) {
+        const studioTracks = requestedStudioAudio.map((item, index) => {
+          const asset = assets.find(candidate => candidate.id === item.assetId && candidate.asset_type === "audio" && candidate.signedUrl);
+          if (!asset) return null;
+          return {
+            id: "nyx-studio-audio-" + autoCommand.id + "-" + index,
+            assetId: asset.id,
+            autoCommandId: autoCommand.id,
+            type: item.type,
+            startAt: Math.max(0, Number(item.startAt) || 0),
+            inPoint: 0,
+            outPoint: null,
+            volume: clamp(item.volume ?? (item.type === "music" ? 30 : item.type === "dialogue" ? 88 : 62), 0, 100),
+            fadeIn: Math.max(0, Number(item.fadeIn) || 0),
+            fadeOut: Math.max(0, Number(item.fadeOut) || 0),
+            muted: false,
+            solo: false,
+            pan: 0,
+            bass: 0,
+            treble: 0,
+            playbackRate: 1
+          };
+        }).filter(Boolean);
+        if (studioTracks.length !== requestedStudioAudio.length) {
+          const message = "NYX could not reopen every saved Voice, Music and Audio track for the final Film mix. The MP4 render was stopped.";
+          setError(message);
+          setMessage(message);
+          lastAutoCommandRef.current = autoCommand.id;
+          onAutoResult?.({ id: autoCommand.id, success: false, message });
+          return;
+        }
+        autoAudioCommandRef.current = autoCommand.id;
+        setAudioTracks(studioTracks);
+        const savedMusic = studioTracks.find(track => track.type === "music");
+        if (savedMusic) setMusicId(savedMusic.assetId);
+        setMessage("NYX loaded the exact saved Voice, Music and Audio outputs for the final Film mix.");
+        return;
+      }
       if (wantsAudio && onSaveAudio && autoAudioCommandRef.current !== autoCommand.id) {
         autoAudioCommandRef.current = autoCommand.id;
         setAutoAudioPending(true);
@@ -3006,7 +3047,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     setAutoExportId(autoCommand.id);
     setMessage("NYX is assembling your footage, dialogue, captions and edit timeline…");
-  }, [autoCommand?.id, assets, assetsReady, verifiedVideoDurations, clips, autoShotAnalysisCommandId, autoShotWindows, autoShotAnalysisError]);
+  }, [autoCommand?.id, assets, assetsReady, verifiedVideoDurations, clips, audioTracks, musicId, autoShotAnalysisCommandId, autoShotWindows, autoShotAnalysisError]);
 
   useEffect(() => {
     if (!autoExportId || autoAudioPending || autoBeatPending || autoVoicePending || autoCaptionPending) return undefined;
