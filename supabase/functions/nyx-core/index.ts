@@ -8071,7 +8071,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
     if (body.action === "film_transcribe") {
       return await handleFilmTranscriptionRequest(request, body);
     }
-    if (body.action === "character_generate_image") {\n      return await handleCharacterImageGenerationRequest(request, body);\n    }\n    if (body.action === "research_import_media") {
+    if (body.action === "character_generate_image") {
+      return await handleCharacterImageGenerationRequest(request, body);
+    }
+    if (body.action === "research_import_media") {
       return await handleResearchMediaImportRequest(request, body);
     }
     if (body.action === "film_research") {
