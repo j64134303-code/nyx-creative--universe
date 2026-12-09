@@ -314,7 +314,22 @@ export async function importResearchMedia({ projectId, studioId = "film", mediaT
       reuseStatus: source.reuseStatus || "unverified"
     }
   });
-  if (error) throw new Error(error.message || "NYX could not import this research media.");
+  if (error) {
+    let detail = error.message || "NYX could not import this research media.";
+    const response = error.context;
+    if (response && typeof response.clone === "function") {
+      try {
+        const raw = await response.clone().text();
+        if (raw) {
+          try {
+            const body = JSON.parse(raw);
+            detail = body?.error || body?.message || raw.slice(0, 400);
+          } catch { detail = raw.slice(0, 400); }
+        }
+      } catch { /* Keep the original SDK error if its response body is unavailable. */ }
+    }
+    throw new Error(String(detail).replace(/Bearer\s+\S+/gi, "Bearer [redacted]").slice(0, 500));
+  }
   if (!data?.success || !data?.asset) throw new Error(data?.error || "NYX did not confirm that the file was saved.");
   return data.asset;
 }
