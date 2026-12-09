@@ -938,8 +938,9 @@ export default function StudioWorkspace({
       // Character creation needs a persistent project to store the approved
       // identity reference. Create one only when the planner actually requests
       // a character render; ordinary chat does not create empty projects.
-      const requestsCharacterRender = studioId === "characters" &&
-        plannedOperations.some(operation => operation?.operation === "generate_character");
+      const requestsCharacterRender = plannedOperations.some(operation =>
+        operation?.operation === "generate_character" && operation?.studioId === "characters"
+      );
       if (requestsCharacterRender && !projectForRequest) {
         const characterProject = await createUserProject({
           title: "Character creation — " + new Date().toLocaleDateString(),
@@ -957,8 +958,9 @@ export default function StudioWorkspace({
       // Character Studio generates the visual identity before Film assembles
       // scenes. The planner supplies canon and a visual brief; the generated
       // image is saved into the same project so other studios can reuse it.
+      // Character Studio owns image generation even when another studio leads the project.
       const characterJob = plannedOperations.find(operation =>
-        operation?.operation === "generate_character" && ["characters", "film"].includes(operation?.studioId)
+        operation?.operation === "generate_character" && operation?.studioId === "characters"
       );
       if (characterJob && projectForRequest) {
         const parameters = characterJob.parameters || {};
@@ -2732,7 +2734,7 @@ export default function StudioWorkspace({
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
         />}
-        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "animation" && ["create_animation","animate_character"].includes(operation.operation)) && <AnimationProductionWorkspace
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "animation" && operation.operation === "create_animation") && <AnimationProductionWorkspace
           execution={{...studioExecution, studioId: "animation"}}
           projectId={projectId}
           onProjectSaved={asset => setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)])}
