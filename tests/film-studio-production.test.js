@@ -1604,7 +1604,7 @@ test("Film audio discovery imports verified reusable audio through NYX CORE into
   assert.match(editor, /onImportAudio\(item\)/);
   assert.match(editor, /Secure audio import is not connected to NYX CORE/);
   assert.match(assets, /action: "research_import_media"/);
-  assert.match(core, /mediaType !== "image" && mediaType !== "video"/);
+  assert.match(core, /!\["image", "video", "audio"\]\.includes\(mediaType\)/);
   assert.match(core, /mediaType === "audio"/);
   assert.match(core, /audioSignature/);
   assert.match(core, /adaptation and commercial use/);
