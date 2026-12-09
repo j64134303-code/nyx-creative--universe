@@ -169,6 +169,6 @@ test("Animation receives the approved Character Studio identity reference from s
 
 
 test("NYX CORE planner instruction entries remain comma-separated for Edge Function deployment",()=>{
- assert.match(core,/pass approved shared project assets\/canon between studios\.",\s*"- For an end-to-end Film/);
- assert.doesNotMatch(core,/pass approved shared project assets\/canon between studios\.";\s*"- For an end-to-end Film/);
+ assert.match(core,/pass approved shared project assets\/canon between them\.",\s*"- For an end-to-end Film/);
+ assert.doesNotMatch(core,/pass approved shared project assets\/canon between them\.";\s*"- For an end-to-end Film/);
 });
