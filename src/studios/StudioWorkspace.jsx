@@ -61,7 +61,6 @@ import { deleteProjectAsset, importResearchMedia, verifyResearchMediaPlayback, l
 import "./studios.css";
 import MessageContent from "../components/MessageContent";
 import FilmTimelineEditor from "./FilmTimelineEditor";
-import { inferTargetRuntime } from "./FilmAutoDirector";
 import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
 import FilmContinuityManager from "./FilmContinuityManager";
 import { generateCharacterReference } from "./CharacterCreationEngine";
