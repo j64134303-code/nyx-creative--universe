@@ -1505,3 +1505,16 @@ test("Nairobi street-life production rejects unrelated locations and subjects be
   assert.match(workspace, /const streetLifeVerified = !asksForStreetLife/);
   assert.match(workspace, /sizeValid && cityVerified && streetLifeVerified/);
 });
+
+test("Film auto-director scene analysis is time-bounded and cannot hold production open indefinitely", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const analysis = editor.slice(
+    editor.indexOf("const analysisSources = analysableSourceVideos.slice(0, 4)"),
+    editor.indexOf("if (!entries.length)", editor.indexOf("const analysisSources = analysableSourceVideos.slice(0, 4)"))
+  );
+  assert.match(analysis, /Promise\.race\(/);
+  assert.match(analysis, /setTimeout\([\s\S]*?8000/);
+  assert.match(analysis, /clearTimeout\(analysisTimeout\)/);
+  assert.match(analysis, /chronological cuts/);
+  assert.match(analysis, /analysableSourceVideos\.slice\(0, 4\)/);
+});
