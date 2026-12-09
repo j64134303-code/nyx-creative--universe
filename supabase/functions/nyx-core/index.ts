@@ -1924,7 +1924,12 @@ function formatCreatorStudioChoices(
 
 // Research routing is decided by the structured NYX planner, not phrase matching.
 // This helper intentionally does not infer research from isolated words.
-function detectResearchRequest(_message: string): boolean {
+function detectResearchRequest(message: string): boolean {
+  const normalized = normalizeStudioKeywordText(message);
+  const explicitlyForbidsResearch = /\b(?:do not|dont|without|no)\b.{0,100}\b(?:research|search|browse|retrieve|download)\b/.test(normalized);
+  if (explicitlyForbidsResearch) return false;
+  // Research is opt-in and only the structured planner may authorize it.
+  // Do not infer a positive research request from trigger words or phrase lists.
   return false;
 }
 
