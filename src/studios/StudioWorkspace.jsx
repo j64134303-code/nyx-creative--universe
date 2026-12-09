@@ -295,11 +295,17 @@ export default function StudioWorkspace({
           asset.asset_type === "audio" && asset.studio_id === "audio" &&
           asset.metadata?.deliverableType === "generated-sound-effect" && asset.id
         );
-        const audioAssetIds = [
-          voiceAsset ? { assetId: voiceAsset.id, type: "dialogue", volume: 88, startAt: 0 } : null,
-          musicAsset ? { assetId: musicAsset.id, type: "music", volume: 30, startAt: 0, fadeIn: 1.2, fadeOut: 2 } : null,
-          soundEffectAsset ? { assetId: soundEffectAsset.id, type: "sfx", volume: 62, startAt: 0.2, fadeIn: 0.15, fadeOut: 0.8 } : null
-        ].filter(Boolean);
+        const mixedAudioAsset = queue.savedAssets.find(asset =>
+          asset.asset_type === "audio" && asset.studio_id === "audio" &&
+          asset.metadata?.deliverableType === "multitrack-stereo-mix-wav" && asset.id
+        );
+        const audioAssetIds = mixedAudioAsset
+          ? [{ assetId: mixedAudioAsset.id, type: "music", volume: 88, startAt: 0, fadeIn: 0.5, fadeOut: 1.5 }]
+          : [
+              voiceAsset ? { assetId: voiceAsset.id, type: "dialogue", volume: 88, startAt: 0 } : null,
+              musicAsset ? { assetId: musicAsset.id, type: "music", volume: 30, startAt: 0, fadeIn: 1.2, fadeOut: 2 } : null,
+              soundEffectAsset ? { assetId: soundEffectAsset.id, type: "sfx", volume: 62, startAt: 0.2, fadeIn: 0.15, fadeOut: 0.8 } : null
+            ].filter(Boolean);
         setFilmEditCommand({
           ...queue.filmCommand,
           productionRunId: queue.id,
@@ -1645,7 +1651,11 @@ export default function StudioWorkspace({
               }
             }
             if (operation.studioId === "film" && normalizedOperation === "render_video") {
-              parameters.outputFormat = String(parameters.outputFormat || parameters.format || "mp4").toLowerCase();
+              const creatorBrief = String(creatorMessage || "");
+              const explicitlyRequestsWebm = /\\bwebm\\b/i.test(creatorBrief) && !/\\bmp4\\b/i.test(creatorBrief);
+              // MP4 is NYX's default delivery format. Only choose WebM when the
+              // creator explicitly asks for WebM instead of MP4.
+              parameters.outputFormat = explicitlyRequestsWebm ? "webm" : "mp4";
             }
             return { ...operation, operation: normalizedOperation, parameters };
           }).concat(
