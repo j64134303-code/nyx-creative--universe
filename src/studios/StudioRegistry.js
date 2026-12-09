@@ -48,7 +48,7 @@ export const STUDIO_REGISTRY = [
       "Musical trends"
     ],
     collaborators: ["audio", "voice", "film", "marketing"],
-    production: "Includes a local procedural beat engine with multiple rhythm styles, tempo/swing controls and WAV export. Full melodic arrangements, instrument performances and mastered songs require a connected music-generation engine."
+    production: "Includes a local procedural beat engine and original four-stem instrumental drafts (rhythm, bass, chord pad and melody) with genre, tempo, key and scale controls, stereo WAV mix and separate stem exports. Vocals, live instrument performances and professional mixing/mastering are not yet supported."
   },
   {
     id: "books",
