@@ -1,3 +1,4 @@
+import { mixAudioTracks } from "./AudioStudioEngine.js";
 const GROOVES = {
   "hip-hop": { kick:[0,6,8,14], snare:[4,12], hat:[0,2,4,6,8,10,12,14], bass:[0,6,8,14] },
   trap: { kick:[0,3,7,8,11,14], snare:[4,12], hat:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], bass:[0,3,7,8,11,14] },
@@ -86,6 +87,59 @@ export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,
   }
   const gain=clamp(master,0,1);
   for(let i=0;i<samples.length;i++)samples[i]=Math.tanh(samples[i]*gain);
-  return {blob:wavBlob(samples,sr),durationSeconds:duration,bpm:tempo,bars:barCount,genre,sampleRate:sr};
+  return {blob:wavBlob(samples,sr),samples,durationSeconds:duration,bpm:tempo,bars:barCount,genre,sampleRate:sr};
 }
 export const BEAT_GENRES=Object.keys(GROOVES);
+
+
+const KEY_MIDI={C:60,"C#":61,Db:61,D:62,"D#":63,Eb:63,E:64,F:65,"F#":66,Gb:66,G:67,"G#":68,Ab:68,A:69,"A#":70,Bb:70,B:71};
+const SCALE_INTERVALS={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],pentatonic:[0,3,5,7,10]};
+function midiFrequency(note){return 440*Math.pow(2,(note-69)/12);}
+function addSustain(buffer,start,duration,sampleRate,frequency,volume,wave="sine"){
+ const end=Math.min(buffer.length,start+duration),length=Math.max(1,end-start);
+ for(let i=start;i<end;i++){
+  const t=(i-start)/sampleRate,progress=(i-start)/length;
+  const attack=Math.min(1,t/.045),release=Math.min(1,(1-progress)/.18),envelope=attack*release;
+  const phase=2*Math.PI*frequency*t;
+  const sample=wave==="triangle"?(2/Math.PI)*Math.asin(Math.sin(phase)):Math.sin(phase);
+  buffer[i]+=sample*volume*envelope;
+ }
+}
+
+/** Original instrumental arrangement with separate rhythm, bass, chord and melody stems.
+ * This is a procedural instrumental draft, not a vocal performance or mastered commercial song.
+ */
+export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key="C",scale="minor",sampleRate=44100}={}){
+ const tempo=clamp(bpm,50,200),barCount=clamp(bars,4,16),sr=clamp(sampleRate,22050,48000);
+ const keyName=KEY_MIDI[key]!==undefined?key:"C",scaleName=SCALE_INTERVALS[scale]?scale:"minor",intervals=SCALE_INTERVALS[scaleName];
+ const rhythm=generateBeat({genre,bpm:tempo,bars:barCount,swing,master:.68,sampleRate:sr});
+ const bass=new Float32Array(rhythm.samples.length),chords=new Float32Array(rhythm.samples.length),melody=new Float32Array(rhythm.samples.length);
+ const beatSeconds=60/tempo,stepSeconds=beatSeconds/4,barSeconds=beatSeconds*4,root=KEY_MIDI[keyName];
+ const progression=[0,4,5,3],melodySteps=[0,5,8,12,15];
+ for(let bar=0;bar<barCount;bar++){
+  const degree=progression[bar%progression.length],chordRoot=root+intervals[degree%intervals.length];
+  const barStart=Math.floor(bar*barSeconds*sr),sectionGain=bar===0?.68:(bar%4===0?1.12:1);
+  const chordNotes=[chordRoot,chordRoot+intervals[(degree+2)%intervals.length]-intervals[degree%intervals.length],chordRoot+intervals[(degree+4)%intervals.length]-intervals[degree%intervals.length]];
+  for(const note of chordNotes)addSustain(chords,barStart,Math.floor(barSeconds*.92*sr),sr,midiFrequency(note+12),.105*sectionGain,"triangle");
+  const groove=GROOVES[genre]||GROOVES["hip-hop"];
+  for(const step of groove.bass){
+   const at=Math.floor((bar*barSeconds+step*stepSeconds+(step%2?stepSeconds*clamp(swing,0,.6):0))*sr);
+   addSustain(bass,at,Math.floor(sr*.34),sr,midiFrequency(chordRoot-12),.23,"sine");
+  }
+  if(bar>=2&&bar<barCount-1){
+   for(let n=0;n<melodySteps.length;n++){
+    const step=melodySteps[n],at=barStart+Math.floor(step*stepSeconds*sr);
+    const scaleIndex=(bar*2+n*2+degree)%intervals.length,note=root+intervals[scaleIndex]+12;
+    addSustain(melody,at,Math.floor(sr*(n%2?.18:.26)),sr,midiFrequency(note),.095*sectionGain,n%2?"sine":"triangle");
+   }
+  }
+ }
+ const stems=[
+  {id:"rhythm",label:"Drums & rhythm",blob:wavBlob(rhythm.samples,sr),channels:[rhythm.samples],gain:.88},
+  {id:"bass",label:"Bass",blob:wavBlob(bass,sr),channels:[bass],gain:1},
+  {id:"chords",label:"Chord pad",blob:wavBlob(chords,sr),channels:[chords],gain:1},
+  {id:"melody",label:"Melody",blob:wavBlob(melody,sr),channels:[melody],gain:1}
+ ];
+ const mixed=mixAudioTracks(stems.map(stem=>({channels:stem.channels,sampleRate:sr,gain:stem.gain,pan:0,playbackRate:1})),{sampleRate:sr,normalize:true,maxDurationSeconds:180});
+ return {blob:mixed.blob,stems:stems.map(({id,label,blob})=>({id,label,blob})),durationSeconds:rhythm.durationSeconds,bpm:rhythm.bpm,bars:rhythm.bars,genre,key:keyName,scale:scaleName,sampleRate:sr,arrangement:true};
+}
