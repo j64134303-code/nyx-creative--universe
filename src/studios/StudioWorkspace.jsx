@@ -932,7 +932,7 @@ export default function StudioWorkspace({
 
       // Explicit research requests from every studio use the same live
       // research executor, scoped to the active studio and its project.
-      if (executionPlan?.researchRequired === true) {
+      if (executionPlan?.researchRequired === true && studioId !== "film") {
         const researchOperation = plannedOperations.find(operation =>
           ["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts"].includes(operation.operation)
         );
