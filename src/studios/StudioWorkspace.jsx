@@ -54,6 +54,7 @@ import FilmTimelineEditor from "./FilmTimelineEditor";
 import { inferTargetRuntime } from "./FilmAutoDirector";
 import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
 import FilmContinuityManager from "./FilmContinuityManager";
+import { generateCharacterReference } from "./CharacterCreationEngine";
 import FilmSceneShotManager from "./FilmSceneShotManager";
 import MediaSourceCard from "./MediaSourceCard";
 import VideoRetrievalEngine from "./VideoRetrievalEngine";
@@ -911,7 +912,38 @@ export default function StudioWorkspace({
       }) : null;
       if (coreFilmResponse) output = coreFilmResponse;
       let executionPlan = coreFilmResponse?.executionPlan || null;
+
       let plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+
+      // Character Studio generates the visual identity before Film assembles
+      // scenes. The planner supplies canon and a visual brief; the generated
+      // image is saved into the same project so other studios can reuse it.
+      const characterJob = plannedOperations.find(operation =>
+        operation?.operation === "generate_character" && ["characters", "film"].includes(operation?.studioId)
+      );
+      if (studioId === "film" && characterJob && projectForRequest) {
+        const parameters = characterJob.parameters || {};
+        const characterName = String(parameters.characterName || "Film character").slice(0, 120);
+        const characterBible = parameters.characterBible && typeof parameters.characterBible === "object"
+          ? parameters.characterBible : { description: String(parameters.characterBible || parameters.prompt || "").slice(0, 5000) };
+        const characterPrompt = String(parameters.visualPrompt || parameters.prompt || parameters.description || "").slice(0, 6500);
+        if (!characterPrompt.trim()) throw new Error("Character Studio received an empty visual design brief. No image was generated.");
+        const priorCharacterReferences = requestAssets.filter(asset => asset.asset_type === "image" && asset.metadata?.identityReference === true)
+          .slice(0, 4).map(asset => asset.id);
+        const generatedCharacter = await generateCharacterReference({
+          projectId: projectForRequest, characterName, prompt: characterPrompt, characterBible, referenceAssetIds: priorCharacterReferences
+        });
+        requestAssets = await listProjectAssets({ projectId: projectForRequest });
+        setProjectAssets(requestAssets);
+        output = {
+          ...(output || {}),
+          response: String(output?.response || "Film production is underway.") +
+            " Character Studio generated and saved the visual reference for " + characterName +
+            ". Its identity reference and canon are now available in shared Project Files for the assigned studios.",
+          characterCreated: true, characterAssetId: generatedCharacter.id
+        };
+      }
+
 
       // Full productions belong to Film Studio's own execution pipeline. If the
       // language model returns a service roster or an incomplete work order,
