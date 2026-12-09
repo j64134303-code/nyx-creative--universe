@@ -186,3 +186,14 @@ test("Audiobook and Game plans use only operations with connected executors",()=
  assert.match(game,/\["create_game","create_level","implement_mechanics","test_game"\]/);
  assert.match(audio,/\["create_sound_effect","mix_audio"\]/);
 });
+
+
+test("orchestration preserves all studios with concrete operations up to the twelve-studio cap",()=>{
+ const start=core.indexOf("function buildOrchestrationFromExecutionPlan(");
+ const end=core.indexOf("\n\n/* -------------------------",start);
+ const orchestration=core.slice(start,end);
+ assert.match(orchestration,/\.slice\(0, MAX_SELECTED_STUDIOS - 1\)/);
+ assert.match(orchestration,/leadStudioId,\s*\.\.\.supporting,\s*\.\.\.input\.selectedStudios/);
+ assert.doesNotMatch(orchestration,/\.slice\(0, 5\)/);
+ assert.match(orchestration,/Every studio with a concrete executable operation must survive orchestration/);
+});
