@@ -269,7 +269,7 @@ test("Vague Film feedback returns through the shared chat controller", async () 
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /const isVagueFilmFeedback = executionPlan\?\.mode === "clarification"/);
   assert.match(workspace, /executionPlan\?\.mode === "clarification" \|\| isVagueFilmFeedback/);
-  assert.match(workspace, /const coreFilmResponse = studioId === "film" \? await runStudioRequest\(/);
+  assert.match(workspace, /const coreFilmResponse = await runStudioRequest\(/);
   assert.match(workspace, /history: previousMessages/);
 });
 
@@ -505,7 +505,7 @@ test("Film soundtrack search is not hidden behind the Kenya no-footage stop", as
 test("Film production research uses a focused media action instead of generic text-only studio handoffs", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.match(workspace, /const coreFilmResponse = studioId === "film" \? await runStudioRequest\(/);
+  assert.match(workspace, /const coreFilmResponse = await runStudioRequest\(/);
   assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia/);
   assert.match(workspace, /action: "film_research"/);
   assert.match(workspace, /await verifyResearchMediaPlayback\(savedAsset\)/);
@@ -935,7 +935,7 @@ test("Film research rate limits do not cancel local editing commands", async () 
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /executionPlan\?\.mode === "edit" && !asksForRealMedia/);
   assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia/);
-  assert.match(workspace, /const coreFilmResponse = studioId === "film" \? await runStudioRequest\(/);
+  assert.match(workspace, /const coreFilmResponse = await runStudioRequest\(/);
   assert.match(workspace, /filmOperations\.length > 0/);
 });
 
