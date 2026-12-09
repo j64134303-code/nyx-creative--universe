@@ -122,3 +122,12 @@ test("Character Studio uses owner-scoped RLS for reference reads and generated a
  assert.match(handler,/admin\.storage\.from\("nyx-project-assets"\)\.upload/);
  assert.doesNotMatch(handler,/admin\.from\("nyx_project_assets"\)/);
 });
+
+
+test("Animation Studio honours planner duration in the actual WebM recording and saved metadata",()=>{
+ const animation=readFileSync(new URL("../src/studios/AnimationProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(animation,/const nextDuration=Math\.max\(1,Math\.min\(30,Number\(p\.durationSeconds\|\|p\.duration\)\|\|5\)\)/);
+ assert.match(animation,/record\(nextDuration\)/);
+ assert.match(animation,/clipDuration\*1000/);
+ assert.match(animation,/durationSeconds:renderedDurationRef\.current/);
+});
