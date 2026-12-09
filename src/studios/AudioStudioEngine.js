@@ -44,7 +44,9 @@ export function mixAudioTracks(tracks,{sampleRate=44100,normalize=true,peakLimit
  const sr=clamp(sampleRate,22050,48000),limit=clamp(maxDurationSeconds,1,180);
  const active=tracks.filter(track=>!track?.muted&&Array.isArray(track?.channels)&&track.channels[0] instanceof Float32Array&&track.channels[0].length);
  if(!active.length)throw new Error("All audio tracks are muted or contain no decoded audio.");
- if(active.length>12)throw new Error("NYX can mix up to 12 tracks at once.");\n const inputBytes=active.reduce((sum,track)=>sum+track.channels.slice(0,2).reduce((bytes,channel)=>bytes+channel.length*4,0),0);\n if(inputBytes>64*1024*1024)throw new Error("These tracks exceed the mobile-safe 64 MB decoded-audio limit. Shorten the tracks or mix fewer at a time.");
+ if(active.length>12)throw new Error("NYX can mix up to 12 tracks at once.");
+ const inputBytes=active.reduce((sum,track)=>sum+track.channels.slice(0,2).reduce((bytes,channel)=>bytes+channel.length*4,0),0);
+ if(inputBytes>64*1024*1024)throw new Error("These tracks exceed the mobile-safe 64 MB decoded-audio limit. Shorten the tracks or mix fewer at a time.");
  const prepared=active.map(track=>{
   const channels=track.channels.slice(0,2),inputRate=clamp(track.sampleRate,8000,192000);
   const speed=clamp(track.playbackRate,0.25,4),gain=clamp(track.gain,0,2),pan=clamp(track.pan,-1,1),start=Math.max(0,Number(track.startSeconds)||0);
