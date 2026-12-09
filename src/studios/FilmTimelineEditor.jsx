@@ -1927,21 +1927,38 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         // Analyse one source at a time to keep memory and decoder pressure low on phones.
         const skippedSources = [];
         let usedDeterministicFallback = false;
-        for (const asset of analysableSourceVideos) {
+        // Keep visual analysis bounded on mobile. A stalled model request must
+        // never hold the whole production command or chat lock indefinitely.
+        const analysisSources = analysableSourceVideos.slice(0, 4);
+        if (analysableSourceVideos.length > analysisSources.length) {
+          skippedSources.push((analysableSourceVideos.length - analysisSources.length) + " additional source video(s) were left for chronological editing to protect device memory.");
+        }
+        for (const asset of analysisSources) {
           const duration = Number(verifiedVideoDurations[asset.id]);
+          let analysisTimeout;
           try {
-            const windows = await analyzeVideoShotWindows(asset.signedUrl, duration, {
-              shotLength,
-              prompt: autoCommand.prompt,
-              // Fallback cuts use only this same decoded source file. They do
-              // not claim visual understanding and never introduce unrelated media.
-              allowDeterministicFallback: true,
-              onAnalyzeFrames: onAnalyzeShots
-            });
+            const windows = await Promise.race([
+              analyzeVideoShotWindows(asset.signedUrl, duration, {
+                shotLength,
+                prompt: autoCommand.prompt,
+                // Fallback cuts use only this same decoded source file. They do
+                // not claim visual understanding and never introduce unrelated media.
+                allowDeterministicFallback: true,
+                onAnalyzeFrames: onAnalyzeShots
+              }),
+              new Promise((_, reject) => {
+                analysisTimeout = setTimeout(
+                  () => reject(new Error("Scene analysis timed out after 8 seconds; NYX is continuing with chronological cuts from the verified footage.")),
+                  8000
+                );
+              })
+            ]);
             if (windows.some(window => window.analysisMode === "deterministic")) usedDeterministicFallback = true;
             entries.push([asset.id, windows]);
           } catch (sourceError) {
             skippedSources.push((asset.file_name || "A source video") + ": " + (sourceError?.message || "source frame unavailable"));
+          } finally {
+            if (analysisTimeout) clearTimeout(analysisTimeout);
           }
         }
         if (!entries.length) {
