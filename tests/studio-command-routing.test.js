@@ -25,8 +25,13 @@ test("research handoffs are semantic and execute inside the requesting studio pr
 test("studio chat hands its structured execution plan to every production workspace",()=>{
  assert.match(workspace,/setStudioExecution\(\{/);
  for(const [id,name] of components){
-  assert.match(workspace,new RegExp('studioExecution && \\(studioExecution\\.plan\\?\\.operations \\|\\| \\[\\]\\)\\.some\\(operation => operation\\.studioId === "'+id+'"'));
-  assert.match(workspace,new RegExp(name+'[\\s\\S]{0,220}execution=\\{\\{\\.\\.\\.studioExecution, studioId: "'+id+'"\\}\\}'));
+  if(id==="audio"){
+   assert.match(workspace,/studioId === "audio" \|\| \(studioExecution &&/);
+   assert.match(workspace,/AudioProductionWorkspace[\s\S]{0,220}execution=\{studioExecution \? \{\.\.\.studioExecution, studioId: "audio"\} : null\}/);
+  }else{
+   assert.match(workspace,new RegExp('studioExecution && \\(studioExecution\\.plan\\?\\.operations \\|\\| \\[\\]\\)\\.some\\(operation => operation\\.studioId === "'+id+'"'));
+   assert.match(workspace,new RegExp(name+'[\\s\\S]{0,220}execution=\\{\\{\\.\\.\\.studioExecution, studioId: "'+id+'"\\}\\}'));
+  }
  }
 });
 
