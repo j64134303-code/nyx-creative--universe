@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { BEAT_GENRES, generateBeat } from "../src/studios/BeatMakerEngine.js";
+
+test("beat engine creates downloadable PCM WAV for all included genre grooves", async () => {
+  assert.ok(BEAT_GENRES.length >= 10);
+  for (const genre of BEAT_GENRES) {
+    const result=generateBeat({genre,bpm:120,bars:2});
+    assert.equal(result.blob.type,"audio/wav");
+    assert.equal(result.bpm,120);
+    assert.equal(result.bars,2);
+    const bytes=new Uint8Array(await result.blob.arrayBuffer());
+    assert.equal(String.fromCharCode(...bytes.slice(0,4)),"RIFF");
+    assert.equal(String.fromCharCode(...bytes.slice(8,12)),"WAVE");
+    assert.ok(bytes.length>44);
+  }
+});
+
+test("beat engine clamps unsafe tempo and length values to supported bounds", () => {
+  const low=generateBeat({bpm:1,bars:0});
+  const high=generateBeat({bpm:999,bars:99});
+  assert.equal(low.bpm,50);
+  assert.equal(low.bars,1);
+  assert.equal(high.bpm,200);
+  assert.equal(high.bars,16);
+});
+
+test("beat duration follows BPM and bar count", () => {
+  const result=generateBeat({bpm:120,bars:4});
+  assert.equal(result.durationSeconds,8);
+});
