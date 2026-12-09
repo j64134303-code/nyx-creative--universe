@@ -4,7 +4,8 @@ import { saveProjectAsset } from "./ProjectAssets";
 import { combineWavFiles, decodeBase64Audio } from "./AudiobookStudioEngine";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
-export default function VoiceProductionWorkspace({projectId,onProjectSaved,execution}){\n const handledExecution=useRef("");
+export default function VoiceProductionWorkspace({projectId,onProjectSaved,execution}){
+ const handledExecution=useRef("");
  const [text,setText]=useState("Welcome to NYX. Your imagination, with NYX.");const [voice,setVoice]=useState("daniel");const [direction,setDirection]=useState("warm");
  const [audio,setAudio]=useState(null),[url,setUrl]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
  const generate=async()=>{setError("");setStatus("");if(!projectId){setError("Send a message in this studio first so NYX can create your project.");return;}if(!text.trim()){setError("Enter the words you want performed.");return;}if(text.trim().length>3000){setError("This voice endpoint supports up to 3,000 characters per generation.");return;}
