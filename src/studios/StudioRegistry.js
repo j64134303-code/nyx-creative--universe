@@ -48,7 +48,7 @@ export const STUDIO_REGISTRY = [
       "Musical trends"
     ],
     collaborators: ["audio", "voice", "film", "marketing"],
-    production: "Requires a connected music-generation and audio-rendering service for finished tracks."
+    production: "Includes a local procedural beat engine with multiple rhythm styles, tempo/swing controls and WAV export. Full melodic arrangements, instrument performances and mastered songs require a connected music-generation engine."
   },
   {
     id: "books",
@@ -71,7 +71,7 @@ export const STUDIO_REGISTRY = [
       "Publishing requirements"
     ],
     collaborators: ["characters", "voice", "audiobooks", "marketing"],
-    production: "Supports writing and editing; publishing integrations require connection."
+    production: "Includes a chapter editor, manuscript export, EPUB ebook packaging, TXT/Markdown export and NYX Project Files storage. Storefront publishing and print distribution require authorized publisher integrations."
   },
   {
     id: "voice",
@@ -94,7 +94,7 @@ export const STUDIO_REGISTRY = [
       "Performance techniques"
     ],
     collaborators: ["books", "audiobooks", "film", "characters", "audio"],
-    production: "Voice rendering requires a connected, rights-compliant voice service."
+    production: "Includes chapter and character voice narration through the connected Groq Orpheus speech engine, with WAV export and project storage. Voice cloning or identity replication is not provided by this engine."
   },
   {
     id: "games",
@@ -117,7 +117,7 @@ export const STUDIO_REGISTRY = [
       "Technical requirements"
     ],
     collaborators: ["characters", "animation", "music", "audio"],
-    production: "Playable builds require connected development and testing tools."
+    production: "Includes a playable 2D HTML5 Canvas starter-game engine with touch/keyboard controls, four templates, standalone HTML export and project storage. Complex 3D games, large worlds and store builds require a compatible game engine."
   },
   {
     id: "marketing",
@@ -140,7 +140,7 @@ export const STUDIO_REGISTRY = [
       "Brand positioning"
     ],
     collaborators: ["film", "music", "books", "characters", "audio"],
-    production: "Campaign publishing and advertising require connected platform integrations."
+    production: "Includes editable seven-day campaign calendars, copy drafts, Markdown/CSV export and project storage. Posting, ad spend and analytics require authorized platform connections."
   },
   {
     id: "characters",
@@ -188,7 +188,7 @@ export const STUDIO_REGISTRY = [
       "Production methods"
     ],
     collaborators: ["film", "music", "voice", "animation", "audiobooks"],
-    production: "Rendered audio and advanced editing require connected audio tools."
+    production: "Includes procedural original sound-effect generation for impacts, risers, ambience, footsteps, lasers and other effects, with WAV export and project storage. Multitrack editing, recording and mastering require advanced audio tools."
   },
   {
     id: "animation",
@@ -211,7 +211,7 @@ export const STUDIO_REGISTRY = [
       "Audience trends"
     ],
     collaborators: ["characters", "film", "music", "audio", "voice"],
-    production: "Rendered animation requires a connected animation or video-generation service."
+    production: "Includes live 2D Canvas animation previews and short WebM recording/export. Rigged character animation, 3D scenes and long-form rendering require a compatible animation engine."
   },
   {
     id: "comedy",
@@ -258,7 +258,7 @@ export const STUDIO_REGISTRY = [
       "Audience preferences"
     ],
     collaborators: ["books", "voice", "audio", "characters"],
-    production: "Finished downloadable audiobooks require a connected voice-rendering and audio-export service."
+    production: "Includes chapter narration through the connected speech engine, WAV chapter storage and complete audiobook assembly/export. Publisher-specific mastering and distribution require authorized integrations."
   },
   {
     id: "research",
@@ -285,7 +285,7 @@ export const STUDIO_REGISTRY = [
       "marketing", "characters", "audio", "animation",
       "comedy", "audiobooks"
     ],
-    production: "Research results can inform other studios; source access depends on connected research tools."
+    production: "Includes a universal live research action for studio-specific web, image, video, audio, news and document discovery when the configured research provider is available. Source access and downloadable media rights are verified separately."
   }
 ];
 
