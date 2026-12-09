@@ -1597,14 +1597,6 @@ export default function StudioWorkspace({
             let normalizedOperation = operation.operation;
             const parameters = { ...(operation.parameters || {}) };
 
-            // The Game workspace creates a real playable HTML5 prototype; it
-            // does not consume the generic create_document operation.
-            if (operation.studioId === "games" && normalizedOperation === "create_document") {
-              normalizedOperation = "create_game";
-              parameters.instructions = String(parameters.instructions || parameters.mechanics || parameters.content || parameters.description || "Create a simple tap-to-grow game inspired by A Small Beginning.").slice(0, 3000);
-              parameters.mode = parameters.mode || "collect";
-            }
-
             if (operation.studioId === "audiobooks" && normalizedOperation === "assemble_audiobook") {
               parameters.title = parameters.title || "A Small Beginning";
             }
@@ -2911,7 +2903,7 @@ export default function StudioWorkspace({
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
         />}
-        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "games" && ["create_game","create_level","implement_mechanics","test_game"].includes(operation.operation)) && <GameProductionWorkspace
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "games" && ["create_document","create_game","create_level","implement_mechanics","test_game"].includes(operation.operation)) && <GameProductionWorkspace
           execution={{...studioExecution, studioId: "games"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
