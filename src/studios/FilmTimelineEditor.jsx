@@ -2408,7 +2408,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             setAutoAudioPending(false);
           }
         })();
-        if (!autoCommand.autoAudioWithEdit) return;
+        if (!autoCommand.autoAudioWithEdit && !autoCommand.autoDirector) return;
       }
       if (audioOnlyRequest && autoAudioCommandRef.current === autoCommand.id) return;
       // Do not consume a full-film command because footage has not arrived yet.
