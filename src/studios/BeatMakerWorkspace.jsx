@@ -27,12 +27,12 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,execution})
    const result=wantsArrangement?generateArrangement(next):generateBeat(next);setBeat(result);setAudioUrl(URL.createObjectURL(result.blob));setStatus(result.arrangement?"Your chat instruction generated an instrumental arrangement. Saving its mix and stems to NYX…":"Your chat instruction generated a beat. Saving it to NYX…");
    if(projectId){
     setBusy(true);
-    const file=new File([result.blob],"nyx-"+next.genre+"-"+result.bpm+"bpm.wav",{type:"audio/wav"});
+    const file=new File([result.blob],"nyx-"+next.genre+"-"+result.bpm+"bpm"+(result.arrangement?"-arrangement":"")+".wav",{type:"audio/wav"});
     saveProjectAsset({projectId,studioId:"music",file,assetType:"audio",metadata:{deliverableType:result.arrangement?"instrumental-arrangement-mix-wav":"generated-beat-wav",...next,bpm:result.bpm,bars:result.bars,sampleRate:result.sampleRate,durationSeconds:result.durationSeconds,engine:result.arrangement?"NYX procedural multi-stem arrangement engine":"NYX procedural beat engine",createdFromChat:true}})
      .then(async asset=>{onProjectSaved?.(asset);if(result.stems?.length){const stemAssets=await Promise.all(result.stems.map(stem=>{const stemFile=new File([stem.blob],"nyx-"+next.genre+"-"+result.bpm+"bpm-"+stem.id+".wav",{type:"audio/wav"});return saveProjectAsset({projectId,studioId:"music",file:stemFile,assetType:"audio",metadata:{deliverableType:"instrumental-arrangement-stem",stemId:stem.id,stemName:stem.label,genre:next.genre,bpm:result.bpm,bars:result.bars,key:result.key,scale:result.scale,createdFromChat:true}});}));stemAssets.forEach(asset=>onProjectSaved?.(asset));}setStatus(result.arrangement?"Instrumental mix and "+(result.stems||[]).length+" stems saved to NYX Project Files.":"Beat generated from your chat instruction and saved to NYX Project Files.");})
      .catch(err=>setError(err.message||"Music generated but could not be saved completely."))
      .finally(()=>setBusy(false));
-   }else setStatus("Beat generated. Select a project to save it.");
+   }else setStatus(result.arrangement?"Instrumental arrangement generated. Select a project to save the mix and stems.":"Beat generated. Select a project to save it.");
   }catch(err){setError(err.message||"Beat generation failed.");}
  },[execution,projectId,onProjectSaved]);
  const save=async()=>{
