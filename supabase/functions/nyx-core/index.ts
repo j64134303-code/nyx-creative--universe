@@ -7580,7 +7580,11 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   const sourceUrl = safeString(body.sourceUrl, 3000);
   const sourceTitle = safeString(body.sourceTitle, 240) || "Research media";
   const reuseStatus = safeString(body.reuseStatus, 40) || "unverified";
+  const audioLicense = safeString(body.license, 80).toLowerCase().replace(/[^a-z0-9+.-]/g, "");
   if (!downloadUrl || !sourceUrl) throw new Error("The original source and direct media-file URL are both required.");
+  if (mediaType === "audio" && !["cc0", "pdm", "by", "ccby", "by-sa", "ccbysa", "publicdomain"].includes(audioLicense)) {
+    throw new Error("This audio source does not have a verified licence that permits adaptation and commercial use. NYX will not import it into an editable film.");
+  }
   const allowedHost = (value: URL) => {
     const host = value.hostname.toLowerCase();
     return value.protocol === "https:" && !value.username && !value.password && (
