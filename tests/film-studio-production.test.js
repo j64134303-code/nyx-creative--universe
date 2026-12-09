@@ -1809,3 +1809,10 @@ test("Studio deliverables are filtered by their responsible workspace", async ()
   assert.match(game, /"create_document","create_game"/);
   assert.match(game, /deliverableType:"game-concept"/);
 });
+
+
+test("Film delivery defaults to MP4 and only selects WebM when the creator explicitly asks for it", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /explicitlyRequestsWebm = \/\\\\bwebm\\\\b\/i\.test\(creatorBrief\)/);
+  assert.match(workspace, /parameters\.outputFormat = explicitlyRequestsWebm \? "webm" : "mp4"/);
+});
