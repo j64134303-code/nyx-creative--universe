@@ -7387,8 +7387,27 @@ async function handleNYXRequest(
       collaborationContributions = collaboration.contributions;
 
       if (collaboration.leadParsed && collaboration.leadProvider && collaboration.leadModel) {
+        // The lead's integration response is presentation/content, not a new
+        // authority for execution. Preserve the validated original work order
+        // and its authored deliverables so client studio executors still receive
+        // every assigned operation after specialist integration.
+        const integratedDeliverables = [
+          ...planningResult.parsed.deliverables,
+          ...collaboration.leadParsed.deliverables
+        ].filter((item, index, all) => {
+          if (!isPlainObject(item)) return false;
+          const key = String(item.type || "") + "|" + String(item.title || "");
+          return all.findIndex(candidate =>
+            isPlainObject(candidate) &&
+            String(candidate.type || "") + "|" + String(candidate.title || "") === key
+          ) === index;
+        });
         generated = {
-          parsed: collaboration.leadParsed,
+          parsed: {
+            ...collaboration.leadParsed,
+            executionPlan: planningResult.parsed.executionPlan,
+            deliverables: integratedDeliverables
+          },
           provider: collaboration.leadProvider,
           model: collaboration.leadModel
         };
