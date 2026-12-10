@@ -13,6 +13,7 @@ import AnimationProductionWorkspace from "./AnimationProductionWorkspace";
 import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
 import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
 import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "./FilmProceduralVisuals.js";
+import { orderStudioOperations, selectStudioHandoffAssets } from "./StudioExecutionPipeline.js";
 
 class FilmWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -318,8 +319,9 @@ export default function StudioWorkspace({
     }
 
     const parameters = { ...(sourceOperation.parameters || {}) };
-    const upstreamAssets = queue.savedAssets.filter(asset =>
-      asset?.id && (asset.studio_id || asset.studioId) !== sourceOperation.studioId
+    const upstreamAssets = selectStudioHandoffAssets(
+      sourceOperation,
+      [...(queue.knownAssets || []), ...(queue.savedAssets || [])]
     );
     const upstreamAssetIds = [...new Set(upstreamAssets.map(asset => asset.id))];
     const upstreamAssetManifest = upstreamAssets.map(asset => ({
@@ -335,7 +337,7 @@ export default function StudioWorkspace({
       ...upstreamAssetIds
     ])];
     if (sourceOperation.studioId === "audio" && sourceOperation.operation === "mix_audio") {
-      const completedAudioIds = queue.savedAssets
+      const completedAudioIds = upstreamAssets
         .filter(asset => asset.asset_type === "audio" && asset.id)
         .map(asset => asset.id);
       parameters.assetIds = [...new Set([
@@ -344,7 +346,7 @@ export default function StudioWorkspace({
       ])];
     }
     if (sourceOperation.studioId === "audiobooks" && sourceOperation.operation === "assemble_audiobook") {
-      const voiceChapterIds = queue.savedAssets
+      const voiceChapterIds = upstreamAssets
         .filter(asset => asset.asset_type === "audio" && asset.studio_id === "voice" &&
           asset.metadata?.deliverableType === "voice-performance-wav" && asset.id)
         .map(asset => asset.id);
@@ -1766,12 +1768,10 @@ export default function StudioWorkspace({
         operation.studioId !== "film" && operation.studioId !== "characters"
       );
       if (specialistOperations.length) {
-        const studioOrder = ["research", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"];
-        const orderedOperations = [...specialistOperations].sort((left, right) => {
-          const leftIndex = studioOrder.indexOf(left.studioId);
-          const rightIndex = studioOrder.indexOf(right.studioId);
-          return (leftIndex < 0 ? 99 : leftIndex) - (rightIndex < 0 ? 99 : rightIndex);
-        });
+        const studioOrder = ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "film", "games", "audiobooks", "marketing"];
+        // Respect the actual dependency graph first; use the preferred studio
+        // sequence only to break ties between independent operations.
+        const orderedOperations = orderStudioOperations(specialistOperations, studioOrder);
         studioExecutionQueueRef.current = {
           id: baseExecution.id,
           baseExecution,
