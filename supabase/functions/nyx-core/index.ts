@@ -5404,22 +5404,30 @@ function buildDeterministicAllStudioFallback(
   const durationMatch = context.message.match(/\b(\d{1,3})[- ]second\b/i);
   const targetDuration = Math.max(5, Math.min(180, Number(durationMatch?.[1]) || 30));
   const brief = context.message.slice(0, 2_000);
-  const make = (studioId: string, operation: string, parameters: Record<string, unknown>) => ({
-    studioId, operation, parameters: { title, originalRequest: brief, ...parameters }, dependsOn: [] as string[]
+  const make = (
+    studioId: string,
+    operation: string,
+    parameters: Record<string, unknown>,
+    dependsOn: string[] = []
+  ) => ({
+    studioId, operation, parameters: { title, originalRequest: brief, ...parameters }, dependsOn
   });
 
+  // Explicit cross-studio dependencies make the staged handoffs executable.
+  // Research and Music can begin independently; creative and production stages
+  // consume only the saved outputs they actually need.
   const operations = [
-    make("film", "create_timeline", { targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4", createVisuals: true }),
-    make("music", "create_beat", { arrangement: true, bpm: 88, bars: 8, key: "A", scale: "minor", genre: "afrobeat" }),
-    make("books", "write_chapter", { chapterTitle: title + " — Screenplay", brief: "Write the complete concise screenplay and shot-by-shot story." }),
-    make("voice", "generate_voice", { voice: "Daniel", delivery: "warm cinematic male narration", script: "Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning. A small beginning can change everything." }),
-    make("games", "create_game", { mode: "collect", instructions: "Create a playable 2D companion game themed around the film. Use a small beginning, a clear goal, one obstacle and a satisfying finish.", difficulty: "normal" }),
-    make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the short film", audience: "Short-film and inspirational storytelling audiences", tone: "Hopeful and cinematic", copy: "A small idea. One brave step. A whole new beginning. Watch A Small Beginning and remember that every great story starts somewhere.", cta: "Watch the film" }),
-    make("characters", "generate_character", { characterName: title + " — Lead Character", visualPrompt: "Create one original lead character reference consistent with the film brief; preserve a coherent cinematic design.", characterBible: "Create a concise character identity and continuity profile from the creator brief." }),
-    make("audio", "create_sound_effect", { type: "impact", durationSeconds: 2.5, intensity: 0.65 }),
-    make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "title", title: title + " — A Small Beginning" }),
-    make("comedy", "write_comedy_scene", { brief: "Create one short comedy beat only if it fits the film's tone; otherwise provide a restrained entertainment beat." }),
-    make("audiobooks", "create_document", { documentType: "audiobook-ready-script", brief: "Prepare the complete audiobook-ready narration text and pronunciation notes; save the written deliverable without starting another speech-generation request." }),
+    make("film", "create_timeline", { targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4", createVisuals: true }, ["research", "characters", "books", "voice", "music", "audio", "animation"]),
+    make("music", "create_beat", { arrangement: true, bpm: 88, bars: 8, key: "A", scale: "minor", genre: "afrobeat" }, ["research"]),
+    make("books", "write_chapter", { chapterTitle: title + " — Screenplay", brief: "Write the complete concise screenplay and shot-by-shot story." }, ["research", "characters"]),
+    make("voice", "generate_voice", { voice: "Daniel", delivery: "warm cinematic male narration", script: "Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning. A small beginning can change everything." }, ["books", "characters"]),
+    make("games", "create_game", { mode: "collect", instructions: "Create a playable 2D companion game themed around the film. Use a small beginning, a clear goal, one obstacle and a satisfying finish.", difficulty: "normal" }, ["books", "characters", "voice", "music", "audio", "animation"]),
+    make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the short film", audience: "Short-film and inspirational storytelling audiences", tone: "Hopeful and cinematic", copy: "A small idea. One brave step. A whole new beginning. Watch A Small Beginning and remember that every great story starts somewhere.", cta: "Watch the film" }, ["research", "books", "characters", "voice"]),
+    make("characters", "generate_character", { characterName: title + " — Lead Character", visualPrompt: "Create one original lead character reference consistent with the film brief; preserve a coherent cinematic design.", characterBible: "Create a concise character identity and continuity profile from the creator brief." }, ["research"]),
+    make("audio", "create_sound_effect", { type: "impact", durationSeconds: 2.5, intensity: 0.65 }, ["music", "voice"]),
+    make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "title", title: title + " — A Small Beginning" }, ["characters"]),
+    make("comedy", "write_comedy_scene", { brief: "Create one short comedy beat only if it fits the film's tone; otherwise provide a restrained entertainment beat." }, ["books", "characters"]),
+    make("audiobooks", "create_document", { documentType: "audiobook-ready-script", brief: "Prepare the complete audiobook-ready narration text and pronunciation notes; save the written deliverable without starting another speech-generation request." }, ["books", "voice"]),
     make("research", "research_web", { query: title + " creative context and factual references", purpose: "Find relevant, attributable references for the film." })
   ];
 
