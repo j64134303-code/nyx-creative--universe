@@ -1487,7 +1487,7 @@ test("Film production follows the shared planner without client-side keyword fal
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const composer = await read("../src/studios/FilmAudioComposer.js");
   assert.match(editor, /Math\.min\(300, Number\(autoCommand\.targetDuration/);
-  assert.match(composer, /clamp\(durationSeconds, 8, 300\)/);
+  assert.match(composer, /clamp\(durationSeconds, 0\.5, 300\)/);
 });
 
 test("Film follow-ups reuse conversation history and never launch a duplicate client research request", async () => {
