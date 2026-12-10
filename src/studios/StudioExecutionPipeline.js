@@ -100,3 +100,92 @@ export function getFailedStudioDependency(operation, failedOperations) {
   }
   return null;
 }
+
+/**
+ * Canonical operation-to-engine bindings. The component names are the
+ * production workspaces mounted by StudioWorkspace; engineModule identifies
+ * the actual renderer/provider they invoke. "core-deliverable" means the
+ * specialist model produces the authored content and the studio workspace
+ * validates, saves and exports it. It is not a rendered media engine.
+ */
+export const STUDIO_EXECUTION_ROUTES = Object.freeze({
+  film: {
+    component: "FilmTimelineEditor",
+    engineModule: "FilmProceduralVisuals.js + FilmAudioComposer.js",
+    executionMode: "lead-editor",
+    operations: ["create_timeline", "render_video", "generate_video", "edit_timeline", "develop_script", "create_storyboard", "create_document"]
+  },
+  music: {
+    component: "BeatMakerWorkspace",
+    engineModule: "BeatMakerEngine.js",
+    executionMode: "local-audio-render",
+    operations: ["create_beat"]
+  },
+  books: {
+    component: "BookProductionWorkspace",
+    engineModule: "BookStudioEngine.js + NYX CORE specialist writing",
+    executionMode: "specialist-content-and-export",
+    operations: ["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript"]
+  },
+  voice: {
+    component: "VoiceProductionWorkspace",
+    engineModule: "NYX CORE film_narration / Groq Orpheus",
+    executionMode: "speech-render",
+    operations: ["generate_voice", "direct_performance"]
+  },
+  games: {
+    component: "GameProductionWorkspace",
+    engineModule: "GameStudioEngine.js",
+    executionMode: "html5-game-build",
+    operations: ["create_document", "create_game", "create_level", "implement_mechanics", "test_game"]
+  },
+  marketing: {
+    component: "MarketingProductionWorkspace",
+    engineModule: "NYX CORE specialist writing + campaign export",
+    executionMode: "specialist-content-and-export",
+    operations: ["create_campaign", "create_content_calendar", "write_ad_copy"]
+  },
+  characters: {
+    component: "CharacterCreationEngine",
+    engineModule: "CharacterCreationEngine.js -> NYX CORE character_generate_image / Cloudflare Workers AI",
+    executionMode: "image-render",
+    operations: ["generate_character"]
+  },
+  audio: {
+    component: "AudioProductionWorkspace",
+    engineModule: "AudioStudioEngine.js",
+    executionMode: "local-audio-render-and-mix",
+    operations: ["create_sound_effect", "mix_audio"]
+  },
+  animation: {
+    component: "AnimationProductionWorkspace",
+    engineModule: "AnimationStudioEngine.js",
+    executionMode: "canvas-animation-record",
+    operations: ["create_animation"]
+  },
+  comedy: {
+    component: "ComedyProductionWorkspace",
+    engineModule: "NYX CORE specialist writing + script export",
+    executionMode: "specialist-content-and-export",
+    operations: ["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy", "create_document"]
+  },
+  audiobooks: {
+    component: "AudiobookProductionWorkspace",
+    engineModule: "AudiobookStudioEngine.js + NYX CORE film_narration / Groq Orpheus",
+    executionMode: "chapter-speech-and-assembly",
+    operations: ["create_document", "narrate_chapter", "assemble_audiobook"]
+  },
+  research: {
+    component: "ResearchProductionWorkspace",
+    engineModule: "NYX CORE research actions + ProjectAssets.js",
+    executionMode: "live-research-and-verified-import",
+    operations: ["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts"]
+  }
+});
+
+export function getStudioExecutionRoute(operation) {
+  if (!operation || typeof operation.studioId !== "string" || typeof operation.operation !== "string") return null;
+  const route = STUDIO_EXECUTION_ROUTES[operation.studioId];
+  if (!route || !route.operations.includes(operation.operation)) return null;
+  return route;
+}
