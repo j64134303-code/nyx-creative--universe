@@ -289,6 +289,11 @@ test("all twelve canonical studios resolve to their registered execution engine"
  assert.equal(hasStudioExecutionOperation({plan:{operations:[{studioId:"music",operation:"unwired_operation"}]}}, "music"),false);
 });
 
+test("each active studio execution carries its resolved engine identity",()=>{
+ assert.match(w, /engineModule: engineRoute\.engineModule, executionMode: engineRoute\.executionMode/);
+ assert.match(w, /engineRoute: \{ component: engineRoute\.component, engineModule: engineRoute\.engineModule, executionMode: engineRoute\.executionMode \}/);
+});
+
 test("unregistered studio operations are rejected before they can hang the staged queue", async () => {
  const pipeline=await readFile("../src/studios/StudioExecutionPipeline.js");
  const workspace=await readFile("../src/studios/StudioWorkspace.jsx");
