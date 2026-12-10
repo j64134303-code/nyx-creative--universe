@@ -17,7 +17,7 @@ test("live studio assets use the universal output contract before the next studi
 
 test("each downstream operation receives exact saved upstream asset IDs and a manifest", async () => {
   const source = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(source, /const upstreamAssets = selectStudioHandoffAssets\\(/);
+  assert.match(source, /const upstreamAssets = selectStudioHandoffAssets\(/);
   assert.match(source, /parameters\.upstreamAssetIds =/);
   assert.match(source, /handoffAssets: upstreamAssetManifest/);
   assert.match(source, /const studioOrder = \["research", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"\]/);
