@@ -5409,14 +5409,14 @@ function buildDeterministicAllStudioFallback(
 
   const operations = [
     make("film", "create_timeline", { targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4", createVisuals: true }),
-    make("music", "create_beat", { arrangement: true, bpm: 88, bars: 8, key: "A", scale: "minor", genre: "cinematic" }),
+    make("music", "create_beat", { arrangement: true, bpm: 88, bars: 8, key: "A", scale: "minor", genre: "afrobeat" }),
     make("books", "write_chapter", { chapterTitle: title + " — Screenplay", brief: "Write the complete concise screenplay and shot-by-shot story." }),
     make("voice", "generate_voice", { voice: "Daniel", delivery: "warm cinematic male narration", script: "Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning. A small beginning can change everything." }),
     make("games", "create_game", { mode: "collect", instructions: "Create a playable 2D companion game themed around the film. Use a small beginning, a clear goal, one obstacle and a satisfying finish.", difficulty: "normal" }),
     make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the short film", audience: "Short-film and inspirational storytelling audiences", tone: "Hopeful and cinematic", copy: "A small idea. One brave step. A whole new beginning. Watch A Small Beginning and remember that every great story starts somewhere.", cta: "Watch the film" }),
     make("characters", "generate_character", { characterName: title + " — Lead Character", visualPrompt: "Create one original lead character reference consistent with the film brief; preserve a coherent cinematic design.", characterBible: "Create a concise character identity and continuity profile from the creator brief." }),
     make("audio", "create_sound_effect", { type: "impact", durationSeconds: 2.5, intensity: 0.65 }),
-    make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "title-reveal", title: title + " — A Small Beginning" }),
+    make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "title", title: title + " — A Small Beginning" }),
     make("comedy", "write_comedy_scene", { brief: "Create one short comedy beat only if it fits the film's tone; otherwise provide a restrained entertainment beat." }),
     make("audiobooks", "assemble_audiobook", { title: title + " — Audiobook", chapterTitle: title, brief: "Assemble only the saved voice-performance WAV from the Voice Studio; report missing saved audio rather than inventing it." }),
     make("research", "research_web", { query: title + " creative context and factual references", purpose: "Find relevant, attributable references for the film." })
