@@ -406,12 +406,13 @@ export default function StudioWorkspace({
 
     const operation = { ...sourceOperation, parameters };
     const executionId = queue.id + "-operation-" + queue.nextIndex;
-    activeStudioOperationRef.current = { executionId, studioId: operation.studioId, operation: operation.operation };
+    activeStudioOperationRef.current = { executionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode };
     setStudioExecution({
       ...queue.baseExecution,
       id: executionId,
       productionRunId: queue.id,
       studioId: operation.studioId,
+      engineRoute: { component: engineRoute.component, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode },
       plan: { ...queue.baseExecution.plan, operations: [operation] },
       handoffAssets: upstreamAssetManifest
     });
