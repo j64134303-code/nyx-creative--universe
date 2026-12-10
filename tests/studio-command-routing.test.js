@@ -271,7 +271,8 @@ test("all twelve canonical studios have explicit operation-to-engine routes", as
   research:["ResearchProductionWorkspace","research_web"]
  };
  for(const [studio,markers] of Object.entries(expected)){
-  assert.match(pipeline,new RegExp(studio+":\\s*\\{[\\s\\S]{0,500}"+markers[0].replace(/[.*+?^${}()|[\\]\\\\]/g,"\\$&")));
+  assert.ok(pipeline.includes(studio + ": {"),studio+" is missing its route entry");
+  assert.ok(pipeline.includes("component: \"" + markers[0] + "\""),studio+" is missing its workspace binding");
   for(const marker of markers) assert.ok(pipeline.includes(marker),studio+" is missing its engine binding "+marker);
  }
  assert.match(pipeline,/export function getStudioExecutionRoute/);
