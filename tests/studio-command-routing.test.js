@@ -234,3 +234,21 @@ test("explicit all-twelve production requests receive a deterministic registered
  assert.match(core,/maxTokens: 900/);
  assert.match(core,/no more than 700 tokens/);
 });
+
+
+test("fallback keeps authored deliverables and operation plan after lead integration",()=>{
+ assert.match(core,/executionPlan: planningResult\.parsed\.executionPlan/);
+ assert.match(core,/planningResult\.parsed\.deliverables/);
+ assert.match(core,/marketing-campaign/);
+ assert.match(core,/comedy-scene/);
+ assert.match(core,/audiobook-narration/);
+ assert.match(core,/screenplay/);
+});
+
+test("Audiobook Studio saves an audiobook-ready text artifact without requiring paid narration",()=>{
+ const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(workspace,/operation\.studioId === "audiobooks" && \["create_document","narrate_chapter","assemble_audiobook"\]/);
+ assert.match(audiobook,/\["create_document", "narrate_chapter", "assemble_audiobook"\]/);
+ assert.match(audiobook,/deliverableType: "audiobook-ready-script"/);
+ assert.match(audiobook,/Audiobook-ready narration saved to NYX Project Files/);
+});
