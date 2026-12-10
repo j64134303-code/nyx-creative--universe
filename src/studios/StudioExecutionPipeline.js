@@ -177,7 +177,7 @@ export const STUDIO_EXECUTION_ROUTES = Object.freeze({
   },
   research: {
     component: "ResearchProductionWorkspace",
-    engineModule: "NYX CORE research actions + ProjectAssets.js",
+    engineModule: "NYX CORE research_web actions + ProjectAssets.js",
     executionMode: "live-research-and-verified-import",
     operations: ["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts"]
   }
