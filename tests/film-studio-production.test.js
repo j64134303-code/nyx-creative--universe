@@ -44,6 +44,17 @@ test("studio dependency cycles stop the queue rather than silently running out o
   ]), /dependencies contain a cycle/);
 });
 
+test("a failed studio blocks only its declared dependants while independent stages can proceed", async () => {
+  const { getFailedStudioDependency } = await import("../src/studios/StudioExecutionPipeline.js");
+  const failed = [{ studioId: "voice", operation: "generate_voice" }];
+  assert.equal(getFailedStudioDependency({
+    studioId: "audiobooks", operation: "assemble_audiobook", dependsOn: ["voice"]
+  }, failed), "voice");
+  assert.equal(getFailedStudioDependency({
+    studioId: "marketing", operation: "create_campaign", dependsOn: ["research"]
+  }, failed), null);
+});
+
 test("NYX CORE retries prose or studio-roster responses as executable work orders", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /WORK-ORDER RECOVERY — the previous response was a planning roster or prose/);
