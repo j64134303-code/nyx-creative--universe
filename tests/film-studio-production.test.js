@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { inferTargetRuntime } from "../src/studios/FilmAutoDirector.js";
 import { analyzeMotionSequence } from "../src/studios/FilmMotionQuality.js";
-import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal } from "../src/studios/FilmProceduralVisuals.js";
+import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation } from "../src/studios/FilmProceduralVisuals.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -15,6 +15,21 @@ test("NYX CORE retries prose or studio-roster responses as executable work order
   assert.match(core, /orchestration\.selectedStudios\.includes\(operation\.studioId\)/);
   assert.match(core, /NYX structured work-order recovery failed/);
   assert.match(core, /productionStatus: "requires_service"/);
+});
+
+test("an empty planner response still routes explicit Film video creation to the local timeline", async () => {
+  const operation = createLocalFilmVideoFallbackOperation('Create a 5-second vertical 9:16 video titled “NYX — MP4 TEST”');
+  assert.equal(operation.studioId, "film");
+  assert.equal(operation.operation, "create_timeline");
+  assert.equal(operation.parameters.targetDuration, 5);
+  assert.equal(operation.parameters.aspectRatio, "9:16");
+  assert.equal(operation.parameters.outputFormat, "mp4");
+  assert.equal(operation.parameters.createVisuals, true);
+  assert.equal(createLocalFilmVideoFallbackOperation(""), null);
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /!plannedOperations.length && studioId === "film" && isVideoCreationRequest/);
+  assert.match(workspace, /createLocalFilmVideoFallbackOperation\\(finalCreatorMessage, 30\\)/);
+  assert.match(workspace, /mode: "create",[\\s\\S]*?leadStudio: "film"/);
 });
 
 test("Film Studio mounts footage retrieval and the conversational timeline editor", async () => {
