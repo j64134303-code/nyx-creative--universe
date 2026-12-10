@@ -111,6 +111,10 @@ function composeMusic(context, duration, prompt) {
 
 function composeSoundscape(context, duration, prompt) {
   const text = String(prompt || "");
+  if (/\\b(tone|hum|drone|low background)\\b/i.test(text)) {
+    addTone(context, 110, 0, duration, 0.012, "sine");
+    addTone(context, 220, 0, duration, 0.004, "sine", 3);
+  }
   addNoise(context, "pink", 0, duration, 0.026, "lowpass", /indoor|room|house|home/i.test(text) ? 420 : 1250);
   if (/rain|storm|thunder/i.test(text)) {
     addNoise(context, "white", 0, duration, 0.045, "lowpass", 3200);
