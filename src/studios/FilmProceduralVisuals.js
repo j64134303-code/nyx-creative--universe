@@ -118,13 +118,13 @@ export function resolveFilmVisualDuration(command, fallback = 10) {
 export function createLocalFilmVideoFallbackOperation(message = "", fallbackDuration = 30) {
   const brief = String(message || "").trim();
   if (!brief) return null;
-  const durationMatch = brief.match(/\\b(\\d+(?:\\.\\d+)?)\\s*(?:seconds?|secs?|s)\\b/i);
+  const durationMatch = brief.match(/\b(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|s)\b/i);
   const parsedDuration = durationMatch ? Number(durationMatch[1]) : Number(fallbackDuration);
   const targetDuration = Math.max(0.5, Math.min(3600, Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : 30));
-  const aspectRatio = /\\b16\\s*:\\s*9\\b|\\bhorizontal\\b|\\blandscape\\b/i.test(brief)
+  const aspectRatio = /\b16\s*:\s*9\b|\bhorizontal\b|\blandscape\b/i.test(brief)
     ? "16:9"
-    : /\\b1\\s*:\\s*1\\b|\\bsquare\\b/i.test(brief) ? "1:1" : "9:16";
-  const titleMatch = brief.match(/\\b(?:titled|called)\\s+[“\"']?([^”\"'\\n.]{2,100})/i);
+    : /\b1\s*:\s*1\b|\bsquare\b/i.test(brief) ? "1:1" : "9:16";
+  const titleMatch = brief.match(/\b(?:titled|called)\s+[“\"']?([^”\"'\n.]{2,100})/i);
   const title = titleMatch?.[1]?.trim() || "NYX Film Production";
   return {
     studioId: "film", operation: "create_timeline",
