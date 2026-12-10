@@ -101,7 +101,9 @@ test("research media import uses owner-scoped RLS for asset records and service 
 test("Audio Production executes planner-assigned project mixes and persists a stereo WAV",()=>{
  const audio=readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
  const engine=readFileSync(new URL("../src/studios/AudioStudioEngine.js",import.meta.url),"utf8");
- assert.match(workspace,/\["create_sound_effect","mix_audio"\]\.includes\(operation\.operation\)/);
+ assert.ok(STUDIO_EXECUTION_ROUTES.audio.operations.includes("create_sound_effect"));
+ assert.ok(STUDIO_EXECUTION_ROUTES.audio.operations.includes("mix_audio"));
+ assert.match(workspace,/hasStudioExecutionOperation\(studioExecution, "audio"\)/);
  assert.match(audio,/operation==="mix_audio"/);
  assert.match(audio,/listProjectAssets\(\{projectId\}\)/);
  assert.match(audio,/mixAudioTracks\(loaded/);
@@ -245,7 +247,10 @@ test("fallback keeps authored deliverables and operation plan after lead integra
 
 test("Audiobook Studio saves an audiobook-ready text artifact without requiring paid narration",()=>{
  const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
- assert.match(workspace,/operation\.studioId === "audiobooks" && \["create_document","narrate_chapter","assemble_audiobook"\]/);
+ assert.ok(STUDIO_EXECUTION_ROUTES.audiobooks.operations.includes("create_document"));
+ assert.ok(STUDIO_EXECUTION_ROUTES.audiobooks.operations.includes("narrate_chapter"));
+ assert.ok(STUDIO_EXECUTION_ROUTES.audiobooks.operations.includes("assemble_audiobook"));
+ assert.match(workspace,/hasStudioExecutionOperation\(studioExecution, "audiobooks"\)/);
  assert.match(audiobook,/\["create_document", "narrate_chapter", "assemble_audiobook"\]/);
  assert.match(audiobook,/deliverableType: "audiobook-ready-script"/);
  assert.match(audiobook,/Audiobook-ready narration saved to NYX Project Files/);
@@ -290,15 +295,15 @@ test("all twelve canonical studios resolve to their registered execution engine"
 });
 
 test("each active studio execution carries its resolved engine identity",()=>{
- assert.match(w, /engineModule: engineRoute\.engineModule, executionMode: engineRoute\.executionMode/);
+ assert.match(workspace, /engineModule: engineRoute\.engineModule, executionMode: engineRoute\.executionMode/);
  assert.match(w, /engineRoute: \{ component: engineRoute\.component, engineModule: engineRoute\.engineModule, executionMode: engineRoute\.executionMode \}/);
 });
 
 test("unregistered studio operations are rejected before they can hang the staged queue", async () => {
- const pipeline=await readFile("../src/studios/StudioExecutionPipeline.js");
- const workspace=await readFile("../src/studios/StudioWorkspace.jsx");
+ const pipeline=readFileSync(new URL("../src/studios/StudioExecutionPipeline.js",import.meta.url),"utf8");
+ const workspaceSource=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
  assert.match(pipeline,/export function getStudioExecutionRoute/);
- assert.match(workspace,/const engineRoute = getStudioExecutionRoute\(sourceOperation\)/);
- assert.match(workspace,/no registered execution engine for/);
- assert.match(workspace,/dispatchNextStudioOperation\(\);\s*return;/);
+ assert.match(workspaceSource,/const engineRoute = getStudioExecutionRoute\(sourceOperation\)/);
+ assert.match(workspaceSource,/no registered execution engine for/);
+ assert.match(workspaceSource,/dispatchNextStudioOperation\(\);\s*return;/);
 });
