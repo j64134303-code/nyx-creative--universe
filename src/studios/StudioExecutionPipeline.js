@@ -141,7 +141,7 @@ export const STUDIO_EXECUTION_ROUTES = Object.freeze({
   },
   marketing: {
     component: "MarketingProductionWorkspace",
-    engineModule: "NYX CORE specialist writing + campaign export",
+    engineModule: "NYX CORE specialist executor create_campaign + MarketingProductionWorkspace campaign export",
     executionMode: "specialist-content-and-export",
     operations: ["create_campaign", "create_content_calendar", "write_ad_copy"]
   },
