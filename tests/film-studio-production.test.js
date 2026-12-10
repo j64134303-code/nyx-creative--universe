@@ -517,7 +517,8 @@ test("Film production keeps one command alive across independent audio and foota
   assert.match(editor, /A later import updates assets and resumes this exact task/);
   assert.match(editor, /licensed audio track\(s\) saved to Project Files and added to the timeline/);
   assert.match(editor, /The film task remains open and will continue when matching footage arrives/);
-  assert.match(workspace, /onImported=\{async \(\) => \{ const refreshed = await listProjectAssets\(\{ projectId \}\); setProjectAssets\(refreshed\); \}\}/);
+  assert.match(workspace, /onImported=\{async \(\) => \{[\s\S]*?await handleStudioProjectAssetSaved\(importedAsset\)/);
+  assert.match(workspace, /const latest = await listProjectAssets\(\{ projectId \}\)/);
 });
 
 test("Film scene analysis does not consume an empty first attempt before footage arrives", async () => {
