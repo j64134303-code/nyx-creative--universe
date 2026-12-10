@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { inferTargetRuntime } from "../src/studios/FilmAutoDirector.js";
 import { analyzeMotionSequence } from "../src/studios/FilmMotionQuality.js";
-import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation } from "../src/studios/FilmProceduralVisuals.js";
+import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "../src/studios/FilmProceduralVisuals.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -18,7 +18,7 @@ test("NYX CORE retries prose or studio-roster responses as executable work order
 });
 
 test("an empty planner response still routes explicit Film video creation to the local timeline", async () => {
-  const operation = createLocalFilmVideoFallbackOperation('Create a 5-second vertical 9:16 video titled “NYX — MP4 TEST”');
+  assert.equal(isExplicitFilmVideoCreationRequest("Create a 5-second video titled NYX test"), true);\n  assert.equal(isExplicitFilmVideoCreationRequest("Why is video production failing?"), false);\n  const operation = createLocalFilmVideoFallbackOperation('Create a 5-second vertical 9:16 video titled “NYX — MP4 TEST”');
   assert.equal(operation.studioId, "film");
   assert.equal(operation.operation, "create_timeline");
   assert.equal(operation.parameters.targetDuration, 5);
@@ -27,7 +27,7 @@ test("an empty planner response still routes explicit Film video creation to the
   assert.equal(operation.parameters.createVisuals, true);
   assert.equal(createLocalFilmVideoFallbackOperation(""), null);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /!plannedOperations.length && studioId === "film" && isVideoCreationRequest/);
+  assert.ok(workspace.includes("!plannedOperations.length && studioId === \"film\" && isExplicitFilmVideoCreationRequest(finalCreatorMessage)"));
   assert.ok(workspace.includes("createLocalFilmVideoFallbackOperation(finalCreatorMessage, 30)"));
   assert.ok(workspace.includes('mode: "create", leadStudio: "film"'));
 });
