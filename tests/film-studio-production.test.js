@@ -203,7 +203,8 @@ test("Research failures cannot block the validated operation plan, and generic t
   assert.match(core, /Studio execution continued without external research/);
   assert.match(core, /const taskPlan: Array<\{ id: string; studioId: string; status: string; sequence: number \}> = \[\];/);
   assert.doesNotMatch(core, /const collaboration = await executeStudioCollaboration\(/);
-  assert.match(core, /generated = planningResult;/);
+  assert.match(core, /const generated = planningResult;/);
+  assert.doesNotMatch(core, /(?<!const )generated = planningResult;/);
   assert.match(core, /status: generated\.parsed\.executionPlan\.operations\.length > 0\s*\? "execution_plan_ready"/);
 });
 
