@@ -189,3 +189,11 @@ export function getStudioExecutionRoute(operation) {
   if (!route || !route.operations.includes(operation.operation)) return null;
   return route;
 }
+
+/** Use the same registry to decide which production workspace receives a job. */
+export function hasStudioExecutionOperation(execution, studioId) {
+  const route = STUDIO_EXECUTION_ROUTES[studioId];
+  if (!route) return false;
+  return (Array.isArray(execution?.plan?.operations) ? execution.plan.operations : [])
+    .some(operation => operation?.studioId === studioId && route.operations.includes(operation.operation));
+}
