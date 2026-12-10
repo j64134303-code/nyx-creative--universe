@@ -13,7 +13,7 @@ import AnimationProductionWorkspace from "./AnimationProductionWorkspace";
 import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
 import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
 import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "./FilmProceduralVisuals.js";
-import { orderStudioOperations, selectStudioHandoffAssets } from "./StudioExecutionPipeline.js";
+import { orderStudioOperations, selectStudioHandoffAssets, getFailedStudioDependency } from "./StudioExecutionPipeline.js";
 
 class FilmWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -273,12 +273,32 @@ export default function StudioWorkspace({
     const queue = studioExecutionQueueRef.current;
     if (!queue) return;
     clearStudioExecutionTimeout();
-    const sourceOperation = queue.operations[queue.nextIndex++];
+    let sourceOperation = null;
+    while (queue.nextIndex < queue.operations.length && !sourceOperation) {
+      const candidate = queue.operations[queue.nextIndex++];
+      const failedDependency = getFailedStudioDependency(candidate, queue.failedOperations);
+      if (failedDependency) {
+        queue.skippedOperations = [...(queue.skippedOperations || []), {
+          studioId: candidate.studioId,
+          operation: candidate.operation,
+          blockedBy: failedDependency
+        }];
+        continue;
+      }
+      sourceOperation = candidate;
+    }
     if (!sourceOperation) {
       activeStudioOperationRef.current = null;
       studioExecutionQueueRef.current = null;
       setStudioExecution(null);
       if (queue.filmCommand) {
+        const filmOperation = (queue.filmCommand.executionPlan?.operations || [])
+          .find(operation => operation.studioId === "film");
+        const filmBlockedBy = getFailedStudioDependency(filmOperation, queue.failedOperations);
+        if (filmBlockedBy) {
+          setError("Film production was held because its required " + filmBlockedBy + " handoff failed. Independent studio stages were allowed to finish.");
+          return;
+        }
         const generatedVisualAssets = queue.savedAssets.filter(asset =>
           asset.asset_type === "video" &&
           asset.studio_id === "animation" &&
@@ -383,10 +403,20 @@ export default function StudioWorkspace({
     studioExecutionTimeoutRef.current = window.setTimeout(() => {
       if (activeStudioOperationRef.current?.executionId !== executionId) return;
       const failed = activeStudioOperationRef.current;
+      const queue = studioExecutionQueueRef.current;
       activeStudioOperationRef.current = null;
-      studioExecutionQueueRef.current = null;
       setStudioExecution(null);
-      setError("NYX stopped at " + failed.studioId + " because that studio did not confirm a saved output. Later studios and Film rendering were not started.");
+      if (queue) {
+        queue.failedOperations = [...(queue.failedOperations || []), {
+          studioId: failed.studioId,
+          operation: failed.operation
+        }];
+        queue.errors = [...(queue.errors || []), failed.studioId + ": output was not confirmed before timeout"];
+        setError("NYX recorded a failed " + failed.studioId + " stage. Independent stages will continue; dependent stages and Film export will be held if they require its output.");
+        dispatchNextStudioOperation();
+      } else {
+        setError("NYX could not confirm the " + failed.studioId + " studio output.");
+      }
     }, 180000);
   }
 
@@ -424,10 +454,20 @@ export default function StudioWorkspace({
         if (active) {
           clearStudioExecutionTimeout();
           activeStudioOperationRef.current = null;
-          studioExecutionQueueRef.current = null;
-          setStudioExecution(null);
+          const queue = studioExecutionQueueRef.current;
+          if (queue) {
+            queue.failedOperations = [...(queue.failedOperations || []), {
+              studioId: active.studioId,
+              operation: active.operation
+            }];
+            queue.errors = [...(queue.errors || []), active.studioId + ": shared handoff registration failed"];
+            setStudioExecution(null);
+            setError("NYX could not register the " + active.studioId + " handoff. Independent stages will continue; dependent stages will be skipped.");
+            dispatchNextStudioOperation();
+          }
+        } else {
+          setError("The studio created a file, but NYX could not register its shared handoff record.");
         }
-        setError("The studio created a file, but NYX could not register its shared handoff record. The next studio was not started.");
         return;
       }
       contractAsset = updatedAsset;
@@ -442,9 +482,17 @@ export default function StudioWorkspace({
         if (active) {
           clearStudioExecutionTimeout();
           activeStudioOperationRef.current = null;
-          studioExecutionQueueRef.current = null;
-          setStudioExecution(null);
-          setError("The file was saved, but NYX could not refresh its secure Project Files URL. The next studio was not started: " + (refreshError.message || "asset refresh failed"));
+          const queue = studioExecutionQueueRef.current;
+          if (queue) {
+            queue.failedOperations = [...(queue.failedOperations || []), {
+              studioId: active.studioId,
+              operation: active.operation
+            }];
+            queue.errors = [...(queue.errors || []), active.studioId + ": saved file refresh failed"];
+            setStudioExecution(null);
+            setError("The " + active.studioId + " file was saved but its secure Project Files URL could not be refreshed. Independent stages will continue; dependent stages will be skipped.");
+            dispatchNextStudioOperation();
+          }
         } else {
           setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)]);
         }
