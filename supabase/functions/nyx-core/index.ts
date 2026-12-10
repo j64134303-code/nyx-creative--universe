@@ -7408,23 +7408,6 @@ async function handleNYXRequest(
       }
     }
 
-    // 6. A single-studio request uses the normal response path.
-    // Multi-studio requests skip the preliminary lead call: supporting
-    // studios run concurrently, followed by one structured lead integration.
-    let generated: {
-      parsed: NYXStructuredOutput;
-      provider: AIProvider;
-      model: string;
-    };
-
-    let collaborationContributions: Array<{
-      taskId: string;
-      studioId: string;
-      studioName: string;
-      status: string;
-      output: string;
-    }> = [];
-
     // Return the validated operation plan unchanged. The client dispatches
     // each operation to its registered production workspace, which owns the
     // actual render/build/save lifecycle and completion callback.
