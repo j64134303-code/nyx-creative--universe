@@ -239,7 +239,7 @@ test("explicit all-twelve production requests receive a deterministic registered
 test("fallback keeps authored deliverables and returns its operation plan for workspace dispatch",()=>{
  assert.match(core,/generated = planningResult/);
  assert.match(core,/operations: parsed\.executionPlan\.operations\.filter\(operation =>/);
- assert.match(core,/planningResult\.parsed\.deliverables/);
+ assert.match(core,/normalizeNYXDeliverables\(\s*parsed\.deliverables/);
  assert.match(core,/marketing-campaign/);
  assert.match(core,/comedy-scene/);
  assert.match(core,/audiobook-narration/);
