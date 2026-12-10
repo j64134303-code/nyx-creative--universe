@@ -22,3 +22,13 @@ test("each downstream operation receives exact saved upstream asset IDs and a ma
   assert.match(source, /handoffAssets: upstreamAssetManifest/);
   assert.match(source, /const studioOrder = \["research", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"\]/);
 });
+
+
+test("direct Film exports, visuals, audio and imported footage also use the central contract", async () => {
+  const source = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(source, /onSaveExport=\{async file => \{[\s\S]*?await handleStudioProjectAssetSaved\(saved\)/);
+  assert.match(source, /onSaveVisual=\{async \(file, metadata\) => \{[\s\S]*?await handleStudioProjectAssetSaved\(saved\)/);
+  assert.match(source, /onSaveAudio=\{async \(file, metadata\) => \{[\s\S]*?await handleStudioProjectAssetSaved\(saved\)/);
+  assert.match(source, /await handleStudioProjectAssetSaved\(importedAsset\)/);
+  assert.match(source, /await handleStudioProjectAssetSaved\(saved\);[\s\S]*?const refreshed = await listProjectAssets/);
+});
