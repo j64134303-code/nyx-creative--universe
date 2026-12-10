@@ -1940,3 +1940,20 @@ test("studio handoffs run in production order and cannot complete without a save
   assert.match(core, /Promise<PersistedStudioArtifact>/);
   assert.doesNotMatch(core, /Promise<PersistedStudioArtifact \| null>/);
 });
+
+
+test("explicit all-12-studio film requests build a local work order before any AI provider call", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /type AIProvider = "groq" \| "openrouter" \| "local"/);
+  const planner = core.slice(
+    core.indexOf("async function generateNYXStructuredResponse"),
+    core.indexOf("function buildNYXResponseData(")
+  );
+  const localPlan = planner.indexOf("buildDeterministicAllStudioFallback(context)");
+  const providerCall = planner.indexOf("runNYXIntelligence(");
+  assert.ok(localPlan >= 0, "deterministic all-studio planner must be present");
+  assert.ok(providerCall > localPlan, "local work order must return before AI provider calls");
+  assert.match(planner, /provider: "local"/);
+  assert.match(core, /make\("audiobooks", "create_document"/);
+  assert.match(core, /make\("research", "research_web"/);
+});
