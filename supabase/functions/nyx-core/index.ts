@@ -5391,6 +5391,54 @@ function buildCompactStudioExecutorContract(): string {
   ].join("\n");
 }
 
+function buildDeterministicAllStudioFallback(
+  context: RequestContext
+): NYXStructuredOutput | null {
+  const asksForAllStudios = /\\b(all|every)\\s+(?:the\\s+)?12\\s+(?:nyx\\s+)?studios\\b/i.test(context.message);
+  const asksToCreate = /\\b(create|make|produce|generate|build|write|design|assemble|render|export)\\b/i.test(context.message);
+  if (!asksForAllStudios || !asksToCreate || context.studio.id !== "film") return null;
+
+  const titleMatch = context.message.match(/(?:titled|called)\\s+[“"']([^”"']{2,120})[”"']/i);
+  const title = titleMatch?.[1]?.trim() || "NYX Creative Production";
+  const durationMatch = context.message.match(/\\b(\\d{1,3})[- ]second\\b/i);
+  const targetDuration = Math.max(5, Math.min(180, Number(durationMatch?.[1]) || 30));
+  const brief = context.message.slice(0, 2_000);
+  const make = (studioId: string, operation: string, parameters: Record<string, unknown>) => ({
+    studioId, operation, parameters: { title, originalRequest: brief, ...parameters }, dependsOn: [] as string[]
+  });
+
+  const operations = [
+    make("film", "create_timeline", { targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4", createVisuals: true }),
+    make("music", "create_beat", { arrangement: true, tempo: 88, bars: 8, key: "A", scale: "minor", brief: "Create an original instrumental score for the film." }),
+    make("books", "create_document", { documentType: "screenplay", brief: "Write the complete concise screenplay and shot-by-shot story." }),
+    make("voice", "create_document", { documentType: "narration-script", brief: "Write the final narration and dialogue script with delivery direction. Do not claim a generated voice file." }),
+    make("games", "create_game", { genre: "story-driven 2D", brief: "Create a small playable companion concept based on the film's story." }),
+    make("marketing", "create_campaign", { brief: "Create a launch campaign, audience, hook, caption and short-form promotion." }),
+    make("characters", "create_character_bible", { brief: "Create the character bible with consistent names, traits, appearance and continuity." }),
+    make("audio", "create_sound_effect", { brief: "Create an original procedural sound-effect cue suitable for the film." }),
+    make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), brief: "Create a short 2D motion-graphics sequence matching the film's visual direction." }),
+    make("comedy", "write_comedy_scene", { brief: "Create one short comedy beat only if it fits the film's tone; otherwise provide a restrained entertainment beat." }),
+    make("audiobooks", "create_document", { documentType: "audiobook-ready-script", brief: "Prepare clean audiobook-ready narration text and pronunciation notes; do not claim an audio recording." }),
+    make("research", "research_web", { query: title + " creative context and factual references", purpose: "Find relevant, attributable references for the film." })
+  ];
+
+  const parsed = createEmptyStructuredOutput(
+    "The planner did not return a usable work order. NYX created a validated 12-studio execution plan using only registered studio operations. Each studio must still save its own output before it can be marked complete."
+  );
+  parsed.summary = "Validated fallback work order for all 12 studios.";
+  parsed.productionStatus = "preparing";
+  parsed.executionPlan = {
+    mode: "create",
+    leadStudio: "film",
+    supportingStudios: operations.map(operation => operation.studioId).filter(studioId => studioId !== "film"),
+    preserveExistingAssets: false,
+    researchRequired: true,
+    operations,
+    clarification: null
+  };
+  return parsed;
+}
+
 async function generateNYXStructuredResponse(
   context: RequestContext,
   orchestration: Orchestration,
@@ -5488,9 +5536,13 @@ async function generateNYXStructuredResponse(
       );
       const recoveredParsed = parseNYXOutput(recoveredResult.content);
       const recoveredOperations = recoveredParsed.executionPlan.operations;
+      // The first planning pass intentionally starts with only the lead studio.
+      // Supporting studios are selected by this very work order, so requiring
+      // them to already exist in orchestration.selectedStudios rejects every
+      // valid multi-studio plan. Validate against the canonical registry instead.
       const operationsBelongToSelectedStudios = recoveredOperations.length > 0 &&
         recoveredOperations.every(operation =>
-          orchestration.selectedStudios.includes(operation.studioId)
+          Boolean(getStudio(operation.studioId))
         );
       if (operationsBelongToSelectedStudios) {
         parsed = recoveredParsed;
@@ -5516,6 +5568,15 @@ async function generateNYXStructuredResponse(
         executionPlan: { ...parsed.executionPlan, operations: [] }
       };
     }
+  }
+
+  // A creator who explicitly requests all twelve studios should never fall
+  // back to a Film-only timeline merely because both AI planning attempts
+  // failed. Use a deterministic, registry-backed plan; normal executor/save
+  // checks still decide which studio contributions actually complete.
+  if (parsed.executionPlan.operations.length === 0) {
+    const deterministicPlan = buildDeterministicAllStudioFallback(context);
+    if (deterministicPlan) parsed = deterministicPlan;
   }
 
   const hasContentDeliverable = (pattern: RegExp) => parsed.deliverables.some(item =>
@@ -6059,7 +6120,7 @@ async function executeStudioCollaboration(
               "Consume the upstream studio Project File asset IDs supplied below. Preserve their ownership and do not pretend to open a file unless its content is included.",
               "Preserve approved canon and creator constraints. Treat unapproved canon as a draft. Do not invent names, characters, powers, locations, timeline events or major facts.",
               "Do not claim external research, media inspection, generation, rendering, publishing or file creation unless a connected service actually completed it.",
-              "Label assumptions and approval needs. Ask one question only if truly blocked. Return a complete, useful studio artifact in no more than 400 tokens. Include concrete decisions, output content and any real blocker; do not claim external actions."
+              "Label assumptions and approval needs. Ask one question only if truly blocked. Return a complete, useful studio artifact in no more than 700 tokens. Include concrete decisions, output content and any real blocker; do not claim external actions."
             ].join("\n")
           },
           {
@@ -6086,7 +6147,7 @@ async function executeStudioCollaboration(
               "Create this studio's contribution now."
             ].join("\n")
           }
-        ], { maxInputChars: 3_200, maxTokens: 450 });
+        ], { maxInputChars: 3_200, maxTokens: 900 });
 
         const output = result.content.trim();
         if (!output) throw new Error("The specialist returned an empty contribution.");
