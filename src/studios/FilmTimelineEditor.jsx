@@ -1123,8 +1123,17 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           throw new Error("NYX stopped the export to avoid misrepresenting footage. These saved clips do not have source metadata that verifies Kenya + the 2024 Finance Bill protests: " + unverifiedSources.map(asset => asset.file_name || "unnamed video").join(", ") + ". Their files remain in your project, but they cannot be labelled as that event until genuine event evidence is available.");
         }
       }
-      const width = Number(resolution);
-      const height = aspectRatio === "16:9" ? Math.round(width * 9 / 16) : aspectRatio === "1:1" ? width : Math.round(width * 16 / 9);
+      const evenDimension = value => Math.max(2, Math.round(value / 2) * 2);
+      const width = evenDimension(Number(resolution));
+      const height = aspectRatio === "16:9" ? evenDimension(width * 9 / 16) : aspectRatio === "1:1" ? width : evenDimension(width * 16 / 9);
+      const { Output, Mp4OutputFormat, CanvasSource, MediaStreamAudioTrackSource, BufferTarget, StreamTarget, Quality, canEncodeVideo, canEncodeAudio } = await import("mediabunny");
+      const frameRateValue = clamp(frameRate, 12, 60);
+      const videoQuality = new Quality({ bitrate: Math.max(500000, Number(videoBitrate) * 1000000 || 4000000) });
+      const audioQuality = new Quality({ bitrate: 192000 });
+      const supportsAvc = await canEncodeVideo("avc", { width, height, frameRate: frameRateValue, quality: videoQuality });
+      if (!supportsAvc) {
+        throw new Error("This device or browser cannot encode H.264 video at the selected resolution and frame rate. Try a lower resolution or frame rate, or update Chrome. NYX has not started the export.");
+      }
       canvas.width = width;
       canvas.height = height;
       stream = new MediaStream();
@@ -1337,8 +1346,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (requiredAudioOutput && (!stream.getAudioTracks || stream.getAudioTracks().length === 0)) {
         throw new Error("NYX stopped export because the final render has no audio stream. Check the audio mixer and source tracks, then retry.");
       }
-      const { Output, Mp4OutputFormat, CanvasSource, MediaStreamAudioTrackSource, BufferTarget, StreamTarget, Quality } = await import("mediabunny");
-      const frameRateValue = clamp(frameRate, 12, 60);
       const estimatedBytes = total * ((Math.max(1, Number(videoBitrate) || 4) * 1000000 + 192000) / 8) * 1.15;
       if (navigator.storage?.getDirectory) {
         const opfsRoot = await navigator.storage.getDirectory();
@@ -1354,16 +1361,21 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       output = new Output({ format: new Mp4OutputFormat(), target: outputTarget });
       videoSource = new CanvasSource(canvas, {
         codec: "avc",
-        quality: new Quality({ bitrate: Math.max(500000, Number(videoBitrate) * 1000000 || 4000000) })
+        quality: videoQuality
       });
       output.addVideoTrack(videoSource, { frameRate: frameRateValue });
       let encoderError = null;
       const mixedAudioTrack = stream.getAudioTracks?.()[0];
       if (mixedAudioTrack) {
-        if (typeof window.AudioEncoder === "undefined") throw new Error("This browser cannot encode AAC audio for the MP4. Update Chrome or check this device's WebCodecs audio support.");
+        const supportsAac = await canEncodeAudio("aac", {
+          numberOfChannels: 2,
+          sampleRate: audioContext?.sampleRate || 48000,
+          quality: audioQuality
+        });
+        if (!supportsAac) throw new Error("This device or browser cannot encode AAC audio for the MP4. Update Chrome or remove audio tracks only if you intentionally want a silent video. NYX has not started audio encoding.");
         audioTrackSource = new MediaStreamAudioTrackSource(mixedAudioTrack, {
           codec: "aac",
-          quality: new Quality({ bitrate: 192000 })
+          quality: audioQuality
         });
         output.addAudioTrack(audioTrackSource);
         audioTrackSource.errorPromise?.catch(error => { encoderError = error; });
