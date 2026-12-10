@@ -124,6 +124,24 @@ test("Film Studio chat commands can split and reorder timeline clips", async () 
   assert.match(editor, /nyx-auto-split-/);
 });
 
+test("Research provider failures cannot prevent persisted multi-studio work orders", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const taskPlanPosition = core.indexOf("const taskPlan = canonIntent === \"none\"");
+  const researchPosition = core.indexOf("research = await createResearchResult(true, context, client);");
+  assert.ok(taskPlanPosition > 0 && researchPosition > taskPlanPosition, "persist studio tasks before starting optional research");
+  assert.match(core, /NYX research failed; continuing studio execution/);
+  assert.match(core, /Studio execution continued without external research/);
+});
+
+test("Internet Archive event research defines its event scope locally", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const start = core.indexOf("async function searchInternetArchiveVideos");
+  const end = core.indexOf("\\nasync function ", start + 1);
+  const archiveSearch = core.slice(start, end > start ? end : undefined);
+  assert.match(archiveSearch, /const isKenyaEventRequest =/);
+  assert.match(archiveSearch, /const eventTerms = isKenyaEventRequest/);
+});
+
 test("Kenya Finance Bill retrieval surfaces five event-matched playable publisher previews", async () => {
   const retrieval = await read("../src/studios/VideoRetrievalEngine.jsx");
   assert.equal((retrieval.match(/videoId:/g) || []).length, 5);
