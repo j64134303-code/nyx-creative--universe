@@ -7383,9 +7383,11 @@ async function handleNYXRequest(
     // A single-studio request is handled by one AI call. Do not create a
     // redundant task record or run a second lead-studio integration pass.
     if (context.projectId) await markStaleStudioContributions(client, context);
-    const taskPlan = canonIntent === "none" && orchestration.selectedStudios.length > 1
-      ? await persistStudioTaskPlan(client, context, orchestration)
-      : [];
+    // Production tasks are dispatched by the registered studio workspaces
+    // after this response returns. Do not create generic studio_handoff rows
+    // here: those rows were being completed by text-only specialist reports,
+    // which competed with and misrepresented real engine execution.
+    const taskPlan: Array<{ id: string; studioId: string; status: string; sequence: number }> = [];
 
     // Research is opt-in at the plan level and requires an explicit Research
     // operation. Research is a supporting capability: failure is recorded as
@@ -7406,92 +7408,10 @@ async function handleNYXRequest(
       }
     }
 
-    // 6. A single-studio request uses the normal response path.
-    // Multi-studio requests skip the preliminary lead call: supporting
-    // studios run concurrently, followed by one structured lead integration.
-    let generated: {
-      parsed: NYXStructuredOutput;
-      provider: AIProvider;
-      model: string;
-    };
-
-    let collaborationContributions: Array<{
-      taskId: string;
-      studioId: string;
-      studioName: string;
-      status: string;
-      output: string;
-    }> = [];
-
-    if (canonIntent === "none" && orchestration.selectedStudios.length > 1 && taskPlan.length > 0) {
-      const collaboration = await executeStudioCollaboration(
-        client,
-        context,
-        orchestration,
-        taskPlan,
-        memory,
-        research
-      );
-
-      collaborationContributions = collaboration.contributions;
-
-      if (collaboration.leadParsed && collaboration.leadProvider && collaboration.leadModel) {
-        // The lead's integration response is presentation/content, not a new
-        // authority for execution. Preserve the validated original work order
-        // and its authored deliverables so client studio executors still receive
-        // every assigned operation after specialist integration.
-        const integratedDeliverables = [
-          ...planningResult.parsed.deliverables,
-          ...collaboration.leadParsed.deliverables
-        ].filter((item, index, all) => {
-          if (!isPlainObject(item)) return false;
-          const key = String(item.type || "") + "|" + String(item.title || "");
-          return all.findIndex(candidate =>
-            isPlainObject(candidate) &&
-            String(candidate.type || "") + "|" + String(candidate.title || "") === key
-          ) === index;
-        });
-        generated = {
-          parsed: {
-            ...collaboration.leadParsed,
-            executionPlan: planningResult.parsed.executionPlan,
-            deliverables: integratedDeliverables
-          },
-          provider: collaboration.leadProvider,
-          model: collaboration.leadModel
-        };
-      } else {
-        const fallback = await generateNYXStructuredResponse(
-          context,
-          orchestration,
-          memory,
-          research
-        );
-        generated = fallback;
-      }
-    } else {
-      generated = research.requested
-        ? await generateNYXStructuredResponse(
-            context,
-            orchestration,
-            memory,
-            research,
-            canonIntent
-          )
-        : planningResult;
-
-      if (taskPlan.length > 0 && orchestration.selectedStudios.length > 1) {
-        const collaboration = await executeStudioCollaboration(
-          client,
-          context,
-          orchestration,
-          taskPlan,
-          memory,
-          research
-        );
-        collaborationContributions = collaboration.contributions;
-      }
-    }
+    // Return the validated operation plan unchanged. The client dispatches
+    // each operation to its registered production workspace, which owns the
+    // actual render/build/save lifecycle and completion callback.
+    generated = planningResult;
 
     // 8. Check whether the user explicitly requested a memory action
     const memoryIntent = detectExplicitMemoryIntent(
@@ -7574,20 +7494,14 @@ async function handleNYXRequest(
         approvalRequired: Boolean(projectCanon.draft)
       },
       collaboration: {
-        persisted: Boolean(context.projectId && taskPlan.length > 0),
-        status: taskPlan.length === 0
-          ? "not_started"
-          : collaborationContributions.length === 0
-            ? "failed"
-            : collaborationContributions.every(item => item.status === "completed")
-              ? "completed"
-              : collaborationContributions.some(item => item.status === "completed")
-                ? "partially_completed"
-                : "failed",
-        tasks: collaborationContributions,
-        note: context.projectId
-          ? "Every completed specialist contribution was saved as a versioned Markdown Project File and linked to its studio task. The lead studio integrated the available contributions. A saved written artifact is not proof that an external media render, download or publish action occurred."
-          : "Specialist contributions ran for this request but were not saved as project task records because no saved project was selected. A completed AI contribution is not proof that an external media render, download or publish action occurred."
+        persisted: false,
+        status: generated.parsed.executionPlan.operations.length > 0
+          ? "execution_plan_ready"
+          : "not_started",
+        tasks: [],
+        note: generated.parsed.executionPlan.operations.length > 0
+          ? "The validated operation plan is ready for the registered studio workspaces. Each workspace must execute its engine, save its real output and confirm completion; NYX CORE does not create text-only placeholder handoffs or mark production complete."
+          : "No executable studio operations were returned. No studio production work or media render is claimed."
       }
     };
 
