@@ -4,8 +4,45 @@ import { readFile } from "node:fs/promises";
 import { inferTargetRuntime } from "../src/studios/FilmAutoDirector.js";
 import { analyzeMotionSequence } from "../src/studios/FilmMotionQuality.js";
 import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "../src/studios/FilmProceduralVisuals.js";
+import { orderStudioOperations, selectStudioHandoffAssets } from "../src/studios/StudioExecutionPipeline.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
+
+test("studio execution respects declared dependencies instead of only fixed studio order", () => {
+  const operations = [
+    { studioId: "film", operation: "create_timeline", dependsOn: ["music:create_beat", "voice"] },
+    { studioId: "music", operation: "create_beat", dependsOn: [] },
+    { studioId: "voice", operation: "generate_voice", dependsOn: ["books"] },
+    { studioId: "books", operation: "write_chapter", dependsOn: [] }
+  ];
+  const ordered = orderStudioOperations(operations);
+  const index = (studioId) => ordered.findIndex(item => item.studioId === studioId);
+  assert.ok(index("books") < index("voice"));
+  assert.ok(index("voice") < index("film"));
+  assert.ok(index("music") < index("film"));
+});
+
+test("studio handoffs expose only saved assets owned by declared dependencies", () => {
+  const operation = { studioId: "film", operation: "create_timeline", dependsOn: ["voice", "music:create_beat"] };
+  const assets = [
+    { id: "voice-1", studio_id: "voice", asset_type: "audio" },
+    { id: "music-1", studio_id: "music", asset_type: "audio" },
+    { id: "research-1", studio_id: "research", asset_type: "document" },
+    { id: "film-1", studio_id: "film", asset_type: "video" }
+  ];
+  assert.deepEqual(
+    selectStudioHandoffAssets(operation, assets).map(asset => asset.id),
+    ["voice-1", "music-1"]
+  );
+  assert.deepEqual(selectStudioHandoffAssets({ studioId: "film" }, assets), []);
+});
+
+test("studio dependency cycles stop the queue rather than silently running out of order", () => {
+  assert.throws(() => orderStudioOperations([
+    { studioId: "voice", operation: "generate_voice", dependsOn: ["music"] },
+    { studioId: "music", operation: "create_beat", dependsOn: ["voice"] }
+  ]), /dependencies contain a cycle/);
+});
 
 test("NYX CORE retries prose or studio-roster responses as executable work orders", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
