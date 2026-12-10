@@ -307,3 +307,16 @@ test("unregistered studio operations are rejected before they can hang the stage
  assert.match(workspaceSource,/no registered execution engine for/);
  assert.match(workspaceSource,/dispatchNextStudioOperation\(\);\s*return;/);
 });
+test("engine diagnostics distinguish connected local renderers from missing external credentials",()=>{
+ const start=core.indexOf("async function handleEngineStatusRequest");
+ const end=core.indexOf("\nasync function handleNYXRequest",start);
+ const handler=core.slice(start,end);
+ assert.match(handler,/id: "music-generation"[\s\S]*status: "built_in_unverified"/);
+ assert.match(handler,/id: "audio-production"[\s\S]*status: "built_in_unverified"/);
+ assert.match(handler,/id: "animation-render"[\s\S]*status: "built_in_unverified"/);
+ assert.match(handler,/id: "game-build"[\s\S]*status: "built_in_unverified"/);
+ assert.match(handler,/id: "character-image-generation"[\s\S]*cloudflareAIConfigured/);
+ assert.match(handler,/id: "book-production"[\s\S]*aiSpecialistConfigured/);
+ assert.doesNotMatch(handler,/id: "music-generation"[^\n]*status: "not_implemented"/);
+});
+
