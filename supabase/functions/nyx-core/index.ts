@@ -5878,6 +5878,7 @@ async function persistStudioContributionArtifact(
     studioTaskId: taskId,
     ownerStudioId: studioId,
     outputStatus: "needs_review",
+    completionStatus: "completed",
     handoffReady: true,
     version: 1,
     provider,
