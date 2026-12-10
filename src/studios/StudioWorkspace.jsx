@@ -2836,6 +2836,12 @@ export default function StudioWorkspace({
                   const refreshed = await listProjectAssets({ projectId });
                   setProjectAssets(refreshed);
                 }}
+                onSaveVisual={async (file, metadata) => {
+                  const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "image", metadata });
+                  const refreshed = await listProjectAssets({ projectId });
+                  setProjectAssets(refreshed);
+                  return refreshed.find(asset => asset.id === saved.id) || saved;
+                }}
                 onImportAudio={async item => {
                   const saved = await importResearchMedia({
                     projectId,
