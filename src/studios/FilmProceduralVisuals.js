@@ -118,9 +118,9 @@ export function resolveFilmVisualDuration(command, fallback = 10) {
 export function isExplicitFilmVideoCreationRequest(message = "") {
   const brief = String(message || "").trim();
   if (!brief) return false;
-  const asksToCreate = /\\b(?:create|make|generate|produce|render|build)\\b/i.test(brief);
-  const namesVideo = /\\b(?:video|film|clip|mp4)\\b/i.test(brief);
-  const isDiscussionOnly = /\\b(?:why|what|how|explain|discuss|plan)\\b/i.test(brief) && !asksToCreate;
+  const asksToCreate = /\b(?:create|make|generate|produce|render|build)\b/i.test(brief);
+  const namesVideo = /\b(?:video|film|clip|mp4)\b/i.test(brief);
+  const isDiscussionOnly = /\b(?:why|what|how|explain|discuss|plan)\b/i.test(brief) && !asksToCreate;
   return asksToCreate && namesVideo && !isDiscussionOnly;
 }
 
