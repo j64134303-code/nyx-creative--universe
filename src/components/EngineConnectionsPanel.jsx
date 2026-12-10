@@ -37,7 +37,27 @@ export default function EngineConnectionsPanel({ user }) {
       if (invokeError) throw invokeError;
       if (!data?.success || !Array.isArray(data.engines)) throw new Error(data?.error || "NYX could not read the engine connection status.");
       setEngines(data.engines); setCheckedAt(data.checkedAt || new Date().toISOString());
-    } catch (e) { setError(e?.message || "Connection check failed. Try again."); }
+    } catch (e) {
+      const details = [e?.message, e?.name, e?.cause?.message, e?.context?.message]
+        .filter((value, index, values) => typeof value === "string" && value.trim() && values.indexOf(value) === index);
+      if (e?.context && typeof e.context.clone === "function") {
+        try {
+          const response = e.context;
+          details.push("HTTP " + response.status + (response.statusText ? " " + response.statusText : ""));
+          const raw = await response.clone().text();
+          if (raw) {
+            let payload;
+            try { payload = JSON.parse(raw); } catch { payload = null; }
+            const serverMessage = payload?.error || payload?.message || payload?.details || payload?.hint;
+            if (serverMessage) details.push(String(serverMessage));
+            else if (!payload) details.push(raw.slice(0, 500));
+          }
+        } catch (readError) {
+          if (readError?.message) details.push(readError.message);
+        }
+      }
+      setError((details.join(" · ") || "Unknown browser request failure. Check network access and retry.").slice(0, 900));
+    }
     finally { setBusy(false); }
   };
 

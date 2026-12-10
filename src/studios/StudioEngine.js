@@ -297,23 +297,28 @@ STUDIO RULES:
   );
 
   if (error) {
-    let diagnostic = error.message || "NYX CORE could not process this request.";
-    try {
-      const response = error.context;
-      if (response && typeof response.clone === "function") {
+    const parts = [];
+    const add = value => {
+      if (typeof value === "string" && value.trim() && !parts.includes(value.trim())) parts.push(value.trim());
+    };
+    add(error.message);
+    add(error.name);
+    add(error.cause?.message);
+    add(error.context?.message);
+    if (error.context && typeof error.context.clone === "function") {
+      try {
+        const response = error.context;
+        add("HTTP " + response.status + (response.statusText ? " " + response.statusText : ""));
         const rawBody = await response.clone().text();
         if (rawBody) {
           let payload;
           try { payload = JSON.parse(rawBody); } catch { payload = null; }
-          const serverMessage = payload?.error || payload?.message || payload?.details || payload?.hint;
-          if (typeof serverMessage === "string" && serverMessage.trim()) diagnostic = serverMessage.trim();
-          else if (!payload && rawBody.trim()) diagnostic = rawBody.trim().slice(0, 700);
+          add(payload?.error || payload?.message || payload?.details || payload?.hint);
+          if (!payload) add(rawBody.slice(0, 500));
         }
-      }
-    } catch {
-      // Keep the SDK message if the server response body cannot be read.
+      } catch (readError) { add(readError?.message); }
     }
-    diagnostic = String(diagnostic).slice(0, 700);
+    const diagnostic = parts.join(" · ").slice(0, 900) || "Unknown browser request failure. Check network access and retry.";
     throw new Error("NYX CORE request failed: " + diagnostic);
   }
 
