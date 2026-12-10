@@ -13,7 +13,7 @@ import AnimationProductionWorkspace from "./AnimationProductionWorkspace";
 import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
 import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
 import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "./FilmProceduralVisuals.js";
-import { orderStudioOperations, selectStudioHandoffAssets, getFailedStudioDependency } from "./StudioExecutionPipeline.js";
+import { orderStudioOperations, selectStudioHandoffAssets, getFailedStudioDependency, getStudioExecutionRoute } from "./StudioExecutionPipeline.js";
 
 class FilmWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -335,6 +335,18 @@ export default function StudioWorkspace({
           ...(audioAssetIds.length ? { audioAssetIds } : {})
         });
       }
+      return;
+    }
+
+    const engineRoute = getStudioExecutionRoute(sourceOperation);
+    if (!engineRoute) {
+      queue.failedOperations = [...(queue.failedOperations || []), {
+        studioId: sourceOperation.studioId,
+        operation: sourceOperation.operation
+      }];
+      queue.errors = [...(queue.errors || []), sourceOperation.studioId + ": no registered execution engine for " + sourceOperation.operation];
+      setError("NYX could not start " + sourceOperation.studioId + ": the operation has no connected execution engine. Dependent stages will be held; independent stages will continue.");
+      dispatchNextStudioOperation();
       return;
     }
 
