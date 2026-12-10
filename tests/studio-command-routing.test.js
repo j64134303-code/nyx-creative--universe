@@ -8,7 +8,8 @@ const components=[
  ["books","BookProductionWorkspace"],["audiobooks","AudiobookProductionWorkspace"],
  ["music","BeatMakerWorkspace"],["games","GameProductionWorkspace"],["voice","VoiceProductionWorkspace"],
 ["audio","AudioProductionWorkspace"],
- ["animation","AnimationProductionWorkspace"],["marketing","MarketingProductionWorkspace"]
+ ["animation","AnimationProductionWorkspace"],["marketing","MarketingProductionWorkspace"],
+ ["comedy","ComedyProductionWorkspace"],["research","ResearchProductionWorkspace"]
 ];
 
 test("research handoffs are semantic and execute inside the requesting studio project",()=>{
@@ -247,6 +248,16 @@ test("Audiobook Studio saves an audiobook-ready text artifact without requiring 
  assert.match(audiobook,/\["create_document", "narrate_chapter", "assemble_audiobook"\]/);
  assert.match(audiobook,/deliverableType: "audiobook-ready-script"/);
  assert.match(audiobook,/Audiobook-ready narration saved to NYX Project Files/);
+});
+
+
+test("Film and Character engines are invoked by their dedicated execution paths",()=>{
+ assert.match(workspace,/const characterJob = plannedOperations\\.find/);
+ assert.match(workspace,/generateCharacterReference\\(/);
+ assert.match(workspace,/characterCreated: true, characterAssetId: generatedCharacter\\.id/);
+ assert.match(workspace,/FilmTimelineEditor/);
+ assert.match(workspace,/setFilmEditCommand\\(/);
+ assert.match(core,/action === "character_generate_image"/);
 });
 
 test("all twelve canonical studios have explicit operation-to-engine routes", async () => {
