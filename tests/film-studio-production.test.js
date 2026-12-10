@@ -47,6 +47,7 @@ test("footage retrieval resolves Internet Archive metadata and direct video file
 test("Film timeline encodes verified MP4 with WebCodecs and saves project exports", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /typeof window\.VideoEncoder === "undefined"/);
+  assert.match(editor, /const evenDimension = value => Math\.max\(2, Math\.round\(value \/ 2\) \* 2\)/);
   assert.match(editor, /canEncodeVideo\("avc"/);
   assert.match(editor, /canEncodeAudio\("aac"/);
   assert.match(editor, /cannot encode H\.264 video at the selected resolution and frame rate/);
