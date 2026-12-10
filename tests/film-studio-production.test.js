@@ -1479,7 +1479,7 @@ test("NYX interprets one authoritative execution plan before Research or studio 
   const planning = handler.indexOf("const planningResult = await generateNYXStructuredResponse(");
   const research = handler.indexOf("research = await createResearchResult(researchAuthorized, context, client)");
   const tasks = handler.indexOf("await persistStudioTaskPlan(client, context, orchestration)");
-  assert.ok(planning >= 0 && research > planning && tasks > research);
+  assert.ok(planning >= 0 && tasks > planning && research > tasks);
   assert.match(handler.slice(planning, research), /plannedExecution\.operations\.some\(operation => operation\.studioId === "research"\)/);
   assert.match(core, /function buildOrchestrationFromExecutionPlan\(/);
   assert.match(core, /plan\.operations[\s\S]*\.map\(operation => operation\.studioId\)/);
