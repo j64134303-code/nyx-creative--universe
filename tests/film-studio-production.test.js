@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { inferTargetRuntime } from "../src/studios/FilmAutoDirector.js";
 import { analyzeMotionSequence } from "../src/studios/FilmMotionQuality.js";
-import { resolveFilmVisualDuration } from "../src/studios/FilmProceduralVisuals.js";
+import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal } from "../src/studios/FilmProceduralVisuals.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -1863,4 +1863,16 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
   assert.match(editor, /natural sound|tone/);
   assert.match(audio, /addTone\(context, 110, 0, duration, 0\.012, "sine"\)/);
   assert.doesNotMatch(editor, /Math\.max\(15, Math\.min\(300, Number\(autoCommand\.targetDuration/);
+});
+
+
+test("generic Film video-generation operations use NYX local visual, audio and MP4 pipeline", () => {
+  const routed = routeFilmVideoOperationToLocal({ studioId: "film", operation: "generate_video", parameters: { durationSeconds: 5, title: "NYX MP4 TEST" } });
+  assert.equal(routed.operation, "create_timeline");
+  assert.equal(routed.parameters.createVisuals, true);
+  assert.equal(routed.parameters.targetDuration, 5);
+  assert.equal(routed.parameters.aspectRatio, "9:16");
+  assert.equal(routed.parameters.outputFormat, "mp4");
+  assert.equal(routeFilmVideoOperationToLocal({ studioId: "film", operation: "search_videos", parameters: {} }).operation, "search_videos");
+  assert.equal(routeFilmVideoOperationToLocal({ studioId: "audio", operation: "generate_video", parameters: {} }).operation, "generate_video");
 });
