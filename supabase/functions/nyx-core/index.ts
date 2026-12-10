@@ -7928,7 +7928,21 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
   const { data: asset, error: recordError } = await client.from("nyx_project_assets").insert({
     project_id: projectId, user_id: user.id, studio_id: "characters", asset_type: "image", storage_bucket: "nyx-project-assets",
     storage_path: storagePath, file_name: fileName, mime_type: mimeType, size_bytes: bytes.length,
-    metadata: { createdBy: "nyx-character-generation-engine", characterName, characterBible, visualPrompt, model, referenceAssetIds: referenceIds, attachedReferenceCount: attachedReferences, generatedAt: new Date().toISOString(), identityReference: true }
+    metadata: {
+      createdBy: "nyx-character-generation-engine",
+      artifactContractVersion: 1,
+      ownerStudioId: "characters",
+      outputStatus: "needs_review",
+      completionStatus: "completed",
+      handoffReady: true,
+      version: 1,
+      upstreamAssetIds: referenceIds,
+      characterName, characterBible, visualPrompt, model,
+      referenceAssetIds: referenceIds,
+      attachedReferenceCount: attachedReferences,
+      generatedAt: new Date().toISOString(),
+      identityReference: true
+    }
   }).select("id, project_id, studio_id, asset_type, storage_bucket, storage_path, file_name, mime_type, size_bytes, created_at, metadata").single();
   if (recordError || !asset) {
     await admin.storage.from("nyx-project-assets").remove([storagePath]);
