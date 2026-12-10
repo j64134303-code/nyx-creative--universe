@@ -44,6 +44,13 @@ test("studio dependency cycles stop the queue rather than silently running out o
   ]), /dependencies contain a cycle/);
 });
 
+test("missing audiobook narration is isolated as a failed stage instead of cancelling the entire queue", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /audiobooks: required saved Voice narration asset was unavailable/);
+  assert.match(workspace, /Audiobook assembly was skipped because no saved Voice narration was available\. Independent studio stages will continue/);
+  assert.match(workspace, /dispatchNextStudioOperation\(\);\s*return;/);
+});
+
 test("a failed studio blocks only its declared dependants while independent stages can proceed", async () => {
   const { getFailedStudioDependency } = await import("../src/studios/StudioExecutionPipeline.js");
   const failed = [{ studioId: "voice", operation: "generate_voice" }];
