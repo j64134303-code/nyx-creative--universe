@@ -5411,7 +5411,7 @@ function buildDeterministicAllStudioFallback(
     make("film", "create_timeline", { targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4", createVisuals: true }),
     make("music", "create_beat", { arrangement: true, tempo: 88, bars: 8, key: "A", scale: "minor", brief: "Create an original instrumental score for the film." }),
     make("books", "write_chapter", { chapterTitle: title + " — Screenplay", brief: "Write the complete concise screenplay and shot-by-shot story." }),
-    make("voice", "generate_voice", { voice: "Daniel", delivery: "warm cinematic male narration", script: "Write and narrate a concise 30-second voiceover based on the creator brief. Use the requested target duration; do not add unrequested dialogue." }),
+    make("voice", "generate_voice", { voice: "Daniel", delivery: "warm cinematic male narration", script: "Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning. A small beginning can change everything." }),
     make("games", "create_game", { genre: "story-driven 2D", brief: "Create a small playable companion concept based on the film's story." }),
     make("marketing", "create_campaign", { brief: "Create a launch campaign, audience, hook, caption and short-form promotion." }),
     make("characters", "generate_character", { characterName: title + " — Lead Character", visualPrompt: "Create one original lead character reference consistent with the film brief; preserve a coherent cinematic design.", characterBible: "Create a concise character identity and continuity profile from the creator brief." }),
