@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { inferTargetRuntime } from "../src/studios/FilmAutoDirector.js";
 import { analyzeMotionSequence } from "../src/studios/FilmMotionQuality.js";
+import { resolveFilmVisualDuration } from "../src/studios/FilmProceduralVisuals.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -1838,4 +1839,26 @@ test("Film delivery defaults to MP4 and only selects WebM when the creator expli
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /explicitlyRequestsWebm = \/\\\\bwebm\\\\b\/i\.test\(creatorBrief\)/);
   assert.match(workspace, /parameters\.outputFormat = explicitlyRequestsWebm \? "webm" : "mp4"/);
+});
+
+
+test("Film Studio creates reusable native visual assets and preserves exact short runtimes", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const visuals = await read("../src/studios/FilmProceduralVisuals.js");
+  const audio = await read("../src/studios/FilmAudioComposer.js");
+  assert.match(editor, /createProceduralFilmVisual/);
+  assert.match(editor, /canCreateNativeVisual = !forceAudioOnly && !requiresRealFootage && !requiresVerifiedKenyaFinanceBillEvidence/);
+  assert.match(editor, /onSaveVisual\(visualFile/);
+  assert.match(editor, /setClips\(\[\{ id: savedVisual\.id/);
+  assert.match(editor, /setAutoExportId\(autoCommand\.id\)/);
+  assert.match(workspace, /onSaveVisual=\{async \(file, metadata\) =>/);
+  assert.match(workspace, /assetType: "image"/);
+  assert.match(visuals, /canvas\.toBlob/);
+  assert.match(visuals, /sceneType/);
+  assert.equal(resolveFilmVisualDuration({ targetDuration: 5 }, 10), 5);
+  assert.equal(resolveFilmVisualDuration({ targetDuration: 42 }, 10), 42);
+  assert.equal(resolveFilmVisualDuration({}, 7), 7);
+  assert.match(audio, /const duration = clamp\(durationSeconds, 0\.5, 300\)/);
+  assert.doesNotMatch(editor, /Math\.max\(15, Math\.min\(300, Number\(autoCommand\.targetDuration/);
 });
