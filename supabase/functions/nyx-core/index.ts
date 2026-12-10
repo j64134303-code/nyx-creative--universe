@@ -5798,6 +5798,114 @@ async function persistStudioTaskPlan(
    persisted before the next handoff begins.
 ------------------------- */
 
+type PersistedStudioArtifact = {
+  id: string;
+  fileName: string;
+  assetType: string;
+  studioId: string;
+  version: number;
+};
+
+async function persistStudioContributionArtifact(
+  client: ReturnType<typeof createUserSupabaseClient>,
+  context: RequestContext,
+  studioId: string,
+  taskId: string,
+  title: string,
+  output: string,
+  provider: string,
+  model: string
+): Promise<PersistedStudioArtifact | null> {
+  if (!context.projectId) return null;
+  const cleanOutput = String(output || "").trim();
+  if (!cleanOutput) throw new Error("A studio cannot complete without a usable output.");
+  if (!isValidUUID(taskId)) throw new Error("The studio task ID is invalid.");
+
+  const { data: existing, error: lookupError } = await client
+    .from("nyx_project_assets")
+    .select("id, file_name, asset_type, studio_id, metadata")
+    .eq("project_id", context.projectId)
+    .eq("user_id", context.user.id)
+    .eq("metadata->>studioTaskId", taskId)
+    .maybeSingle();
+  if (lookupError) throw new Error("NYX could not check whether this studio output was already saved.");
+  if (existing) {
+    return {
+      id: existing.id,
+      fileName: existing.file_name || "studio-contribution.md",
+      assetType: existing.asset_type,
+      studioId: existing.studio_id || studioId,
+      version: Number(existing.metadata?.version || 1)
+    };
+  }
+
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!serviceRoleKey) throw new Error("Secure project-file storage is not configured. The studio output was not marked complete.");
+  const admin = createClient(SUPABASE_URL, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
+  });
+  const safeStudio = studioId.replace(/[^a-z0-9-]/gi, "-").toLowerCase();
+  const fileName = safeStudio + "-contribution-" + taskId.slice(0, 8) + ".md";
+  const storagePath = context.user.id + "/" + context.projectId + "/studio-contributions/" + taskId + ".md";
+  const document = [
+    "# " + String(title || studioId + " contribution").slice(0, 160),
+    "",
+    "Studio: " + studioId,
+    "Task: " + taskId,
+    "Created: " + new Date().toISOString(),
+    "Status: Needs review",
+    "",
+    cleanOutput
+  ].join("\n");
+  const bytes = new TextEncoder().encode(document);
+  const { error: uploadError } = await admin.storage
+    .from("nyx-project-assets")
+    .upload(storagePath, bytes, { contentType: "text/markdown; charset=utf-8", upsert: false });
+  if (uploadError) throw new Error("The studio output was generated, but its file could not be stored: " + uploadError.message);
+
+  const metadata = {
+    createdBy: "nyx-universal-studio-handoff",
+    artifactContractVersion: 1,
+    studioTaskId: taskId,
+    ownerStudioId: studioId,
+    outputStatus: "needs_review",
+    handoffReady: true,
+    version: 1,
+    provider,
+    model,
+    rightsStatus: "not_applicable",
+    createdAt: new Date().toISOString()
+  };
+  const { data: asset, error: recordError } = await client
+    .from("nyx_project_assets")
+    .insert({
+      project_id: context.projectId,
+      user_id: context.user.id,
+      studio_id: studioId,
+      asset_type: "document",
+      storage_bucket: "nyx-project-assets",
+      storage_path: storagePath,
+      file_name: fileName,
+      mime_type: "text/markdown",
+      size_bytes: bytes.length,
+      metadata
+    })
+    .select("id, file_name, asset_type, studio_id, metadata")
+    .single();
+
+  if (recordError || !asset) {
+    await admin.storage.from("nyx-project-assets").remove([storagePath]);
+    throw new Error("The studio output reached storage, but its Project Files record could not be saved.");
+  }
+  return {
+    id: asset.id,
+    fileName: asset.file_name,
+    assetType: asset.asset_type,
+    studioId: asset.studio_id,
+    version: Number(asset.metadata?.version || 1)
+  };
+}
+
 async function executeStudioCollaboration(
   client: ReturnType<typeof createUserSupabaseClient>,
   context: RequestContext,
@@ -5806,7 +5914,7 @@ async function executeStudioCollaboration(
   memory: MemoryContext,
   research: ResearchResult
 ): Promise<{
-  contributions: Array<{ taskId: string; studioId: string; studioName: string; status: string; output: string }>;
+  contributions: Array<{ taskId: string; studioId: string; studioName: string; status: string; output: string; assetId?: string }>;
   leadParsed: NYXStructuredOutput | null;
   leadProvider: AIProvider | null;
   leadModel: string | null;
@@ -5874,7 +5982,7 @@ async function executeStudioCollaboration(
   // Run specialist calls one at a time. Parallel fan-out previously
   // exhausted Groq's shared TPM budget and caused every handoff to fall
   // through to the slower free router. Keep each contribution compact.
-  const specialistResults: Array<{ taskId: string; studioId: string; studioName: string; status: string; output: string }> = [];
+  const specialistResults: Array<{ taskId: string; studioId: string; studioName: string; status: string; output: string; assetId?: string }> = [];
   for (const task of supportingTasks) {
     const specialistResult = await (async (task) => {
       const studio = getStudio(task.studioId);
