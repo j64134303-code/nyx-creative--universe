@@ -1762,7 +1762,7 @@ export default function StudioWorkspace({
         operation.studioId !== "film" && operation.studioId !== "characters"
       );
       if (specialistOperations.length) {
-        const studioOrder = ["research", "books", "voice", "music", "audio", "animation", "marketing", "games", "comedy", "audiobooks"];
+        const studioOrder = ["research", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"];
         const orderedOperations = [...specialistOperations].sort((left, right) => {
           const leftIndex = studioOrder.indexOf(left.studioId);
           const rightIndex = studioOrder.indexOf(right.studioId);
