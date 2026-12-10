@@ -296,7 +296,7 @@ test("all twelve canonical studios resolve to their registered execution engine"
 
 test("each active studio execution carries its resolved engine identity",()=>{
  assert.match(workspace, /engineModule: engineRoute\.engineModule, executionMode: engineRoute\.executionMode/);
- assert.match(w, /engineRoute: \{ component: engineRoute\.component, engineModule: engineRoute\.engineModule, executionMode: engineRoute\.executionMode \}/);
+ assert.match(workspace, /engineRoute: \\{ component: engineRoute\\.component, engineModule: engineRoute\\.engineModule, executionMode: engineRoute\\.executionMode \\}/);
 });
 
 test("unregistered studio operations are rejected before they can hang the staged queue", async () => {
