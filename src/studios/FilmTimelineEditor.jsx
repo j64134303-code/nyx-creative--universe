@@ -2373,10 +2373,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           preserveExact: item.preserveExact === true
         }));
       const wantsAutomaticSoundtrack = Boolean(autoCommand.autoDirector || autoCommand.autoAudioOnly || autoCommand.autoAudioWithEdit);
-      const wantsAudio = wantsAutomaticSoundtrack || plannedAudioRequests.length > 0 || (/\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|natural sound)\b/i.test(prompt) &&
+      const wantsAudio = wantsAutomaticSoundtrack || plannedAudioRequests.length > 0 || (/\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|natural sound|tone)\b/i.test(prompt) &&
         /\b(add|include|find|search|source|retrieve|create|make|build|prepare|compose|mix)\b/i.test(prompt));
       const wantsMusic = wantsAutomaticSoundtrack || plannedAudioRequests.some(item => item.type === "music") || /\b(music|soundtrack|score|song|orchestral|instrumental)\b/i.test(prompt);
-      const wantsNaturalSound = wantsAutomaticSoundtrack || plannedAudioRequests.some(item => item.type !== "music") || /\b(sound effects?|foley|ambience|ambient|natural sound)\b/i.test(prompt);
+      const wantsNaturalSound = wantsAutomaticSoundtrack || plannedAudioRequests.some(item => item.type !== "music") || /\b(sound effects?|foley|ambience|ambient|natural sound|tone)\b/i.test(prompt);
       const audioOnlyRequest = wantsAudio && !autoCommand.autoDirector && !autoCommand.autoAudioWithEdit;
       if (requestedStudioAudio.length) {
         // The exact saved studio tracks were validated before timeline planning.
