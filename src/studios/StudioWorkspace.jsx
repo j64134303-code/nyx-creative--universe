@@ -318,6 +318,22 @@ export default function StudioWorkspace({
     }
 
     const parameters = { ...(sourceOperation.parameters || {}) };
+    const upstreamAssets = queue.savedAssets.filter(asset =>
+      asset?.id && (asset.studio_id || asset.studioId) !== sourceOperation.studioId
+    );
+    const upstreamAssetIds = [...new Set(upstreamAssets.map(asset => asset.id))];
+    const upstreamAssetManifest = upstreamAssets.map(asset => ({
+      id: asset.id,
+      studioId: asset.studio_id || asset.studioId || "shared",
+      assetType: asset.asset_type || asset.assetType || "unknown",
+      fileName: asset.file_name || asset.fileName || "project-asset",
+      deliverableType: asset.metadata?.deliverableType || null,
+      identityReference: asset.metadata?.identityReference === true
+    }));
+    parameters.upstreamAssetIds = [...new Set([
+      ...(Array.isArray(parameters.upstreamAssetIds) ? parameters.upstreamAssetIds.filter(id => typeof id === "string") : []),
+      ...upstreamAssetIds
+    ])];
     if (sourceOperation.studioId === "audio" && sourceOperation.operation === "mix_audio") {
       const completedAudioIds = queue.savedAssets
         .filter(asset => asset.asset_type === "audio" && asset.id)
@@ -358,7 +374,8 @@ export default function StudioWorkspace({
       id: executionId,
       productionRunId: queue.id,
       studioId: operation.studioId,
-      plan: { ...queue.baseExecution.plan, operations: [operation] }
+      plan: { ...queue.baseExecution.plan, operations: [operation] },
+      handoffAssets: upstreamAssetManifest
     });
 
     studioExecutionTimeoutRef.current = window.setTimeout(() => {
@@ -375,6 +392,43 @@ export default function StudioWorkspace({
     if (!asset?.id) return;
     const queue = studioExecutionQueueRef.current;
     const activeProjectId = queue?.projectId || projectId;
+    const active = activeStudioOperationRef.current;
+    const savedStudioId = asset.studio_id || asset.studioId || active?.studioId || "";
+    let contractAsset = asset;
+    if (activeProjectId && savedStudioId) {
+      const upstreamAssetIds = [...new Set((queue?.savedAssets || [])
+        .filter(item => item?.id && (item.studio_id || item.studioId) !== savedStudioId)
+        .map(item => item.id))];
+      const existingMetadata = asset.metadata && typeof asset.metadata === "object" ? asset.metadata : {};
+      const nextMetadata = {
+        ...existingMetadata,
+        artifactContractVersion: 1,
+        ownerStudioId: savedStudioId,
+        outputStatus: "needs_review",
+        handoffReady: true,
+        version: Math.max(1, Number(existingMetadata.version) || 1),
+        upstreamAssetIds
+      };
+      const { data: updatedAsset, error: contractError } = await supabase
+        .from("nyx_project_assets")
+        .update({ metadata: nextMetadata })
+        .eq("id", asset.id)
+        .eq("project_id", activeProjectId)
+        .eq("studio_id", savedStudioId)
+        .select("id, project_id, studio_id, asset_type, file_name, mime_type, size_bytes, storage_bucket, storage_path, metadata, created_at")
+        .single();
+      if (contractError || !updatedAsset) {
+        if (active) {
+          clearStudioExecutionTimeout();
+          activeStudioOperationRef.current = null;
+          studioExecutionQueueRef.current = null;
+          setStudioExecution(null);
+        }
+        setError("The studio created a file, but NYX could not register its shared handoff record. The next studio was not started.");
+        return;
+      }
+      contractAsset = updatedAsset;
+    }
     let refreshed = null;
     if (activeProjectId) {
       try {
@@ -397,12 +451,12 @@ export default function StudioWorkspace({
       setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)]);
     }
 
-    const active = activeStudioOperationRef.current;
-    const savedStudioId = asset.studio_id || asset.studioId;
-    if (!active || savedStudioId !== active.studioId) return;
+    const activeOperation = activeStudioOperationRef.current;
+    const savedOwnerStudioId = contractAsset.studio_id || contractAsset.studioId;
+    if (!activeOperation || savedOwnerStudioId !== activeOperation.studioId) return;
     const currentQueue = studioExecutionQueueRef.current;
     if (!currentQueue) return;
-    const refreshedAsset = refreshed?.find(item => item.id === asset.id) || asset;
+    const refreshedAsset = refreshed?.find(item => item.id === asset.id) || contractAsset;
     currentQueue.savedAssets.push(refreshedAsset);
     activeStudioOperationRef.current = null;
     clearStudioExecutionTimeout();
