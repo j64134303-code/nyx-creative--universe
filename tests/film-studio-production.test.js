@@ -28,8 +28,8 @@ test("an empty planner response still routes explicit Film video creation to the
   assert.equal(createLocalFilmVideoFallbackOperation(""), null);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /!plannedOperations.length && studioId === "film" && isVideoCreationRequest/);
-  assert.match(workspace, /createLocalFilmVideoFallbackOperation\\(finalCreatorMessage, 30\\)/);
-  assert.match(workspace, /mode: "create",[\\s\\S]*?leadStudio: "film"/);
+  assert.ok(workspace.includes("createLocalFilmVideoFallbackOperation(finalCreatorMessage, 30)"));
+  assert.ok(workspace.includes('mode: "create", leadStudio: "film"'));
 });
 
 test("Film Studio mounts footage retrieval and the conversational timeline editor", async () => {
