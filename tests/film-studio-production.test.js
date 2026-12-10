@@ -1926,3 +1926,16 @@ test("Studio dependencies receive saved upstream asset IDs and the lead records 
   assert.match(core, /upstreamAssetIds: successfulContributions\.map\(item => item\.assetId\)/);
   assert.match(core, /upstreamStudioIds: successfulContributions\.map\(item => item\.studioId\)/);
 });
+
+
+
+test("studio handoffs run in production order and cannot complete without a saved project artifact", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /const STUDIO_EXECUTION_ORDER = \[/);
+  assert.match(core, /"research", "characters", "books", "voice", "music", "audio"/);
+  assert.match(core, /"animation", "comedy", "film", "games", "audiobooks", "marketing"/);
+  assert.match(core, /\.sort\(\(a, b\) => \{/);
+  assert.match(core, /if \(!context\.projectId\) throw new Error\("A saved NYX project is required/);
+  assert.match(core, /Promise<PersistedStudioArtifact>/);
+  assert.doesNotMatch(core, /Promise<PersistedStudioArtifact \| null>/);
+});

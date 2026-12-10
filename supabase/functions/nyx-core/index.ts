@@ -1261,6 +1261,15 @@ const STUDIO_DEPENDENCIES: Record<string, string[]> = {
   ]
 };
 
+// Execute specialist contributions in deliberate production stages so common
+// prerequisites (research, canon, scripts, voice, music and audio) are saved
+// before downstream production studios run. The dependency map remains the
+// authority for which upstream assets each studio receives.
+const STUDIO_EXECUTION_ORDER = [
+  "research", "characters", "books", "voice", "music", "audio",
+  "animation", "comedy", "film", "games", "audiobooks", "marketing"
+];
+
 /* -------------------------
    3. NORMALIZE REQUEST TEXT
 ------------------------- */
@@ -5815,8 +5824,8 @@ async function persistStudioContributionArtifact(
   output: string,
   provider: string,
   model: string
-): Promise<PersistedStudioArtifact | null> {
-  if (!context.projectId) return null;
+): Promise<PersistedStudioArtifact> {
+  if (!context.projectId) throw new Error("A saved NYX project is required before a studio contribution can be completed.");
   const cleanOutput = String(output || "").trim();
   if (!cleanOutput) throw new Error("A studio cannot complete without a usable output.");
   if (!isValidUUID(taskId)) throw new Error("The studio task ID is invalid.");
@@ -5975,9 +5984,15 @@ async function executeStudioCollaboration(
     }
   }
 
-  const supportingTasks = taskPlan.filter(
-    task => task.studioId !== orchestration.leadStudio
-  );
+  const supportingTasks = taskPlan
+    .filter(task => task.studioId !== orchestration.leadStudio)
+    .sort((a, b) => {
+      const ai = STUDIO_EXECUTION_ORDER.indexOf(a.studioId);
+      const bi = STUDIO_EXECUTION_ORDER.indexOf(b.studioId);
+      const ar = ai < 0 ? STUDIO_EXECUTION_ORDER.length : ai;
+      const br = bi < 0 ? STUDIO_EXECUTION_ORDER.length : bi;
+      return ar - br || a.sequence - b.sequence;
+    });
 
   // Supporting studios work from the same creator brief and project context.
   // Run specialist calls one at a time. Parallel fan-out previously
