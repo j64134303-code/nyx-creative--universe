@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { STUDIO_EXECUTION_ROUTES, getStudioExecutionRoute, hasStudioExecutionOperation } from "../src/studios/StudioExecutionPipeline.js";
 
 const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
 const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
@@ -260,29 +261,32 @@ test("Film and Character engines are invoked by their dedicated execution paths"
  assert.ok(core.includes("handleCharacterImageGenerationRequest"));
 });
 
-test("all twelve canonical studios have explicit operation-to-engine routes", async () => {
- const pipeline=await readFile("../src/studios/StudioExecutionPipeline.js");
+test("all twelve canonical studios resolve to their registered execution engine",()=>{
  const expected={
-  film:["FilmTimelineEditor","FilmProceduralVisuals.js"],
-  music:["BeatMakerWorkspace","BeatMakerEngine.js"],
-  books:["BookProductionWorkspace","BookStudioEngine.js"],
-  voice:["VoiceProductionWorkspace","film_narration"],
-  games:["GameProductionWorkspace","GameStudioEngine.js"],
-  marketing:["MarketingProductionWorkspace","create_campaign"],
-  characters:["CharacterCreationEngine","character_generate_image"],
-  audio:["AudioProductionWorkspace","AudioStudioEngine.js"],
-  animation:["AnimationProductionWorkspace","AnimationStudioEngine.js"],
-  comedy:["ComedyProductionWorkspace","write_comedy_scene"],
-  audiobooks:["AudiobookProductionWorkspace","AudiobookStudioEngine.js"],
-  research:["ResearchProductionWorkspace","research_web"]
+  film:["FilmTimelineEditor","FilmProceduralVisuals.js","create_timeline"],
+  music:["BeatMakerWorkspace","BeatMakerEngine.js","create_beat"],
+  books:["BookProductionWorkspace","BookStudioEngine.js","write_chapter"],
+  voice:["VoiceProductionWorkspace","film_narration","generate_voice"],
+  games:["GameProductionWorkspace","GameStudioEngine.js","create_game"],
+  marketing:["MarketingProductionWorkspace","create_campaign","create_campaign"],
+  characters:["CharacterCreationEngine","character_generate_image","generate_character"],
+  audio:["AudioProductionWorkspace","AudioStudioEngine.js","create_sound_effect"],
+  animation:["AnimationProductionWorkspace","AnimationStudioEngine.js","create_animation"],
+  comedy:["ComedyProductionWorkspace","write_comedy_scene","write_comedy_scene"],
+  audiobooks:["AudiobookProductionWorkspace","AudiobookStudioEngine.js","create_document"],
+  research:["ResearchProductionWorkspace","research_web","research_web"]
  };
- for(const [studio,markers] of Object.entries(expected)){
-  assert.ok(pipeline.includes(studio + ": {"),studio+" is missing its route entry");
-  assert.ok(pipeline.includes("component: \"" + markers[0] + "\""),studio+" is missing its workspace binding");
-  for(const marker of markers) assert.ok(pipeline.includes(marker),studio+" is missing its engine binding "+marker);
+ assert.equal(Object.keys(STUDIO_EXECUTION_ROUTES).length,12);
+ for(const [studio,[component,engine,operation]] of Object.entries(expected)){
+  const route=STUDIO_EXECUTION_ROUTES[studio];
+  assert.ok(route,studio+" has no engine route");
+  assert.equal(route.component,component);
+  assert.ok(route.engineModule.includes(engine),studio+" has no engine binding");
+  assert.ok(getStudioExecutionRoute({studioId:studio,operation}),studio+" operation is not executable");
+  assert.ok(hasStudioExecutionOperation({plan:{operations:[{studioId:studio,operation}]}},studio));
  }
- assert.match(pipeline,/export function getStudioExecutionRoute/);
- assert.match(pipeline,/route\.operations\.includes\(operation\.operation\)/);
+ assert.equal(getStudioExecutionRoute({studioId:"music",operation:"unwired_operation"}),null);
+ assert.equal(hasStudioExecutionOperation({plan:{operations:[{studioId:"music",operation:"unwired_operation"}]}}, "music"),false);
 });
 
 test("unregistered studio operations are rejected before they can hang the staged queue", async () => {
