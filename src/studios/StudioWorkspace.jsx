@@ -371,10 +371,14 @@ export default function StudioWorkspace({
           asset.metadata?.deliverableType === "voice-performance-wav" && asset.id)
         .map(asset => asset.id);
       if (!voiceChapterIds.length) {
-        activeStudioOperationRef.current = null;
-        studioExecutionQueueRef.current = null;
+        queue.failedOperations = [...(queue.failedOperations || []), {
+          studioId: sourceOperation.studioId,
+          operation: sourceOperation.operation
+        }];
+        queue.errors = [...(queue.errors || []), "audiobooks: required saved Voice narration asset was unavailable"];
         setStudioExecution(null);
-        setError("Audiobook Studio did not receive a saved Voice narration asset. Assembly stopped; Film render was not started.");
+        setError("Audiobook assembly was skipped because no saved Voice narration was available. Independent studio stages will continue.");
+        dispatchNextStudioOperation();
         return;
       }
       parameters.chapterAudioAssetIds = voiceChapterIds;
