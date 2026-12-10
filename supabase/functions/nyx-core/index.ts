@@ -5394,13 +5394,13 @@ function buildCompactStudioExecutorContract(): string {
 function buildDeterministicAllStudioFallback(
   context: RequestContext
 ): NYXStructuredOutput | null {
-  const asksForAllStudios = /\\b(all|every)\\s+(?:the\\s+)?12\\s+(?:nyx\\s+)?studios\\b/i.test(context.message);
-  const asksToCreate = /\\b(create|make|produce|generate|build|write|design|assemble|render|export)\\b/i.test(context.message);
+  const asksForAllStudios = /\b(all|every)\s+(?:the\s+)?12\s+(?:nyx\s+)?studios\b/i.test(context.message);
+  const asksToCreate = /\b(create|make|produce|generate|build|write|design|assemble|render|export)\b/i.test(context.message);
   if (!asksForAllStudios || !asksToCreate || context.studio.id !== "film") return null;
 
-  const titleMatch = context.message.match(/(?:titled|called)\\s+[“"']([^”"']{2,120})[”"']/i);
+  const titleMatch = context.message.match(/(?:titled|called)\s+[“"']([^”"']{2,120})[”"']/i);
   const title = titleMatch?.[1]?.trim() || "NYX Creative Production";
-  const durationMatch = context.message.match(/\\b(\\d{1,3})[- ]second\\b/i);
+  const durationMatch = context.message.match(/\b(\d{1,3})[- ]second\b/i);
   const targetDuration = Math.max(5, Math.min(180, Number(durationMatch?.[1]) || 30));
   const brief = context.message.slice(0, 2_000);
   const make = (studioId: string, operation: string, parameters: Record<string, unknown>) => ({
