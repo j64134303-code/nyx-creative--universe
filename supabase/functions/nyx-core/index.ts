@@ -5448,8 +5448,8 @@ async function generateNYXStructuredResponse(
   // A roster or prose-only answer is not executable: ask the same provider
   // pipeline to convert its own answer into the exact executor contract.
   const explicitlyRequestsExecution =
-    /\\b(create|make|produce|generate|build|edit|revise|render|export|prepare|assemble|write|design|add|remove|split|trim|reorder|animate|mix)\\b/i.test(context.message) &&
-    !/\\b(don't|do not|never|without)\\s+(?:create|make|produce|generate|build|edit|render|export|prepare|write|design)\\b/i.test(context.message);
+    /\b(create|make|produce|generate|build|edit|revise|render|export|prepare|assemble|write|design|add|remove|split|trim|reorder|animate|mix)\b/i.test(context.message) &&
+    !/\b(don't|do not|never|without)\s+(?:create|make|produce|generate|build|edit|render|export|prepare|write|design)\b/i.test(context.message);
   if (
     explicitlyRequestsExecution &&
     orchestration.selectedStudios.includes(context.studio.id) &&
@@ -5470,7 +5470,7 @@ async function generateNYXStructuredResponse(
             "Do not invent tools, saved assets, file IDs, results or completed work. Do not launch paid services.",
             "If the request is genuinely conversational or cannot be executed with a supported operation, return an empty operations array and explain the precise blocker in response.",
             "The creator's original request is the CURRENT EXECUTION INPUT above; do not replace it with this recovery instruction."
-          ].join("\\n")
+          ].join("\n")
         }
       ];
       const recoveredResult = await runNYXIntelligence(
