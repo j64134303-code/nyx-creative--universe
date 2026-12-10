@@ -32,3 +32,12 @@ test("direct Film exports, visuals, audio and imported footage also use the cent
   assert.match(source, /await handleStudioProjectAssetSaved\(importedAsset\)/);
   assert.match(source, /await handleStudioProjectAssetSaved\(saved\);[\s\S]*?const refreshed = await listProjectAssets/);
 });
+
+
+test("Character Studio identity references are persisted under the same universal asset contract", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /ownerStudioId: "characters"/);
+  assert.match(core, /identityReference: true/);
+  assert.match(core, /completionStatus: "completed"/);
+  assert.match(core, /upstreamAssetIds: referenceIds/);
+});
