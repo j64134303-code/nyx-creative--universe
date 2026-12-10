@@ -5409,14 +5409,14 @@ function buildDeterministicAllStudioFallback(
 
   const operations = [
     make("film", "create_timeline", { targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4", createVisuals: true }),
-    make("music", "create_beat", { arrangement: true, tempo: 88, bars: 8, key: "A", scale: "minor", brief: "Create an original instrumental score for the film." }),
+    make("music", "create_beat", { arrangement: true, bpm: 88, bars: 8, key: "A", scale: "minor", genre: "cinematic" }),
     make("books", "write_chapter", { chapterTitle: title + " — Screenplay", brief: "Write the complete concise screenplay and shot-by-shot story." }),
     make("voice", "generate_voice", { voice: "Daniel", delivery: "warm cinematic male narration", script: "Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning. A small beginning can change everything." }),
-    make("games", "create_game", { genre: "story-driven 2D", brief: "Create a small playable companion concept based on the film's story." }),
-    make("marketing", "create_campaign", { brief: "Create a launch campaign, audience, hook, caption and short-form promotion." }),
+    make("games", "create_game", { mode: "collect", instructions: "Create a playable 2D companion game themed around the film. Use a small beginning, a clear goal, one obstacle and a satisfying finish.", difficulty: "normal" }),
+    make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the short film", audience: "Short-film and inspirational storytelling audiences", tone: "Hopeful and cinematic", copy: "A small idea. One brave step. A whole new beginning. Watch A Small Beginning and remember that every great story starts somewhere.", cta: "Watch the film" }),
     make("characters", "generate_character", { characterName: title + " — Lead Character", visualPrompt: "Create one original lead character reference consistent with the film brief; preserve a coherent cinematic design.", characterBible: "Create a concise character identity and continuity profile from the creator brief." }),
-    make("audio", "create_sound_effect", { brief: "Create an original procedural sound-effect cue suitable for the film." }),
-    make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), brief: "Create a short 2D motion-graphics sequence matching the film's visual direction." }),
+    make("audio", "create_sound_effect", { type: "impact", durationSeconds: 2.5, intensity: 0.65 }),
+    make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "title-reveal", title: title + " — A Small Beginning" }),
     make("comedy", "write_comedy_scene", { brief: "Create one short comedy beat only if it fits the film's tone; otherwise provide a restrained entertainment beat." }),
     make("audiobooks", "assemble_audiobook", { title: title + " — Audiobook", chapterTitle: title, brief: "Assemble only the saved voice-performance WAV from the Voice Studio; report missing saved audio rather than inventing it." }),
     make("research", "research_web", { query: title + " creative context and factual references", purpose: "Find relevant, attributable references for the film." })
@@ -5427,6 +5427,36 @@ function buildDeterministicAllStudioFallback(
   );
   parsed.summary = "Validated fallback work order for all 12 studios.";
   parsed.productionStatus = "preparing";
+  parsed.deliverables = [
+    {
+      title: title + " — Screenplay",
+      type: "screenplay",
+      description: "A concise, production-ready 30-second screenplay and shot sequence.",
+      content: "TITLE: " + title + "\nFORMAT: Vertical 9:16 · " + targetDuration + " seconds\n\nSCENE 1 — THE IDEA (0–8s)\nA quiet, intimate opening. A person pauses before a blank page or an unfinished idea. Soft morning light.\n\nSCENE 2 — THE FIRST STEP (8–18s)\nA small action begins: the first line is written, the first brushstroke lands, or the first step is taken. Cut closer as confidence grows.\n\nSCENE 3 — MOMENTUM (18–26s)\nThe action becomes movement. The frame opens, the score lifts, and the character moves forward with purpose.\n\nSCENE 4 — THE BEGINNING (26–" + targetDuration + "s)\nHold on the result and reveal the title: A SMALL BEGINNING.\n\nNARRATION: Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning.",
+      status: "draft"
+    },
+    {
+      title: title + " — Campaign Copy",
+      type: "marketing-campaign",
+      description: "A short launch caption and call to action.",
+      content: "A small idea. One brave step. A whole new beginning. Watch A Small Beginning and remember that every great story starts somewhere.",
+      status: "draft"
+    },
+    {
+      title: title + " — Comedy Beat",
+      type: "comedy-scene",
+      description: "A brief, optional light moment that does not undermine the film's hopeful tone.",
+      content: "A friend watches the creator hesitate over the first step. FRIEND: “You know you can start small, right?” CREATOR: “I am. I have been preparing to start for three weeks.” They share a smile. The creator finally begins.",
+      status: "draft"
+    },
+    {
+      title: title + " — Audiobook-ready Narration",
+      type: "audiobook-narration",
+      description: "Clean narration text prepared for an audiobook-style read.",
+      content: "Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning. A small beginning can change everything.",
+      status: "draft"
+    }
+  ];
   parsed.executionPlan = {
     mode: "create",
     leadStudio: "film",
