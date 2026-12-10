@@ -437,6 +437,41 @@ export default function StudioWorkspace({
     }, 180000);
   }
 
+  function handleStudioOperationCompleted(result) {
+    const active = activeStudioOperationRef.current;
+    if (!active || active.studioId !== result?.studioId || active.operation !== result?.operation) return;
+    clearStudioExecutionTimeout();
+    activeStudioOperationRef.current = null;
+    const queue = studioExecutionQueueRef.current;
+    if (queue) {
+      queue.completedOperations = [...(queue.completedOperations || []), {
+        studioId: result.studioId,
+        operation: result.operation,
+        completionType: "verified-action"
+      }];
+    }
+    setStudioExecution(null);
+    dispatchNextStudioOperation();
+  }
+
+  function handleStudioOperationFailed(result) {
+    const active = activeStudioOperationRef.current;
+    if (!active || active.studioId !== result?.studioId || active.operation !== result?.operation) return;
+    clearStudioExecutionTimeout();
+    activeStudioOperationRef.current = null;
+    const queue = studioExecutionQueueRef.current;
+    if (queue) {
+      queue.failedOperations = [...(queue.failedOperations || []), {
+        studioId: result.studioId,
+        operation: result.operation
+      }];
+      queue.errors = [...(queue.errors || []), result.studioId + ": " + String(result.error || "execution failed").slice(0, 300)];
+    }
+    setStudioExecution(null);
+    setError(result?.message || ("NYX could not complete " + result.studioId + " " + result.operation + ". Independent stages will continue; dependent stages will be skipped."));
+    dispatchNextStudioOperation();
+  }
+
   async function handleStudioProjectAssetSaved(asset) {
     if (!asset?.id) return;
     const queue = studioExecutionQueueRef.current;
@@ -3093,6 +3128,8 @@ export default function StudioWorkspace({
           execution={{...studioExecution, studioId: "games"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
+          onOperationCompleted={handleStudioOperationCompleted}
+          onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "voice") && <VoiceProductionWorkspace
           execution={{...studioExecution, studioId: "voice"}}
