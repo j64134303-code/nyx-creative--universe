@@ -1,5 +1,26 @@
 # NYX production engine and readiness matrix
 
+## Shared twelve-studio engine binding audit — 2026-12-10
+
+This section describes source-level connections, not a claim that every external credential is live or every output has passed a fresh end-to-end test.
+
+| Studio | Registered execution workspace / engine | Actual execution path | Boundary that remains |
+|---|---|---|---|
+| Film & Video | FilmTimelineEditor + FilmProceduralVisuals + FilmAudioComposer | Editable browser timeline, local procedural visual/audio creation, media assembly and browser export; paid AI video path remains approval-gated | Android MP4/WebM compatibility, long render stability and final playback still need proof |
+| Music | BeatMakerWorkspace + BeatMakerEngine | Local procedural beat and multi-stem WAV rendering | Not a full sampled-instrument DAW; audio quality and mobile performance need review |
+| Books & Writing | BookProductionWorkspace + BookStudioEngine + NYX CORE specialist writing | Specialist-authored chapters/manuscripts, EPUB/TXT/Markdown packaging and Project Files save | Editorial quality and full-book export need end-to-end review |
+| Storytelling & Voice | VoiceProductionWorkspace + NYX CORE film_narration / Groq Orpheus | Script-to-speech WAV generation and Project Files save | Provider quotas, long-form reliability and pronunciation QC remain |
+| Game Creation | GameProductionWorkspace + GameStudioEngine | Playable HTML5 Canvas starter game, preview and standalone HTML export | This is a 2D starter engine, not a 3D or console build pipeline |
+| Marketing | MarketingProductionWorkspace + NYX CORE specialist writing | Campaign/ad-copy/content-calendar outputs, editable and exportable | Publishing and live analytics require authorized platform integrations |
+| Character Studio | CharacterCreationEngine + NYX CORE character_generate_image / Cloudflare Workers AI | Generates and saves an identity-reference PNG with canon metadata | Requires configured Cloudflare account/token and fresh visual consistency test |
+| Audio Production | AudioProductionWorkspace + AudioStudioEngine | Procedural sound-effect WAV generation and assigned-source multitrack mixing | Realistic Foley, spectral repair and mastering are not provided |
+| Animation | AnimationProductionWorkspace + AnimationStudioEngine | 2D Canvas preview and short WebM recording, with optional saved character reference | Rigged 2D/3D and long-form animation require a larger renderer |
+| Comedy & Entertainment | ComedyProductionWorkspace + NYX CORE specialist writing | Specialist-authored sketches/scenes/stand-up saved and exported as scripts | Recorded performance/audio-video production requires connected capture/render tools |
+| Audiobook Production | AudiobookProductionWorkspace + AudiobookStudioEngine + NYX CORE film_narration | Chapter text, TTS WAV chapters and audiobook assembly/export | Full-length fresh audiobook playback and quota recovery still need end-to-end proof |
+| Research & Discovery | ResearchProductionWorkspace + NYX CORE research actions + ProjectAssets | Live search, source records, rights-aware media/document import and saved reports | Provider health, source accuracy, file playback and rights remain item-by-item checks |
+
+The shared StudioExecutionPipeline.js registry is now the single source of truth for supported operation names and engine/workspace bindings. StudioWorkspace.jsx mounts each specialist workspace through that registry and rejects unregistered operations before they can sit in the queue until timeout. Character rendering remains a dedicated pre-queue execution; Film remains the lead editor/export path. Dependency ordering and saved-asset handoffs are handled by the same pipeline.
+
 Last source audit: 2026-12-07
 Current main commit at update: 0c01ada186496265981556daa9cca7f6f0bd32e7
 
