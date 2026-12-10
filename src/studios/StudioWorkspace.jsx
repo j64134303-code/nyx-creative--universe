@@ -2856,7 +2856,15 @@ export default function StudioWorkspace({
                   onSendToChat={prompt => handleSubmit(null, prompt)}
                 />
               </details>
-              <FilmWorkspaceErrorBoundary label="Footage retrieval"><VideoRetrievalEngine projectId={projectId} onImported={async () => { const refreshed = await listProjectAssets({ projectId }); setProjectAssets(refreshed); }} /></FilmWorkspaceErrorBoundary>
+              <FilmWorkspaceErrorBoundary label="Footage retrieval"><VideoRetrievalEngine projectId={projectId} onImported={async () => {
+                const knownIds = new Set(projectAssets.map(asset => asset.id));
+                const refreshed = await listProjectAssets({ projectId });
+                for (const importedAsset of refreshed.filter(asset => !knownIds.has(asset.id))) {
+                  await handleStudioProjectAssetSaved(importedAsset);
+                }
+                const latest = await listProjectAssets({ projectId });
+                setProjectAssets(latest);
+              }} /></FilmWorkspaceErrorBoundary>
               <FilmWorkspaceErrorBoundary label="Timeline editor">
               <FilmTimelineEditor
                 assets={projectAssets}
@@ -2946,6 +2954,7 @@ export default function StudioWorkspace({
                       reuseStatus: "reuse-cleared"
                     }
                   });
+                  await handleStudioProjectAssetSaved(saved);
                   const refreshed = await listProjectAssets({ projectId });
                   setProjectAssets(refreshed);
                   return refreshed.find(asset => asset.id === saved.id) || null;
