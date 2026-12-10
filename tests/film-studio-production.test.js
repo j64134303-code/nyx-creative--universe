@@ -1623,7 +1623,7 @@ test("Named-place footage relevance is checked by shared research, not a client 
   const end = core.indexOf("\nasync function ", start + 1);
   const archiveSearch = core.slice(start, end < 0 ? undefined : end);
   assert.match(archiveSearch, /const isKenyaEventRequest =/);
-  assert.match(archiveSearch, /const eventTerms = isKenyaEventRequest \\? KENYA_EVENT_SEARCH_TERMS : topicTerms/);
+  assert.match(archiveSearch, /const eventTerms = isKenyaEventRequest \? KENYA_EVENT_SEARCH_TERMS : topicTerms/);
 });
 
 test("general Kenya city footage searches are not replaced by Kenya protest-event searches", async () => {
