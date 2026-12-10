@@ -1655,7 +1655,10 @@ export default function StudioWorkspace({
               assetType: "document",
               metadata: { createdBy: "nyx-studio-deliverable", studioId, deliverableType: doc.type }
             });
-            if (savedAsset?.id) savedStudioAssets.push(savedAsset);
+            if (savedAsset?.id) {
+              savedStudioAssets.push(savedAsset);
+              await handleStudioProjectAssetSaved(savedAsset);
+            }
             savedDocs += 1;
             savedDocNames.push(doc.name);
           } catch (saveError) {
@@ -2829,7 +2832,8 @@ export default function StudioWorkspace({
                   projectId={projectId}
                   projectAssets={projectAssets}
                   onSave={async (file, metadata) => {
-                    await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
+                    const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
+                    await handleStudioProjectAssetSaved(saved);
                     const refreshed = await listProjectAssets({ projectId });
                     setProjectAssets(refreshed);
                   }}
@@ -2907,18 +2911,20 @@ export default function StudioWorkspace({
                   return data;
                 }}
                 onSaveExport={async file => {
-                  await saveProjectAsset({
+                  const saved = await saveProjectAsset({
                     projectId,
                     studioId: "film",
                     file,
                     assetType: "video",
                     metadata: { createdBy: "nyx-conversational-film-editor", exportFormat: file.type }
                   });
+                  await handleStudioProjectAssetSaved(saved);
                   const refreshed = await listProjectAssets({ projectId });
                   setProjectAssets(refreshed);
                 }}
                 onSaveVisual={async (file, metadata) => {
                   const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "image", metadata });
+                  await handleStudioProjectAssetSaved(saved);
                   const refreshed = await listProjectAssets({ projectId });
                   setProjectAssets(refreshed);
                   return refreshed.find(asset => asset.id === saved.id) || saved;
@@ -2946,12 +2952,14 @@ export default function StudioWorkspace({
                 }}
                 onSaveAudio={async (file, metadata) => {
                   const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "audio", metadata });
+                  await handleStudioProjectAssetSaved(saved);
                   const refreshed = await listProjectAssets({ projectId });
                   setProjectAssets(refreshed);
                   return refreshed.find(asset => asset.id === saved.id) || null;
                 }}
                 onSaveProject={async (file, metadata) => {
-                  await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
+                  const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
+                  await handleStudioProjectAssetSaved(saved);
                   const refreshed = await listProjectAssets({ projectId });
                   setProjectAssets(refreshed);
                 }}
