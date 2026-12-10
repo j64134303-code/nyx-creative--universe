@@ -179,6 +179,15 @@ test("Film Studio chat commands can split and reorder timeline clips", async () 
   assert.match(editor, /nyx-auto-split-/);
 });
 
+test("deterministic twelve-studio work orders declare real upstream handoff dependencies", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /make\("film", "create_timeline",[\s\S]*?\["research", "characters", "books", "voice", "music", "audio", "animation"\]/);
+  assert.match(core, /make\("voice", "generate_voice",[\s\S]*?\["books", "characters"\]/);
+  assert.match(core, /make\("audio", "create_sound_effect",[\s\S]*?\["music", "voice"\]/);
+  assert.match(core, /make\("animation", "create_animation",[\s\S]*?\["characters"\]/);
+  assert.match(core, /make\("research", "research_web"/);
+});
+
 test("Research provider failures cannot prevent persisted multi-studio work orders", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const taskPlanPosition = core.indexOf("const taskPlan = canonIntent === \"none\"");
