@@ -194,13 +194,17 @@ test("deterministic twelve-studio work orders declare real upstream handoff depe
   assert.match(core, /make\("research", "research_web"/);
 });
 
-test("Research provider failures cannot prevent persisted multi-studio work orders", async () => {
+test("Research failures cannot block the validated operation plan, and generic text handoffs are not dispatched", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  const taskPlanPosition = core.indexOf("const taskPlan = canonIntent === \"none\"");
+  const planPosition = core.indexOf("const plannedExecution = planningResult.parsed.executionPlan;");
   const researchPosition = core.indexOf("research = await createResearchResult(true, context, client);");
-  assert.ok(taskPlanPosition > 0 && researchPosition > taskPlanPosition, "persist studio tasks before starting optional research");
+  assert.ok(planPosition > 0 && researchPosition > planPosition, "validate the executable plan before optional research");
   assert.match(core, /NYX research failed; continuing studio execution/);
   assert.match(core, /Studio execution continued without external research/);
+  assert.match(core, /const taskPlan: Array<\{ id: string; studioId: string; status: string; sequence: number \}> = \[\];/);
+  assert.doesNotMatch(core, /const collaboration = await executeStudioCollaboration\(/);
+  assert.match(core, /generated = planningResult;/);
+  assert.match(core, /status: generated\.parsed\.executionPlan\.operations\.length > 0\s*\? "execution_plan_ready"/);
 });
 
 test("Internet Archive event research defines its event scope locally", async () => {
@@ -741,9 +745,10 @@ test("NYX studio collaboration receives live research and project-library contex
 
 test("NYX collaboration status distinguishes persisted work from ephemeral execution", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.match(core, /persisted: Boolean\(context\.projectId && taskPlan\.length > 0\)/);
+  assert.match(core, /persisted: false/);
+  assert.match(core, /"execution_plan_ready"/);
+  assert.match(core, /No studio production work or media render is claimed/);
   assert.match(core, /orchestration\.executionStatus = completedTasks === taskPlan\.length/);
-  assert.match(core, /not saved as project task records because no saved project was selected/);
 });
 
 test("AI provider content accepts text-block arrays as well as plain strings", async () => {
@@ -1478,8 +1483,9 @@ test("NYX interprets one authoritative execution plan before Research or studio 
   const handler = core.slice(core.indexOf("async function handleNYXRequest("));
   const planning = handler.indexOf("const planningResult = await generateNYXStructuredResponse(");
   const research = handler.indexOf("research = await createResearchResult(true, context, client)");
-  const tasks = handler.indexOf("await persistStudioTaskPlan(client, context, orchestration)");
-  assert.ok(planning >= 0 && tasks > planning && research > tasks);
+  assert.ok(planning >= 0 && research > planning);
+  assert.doesNotMatch(handler, /await persistStudioTaskPlan\(client, context, orchestration\)/);
+  assert.doesNotMatch(handler, /await executeStudioCollaboration\(/);
   assert.match(handler.slice(planning, research), /plannedExecution\.operations\.some\(operation => operation\.studioId === "research"\)/);
   assert.match(core, /function buildOrchestrationFromExecutionPlan\(/);
   assert.match(core, /plan\.operations[\s\S]*\.map\(operation => operation\.studioId\)/);
