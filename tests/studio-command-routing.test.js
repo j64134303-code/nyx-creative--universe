@@ -22,16 +22,11 @@ test("research handoffs are semantic and execute inside the requesting studio pr
  assert.doesNotMatch(research,/explicitlyRequestsImport=.*test\(nextQuery\)/);
  assert.match(research,/studioId:requestingStudioId/);
 });
-test("studio chat hands its structured execution plan to every production workspace",()=>{
+test("studio chat hands each structured operation to the workspace registered for its engine",()=>{
  assert.match(workspace,/setStudioExecution\(\{/);
  for(const [id,name] of components){
-  if(id==="audio"){
-   assert.match(workspace,/studioId === "audio" \|\| \(studioExecution &&/);
-   assert.match(workspace,/AudioProductionWorkspace[\s\S]{0,220}execution=\{studioExecution \? \{\.\.\.studioExecution, studioId: "audio"\} : null\}/);
-  }else{
-   assert.match(workspace,new RegExp('studioExecution && \\(studioExecution\\.plan\\?\\.operations \\|\\| \\[\\]\\)\\.some\\(operation => operation\\.studioId === "'+id+'"'));
-   assert.match(workspace,new RegExp(name+'[\\s\\S]{0,220}execution=\\{\\{\\.\\.\\.studioExecution, studioId: "'+id+'"\\}\\}'));
-  }
+  assert.ok(workspace.includes('hasStudioExecutionOperation(studioExecution, "'+id+'")'),id+" workspace is not mounted from the shared engine registry");
+  assert.match(workspace,new RegExp(name+'[\\s\\S]{0,220}execution=\\{(?:\\{\\.\\.\\.studioExecution, studioId: "'+id+'"\\}|studioExecution \\? \\{\\.\\.\\.studioExecution, studioId: "'+id+'"\\} : null)\\}'));
  }
 });
 
