@@ -1947,7 +1947,7 @@ test("explicit all-12-studio film requests build a local work order before any A
   assert.match(core, /type AIProvider = "groq" \| "openrouter" \| "local"/);
   const planner = core.slice(
     core.indexOf("async function generateNYXStructuredResponse"),
-    core.indexOf("/* -------------------------\\n   19. BUILD FINAL NYX RESPONSE")
+    core.indexOf("function buildNYXResponseData(")
   );
   const localPlan = planner.indexOf("buildDeterministicAllStudioFallback(context)");
   const providerCall = planner.indexOf("runNYXIntelligence(");
