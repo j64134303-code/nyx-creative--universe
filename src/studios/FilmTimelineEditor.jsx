@@ -5,6 +5,7 @@ import { analyzeVideoShotWindows, buildAutomaticEditPlan } from "./FilmAutoDirec
 import { createFilmAudioFile } from "./FilmAudioComposer";
 import { analyzeMotionSequence } from "./FilmMotionQuality";
 import { supabase } from "../lib/supabase";
+import { createProceduralFilmVisual, resolveFilmVisualDuration } from "./FilmProceduralVisuals.js";
 
 async function verifyRenderedVideoBlob(blob, expectedDuration) {
   if (!(blob instanceof Blob) || blob.size < 1024) throw new Error("The rendered video file is empty or incomplete.");
@@ -363,7 +364,7 @@ async function mergeNarrationWavChunks(chunks) {
   }
 }
 
-export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onImportAudio, onSaveProject, onGenerateNarration, onTranscribeMedia, onAnalyzeShots, onSearchMusic, autoCommand = null, onAutoResult, hidden = false, assetsReady = true }) {
+export default function FilmTimelineEditor({ assets = [], musicSettings = {}, projectId = "", onSaveExport, onSaveAudio, onImportAudio, onSaveProject, onGenerateNarration, onTranscribeMedia, onAnalyzeShots, onSearchMusic, onSaveVisual, autoCommand = null, onAutoResult, hidden = false, assetsReady = true }) {
   const [clips, setClips] = useState([]);
   const [keyframeProperty, setKeyframeProperty] = useState("zoom");
   const [draggingKeyframe, setDraggingKeyframe] = useState(null);
@@ -426,6 +427,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const autoTimelineResetRef = useRef("");
   const autoAudioCommandRef = useRef("");
   const autoVoiceCommandRef = useRef("");
+  const autoVisualCommandRef = useRef("");
   const lastAutoCommandRef = useRef("");
   const autoAudioStatusRef = useRef("");
   const autoBeatStatusRef = useRef("");
@@ -2301,6 +2303,46 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       return;
     }
     if (!visualAssets.length) {
+      const canCreateNativeVisual = !forceAudioOnly && !requiresRealFootage && !requiresVerifiedKenyaFinanceBillEvidence &&
+        Boolean(projectId && onSaveVisual) && (autoCommand.autoDirector || autoCommand.createVisuals === true);
+      if (canCreateNativeVisual && autoVisualCommandRef.current !== autoCommand.id) {
+        autoVisualCommandRef.current = autoCommand.id;
+        lastAutoCommandRef.current = autoCommand.id;
+        setMessage("NYX is creating an original visual scene locally and adding it to the editable timeline…");
+        (async () => {
+          try {
+            const aspect = ["9:16", "16:9", "1:1"].includes(autoCommand.aspectRatio) ? autoCommand.aspectRatio : "9:16";
+            const visualFile = await createProceduralFilmVisual({ prompt: autoCommand.prompt, visualSpec: autoCommand.visualSpec || {}, aspectRatio: aspect });
+            const savedVisual = await onSaveVisual(visualFile, {
+              createdBy: "nyx-native-film-visual-engine",
+              visualType: "procedural-scene-background",
+              prompt: String(autoCommand.prompt || "").slice(0, 1200),
+              visualSpec: autoCommand.visualSpec || {},
+              generatedLocally: true,
+              noExternalProvider: true
+            });
+            if (!savedVisual?.id) throw new Error("NYX created the visual but could not save it to Project Files.");
+            const targetDuration = resolveFilmVisualDuration(autoCommand, 10);
+            const visualTitle = String(autoCommand.title || autoCommand.visualSpec?.title || "").trim();
+            const visualSubtitle = String(autoCommand.subtitle || autoCommand.visualSpec?.subtitle || "").trim();
+            setAspectRatio(aspect);
+            setTitle("");
+            setSubtitle("");
+            setOverlayLayers([
+              ...(visualTitle ? [{ id: "nyx-native-title-" + autoCommand.id, type: "text", text: visualTitle, startAt: 0, endAt: targetDuration, x: 50, y: 43, fontSize: 64, fontWeight: "800", color: "#ffffff", shadowEnabled: true, shadowColor: "#160d24", shadowBlur: 28, motion: "fade", easing: "ease-in-out" }] : []),
+              ...(visualSubtitle ? [{ id: "nyx-native-subtitle-" + autoCommand.id, type: "text", text: visualSubtitle, startAt: 0, endAt: targetDuration, x: 50, y: 53, fontSize: 28, fontWeight: "500", color: "#eee6ff", motion: "fade", easing: "ease-in-out" }] : [])
+            ]);
+            setClips([{ id: savedVisual.id, segmentId: "nyx-native-visual-" + autoCommand.id, start: 0, end: targetDuration, transition: "fade", audioEnabled: false, audioVolume: 0 }]);
+            setAutoExportId(autoCommand.id);
+            setMessage("Original visual saved to Project Files and placed on the editable timeline. Preparing the MP4 render…");
+          } catch (visualError) {
+            const message = visualError?.message || "NYX could not create the original visual scene.";
+            setError(message);
+            setMessage(message);
+            onAutoResult?.({ id: autoCommand.id, success: false, message: "No finished video was created. " + message });
+          }
+        })();
+      }
       // Narration and its timed captions are useful standalone deliverables.
       // Generate them even while the film waits for matching real footage.
       if (wantsNarration && onGenerateNarration && onSaveAudio && autoVoiceCommandRef.current !== autoCommand.id) {
@@ -2331,10 +2373,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           preserveExact: item.preserveExact === true
         }));
       const wantsAutomaticSoundtrack = Boolean(autoCommand.autoDirector || autoCommand.autoAudioOnly || autoCommand.autoAudioWithEdit);
-      const wantsAudio = wantsAutomaticSoundtrack || plannedAudioRequests.length > 0 || (/\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|natural sound)\b/i.test(prompt) &&
+      const wantsAudio = wantsAutomaticSoundtrack || plannedAudioRequests.length > 0 || (/\b(music|soundtrack|score|song|sound effects?|foley|ambience|ambient|natural sound|tone)\b/i.test(prompt) &&
         /\b(add|include|find|search|source|retrieve|create|make|build|prepare|compose|mix)\b/i.test(prompt));
       const wantsMusic = wantsAutomaticSoundtrack || plannedAudioRequests.some(item => item.type === "music") || /\b(music|soundtrack|score|song|orchestral|instrumental)\b/i.test(prompt);
-      const wantsNaturalSound = wantsAutomaticSoundtrack || plannedAudioRequests.some(item => item.type !== "music") || /\b(sound effects?|foley|ambience|ambient|natural sound)\b/i.test(prompt);
+      const wantsNaturalSound = wantsAutomaticSoundtrack || plannedAudioRequests.some(item => item.type !== "music") || /\b(sound effects?|foley|ambience|ambient|natural sound|tone)\b/i.test(prompt);
       const audioOnlyRequest = wantsAudio && !autoCommand.autoDirector && !autoCommand.autoAudioWithEdit;
       if (requestedStudioAudio.length) {
         // The exact saved studio tracks were validated before timeline planning.
@@ -2385,7 +2427,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           try {
             let originalCount = 0;
             const composeOriginalFallback = async task => {
-              const durationSeconds = Math.max(15, Math.min(300, Number(autoCommand.targetDuration || duration || 30)));
+              const durationSeconds = Math.max(0.5, Math.min(300, Number(autoCommand.targetDuration || duration || 30)));
               const generatedFile = await createFilmAudioFile({
                 kind: task.type,
                 prompt: autoCommand.prompt,
@@ -2529,7 +2571,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           : "NYX is waiting for usable photos or videos in Project Files.";
       const waitingStatus = waitingReason + (autoCommand.autoDirector && wantsAudio ? " The soundtrack stage can run independently." : " The edit will resume when media is imported.");
       setMessage(waitingStatus);
-      if (autoCommand.autoDirector) {
+      if (autoCommand.autoDirector && !canCreateNativeVisual) {
         // Close the chat's spinner with the actual blocker. Do not leave the
         // creator waiting forever for an export that cannot start without clips.
         const failure = "No finished video was created because no verified visual clips reached the timeline. " + waitingReason;
