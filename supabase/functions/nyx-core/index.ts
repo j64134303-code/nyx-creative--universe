@@ -172,7 +172,7 @@ type AuthenticatedUser = {
   email?: string;
 };
 
-type AIProvider = "groq" | "openrouter";
+type AIProvider = "groq" | "openrouter" | "local";
 
 type AIResult = {
   response: string;
@@ -5480,6 +5480,24 @@ async function generateNYXStructuredResponse(
   provider: AIProvider;
   model: string;
 }> {
+  // Explicit all-studio productions use the validated local work-order
+  // builder first. Do not spend provider quota or Edge runtime waiting for
+  // an AI planner that may be rate-limited; specialist executors still run
+  // normally and must persist their own outputs before completion.
+  const deterministicAllStudioPlan = buildDeterministicAllStudioFallback(context);
+  if (deterministicAllStudioPlan) {
+    console.info("NYX using deterministic all-studio work order", {
+      leadStudio: context.studio.id,
+      operationCount: deterministicAllStudioPlan.executionPlan.operations.length,
+      providerCallsSkipped: true
+    });
+    return {
+      parsed: deterministicAllStudioPlan,
+      provider: "local",
+      model: "nyx-deterministic-work-order-v1"
+    };
+  }
+
   const intent = detectExplicitMemoryIntent(
     context.message
   );
