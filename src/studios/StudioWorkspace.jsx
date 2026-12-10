@@ -3101,7 +3101,7 @@ export default function StudioWorkspace({
         <details className="nyx-universal-research" open={studioId === "research"}>
           <summary>Research & Discovery · {studio.name}</summary>
           <ResearchProductionWorkspace
-            execution={studioExecution ? { ...studioExecution, studioId: "research" } : null}
+            execution={studioExecution && hasStudioExecutionOperation(studioExecution, "research") ? { ...studioExecution, studioId: "research" } : null}
             studioId="research"
             requestingStudioId={studioExecution?.studioId === "research" ? "research" : studioId}
             projectId={projectId}
