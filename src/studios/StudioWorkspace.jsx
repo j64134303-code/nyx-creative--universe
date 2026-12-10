@@ -1802,7 +1802,7 @@ export default function StudioWorkspace({
             executionPlan.operations.some(item => item.studioId === "film" && ["create_timeline", "render_video"].includes(item.operation)) &&
             executionPlan.operations.some(item => item.studioId === "audio" && item.operation === "create_sound_effect") &&
             !executionPlan.operations.some(item => item.studioId === "audio" && item.operation === "mix_audio")
-              ? [{ studioId: "audio", operation: "mix_audio", parameters: { assetIds: [] }, dependsOn: [] }]
+              ? [{ studioId: "audio", operation: "mix_audio", parameters: { assetIds: [] }, dependsOn: ["music", "voice", "audio"] }]
               : []
           )
         };
