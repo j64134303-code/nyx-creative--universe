@@ -7411,7 +7411,7 @@ async function handleNYXRequest(
     // Return the validated operation plan unchanged. The client dispatches
     // each operation to its registered production workspace, which owns the
     // actual render/build/save lifecycle and completion callback.
-    generated = planningResult;
+    const generated = planningResult;
 
     // 8. Check whether the user explicitly requested a memory action
     const memoryIntent = detectExplicitMemoryIntent(
