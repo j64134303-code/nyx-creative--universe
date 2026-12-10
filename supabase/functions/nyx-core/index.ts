@@ -5983,7 +5983,7 @@ async function executeStudioCollaboration(
   // Run specialist calls one at a time. Parallel fan-out previously
   // exhausted Groq's shared TPM budget and caused every handoff to fall
   // through to the slower free router. Keep each contribution compact.
-  const specialistResults: Array<{ taskId: string; studioId: string; studioName: string; status: string; output: string; assetId?: string }> = [];
+  const specialistResults: Array<{ taskId: string; studioId: string; studioName: string; status: string; output: string; assetId?: string; upstreamAssetIds?: string[] }> = [];
   for (const task of supportingTasks) {
     const specialistResult = await (async (task) => {
       const studio = getStudio(task.studioId);
@@ -6017,6 +6017,18 @@ async function executeStudioCollaboration(
         const responsibility = (
           orchestration.responsibilities[studio.id] ?? []
         ).join("\n");
+        const dependencyStudioIds = STUDIO_DEPENDENCIES[studio.id] ?? [];
+        const upstreamContributions = specialistResults.filter(item =>
+          item.status === "completed" &&
+          dependencyStudioIds.includes(item.studioId) &&
+          Boolean(item.assetId)
+        );
+        const upstreamHandoffContext = upstreamContributions.map(item => [
+          "Upstream studio: " + item.studioName,
+          "Saved Project File asset ID: " + item.assetId,
+          "Artifact type: document",
+          "Contribution: " + String(item.output || "").slice(0, 220)
+        ].join("\n")).join("\n\n") || "No upstream dependency artifacts have completed before this studio's turn.";
 
         const result = await runNYXIntelligence([
           {
@@ -6028,6 +6040,7 @@ async function executeStudioCollaboration(
               "Complete only this studio's assigned work as a concrete deliverable. The creator's latest chatbox command is the scope and priority.",
               "Do not add unsolicited research, references, downloads, assets, edits, music, effects, characters, story details or recommendations. Do not expand the task or change protected project content.",
               "Use only the creator brief, shared project context, and dependencies actually assigned to this task. Live research is usable only when the creator explicitly requested research or retrieval; otherwise ignore research context entirely.",
+              "Consume the upstream studio Project File asset IDs supplied below. Preserve their ownership and do not pretend to open a file unless its content is included.",
               "Preserve approved canon and creator constraints. Treat unapproved canon as a draft. Do not invent names, characters, powers, locations, timeline events or major facts.",
               "Do not claim external research, media inspection, generation, rendering, publishing or file creation unless a connected service actually completed it.",
               "Label assumptions and approval needs. Ask one question only if truly blocked. Return a complete, useful studio artifact in no more than 400 tokens. Include concrete decisions, output content and any real blocker; do not claim external actions."
@@ -6047,6 +6060,9 @@ async function executeStudioCollaboration(
               "",
               "PROJECT LIBRARY INVENTORY (metadata only):",
               projectAssetContext.slice(0, 150),
+              "",
+              "UPSTREAM STUDIO HANDOFFS (saved asset IDs and authorized contribution excerpts):",
+              upstreamHandoffContext.slice(0, 900),
               "",
               "CENTRAL MEMORY / CANON:",
               String(memory.contextText || "").slice(0, 100),
@@ -6075,6 +6091,8 @@ async function executeStudioCollaboration(
                 reviewRequired: true,
                 outputType: "specialist_contribution",
                 assetId: artifact?.id || null,
+                upstreamAssetIds: upstreamContributions.map(item => item.assetId),
+                upstreamStudioIds: upstreamContributions.map(item => item.studioId),
                 artifactContractVersion: 1
               }
             })
@@ -6090,7 +6108,8 @@ async function executeStudioCollaboration(
           studioName: studio.name,
           status: "completed",
           output,
-          ...(artifact?.id ? { assetId: artifact.id } : {})
+          ...(artifact?.id ? { assetId: artifact.id } : {}),
+          upstreamAssetIds: upstreamContributions.map(item => item.assetId).filter((id): id is string => Boolean(id))
         };
       } catch (error) {
         const message = error instanceof Error
@@ -6187,7 +6206,12 @@ async function executeStudioCollaboration(
           String(memory.contextText || "").slice(0, 100),
           "",
           "COMPLETED SPECIALIST CONTRIBUTIONS:",
-          successfulContributions.map(item => `--- ${item.studioName} ---\n${String(item.output || "").slice(0, 320)}`).join("\n\n")
+          successfulContributions.map(item => [
+            "--- " + item.studioName + " ---",
+            "Saved asset ID: " + (item.assetId || "not available"),
+            "Upstream asset IDs: " + (item.upstreamAssetIds || []).join(", "),
+            String(item.output || "").slice(0, 320)
+          ].join("\n")).join("\n\n")
         ].join("\n");
         const integration = await runNYXIntelligence([
           { role: "system", content: integrationSystem },
@@ -6218,6 +6242,8 @@ async function executeStudioCollaboration(
                 reviewRequired: true,
                 outputType: "integrated_lead_studio_response",
                 assetId: leadArtifact?.id || null,
+                upstreamAssetIds: successfulContributions.map(item => item.assetId).filter((id): id is string => Boolean(id)),
+                upstreamStudioIds: successfulContributions.map(item => item.studioId),
                 artifactContractVersion: 1
               }
             })
@@ -6233,7 +6259,8 @@ async function executeStudioCollaboration(
           studioName: leadStudio.name,
           status: "completed",
           output: integratedOutput,
-          ...(leadArtifact?.id ? { assetId: leadArtifact.id } : {})
+          ...(leadArtifact?.id ? { assetId: leadArtifact.id } : {}),
+          upstreamAssetIds: successfulContributions.map(item => item.assetId).filter((id): id is string => Boolean(id))
         });
       } catch (error) {
         const message = error instanceof Error

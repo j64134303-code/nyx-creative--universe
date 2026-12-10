@@ -1911,3 +1911,18 @@ test("Every specialist handoff is stored as a shared, idempotent Project File be
   assert.ok(specialist.indexOf("persistStudioContributionArtifact(") < specialist.indexOf(".from(\"nyx_studio_tasks\")"));
   assert.match(core, /Every completed specialist contribution was saved as a versioned Markdown Project File/);
 });
+
+
+
+test("Studio dependencies receive saved upstream asset IDs and the lead records the complete handoff graph", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /const dependencyStudioIds = STUDIO_DEPENDENCIES\[studio\.id\] \?\? \[\]/);
+  assert.match(core, /const upstreamContributions = specialistResults\.filter/);
+  assert.match(core, /Saved Project File asset ID: /);
+  assert.match(core, /UPSTREAM STUDIO HANDOFFS/);
+  assert.match(core, /upstreamAssetIds: upstreamContributions\.map\(item => item\.assetId\)/);
+  assert.match(core, /upstreamStudioIds: upstreamContributions\.map\(item => item\.studioId\)/);
+  assert.match(core, /Saved asset ID: /);
+  assert.match(core, /upstreamAssetIds: successfulContributions\.map\(item => item\.assetId\)/);
+  assert.match(core, /upstreamStudioIds: successfulContributions\.map\(item => item\.studioId\)/);
+});
