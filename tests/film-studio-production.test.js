@@ -668,7 +668,7 @@ test("AI provider content accepts text-block arrays as well as plain strings", a
 test("NYX specialist handoffs avoid parallel provider bursts and reject unexecuted tool calls", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /for \(const task of supportingTasks\)/);
-  assert.match(core, /maxInputChars: 3_200, maxTokens: 450/);
+  assert.match(core, /maxInputChars: 3_200, maxTokens: 900/);
   assert.match(core, /tool_choice: "none"/);
   assert.match(core, /unexecuted tool call\(s\)/);
   assert.match(core, /finish reason:/);
@@ -1124,7 +1124,7 @@ test("NYX provider call options enforce specialist token and input budgets", asy
   assert.match(core, /callNYXProviderWithDiagnostics\("groq", messages, boundedOptions\)/);
   assert.match(core, /maxInputChars: options\.maxInputChars \?\? 7_000/);
   assert.match(core, /maxTokens: options\.maxTokens \?\? 500/);
-  assert.match(core, /maxInputChars: 3_200, maxTokens: 450/);
+  assert.match(core, /maxInputChars: 3_200, maxTokens: 900/);
   assert.match(core, /maxInputChars: 7_000, maxTokens: 500/);
   assert.ok(core.includes("{ maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }"));
   assert.match(core, /max_tokens: Math\.max\(150, Math\.min\(4096,/);
@@ -1132,7 +1132,7 @@ test("NYX provider call options enforce specialist token and input budgets", asy
   assert.match(core, /const integrationUser = \[/);
   assert.match(core, /successfulContributions\.map\(item =>/);
   assert.match(core, /COMPLETED SPECIALIST CONTRIBUTIONS:/);
-  assert.match(core, /Return a complete, useful studio artifact in no more than 400 tokens/);
+  assert.match(core, /Return a complete, useful studio artifact in no more than 700 tokens/);
 });
 
 test("Film visual analysis recovers JSON fences and marks missing sampled frames unassessed", async () => {

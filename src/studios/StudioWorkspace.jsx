@@ -3008,7 +3008,7 @@ export default function StudioWorkspace({
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
         />}
-        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "audiobooks" && ["narrate_chapter","assemble_audiobook"].includes(operation.operation)) && <AudiobookProductionWorkspace
+        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "audiobooks" && ["create_document","narrate_chapter","assemble_audiobook"].includes(operation.operation)) && <AudiobookProductionWorkspace
           execution={{...studioExecution, studioId: "audiobooks"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}

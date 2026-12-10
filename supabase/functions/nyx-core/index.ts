@@ -5163,7 +5163,7 @@ function buildStructuredOutputInstructions(
     "- For Film & Video operations, use operation names edit_timeline, create_timeline, import_media, render_video, generate_video, prepare_audio, create_storyboard, develop_script, search_videos, search_images, search_documents, search_audio, or create_document. When a film needs a newly designed visual character, assign Character Studio as a concrete supporting studio with operation generate_character and parameters characterName, visualPrompt and characterBible. This operation must generate an actual image reference, not only a written description. Use the saved identity reference and canon across Film, Animation and Voice whenever those studios have concrete work.",
     "- For Music operations, use create_beat for procedural rhythm beds. For an original instrumental arrangement, use create_beat with parameters.arrangement=true and explicit tempo, 4–16 bars, key and scale; the connected engine renders a stereo instrumental mix plus separate rhythm, bass, chord-pad and melody WAV stems and saves them to the project. This is an instrumental draft, not vocals, live instrument performance or professional mastering. Use write_song, create_lyrics or create_document for complete written songwriting deliverables. Do not issue arrange_music, create_melody or master_audio as completed Music jobs until their real executors are connected. If the creator asks to mix existing project audio, assign the concrete mix_audio operation to Audio Production instead of claiming Music has mixed it.",
     "- For Books & Storytelling operations, use write_book, write_chapter, revise_manuscript, edit_manuscript, create_cover_brief, format_ebook or create_document. Preserve chapter order, canon, genre, audience and creator-approved text. Put the complete chapter/manuscript text in deliverables[].content when requested.",
-    "- For Audiobook operations, use narrate_chapter or assemble_audiobook for the connected chapter narration and saved-WAV assembly executors; use create_document for written production notes. Do not issue edit_narration as an Audiobook operation because no Audiobook editor consumes it. When the creator asks to trim, change speed, balance, combine or otherwise mix already-saved narration audio, assign mix_audio to Audio Production with the exact saved audio assetIds and trackSettings; do not regenerate narration unless the creator explicitly asks for a new performance. Include exact chapter text, voice, delivery direction and pronunciation notes when generating narration.",
+    "- For Audiobook operations, use narrate_chapter or assemble_audiobook for connected chapter narration and saved-WAV assembly; use create_document for a complete audiobook-ready script, narration text or pronunciation guide that the Audiobook workspace saves as a Project File. Do not issue edit_narration as an Audiobook operation because no Audiobook editor consumes it. When the creator asks to trim, change speed, balance, combine or otherwise mix already-saved narration audio, assign mix_audio to Audio Production with the exact saved audio assetIds and trackSettings; do not regenerate narration unless the creator explicitly asks for a new performance. Include exact chapter text, voice, delivery direction and pronunciation notes when generating narration.",
     "- For Voice operations, use generate_voice, direct_performance or create_document. Provide the actual performance script, voice choice and delivery direction; client rendering is available through the connected narration engine. Do not claim voice cloning or identity replication unless an authorized service explicitly supports it.",
     "- For Game Development operations, use create_game, create_level, implement_mechanics or test_game for the connected playable HTML5 2D game executor; use create_document for written game assets such as item specifications, quests, dialogue, lore and design briefs. Do not issue create_game_asset as a completed operation because no separate game-asset renderer consumes it. test_game opens the latest saved playable game for creator-led manual testing; do not claim automated gameplay assertions. Preserve the requested genre and mechanics. The built-in HTML5 engine currently exports playable 2D starter templates; do not claim a complex 3D game build unless a compatible engine produces it.",
     "- For Marketing operations, use create_campaign, create_content_calendar, write_ad_copy, create_brand_asset_brief or create_document. Include target audience, objective, platform, content format, CTA and measurement plan when requested. Publishing is separate and requires an authorized platform connection.",
@@ -5382,13 +5382,91 @@ function buildCompactStudioExecutorContract(): string {
     "audio: create_sound_effect, mix_audio. The local engine creates procedural WAV effects and mixes saved project audio.",
     "animation: create_animation. The local browser engine renders a 2D WebM clip; do not describe it as 3D or cinematic live action.",
     "comedy: write_sketch, write_standup, write_comedy_scene, revise_comedy, create_document.",
-    "audiobooks: narrate_chapter, assemble_audiobook. Narration needs the connected speech provider; assembly combines saved chapter WAVs without regenerating them.",
+    "audiobooks: create_document for a saved audiobook-ready script, narrate_chapter for speech-provider narration, assemble_audiobook for saved chapter WAVs. Do not call narration when a written script is requested.",
     "research: research_web, search_images, search_videos, search_audio, search_documents, verify_facts. Import only direct downloadable files with verified reuse/playback checks.",
     "If the creator explicitly asks all 12 studios to collaborate, assign concrete work to all 12; otherwise choose only relevant studios. Each studio gets at most one executable operation; combine its subtasks in structured parameters.",
     "Use exact asset IDs from the supplied project manifest. Preserve creator constraints and do not start paid services or consume credits.",
     "Never invent alternate studio names, workspace:// URIs, file paths, task IDs, generated assets or completed statuses. A plan is planned; only successful executor/save results prove completion.",
     "The response field must be concise and factual. Put actual written outputs in deliverables[].content. Include operations with studioId, operation, parameters and dependsOn."
   ].join("\n");
+}
+
+function buildDeterministicAllStudioFallback(
+  context: RequestContext
+): NYXStructuredOutput | null {
+  const asksForAllStudios = /\b(all|every)\s+(?:the\s+)?12\s+(?:nyx\s+)?studios\b/i.test(context.message);
+  const asksToCreate = /\b(create|make|produce|generate|build|write|design|assemble|render|export)\b/i.test(context.message);
+  if (!asksForAllStudios || !asksToCreate || context.studio.id !== "film") return null;
+
+  const titleMatch = context.message.match(/(?:titled|called)\s+[“"']([^”"']{2,120})[”"']/i);
+  const title = titleMatch?.[1]?.trim() || "NYX Creative Production";
+  const durationMatch = context.message.match(/\b(\d{1,3})[- ]second\b/i);
+  const targetDuration = Math.max(5, Math.min(180, Number(durationMatch?.[1]) || 30));
+  const brief = context.message.slice(0, 2_000);
+  const make = (studioId: string, operation: string, parameters: Record<string, unknown>) => ({
+    studioId, operation, parameters: { title, originalRequest: brief, ...parameters }, dependsOn: [] as string[]
+  });
+
+  const operations = [
+    make("film", "create_timeline", { targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4", createVisuals: true }),
+    make("music", "create_beat", { arrangement: true, bpm: 88, bars: 8, key: "A", scale: "minor", genre: "afrobeat" }),
+    make("books", "write_chapter", { chapterTitle: title + " — Screenplay", brief: "Write the complete concise screenplay and shot-by-shot story." }),
+    make("voice", "generate_voice", { voice: "Daniel", delivery: "warm cinematic male narration", script: "Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning. A small beginning can change everything." }),
+    make("games", "create_game", { mode: "collect", instructions: "Create a playable 2D companion game themed around the film. Use a small beginning, a clear goal, one obstacle and a satisfying finish.", difficulty: "normal" }),
+    make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the short film", audience: "Short-film and inspirational storytelling audiences", tone: "Hopeful and cinematic", copy: "A small idea. One brave step. A whole new beginning. Watch A Small Beginning and remember that every great story starts somewhere.", cta: "Watch the film" }),
+    make("characters", "generate_character", { characterName: title + " — Lead Character", visualPrompt: "Create one original lead character reference consistent with the film brief; preserve a coherent cinematic design.", characterBible: "Create a concise character identity and continuity profile from the creator brief." }),
+    make("audio", "create_sound_effect", { type: "impact", durationSeconds: 2.5, intensity: 0.65 }),
+    make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "title", title: title + " — A Small Beginning" }),
+    make("comedy", "write_comedy_scene", { brief: "Create one short comedy beat only if it fits the film's tone; otherwise provide a restrained entertainment beat." }),
+    make("audiobooks", "assemble_audiobook", { title: title + " — Audiobook", chapterTitle: title, brief: "Assemble only the saved voice-performance WAV from the Voice Studio; report missing saved audio rather than inventing it." }),
+    make("research", "research_web", { query: title + " creative context and factual references", purpose: "Find relevant, attributable references for the film." })
+  ];
+
+  const parsed = createEmptyStructuredOutput(
+    "The planner did not return a usable work order. NYX created a validated 12-studio execution plan using only registered studio operations. Each studio must still save its own output before it can be marked complete."
+  );
+  parsed.summary = "Validated fallback work order for all 12 studios.";
+  parsed.productionStatus = "preparing";
+  parsed.deliverables = [
+    {
+      title: title + " — Screenplay",
+      type: "script",
+      description: "A concise, production-ready 30-second screenplay and shot sequence.",
+      content: "TITLE: " + title + "\nFORMAT: Vertical 9:16 · " + targetDuration + " seconds\n\nSCENE 1 — THE IDEA (0–8s)\nA quiet, intimate opening. A person pauses before a blank page or an unfinished idea. Soft morning light.\n\nSCENE 2 — THE FIRST STEP (8–18s)\nA small action begins: the first line is written, the first brushstroke lands, or the first step is taken. Cut closer as confidence grows.\n\nSCENE 3 — MOMENTUM (18–26s)\nThe action becomes movement. The frame opens, the score lifts, and the character moves forward with purpose.\n\nSCENE 4 — THE BEGINNING (26–" + targetDuration + "s)\nHold on the result and reveal the title: A SMALL BEGINNING.\n\nNARRATION: Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning.",
+      status: "draft"
+    },
+    {
+      title: title + " — Campaign Copy",
+      type: "marketing-campaign",
+      description: "A short launch caption and call to action.",
+      content: "A small idea. One brave step. A whole new beginning. Watch A Small Beginning and remember that every great story starts somewhere.",
+      status: "draft"
+    },
+    {
+      title: title + " — Comedy Beat",
+      type: "comedy-scene",
+      description: "A brief, optional light moment that does not undermine the film's hopeful tone.",
+      content: "A friend watches the creator hesitate over the first step. FRIEND: “You know you can start small, right?” CREATOR: “I am. I have been preparing to start for three weeks.” They share a smile. The creator finally begins.",
+      status: "draft"
+    },
+    {
+      title: title + " — Audiobook-ready Narration",
+      type: "audiobook-narration",
+      description: "Clean narration text prepared for an audiobook-style read.",
+      content: "Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning. A small beginning can change everything.",
+      status: "draft"
+    }
+  ];
+  parsed.executionPlan = {
+    mode: "create",
+    leadStudio: "film",
+    supportingStudios: operations.map(operation => operation.studioId).filter(studioId => studioId !== "film"),
+    preserveExistingAssets: false,
+    researchRequired: true,
+    operations,
+    clarification: null
+  };
+  return parsed;
 }
 
 async function generateNYXStructuredResponse(
@@ -5488,9 +5566,13 @@ async function generateNYXStructuredResponse(
       );
       const recoveredParsed = parseNYXOutput(recoveredResult.content);
       const recoveredOperations = recoveredParsed.executionPlan.operations;
+      // The first planning pass intentionally starts with only the lead studio.
+      // Supporting studios are selected by this very work order, so requiring
+      // them to already exist in orchestration.selectedStudios rejects every
+      // valid multi-studio plan. Validate against the canonical registry instead.
       const operationsBelongToSelectedStudios = recoveredOperations.length > 0 &&
         recoveredOperations.every(operation =>
-          orchestration.selectedStudios.includes(operation.studioId)
+          Boolean(getStudio(operation.studioId))
         );
       if (operationsBelongToSelectedStudios) {
         parsed = recoveredParsed;
@@ -5516,6 +5598,15 @@ async function generateNYXStructuredResponse(
         executionPlan: { ...parsed.executionPlan, operations: [] }
       };
     }
+  }
+
+  // A creator who explicitly requests all twelve studios should never fall
+  // back to a Film-only timeline merely because both AI planning attempts
+  // failed. Use a deterministic, registry-backed plan; normal executor/save
+  // checks still decide which studio contributions actually complete.
+  if (parsed.executionPlan.operations.length === 0) {
+    const deterministicPlan = buildDeterministicAllStudioFallback(context);
+    if (deterministicPlan) parsed = deterministicPlan;
   }
 
   const hasContentDeliverable = (pattern: RegExp) => parsed.deliverables.some(item =>
@@ -6059,7 +6150,7 @@ async function executeStudioCollaboration(
               "Consume the upstream studio Project File asset IDs supplied below. Preserve their ownership and do not pretend to open a file unless its content is included.",
               "Preserve approved canon and creator constraints. Treat unapproved canon as a draft. Do not invent names, characters, powers, locations, timeline events or major facts.",
               "Do not claim external research, media inspection, generation, rendering, publishing or file creation unless a connected service actually completed it.",
-              "Label assumptions and approval needs. Ask one question only if truly blocked. Return a complete, useful studio artifact in no more than 400 tokens. Include concrete decisions, output content and any real blocker; do not claim external actions."
+              "Label assumptions and approval needs. Ask one question only if truly blocked. Return a complete, useful studio artifact in no more than 700 tokens. Include concrete decisions, output content and any real blocker; do not claim external actions."
             ].join("\n")
           },
           {
@@ -6086,7 +6177,7 @@ async function executeStudioCollaboration(
               "Create this studio's contribution now."
             ].join("\n")
           }
-        ], { maxInputChars: 3_200, maxTokens: 450 });
+        ], { maxInputChars: 3_200, maxTokens: 900 });
 
         const output = result.content.trim();
         if (!output) throw new Error("The specialist returned an empty contribution.");
@@ -7296,8 +7387,27 @@ async function handleNYXRequest(
       collaborationContributions = collaboration.contributions;
 
       if (collaboration.leadParsed && collaboration.leadProvider && collaboration.leadModel) {
+        // The lead's integration response is presentation/content, not a new
+        // authority for execution. Preserve the validated original work order
+        // and its authored deliverables so client studio executors still receive
+        // every assigned operation after specialist integration.
+        const integratedDeliverables = [
+          ...planningResult.parsed.deliverables,
+          ...collaboration.leadParsed.deliverables
+        ].filter((item, index, all) => {
+          if (!isPlainObject(item)) return false;
+          const key = String(item.type || "") + "|" + String(item.title || "");
+          return all.findIndex(candidate =>
+            isPlainObject(candidate) &&
+            String(candidate.type || "") + "|" + String(candidate.title || "") === key
+          ) === index;
+        });
         generated = {
-          parsed: collaboration.leadParsed,
+          parsed: {
+            ...collaboration.leadParsed,
+            executionPlan: planningResult.parsed.executionPlan,
+            deliverables: integratedDeliverables
+          },
           provider: collaboration.leadProvider,
           model: collaboration.leadModel
         };

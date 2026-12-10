@@ -182,7 +182,7 @@ test("Audiobook and Game plans use only operations with connected executors",()=
  const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
  const game=readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
  const audio=readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
- assert.match(audiobook,/\["narrate_chapter", "assemble_audiobook"\]/);
+ assert.match(audiobook,/\["create_document", "narrate_chapter", "assemble_audiobook"\]/);
  assert.match(game,/\["create_document","create_game","create_level","implement_mechanics","test_game"\]/);
  assert.match(audio,/\["create_sound_effect","mix_audio"\]/);
 });
@@ -215,4 +215,40 @@ test("NYX structured planning recovers from provider JSON-mode rejection and out
  assert.match(core,/CURRENT EXECUTION INPUT — use this exact request and orchestration/);
  assert.match(core,/Never invent workspace:\/\/ addresses, output workspace paths, task IDs, saved files, media renders or completed work/);
  assert.match(core,/No studio engines were started and no production outputs were created/);
+});
+
+
+test("planner recovery accepts canonical supporting studios beyond the initial lead-only selection",()=>{
+ assert.match(core,/Validate against the canonical registry instead/);
+ assert.match(core,/recoveredOperations\.every\(operation =>\s*Boolean\(getStudio\(operation\.studioId\)\)\s*\)/);
+});
+
+test("explicit all-twelve production requests receive a deterministic registered-operation fallback",()=>{
+ assert.match(core,/function buildDeterministicAllStudioFallback\(/);
+ assert.match(core,/asksForAllStudios/);
+ assert.match(core,/asksToCreate/);
+ for(const id of ["film","music","books","voice","games","marketing","characters","audio","animation","comedy","audiobooks","research"]){
+  assert.ok(core.includes('make("'+id+'"'),"missing deterministic fallback assignment for "+id);
+ }
+ assert.match(core,/parsed\.executionPlan\.operations\.length === 0/);
+ assert.match(core,/maxTokens: 900/);
+ assert.match(core,/no more than 700 tokens/);
+});
+
+
+test("fallback keeps authored deliverables and operation plan after lead integration",()=>{
+ assert.match(core,/executionPlan: planningResult\.parsed\.executionPlan/);
+ assert.match(core,/planningResult\.parsed\.deliverables/);
+ assert.match(core,/marketing-campaign/);
+ assert.match(core,/comedy-scene/);
+ assert.match(core,/audiobook-narration/);
+ assert.match(core,/screenplay/);
+});
+
+test("Audiobook Studio saves an audiobook-ready text artifact without requiring paid narration",()=>{
+ const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(workspace,/operation\.studioId === "audiobooks" && \["create_document","narrate_chapter","assemble_audiobook"\]/);
+ assert.match(audiobook,/\["create_document", "narrate_chapter", "assemble_audiobook"\]/);
+ assert.match(audiobook,/deliverableType: "audiobook-ready-script"/);
+ assert.match(audiobook,/Audiobook-ready narration saved to NYX Project Files/);
 });

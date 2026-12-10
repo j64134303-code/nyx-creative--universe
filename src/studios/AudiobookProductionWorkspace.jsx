@@ -47,10 +47,35 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
   useEffect(() => {
     if (!execution?.id || execution.studioId !== "audiobooks" || handledExecution.current === execution.id) return;
     const operation = (execution.plan?.operations || []).find(item =>
-      item.studioId === "audiobooks" && ["narrate_chapter", "assemble_audiobook"].includes(item.operation)
+      item.studioId === "audiobooks" && ["create_document", "narrate_chapter", "assemble_audiobook"].includes(item.operation)
     );
     if (!operation) return;
     const params = operation.parameters || {};
+
+    if (operation.operation === "create_document") {
+      handledExecution.current = execution.id;
+      const deliverable = (execution.output?.deliverables || []).find(item =>
+        typeof item.content === "string" && item.content.trim() &&
+        /audiobook|narration/i.test(String(item.type || "") + " " + String(item.title || ""))
+      );
+      if (!deliverable) { setError("Audiobook Studio received the task, but NYX returned no audiobook-ready narration text."); return; }
+      const nextTitle = String(deliverable.title || params.title || title).trim();
+      const text = String(deliverable.content).trim();
+      setTitle(nextTitle);
+      setChapters([{ title: nextTitle, text }]);
+      if (!projectId) { setError("The narration text is ready, but no NYX project is available to save it."); return; }
+      (async () => {
+        setBusy("save"); setError(""); setStatus("Saving audiobook-ready narration to NYX Project Files…");
+        try {
+          const file = new File([text], fileBase(nextTitle) + "-narration.md", { type: "text/markdown;charset=utf-8" });
+          const asset = await saveProjectAsset({ projectId, studioId: "audiobooks", file, assetType: "document", metadata: { deliverableType: "audiobook-ready-script", title: nextTitle, createdFromChat: true } });
+          onProjectSaved?.(asset);
+          setStatus("Audiobook-ready narration saved to NYX Project Files.");
+        } catch (err) { setError(err.message || "Audiobook narration text could not be saved."); setStatus(""); }
+        finally { setBusy(""); }
+      })();
+      return;
+    }
 
     // Assembly is a file operation, not another narration request. Reopen the
     // chapter WAVs already saved in this project and combine them in chapter
