@@ -5437,12 +5437,77 @@ async function generateNYXStructuredResponse(
 
   // Preserve enough of the request, operation contract and project context
   // for a full structured plan; the old 7k limit discarded the executor map.
-  const result = await runNYXIntelligence(
+  let result = await runNYXIntelligence(
     messages,
     { maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }
   );
 
   let parsed = parseNYXOutput(result.content);
+
+  // Recover planner-format failures before returning an empty work order.
+  // A roster or prose-only answer is not executable: ask the same provider
+  // pipeline to convert its own answer into the exact executor contract.
+  const explicitlyRequestsExecution =
+    /\b(create|make|produce|generate|build|edit|revise|render|export|prepare|assemble|write|design|add|remove|split|trim|reorder|animate|mix)\b/i.test(context.message) &&
+    !/\b(don't|do not|never|without)\s+(?:create|make|produce|generate|build|edit|render|export|prepare|write|design)\b/i.test(context.message);
+  if (
+    explicitlyRequestsExecution &&
+    orchestration.selectedStudios.includes(context.studio.id) &&
+    parsed.executionPlan.operations.length === 0
+  ) {
+    try {
+      const recoveryMessages = [
+        ...messages,
+        { role: "assistant" as const, content: result.content.slice(0, 10_000) },
+        {
+          role: "user" as const,
+          content: [
+            "WORK-ORDER RECOVERY — the previous response was a planning roster or prose, not an executable work order.",
+            "Convert the creator's original request into the exact NYX JSON schema already supplied in the system instructions.",
+            "Return JSON only. Do not return a Markdown roster, explanation, or list of studios.",
+            "Preserve the creator's intent, constraints, selected studios, project assets and approval boundaries.",
+            "Populate executionPlan.operations with only real operations supported by the authoritative studio executor contract. Each operation must have the exact canonical studioId, supported operation name, structured parameters and dependencies.",
+            "Do not invent tools, saved assets, file IDs, results or completed work. Do not launch paid services.",
+            "If the request is genuinely conversational or cannot be executed with a supported operation, return an empty operations array and explain the precise blocker in response.",
+            "The creator's original request is the CURRENT EXECUTION INPUT above; do not replace it with this recovery instruction."
+          ].join("\n")
+        }
+      ];
+      const recoveredResult = await runNYXIntelligence(
+        recoveryMessages,
+        { maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }
+      );
+      const recoveredParsed = parseNYXOutput(recoveredResult.content);
+      const recoveredOperations = recoveredParsed.executionPlan.operations;
+      const operationsBelongToSelectedStudios = recoveredOperations.length > 0 &&
+        recoveredOperations.every(operation =>
+          orchestration.selectedStudios.includes(operation.studioId)
+        );
+      if (operationsBelongToSelectedStudios) {
+        parsed = recoveredParsed;
+        result = recoveredResult;
+      } else {
+        parsed = {
+          ...recoveredParsed,
+          response: recoveredParsed.response && recoveredParsed.executionPlan.operations.length === 0
+            ? recoveredParsed.response
+            : "NYX could not recover an executable work order from the planner response. No studio operations or production outputs were started. Please retry once; if it repeats, the AI provider's structured-output response needs investigation.",
+          productionStatus: "requires_service",
+          executionPlan: { ...recoveredParsed.executionPlan, operations: [] }
+        };
+      }
+    } catch (recoveryError) {
+      console.warn("NYX structured work-order recovery failed.", {
+        message: recoveryError instanceof Error ? recoveryError.message : String(recoveryError)
+      });
+      parsed = {
+        ...parsed,
+        response: "NYX received a planning roster instead of an executable work order, and its structured recovery attempt failed. No studio operations or production outputs were started. Please try again later.",
+        productionStatus: "requires_service",
+        executionPlan: { ...parsed.executionPlan, operations: [] }
+      };
+    }
+  }
 
   const hasContentDeliverable = (pattern: RegExp) => parsed.deliverables.some(item =>
     isPlainObject(item) &&

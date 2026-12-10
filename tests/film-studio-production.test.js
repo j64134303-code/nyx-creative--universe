@@ -6,6 +6,16 @@ import { analyzeMotionSequence } from "../src/studios/FilmMotionQuality.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
+test("NYX CORE retries prose or studio-roster responses as executable work orders", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /WORK-ORDER RECOVERY — the previous response was a planning roster or prose/);
+  assert.match(core, /parsed\.executionPlan\.operations\.length === 0/);
+  assert.match(core, /recoveredOperations\.every\(operation =>/);
+  assert.match(core, /orchestration\.selectedStudios\.includes\(operation\.studioId\)/);
+  assert.match(core, /NYX structured work-order recovery failed/);
+  assert.match(core, /productionStatus: "requires_service"/);
+});
+
 test("Film Studio mounts footage retrieval and the conversational timeline editor", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /import VideoRetrievalEngine from "\.\/VideoRetrievalEngine"/);
