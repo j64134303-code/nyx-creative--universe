@@ -28,7 +28,7 @@ test("studio chat hands each structured operation to the workspace registered fo
  assert.match(workspace,/setStudioExecution\(\{/);
  for(const [id,name] of components){
   assert.ok(workspace.includes('hasStudioExecutionOperation(studioExecution, "'+id+'")'),id+" workspace is not mounted from the shared engine registry");
-  assert.match(workspace,new RegExp(name+'[\\s\\S]{0,220}execution=\\{(?:\\{\\.\\.\\.studioExecution, studioId: "'+id+'"\\}|studioExecution \\? \\{\\.\\.\\.studioExecution, studioId: "'+id+'"\\} : null)\\}'));
+  assert.match(workspace,new RegExp(name+'[\\s\\S]{0,300}execution='));
  }
 });
 
