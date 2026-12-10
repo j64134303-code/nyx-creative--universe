@@ -216,3 +216,21 @@ test("NYX structured planning recovers from provider JSON-mode rejection and out
  assert.match(core,/Never invent workspace:\/\/ addresses, output workspace paths, task IDs, saved files, media renders or completed work/);
  assert.match(core,/No studio engines were started and no production outputs were created/);
 });
+
+
+test("planner recovery accepts canonical supporting studios beyond the initial lead-only selection",()=>{
+ assert.match(core,/Validate against the canonical registry instead/);
+ assert.match(core,/recoveredOperations\.every\(operation =>\s*Boolean\(getStudio\(operation\.studioId\)\)\s*\)/);
+});
+
+test("explicit all-twelve production requests receive a deterministic registered-operation fallback",()=>{
+ assert.match(core,/function buildDeterministicAllStudioFallback\(/);
+ assert.match(core,/asksForAllStudios/);
+ assert.match(core,/asksToCreate/);
+ for(const id of ["film","music","books","voice","games","marketing","characters","audio","animation","comedy","audiobooks","research"]){
+  assert.ok(core.includes('make("'+id+'"'),"missing deterministic fallback assignment for "+id);
+ }
+ assert.match(core,/parsed\.executionPlan\.operations\.length === 0/);
+ assert.match(core,/maxTokens: 900/);
+ assert.match(core,/no more than 700 tokens/);
+});
