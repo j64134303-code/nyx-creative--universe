@@ -44,10 +44,17 @@ test("footage retrieval resolves Internet Archive metadata and direct video file
   assert.ok(core.includes("AbortSignal.timeout(45000)"));
 });
 
-test("Film timeline renders media through MediaRecorder and saves project exports", async () => {
+test("Film timeline encodes verified MP4 with WebCodecs and saves project exports", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(editor, /canvas\.captureStream\(frameRate\)/);
-  assert.match(editor, /new MediaRecorder\(stream/);
+  assert.match(editor, /typeof window\.VideoEncoder === "undefined"/);
+  assert.match(editor, /typeof window\.AudioEncoder === "undefined"/);
+  assert.match(editor, /import\("mediabunny"\)/);
+  assert.match(editor, /new Output\(\{ format: new Mp4OutputFormat\(\), target: outputTarget \}\)/);
+  assert.match(editor, /new CanvasSource\(canvas/);
+  assert.match(editor, /new MediaStreamAudioTrackSource\(mixedAudioTrack/);
+  assert.match(editor, /new StreamTarget\(writable/);
+  assert.match(editor, /await output\.finalize\(\)/);
+  assert.match(editor, /verifyRenderedVideoBlob\(blob, total\)/);
   assert.match(editor, /A timeline clip is missing from this project's media library/);
   assert.match(editor, /NYX cannot access/);
   assert.match(editor, /!\["image", "video"\]\.includes\(asset\.asset_type\)/);
@@ -1781,7 +1788,10 @@ test("Film render uses only this production's saved animation and exact speciali
   assert.match(editor, /isCurrentProductionVisual/);
   assert.match(editor, /const requestedAudioIds = requestedStudioAudio\.length/);
   assert.match(editor, /autoCommandId: autoCommand\.id/);
-  assert.match(editor, /requestedOutputFormat === "mp4"/);
+  assert.match(editor, /const mimeType = "video\/mp4"/);
+  assert.match(editor, /const fileExtension = "mp4"/);
+  assert.match(editor, /requestedOutputFormat = String\(autoCommand\?\.outputFormat/);
+  assert.match(editor, /This browser does not provide WebCodecs video encoding/);
   assert.match(editor, /const hasStudioMusic = requestedStudioAudio\.some/);
   assert.match(editor, /const hasStudioSfx = requestedStudioAudio\.some/);
   assert.match(editor, /requestsLibraryAudio = \(wantsSoundEffects && !hasStudioSfx\)/);
