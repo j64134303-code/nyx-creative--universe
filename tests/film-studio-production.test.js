@@ -1639,7 +1639,7 @@ test("Film render confirmations retain the original brief and requested runtime"
   assert.match(workspace, /\["create_timeline", "render_video"\]\.includes\(operation\.operation\)/);
   assert.match(workspace, /buildOriginalVideoPrompt\(projectHistoryMessages, creatorMessage\)/);
   assert.match(workspace, /filmPlanParameters\.targetDuration \?\? filmPlanParameters\.durationSeconds/);
-  assert.match(workspace, /targetDuration: Math\.min\(3600, Math\.max\(15, requestedFilmDuration\)\)/);
+  assert.match(workspace, /targetDuration: Math\\.min\\(3600, Math\\.max\\(0\\.5, requestedFilmDuration\\)\\)/);
   assert.match(workspace, /preserveTimeline: executionPlan\?\.mode !== "create" && executionPlan\?\.preserveExistingAssets !== false && !requestsFreshFilmTimeline/);
   assert.match(workspace, /autoDirector: executionPlan\?\.mode === "create" \|\| requestsFreshFilmTimeline/);
 });
