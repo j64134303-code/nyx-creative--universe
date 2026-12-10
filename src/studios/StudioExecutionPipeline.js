@@ -165,7 +165,7 @@ export const STUDIO_EXECUTION_ROUTES = Object.freeze({
   },
   comedy: {
     component: "ComedyProductionWorkspace",
-    engineModule: "NYX CORE specialist writing + script export",
+    engineModule: "NYX CORE specialist executor write_comedy_scene + ComedyProductionWorkspace script export",
     executionMode: "specialist-content-and-export",
     operations: ["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy", "create_document"]
   },
