@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { STUDIO_EXECUTION_ROUTES, getStudioExecutionRoute, hasStudioExecutionOperation } from "../src/studios/StudioExecutionPipeline.js";
 
 const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
 const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
@@ -8,7 +9,8 @@ const components=[
  ["books","BookProductionWorkspace"],["audiobooks","AudiobookProductionWorkspace"],
  ["music","BeatMakerWorkspace"],["games","GameProductionWorkspace"],["voice","VoiceProductionWorkspace"],
 ["audio","AudioProductionWorkspace"],
- ["animation","AnimationProductionWorkspace"],["marketing","MarketingProductionWorkspace"]
+ ["animation","AnimationProductionWorkspace"],["marketing","MarketingProductionWorkspace"],
+ ["comedy","ComedyProductionWorkspace"],["research","ResearchProductionWorkspace"]
 ];
 
 test("research handoffs are semantic and execute inside the requesting studio project",()=>{
@@ -16,22 +18,17 @@ test("research handoffs are semantic and execute inside the requesting studio pr
  assert.doesNotMatch(core,/const RESEARCH_KEYWORDS/);
  assert.ok(core.includes("function detectSupportingStudios(") && core.includes("return [];"));
  assert.doesNotMatch(core,/STUDIO_KEYWORDS|getStudioMatchScore|matchedKeyword/);
- assert.match(workspace,/execution=\{studioExecution \? \{ \.\.\.studioExecution, studioId: "research" \} : null\}/);
+ assert.ok(workspace.includes('hasStudioExecutionOperation(studioExecution, "research")'));
  assert.match(workspace,/requestingStudioId=\{studioExecution\?\.studioId === "research" \? "research" : studioId\}/);
  assert.match(research,/operation\.parameters\?\.importMedia === true/);
  assert.doesNotMatch(research,/explicitlyRequestsImport=.*test\(nextQuery\)/);
  assert.match(research,/studioId:requestingStudioId/);
 });
-test("studio chat hands its structured execution plan to every production workspace",()=>{
+test("studio chat hands each structured operation to the workspace registered for its engine",()=>{
  assert.match(workspace,/setStudioExecution\(\{/);
  for(const [id,name] of components){
-  if(id==="audio"){
-   assert.match(workspace,/studioId === "audio" \|\| \(studioExecution &&/);
-   assert.match(workspace,/AudioProductionWorkspace[\s\S]{0,220}execution=\{studioExecution \? \{\.\.\.studioExecution, studioId: "audio"\} : null\}/);
-  }else{
-   assert.match(workspace,new RegExp('studioExecution && \\(studioExecution\\.plan\\?\\.operations \\|\\| \\[\\]\\)\\.some\\(operation => operation\\.studioId === "'+id+'"'));
-   assert.match(workspace,new RegExp(name+'[\\s\\S]{0,220}execution=\\{\\{\\.\\.\\.studioExecution, studioId: "'+id+'"\\}\\}'));
-  }
+  assert.ok(workspace.includes('hasStudioExecutionOperation(studioExecution, "'+id+'")'),id+" workspace is not mounted from the shared engine registry");
+  assert.match(workspace,new RegExp(name+'[\\s\\S]{0,300}execution='));
  }
 });
 
@@ -104,7 +101,9 @@ test("research media import uses owner-scoped RLS for asset records and service 
 test("Audio Production executes planner-assigned project mixes and persists a stereo WAV",()=>{
  const audio=readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
  const engine=readFileSync(new URL("../src/studios/AudioStudioEngine.js",import.meta.url),"utf8");
- assert.match(workspace,/\["create_sound_effect","mix_audio"\]\.includes\(operation\.operation\)/);
+ assert.ok(STUDIO_EXECUTION_ROUTES.audio.operations.includes("create_sound_effect"));
+ assert.ok(STUDIO_EXECUTION_ROUTES.audio.operations.includes("mix_audio"));
+ assert.match(workspace,/hasStudioExecutionOperation\(studioExecution, "audio"\)/);
  assert.match(audio,/operation==="mix_audio"/);
  assert.match(audio,/listProjectAssets\(\{projectId\}\)/);
  assert.match(audio,/mixAudioTracks\(loaded/);
@@ -248,8 +247,76 @@ test("fallback keeps authored deliverables and operation plan after lead integra
 
 test("Audiobook Studio saves an audiobook-ready text artifact without requiring paid narration",()=>{
  const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
- assert.match(workspace,/operation\.studioId === "audiobooks" && \["create_document","narrate_chapter","assemble_audiobook"\]/);
+ assert.ok(STUDIO_EXECUTION_ROUTES.audiobooks.operations.includes("create_document"));
+ assert.ok(STUDIO_EXECUTION_ROUTES.audiobooks.operations.includes("narrate_chapter"));
+ assert.ok(STUDIO_EXECUTION_ROUTES.audiobooks.operations.includes("assemble_audiobook"));
+ assert.match(workspace,/hasStudioExecutionOperation\(studioExecution, "audiobooks"\)/);
  assert.match(audiobook,/\["create_document", "narrate_chapter", "assemble_audiobook"\]/);
  assert.match(audiobook,/deliverableType: "audiobook-ready-script"/);
  assert.match(audiobook,/Audiobook-ready narration saved to NYX Project Files/);
 });
+
+
+test("Film and Character engines are invoked by their dedicated execution paths",()=>{
+ assert.ok(workspace.includes("const characterJob = plannedOperations.find"));
+ assert.ok(workspace.includes("generateCharacterReference("));
+ assert.ok(workspace.includes("characterCreated: true, characterAssetId: generatedCharacter.id"));
+ assert.ok(workspace.includes("FilmTimelineEditor"));
+ assert.ok(workspace.includes("setFilmEditCommand("));
+ assert.ok(core.includes("handleCharacterImageGenerationRequest"));
+});
+
+test("all twelve canonical studios resolve to their registered execution engine",()=>{
+ const expected={
+  film:["FilmTimelineEditor","FilmProceduralVisuals.js","create_timeline"],
+  music:["BeatMakerWorkspace","BeatMakerEngine.js","create_beat"],
+  books:["BookProductionWorkspace","BookStudioEngine.js","write_chapter"],
+  voice:["VoiceProductionWorkspace","film_narration","generate_voice"],
+  games:["GameProductionWorkspace","GameStudioEngine.js","create_game"],
+  marketing:["MarketingProductionWorkspace","create_campaign","create_campaign"],
+  characters:["CharacterCreationEngine","character_generate_image","generate_character"],
+  audio:["AudioProductionWorkspace","AudioStudioEngine.js","create_sound_effect"],
+  animation:["AnimationProductionWorkspace","AnimationStudioEngine.js","create_animation"],
+  comedy:["ComedyProductionWorkspace","write_comedy_scene","write_comedy_scene"],
+  audiobooks:["AudiobookProductionWorkspace","AudiobookStudioEngine.js","create_document"],
+  research:["ResearchProductionWorkspace","research_web","research_web"]
+ };
+ assert.equal(Object.keys(STUDIO_EXECUTION_ROUTES).length,12);
+ for(const [studio,[component,engine,operation]] of Object.entries(expected)){
+  const route=STUDIO_EXECUTION_ROUTES[studio];
+  assert.ok(route,studio+" has no engine route");
+  assert.equal(route.component,component);
+  assert.ok(route.engineModule.includes(engine),studio+" has no engine binding");
+  assert.ok(getStudioExecutionRoute({studioId:studio,operation}),studio+" operation is not executable");
+  assert.ok(hasStudioExecutionOperation({plan:{operations:[{studioId:studio,operation}]}},studio));
+ }
+ assert.equal(getStudioExecutionRoute({studioId:"music",operation:"unwired_operation"}),null);
+ assert.equal(hasStudioExecutionOperation({plan:{operations:[{studioId:"music",operation:"unwired_operation"}]}}, "music"),false);
+});
+
+test("each active studio execution carries its resolved engine identity",()=>{
+ assert.ok(workspace.includes("engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode"));
+ assert.ok(workspace.includes("engineRoute: { component: engineRoute.component, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode }"));
+});
+
+test("unregistered studio operations are rejected before they can hang the staged queue", async () => {
+ const pipeline=readFileSync(new URL("../src/studios/StudioExecutionPipeline.js",import.meta.url),"utf8");
+ const workspaceSource=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(pipeline,/export function getStudioExecutionRoute/);
+ assert.match(workspaceSource,/const engineRoute = getStudioExecutionRoute\(sourceOperation\)/);
+ assert.match(workspaceSource,/no registered execution engine for/);
+ assert.match(workspaceSource,/dispatchNextStudioOperation\(\);\s*return;/);
+});
+test("engine diagnostics distinguish connected local renderers from missing external credentials",()=>{
+ const start=core.indexOf("async function handleEngineStatusRequest");
+ const end=core.indexOf("\nasync function handleNYXRequest",start);
+ const handler=core.slice(start,end);
+ assert.match(handler,/id: "music-generation"[\s\S]*status: "built_in_unverified"/);
+ assert.match(handler,/id: "audio-production"[\s\S]*status: "built_in_unverified"/);
+ assert.match(handler,/id: "animation-render"[\s\S]*status: "built_in_unverified"/);
+ assert.match(handler,/id: "game-build"[\s\S]*status: "built_in_unverified"/);
+ assert.match(handler,/id: "character-image-generation"[\s\S]*cloudflareAIConfigured/);
+ assert.match(handler,/id: "book-production"[\s\S]*aiSpecialistConfigured/);
+ assert.doesNotMatch(handler,/id: "music-generation"[^\n]*status: "not_implemented"/);
+});
+

@@ -12,15 +12,15 @@ test("live studio assets use the universal output contract before the next studi
   assert.match(source, /handoffReady:\s*true/);
   assert.match(source, /upstreamAssetIds/);
   assert.match(source, /\.update\(\{ metadata: nextMetadata \}\)/);
-  assert.match(source, /The next studio was not started/);
+  assert.match(source, /Independent stages will continue; dependent stages will be skipped/);
 });
 
 test("each downstream operation receives exact saved upstream asset IDs and a manifest", async () => {
   const source = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(source, /const upstreamAssets = queue\.savedAssets\.filter/);
+  assert.match(source, /const upstreamAssets = selectStudioHandoffAssets\(/);
   assert.match(source, /parameters\.upstreamAssetIds =/);
   assert.match(source, /handoffAssets: upstreamAssetManifest/);
-  assert.match(source, /const studioOrder = \["research", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"\]/);
+  assert.match(source, /orderStudioOperations\(specialistOperations, studioOrder\)/);
 });
 
 

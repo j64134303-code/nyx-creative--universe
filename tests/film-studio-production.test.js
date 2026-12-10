@@ -4,8 +4,69 @@ import { readFile } from "node:fs/promises";
 import { inferTargetRuntime } from "../src/studios/FilmAutoDirector.js";
 import { analyzeMotionSequence } from "../src/studios/FilmMotionQuality.js";
 import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "../src/studios/FilmProceduralVisuals.js";
+import { orderStudioOperations, selectStudioHandoffAssets } from "../src/studios/StudioExecutionPipeline.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
+
+test("studio execution respects declared dependencies instead of only fixed studio order", () => {
+  const operations = [
+    { studioId: "film", operation: "create_timeline", dependsOn: ["music:create_beat", "voice"] },
+    { studioId: "music", operation: "create_beat", dependsOn: [] },
+    { studioId: "voice", operation: "generate_voice", dependsOn: ["books"] },
+    { studioId: "books", operation: "write_chapter", dependsOn: [] }
+  ];
+  const ordered = orderStudioOperations(operations);
+  const index = (studioId) => ordered.findIndex(item => item.studioId === studioId);
+  assert.ok(index("books") < index("voice"));
+  assert.ok(index("voice") < index("film"));
+  assert.ok(index("music") < index("film"));
+});
+
+test("studio handoffs expose only saved assets owned by declared dependencies", () => {
+  const operation = { studioId: "film", operation: "create_timeline", dependsOn: ["voice", "music:create_beat"] };
+  const assets = [
+    { id: "voice-1", studio_id: "voice", asset_type: "audio" },
+    { id: "music-1", studio_id: "music", asset_type: "audio" },
+    { id: "research-1", studio_id: "research", asset_type: "document" },
+    { id: "film-1", studio_id: "film", asset_type: "video" }
+  ];
+  assert.deepEqual(
+    selectStudioHandoffAssets(operation, assets).map(asset => asset.id),
+    ["voice-1", "music-1"]
+  );
+  assert.deepEqual(selectStudioHandoffAssets({ studioId: "film" }, assets), []);
+});
+
+test("studio dependency cycles stop the queue rather than silently running out of order", () => {
+  assert.throws(() => orderStudioOperations([
+    { studioId: "voice", operation: "generate_voice", dependsOn: ["music"] },
+    { studioId: "music", operation: "create_beat", dependsOn: ["voice"] }
+  ]), /dependencies contain a cycle/);
+});
+
+test("missing audiobook narration is isolated as a failed stage instead of cancelling the entire queue", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /audiobooks: required saved Voice narration asset was unavailable/);
+  assert.match(workspace, /Audiobook assembly was skipped because no saved Voice narration was available\. Independent studio stages will continue/);
+  assert.match(workspace, /dispatchNextStudioOperation\(\);\s*return;/);
+});
+
+test("a failed pre-queue Character Studio render is recorded before dependent stages dispatch", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /failedOperations: characterJob && output\.characterCreated !== true/);
+  assert.match(workspace, /studioId: "characters", operation: "generate_character"/);
+});
+
+test("a failed studio blocks only its declared dependants while independent stages can proceed", async () => {
+  const { getFailedStudioDependency } = await import("../src/studios/StudioExecutionPipeline.js");
+  const failed = [{ studioId: "voice", operation: "generate_voice" }];
+  assert.equal(getFailedStudioDependency({
+    studioId: "audiobooks", operation: "assemble_audiobook", dependsOn: ["voice"]
+  }, failed), "voice");
+  assert.equal(getFailedStudioDependency({
+    studioId: "marketing", operation: "create_campaign", dependsOn: ["research"]
+  }, failed), null);
+});
 
 test("NYX CORE retries prose or studio-roster responses as executable work orders", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
@@ -122,6 +183,33 @@ test("Film Studio chat commands can split and reorder timeline clips", async () 
   assert.match(editor, /Number\.isFinite\(autoCommand\.splitAtSeconds\)/);
   assert.match(editor, /autoCommand\.reorderClips === "reverse"/);
   assert.match(editor, /nyx-auto-split-/);
+});
+
+test("deterministic twelve-studio work orders declare real upstream handoff dependencies", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /make\("film", "create_timeline",[\s\S]*?\["research", "characters", "books", "voice", "music", "audio", "animation"\]/);
+  assert.match(core, /make\("voice", "generate_voice",[\s\S]*?\["books", "characters"\]/);
+  assert.match(core, /make\("audio", "create_sound_effect",[\s\S]*?\["music", "voice"\]/);
+  assert.match(core, /make\("animation", "create_animation",[\s\S]*?\["characters"\]/);
+  assert.match(core, /make\("research", "research_web"/);
+});
+
+test("Research provider failures cannot prevent persisted multi-studio work orders", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const taskPlanPosition = core.indexOf("const taskPlan = canonIntent === \"none\"");
+  const researchPosition = core.indexOf("research = await createResearchResult(true, context, client);");
+  assert.ok(taskPlanPosition > 0 && researchPosition > taskPlanPosition, "persist studio tasks before starting optional research");
+  assert.match(core, /NYX research failed; continuing studio execution/);
+  assert.match(core, /Studio execution continued without external research/);
+});
+
+test("Internet Archive event research defines its event scope locally", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const start = core.indexOf("async function searchInternetArchiveVideos");
+  const end = core.indexOf("\nasync function ", start + 1);
+  const archiveSearch = core.slice(start, end > start ? end : undefined);
+  assert.match(archiveSearch, /const isKenyaEventRequest =/);
+  assert.match(archiveSearch, /const eventTerms = isKenyaEventRequest/);
 });
 
 test("Kenya Finance Bill retrieval surfaces five event-matched playable publisher previews", async () => {
@@ -1389,9 +1477,9 @@ test("NYX interprets one authoritative execution plan before Research or studio 
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const handler = core.slice(core.indexOf("async function handleNYXRequest("));
   const planning = handler.indexOf("const planningResult = await generateNYXStructuredResponse(");
-  const research = handler.indexOf("research = await createResearchResult(researchAuthorized, context, client)");
+  const research = handler.indexOf("research = await createResearchResult(true, context, client)");
   const tasks = handler.indexOf("await persistStudioTaskPlan(client, context, orchestration)");
-  assert.ok(planning >= 0 && research > planning && tasks > research);
+  assert.ok(planning >= 0 && tasks > planning && research > tasks);
   assert.match(handler.slice(planning, research), /plannedExecution\.operations\.some\(operation => operation\.studioId === "research"\)/);
   assert.match(core, /function buildOrchestrationFromExecutionPlan\(/);
   assert.match(core, /plan\.operations[\s\S]*\.map\(operation => operation\.studioId\)/);

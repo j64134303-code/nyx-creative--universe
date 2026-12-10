@@ -2414,6 +2414,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
   const terms = buildBroadMediaSearchTerms(message, 10);
   if (!terms.length) return [];
   const isKenyaRequest = /\b(kenya|kenyan)\b/i.test(message);
+  const isKenyaEventRequest = /\b(finance bill|anti.?tax|reject finance bill|protest|demonstration|march|rally|riot|unrest|clash|police brutality|tear gas|water cannon|arrest|strike)\b/i.test(message);
   const isKenyaWide = isKenyaRequest && (
     /\b(finance bill|anti.?tax|reject finance bill)\b/i.test(message) ||
     /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|47 counties|across the country)\b/i.test(message)
@@ -5403,22 +5404,30 @@ function buildDeterministicAllStudioFallback(
   const durationMatch = context.message.match(/\b(\d{1,3})[- ]second\b/i);
   const targetDuration = Math.max(5, Math.min(180, Number(durationMatch?.[1]) || 30));
   const brief = context.message.slice(0, 2_000);
-  const make = (studioId: string, operation: string, parameters: Record<string, unknown>) => ({
-    studioId, operation, parameters: { title, originalRequest: brief, ...parameters }, dependsOn: [] as string[]
+  const make = (
+    studioId: string,
+    operation: string,
+    parameters: Record<string, unknown>,
+    dependsOn: string[] = []
+  ) => ({
+    studioId, operation, parameters: { title, originalRequest: brief, ...parameters }, dependsOn
   });
 
+  // Explicit cross-studio dependencies make the staged handoffs executable.
+  // Research and Music can begin independently; creative and production stages
+  // consume only the saved outputs they actually need.
   const operations = [
-    make("film", "create_timeline", { targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4", createVisuals: true }),
-    make("music", "create_beat", { arrangement: true, bpm: 88, bars: 8, key: "A", scale: "minor", genre: "afrobeat" }),
-    make("books", "write_chapter", { chapterTitle: title + " — Screenplay", brief: "Write the complete concise screenplay and shot-by-shot story." }),
-    make("voice", "generate_voice", { voice: "Daniel", delivery: "warm cinematic male narration", script: "Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning. A small beginning can change everything." }),
-    make("games", "create_game", { mode: "collect", instructions: "Create a playable 2D companion game themed around the film. Use a small beginning, a clear goal, one obstacle and a satisfying finish.", difficulty: "normal" }),
-    make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the short film", audience: "Short-film and inspirational storytelling audiences", tone: "Hopeful and cinematic", copy: "A small idea. One brave step. A whole new beginning. Watch A Small Beginning and remember that every great story starts somewhere.", cta: "Watch the film" }),
-    make("characters", "generate_character", { characterName: title + " — Lead Character", visualPrompt: "Create one original lead character reference consistent with the film brief; preserve a coherent cinematic design.", characterBible: "Create a concise character identity and continuity profile from the creator brief." }),
-    make("audio", "create_sound_effect", { type: "impact", durationSeconds: 2.5, intensity: 0.65 }),
-    make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "title", title: title + " — A Small Beginning" }),
-    make("comedy", "write_comedy_scene", { brief: "Create one short comedy beat only if it fits the film's tone; otherwise provide a restrained entertainment beat." }),
-    make("audiobooks", "create_document", { documentType: "audiobook-ready-script", brief: "Prepare the complete audiobook-ready narration text and pronunciation notes; save the written deliverable without starting another speech-generation request." }),
+    make("film", "create_timeline", { targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4", createVisuals: true }, ["research", "characters", "books", "voice", "music", "audio", "animation"]),
+    make("music", "create_beat", { arrangement: true, bpm: 88, bars: 8, key: "A", scale: "minor", genre: "afrobeat" }, ["research"]),
+    make("books", "write_chapter", { chapterTitle: title + " — Screenplay", brief: "Write the complete concise screenplay and shot-by-shot story." }, ["research", "characters"]),
+    make("voice", "generate_voice", { voice: "Daniel", delivery: "warm cinematic male narration", script: "Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning. A small beginning can change everything." }, ["books", "characters"]),
+    make("games", "create_game", { mode: "collect", instructions: "Create a playable 2D companion game themed around the film. Use a small beginning, a clear goal, one obstacle and a satisfying finish.", difficulty: "normal" }, ["books", "characters", "voice", "music", "audio", "animation"]),
+    make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the short film", audience: "Short-film and inspirational storytelling audiences", tone: "Hopeful and cinematic", copy: "A small idea. One brave step. A whole new beginning. Watch A Small Beginning and remember that every great story starts somewhere.", cta: "Watch the film" }, ["research", "books", "characters", "voice"]),
+    make("characters", "generate_character", { characterName: title + " — Lead Character", visualPrompt: "Create one original lead character reference consistent with the film brief; preserve a coherent cinematic design.", characterBible: "Create a concise character identity and continuity profile from the creator brief." }, ["research"]),
+    make("audio", "create_sound_effect", { type: "impact", durationSeconds: 2.5, intensity: 0.65 }, ["music", "voice"]),
+    make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "title", title: title + " — A Small Beginning" }, ["characters"]),
+    make("comedy", "write_comedy_scene", { brief: "Create one short comedy beat only if it fits the film's tone; otherwise provide a restrained entertainment beat." }, ["books", "characters"]),
+    make("audiobooks", "create_document", { documentType: "audiobook-ready-script", brief: "Prepare the complete audiobook-ready narration text and pronunciation notes; save the written deliverable without starting another speech-generation request." }, ["books", "voice"]),
     make("research", "research_web", { query: title + " creative context and factual references", purpose: "Find relevant, attributable references for the film." })
   ];
 
@@ -7179,6 +7188,8 @@ async function handleEngineStatusRequest(request: Request): Promise<Response> {
     if (!validateRequestOrigin(request)) throw new Error("This application origin is not allowed.");
     await authenticateRequest(request);
     const runwayConfigured = Boolean(Deno.env.get("RUNWAYML_API_SECRET"));
+    const cloudflareAIConfigured = Boolean(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN);
+    const aiSpecialistConfigured = Boolean(GROQ_API_KEY || OPENROUTER_API_KEY);
     const tiktokConfigured = Boolean(Deno.env.get("TIKTOK_CLIENT_KEY") && Deno.env.get("TIKTOK_CLIENT_SECRET") && Deno.env.get("TIKTOK_TOKEN_ENCRYPTION_KEY"));
     let tavilyStatus = TAVILY_API_KEY ? "configured_unverified" : "missing_credentials";
     let tavilyNote = TAVILY_API_KEY
@@ -7224,15 +7235,19 @@ async function handleEngineStatusRequest(request: Request): Promise<Response> {
       { id: "nyx-ai-openrouter", name: "NYX AI — OpenRouter fallback", category: "AI", status: OPENROUTER_API_KEY ? "configured_unverified" : "missing_credentials", note: OPENROUTER_API_KEY ? "API key is present; live model request not tested by this check." : "Add OPENROUTER_API_KEY to Supabase Edge Function secrets." },
       { id: "research-tavily", name: "Web research — Tavily", category: "Research", status: tavilyStatus, note: tavilyNote },
       { id: "video-runway", name: "AI video generation — Runway", category: "Media", status: runwayConfigured ? "configured_unverified" : "missing_credentials", note: runwayConfigured ? "Secret is present; use Film Studio's read-only Runway connection check to verify it. Generation is not tested here." : "Add RUNWAYML_API_SECRET. Paid generations still require your approval." },
+      { id: "character-image-generation", name: "Character image generation — Cloudflare Workers AI", category: "Media", status: cloudflareAIConfigured ? "configured_unverified" : "missing_credentials", note: cloudflareAIConfigured ? "Cloudflare account ID and API token are present. Image generation is not run by this read-only check." : "Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to NYX CORE secrets." },
       { id: "tiktok", name: "TikTok account connection and publishing", category: "Publishing", status: tiktokConfigured ? "configured_unverified" : "missing_credentials", note: tiktokConfigured ? "OAuth secrets are present; connect a creator account in Account and complete TikTok authorization." : "Requires TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET and TIKTOK_TOKEN_ENCRYPTION_KEY, plus TikTok app permissions." },
       { id: "speech-transcription", name: "Speech transcription — Groq Whisper", category: "Audio", status: GROQ_API_KEY ? "configured_unverified" : "missing_credentials", note: GROQ_API_KEY ? "Uses the Groq key; a live transcription has not been tested." : "Requires GROQ_API_KEY." },
-      { id: "video-editor", name: "Browser video editor and export", category: "Media", status: "built_in_unverified", note: "Editor code exists; real mobile MP4 export and long-file reliability still need device testing." },
-      { id: "image-generation", name: "Image generation", category: "Media", status: "not_implemented", note: "No image-generation provider is connected in the current application." },
-      { id: "music-generation", name: "Original music and beat generation", category: "Audio", status: "not_implemented", note: "No music-generation provider is connected. Audio discovery and mixing imported files are separate capabilities." },
-      { id: "text-to-speech", name: "Narration and audiobook text-to-speech", category: "Audio", status: GROQ_API_KEY ? "built_in_unverified" : "missing_credentials", note: GROQ_API_KEY ? "Film narration uses Groq Orpheus speech synthesis; live audio generation must still be tested and may be limited by provider quota." : "Requires GROQ_API_KEY for Groq Orpheus speech synthesis." },
-      { id: "animation-render", name: "Animation rendering", category: "Media", status: "not_implemented", note: "Animation planning exists; no render engine is connected." },
-      { id: "game-build", name: "Game build and runtime", category: "Interactive", status: "not_implemented", note: "Game design workflows exist; no build/runtime service is connected." },
-      { id: "nyx-social", name: "NYX Reels social network", category: "Social", status: "not_implemented", note: "The Reels screen is still a placeholder; feed, follows, comments, likes and messaging are not backed by a social database." }
+      { id: "video-editor", name: "Browser video editor and export", category: "Media", status: "built_in_unverified", note: "FilmTimelineEditor, FilmProceduralVisuals and FilmAudioComposer are connected. Mobile export and long-file playback still need device testing." },
+      { id: "music-generation", name: "Original music and beat generation", category: "Audio", status: "built_in_unverified", note: "BeatMakerWorkspace is connected to BeatMakerEngine for local procedural beats, arrangements, WAV mixes and stems. This is not a sampled-instrument DAW." },
+      { id: "audio-production", name: "Sound effects and multitrack audio", category: "Audio", status: "built_in_unverified", note: "AudioProductionWorkspace is connected to AudioStudioEngine for procedural WAV effects and multitrack stereo mixing." },
+      { id: "text-to-speech", name: "Narration and audiobook text-to-speech", category: "Audio", status: GROQ_API_KEY ? "configured_unverified" : "missing_credentials", note: GROQ_API_KEY ? "Voice and Audiobook workspaces call Groq Orpheus; live generation and quota still need testing." : "Requires GROQ_API_KEY for Groq Orpheus speech synthesis." },
+      { id: "animation-render", name: "Animation rendering", category: "Media", status: "built_in_unverified", note: "AnimationProductionWorkspace is connected to AnimationStudioEngine and browser Canvas/MediaRecorder for short WebM clips. Rigged 2D/3D animation is not provided." },
+      { id: "game-build", name: "Game build and runtime", category: "Interactive", status: "built_in_unverified", note: "GameProductionWorkspace is connected to GameStudioEngine for standalone playable HTML5 Canvas games and project-file preview." },
+      { id: "book-production", name: "Book writing and ebook export", category: "Writing", status: aiSpecialistConfigured ? "configured_unverified" : "missing_credentials", note: "BookProductionWorkspace uses NYX specialist writing plus BookStudioEngine for manuscript and EPUB/TXT/Markdown export." },
+      { id: "marketing-production", name: "Marketing campaign and ad-copy production", category: "Marketing", status: aiSpecialistConfigured ? "configured_unverified" : "missing_credentials", note: "MarketingProductionWorkspace receives NYX specialist deliverables and saves editable campaign drafts. Publishing remains separately authorised." },
+      { id: "comedy-production", name: "Comedy and script production", category: "Writing", status: aiSpecialistConfigured ? "configured_unverified" : "missing_credentials", note: "ComedyProductionWorkspace receives NYX specialist scripts and saves editable production documents." },
+      { id: "audiobook-assembly", name: "Audiobook chapter assembly", category: "Audio", status: "built_in_unverified", note: "AudiobookProductionWorkspace uses AudiobookStudioEngine to validate and combine saved WAV chapters. Fresh long-form playback still needs testing." }
     ];
     return new Response(JSON.stringify({ success: true, checkedAt: new Date().toISOString(), verification: "secret_presence_only", engines }), {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" }
@@ -7362,18 +7377,34 @@ async function handleNYXRequest(
       plannedExecution.operations.some(operation => operation.studioId === "research");
     const orchestration = buildOrchestrationFromExecutionPlan(context, plannedExecution);
 
-    // Research is opt-in at the plan level and requires an explicit Research
-    // operation. Negative instructions and incidental terms cannot start it.
-    research = await createResearchResult(researchAuthorized, context, client);
-
+    // Persist the full work order before optional research. A slow or broken
+    // search provider must never prevent the studio tasks from being recorded.
     // Canon drafting/review is a creator approval stage, not a studio handoff.
     // A single-studio request is handled by one AI call. Do not create a
     // redundant task record or run a second lead-studio integration pass.
-    // Persist handoff plans only when at least one supporting studio is selected.
     if (context.projectId) await markStaleStudioContributions(client, context);
     const taskPlan = canonIntent === "none" && orchestration.selectedStudios.length > 1
       ? await persistStudioTaskPlan(client, context, orchestration)
       : [];
+
+    // Research is opt-in at the plan level and requires an explicit Research
+    // operation. Research is a supporting capability: failure is recorded as
+    // a warning and cannot cancel the validated studio work order.
+    if (researchAuthorized) {
+      try {
+        research = await createResearchResult(true, context, client);
+      } catch (error) {
+        console.error("NYX research failed; continuing studio execution:", error);
+        research = {
+          requested: true,
+          available: false,
+          verified: false,
+          saved: false,
+          saveMessage: "Research could not complete. Studio execution continued without external research.",
+          sources: []
+        };
+      }
+    }
 
     // 6. A single-studio request uses the normal response path.
     // Multi-studio requests skip the preliminary lead call: supporting
