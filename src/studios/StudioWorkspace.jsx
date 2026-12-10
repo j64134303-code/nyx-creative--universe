@@ -12,7 +12,7 @@ import AudioProductionWorkspace from "./AudioProductionWorkspace";
 import AnimationProductionWorkspace from "./AnimationProductionWorkspace";
 import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
 import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
-import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation } from "./FilmProceduralVisuals.js";
+import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "./FilmProceduralVisuals.js";
 
 class FilmWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -1132,7 +1132,7 @@ export default function StudioWorkspace({
       }
       // Recover from an empty/malformed AI plan with the one supported local
       // Film operation. This does not fabricate specialist tasks or use paid APIs.
-      if (!plannedOperations.length && studioId === "film" && isVideoCreationRequest) {
+      if (!plannedOperations.length && studioId === "film" && isExplicitFilmVideoCreationRequest(finalCreatorMessage)) {
         const fallbackOperation = createLocalFilmVideoFallbackOperation(finalCreatorMessage, 30);
         if (fallbackOperation) {
           if (!projectForRequest) {
