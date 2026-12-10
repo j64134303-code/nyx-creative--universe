@@ -1123,8 +1123,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           throw new Error("NYX stopped the export to avoid misrepresenting footage. These saved clips do not have source metadata that verifies Kenya + the 2024 Finance Bill protests: " + unverifiedSources.map(asset => asset.file_name || "unnamed video").join(", ") + ". Their files remain in your project, but they cannot be labelled as that event until genuine event evidence is available.");
         }
       }
-      const width = Number(resolution);
-      const height = aspectRatio === "16:9" ? Math.round(width * 9 / 16) : aspectRatio === "1:1" ? width : Math.round(width * 16 / 9);
+      const evenDimension = value => Math.max(2, Math.round(value / 2) * 2);
+      const width = evenDimension(Number(resolution));
+      const height = aspectRatio === "16:9" ? evenDimension(width * 9 / 16) : aspectRatio === "1:1" ? width : evenDimension(width * 16 / 9);
       const { Output, Mp4OutputFormat, CanvasSource, MediaStreamAudioTrackSource, BufferTarget, StreamTarget, Quality, canEncodeVideo, canEncodeAudio } = await import("mediabunny");
       const frameRateValue = clamp(frameRate, 12, 60);
       const videoQuality = new Quality({ bitrate: Math.max(500000, Number(videoBitrate) * 1000000 || 4000000) });
