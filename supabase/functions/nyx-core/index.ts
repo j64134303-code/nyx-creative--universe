@@ -5925,6 +5925,7 @@ async function executeStudioCollaboration(
     studioName: string;
     status: string;
     output: string;
+    assetId?: string;
   }> = [];
 
   // Give every specialist the actual live research result instead of asking
@@ -6029,7 +6030,7 @@ async function executeStudioCollaboration(
               "Use only the creator brief, shared project context, and dependencies actually assigned to this task. Live research is usable only when the creator explicitly requested research or retrieval; otherwise ignore research context entirely.",
               "Preserve approved canon and creator constraints. Treat unapproved canon as a draft. Do not invent names, characters, powers, locations, timeline events or major facts.",
               "Do not claim external research, media inspection, generation, rendering, publishing or file creation unless a connected service actually completed it.",
-              "Label assumptions and approval needs. Ask one question only if truly blocked. Return a focused contribution in no more than 150 tokens."
+              "Label assumptions and approval needs. Ask one question only if truly blocked. Return a complete, useful studio artifact in no more than 400 tokens. Include concrete decisions, output content and any real blocker; do not claim external actions."
             ].join("\n")
           },
           {
@@ -6053,7 +6054,7 @@ async function executeStudioCollaboration(
               "Create this studio's contribution now."
             ].join("\n")
           }
-        ], { maxInputChars: 3_200, maxTokens: 150 });
+        ], { maxInputChars: 3_200, maxTokens: 450 });
 
         const output = result.content.trim();
         if (!output) throw new Error("The specialist returned an empty contribution.");
@@ -7383,7 +7384,7 @@ async function handleNYXRequest(
                 : "failed",
         tasks: collaborationContributions,
         note: context.projectId
-          ? "Specialist contributions were generated and saved to this project's studio task records. The lead studio integrated the available contributions. A completed AI contribution is not proof that an external media render, download or publish action occurred."
+          ? "Every completed specialist contribution was saved as a versioned Markdown Project File and linked to its studio task. The lead studio integrated the available contributions. A saved written artifact is not proof that an external media render, download or publish action occurred."
           : "Specialist contributions ran for this request but were not saved as project task records because no saved project was selected. A completed AI contribution is not proof that an external media render, download or publish action occurred."
       }
     };
