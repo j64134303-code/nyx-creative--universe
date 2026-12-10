@@ -257,7 +257,7 @@ test("Film and Character engines are invoked by their dedicated execution paths"
  assert.match(workspace,/characterCreated: true, characterAssetId: generatedCharacter\\.id/);
  assert.match(workspace,/FilmTimelineEditor/);
  assert.match(workspace,/setFilmEditCommand\\(/);
- assert.match(core,/action === "character_generate_image"/);
+ assert.match(core,/handleCharacterImageGenerationRequest/);
 });
 
 test("all twelve canonical studios have explicit operation-to-engine routes", async () => {
