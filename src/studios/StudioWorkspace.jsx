@@ -405,6 +405,7 @@ export default function StudioWorkspace({
         artifactContractVersion: 1,
         ownerStudioId: savedStudioId,
         outputStatus: "needs_review",
+        completionStatus: "completed",
         handoffReady: true,
         version: Math.max(1, Number(existingMetadata.version) || 1),
         upstreamAssetIds
