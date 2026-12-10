@@ -5418,7 +5418,7 @@ function buildDeterministicAllStudioFallback(
     make("audio", "create_sound_effect", { type: "impact", durationSeconds: 2.5, intensity: 0.65 }),
     make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "title", title: title + " — A Small Beginning" }),
     make("comedy", "write_comedy_scene", { brief: "Create one short comedy beat only if it fits the film's tone; otherwise provide a restrained entertainment beat." }),
-    make("audiobooks", "assemble_audiobook", { title: title + " — Audiobook", chapterTitle: title, brief: "Assemble only the saved voice-performance WAV from the Voice Studio; report missing saved audio rather than inventing it." }),
+    make("audiobooks", "create_document", { documentType: "audiobook-ready-script", brief: "Prepare the complete audiobook-ready narration text and pronunciation notes; save the written deliverable without starting another speech-generation request." }),
     make("research", "research_web", { query: title + " creative context and factual references", purpose: "Find relevant, attributable references for the film." })
   ];
 
