@@ -2414,6 +2414,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
   const terms = buildBroadMediaSearchTerms(message, 10);
   if (!terms.length) return [];
   const isKenyaRequest = /\b(kenya|kenyan)\b/i.test(message);
+  const isKenyaEventRequest = /\b(finance bill|anti.?tax|reject finance bill|protest|demonstration|march|rally|riot|unrest|clash|police brutality|tear gas|water cannon|arrest|strike)\b/i.test(message);
   const isKenyaWide = isKenyaRequest && (
     /\b(finance bill|anti.?tax|reject finance bill)\b/i.test(message) ||
     /\b(not just|not only|across|throughout|nationwide|countrywide|all counties|47 counties|across the country)\b/i.test(message)
