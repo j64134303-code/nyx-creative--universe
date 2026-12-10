@@ -51,6 +51,12 @@ test("missing audiobook narration is isolated as a failed stage instead of cance
   assert.match(workspace, /dispatchNextStudioOperation\(\);\s*return;/);
 });
 
+test("a failed pre-queue Character Studio render is recorded before dependent stages dispatch", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /failedOperations: characterJob && output\.characterCreated !== true/);
+  assert.match(workspace, /studioId: "characters", operation: "generate_character"/);
+});
+
 test("a failed studio blocks only its declared dependants while independent stages can proceed", async () => {
   const { getFailedStudioDependency } = await import("../src/studios/StudioExecutionPipeline.js");
   const failed = [{ studioId: "voice", operation: "generate_voice" }];
