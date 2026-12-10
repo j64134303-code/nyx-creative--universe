@@ -17,7 +17,7 @@ test("research handoffs are semantic and execute inside the requesting studio pr
  assert.doesNotMatch(core,/const RESEARCH_KEYWORDS/);
  assert.ok(core.includes("function detectSupportingStudios(") && core.includes("return [];"));
  assert.doesNotMatch(core,/STUDIO_KEYWORDS|getStudioMatchScore|matchedKeyword/);
- assert.match(workspace,/execution=\{studioExecution \? \{ \.\.\.studioExecution, studioId: "research" \} : null\}/);
+ assert.ok(workspace.includes('hasStudioExecutionOperation(studioExecution, "research")'));
  assert.match(workspace,/requestingStudioId=\{studioExecution\?\.studioId === "research" \? "research" : studioId\}/);
  assert.match(research,/operation\.parameters\?\.importMedia === true/);
  assert.doesNotMatch(research,/explicitlyRequestsImport=.*test\(nextQuery\)/);
@@ -252,12 +252,12 @@ test("Audiobook Studio saves an audiobook-ready text artifact without requiring 
 
 
 test("Film and Character engines are invoked by their dedicated execution paths",()=>{
- assert.match(workspace,/const characterJob = plannedOperations\\.find/);
- assert.match(workspace,/generateCharacterReference\\(/);
- assert.match(workspace,/characterCreated: true, characterAssetId: generatedCharacter\\.id/);
- assert.match(workspace,/FilmTimelineEditor/);
- assert.match(workspace,/setFilmEditCommand\\(/);
- assert.match(core,/handleCharacterImageGenerationRequest/);
+ assert.ok(workspace.includes("const characterJob = plannedOperations.find"));
+ assert.ok(workspace.includes("generateCharacterReference("));
+ assert.ok(workspace.includes("characterCreated: true, characterAssetId: generatedCharacter.id"));
+ assert.ok(workspace.includes("FilmTimelineEditor"));
+ assert.ok(workspace.includes("setFilmEditCommand("));
+ assert.ok(core.includes("handleCharacterImageGenerationRequest"));
 });
 
 test("all twelve canonical studios have explicit operation-to-engine routes", async () => {
