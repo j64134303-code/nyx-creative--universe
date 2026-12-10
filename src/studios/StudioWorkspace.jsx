@@ -1830,6 +1830,12 @@ export default function StudioWorkspace({
           operations: orderedOperations,
           nextIndex: 0,
           savedAssets: [],
+          // Character Studio runs before the specialist queue so its image can
+          // be handed to dependent stages. Record a failed character render
+          // explicitly; never let dependent work assume a missing image exists.
+          failedOperations: characterJob && output.characterCreated !== true
+            ? [{ studioId: "characters", operation: "generate_character" }]
+            : [],
           knownAssets: savedAssetInventory,
           projectId: projectForRequest,
           filmCommand: null
