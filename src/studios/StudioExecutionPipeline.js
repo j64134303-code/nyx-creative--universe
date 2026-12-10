@@ -89,3 +89,14 @@ export function selectStudioHandoffAssets(operation, assets) {
     return true;
   });
 }
+
+/** Return the first failed declared dependency, if any. */
+export function getFailedStudioDependency(operation, failedOperations) {
+  const dependencies = Array.isArray(operation?.dependsOn) ? operation.dependsOn : [];
+  for (const dependency of dependencies) {
+    if ((Array.isArray(failedOperations) ? failedOperations : []).some(failed =>
+      operationMatchesDependency(failed, dependency)
+    )) return dependency;
+  }
+  return null;
+}
