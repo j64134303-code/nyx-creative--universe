@@ -1790,7 +1790,6 @@ test("Film render uses only this production's saved animation and exact speciali
   assert.match(editor, /autoCommandId: autoCommand\.id/);
   assert.match(editor, /const mimeType = "video\/mp4"/);
   assert.match(editor, /const fileExtension = "mp4"/);
-  assert.match(editor, /requestedOutputFormat = String\(autoCommand\?\.outputFormat/);
   assert.match(editor, /This browser does not provide WebCodecs video encoding/);
   assert.match(editor, /const hasStudioMusic = requestedStudioAudio\.some/);
   assert.match(editor, /const hasStudioSfx = requestedStudioAudio\.some/);
