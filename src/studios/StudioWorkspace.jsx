@@ -13,7 +13,7 @@ import AnimationProductionWorkspace from "./AnimationProductionWorkspace";
 import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
 import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
 import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "./FilmProceduralVisuals.js";
-import { orderStudioOperations, selectStudioHandoffAssets, getFailedStudioDependency, getStudioExecutionRoute } from "./StudioExecutionPipeline.js";
+import { orderStudioOperations, selectStudioHandoffAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation } from "./StudioExecutionPipeline.js";
 
 class FilmWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -3073,27 +3073,27 @@ export default function StudioWorkspace({
             </div>
           </details>
         )}
-        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "books" && ["write_book","write_chapter","format_ebook","revise_manuscript","edit_manuscript"].includes(operation.operation)) && <BookProductionWorkspace
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "books") && <BookProductionWorkspace
           execution={{...studioExecution, studioId: "books"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
         />}
-        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "audiobooks" && ["create_document","narrate_chapter","assemble_audiobook"].includes(operation.operation)) && <AudiobookProductionWorkspace
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "audiobooks") && <AudiobookProductionWorkspace
           execution={{...studioExecution, studioId: "audiobooks"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
         />}
-        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "music" && ["create_beat"].includes(operation.operation)) && <BeatMakerWorkspace
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "music") && <BeatMakerWorkspace
           execution={{...studioExecution, studioId: "music"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
         />}
-        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "games" && ["create_document","create_game","create_level","implement_mechanics","test_game"].includes(operation.operation)) && <GameProductionWorkspace
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "games") && <GameProductionWorkspace
           execution={{...studioExecution, studioId: "games"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
         />}
-        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "voice" && ["generate_voice","direct_performance"].includes(operation.operation)) && <VoiceProductionWorkspace
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "voice") && <VoiceProductionWorkspace
           execution={{...studioExecution, studioId: "voice"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
@@ -3108,23 +3108,23 @@ export default function StudioWorkspace({
             onProjectSaved={handleStudioProjectAssetSaved}
           />
         </details>
-        {(studioId === "audio" || (studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "audio" && ["create_sound_effect","mix_audio"].includes(operation.operation)))) && <AudioProductionWorkspace
+        {(studioId === "audio" || (studioExecution && hasStudioExecutionOperation(studioExecution, "audio"))) && <AudioProductionWorkspace
           execution={studioExecution ? {...studioExecution, studioId: "audio"} : null}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
         />}
-        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "animation" && operation.operation === "create_animation") && <AnimationProductionWorkspace
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "animation") && <AnimationProductionWorkspace
           execution={{...studioExecution, studioId: "animation"}}
           projectId={projectId}
           projectAssets={projectAssets}
           onProjectSaved={handleStudioProjectAssetSaved}
         />}
-        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "marketing" && ["create_campaign","create_content_calendar","write_ad_copy"].includes(operation.operation)) && <MarketingProductionWorkspace
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "marketing") && <MarketingProductionWorkspace
           execution={{...studioExecution, studioId: "marketing"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
         />}
-        {studioExecution && (studioExecution.plan?.operations || []).some(operation => operation.studioId === "comedy" && ["write_sketch","write_standup","write_comedy_scene","revise_comedy","create_document"].includes(operation.operation)) && <ComedyProductionWorkspace
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "comedy") && <ComedyProductionWorkspace
           execution={{...studioExecution, studioId: "comedy"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
