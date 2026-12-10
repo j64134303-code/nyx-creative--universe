@@ -6057,6 +6057,9 @@ async function executeStudioCollaboration(
 
         const output = result.content.trim();
         if (!output) throw new Error("The specialist returned an empty contribution.");
+        const artifact = await persistStudioContributionArtifact(
+          client, context, studio.id, task.id, studio.name + " contribution", output, result.provider, result.model
+        );
 
         if (context.projectId) {
           const { error: saveError } = await client
@@ -6069,7 +6072,9 @@ async function executeStudioCollaboration(
                 provider: result.provider,
                 model: result.model,
                 reviewRequired: true,
-                outputType: "specialist_contribution"
+                outputType: "specialist_contribution",
+                assetId: artifact?.id || null,
+                artifactContractVersion: 1
               }
             })
             .eq("id", task.id)
@@ -6083,7 +6088,8 @@ async function executeStudioCollaboration(
           studioId: studio.id,
           studioName: studio.name,
           status: "completed",
-          output
+          output,
+          ...(artifact?.id ? { assetId: artifact.id } : {})
         };
       } catch (error) {
         const message = error instanceof Error
@@ -6194,6 +6200,9 @@ async function executeStudioCollaboration(
         if (!integratedOutput) {
           throw new Error("The lead studio returned an empty integrated response.");
         }
+        const leadArtifact = await persistStudioContributionArtifact(
+          client, context, leadStudio.id, leadTask.id, leadStudio.name + " integrated output", integratedOutput, integration.provider, integration.model
+        );
 
         if (context.projectId) {
           const { error: saveError } = await client
@@ -6206,7 +6215,9 @@ async function executeStudioCollaboration(
                 provider: integration.provider,
                 model: integration.model,
                 reviewRequired: true,
-                outputType: "integrated_lead_studio_response"
+                outputType: "integrated_lead_studio_response",
+                assetId: leadArtifact?.id || null,
+                artifactContractVersion: 1
               }
             })
             .eq("id", leadTask.id)
@@ -6220,7 +6231,8 @@ async function executeStudioCollaboration(
           studioId: leadStudio.id,
           studioName: leadStudio.name,
           status: "completed",
-          output: integratedOutput
+          output: integratedOutput,
+          ...(leadArtifact?.id ? { assetId: leadArtifact.id } : {})
         });
       } catch (error) {
         const message = error instanceof Error
