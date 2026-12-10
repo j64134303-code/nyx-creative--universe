@@ -253,3 +253,36 @@ test("Audiobook Studio saves an audiobook-ready text artifact without requiring 
  assert.match(audiobook,/deliverableType: "audiobook-ready-script"/);
  assert.match(audiobook,/Audiobook-ready narration saved to NYX Project Files/);
 });
+
+test("all twelve canonical studios have explicit operation-to-engine routes", async () => {
+ const pipeline=await readFile("../src/studios/StudioExecutionPipeline.js");
+ const expected={
+  film:["FilmTimelineEditor","FilmProceduralVisuals.js"],
+  music:["BeatMakerWorkspace","BeatMakerEngine.js"],
+  books:["BookProductionWorkspace","BookStudioEngine.js"],
+  voice:["VoiceProductionWorkspace","film_narration"],
+  games:["GameProductionWorkspace","GameStudioEngine.js"],
+  marketing:["MarketingProductionWorkspace","create_campaign"],
+  characters:["CharacterCreationEngine","character_generate_image"],
+  audio:["AudioProductionWorkspace","AudioStudioEngine.js"],
+  animation:["AnimationProductionWorkspace","AnimationStudioEngine.js"],
+  comedy:["ComedyProductionWorkspace","write_comedy_scene"],
+  audiobooks:["AudiobookProductionWorkspace","AudiobookStudioEngine.js"],
+  research:["ResearchProductionWorkspace","research_web"]
+ };
+ for(const [studio,markers] of Object.entries(expected)){
+  assert.match(pipeline,new RegExp(studio+":\\s*\\{[\\s\\S]{0,500}"+markers[0].replace(/[.*+?^${}()|[\\]\\\\]/g,"\\$&")));
+  for(const marker of markers) assert.ok(pipeline.includes(marker),studio+" is missing its engine binding "+marker);
+ }
+ assert.match(pipeline,/export function getStudioExecutionRoute/);
+ assert.match(pipeline,/route\.operations\.includes\(operation\.operation\)/);
+});
+
+test("unregistered studio operations are rejected before they can hang the staged queue", async () => {
+ const pipeline=await readFile("../src/studios/StudioExecutionPipeline.js");
+ const workspace=await readFile("../src/studios/StudioWorkspace.jsx");
+ assert.match(pipeline,/export function getStudioExecutionRoute/);
+ assert.match(workspace,/const engineRoute = getStudioExecutionRoute\(sourceOperation\)/);
+ assert.match(workspace,/no registered execution engine for/);
+ assert.match(workspace,/dispatchNextStudioOperation\(\);\s*return;/);
+});
