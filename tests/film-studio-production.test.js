@@ -1893,3 +1893,21 @@ test("generic Film video-generation operations use NYX local visual, audio and M
   assert.equal(routeFilmVideoOperationToLocal({ studioId: "film", operation: "search_videos", parameters: {} }).operation, "search_videos");
   assert.equal(routeFilmVideoOperationToLocal({ studioId: "audio", operation: "generate_video", parameters: {} }).operation, "generate_video");
 });
+
+
+test("Every specialist handoff is stored as a shared, idempotent Project File before task completion", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /async function persistStudioContributionArtifact/);
+  assert.match(core, /artifactContractVersion: 1/);
+  assert.match(core, /studioTaskId: taskId/);
+  assert.match(core, /handoffReady: true/);
+  assert.match(core, /\.eq\("metadata->>studioTaskId", taskId\)/);
+  assert.match(core, /\.from\("nyx-project-assets"\)[\s\S]*?\.upload\(storagePath, bytes/);
+  assert.match(core, /asset_type: "document"/);
+  assert.match(core, /assetId: artifact\?\.id \|\| null/);
+  assert.match(core, /assetId: leadArtifact\?\.id \|\| null/);
+  const specialist = core.slice(core.indexOf("const output = result.content.trim()"), core.indexOf("status: \"completed\"", core.indexOf("const output = result.content.trim()")));
+  assert.ok(specialist.indexOf("persistStudioContributionArtifact(") >= 0);
+  assert.ok(specialist.indexOf("persistStudioContributionArtifact(") < specialist.indexOf(".from(\"nyx_studio_tasks\")"));
+  assert.match(core, /Every completed specialist contribution was saved as a versioned Markdown Project File/);
+});
