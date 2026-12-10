@@ -114,6 +114,16 @@ export function resolveFilmVisualDuration(command, fallback = 10) {
  * Route generic video generation into NYX's local Film composition pipeline.
  * This conversion does not invoke an external or paid video provider.
  */
+/** Recognize an explicit creator request to produce a video, independent of planner output. */
+export function isExplicitFilmVideoCreationRequest(message = "") {
+  const brief = String(message || "").trim();
+  if (!brief) return false;
+  const asksToCreate = /\\b(?:create|make|generate|produce|render|build)\\b/i.test(brief);
+  const namesVideo = /\\b(?:video|film|clip|mp4)\\b/i.test(brief);
+  const isDiscussionOnly = /\\b(?:why|what|how|explain|discuss|plan)\\b/i.test(brief) && !asksToCreate;
+  return asksToCreate && namesVideo && !isDiscussionOnly;
+}
+
 /** Build a deterministic local Film work order when the AI planner returns no usable operations. */
 export function createLocalFilmVideoFallbackOperation(message = "", fallbackDuration = 30) {
   const brief = String(message || "").trim();
