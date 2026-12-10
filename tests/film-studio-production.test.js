@@ -18,7 +18,9 @@ test("NYX CORE retries prose or studio-roster responses as executable work order
 });
 
 test("an empty planner response still routes explicit Film video creation to the local timeline", async () => {
-  assert.equal(isExplicitFilmVideoCreationRequest("Create a 5-second video titled NYX test"), true);\n  assert.equal(isExplicitFilmVideoCreationRequest("Why is video production failing?"), false);\n  const operation = createLocalFilmVideoFallbackOperation('Create a 5-second vertical 9:16 video titled “NYX — MP4 TEST”');
+  assert.equal(isExplicitFilmVideoCreationRequest("Create a 5-second video titled NYX test"), true);
+  assert.equal(isExplicitFilmVideoCreationRequest("Why is video production failing?"), false);
+  const operation = createLocalFilmVideoFallbackOperation('Create a 5-second vertical 9:16 video titled “NYX — MP4 TEST”');
   assert.equal(operation.studioId, "film");
   assert.equal(operation.operation, "create_timeline");
   assert.equal(operation.parameters.targetDuration, 5);
