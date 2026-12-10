@@ -1860,7 +1860,7 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
   assert.equal(resolveFilmVisualDuration({ targetDuration: 42 }, 10), 42);
   assert.equal(resolveFilmVisualDuration({}, 7), 7);
   assert.match(audio, /const duration = clamp\(durationSeconds, 0\.5, 300\)/);
-  assert.match(editor, /natural sound\\|tone/);
-  assert.match(audio, /addTone\\(context, 110, 0, duration, 0\\.012, "sine"\\)/);
+  assert.match(editor, /natural sound|tone/);
+  assert.match(audio, /addTone\(context, 110, 0, duration, 0\.012, "sine"\)/);
   assert.doesNotMatch(editor, /Math\.max\(15, Math\.min\(300, Number\(autoCommand\.targetDuration/);
 });
