@@ -5410,15 +5410,15 @@ function buildDeterministicAllStudioFallback(
   const operations = [
     make("film", "create_timeline", { targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4", createVisuals: true }),
     make("music", "create_beat", { arrangement: true, tempo: 88, bars: 8, key: "A", scale: "minor", brief: "Create an original instrumental score for the film." }),
-    make("books", "create_document", { documentType: "screenplay", brief: "Write the complete concise screenplay and shot-by-shot story." }),
-    make("voice", "create_document", { documentType: "narration-script", brief: "Write the final narration and dialogue script with delivery direction. Do not claim a generated voice file." }),
+    make("books", "write_chapter", { chapterTitle: title + " — Screenplay", brief: "Write the complete concise screenplay and shot-by-shot story." }),
+    make("voice", "generate_voice", { voice: "Daniel", delivery: "warm cinematic male narration", script: "Write and narrate a concise 30-second voiceover based on the creator brief. Use the requested target duration; do not add unrequested dialogue." }),
     make("games", "create_game", { genre: "story-driven 2D", brief: "Create a small playable companion concept based on the film's story." }),
     make("marketing", "create_campaign", { brief: "Create a launch campaign, audience, hook, caption and short-form promotion." }),
-    make("characters", "create_character_bible", { brief: "Create the character bible with consistent names, traits, appearance and continuity." }),
+    make("characters", "generate_character", { characterName: title + " — Lead Character", visualPrompt: "Create one original lead character reference consistent with the film brief; preserve a coherent cinematic design.", characterBible: "Create a concise character identity and continuity profile from the creator brief." }),
     make("audio", "create_sound_effect", { brief: "Create an original procedural sound-effect cue suitable for the film." }),
     make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), brief: "Create a short 2D motion-graphics sequence matching the film's visual direction." }),
     make("comedy", "write_comedy_scene", { brief: "Create one short comedy beat only if it fits the film's tone; otherwise provide a restrained entertainment beat." }),
-    make("audiobooks", "create_document", { documentType: "audiobook-ready-script", brief: "Prepare clean audiobook-ready narration text and pronunciation notes; do not claim an audio recording." }),
+    make("audiobooks", "assemble_audiobook", { title: title + " — Audiobook", chapterTitle: title, brief: "Assemble only the saved voice-performance WAV from the Voice Studio; report missing saved audio rather than inventing it." }),
     make("research", "research_web", { query: title + " creative context and factual references", purpose: "Find relevant, attributable references for the film." })
   ];
 
