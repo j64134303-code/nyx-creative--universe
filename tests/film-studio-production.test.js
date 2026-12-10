@@ -1131,7 +1131,7 @@ test("NYX provider call options enforce specialist token and input budgets", asy
   assert.match(core, /const integrationUser = \[/);
   assert.match(core, /successfulContributions\.map\(item =>/);
   assert.match(core, /COMPLETED SPECIALIST CONTRIBUTIONS:/);
-  assert.match(core, /Return a focused contribution in no more than 150 tokens/);
+  assert.match(core, /Return a complete, useful studio artifact in no more than 400 tokens/);
 });
 
 test("Film visual analysis recovers JSON fences and marks missing sampled frames unassessed", async () => {
