@@ -5430,7 +5430,7 @@ function buildDeterministicAllStudioFallback(
   parsed.deliverables = [
     {
       title: title + " — Screenplay",
-      type: "screenplay",
+      type: "script",
       description: "A concise, production-ready 30-second screenplay and shot sequence.",
       content: "TITLE: " + title + "\nFORMAT: Vertical 9:16 · " + targetDuration + " seconds\n\nSCENE 1 — THE IDEA (0–8s)\nA quiet, intimate opening. A person pauses before a blank page or an unfinished idea. Soft morning light.\n\nSCENE 2 — THE FIRST STEP (8–18s)\nA small action begins: the first line is written, the first brushstroke lands, or the first step is taken. Cut closer as confidence grows.\n\nSCENE 3 — MOMENTUM (18–26s)\nThe action becomes movement. The frame opens, the score lifts, and the character moves forward with purpose.\n\nSCENE 4 — THE BEGINNING (26–" + targetDuration + "s)\nHold on the result and reveal the title: A SMALL BEGINNING.\n\nNARRATION: Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning.",
       status: "draft"
