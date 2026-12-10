@@ -12,6 +12,7 @@ import AudioProductionWorkspace from "./AudioProductionWorkspace";
 import AnimationProductionWorkspace from "./AnimationProductionWorkspace";
 import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
 import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
+import { routeFilmVideoOperationToLocal } from "./FilmProceduralVisuals.js";
 
 class FilmWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -1121,6 +1122,14 @@ export default function StudioWorkspace({
       let executionPlan = coreFilmResponse?.executionPlan || null;
 
       let plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+      // Generic AI-video work orders use NYX's local Film pipeline; no paid service is started.
+      const locallyRoutedVideoOperations = plannedOperations.map(operation => routeFilmVideoOperationToLocal(operation, 30));
+      const didRouteLocalVideo = locallyRoutedVideoOperations.some((operation, index) => operation !== plannedOperations[index]);
+      if (didRouteLocalVideo) {
+        plannedOperations = locallyRoutedVideoOperations;
+        executionPlan = { ...executionPlan, operations: plannedOperations };
+        output = { ...output, response: "NYX has routed this video request to the local Film production pipeline. It will create the visual, build the editable timeline, compose local audio, and attempt MP4 export without starting a paid video service." };
+      }
       if (!plannedOperations.length && /###\s*Operations|\*\*Operation:\*\*|asset:\/\//i.test(String(output?.response || ""))) {
         throw new Error("NYX returned a planning roster instead of an executable work order. No studio operations were started and no MP4 was rendered.");
       }
@@ -1733,7 +1742,7 @@ export default function StudioWorkspace({
         const filmPlanParameters = filmOperations
           .reduce((combined, operation) => ({ ...combined, ...(operation.parameters || {}) }), {});
         const allowedFilmParameterKeys = [
-          "title", "subtitle", "captions", "narrationScript", "audioRequests", "audioSearchBrief", "memeOverlayRequested", "memeSearchBrief", "aspectRatio", "colour", "resolution", "outputFormat",
+          "title", "subtitle", "captions", "narrationScript", "audioRequests", "audioSearchBrief", "memeOverlayRequested", "memeSearchBrief", "aspectRatio", "colour", "resolution", "outputFormat", "createVisuals", "visualSpec",
           "frameRate", "videoBitrate", "targetDuration", "clipDuration", "trimStartSeconds",
           "trimEndSeconds", "splitAtSeconds", "reorderClips", "playbackRate", "musicPlaybackRate",
           "zoom", "panX", "panY", "rotation", "blur", "fitMode", "mirrorX", "mirrorY",
@@ -1793,7 +1802,7 @@ export default function StudioWorkspace({
         const normalizedFilmParameters = {
           ...safeFilmPlanParameters,
           ...(Number.isFinite(requestedFilmDuration) && requestedFilmDuration > 0
-            ? { targetDuration: Math.min(3600, Math.max(15, requestedFilmDuration)) }
+            ? { targetDuration: Math.min(3600, Math.max(0.5, requestedFilmDuration)) }
             : {})
         };
         const nextFilmEditCommand = {
