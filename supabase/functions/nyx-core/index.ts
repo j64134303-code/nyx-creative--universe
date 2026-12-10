@@ -5798,6 +5798,114 @@ async function persistStudioTaskPlan(
    persisted before the next handoff begins.
 ------------------------- */
 
+type PersistedStudioArtifact = {
+  id: string;
+  fileName: string;
+  assetType: string;
+  studioId: string;
+  version: number;
+};
+
+async function persistStudioContributionArtifact(
+  client: ReturnType<typeof createUserSupabaseClient>,
+  context: RequestContext,
+  studioId: string,
+  taskId: string,
+  title: string,
+  output: string,
+  provider: string,
+  model: string
+): Promise<PersistedStudioArtifact | null> {
+  if (!context.projectId) return null;
+  const cleanOutput = String(output || "").trim();
+  if (!cleanOutput) throw new Error("A studio cannot complete without a usable output.");
+  if (!isValidUUID(taskId)) throw new Error("The studio task ID is invalid.");
+
+  const { data: existing, error: lookupError } = await client
+    .from("nyx_project_assets")
+    .select("id, file_name, asset_type, studio_id, metadata")
+    .eq("project_id", context.projectId)
+    .eq("user_id", context.user.id)
+    .eq("metadata->>studioTaskId", taskId)
+    .maybeSingle();
+  if (lookupError) throw new Error("NYX could not check whether this studio output was already saved.");
+  if (existing) {
+    return {
+      id: existing.id,
+      fileName: existing.file_name || "studio-contribution.md",
+      assetType: existing.asset_type,
+      studioId: existing.studio_id || studioId,
+      version: Number(existing.metadata?.version || 1)
+    };
+  }
+
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!serviceRoleKey) throw new Error("Secure project-file storage is not configured. The studio output was not marked complete.");
+  const admin = createClient(SUPABASE_URL, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false }
+  });
+  const safeStudio = studioId.replace(/[^a-z0-9-]/gi, "-").toLowerCase();
+  const fileName = safeStudio + "-contribution-" + taskId.slice(0, 8) + ".md";
+  const storagePath = context.user.id + "/" + context.projectId + "/studio-contributions/" + taskId + ".md";
+  const document = [
+    "# " + String(title || studioId + " contribution").slice(0, 160),
+    "",
+    "Studio: " + studioId,
+    "Task: " + taskId,
+    "Created: " + new Date().toISOString(),
+    "Status: Needs review",
+    "",
+    cleanOutput
+  ].join("\n");
+  const bytes = new TextEncoder().encode(document);
+  const { error: uploadError } = await admin.storage
+    .from("nyx-project-assets")
+    .upload(storagePath, bytes, { contentType: "text/markdown; charset=utf-8", upsert: false });
+  if (uploadError) throw new Error("The studio output was generated, but its file could not be stored: " + uploadError.message);
+
+  const metadata = {
+    createdBy: "nyx-universal-studio-handoff",
+    artifactContractVersion: 1,
+    studioTaskId: taskId,
+    ownerStudioId: studioId,
+    outputStatus: "needs_review",
+    handoffReady: true,
+    version: 1,
+    provider,
+    model,
+    rightsStatus: "not_applicable",
+    createdAt: new Date().toISOString()
+  };
+  const { data: asset, error: recordError } = await client
+    .from("nyx_project_assets")
+    .insert({
+      project_id: context.projectId,
+      user_id: context.user.id,
+      studio_id: studioId,
+      asset_type: "document",
+      storage_bucket: "nyx-project-assets",
+      storage_path: storagePath,
+      file_name: fileName,
+      mime_type: "text/markdown",
+      size_bytes: bytes.length,
+      metadata
+    })
+    .select("id, file_name, asset_type, studio_id, metadata")
+    .single();
+
+  if (recordError || !asset) {
+    await admin.storage.from("nyx-project-assets").remove([storagePath]);
+    throw new Error("The studio output reached storage, but its Project Files record could not be saved.");
+  }
+  return {
+    id: asset.id,
+    fileName: asset.file_name,
+    assetType: asset.asset_type,
+    studioId: asset.studio_id,
+    version: Number(asset.metadata?.version || 1)
+  };
+}
+
 async function executeStudioCollaboration(
   client: ReturnType<typeof createUserSupabaseClient>,
   context: RequestContext,
@@ -5806,7 +5914,7 @@ async function executeStudioCollaboration(
   memory: MemoryContext,
   research: ResearchResult
 ): Promise<{
-  contributions: Array<{ taskId: string; studioId: string; studioName: string; status: string; output: string }>;
+  contributions: Array<{ taskId: string; studioId: string; studioName: string; status: string; output: string; assetId?: string }>;
   leadParsed: NYXStructuredOutput | null;
   leadProvider: AIProvider | null;
   leadModel: string | null;
@@ -5817,6 +5925,7 @@ async function executeStudioCollaboration(
     studioName: string;
     status: string;
     output: string;
+    assetId?: string;
   }> = [];
 
   // Give every specialist the actual live research result instead of asking
@@ -5874,7 +5983,7 @@ async function executeStudioCollaboration(
   // Run specialist calls one at a time. Parallel fan-out previously
   // exhausted Groq's shared TPM budget and caused every handoff to fall
   // through to the slower free router. Keep each contribution compact.
-  const specialistResults: Array<{ taskId: string; studioId: string; studioName: string; status: string; output: string }> = [];
+  const specialistResults: Array<{ taskId: string; studioId: string; studioName: string; status: string; output: string; assetId?: string }> = [];
   for (const task of supportingTasks) {
     const specialistResult = await (async (task) => {
       const studio = getStudio(task.studioId);
@@ -5921,7 +6030,7 @@ async function executeStudioCollaboration(
               "Use only the creator brief, shared project context, and dependencies actually assigned to this task. Live research is usable only when the creator explicitly requested research or retrieval; otherwise ignore research context entirely.",
               "Preserve approved canon and creator constraints. Treat unapproved canon as a draft. Do not invent names, characters, powers, locations, timeline events or major facts.",
               "Do not claim external research, media inspection, generation, rendering, publishing or file creation unless a connected service actually completed it.",
-              "Label assumptions and approval needs. Ask one question only if truly blocked. Return a focused contribution in no more than 150 tokens."
+              "Label assumptions and approval needs. Ask one question only if truly blocked. Return a complete, useful studio artifact in no more than 400 tokens. Include concrete decisions, output content and any real blocker; do not claim external actions."
             ].join("\n")
           },
           {
@@ -5945,10 +6054,13 @@ async function executeStudioCollaboration(
               "Create this studio's contribution now."
             ].join("\n")
           }
-        ], { maxInputChars: 3_200, maxTokens: 150 });
+        ], { maxInputChars: 3_200, maxTokens: 450 });
 
         const output = result.content.trim();
         if (!output) throw new Error("The specialist returned an empty contribution.");
+        const artifact = await persistStudioContributionArtifact(
+          client, context, studio.id, task.id, studio.name + " contribution", output, result.provider, result.model
+        );
 
         if (context.projectId) {
           const { error: saveError } = await client
@@ -5961,7 +6073,9 @@ async function executeStudioCollaboration(
                 provider: result.provider,
                 model: result.model,
                 reviewRequired: true,
-                outputType: "specialist_contribution"
+                outputType: "specialist_contribution",
+                assetId: artifact?.id || null,
+                artifactContractVersion: 1
               }
             })
             .eq("id", task.id)
@@ -5975,7 +6089,8 @@ async function executeStudioCollaboration(
           studioId: studio.id,
           studioName: studio.name,
           status: "completed",
-          output
+          output,
+          ...(artifact?.id ? { assetId: artifact.id } : {})
         };
       } catch (error) {
         const message = error instanceof Error
@@ -6086,6 +6201,9 @@ async function executeStudioCollaboration(
         if (!integratedOutput) {
           throw new Error("The lead studio returned an empty integrated response.");
         }
+        const leadArtifact = await persistStudioContributionArtifact(
+          client, context, leadStudio.id, leadTask.id, leadStudio.name + " integrated output", integratedOutput, integration.provider, integration.model
+        );
 
         if (context.projectId) {
           const { error: saveError } = await client
@@ -6098,7 +6216,9 @@ async function executeStudioCollaboration(
                 provider: integration.provider,
                 model: integration.model,
                 reviewRequired: true,
-                outputType: "integrated_lead_studio_response"
+                outputType: "integrated_lead_studio_response",
+                assetId: leadArtifact?.id || null,
+                artifactContractVersion: 1
               }
             })
             .eq("id", leadTask.id)
@@ -6112,7 +6232,8 @@ async function executeStudioCollaboration(
           studioId: leadStudio.id,
           studioName: leadStudio.name,
           status: "completed",
-          output: integratedOutput
+          output: integratedOutput,
+          ...(leadArtifact?.id ? { assetId: leadArtifact.id } : {})
         });
       } catch (error) {
         const message = error instanceof Error
@@ -7263,7 +7384,7 @@ async function handleNYXRequest(
                 : "failed",
         tasks: collaborationContributions,
         note: context.projectId
-          ? "Specialist contributions were generated and saved to this project's studio task records. The lead studio integrated the available contributions. A completed AI contribution is not proof that an external media render, download or publish action occurred."
+          ? "Every completed specialist contribution was saved as a versioned Markdown Project File and linked to its studio task. The lead studio integrated the available contributions. A saved written artifact is not proof that an external media render, download or publish action occurred."
           : "Specialist contributions ran for this request but were not saved as project task records because no saved project was selected. A completed AI contribution is not proof that an external media render, download or publish action occurred."
       }
     };

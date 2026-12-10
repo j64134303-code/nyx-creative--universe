@@ -667,7 +667,7 @@ test("AI provider content accepts text-block arrays as well as plain strings", a
 test("NYX specialist handoffs avoid parallel provider bursts and reject unexecuted tool calls", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /for \(const task of supportingTasks\)/);
-  assert.match(core, /maxInputChars: 3_200, maxTokens: 150/);
+  assert.match(core, /maxInputChars: 3_200, maxTokens: 450/);
   assert.match(core, /tool_choice: "none"/);
   assert.match(core, /unexecuted tool call\(s\)/);
   assert.match(core, /finish reason:/);
@@ -1123,7 +1123,7 @@ test("NYX provider call options enforce specialist token and input budgets", asy
   assert.match(core, /callNYXProviderWithDiagnostics\("groq", messages, boundedOptions\)/);
   assert.match(core, /maxInputChars: options\.maxInputChars \?\? 7_000/);
   assert.match(core, /maxTokens: options\.maxTokens \?\? 500/);
-  assert.match(core, /maxInputChars: 3_200, maxTokens: 150/);
+  assert.match(core, /maxInputChars: 3_200, maxTokens: 450/);
   assert.match(core, /maxInputChars: 7_000, maxTokens: 500/);
   assert.ok(core.includes("{ maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }"));
   assert.match(core, /max_tokens: Math\.max\(150, Math\.min\(4096,/);
@@ -1131,7 +1131,7 @@ test("NYX provider call options enforce specialist token and input budgets", asy
   assert.match(core, /const integrationUser = \[/);
   assert.match(core, /successfulContributions\.map\(item =>/);
   assert.match(core, /COMPLETED SPECIALIST CONTRIBUTIONS:/);
-  assert.match(core, /Return a focused contribution in no more than 150 tokens/);
+  assert.match(core, /Return a complete, useful studio artifact in no more than 400 tokens/);
 });
 
 test("Film visual analysis recovers JSON fences and marks missing sampled frames unassessed", async () => {
@@ -1892,4 +1892,22 @@ test("generic Film video-generation operations use NYX local visual, audio and M
   assert.equal(routed.parameters.outputFormat, "mp4");
   assert.equal(routeFilmVideoOperationToLocal({ studioId: "film", operation: "search_videos", parameters: {} }).operation, "search_videos");
   assert.equal(routeFilmVideoOperationToLocal({ studioId: "audio", operation: "generate_video", parameters: {} }).operation, "generate_video");
+});
+
+
+test("Every specialist handoff is stored as a shared, idempotent Project File before task completion", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /async function persistStudioContributionArtifact/);
+  assert.match(core, /artifactContractVersion: 1/);
+  assert.match(core, /studioTaskId: taskId/);
+  assert.match(core, /handoffReady: true/);
+  assert.match(core, /\.eq\("metadata->>studioTaskId", taskId\)/);
+  assert.match(core, /\.from\("nyx-project-assets"\)[\s\S]*?\.upload\(storagePath, bytes/);
+  assert.match(core, /asset_type: "document"/);
+  assert.match(core, /assetId: artifact\?\.id \|\| null/);
+  assert.match(core, /assetId: leadArtifact\?\.id \|\| null/);
+  const specialist = core.slice(core.indexOf("const output = result.content.trim()"), core.indexOf("status: \"completed\"", core.indexOf("const output = result.content.trim()")));
+  assert.ok(specialist.indexOf("persistStudioContributionArtifact(") >= 0);
+  assert.ok(specialist.indexOf("persistStudioContributionArtifact(") < specialist.indexOf(".from(\"nyx_studio_tasks\")"));
+  assert.match(core, /Every completed specialist contribution was saved as a versioned Markdown Project File/);
 });
