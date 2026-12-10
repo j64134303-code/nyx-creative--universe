@@ -128,7 +128,7 @@ export function isExplicitFilmVideoCreationRequest(message = "") {
 export function createLocalFilmVideoFallbackOperation(message = "", fallbackDuration = 30) {
   const brief = String(message || "").trim();
   if (!brief) return null;
-  const durationMatch = brief.match(/\b(\d+(?:\.\d+)?)\s*(?:seconds?|secs?|s)\b/i);
+  const durationMatch = brief.match(/\b(\d+(?:\.\d+)?)\s*[- ]?\s*(?:seconds?|secs?|s)\b/i);
   const parsedDuration = durationMatch ? Number(durationMatch[1]) : Number(fallbackDuration);
   const targetDuration = Math.max(0.5, Math.min(3600, Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : 30));
   const aspectRatio = /\b16\s*:\s*9\b|\bhorizontal\b|\blandscape\b/i.test(brief)
