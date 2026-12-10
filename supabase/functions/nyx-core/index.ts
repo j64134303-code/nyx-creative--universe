@@ -7363,18 +7363,34 @@ async function handleNYXRequest(
       plannedExecution.operations.some(operation => operation.studioId === "research");
     const orchestration = buildOrchestrationFromExecutionPlan(context, plannedExecution);
 
-    // Research is opt-in at the plan level and requires an explicit Research
-    // operation. Negative instructions and incidental terms cannot start it.
-    research = await createResearchResult(researchAuthorized, context, client);
-
+    // Persist the full work order before optional research. A slow or broken
+    // search provider must never prevent the studio tasks from being recorded.
     // Canon drafting/review is a creator approval stage, not a studio handoff.
     // A single-studio request is handled by one AI call. Do not create a
     // redundant task record or run a second lead-studio integration pass.
-    // Persist handoff plans only when at least one supporting studio is selected.
     if (context.projectId) await markStaleStudioContributions(client, context);
     const taskPlan = canonIntent === "none" && orchestration.selectedStudios.length > 1
       ? await persistStudioTaskPlan(client, context, orchestration)
       : [];
+
+    // Research is opt-in at the plan level and requires an explicit Research
+    // operation. Research is a supporting capability: failure is recorded as
+    // a warning and cannot cancel the validated studio work order.
+    if (researchAuthorized) {
+      try {
+        research = await createResearchResult(true, context, client);
+      } catch (error) {
+        console.error("NYX research failed; continuing studio execution:", error);
+        research = {
+          requested: true,
+          available: false,
+          verified: false,
+          saved: false,
+          saveMessage: "Research could not complete. Studio execution continued without external research.",
+          sources: []
+        };
+      }
+    }
 
     // 6. A single-studio request uses the normal response path.
     // Multi-studio requests skip the preliminary lead call: supporting
