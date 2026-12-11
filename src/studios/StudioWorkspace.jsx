@@ -332,6 +332,7 @@ export default function StudioWorkspace({
           ...queue.filmCommand,
           productionRunId: queue.id,
           ...(generatedVisualAssets.length ? { sourceAssetIds: generatedVisualAssets.map(asset => asset.id) } : {}),
+          createVisuals: generatedVisualAssets.length === 0,
           ...(audioAssetIds.length ? { audioAssetIds } : {})
         });
       }
@@ -351,6 +352,17 @@ export default function StudioWorkspace({
     }
 
     const parameters = { ...(sourceOperation.parameters || {}) };
+    if (sourceOperation.studioId === "animation" && sourceOperation.operation === "create_animation") {
+      const filmOperation = (queue.baseExecution?.plan?.operations || []).find(item =>
+        item?.studioId === "film" && ["create_timeline", "render_video", "generate_video"].includes(item.operation)
+      );
+      const filmParameters = filmOperation?.parameters || {};
+      const requestedDuration = Number(filmParameters.targetDuration ?? filmParameters.durationSeconds ?? filmParameters.duration);
+      if (Number.isFinite(requestedDuration) && requestedDuration > 0) {
+        parameters.durationSeconds = Math.min(30, Math.max(1, requestedDuration));
+      }
+      parameters.title = parameters.title || "A Small Beginning";
+    }
     const upstreamAssets = selectStudioHandoffAssets(
       sourceOperation,
       [...(queue.knownAssets || []), ...(queue.savedAssets || [])]
