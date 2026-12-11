@@ -21,7 +21,7 @@ function safeName(value) {
     .slice(0, 70) || "nyx-comedy-script";
 }
 
-export default function ComedyProductionWorkspace({ execution, projectId, onProjectSaved }) {
+export default function ComedyProductionWorkspace({ execution, projectId, onProjectSaved, onOperationFailed }) {
   const handledExecution = useRef("");
   const [title, setTitle] = useState("NYX Comedy Script");
   const [content, setContent] = useState("");
@@ -44,6 +44,7 @@ export default function ComedyProductionWorkspace({ execution, projectId, onProj
     if (!script) {
       setError("The Comedy Studio received the task, but NYX returned no complete script to display.");
       setStatus("");
+      onOperationFailed?.({studioId:"comedy",operation:operation.operation,error:"NYX returned no complete comedy script."});
       return;
     }
     const nextTitle = String(deliverable.title || operation.parameters?.title || "NYX Comedy Script");
@@ -67,10 +68,13 @@ export default function ComedyProductionWorkspace({ execution, projectId, onProj
         } catch (err) {
           setError(err.message || "Comedy script was generated but could not be saved to Project Files.");
           setStatus("");
+          onOperationFailed?.({studioId:"comedy",operation:operation.operation,error:err.message||"Comedy script save failed."});
         }
       })();
+    } else {
+      onOperationFailed?.({studioId:"comedy",operation:operation.operation,error:"No project is available to save the comedy script."});
     }
-  }, [execution, projectId, onProjectSaved]);
+  }, [execution, projectId, onProjectSaved, onOperationFailed]);
 
   return (
     <section aria-label="Comedy production workspace" style={{ margin: "10px 12px", padding: 13, border: "1px solid #49365f", borderRadius: 13, background: "#120d1a", color: "#eee6f7" }}>
