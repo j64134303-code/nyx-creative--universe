@@ -2123,12 +2123,34 @@ test("Books outputs are matched to the active execution and fallback files stay 
   assert.match(workspace, /executionId: active.executionId/);
 });
 
+
+test("studio operations are durably recorded with explicit dispatch, completion, failure and handoff states", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const migration = await read("../supabase/migrations/20261211163636_nyx_studio_execution_ledger.sql");
+  assert.match(workspace, /persistStudioLedger/);
+  assert.match(workspace, /status: "planned"/);
+  assert.match(workspace, /status: "dispatched"/);
+  assert.match(workspace, /status: "succeeded"/);
+  assert.match(workspace, /status: "failed"/);
+  assert.match(workspace, /status: "skipped"/);
+  assert.match(workspace, /from\("nyx_studio_execution_ledger"\)/);
+  assert.match(workspace, /no_verified_saved_artifact/);
+  assert.match(workspace, /asset\.metadata\?\.artifactValidation\?\.valid !== false/);
+  assert.match(workspace, /studioShowcaseScenePlan/);
+  assert.match(migration, /enable row level security/i);
+  assert.match(migration, /auth\.uid\(\)/);
+  assert.match(migration, /unique \(project_id, execution_id\)/);
+});
+
 test("all-studio showcase requests accept every-studio demonstration language and create a reusable 12-scene plan", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
   assert.match(planner, /every|each/);
   assert.match(planner, /demonstration|showcase/);
   assert.match(planner, /NYX — Twelve Studios at Work/);
+  assert.match(planner, /studioShowcase: false/);
+  assert.match(planner, /parsed\.deliverables = \[\]/);
+  assert.match(planner, /outputs are pending/);
   assert.match(planner, /studioShowcaseSegments/);
   assert.match(planner, /optional/);
 });
@@ -2145,14 +2167,15 @@ test("optional studio handoffs are awaited and shared with Film without blocking
   assert.doesNotMatch(editor, /setClips\(showcaseClips\)/);
 });
 
-test("twelve-studio Film showcase keeps supporting studio failures optional while still waiting for completed handoffs", async () => {
+test("twelve-studio Film showcase requires every specialist output before export", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
   const filmOperation = planner.slice(planner.indexOf('make("film", "create_timeline"'), planner.indexOf('make("music", "create_beat"'));
-  assert.match(filmOperation, /optionalDependsOn|\], \[\s*"research"/);
-  assert.match(filmOperation, /"marketing"\]\)/);
-  const pipeline = await read("../src/studios/StudioExecutionPipeline.js");
-  assert.match(pipeline, /optionalDependsOn/);
+  assert.match(filmOperation, /\}, \["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"\]\)/);
+  assert.doesNotMatch(filmOperation, /optionalDependsOn/);
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /queue\.failedOperations = \[\.\.\.\(queue\.failedOperations \|\| \[\]\), \{/);
+  assert.match(workspace, /studioShowcaseScenePlan/);
 });
 
 test("Film plan parameter validation preserves the showcase scene manifest from the approved work order", async () => {
