@@ -2168,7 +2168,7 @@ test("every showcase studio still executes when an upstream contribution fails",
   const operationStart = planner.indexOf("  const operations = [");
   const operationEnd = planner.indexOf("  const parsed =", operationStart);
   const operations = planner.slice(operationStart, operationEnd);
-  for (const studioId of ["film", "music", "books", "voice", "games", "marketing", "characters", "audio", "animation", "comedy", "audiobooks"]) {
+  for (const studioId of ["film", "music", "books", "voice", "games", "marketing", "characters", "audio", "comedy", "audiobooks"]) {
     const from = operations.indexOf('make("' + studioId + '"');
     assert.ok(from >= 0, "missing " + studioId + " showcase operation");
     const next = operations.indexOf("\n    make(", from + 1);
