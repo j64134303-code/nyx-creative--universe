@@ -5420,7 +5420,7 @@ function buildCompactStudioExecutorContract(): string {
 function buildDeterministicAllStudioFallback(
   context: RequestContext
 ): NYXStructuredOutput | null {
-  const asksForAllStudios = /\b(?:(?:all|every|each)\s+(?:of\s+)?(?:the\s+)?(?:12|twelve)?\s*(?:nyx\s+)?studios|(?:12|twelve)\s+(?:nyx\s+)?studios)\b/i.test(context.message);
+  const asksForAllStudios = /\b(?:(?:all|every|each)\s+(?:of\s+)?(?:the\s+)?(?:12|twelve)?\s*(?:nyx\s+)?studio(?:s)?|(?:12|twelve)\s+(?:nyx\s+)?studios)\b/i.test(context.message);
   const asksForShowcase = /\b(show|see|demonstrat(?:e|ion)|demo|showcase|present|create|make|produce|generate|build|write|design|assemble|render|export)\b/i.test(context.message);
   const namesDemonstration = /\b(demo|demonstration|showcase|doing\s+their\s+jobs?|at\s+work)\b/i.test(context.message);
   if (!asksForAllStudios || !(asksForShowcase || namesDemonstration) || context.studio.id !== "film") return null;
