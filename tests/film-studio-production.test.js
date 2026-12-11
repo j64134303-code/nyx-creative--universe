@@ -185,14 +185,15 @@ test("Film Studio chat commands can split and reorder timeline clips", async () 
   assert.match(editor, /nyx-auto-split-/);
 });
 
-test("deterministic twelve-studio work orders declare real upstream handoff dependencies", async () => {
+test("deterministic twelve-studio work orders declare optional Film handoffs and real upstream dependencies", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.match(core, /optionalDependsOn: string\[\] = \[\]/);
-  assert.match(core, /make\("film", "create_timeline",[\s\S]*?\}, \[\], \["research", "characters", "books", "voice", "music", "audio", "animation"/);
-  assert.match(core, /make\("film", "create_timeline",[\s\S]*?\}, \[\], \["research", "characters", "books", "voice", "music", "audio", "animation"/);
-  assert.match(core, /make\("film", "create_timeline",[\s\S]*?\}, \[\], \["research", "characters", "books", "voice", "music", "audio", "animation"/);
-  assert.match(core, /make\("film", "create_timeline",[\s\S]*?\}, \[\], \["research", "characters", "books", "voice", "music", "audio", "animation"/);
-  assert.match(core, /make\("film", "create_timeline",[\s\S]*?\}, \[\], \["research", "characters", "books", "voice", "music", "audio", "animation"/);
+  assert.ok(core.includes("optionalDependsOn: string[] = []"));
+  assert.ok(core.includes('make("film", "create_timeline"'));
+  assert.ok(core.includes('}, [], ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"])'));
+  assert.ok(core.includes('make("voice", "generate_voice"'));
+  assert.ok(core.includes('make("audio", "create_sound_effect"'));
+  assert.ok(core.includes('make("animation", "create_animation"'));
+  assert.ok(core.includes('make("research", "research_web"'));
 });
 
 test("Research failures cannot block the validated operation plan, and generic text handoffs are not dispatched", async () => {
