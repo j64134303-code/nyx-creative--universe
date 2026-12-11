@@ -2193,3 +2193,16 @@ test("Animation keeps its character continuity requirement but not its Research 
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /canUseLocalAnimationFallback/);
 });
+
+test("Film MP4 export verifies a later seeked frame and actual playback before success", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const verifier = editor.slice(editor.indexOf("async function verifyRenderedVideoBlob"), editor.indexOf("function readVideoDuration"));
+  assert.match(verifier, /loadedmetadata/);
+  assert.match(verifier, /seeked/);
+  assert.match(verifier, /video\.play\(\)/);
+  assert.match(verifier, /playbackAdvanced: true/);
+  assert.match(verifier, /seekVerified: true/);
+  assert.match(editor, /await output\.finalize\(\)/);
+  assert.match(editor, /verifyRenderedVideoBlob\(blob, total\)/);
+  assert.match(editor, /renderCheck\.playableFrame/);
+});
