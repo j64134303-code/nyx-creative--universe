@@ -2271,8 +2271,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             asset.metadata?.handoffReady !== false &&
             Boolean(asset.signedUrl);
         }
-        // For resumed or automatically planned runs, include every verified
-        // visual artifact owned by that run, not just Animation's WebM.
+        // A fresh chat production may consume only assets created by that run.
+        // The explicit source ID list contains its verified specialist handoffs;
+        // resumed runs may resolve all verified visual artifacts by run ID.
+
         if (autoCommand.productionRunId && autoCommand.autoDirector && !autoCommand.preserveTimeline) {
           return asset.metadata?.productionRunId === autoCommand.productionRunId &&
             asset.metadata?.handoffReady !== false &&
