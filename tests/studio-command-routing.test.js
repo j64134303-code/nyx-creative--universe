@@ -240,9 +240,10 @@ test("deterministic fallback keeps planner notes internal and returns only execu
  assert.match(core,/generated = planningResult/);
  assert.match(core,/operations: parsed\.executionPlan\.operations\.filter\(operation =>/);
  assert.match(core,/normalizeNYXDeliverables\(\s*parsed\.deliverables/);
- assert.match(core,/parsed\.deliverables = \[\]/);
- assert.match(core,/internal 12-studio work order/);
- assert.doesNotMatch(core,/parsed\.deliverables = \[[\s\S]*?marketing-campaign/);
+ const fallback=core.slice(core.indexOf("function buildDeterministicAllStudioFallback"),core.indexOf("async function generateNYXStructuredResponse"));
+ assert.match(fallback,/parsed\.deliverables = \[\]/);
+ assert.match(fallback,/internal 12-studio work order/);
+ assert.doesNotMatch(fallback,/marketing-campaign|comedy-scene|audiobook-narration/);
 });
 
 test("Audiobook Studio saves an audiobook-ready text artifact without requiring paid narration",()=>{
