@@ -2288,3 +2288,22 @@ test("Film editor renders separate directed scenes instead of holding one genera
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /"scenePlan", "sceneDirections", "characterBible", "characters", "shotList", "directorNotes"/);
 });
+
+
+test("Film generates a default directed lead even when no character bible is returned", () => {
+  const plan = buildDirectedFilmScenePlan({ targetDuration: 30, prompt: "A short historical drama" });
+  assert.equal(validateDirectedFilmScenePlan(plan).valid, true);
+  assert.ok(plan.scenes.every(scene => scene.characters.length > 0));
+  assert.ok(plan.scenes.some(scene => /walk|confront|raise|survey|stand/i.test(scene.characters[0].action)));
+});
+
+test("Film treats character identity references as canon rather than picture-track footage", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /asset\.metadata\?\.identityReference !== true/);
+  assert.match(editor, /asset\.metadata\?\.deliverableType !== "character-reference-png"/);
+  assert.match(editor, /needsDirectedSceneCoverage/);
+  assert.match(editor, /remainingDuration/);
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /characterBibleHandoff/);
+  assert.match(workspace, /referenceAssetId: asset\.id/);
+});
