@@ -15,6 +15,7 @@ import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
 import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "./FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation } from "./StudioExecutionPipeline.js";
 import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioProductionContract.js";
+import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 
 async function createSpecialistDocumentPreview(asset) {
   const mime = String(asset?.mime_type || "").toLowerCase();
@@ -490,6 +491,7 @@ export default function StudioWorkspace({
     }
 
     const parameters = { ...(sourceOperation.parameters || {}) };
+    if (queue.productionManifest) parameters.productionManifest = queue.productionManifest;
     if (sourceOperation.studioId === "animation" && sourceOperation.operation === "create_animation") {
       const filmOperation = (queue.baseExecution?.plan?.operations || []).find(item =>
         item?.studioId === "film" && ["create_timeline", "render_video", "generate_video"].includes(item.operation)
@@ -567,6 +569,7 @@ export default function StudioWorkspace({
       studioId: operation.studioId,
       engineRoute: { component: engineRoute.component, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode },
       plan: { ...queue.baseExecution.plan, operations: [operation] },
+      productionManifest: queue.productionManifest || null,
       handoffAssets: upstreamAssetManifest,
       handoffAssetRecords: handoffAssets
     });
@@ -2085,6 +2088,15 @@ export default function StudioWorkspace({
             ? [{ studioId: "characters", operation: "generate_character" }]
             : [],
           knownAssets: savedAssetInventory,
+          productionManifest: createNYXProductionManifest({
+            projectId: projectForRequest,
+            productionRunId: baseExecution.id,
+            plan: executionPlan,
+            leadStudio: studioId,
+            brief: finalCreatorMessage,
+            operations: executionPlan?.operations || [],
+            knownAssets: savedAssetInventory
+          }),
           characterAssetIds: output?.characterAssetId ? [output.characterAssetId] : [],
           projectId: projectForRequest,
           filmCommand: null
