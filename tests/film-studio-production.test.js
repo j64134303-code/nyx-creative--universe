@@ -2145,3 +2145,8 @@ test("twelve-studio Film showcase keeps supporting studio failures optional whil
   const pipeline = await read("../src/studios/StudioExecutionPipeline.js");
   assert.match(pipeline, /optionalDependsOn/);
 });
+
+test("Film plan parameter validation preserves the showcase scene manifest from the approved work order", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /"studioShowcase", "studioShowcaseSegments"/);
+});
