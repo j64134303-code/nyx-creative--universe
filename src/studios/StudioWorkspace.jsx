@@ -382,6 +382,11 @@ export default function StudioWorkspace({
           operation: candidate.operation,
           blockedBy: failedDependency
         }];
+        queue.failedOperations = [...(queue.failedOperations || []), {
+          studioId: candidate.studioId,
+          operation: candidate.operation,
+          reason: "dependency_failed"
+        }];
         await persistStudioLedger(queue, candidate, {
           status: "skipped", error_code: "dependency_failed",
           error_message: "Blocked by " + failedDependency, finished_at: new Date().toISOString()
@@ -2347,8 +2352,25 @@ export default function StudioWorkspace({
         const requestedFilmDuration = Number(
           filmPlanParameters.targetDuration ?? filmPlanParameters.durationSeconds ?? filmPlanParameters.timelineDuration ?? filmPlanParameters.duration
         );
+        const studioShowcaseScenePlan = Array.isArray(filmPlanParameters.studioShowcaseSegments)
+          ? filmPlanParameters.studioShowcaseSegments.slice(0, 12).map((segment, index) => ({
+              id: "studio-showcase-" + String(segment.studioId || index + 1),
+              title: String(segment.studioName || "NYX Studio").slice(0, 100),
+              description: String(segment.deliverable || "The studio completes its assigned production work.").slice(0, 500),
+              visualPrompt: "Show the actual saved work from " + String(segment.studioName || "this NYX studio") + ". " + String(segment.deliverable || "").slice(0, 350),
+              shotType: ["wide", "medium", "close-up", "overhead"][index % 4],
+              cameraMovement: ["slow push-in", "lateral tracking", "restrained orbit", "slow pull-back"][index % 4],
+              sceneType: "cinematic",
+              lighting: ["soft key light", "cool studio light", "warm practical light", "dramatic rim light"][index % 4],
+              action: "Reveal and demonstrate the studio's saved production output; keep the sequence focused on its actual contribution.",
+              emotion: ["curiosity", "focus", "creative momentum", "confidence"][index % 4]
+            }))
+          : [];
         const normalizedFilmParameters = {
           ...safeFilmPlanParameters,
+          ...(!safeFilmPlanParameters.scenePlan && studioShowcaseScenePlan.length
+            ? { scenePlan: studioShowcaseScenePlan }
+            : {}),
           ...(Number.isFinite(requestedFilmDuration) && requestedFilmDuration > 0
             ? { targetDuration: Math.min(3600, Math.max(0.5, requestedFilmDuration)) }
             : {})
