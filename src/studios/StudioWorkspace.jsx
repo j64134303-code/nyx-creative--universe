@@ -579,7 +579,7 @@ export default function StudioWorkspace({
     }
     const operation = { ...sourceOperation, parameters };
     const executionId = queue.id + "-operation-" + queue.nextIndex;
-    activeStudioOperationRef.current = { executionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode };
+    activeStudioOperationRef.current = { executionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, requiresExplicitCompletion: ["music", "books"].includes(operation.studioId) };
     setStudioExecution({
       ...queue.baseExecution,
       id: executionId,
@@ -782,6 +782,9 @@ export default function StudioWorkspace({
     if (!currentQueue) return;
     const refreshedAsset = refreshed?.find(item => item.id === asset.id) || contractAsset;
     currentQueue.savedAssets.push(refreshedAsset);
+    // Music and Books can save several deliverables per operation. Wait for
+    // their workspace to confirm the complete output set before releasing dependencies.
+    if (activeOperation.requiresExplicitCompletion) return;
     activeStudioOperationRef.current = null;
     clearStudioExecutionTimeout();
     dispatchNextStudioOperation();
