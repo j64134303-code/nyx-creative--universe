@@ -236,14 +236,13 @@ test("explicit all-twelve production requests receive a deterministic registered
 });
 
 
-test("fallback keeps authored deliverables and returns its operation plan for workspace dispatch",()=>{
+test("deterministic fallback keeps planner notes internal and returns only executable studio operations",()=>{
  assert.match(core,/generated = planningResult/);
  assert.match(core,/operations: parsed\.executionPlan\.operations\.filter\(operation =>/);
  assert.match(core,/normalizeNYXDeliverables\(\s*parsed\.deliverables/);
- assert.match(core,/marketing-campaign/);
- assert.match(core,/comedy-scene/);
- assert.match(core,/audiobook-narration/);
- assert.match(core,/screenplay/);
+ assert.match(core,/parsed\.deliverables = \[\]/);
+ assert.match(core,/internal 12-studio work order/);
+ assert.doesNotMatch(core,/parsed\.deliverables = \[[\s\S]*?marketing-campaign/);
 });
 
 test("Audiobook Studio saves an audiobook-ready text artifact without requiring paid narration",()=>{
