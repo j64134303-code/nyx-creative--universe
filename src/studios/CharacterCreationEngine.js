@@ -71,8 +71,8 @@ export async function generateCharacterReference({ projectId, characterName, pro
         }
       } catch {}
     }
-    detail = String(detail).replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]").slice(0, 500);
-    if (/HTTP\\s+401|HTTP\\s+403|authentication|unauthori[sz]ed|not configured/i.test(detail)) {
+    detail = String(detail).replace(/Bearer\s+\S+/gi, "Bearer [redacted]").slice(0, 500);
+    if (/HTTP\s+401|HTTP\s+403|authentication|unauthori[sz]ed|not configured/i.test(detail)) {
       return localCharacterReference({ projectId, characterName, prompt, characterBible });
     }
     throw new Error(detail);
