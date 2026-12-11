@@ -2205,6 +2205,8 @@ test("all-studio Film export requires every specialist contribution before rende
   assert.doesNotMatch(filmOperation, /optionalDependsOn/);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /queue\.failedOperations = \[\.\.\.\(queue\.failedOperations \|\| \[\]\), \{/);
+  assert.match(workspace, /requireAllStudioOutputs: new Set\(ledgerOperations\.map\(operation => operation\.studioId\)\)\.size === 12/);
+  assert.match(workspace, /animationCompleted && !queue\.requireAllStudioOutputs/);
 });
 
 test("Animation keeps its character continuity requirement but not its Research requirement", async () => {
