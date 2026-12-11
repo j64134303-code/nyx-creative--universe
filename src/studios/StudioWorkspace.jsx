@@ -3384,6 +3384,7 @@ export default function StudioWorkspace({
           execution={{...studioExecution, studioId: "books"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
+          onOperationCompleted={handleStudioOperationCompleted}
           onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "audiobooks") && <AudiobookProductionWorkspace
@@ -3396,6 +3397,7 @@ export default function StudioWorkspace({
           execution={{...studioExecution, studioId: "music"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
+          onOperationCompleted={handleStudioOperationCompleted}
           onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "games") && <GameProductionWorkspace
