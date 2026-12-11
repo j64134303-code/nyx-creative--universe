@@ -464,24 +464,17 @@ export default function App() {
     });
   }, [visibleMessages, generating, page, activeConversation]);
 
+  // New chats open the universal production workspace. Its chatbox is the
+  // single creator control surface; NYX CORE chooses the responsible studios
+  // and StudioWorkspace dispatches their validated operations automatically.
+  // Keep openConversation below for reading legacy chat history.
   const startConversation = (studio) => {
     if (!studio) return;
-
-    const conversation = {
-      id: makeId(),
-      studioId: studio.id,
-      title: "New conversation",
-      messages: [],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-
-    setConversations((previous) => [conversation, ...previous]);
+    setWorkspaceStudioId(studio.id);
     setActiveStudio(studio);
-    setActiveConversation(conversation.id);
     setChatSearch("");
     setChatSearchOpen(false);
-    setPage("chat");
+    setPage("studio-workspace");
   };
 
   const openStudioWorkspace = (studio) => {
