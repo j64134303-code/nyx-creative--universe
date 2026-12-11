@@ -63,9 +63,11 @@ export function validateStudioArtifact(asset, expectedStudioId) {
   if (contract && deliverableType && !contract.deliverables.includes(deliverableType)) errors.push("unsupported_deliverable_type");
   const metadata = asset.metadata && typeof asset.metadata === "object" ? asset.metadata : {};
   if (metadata.handoffReady === false) errors.push("handoff_disabled");
+  if (metadata.qualityStatus === "failed") errors.push("quality_verification_failed");
   if (metadata.rightsStatus === "blocked" || metadata.licenseStatus === "blocked") errors.push("rights_blocked");
   return {
     valid: errors.length === 0,
+    handoffReady: errors.length === 0 && metadata.qualityStatus !== "reference_only" && metadata.handoffReady !== false,
     errors,
     studioId: owner || null,
     deliverableType,
