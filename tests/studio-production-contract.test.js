@@ -33,3 +33,14 @@ test("unsupported media is never promoted to a handoff-ready artifact", () => {
   assert.equal(result.valid, false);
   assert.ok(result.errors.includes("unsupported_deliverable_type"));
 });
+
+test("reference-only research can be saved but is not eligible for a factual handoff",()=>{
+ const result=validateStudioArtifact({id:"r",studio_id:"research",size_bytes:1200,mime_type:"text/markdown",metadata:{qualityStatus:"reference_only"}},"research");
+ assert.equal(result.valid,true);
+ assert.equal(result.handoffReady,false);
+});
+test("failed quality verification blocks artifact handoff",()=>{
+ const result=validateStudioArtifact({id:"x",studio_id:"audio",size_bytes:1200,mime_type:"audio/wav",metadata:{qualityStatus:"failed"}},"audio");
+ assert.equal(result.valid,false);
+ assert.ok(result.errors.includes("quality_verification_failed"));
+});
