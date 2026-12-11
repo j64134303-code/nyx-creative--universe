@@ -12,7 +12,7 @@ test("project engine supports permanent production families beyond a showcase", 
 test("semantic planner project type is resolved without user-facing command keywords", () => {
   assert.equal(resolveNYXProjectType({ projectType: "series" }, "film"), "series");
   assert.equal(resolveNYXProjectType({ productionType: "documentary_film" }, "film"), "documentary");
-  assert.equal(resolveNYXProjectType({}, "games"), "games");
+  assert.equal(resolveNYXProjectType({}, "games"), "game");
 });
 
 test("production manifest preserves dependencies, assets, continuity and project scope", () => {
