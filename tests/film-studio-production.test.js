@@ -2176,3 +2176,11 @@ test("every showcase studio still executes when an upstream contribution fails",
     assert.match(operation, /\}, \[\], \[/, studioId + " must use optional rather than blocking handoffs");
   }
 });
+
+test("Animation keeps its character continuity requirement but not its Research requirement", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
+  assert.ok(planner.includes('make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "title", title: title + " — Studio Showcase" }, ["characters"], ["research"])'));
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /canUseLocalAnimationFallback/);
+});
