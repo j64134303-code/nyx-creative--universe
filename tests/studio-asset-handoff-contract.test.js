@@ -22,7 +22,7 @@ test("each downstream operation receives exact saved upstream asset IDs and a ma
   assert.match(source, /const upstreamAssets = selectStudioHandoffAssets\(/);
   assert.match(source, /parameters\.upstreamAssetIds =/);
   assert.match(source, /handoffAssets: upstreamAssetManifest/);
-  assert.match(source, /orderStudioOperations\([\s\S]*?ledgerOperations\.filter\([\s\S]*?studioOrder\)/);
+  assert.match(source, /orderStudioOperations\([\s\S]*?ledgerOperations\.filter\([\s\S]*?studioOrder\s*\)/);
 });
 
 
