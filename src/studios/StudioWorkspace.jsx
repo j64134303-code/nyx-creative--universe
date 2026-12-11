@@ -387,10 +387,11 @@ export default function StudioWorkspace({
       }
       parameters.title = parameters.title || "A Small Beginning";
     }
-    let upstreamAssets = selectStudioHandoffAssets(
+    const upstreamAssets = selectStudioHandoffAssets(
       sourceOperation,
       [...(queue.knownAssets || []), ...(queue.savedAssets || [])]
     );
+    let handoffAssets = upstreamAssets;
     if (sourceOperation.studioId === "animation" && sourceOperation.operation === "create_animation" &&
         !parameters.characterAssetId && !parameters.referenceAssetId) {
       const characterAsset = [...(queue.knownAssets || []), ...(queue.savedAssets || [])].find(asset =>
@@ -398,11 +399,11 @@ export default function StudioWorkspace({
       );
       if (characterAsset) {
         parameters.characterAssetId = characterAsset.id;
-        if (!upstreamAssets.some(asset => asset.id === characterAsset.id)) upstreamAssets = [...upstreamAssets, characterAsset];
+        if (!handoffAssets.some(asset => asset.id === characterAsset.id)) handoffAssets = [...handoffAssets, characterAsset];
       }
     }
-    const upstreamAssetIds = [...new Set(upstreamAssets.map(asset => asset.id))];
-    const upstreamAssetManifest = upstreamAssets.map(asset => ({
+    const upstreamAssetIds = [...new Set(handoffAssets.map(asset => asset.id))];
+    const upstreamAssetManifest = handoffAssets.map(asset => ({
       id: asset.id,
       studioId: asset.studio_id || asset.studioId || "shared",
       assetType: asset.asset_type || asset.assetType || "unknown",
@@ -415,7 +416,7 @@ export default function StudioWorkspace({
       ...upstreamAssetIds
     ])];
     if (sourceOperation.studioId === "audio" && sourceOperation.operation === "mix_audio") {
-      const completedAudioIds = upstreamAssets
+      const completedAudioIds = handoffAssets
         .filter(asset => asset.asset_type === "audio" && asset.id)
         .map(asset => asset.id);
       parameters.assetIds = [...new Set([
@@ -424,7 +425,7 @@ export default function StudioWorkspace({
       ])];
     }
     if (sourceOperation.studioId === "audiobooks" && sourceOperation.operation === "assemble_audiobook") {
-      const voiceChapterIds = upstreamAssets
+      const voiceChapterIds = handoffAssets
         .filter(asset => asset.asset_type === "audio" && asset.studio_id === "voice" &&
           asset.metadata?.deliverableType === "voice-performance-wav" && asset.id)
         .map(asset => asset.id);
@@ -453,7 +454,7 @@ export default function StudioWorkspace({
       engineRoute: { component: engineRoute.component, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode },
       plan: { ...queue.baseExecution.plan, operations: [operation] },
       handoffAssets: upstreamAssetManifest,
-      handoffAssetRecords: upstreamAssets
+      handoffAssetRecords: handoffAssets
     });
 
     studioExecutionTimeoutRef.current = window.setTimeout(() => {
