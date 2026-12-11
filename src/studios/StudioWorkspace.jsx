@@ -2070,7 +2070,7 @@ export default function StudioWorkspace({
           projectId: projectForRequest,
           productionRunId: null,
           plan: executionPlan,
-          leadStudio: studioId,
+          leadStudio: getStudio(executionPlan?.leadStudio)?.id || studioId,
           brief: finalCreatorMessage,
           operations: executionPlan?.operations || [],
           knownAssets: savedAssetInventory
