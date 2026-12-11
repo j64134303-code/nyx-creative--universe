@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { parseOBJ } from "../src/studios/Animation3DEngine.js";
+import { parseOBJ, create3DAnimationRenderer } from "../src/studios/Animation3DEngine.js";
 const source = await readFile(new URL("../src/studios/Animation3DEngine.js", import.meta.url), "utf8");
 const workspace = await readFile(new URL("../src/studios/AnimationProductionWorkspace.jsx", import.meta.url), "utf8");
 const controls = await readFile(new URL("../src/studios/Animation3DSceneControls.jsx", import.meta.url), "utf8");
@@ -54,4 +54,37 @@ test("the 3D character is a hierarchical articulated skeleton with editable join
 test("OBJ model normalization uses bounded iteration for large models", () => {
   assert.match(source, /const min=\[Infinity,Infinity,Infinity\]/);
   assert.doesNotMatch(source, /Math\.min\(\.\.\.xs\)/);
+});
+
+test("3D renderer draws the articulated skeleton and round-trips joint animation", () => {
+  let drawCalls = 0;
+  const gl = {
+    VERTEX_SHADER:35633,FRAGMENT_SHADER:35632,COMPILE_STATUS:35713,LINK_STATUS:35714,
+    ARRAY_BUFFER:34962,STATIC_DRAW:35044,DEPTH_TEST:2929,CULL_FACE:2884,
+    COLOR_BUFFER_BIT:16384,DEPTH_BUFFER_BIT:256,FLOAT:5126,TRIANGLES:4,
+    createShader:()=>({}),shaderSource:()=>{},compileShader:()=>{},getShaderParameter:()=>true,
+    getShaderInfoLog:()=>"",deleteShader:()=>{},createProgram:()=>({}),attachShader:()=>{},
+    linkProgram:()=>{},getProgramParameter:()=>true,getProgramInfoLog:()=>"",useProgram:()=>{},
+    getAttribLocation:()=>0,getUniformLocation:()=>({}),createBuffer:()=>({}),bindBuffer:()=>{},
+    bufferData:()=>{},enable:()=>{},clearColor:()=>{},viewport:()=>{},clear:()=>{},
+    enableVertexAttribArray:()=>{},vertexAttribPointer:()=>{},uniformMatrix4fv:()=>{},
+    uniform4f:()=>{},drawArrays:()=>{drawCalls++;},deleteBuffer:()=>{},deleteProgram:()=>{}
+  };
+  const listeners = {};
+  const canvas = {width:960,height:540,getContext:()=>gl,addEventListener:(name,fn)=>{listeners[name]=fn;},removeEventListener:()=>{},setPointerCapture:()=>{}};
+  const renderer = create3DAnimationRenderer(canvas);
+  assert.equal(renderer.getSkeleton().bones.length,18);
+  renderer.setPose("wave");
+  renderer.setBoneRotation("rightForearm",[0,0,-0.8]);
+  renderer.setBoneKeyframe("rightForearm",1);
+  const saved=renderer.exportScene();
+  assert.equal(saved.boneKeyframes.length,1);
+  assert.equal(saved.skeleton.pose,"wave");
+  renderer.draw(0.5);
+  assert.ok(drawCalls>=36,"all articulated bone segments and joints should be drawn");
+  renderer.setScene(saved);
+  assert.equal(renderer.getSkeleton().pose,"wave");
+  assert.equal(renderer.getScene().boneKeyframes.length,1);
+  renderer.draw(1);
+  renderer.dispose();
 });
