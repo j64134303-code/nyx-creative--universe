@@ -312,9 +312,15 @@ export default function StudioWorkspace({
       if (queue.filmCommand) {
         const filmOperation = (queue.filmCommand.executionPlan?.operations || [])
           .find(operation => operation.studioId === "film");
-        const animationCompleted = (queue.completedOperations || []).some(item =>
-          item.studioId === "animation" && item.operation === "create_animation"
-        );
+        const animationCompleted =
+          (queue.completedOperations || []).some(item =>
+            item.studioId === "animation" && item.operation === "create_animation"
+          ) ||
+          queue.savedAssets.some(asset =>
+            asset.studio_id === "animation" &&
+            asset.metadata?.deliverableType === "rendered-2d-animation-webm" &&
+            Boolean(asset.id)
+          );
         const filmDependencies = animationCompleted
           ? (filmOperation?.dependsOn || []).filter(dependency => String(dependency).split(":")[0] !== "characters")
           : (filmOperation?.dependsOn || []);
