@@ -418,6 +418,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   const [analysingBeat, setAnalysingBeat] = useState(false);
   const [error, setError] = useState("");
   const [loadedStorageKey, setLoadedStorageKey] = useState("");
+  const [activeProductionRunId, setActiveProductionRunId] = useState(() => {
+    try { return projectId ? localStorage.getItem("nyx-film-active-run-v1-" + projectId) || "" : ""; }
+    catch { return ""; }
+  });
   const [autoExportId, setAutoExportId] = useState("");
   const [autoShotWindows, setAutoShotWindows] = useState({});
   const [autoShotAnalysisCommandId, setAutoShotAnalysisCommandId] = useState("");
@@ -464,7 +468,29 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     lastSnapshotRef.current = next;
     applyEditorSnapshot(next);
   }
-  const storageKey = "nyx-film-timeline-v2-" + (projectId || "unassigned");
+  // A fresh production gets its own durable editor document. Keep the last
+  // production active after the command completes; otherwise clearing the
+  // command would switch back to the legacy project-wide timeline and revive
+  // clips/overlays/audio from an earlier test.
+  const requestedFreshRunId = autoCommand?.autoDirector && !autoCommand?.preserveTimeline
+    ? String(autoCommand.productionRunId || autoCommand.id || "")
+    : "";
+  const effectiveProductionRunId = requestedFreshRunId || activeProductionRunId;
+  const storageKey = effectiveProductionRunId
+    ? "nyx-film-timeline-v3-" + (projectId || "unassigned") + "-" + effectiveProductionRunId
+    : "nyx-film-timeline-v2-" + (projectId || "unassigned");
+  useEffect(() => {
+    if (!projectId) { setActiveProductionRunId(""); return; }
+    try {
+      const savedRunId = localStorage.getItem("nyx-film-active-run-v1-" + projectId) || "";
+      setActiveProductionRunId(savedRunId);
+    } catch { setActiveProductionRunId(""); }
+  }, [projectId]);
+  useEffect(() => {
+    if (!projectId || !requestedFreshRunId) return;
+    try { localStorage.setItem("nyx-film-active-run-v1-" + projectId, requestedFreshRunId); } catch {}
+    setActiveProductionRunId(requestedFreshRunId);
+  }, [projectId, requestedFreshRunId]);
   const canvasRef = useRef(null);
   const previewVideoRef = useRef(null);
   const cancelExportRef = useRef(false);
@@ -1950,6 +1976,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const requiresVerifiedKenyaFinanceBillEvidence = /\bkenya\b/i.test(prompt) && /\bfinance bill\b/i.test(prompt);
     const sourceVideos = assets.filter(asset =>
       asset.asset_type === "video" && asset.signedUrl &&
+      // New productions may analyse only footage created for this exact run.
+      // Project-wide media remains available in Project Files, but is never
+      // silently treated as footage for a different production.
+      (!autoCommand.productionRunId || autoCommand.preserveTimeline ||
+        asset.metadata?.productionRunId === autoCommand.productionRunId) &&
       hasRequestedActionEvidence(asset, prompt) && hasRequestedSubjectEvidence(asset, prompt) &&
       (!requiresVerifiedKenyaFinanceBillEvidence || hasVerifiedKenyaFinanceBillEvidence(asset))
     );
