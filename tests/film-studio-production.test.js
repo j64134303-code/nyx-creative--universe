@@ -1964,7 +1964,7 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
   const visuals = await read("../src/studios/FilmProceduralVisuals.js");
   const audio = await read("../src/studios/FilmAudioComposer.js");
   assert.match(editor, /createProceduralFilmVisual/);
-  assert.match(editor, /canCreateNativeVisual = !forceAudioOnly && !requiresRealFootage && !requiresVerifiedKenyaFinanceBillEvidence/);
+  assert.match(editor, /canCreateNativeVisual = autoCommand\.studioShowcase !== true && !forceAudioOnly && !requiresRealFootage/);
   assert.match(editor, /onSaveVisual\(visualFile/);
   assert.match(editor, /setClips\(\[\{ id: savedVisual\.id/);
   assert.match(editor, /setAutoExportId\(autoCommand\.id\)/);
@@ -2067,7 +2067,8 @@ test("fresh Film runs exclude stale project footage and size the animation hando
   assert.match(workspace, /createVisuals: generatedVisualAssets\.length === 0/);
   assert.match(editor, /A fresh chat production may consume only assets created by that run/);
   assert.match(editor, /asset\.metadata\?\.productionRunId === autoCommand\.productionRunId/);
-  assert.match(editor, /asset\.metadata\?\.deliverableType === "rendered-2d-animation-webm"/);
+  assert.match(editor, /asset\.metadata\?\.handoffReady !== false/);
+  assert.match(editor, /\["image", "video"\]\.includes\(asset\.asset_type\)/);
 });
 
 
