@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { estimateFrameTranslation, estimateRobustCameraMotion, trackVisualSubject, calculateReframeCrop, createPersonSegmenter, personBoundsFromMask, applyPersonMaskToImageData, extractPersonSegmentation, interpolateMotionCompensatedFrames, evaluateKeyframeCurves } from "./FilmAdvancedEffects";
 import { createRifeInterpolator } from "./FilmRifeInterpolation";
-import { analyzeVideoShotWindows, buildAutomaticEditPlan } from "./FilmAutoDirector";
+import { analyzeVideoShotWindows, buildAutomaticEditPlan, inferTargetRuntime } from "./FilmAutoDirector";
 import { createFilmAudioFile } from "./FilmAudioComposer";
 import { analyzeMotionSequence } from "./FilmMotionQuality";
 import { supabase } from "../lib/supabase";
@@ -2374,13 +2374,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       ? preservedTimelineClips.map(clip => visualAssets.find(asset => asset.id === clip.id)).filter(Boolean)
       : visualAssets;
     const defaultDirectedShotDuration = /energetic|exciting|fast.?paced|action|quick cuts|beat.?sync/i.test(prompt) ? 2.8 : /cinematic|documentary|travel film|film look|storytelling/i.test(prompt) ? 5.5 : 4;
-    const requestedDirectedRuntime = resolveFilmVisualDuration(autoCommand, 60);
     const existingVisualCoverageSeconds = visualAssets.reduce((sum, asset) => {
       const duration = asset.asset_type === "video"
         ? Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds ?? asset.metadata?.duration ?? 0)
         : Number(asset.metadata?.sceneDurationSeconds || autoCommand.clipDuration || defaultDirectedShotDuration);
       return sum + (Number.isFinite(duration) && duration > 0 ? duration : 0);
     }, 0);
+    const requestedDirectedRuntime = Number(autoCommand.targetDuration) > 0
+      ? resolveFilmVisualDuration(autoCommand, 60)
+      : inferTargetRuntime(prompt, existingVisualCoverageSeconds);
     const needsDirectedSceneCoverage = autoCommand.autoDirector === true &&
       !forceAudioOnly && !requiresRealFootage && !requiresVerifiedKenyaFinanceBillEvidence &&
       autoCommand.studioShowcase !== true && Boolean(projectId && onSaveVisual) &&
@@ -2415,7 +2417,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             if (autoCommand.studioShowcase === true) {
               throw new Error("No verified visual output was handed off by the specialist studios. NYX will not substitute decorative showcase panels for real work.");
             }
-            const targetDuration = resolveFilmVisualDuration(autoCommand, 60);
+            const targetDuration = requestedDirectedRuntime;
             const existingClips = [];
             let existingSeconds = 0;
             for (const asset of orderedVisualAssets) {
