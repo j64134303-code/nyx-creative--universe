@@ -270,7 +270,9 @@ export default function StudioWorkspace({
   studioId,
   onBack,
   onResult,
-  onResearch
+  onResearch,
+  chatOnly = false,
+  newProjectOnStart = false
 }) {
   const studio = getStudio(studioId);
   const [messages, setMessages] = useState([]);
@@ -293,6 +295,7 @@ export default function StudioWorkspace({
   const [dictating, setDictating] = useState(false);
   const [projects, setProjects] = useState([]);
   const [projectId, setProjectId] = useState(() => {
+    if (newProjectOnStart) return "";
     try { return localStorage.getItem("nyx-active-project-id") || ""; } catch { return ""; }
   });
   const [projectsLoading, setProjectsLoading] = useState(true);
@@ -820,6 +823,15 @@ export default function StudioWorkspace({
     listUserProjects()
       .then(async items => {
         if (!active) return;
+        if (newProjectOnStart) {
+          // A new chat is a new production run. Never inherit the browser's
+          // previously selected project: its clips, overlays and audio are
+          // valid only when the creator explicitly reopens that project.
+          try { localStorage.removeItem("nyx-active-project-id"); } catch {}
+          setProjects(items.filter(item => !readHiddenIds(APP_HIDDEN_PROJECTS_KEY).has(item.id)));
+          setProjectId("");
+          return;
+        }
         if (localStorage.getItem("nyx-app-project-reset-v1") !== "1") {
           hideIdsInApp(APP_HIDDEN_PROJECTS_KEY, items.map(item => item.id));
           try { localStorage.setItem("nyx-app-project-reset-v1", "1"); } catch {}
@@ -873,7 +885,7 @@ export default function StudioWorkspace({
       .catch(err => { if (active) setError(err.message || "Could not load saved projects."); })
       .finally(() => { if (active) setProjectsLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [newProjectOnStart]);
 
   useEffect(() => {
     let active = true;
@@ -2370,7 +2382,7 @@ export default function StudioWorkspace({
   ];
 
   return (
-    <main className={`nyx-studio-workspace ${historyOpen ? "nyx-studio-menu-open" : ""}`}>
+    <main className={`nyx-studio-workspace ${historyOpen ? "nyx-studio-menu-open" : ""} ${chatOnly ? "nyx-chat-only" : ""}`}>
       <style>{`
         .nyx-studio-workspace {
           min-height: 100vh;
@@ -2386,6 +2398,14 @@ export default function StudioWorkspace({
         .nyx-studio-workspace * {
           box-sizing: border-box;
         }
+        /* Chat-only entry points keep every specialist engine mounted for
+           execution, while the creator sees one conversational control. */
+        .nyx-studio-workspace.nyx-chat-only .nyx-history-toggle,
+        .nyx-studio-workspace.nyx-chat-only .nyx-research-shortcut { display: none !important; }
+        .nyx-studio-workspace.nyx-chat-only .nyx-chat-content > :not(.nyx-chat-scroll):not(.nyx-chat-composer):not(.nyx-chat-error):not(.nyx-thread-meta) { display: none !important; }
+        .nyx-studio-workspace.nyx-chat-only .nyx-chat-content { min-height: 0; flex: 1 1 auto; }
+        .nyx-studio-workspace.nyx-chat-only .nyx-chat-scroll { flex: 1 1 auto; min-height: 0; }
+        .nyx-studio-workspace.nyx-chat-only .nyx-chat-composer { flex: 0 0 auto; }
 
         /* The studio menu is a real full-screen page, not a drawer over the chat. */
         .nyx-studio-workspace.nyx-studio-menu-open {
@@ -2992,7 +3012,7 @@ export default function StudioWorkspace({
 
         <div className="nyx-chat-heading">
           <small>NYX CREATIVE STUDIO</small>
-          <h1>{studio.name}</h1>
+          <h1>{chatOnly ? "NYX" : studio.name}</h1>
           <p>{studio.category}</p>
         </div>
         {studioId !== "film" && <button
