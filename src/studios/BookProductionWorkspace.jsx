@@ -17,7 +17,7 @@ function safeName(value) {
   return String(value || "nyx-book").normalize("NFKD").replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "nyx-book";
 }
 
-export default function BookProductionWorkspace({ projectId, onProjectSaved, execution }) {
+export default function BookProductionWorkspace({ projectId, onProjectSaved, onOperationFailed, execution }) {
   const handledExecution = useRef("");
   const [title, setTitle] = useState("Untitled Book");
   const [author, setAuthor] = useState("");
@@ -77,7 +77,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, exe
     );
     if (!deliverables.length) {
       handledExecution.current = execution.id;
-      setError("The chat request reached Books, but NYX did not return complete chapter text to save.");
+      setError("The chat request reached Books, but NYX did not return complete chapter text to save."); onOperationFailed?.({studioId:"books",operation:operation.operation,error:"No complete book chapter text was returned.",message:"Books could not create a saved manuscript. Independent studios will continue."});
       return;
     }
     handledExecution.current = execution.id;
@@ -92,7 +92,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, exe
     setTitle(nextBook.title); setAuthor(nextBook.author); setDescription(nextBook.description);
     setLanguage(nextBook.language); setChapters(nextBook.chapters); setActiveChapter(0);
     setStatus("Book content generated from your chat instruction. Saving the manuscript and ebook…");
-    if (!projectId) { setError("Book content was generated, but no project is available to save it."); return; }
+    if (!projectId) { const reason="No project is available to save the manuscript."; setError("Book content was generated, but "+reason); onOperationFailed?.({studioId:"books",operation:operation.operation,error:reason}); return; }
     (async () => {
       setBusy("save");
       try {
@@ -105,7 +105,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, exe
           onProjectSaved?.(epubAsset);
           setStatus("Book manuscript and EPUB generated from chat and saved to NYX Project Files.");
         } else setStatus("Book manuscript saved. Add any missing book details to export the EPUB.");
-      } catch (err) { setError(err.message || "Book content generated but could not be saved."); }
+      } catch (err) { setError(err.message || "Book content generated but could not be saved."); onOperationFailed?.({studioId:"books",operation:operation.operation,error:err.message||"Book manuscript save failed."}); }
       finally { setBusy(""); }
     })();
   }, [execution, projectId, onProjectSaved]);
