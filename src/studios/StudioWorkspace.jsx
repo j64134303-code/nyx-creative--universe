@@ -359,13 +359,23 @@ export default function StudioWorkspace({
           asset.asset_type === "audio" && asset.studio_id === "audio" &&
           asset.metadata?.deliverableType === "multitrack-stereo-mix-wav" && asset.id
         );
+        const allSpecialistAudioAssets = specialistOutputAssets.filter(asset =>
+          asset.asset_type === "audio" &&
+          asset.studio_id !== "film" &&
+          asset.metadata?.handoffReady !== false &&
+          Boolean(asset.signedUrl) &&
+          asset.id
+        );
         const audioAssetIds = mixedAudioAsset
           ? [{ assetId: mixedAudioAsset.id, type: "music", volume: 88, startAt: 0, fadeIn: 0.5, fadeOut: 1.5 }]
-          : [
-              voiceAsset ? { assetId: voiceAsset.id, type: "dialogue", volume: 88, startAt: 0 } : null,
-              musicAsset ? { assetId: musicAsset.id, type: "music", volume: 30, startAt: 0, fadeIn: 1.2, fadeOut: 2 } : null,
-              soundEffectAsset ? { assetId: soundEffectAsset.id, type: "sfx", volume: 62, startAt: 0.2, fadeIn: 0.15, fadeOut: 0.8 } : null
-            ].filter(Boolean);
+          : allSpecialistAudioAssets.map(asset => ({
+              assetId: asset.id,
+              type: asset.studio_id === "music" ? "music" : asset.studio_id === "voice" || asset.studio_id === "audiobooks" ? "dialogue" : "sfx",
+              volume: asset.studio_id === "music" ? 30 : asset.studio_id === "audio" ? 62 : 88,
+              startAt: asset.studio_id === "audio" ? 0.2 : 0,
+              fadeIn: asset.studio_id === "music" ? 1.2 : asset.studio_id === "audio" ? 0.15 : 0,
+              fadeOut: asset.studio_id === "music" ? 2 : asset.studio_id === "audio" ? 0.8 : 0
+            }));
         setFilmEditCommand({
           ...queue.filmCommand,
           productionRunId: queue.id,
