@@ -5452,7 +5452,7 @@ function buildDeterministicAllStudioFallback(
   const operations = [
     make("film", "create_timeline", {
       targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4",
-      createVisuals: true, studioShowcase: true, studioShowcaseSegments: [{"studioId":"research","studioName":"Research & Discovery","deliverable":"Verifies facts, sources and creative references","palette":["#10172d","#2563a6","#67e8f9","#e0f2fe"]},{"studioId":"characters","studioName":"Character Studio","deliverable":"Builds character identity, design and continuity","palette":["#26113d","#7c3aed","#f0abfc","#fdf4ff"]},{"studioId":"books","studioName":"Books & Writing","deliverable":"Develops the story, screenplay and written world","palette":["#21170f","#8b5a2b","#fbbf24","#fef3c7"]},{"studioId":"voice","studioName":"Storytelling & Voice","deliverable":"Shapes narration, dialogue and performance","palette":["#172b2b","#0f766e","#5eead4","#ecfdf5"]},{"studioId":"music","studioName":"Music Studio","deliverable":"Composes an original musical arrangement","palette":["#24122f","#9333ea","#c084fc","#f5d0fe"]},{"studioId":"audio","studioName":"Audio Production","deliverable":"Creates effects, atmosphere and the final mix","palette":["#2b1b12","#b45309","#f59e0b","#ffedd5"]},{"studioId":"animation","studioName":"Animation Studio","deliverable":"Creates motion and animated visual sequences","palette":["#102b28","#0f766e","#34d399","#d1fae5"]},{"studioId":"comedy","studioName":"Comedy & Entertainment","deliverable":"Builds an entertainment beat and comic timing","palette":["#30200d","#ca8a04","#fde047","#fef9c3"]},{"studioId":"film","studioName":"Film & Video","deliverable":"Directs scenes, edits the timeline and delivers the film","palette":["#160d28","#6d28d9","#a78bfa","#ede9fe"]},{"studioId":"games","studioName":"Game Creation","deliverable":"Builds a playable interactive experience","palette":["#10233b","#2563eb","#60a5fa","#dbeafe"]},{"studioId":"audiobooks","studioName":"Audiobook Production","deliverable":"Prepares chapter narration and audiobook structure","palette":["#30151d","#be123c","#fb7185","#ffe4e6"]},{"studioId":"marketing","studioName":"Marketing","deliverable":"Creates launch strategy, audience messaging and campaign assets","palette":["#13271d","#15803d","#4ade80","#dcfce7"]}],
+      createVisuals: true, studioShowcase: false, studioShowcaseSegments: [{"studioId":"research","studioName":"Research & Discovery","deliverable":"Verifies facts, sources and creative references","palette":["#10172d","#2563a6","#67e8f9","#e0f2fe"]},{"studioId":"characters","studioName":"Character Studio","deliverable":"Builds character identity, design and continuity","palette":["#26113d","#7c3aed","#f0abfc","#fdf4ff"]},{"studioId":"books","studioName":"Books & Writing","deliverable":"Develops the story, screenplay and written world","palette":["#21170f","#8b5a2b","#fbbf24","#fef3c7"]},{"studioId":"voice","studioName":"Storytelling & Voice","deliverable":"Shapes narration, dialogue and performance","palette":["#172b2b","#0f766e","#5eead4","#ecfdf5"]},{"studioId":"music","studioName":"Music Studio","deliverable":"Composes an original musical arrangement","palette":["#24122f","#9333ea","#c084fc","#f5d0fe"]},{"studioId":"audio","studioName":"Audio Production","deliverable":"Creates effects, atmosphere and the final mix","palette":["#2b1b12","#b45309","#f59e0b","#ffedd5"]},{"studioId":"animation","studioName":"Animation Studio","deliverable":"Creates motion and animated visual sequences","palette":["#102b28","#0f766e","#34d399","#d1fae5"]},{"studioId":"comedy","studioName":"Comedy & Entertainment","deliverable":"Builds an entertainment beat and comic timing","palette":["#30200d","#ca8a04","#fde047","#fef9c3"]},{"studioId":"film","studioName":"Film & Video","deliverable":"Directs scenes, edits the timeline and delivers the film","palette":["#160d28","#6d28d9","#a78bfa","#ede9fe"]},{"studioId":"games","studioName":"Game Creation","deliverable":"Builds a playable interactive experience","palette":["#10233b","#2563eb","#60a5fa","#dbeafe"]},{"studioId":"audiobooks","studioName":"Audiobook Production","deliverable":"Prepares chapter narration and audiobook structure","palette":["#30151d","#be123c","#fb7185","#ffe4e6"]},{"studioId":"marketing","studioName":"Marketing","deliverable":"Creates launch strategy, audience messaging and campaign assets","palette":["#13271d","#15803d","#4ade80","#dcfce7"]}],
       visualSpec: { name: "nyx-twelve-studios-showcase", sceneType: "cinematic", palette: ["#0b0712", "#241342", "#7c3aed", "#e9d5ff"] }
     }, [], ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"]),
     make("music", "create_beat", { arrangement: true, bpm: 88, bars: 8, key: "A", scale: "minor", genre: "afrobeat" }, [], ["research"]),
@@ -5472,42 +5472,13 @@ function buildDeterministicAllStudioFallback(
   ];
 
   const parsed = createEmptyStructuredOutput(
-    "The planner did not return a usable work order. NYX created a validated 12-studio execution plan using only registered studio operations. Each studio must still save its own output before it can be marked complete."
+    "The AI planner was unavailable. NYX prepared an internal 12-studio work order; no studio deliverable is complete until its own engine saves and verifies the output."
   );
-  parsed.summary = "Validated fallback work order for all 12 studios.";
+  parsed.summary = "Internal fallback work order for all 12 studios; production outputs are pending.";
   parsed.productionStatus = "preparing";
-  parsed.deliverables = [
-    {
-      title: title + " — Twelve-studio showcase script",
-      type: "script",
-      description: "A studio-by-studio demonstration outline for the NYX universe.",
-      content: "TITLE: " + title + "\nFORMAT: Vertical 9:16 · " + targetDuration + " seconds\n\n" +
-        "RESEARCH & DISCOVERY — Verifies facts, sources and creative references\n\nCHARACTER STUDIO — Builds character identity, design and continuity\n\nBOOKS & WRITING — Develops the story, screenplay and written world\n\nSTORYTELLING & VOICE — Shapes narration, dialogue and performance\n\nMUSIC STUDIO — Composes an original musical arrangement\n\nAUDIO PRODUCTION — Creates effects, atmosphere and the final mix\n\nANIMATION STUDIO — Creates motion and animated visual sequences\n\nCOMEDY & ENTERTAINMENT — Builds an entertainment beat and comic timing\n\nFILM & VIDEO — Directs scenes, edits the timeline and delivers the film\n\nGAME CREATION — Builds a playable interactive experience\n\nAUDIOBOOK PRODUCTION — Prepares chapter narration and audiobook structure\n\nMARKETING — Creates launch strategy, audience messaging and campaign assets" +
-        "\n\nCLOSING: Twelve specialist studios. One connected creative universe. Your imagination, with NYX.",
-      status: "draft"
-    },
-    {
-      title: title + " — Launch campaign",
-      type: "marketing-campaign",
-      description: "Campaign copy introducing the complete NYX studio universe.",
-      content: "Twelve studios. One connected creative universe. From the first idea to the final export, NYX brings every creative discipline together. Your imagination, with NYX.",
-      status: "draft"
-    },
-    {
-      title: title + " — Entertainment segment",
-      type: "comedy-scene",
-      description: "A short behind-the-scenes entertainment beat for the showcase.",
-      content: "A creator asks all twelve studios to work together. The Film editor says: \"No pressure. Just make the impossible look organised.\"",
-      status: "draft"
-    },
-    {
-      title: title + " — Narration script",
-      type: "audiobook-narration",
-      description: "The spoken introduction and closing for the studio demonstration.",
-      content: "Welcome to NYX, the creative universe. Twelve studios work together, each responsible for its craft, sharing real outputs and building one connected result. Your imagination, with NYX.",
-      status: "draft"
-    }
-  ];
+  // These are planner notes, not studio artifacts. Keep them out of the chat deliverables list.
+  // The actual specialist operations below must create and save their own files.
+  parsed.deliverables = [];
   parsed.executionPlan = {
     mode: "create",
     leadStudio: "film",
