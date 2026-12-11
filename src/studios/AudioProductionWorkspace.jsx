@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState}from"react";
 import{listProjectAssets,saveProjectAsset}from"./ProjectAssets";
 import{generateSoundEffect,mixAudioTracks,SOUND_EFFECTS}from"./AudioStudioEngine";
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(u),1500);}
-export default function AudioProductionWorkspace({projectId,onProjectSaved,execution}){
+export default function AudioProductionWorkspace({projectId,onProjectSaved,onOperationFailed,execution}){
  const handledExecution=useRef("");
  const[type,setType]=useState("impact"),[duration,setDuration]=useState(3),[intensity,setIntensity]=useState(.7),[result,setResult]=useState(null),[url,setUrl]=useState(""),[tracks,setTracks]=useState([]),[mixResult,setMixResult]=useState(null),[mixUrl,setMixUrl]=useState(""),[mixBusy,setMixBusy]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[mixError,setMixError]=useState(""),[status,setStatus]=useState("");
  useEffect(()=>()=>{if(url)URL.revokeObjectURL(url);if(mixUrl)URL.revokeObjectURL(mixUrl);},[url,mixUrl]);
@@ -17,7 +17,7 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,execu
   const op=(execution.plan?.operations||[]).find(item=>item.studioId==="audio"&&["create_sound_effect","mix_audio"].includes(item.operation));
   if(!op)return;
   const p=op.parameters||{};
-  if(op.operation==="mix_audio"&&!projectId){setMixError("Audio mixing needs a saved NYX project with source audio files.");return;}
+  if(op.operation==="mix_audio"&&!projectId){const reason="Audio mixing needs a saved NYX project with source audio files.";setMixError(reason);handledExecution.current=execution.id;onOperationFailed?.({studioId:"audio",operation:op.operation,error:reason});return;}
   handledExecution.current=execution.id;
   if(op.operation==="mix_audio"){
    (async()=>{
@@ -48,7 +48,7 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,execu
      const file=new File([mixed.blob],"nyx-audio-mix.wav",{type:"audio/wav"});
      const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"multitrack-stereo-mix-wav",trackCount:mixed.trackCount,durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,peak:mixed.peakAfter,sourceAssetIds:loaded.map(track=>track.sourceAssetId),engine:"NYX offline multitrack mixer",createdFromChat:true}});
      onProjectSaved?.(asset);setStatus("Audio Studio mixed "+loaded.length+" assigned project track(s), rendered stereo WAV and saved the result to Project Files.");
-    }catch(err){setMixError(err.message||"NYX could not complete the requested audio mix.");setStatus("");}
+    }catch(err){setMixError(err.message||"NYX could not complete the requested audio mix.");setStatus("");onOperationFailed?.({studioId:"audio",operation:op.operation,error:err.message||"Audio mix failed."});}
     finally{setMixBusy(false);}
    })();
    return;
@@ -59,9 +59,9 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,execu
    if(projectId){setBusy(true);const file=new File([generated.blob],"nyx-"+nextType+".wav",{type:"audio/wav"});
     saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"generated-sound-effect",effect:nextType,durationSeconds:generated.durationSeconds,intensity:nextIntensity,sampleRate:generated.sampleRate,createdFromChat:true}})
      .then(asset=>{onProjectSaved?.(asset);setStatus("Sound effect generated from chat and saved to NYX Project Files.");})
-     .catch(err=>setError(err.message||"Sound generated but could not be saved.")).finally(()=>setBusy(false));
-   }
-  }catch(err){setError(err.message||"Sound generation failed.");}
+     .catch(err=>{setError(err.message||"Sound generated but could not be saved.");onOperationFailed?.({studioId:"audio",operation:op.operation,error:err.message||"Sound-effect save failed."});}).finally(()=>setBusy(false));
+   }else {const reason="No project is available to save the generated sound effect.";onOperationFailed?.({studioId:"audio",operation:op.operation,error:reason});setError(reason);}
+  }catch(err){setError(err.message||"Sound generation failed.");onOperationFailed?.({studioId:"audio",operation:op.operation,error:err.message||"Sound generation failed."});}
  },[execution,projectId,onProjectSaved]);
  const save=async()=>{if(!result||!projectId){setError("Generate a sound effect first and open a NYX project.");return;}setBusy(true);setError("");try{const file=new File([result.blob],"nyx-"+type+".wav",{type:"audio/wav"});const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"generated-sound-effect",effect:type,durationSeconds:result.durationSeconds,intensity,sampleRate:result.sampleRate}});onProjectSaved?.(asset);setStatus("Sound effect saved to NYX Project Files.");}catch(e){setError(e.message||"Could not save the sound effect.");}finally{setBusy(false);}};
  return <section className="nyx-audio-workspace" aria-label="Audio production workspace"><style>{`

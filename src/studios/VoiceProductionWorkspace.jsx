@@ -27,7 +27,7 @@ export default function VoiceProductionWorkspace({projectId,onProjectSaved,onOpe
    const asset=await saveProjectAsset({projectId,studioId:"voice",file,assetType:"audio",metadata:{deliverableType:"voice-performance-wav",voice:nextVoice,direction:nextDirection,script:script.slice(0,3000),provider:"Groq Orpheus",createdFromChat:true}});
    onProjectSaved?.(asset);setStatus("Voice performance generated from chat and saved to NYX Project Files.");
   }catch(err){const reason=err.message||"Voice production failed.";setError(reason);onOperationFailed?.({studioId:"voice",operation:op.operation,error:reason,message:"Voice production failed. Independent studios will continue."});}finally{setBusy(false);}})();
- },[execution,projectId,onProjectSaved]);
+ },[execution,projectId,onProjectSaved,onOperationFailed]);
  const save=async()=>{setError("");setStatus("");if(!audio||!projectId){setError("Generate a voice performance first.");return;}setBusy(true);try{const file=new File([audio],"nyx-voice-performance.wav",{type:"audio/wav"});const asset=await saveProjectAsset({projectId,studioId:"voice",file,assetType:"audio",metadata:{deliverableType:"voice-performance-wav",voice,direction,script:text.slice(0,3000),provider:"Groq Orpheus"}});onProjectSaved?.(asset);setStatus("Voice performance saved to NYX Project Files.");}catch(err){setError(err.message||"Could not save the voice performance.");}finally{setBusy(false);}};
  return <section className="nyx-voice-workspace" aria-label="Voice production workspace"><style>{`
  .nyx-voice-workspace{margin:10px 12px 12px;padding:13px;border:1px solid #49365f;border-radius:13px;background:#120d1a;color:#eee6f7}

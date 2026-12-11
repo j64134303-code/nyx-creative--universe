@@ -426,7 +426,8 @@ export default function StudioWorkspace({
       studioId: operation.studioId,
       engineRoute: { component: engineRoute.component, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode },
       plan: { ...queue.baseExecution.plan, operations: [operation] },
-      handoffAssets: upstreamAssetManifest
+      handoffAssets: upstreamAssetManifest,
+      handoffAssetRecords: upstreamAssets
     });
 
     studioExecutionTimeoutRef.current = window.setTimeout(() => {
@@ -3125,16 +3126,19 @@ export default function StudioWorkspace({
           execution={{...studioExecution, studioId: "books"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
+          onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "audiobooks") && <AudiobookProductionWorkspace
           execution={{...studioExecution, studioId: "audiobooks"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
+          onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "music") && <BeatMakerWorkspace
           execution={{...studioExecution, studioId: "music"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
+          onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "games") && <GameProductionWorkspace
           execution={{...studioExecution, studioId: "games"}}
@@ -3164,22 +3168,26 @@ export default function StudioWorkspace({
           execution={studioExecution ? {...studioExecution, studioId: "audio"} : null}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
+          onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "animation") && <AnimationProductionWorkspace
           execution={{...studioExecution, studioId: "animation"}}
           projectId={projectId}
           projectAssets={projectAssets}
           onProjectSaved={handleStudioProjectAssetSaved}
+          onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "marketing") && <MarketingProductionWorkspace
           execution={{...studioExecution, studioId: "marketing"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
+          onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "comedy") && <ComedyProductionWorkspace
           execution={{...studioExecution, studioId: "comedy"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
+          onOperationFailed={handleStudioOperationFailed}
         />}
         <style>{`.nyx-universal-research{margin:8px 12px;border:1px solid #49365f;border-radius:12px;background:#100b17;color:#eee6f7}.nyx-universal-research>summary{padding:11px 13px;cursor:pointer;font-size:12px;font-weight:600}.nyx-universal-research .nyx-research-workspace{margin:0;border:0;border-top:1px solid #382a47;border-radius:0}`}</style>
         <section className="nyx-chat-scroll">

@@ -77,6 +77,13 @@ export async function generateCharacterReference({ projectId, characterName, pro
     }
     throw new Error(detail);
   }
-  if (!data?.success || !data?.asset?.id) throw new Error(data?.error || "NYX did not confirm that the character image was saved.");
+  if (!data?.success || !data?.asset?.id) {
+    const detail = String(data?.error || data?.message || "NYX did not confirm that the character image was saved.")
+      .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]").slice(0, 500);
+    if (/HTTP\\s+401|HTTP\\s+403|authentication|unauthori[sz]ed|not configured/i.test(detail)) {
+      return localCharacterReference({ projectId, characterName, prompt, characterBible });
+    }
+    throw new Error(detail);
+  }
   return data.asset;
 }
