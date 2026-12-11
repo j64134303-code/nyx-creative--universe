@@ -11,31 +11,50 @@ async function verifyRenderedVideoBlob(blob, expectedDuration) {
   if (!(blob instanceof Blob) || blob.size < 1024) throw new Error("The rendered video file is empty or incomplete.");
   const url = URL.createObjectURL(blob);
   const video = document.createElement("video");
-  video.preload = "auto"; video.muted = true; video.playsInline = true; video.src = url;
+  video.preload = "auto"; video.muted = true; video.playsInline = true;
+  const waitForEvent = (event, timeoutMs, failure) => new Promise((resolve, reject) => {
+    let timer;
+    const cleanup = () => { clearTimeout(timer); video.removeEventListener(event, done); video.removeEventListener("error", failed); };
+    const done = () => { cleanup(); resolve(); };
+    const failed = () => { cleanup(); reject(new Error(failure)); };
+    timer = setTimeout(() => { cleanup(); reject(new Error(failure)); }, timeoutMs);
+    video.addEventListener(event, done, { once: true });
+    video.addEventListener("error", failed, { once: true });
+  });
   try {
-    await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("The rendered file could not be decoded for playback verification.")), 30000);
-      const cleanup = () => { clearTimeout(timeout); video.removeEventListener("loadedmetadata", onMetadata); video.removeEventListener("error", onError); };
-      const onMetadata = () => {
-        if (!(video.videoWidth > 0 && video.videoHeight > 0 && Number.isFinite(video.duration) && video.duration > 0)) { cleanup(); reject(new Error("The rendered file has no valid video picture or duration.")); return; }
-        if (video.duration < Math.min(expectedDuration * 0.8, expectedDuration - 0.5)) { cleanup(); reject(new Error("The rendered video is shorter than its timeline. Please retry the export.")); return; }
-        cleanup(); resolve();
-      };
-      const onError = () => { cleanup(); reject(new Error("The rendered video file failed browser decoding. Try exporting again.")); };
-      video.addEventListener("loadedmetadata", onMetadata, { once: true });
-      video.addEventListener("error", onError, { once: true });
-      video.load();
+    const metadataReady = waitForEvent("loadedmetadata", 30000, "The rendered file could not be decoded for playback verification.");
+    video.src = url;
+    video.load();
+    await metadataReady;
+    if (!(video.videoWidth > 0 && video.videoHeight > 0 && Number.isFinite(video.duration) && video.duration > 0)) {
+      throw new Error("The rendered file has no valid video picture or duration.");
+    }
+    if (video.duration < Math.min(expectedDuration * 0.8, expectedDuration - 0.5)) {
+      throw new Error("The rendered video is shorter than its timeline. Please retry the export.");
+    }
+    const seekTarget = Math.min(Math.max(0.05, video.duration * 0.5), Math.max(0.05, video.duration - 0.05));
+    if (Math.abs(video.currentTime - seekTarget) > 0.02) {
+      const seeked = waitForEvent("seeked", 15000, "The rendered MP4 could not seek to a later frame.");
+      video.currentTime = seekTarget;
+      await seeked;
+    }
+    if (video.readyState < 2 || video.videoWidth <= 0 || video.videoHeight <= 0) {
+      await waitForEvent("loadeddata", 15000, "The rendered video frame could not be decoded.");
+    }
+    let startedAt = video.currentTime;
+    try { await video.play(); }
+    catch { throw new Error("The browser decoded the MP4 but refused to play it. NYX has not marked this export playable."); }
+    const playbackStarted = await new Promise(resolve => {
+      let settled = false;
+      const finish = value => { if (settled) return; settled = true; clearTimeout(timer); video.removeEventListener("timeupdate", check); resolve(value); };
+      const check = () => { if (video.currentTime > startedAt + 0.04 || video.ended) finish(true); };
+      const timer = setTimeout(() => finish(false), 2500);
+      video.addEventListener("timeupdate", check);
+      check();
     });
-    await new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("The rendered video did not decode a playable frame.")), 15000);
-      const cleanup = () => { clearTimeout(timeout); video.removeEventListener("loadeddata", onFrame); video.removeEventListener("error", onError); };
-      const onFrame = () => { cleanup(); resolve(); };
-      const onError = () => { cleanup(); reject(new Error("The rendered video frame could not be decoded.")); };
-      video.addEventListener("loadeddata", onFrame, { once: true });
-      video.addEventListener("error", onError, { once: true });
-      if (video.readyState >= 2) onFrame(); else video.load();
-    });
-    return { duration: video.duration, width: video.videoWidth, height: video.videoHeight, playableFrame: true };
+    video.pause();
+    if (!playbackStarted) throw new Error("The rendered MP4 decoded but playback did not advance. NYX has not marked this export playable.");
+    return { duration: video.duration, width: video.videoWidth, height: video.videoHeight, playableFrame: true, seekVerified: true, playbackAdvanced: true };
   } finally { video.pause(); video.removeAttribute("src"); video.load(); URL.revokeObjectURL(url); }
 }
 function readVideoDuration(url) {

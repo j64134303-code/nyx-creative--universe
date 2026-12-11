@@ -130,6 +130,7 @@ type ResearchSource = {
   publishedDate?: string;
   verified: boolean;
   pageInspected?: boolean;
+  publisherPageText?: string;
   downloadUrl?: string;
   previewUrl?: string;
   license?: string;
@@ -1601,7 +1602,10 @@ function buildOrchestrationFromExecutionPlan(
   input: Pick<RequestContext, "message" | "studio" | "selectionMode" | "selectedStudios">,
   plan: NYXExecutionPlan
 ): Orchestration {
-  const leadStudioId = input.studio.id;
+  // In universal chat, the initial workspace is only the execution host.
+  // The planner's validated leadStudio is authoritative so a book, game,
+  // music or other request is not incorrectly labelled as Film-led.
+  const leadStudioId = getStudio(plan.leadStudio)?.id || input.studio.id;
   const hasResearchOperation = plan.operations.some(operation => operation.studioId === "research");
   const researchAuthorized = plan.researchRequired === true && hasResearchOperation;
   const operationStudioIds = new Set(
@@ -2703,8 +2707,8 @@ async function createResearchResult(
       const providerError = await response.clone().text().catch(() => "");
       console.error("Tavily research request failed:", response.status, providerError.slice(0, 500));
       return openMediaSources.length ? {
-        requested: true, available: true, verified: true, saved: false,
-        saveMessage: "Found archive candidates. Additional broadcaster and publisher reference search was unavailable.",
+        requested: true, available: true, verified: false, saved: false,
+        saveMessage: "Found archive candidates. These remain unverified references; additional broadcaster and publisher reference search was unavailable.",
         sources: openMediaSources
       } : unavailable;
     }
@@ -2790,6 +2794,7 @@ async function createResearchResult(
           downloadUrl: directFile ? directDownloadUrl : directResearchFile,
           verified: false,
           pageInspected,
+          publisherPageText: pageInspected ? pageText : undefined,
           contentEvidence: kenyaTopicEvidence || (pageInspected ? "Publisher page text was retrieved for relevance review; factual claims still require corroboration." : undefined),
           locationEvidence: publisherLocation || undefined,
           filmingLocationStatus: kenyaRequest ? (publisherLocation ? "verified" : "unverified") : "not-applicable",

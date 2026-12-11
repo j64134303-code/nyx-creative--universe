@@ -86,7 +86,7 @@ export function selectStudioHandoffAssets(operation, assets) {
   return (Array.isArray(assets) ? assets : []).filter(asset => {
     const id = asset?.id;
     const owner = asset?.studio_id || asset?.studioId;
-    if (!id || !owner || !allowed.has(owner) || seen.has(id)) return false;
+    if (!id || !owner || !allowed.has(owner) || seen.has(id) || asset.metadata?.handoffReady === false || asset.metadata?.qualityStatus === "failed" || asset.metadata?.qualityStatus === "reference_only") return false;
     seen.add(id);
     return true;
   });
@@ -161,8 +161,8 @@ export const STUDIO_EXECUTION_ROUTES = Object.freeze({
   },
   animation: {
     component: "AnimationProductionWorkspace",
-    engineModule: "AnimationStudioEngine.js",
-    executionMode: "canvas-animation-record",
+    engineModule: "AnimationStudioEngine.js + Animation3DEngine.js (WebGL)",
+    executionMode: "2d-3d-canvas-animation-record",
     operations: ["create_animation"]
   },
   comedy: {

@@ -1,3 +1,4 @@
+import { inspectStudioArtifactFile } from "./StudioArtifactQuality.js";
 import { supabase } from "../lib/supabase";
 
 const BUCKET = "nyx-project-assets";
@@ -44,6 +45,11 @@ export async function saveProjectAsset({
   if (file.size > MAX_FILE_BYTES) {
     throw new Error("This file is larger than NYX's 50 MB upload limit.");
   }
+  const quality = await inspectStudioArtifactFile(file, studioId, metadata);
+  if (!quality.valid) {
+    throw new Error("NYX quality check failed (" + quality.errors.join(", ") + "). The file was not uploaded or handed to another studio.");
+  }
+  metadata = { ...metadata, qualityStatus: quality.status, qualityChecks: quality.checks, qualityEvidence: quality.evidence, qualityVerifiedAt: new Date().toISOString() };
 
   const user = await getOwner();
   await assertProjectOwner(projectId, user.id);
@@ -325,3 +331,11 @@ export async function importResearchMedia({ projectId, studioId = "film", mediaT
   if (!data?.success || !data?.asset) throw new Error(data?.error || "NYX did not confirm that the file was saved.");
   return data.asset;
 }
+
+export async function verifyPlayableVideoBlob(blob) {
+  if (!(blob instanceof Blob) || !blob.size) throw new Error("The video file is empty.");
+  const url = URL.createObjectURL(blob);
+  try { return await verifyPlayableVideoUrl(url); }
+  finally { URL.revokeObjectURL(url); }
+}
+
