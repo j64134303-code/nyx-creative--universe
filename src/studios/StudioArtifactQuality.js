@@ -127,14 +127,14 @@ export async function inspectStudioArtifactFile(file, studioId, metadata = {}) {
       evidence = { ...evidence, chapterStructureVerified: true, chapterCount: headings };
     }
     if (studioId === "marketing") {
-      const required = Boolean(text(metadata.campaignName) && Array.isArray(metadata.platforms) && metadata.platforms.length && Number(metadata.postCount) > 0 && /Objective:\\s*\\S/i.test(content) && /Audience:\\s*\\S/i.test(content) && /Call to action:\\s*\\S/i.test(content));
+      const required = Boolean(text(metadata.campaignName) && Array.isArray(metadata.platforms) && metadata.platforms.length && Number(metadata.postCount) > 0 && /Objective:\s*\S/i.test(content) && /Audience:\s*\S/i.test(content) && /Call to action:\s*\S/i.test(content));
       checks.push({ id: "campaign_metadata", passed: required, evidence: { platforms: metadata.platforms?.length || 0, postCount: Number(metadata.postCount) || 0 } });
       if (!required) return { valid: false, status: "failed", errors: ["campaign_audience_platform_or_content_missing"], checks };
       evidence = { ...evidence, campaignStructureVerified: true };
     }
     if (studioId === "research") {
       const verified = Number(metadata.verifiedSourceCount) || 0;
-      const urls = content.match(/https?:\\/\\/[^\\s)]+/g) || [];
+      const urls = content.match(/https?:\/\/[^\s)]+/g) || [];
       if (verified > 0 && urls.length < verified) return { valid: false, status: "failed", errors: ["verified_research_source_urls_missing"], checks };
       status = verified > 0 ? "verified" : "reference_only";
       evidence = { ...evidence, sourceCount: Number(metadata.sourceCount) || 0, verifiedSourceCount: verified, sourceUrlsFound: urls.length, claimsTraceable: verified > 0 };
