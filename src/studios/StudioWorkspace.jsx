@@ -426,7 +426,8 @@ export default function StudioWorkspace({
       studioId: operation.studioId,
       engineRoute: { component: engineRoute.component, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode },
       plan: { ...queue.baseExecution.plan, operations: [operation] },
-      handoffAssets: upstreamAssetManifest
+      handoffAssets: upstreamAssetManifest,
+      handoffAssetRecords: upstreamAssets
     });
 
     studioExecutionTimeoutRef.current = window.setTimeout(() => {
