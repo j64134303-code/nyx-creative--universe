@@ -16,7 +16,7 @@ function mediaKind(source){
  return "";
 }
 function reportMarkdown(query,studioId,research){const lines=["# NYX Research Report","","**Studio:** "+studioId,"**Research request:** "+query,"**Generated:** "+new Date().toISOString(),""];if(!(research.sources||[]).length)lines.push("No matching sources were returned. This report records the research result; it does not claim that any source was verified or saved.","");for(const source of research.sources||[]){lines.push("## "+(source.title||"Untitled source"),"",source.description||source.snippet||"", "",source.url||"",source.platform?"Platform: "+source.platform:"",source.creator?"Creator: "+source.creator:"",source.publishedDate?"Published: "+source.publishedDate:"",source.license?"Licence: "+source.license:"",source.reuseStatus?"Reuse status: "+source.reuseStatus:"","---","");}return lines.join("\n");}
-export default function ResearchProductionWorkspace({studioId,requestingStudioId=studioId,projectId,onProjectSaved,execution}){
+export default function ResearchProductionWorkspace({studioId,requestingStudioId=studioId,projectId,onProjectSaved,onOperationFailed,execution}){
  const handledExecution=useRef(""),handledReport=useRef(""),handledAutoImport=useRef("");
  const [query,setQuery]=useState(""),[type,setType]=useState("all"),[results,setResults]=useState(null),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[imports,setImports]=useState({});
  const sourceList=results?.sources||[];
@@ -54,9 +54,14 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
   if(projectId&&handledReport.current!==execution.id){
    handledReport.current=execution.id;
    const report=new File([reportMarkdown(nextQuery,studioId,nextResults)],safeName(nextQuery)+"-research.md",{type:"text/markdown;charset=utf-8"});
-   saveProjectAsset({projectId,studioId:requestingStudioId,file:report,assetType:"document",metadata:{deliverableType:"research-report",query:nextQuery,sourceCount:count,searchType:"chat-request",createdFromChat:true}})
-    .then(asset=>{onProjectSaved?.(asset);setStatus(count+" sources found. Research report saved to NYX Project Files.");})
-    .catch(err=>setStatus(count+" sources found, but the research report could not be saved: "+(err.message||"save failed")));
+   saveProjectAsset({projectId,studioId:requestingStudioId,file:report,assetType:"document",metadata:{deliverableType:"research-report",query:nextQuery,sourceCount:count,searchType:"chat-request",createdFromChat:true,researchStatus:count>0?"sources-returned":"no-sources-returned"}})
+    .then(asset=>{
+      if(count>0){onProjectSaved?.(asset);setStatus(count+" sources found. Research report saved to NYX Project Files.");}
+      else{setStatus("Research returned zero sources. The diagnostic report was saved, but Research is marked failed and no empty result is handed off as completed.");onOperationFailed?.({studioId:"research",operation:operation.operation,error:"Research provider returned zero usable sources. The diagnostic report is saved; no research handoff is available.",message:"Research did not return any usable sources. Independent studios will continue."});}
+    })
+    .catch(err=>{setStatus("Research report could not be saved: "+(err.message||"save failed"));onOperationFailed?.({studioId:"research",operation:operation.operation,error:err.message||"Research report save failed",message:"Research output could not be saved. Independent studios will continue."});});
+  } else if(!projectId){
+   onOperationFailed?.({studioId:"research",operation:operation.operation,error:"No project is available to save the research report.",message:"Research could not save its result because no project is open."});
   }
   // Import only when the structured plan explicitly authorizes it.
   // Natural-language interpretation belongs to NYX CORE, not client-side keyword matching.
