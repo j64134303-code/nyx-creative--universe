@@ -108,7 +108,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
       } catch (err) { setError(err.message || "Book content generated but could not be saved."); onOperationFailed?.({studioId:"books",operation:operation.operation,error:err.message||"Book manuscript save failed."}); }
       finally { setBusy(""); }
     })();
-  }, [execution, projectId, onProjectSaved]);
+  }, [execution, projectId, onProjectSaved, onOperationFailed]);
 
   const saveManuscript = async () => {
     setError(""); setStatus("");
