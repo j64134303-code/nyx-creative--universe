@@ -458,7 +458,7 @@ export default function StudioWorkspace({
         // into readable Film frames. The original document remains untouched.
         const documentAssets = specialistOutputAssets.filter(asset =>
           asset.asset_type === "document" && asset.studio_id !== "film" &&
-          asset.metadata?.handoffReady !== false && Boolean(asset.signedUrl) &&
+          asset.metadata?.artifactValidation?.valid !== false && Boolean(asset.signedUrl) &&
           /^(text\/(plain|markdown|html)|application\/json)/i.test(String(asset.mime_type || ""))
         ).slice(0, 12);
         const documentPreviewIds = [];
@@ -686,19 +686,41 @@ export default function StudioWorkspace({
     activeStudioOperationRef.current = null;
     const queue = studioExecutionQueueRef.current;
     if (queue) {
-      queue.completedOperations = [...(queue.completedOperations || []), {
-        studioId: result.studioId,
-        operation: result.operation,
-        completionType: "verified-action"
-      }];
+      const savedArtifacts = (queue.savedAssets || []).filter(asset =>
+        asset.studio_id === result.studioId && asset.id &&
+        asset.metadata?.artifactValidation?.valid !== false
+      );
       const ledgerOperation = queue.operations.find(item =>
         item.studioId === result.studioId && item.operation === result.operation &&
         item.ledgerExecutionId === active.ledgerExecutionId
       );
+      if (!savedArtifacts.length) {
+        queue.failedOperations = [...(queue.failedOperations || []), {
+          studioId: result.studioId,
+          operation: result.operation,
+          executionId: active.executionId,
+          reason: "no_verified_saved_artifact"
+        }];
+        queue.errors = [...(queue.errors || []), result.studioId + ": completion callback arrived without a verified saved project artifact"];
+        if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
+          status: "failed", error_code: "no_verified_saved_artifact",
+          error_message: "The studio signalled completion without saving a verified deliverable.",
+          finished_at: new Date().toISOString()
+        });
+        setError("NYX did not accept " + result.studioId + " as complete because it did not save a verified deliverable. Dependent studios will not receive a phantom handoff.");
+        setStudioExecution(null);
+        dispatchNextStudioOperation();
+        return;
+      }
+      queue.completedOperations = [...(queue.completedOperations || []), {
+        studioId: result.studioId,
+        operation: result.operation,
+        completionType: "verified-saved-artifact"
+      }];
       if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
         status: "succeeded",
-        asset_ids: (queue.savedAssets || []).filter(asset => asset.studio_id === result.studioId).map(asset => asset.id),
-        handoff_ready: (queue.savedAssets || []).some(asset => asset.studio_id === result.studioId && asset.metadata?.handoffReady !== false),
+        asset_ids: savedArtifacts.map(asset => asset.id),
+        handoff_ready: savedArtifacts.some(asset => asset.metadata?.handoffReady === true),
         finished_at: new Date().toISOString()
       });
     }
