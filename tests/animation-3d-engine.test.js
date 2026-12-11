@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { parseOBJ } from "../src/studios/Animation3DEngine.js";
 const source = await readFile(new URL("../src/studios/Animation3DEngine.js", import.meta.url), "utf8");
+const workspace = await readFile(new URL("../src/studios/AnimationProductionWorkspace.jsx", import.meta.url), "utf8");
+const controls = await readFile(new URL("../src/studios/Animation3DSceneControls.jsx", import.meta.url), "utf8");
 test("NYX has a real WebGL 3D renderer with depth, perspective and animated geometry", () => {
   assert.match(source, /getContext\("webgl"/);
   assert.match(source, /DEPTH_TEST/);
@@ -28,4 +30,13 @@ test("OBJ importer triangulates polygon faces and normalizes model scale", () =>
 });
 test("OBJ importer rejects files without renderable faces", () => {
   assert.throws(() => parseOBJ("v 0 0 0\nv 1 0 0"), /no triangulated faces/);
+});
+
+test("3D scene editor is mounted in the Animation workspace and its scene document is saved with renders", () => {
+  assert.match(workspace, /Animation3DSceneControls rendererRef=\{renderer3DRef\}/);
+  assert.match(workspace, /sceneDocument:dimension==="3d"\?renderer3DRef\.current/);
+  assert.match(workspace, /animationRecordingStartRef\.current=performance\.now\(\)/);
+  assert.match(controls, /Import OBJ/);
+  assert.match(controls, /Export scene JSON/);
+  assert.match(controls, /Set keyframe/);
 });
