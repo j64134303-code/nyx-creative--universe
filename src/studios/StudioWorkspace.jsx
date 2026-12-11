@@ -544,8 +544,12 @@ export default function StudioWorkspace({
         artifactContractVersion: 1,
         ownerStudioId: savedStudioId,
         outputStatus: "needs_review",
-        completionStatus: fallbackBookArtifact ? "fallback_saved_after_operation_failure" : "completed",
-        handoffReady: !fallbackBookArtifact,
+        completionStatus: "completed",
+        handoffReady: true,
+        ...(fallbackBookArtifact ? {
+          completionStatus: "fallback_saved_after_operation_failure",
+          handoffReady: false
+        } : {}),
         version: Math.max(1, Number(existingMetadata.version) || 1),
         upstreamAssetIds
       };
