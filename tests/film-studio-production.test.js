@@ -2098,14 +2098,17 @@ test("fresh Film runs never restore legacy project-wide editor snapshots", async
   assert.match(editor, /historyRef.current = \[\]/);
 });
 
-test("Research only hands off sources with inspected publisher page text", async () => {
+test("Research passes inspected publisher text but never labels page inspection as factual verification", async () => {
   const research = await read("../src/studios/ResearchProductionWorkspace.jsx");
-  assert.match(research, /function verifiedPublisherSources/);
-  assert.match(research, /pageText.length>=120/);
-  assert.match(research, /verifiedSourceCount:verifiedCount/);
-  assert.match(research, /if\(verifiedCount>0\)\{onProjectSaved/);
-  assert.match(research, /reference-only/);
-  assert.match(research, /verifiedSources.filter\(source=>source.downloadUrl/);
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(research, /function inspectedPublisherSources/);
+  assert.match(research, /source\?\.pageInspected===true/);
+  assert.match(research, /pageText.length>=240/);
+  assert.match(research, /verifiedSourceCount:0/);
+  assert.match(research, /inspectedSourceCount:inspectedCount/);
+  assert.match(research, /Facts and claims still require independent corroboration/);
+  assert.match(research, /inspectedSources.filter\(source=>source.downloadUrl/);
+  assert.match(core, /publisherPageText: pageInspected \? pageText : undefined/);
 });
 
 test("Books outputs are matched to the active execution and fallback files stay review-only", async () => {
