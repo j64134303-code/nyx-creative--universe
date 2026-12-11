@@ -2065,8 +2065,18 @@ export default function StudioWorkspace({
         studioId,
         message: finalCreatorMessage,
         plan: executionPlan,
-        output
+        output,
+        productionManifest: createNYXProductionManifest({
+          projectId: projectForRequest,
+          productionRunId: null,
+          plan: executionPlan,
+          leadStudio: studioId,
+          brief: finalCreatorMessage,
+          operations: executionPlan?.operations || [],
+          knownAssets: savedAssetInventory
+        })
       };
+      baseExecution.productionManifest = { ...baseExecution.productionManifest, productionRunId: baseExecution.id };
       const specialistOperations = (executionPlan?.operations || []).filter(operation =>
         operation.studioId !== "film" && operation.studioId !== "characters"
       );
@@ -2088,15 +2098,7 @@ export default function StudioWorkspace({
             ? [{ studioId: "characters", operation: "generate_character" }]
             : [],
           knownAssets: savedAssetInventory,
-          productionManifest: createNYXProductionManifest({
-            projectId: projectForRequest,
-            productionRunId: baseExecution.id,
-            plan: executionPlan,
-            leadStudio: studioId,
-            brief: finalCreatorMessage,
-            operations: executionPlan?.operations || [],
-            knownAssets: savedAssetInventory
-          }),
+          productionManifest: baseExecution.productionManifest,
           characterAssetIds: output?.characterAssetId ? [output.characterAssetId] : [],
           projectId: projectForRequest,
           filmCommand: null
@@ -2201,6 +2203,7 @@ export default function StudioWorkspace({
             : {})
         };
         const nextFilmEditCommand = {
+          productionManifest: baseExecution.productionManifest,
           createdAt: Date.now(),
           id: "film-edit-" + Date.now().toString(36),
           productionRunId: baseExecution.id,
