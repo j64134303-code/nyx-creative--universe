@@ -14,3 +14,10 @@ test("3D renderer reports unsupported WebGL instead of pretending to render", ()
   assert.match(source, /WebGL is unavailable/);
   assert.match(source, /shader compilation failed/);
 });
+
+test("3D scene renders a multi-part animated character rig rather than only primitive props", () => {
+  assert.match(source, /const rig=/);
+  assert.match(source, /rotateZ/);
+  assert.match(source, /bodyBob/);
+  assert.match(source, /walk/);
+});
