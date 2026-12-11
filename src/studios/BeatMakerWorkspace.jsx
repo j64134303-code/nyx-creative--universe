@@ -7,7 +7,7 @@ function download(blob,name){
  link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();
  window.setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
-export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperationFailed,execution}){
+export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
  const handledExecution=useRef("");
  const [genre,setGenre]=useState("hip-hop"),[bpm,setBpm]=useState(100),[bars,setBars]=useState(4),[swing,setSwing]=useState(0),[key,setKey]=useState("C"),[scale,setScale]=useState("minor");
  const [beat,setBeat]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
@@ -29,12 +29,12 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperation
     setBusy(true);
     const file=new File([result.blob],"nyx-"+next.genre+"-"+result.bpm+"bpm"+(result.arrangement?"-arrangement":"")+".wav",{type:"audio/wav"});
     saveProjectAsset({projectId,studioId:"music",file,assetType:"audio",metadata:{deliverableType:result.arrangement?"instrumental-arrangement-mix-wav":"generated-beat-wav",...next,bpm:result.bpm,bars:result.bars,sampleRate:result.sampleRate,durationSeconds:result.durationSeconds,engine:result.arrangement?"NYX procedural multi-stem arrangement engine":"NYX procedural beat engine",createdFromChat:true}})
-     .then(async asset=>{onProjectSaved?.(asset);if(result.stems?.length){const stemAssets=await Promise.all(result.stems.map(stem=>{const stemFile=new File([stem.blob],"nyx-"+next.genre+"-"+result.bpm+"bpm-"+stem.id+".wav",{type:"audio/wav"});return saveProjectAsset({projectId,studioId:"music",file:stemFile,assetType:"audio",metadata:{deliverableType:"instrumental-arrangement-stem",stemId:stem.id,stemName:stem.label,genre:next.genre,bpm:result.bpm,bars:result.bars,key:result.key,scale:result.scale,createdFromChat:true}});}));stemAssets.forEach(asset=>onProjectSaved?.(asset));}setStatus(result.arrangement?"Instrumental mix and "+(result.stems||[]).length+" stems saved to NYX Project Files.":"Beat generated from your chat instruction and saved to NYX Project Files.");})
+     .then(async asset=>{await onProjectSaved?.(asset);if(result.stems?.length){const stemAssets=await Promise.all(result.stems.map(stem=>{const stemFile=new File([stem.blob],"nyx-"+next.genre+"-"+result.bpm+"bpm-"+stem.id+".wav",{type:"audio/wav"});return saveProjectAsset({projectId,studioId:"music",file:stemFile,assetType:"audio",metadata:{deliverableType:"instrumental-arrangement-stem",stemId:stem.id,stemName:stem.label,genre:next.genre,bpm:result.bpm,bars:result.bars,key:result.key,scale:result.scale,createdFromChat:true}});}));for(const stemAsset of stemAssets)await onProjectSaved?.(stemAsset);}setStatus(result.arrangement?"Instrumental mix and "+(result.stems||[]).length+" stems saved to NYX Project Files.":"Beat generated from your chat instruction and saved to NYX Project Files.");onOperationCompleted?.({studioId:"music",operation:op.operation});})
      .catch(err=>{setError(err.message||"Music generated but could not be saved completely.");onOperationFailed?.({studioId:"music",operation:op.operation,error:err.message||"Music save failed."});})
      .finally(()=>setBusy(false));
    }else {const reason="No project is available to save the generated music.";setStatus(reason);onOperationFailed?.({studioId:"music",operation:op.operation,error:reason});}
   }catch(err){setError(err.message||"Beat generation failed.");onOperationFailed?.({studioId:"music",operation:op.operation,error:err.message||"Beat generation failed."});}
- },[execution,projectId,onProjectSaved,onOperationFailed]);
+ },[execution,projectId,onProjectSaved,onOperationCompleted,onOperationFailed]);
  const save=async()=>{
   setError("");setStatus("");
   if(!beat){setError("Generate a beat before saving.");return;}
