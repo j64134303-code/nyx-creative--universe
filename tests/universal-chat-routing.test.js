@@ -54,3 +54,11 @@ test("character rendering can use the creator brief when the planner omits visua
   const workspace = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /parameters\.visualPrompt \|\| parameters\.prompt \|\| parameters\.description \|\| characterBible\?\.visualDescription \|\| characterBible\?\.description \|\| finalCreatorMessage/);
 });
+
+
+test("voice generation retries only brief transient provider throttles and never claims empty audio", () => {
+  assert.match(core, /const speechRequest = \(\) => fetch\("https:\/\/api\.groq\.com\/openai\/v1\/audio\/speech"/);
+  assert.match(core, /\[408, 429, 502, 503, 504\]\.includes\(speechResponse\.status\)/);
+  assert.match(core, /retryAfterSeconds <= 3/);
+  assert.match(core, /if \(audioChunks\.length === 0\)/);
+});
