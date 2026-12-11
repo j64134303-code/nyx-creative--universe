@@ -2129,6 +2129,9 @@ test("all-studio showcase requests accept every-studio demonstration language an
   assert.match(planner, /every|each/);
   assert.match(planner, /demonstration|showcase/);
   assert.match(planner, /NYX — Twelve Studios at Work/);
+  assert.match(planner, /studioShowcase: false/);
+  assert.match(planner, /parsed\.deliverables = \[\]/);
+  assert.match(planner, /outputs are pending/);
   assert.match(planner, /studioShowcaseSegments/);
   assert.match(planner, /optional/);
 });
