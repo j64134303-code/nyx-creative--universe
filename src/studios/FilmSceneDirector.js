@@ -34,7 +34,8 @@ export function buildDirectedFilmScenePlan(command = {}) {
   const characterBible = command.characterBible || command.characters || {};
   const supplied = Array.isArray(command.scenePlan) ? command.scenePlan : Array.isArray(command.sceneDirections) ? command.sceneDirections : [];
   const rawScenes = supplied.length ? supplied.slice(0, 48) : DEFAULT_BEATS;
-  const suppliedCharacterBible = Array.isArray(characterBible) ? characterBible : Object.values(characterBible || {});\n  const fallbackCharacters = suppliedCharacterBible.length ? suppliedCharacterBible : [{ id: "lead-character", name: "Lead character", appearance: "Consistent lead character", wardrobeColor: "#62516f" }];
+  const suppliedCharacterBible = Array.isArray(characterBible) ? characterBible : Object.values(characterBible || {});
+  const fallbackCharacters = suppliedCharacterBible.length ? suppliedCharacterBible : [{ id: "lead-character", name: "Lead character", appearance: "Consistent lead character", wardrobeColor: "#62516f" }];
   const scenes = rawScenes.map((scene, index) => {
     const requestedCharacters = Array.isArray(scene?.characters) && scene.characters.length
       ? scene.characters
