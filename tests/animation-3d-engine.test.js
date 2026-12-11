@@ -47,7 +47,7 @@ test("the 3D character is a hierarchical articulated skeleton with editable join
   }
   for (const api of ["setBoneRotation", "setPose", "setBoneKeyframe", "getSkeleton", "boneRotationAt"]) assert.match(source, new RegExp(api));
   assert.match(source, /bone\.parent\?drawBone/);
-  assert.match(source, /Character skeleton/);
+  assert.match(controls, /Character skeleton/);
   assert.match(controls, /Set joint keyframe/);
   assert.match(controls, /Character motion/);
 });
