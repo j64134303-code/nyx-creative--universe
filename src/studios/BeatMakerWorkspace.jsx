@@ -34,7 +34,7 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperation
      .finally(()=>setBusy(false));
    }else {const reason="No project is available to save the generated music.";setStatus(reason);onOperationFailed?.({studioId:"music",operation:op.operation,error:reason});}
   }catch(err){setError(err.message||"Beat generation failed.");onOperationFailed?.({studioId:"music",operation:op.operation,error:err.message||"Beat generation failed."});}
- },[execution,projectId,onProjectSaved]);
+ },[execution,projectId,onProjectSaved,onOperationFailed]);
  const save=async()=>{
   setError("");setStatus("");
   if(!beat){setError("Generate a beat before saving.");return;}
