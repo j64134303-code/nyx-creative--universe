@@ -2114,3 +2114,24 @@ test("Books outputs are matched to the active execution and fallback files stay 
   assert.match(workspace, /asset.metadata\?\.studioExecutionId !== activeOperation.executionId/);
   assert.match(workspace, /executionId: active.executionId/);
 });
+
+test("all-studio showcase requests accept every-studio demonstration language and create a reusable 12-scene plan", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
+  assert.match(planner, /every|each/);
+  assert.match(planner, /demonstration|showcase/);
+  assert.match(planner, /NYX — Twelve Studios at Work/);
+  assert.match(planner, /studioShowcaseSegments/);
+  assert.match(planner, /optional/);
+});
+
+test("optional studio handoffs are awaited and shared with Film without blocking its render on failure", async () => {
+  const pipeline = await read("../src/studios/StudioExecutionPipeline.js");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(pipeline, /operation\?\.optionalDependsOn/);
+  assert.match(pipeline, /optionalDependsOn/);
+  assert.match(editor, /studioShowcaseSegments/);
+  assert.match(editor, /studio-showcase-panel/);
+  assert.match(editor, /setClips\(showcaseClips\)/);
+  assert.match(editor, /setOverlayLayers\(showcaseOverlays\)/);
+});
