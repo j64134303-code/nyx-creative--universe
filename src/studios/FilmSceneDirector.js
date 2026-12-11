@@ -34,14 +34,19 @@ export function buildDirectedFilmScenePlan(command = {}) {
   const characterBible = command.characterBible || command.characters || {};
   const supplied = Array.isArray(command.scenePlan) ? command.scenePlan : Array.isArray(command.sceneDirections) ? command.sceneDirections : [];
   const rawScenes = supplied.length ? supplied.slice(0, 48) : DEFAULT_BEATS;
-  const fallbackCharacters = Array.isArray(characterBible) ? characterBible : Object.values(characterBible || {});
+  const suppliedCharacterBible = Array.isArray(characterBible) ? characterBible : Object.values(characterBible || {});\n  const fallbackCharacters = suppliedCharacterBible.length ? suppliedCharacterBible : [{ id: "lead-character", name: "Lead character", appearance: "Consistent lead character", wardrobeColor: "#62516f" }];
   const scenes = rawScenes.map((scene, index) => {
-    const sceneCharacters = normalizeCharacters(scene?.characters || scene?.performances || fallbackCharacters.map((item, characterIndex) => ({
-      ...item,
-      action: index === 0 ? "survey the surroundings" : DEFAULT_BEATS[index % DEFAULT_BEATS.length].action,
-      emotion: DEFAULT_BEATS[index % DEFAULT_BEATS.length].emotion,
-      blocking: characterIndex === 0 ? "foreground left" : "midground right"
-    })), characterBible);
+    const requestedCharacters = Array.isArray(scene?.characters) && scene.characters.length
+      ? scene.characters
+      : Array.isArray(scene?.performances) && scene.performances.length
+        ? scene.performances
+        : fallbackCharacters.map((item, characterIndex) => ({
+            ...item,
+            action: index === 0 ? "survey the surroundings" : DEFAULT_BEATS[index % DEFAULT_BEATS.length].action,
+            emotion: DEFAULT_BEATS[index % DEFAULT_BEATS.length].emotion,
+            blocking: characterIndex === 0 ? "foreground left" : "midground right"
+          }));
+    const sceneCharacters = normalizeCharacters(requestedCharacters, characterBible);
     return {
       id: clean(scene?.id || scene?.sceneId || "scene-" + (index + 1), 80),
       title: clean(scene?.title || scene?.name || DEFAULT_BEATS[index % DEFAULT_BEATS.length].title, 120),
