@@ -40,3 +40,18 @@ test("3D scene editor is mounted in the Animation workspace and its scene docume
   assert.match(controls, /Export scene JSON/);
   assert.match(controls, /Set keyframe/);
 });
+
+test("the 3D character is a hierarchical articulated skeleton with editable joint animation", () => {
+  for (const bone of ["hips", "spine", "neck", "head", "leftUpperArm", "leftForearm", "rightUpperArm", "rightForearm", "leftThigh", "leftShin", "rightThigh", "rightShin"]) {
+    assert.match(source, new RegExp('name:"' + bone + '"'));
+  }
+  for (const api of ["setBoneRotation", "setPose", "setBoneKeyframe", "getSkeleton", "boneRotationAt"]) assert.match(source, new RegExp(api));
+  assert.match(source, /parent:bone\.parent/);
+  assert.match(source, /Character skeleton/);
+  assert.match(controls, /Set joint keyframe/);
+  assert.match(controls, /Character motion/);
+});
+test("OBJ model normalization uses bounded iteration for large models", () => {
+  assert.match(source, /const min=\[Infinity,Infinity,Infinity\]/);
+  assert.doesNotMatch(source, /Math\.min\(\.\.\.xs\)/);
+});
