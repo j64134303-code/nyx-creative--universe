@@ -28,10 +28,16 @@ export function resolveNYXProjectType(plan = {}, leadStudio = "") {
   if (requested === "promo" || requested === "promotional_trailer") return "trailer";
   if (requested === "documentary_film") return "documentary";
   if (requested === "ebook" || requested === "novel" || requested === "manuscript") return "book";
-  if (requested === "game_development") return "game";
+  if (requested === "game_development" || requested === "games") return "game";
+  if (requested === "books") return "book";
+  if (requested === "audiobooks") return "audiobook";
+  if (requested === "marketing") return "marketing_campaign";
+  if (requested === "voice" || requested === "audio") return "music";
   if (requested === "campaign") return "marketing_campaign";
   if (requested === "audio_production" || requested === "song") return "music";
-  if (NYX_PROJECT_TYPES[leadStudio]) return leadStudio;
+  const studioProjectTypes = { games: "game", books: "book", audiobooks: "audiobook", marketing: "marketing_campaign", characters: "film", voice: "audiobook", audio: "music" };
+  const mappedLeadStudio = studioProjectTypes[leadStudio] || leadStudio;
+  if (NYX_PROJECT_TYPES[mappedLeadStudio]) return mappedLeadStudio;
   return "film";
 }
 
