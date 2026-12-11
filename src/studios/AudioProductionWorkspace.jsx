@@ -60,7 +60,7 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
     saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"generated-sound-effect",effect:nextType,durationSeconds:generated.durationSeconds,intensity:nextIntensity,sampleRate:generated.sampleRate,createdFromChat:true}})
      .then(asset=>{onProjectSaved?.(asset);setStatus("Sound effect generated from chat and saved to NYX Project Files.");})
      .catch(err=>{setError(err.message||"Sound generated but could not be saved.");onOperationFailed?.({studioId:"audio",operation:op.operation,error:err.message||"Sound-effect save failed."});}).finally(()=>setBusy(false));
-   }
+   }else {const reason="No project is available to save the generated sound effect.";onOperationFailed?.({studioId:"audio",operation:op.operation,error:reason});setError(reason);}
   }catch(err){setError(err.message||"Sound generation failed.");onOperationFailed?.({studioId:"audio",operation:op.operation,error:err.message||"Sound generation failed."});}
  },[execution,projectId,onProjectSaved]);
  const save=async()=>{if(!result||!projectId){setError("Generate a sound effect first and open a NYX project.");return;}setBusy(true);setError("");try{const file=new File([result.blob],"nyx-"+type+".wav",{type:"audio/wav"});const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"generated-sound-effect",effect:type,durationSeconds:result.durationSeconds,intensity,sampleRate:result.sampleRate}});onProjectSaved?.(asset);setStatus("Sound effect saved to NYX Project Files.");}catch(e){setError(e.message||"Could not save the sound effect.");}finally{setBusy(false);}};
