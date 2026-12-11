@@ -24,8 +24,8 @@ function inspectedPublisherSources(sources){
 function reportMarkdown(query,studioId,research){
  const sources=research.sources||[];
  const inspected=new Set(inspectedPublisherSources(sources).map(source=>source.url));
- const lines=["# NYX Research Report","","**Studio:** "+studioId,"**Research request:** "+query,"**Generated:** "+new Date().toISOString(),"**Publisher pages inspected:** "+inspected.size,"**Unverified candidate references:** "+(sources.length-verified.size),""];
- if(!sources.length)lines.push("No matching sources were returned. This report records the research result; it does not claim that any source was verified or saved.","");
+ const lines=["# NYX Research Report","","**Studio:** "+studioId,"**Research request:** "+query,"**Generated:** "+new Date().toISOString(),"**Publisher pages inspected:** "+inspected.size,"**Unverified candidate references:** "+(sources.length-inspected.size),""];
+ if(!sources.length)lines.push("No matching sources were returned. This report records the search result; no source was independently verified.","");
  for(const source of sources){
   const isInspected=inspected.has(source.url);
   const pageText=String(source.publisherPageText||"").trim();
