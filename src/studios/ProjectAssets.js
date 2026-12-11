@@ -167,13 +167,6 @@ export async function verifyResearchMediaPlayback(asset) {
   return { ...updated, signedUrl: signed.signedUrl, durationSeconds };
 }
 
-export async function verifyPlayableVideoBlob(blob) {
-  if (!(blob instanceof Blob) || !blob.size) throw new Error("The video file is empty.");
-  const url = URL.createObjectURL(blob);
-  try { return await verifyPlayableVideoUrl(url); }
-  finally { URL.revokeObjectURL(url); }
-}
-
 async function verifyPlayableVideoUrl(url) {
   return new Promise((resolve, reject) => {
     const video = document.createElement("video");
@@ -338,3 +331,11 @@ export async function importResearchMedia({ projectId, studioId = "film", mediaT
   if (!data?.success || !data?.asset) throw new Error(data?.error || "NYX did not confirm that the file was saved.");
   return data.asset;
 }
+
+export async function verifyPlayableVideoBlob(blob) {
+  if (!(blob instanceof Blob) || !blob.size) throw new Error("The video file is empty.");
+  const url = URL.createObjectURL(blob);
+  try { return await verifyPlayableVideoUrl(url); }
+  finally { URL.revokeObjectURL(url); }
+}
+
