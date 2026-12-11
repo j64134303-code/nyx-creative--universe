@@ -2403,6 +2403,7 @@ export default function StudioWorkspace({
           createdAt: Date.now(),
           id: "film-edit-" + Date.now().toString(36),
           productionRunId: baseExecution.id,
+          studioExecutionLedgerId: filmOperations.find(operation => operation.studioId === "film")?.ledgerExecutionId || null,
           controllerStudio: executionPlan?.leadStudio || studioId,
           controllerAssignments: [executionPlan?.leadStudio || studioId, ...(executionPlan?.supportingStudios || [])],
           controllerResponse: String(output?.response || "").slice(0, 3000),
@@ -3472,7 +3473,7 @@ export default function StudioWorkspace({
                       .eq("project_id", projectId)
                       .eq("production_run_id", productionRunId)
                       .eq("studio_id", "film")
-                      .eq("operation", "create_timeline");
+                      .eq("execution_id", filmEditCommand?.studioExecutionLedgerId || "");
                     if (filmLedgerError) console.error("NYX Film export ledger update failed:", filmLedgerError);
                   }
                   const refreshed = await listProjectAssets({ projectId });
@@ -3538,7 +3539,7 @@ export default function StudioWorkspace({
                         .eq("project_id", projectId)
                         .eq("production_run_id", runId)
                         .eq("studio_id", "film")
-                        .eq("operation", "create_timeline");
+                        .eq("execution_id", filmEditCommand.studioExecutionLedgerId);
                       if (ledgerError) console.error("NYX Film failure ledger update failed:", ledgerError);
                     } else if (result.videoUrl) {
                       const { data: filmLedgerRow, error: ledgerReadError } = await supabase
@@ -3547,7 +3548,7 @@ export default function StudioWorkspace({
                         .eq("project_id", projectId)
                         .eq("production_run_id", runId)
                         .eq("studio_id", "film")
-                        .eq("operation", "create_timeline")
+                        .eq("execution_id", filmEditCommand.studioExecutionLedgerId)
                         .maybeSingle();
                       if (ledgerReadError || filmLedgerRow?.status !== "succeeded" || !filmLedgerRow?.asset_ids?.length) {
                         const { error: ledgerError } = await supabase
