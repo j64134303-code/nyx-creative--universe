@@ -46,7 +46,7 @@ test("the 3D character is a hierarchical articulated skeleton with editable join
     assert.match(source, new RegExp('name:"' + bone + '"'));
   }
   for (const api of ["setBoneRotation", "setPose", "setBoneKeyframe", "getSkeleton", "boneRotationAt"]) assert.match(source, new RegExp(api));
-  assert.match(source, /parent:bone\.parent/);
+  assert.match(source, /bone\.parent\?drawBone/);
   assert.match(source, /Character skeleton/);
   assert.match(controls, /Set joint keyframe/);
   assert.match(controls, /Character motion/);
