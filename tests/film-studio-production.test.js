@@ -2159,3 +2159,28 @@ test("the plain phrase every studio triggers the universal showcase path", async
   assert.match(planner, /every\|each/);
   assert.match(planner, /studio\(\?:s\)\?/);
 });
+
+test("every showcase studio still executes when an upstream contribution fails", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const start = core.indexOf("function buildDeterministicAllStudioFallback");
+  const end = core.indexOf("async function generateNYXStructuredResponse", start);
+  const planner = core.slice(start, end);
+  const operationStart = planner.indexOf("  const operations = [");
+  const operationEnd = planner.indexOf("  const parsed =", operationStart);
+  const operations = planner.slice(operationStart, operationEnd);
+  for (const studioId of ["film", "music", "books", "voice", "games", "marketing", "characters", "audio", "comedy", "audiobooks"]) {
+    const from = operations.indexOf('make("' + studioId + '"');
+    assert.ok(from >= 0, "missing " + studioId + " showcase operation");
+    const next = operations.indexOf("\n    make(", from + 1);
+    const operation = operations.slice(from, next < 0 ? operations.length : next);
+    assert.match(operation, /\}, \[\], \[/, studioId + " must use optional rather than blocking handoffs");
+  }
+});
+
+test("Animation keeps its character continuity requirement but not its Research requirement", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
+  assert.ok(planner.includes('make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "title", title: title + " — Studio Showcase" }, ["characters"], ["research"])'));
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /canUseLocalAnimationFallback/);
+});
