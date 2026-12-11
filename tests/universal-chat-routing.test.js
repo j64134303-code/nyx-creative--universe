@@ -23,3 +23,22 @@ test("the planner-selected lead studio remains authoritative in universal orches
   const orchestration = core.slice(start, end);
   assert.match(orchestration, /getStudio\(plan\.leadStudio\)\?\.id \|\| input\.studio\.id/);
 });
+
+
+test("a new chat starts with an isolated project instead of inheriting the last active project", () => {
+  assert.match(app, /setWorkspaceNewProject\(true\)/);
+  assert.match(app, /newProjectOnStart=\{workspaceNewProject\}/);
+  const workspace = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /if \(newProjectOnStart\) return ""/);
+  assert.match(workspace, /localStorage\.removeItem\("nyx-active-project-id"\)/);
+  assert.match(workspace, /Never inherit the browser's/);
+});
+
+test("new chats expose the conversational surface while keeping production engines mounted", () => {
+  const workspace = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /chatOnly = false/);
+  assert.match(workspace, /nyx-chat-only/);
+  assert.match(workspace, /nyx-chat-content > :not\(\.nyx-chat-scroll\):not\(\.nyx-chat-composer\)/);
+  assert.match(workspace, /<FilmTimelineEditor/);
+  assert.match(workspace, /<VoiceProductionWorkspace/);
+});
