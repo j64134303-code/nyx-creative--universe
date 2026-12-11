@@ -329,10 +329,18 @@ export default function StudioWorkspace({
           setError("Film production was held because its required " + filmBlockedBy + " handoff failed. Independent studio stages were allowed to finish.");
           return;
         }
-        const generatedVisualAssets = queue.savedAssets.filter(asset =>
-          asset.asset_type === "video" &&
-          asset.studio_id === "animation" &&
-          asset.metadata?.deliverableType === "rendered-2d-animation-webm" &&
+        // Film receives the actual saved outputs from every specialist studio,
+        // not only Animation's video. Image/video files become picture-track
+        // sources; audio files are handed off separately to the mix.
+        const specialistOutputAssets = [
+          ...(queue.savedAssets || []),
+          ...(queue.knownAssets || []).filter(asset => (queue.characterAssetIds || []).includes(asset.id))
+        ].filter((asset, index, all) => asset?.id && all.findIndex(item => item.id === asset.id) === index);
+        const generatedVisualAssets = specialistOutputAssets.filter(asset =>
+          ["image", "video"].includes(asset.asset_type) &&
+          asset.studio_id !== "film" &&
+          asset.metadata?.handoffReady !== false &&
+          Boolean(asset.signedUrl) &&
           asset.id
         );
         const voiceAsset = queue.savedAssets.find(asset =>
@@ -543,6 +551,9 @@ export default function StudioWorkspace({
         ...existingMetadata,
         artifactContractVersion: 1,
         ownerStudioId: savedStudioId,
+        productionRunId: queue?.id || existingMetadata.productionRunId || null,
+        studioExecutionId: active?.executionId || existingMetadata.studioExecutionId || null,
+        studioOperation: active?.operation || existingMetadata.studioOperation || null,
         outputStatus: "needs_review",
         completionStatus: "completed",
         handoffReady: true,
@@ -1960,6 +1971,7 @@ export default function StudioWorkspace({
             ? [{ studioId: "characters", operation: "generate_character" }]
             : [],
           knownAssets: savedAssetInventory,
+          characterAssetIds: output?.characterAssetId ? [output.characterAssetId] : [],
           projectId: projectForRequest,
           filmCommand: null
         };
