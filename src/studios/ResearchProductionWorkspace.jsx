@@ -76,7 +76,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
     setStatus(saved+" media file(s) imported to "+studioId+" Project Files"+(failed?", "+failed+" failed.":"."));
    })();
   }
- },[execution,studioId,projectId]);
+ },[execution,studioId,projectId,onProjectSaved,onOperationFailed]);
  const search=async()=>{
   setError("");setStatus("");setResults(null);
   if(!query.trim()){setError("Enter what NYX should investigate.");return;}
