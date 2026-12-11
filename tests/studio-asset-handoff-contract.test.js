@@ -6,10 +6,10 @@ const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
 test("live studio assets use the universal output contract before the next studio starts", async () => {
   const source = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(source, /artifactContractVersion:\s*1/);
+  assert.match(source, /artifactContractVersion:\s*PRODUCTION_CONTRACT_VERSION/);
   assert.match(source, /ownerStudioId:\s*savedStudioId/);
-  assert.match(source, /outputStatus:\s*"needs_review"/);
-  assert.match(source, /handoffReady:\s*true/);
+  assert.match(source, /outputStatus:\s*"needs_review"/);\n  assert.match(source, /completionStatus:\s*"artifact_saved"/);\n  assert.match(source, /artifact_contract_failed/);
+  assert.match(source, /handoffReady:\s*artifactValidation\.valid/);
   assert.match(source, /upstreamAssetIds/);
   assert.match(source, /\.update\(\{ metadata: nextMetadata \}\)/);
   assert.match(source, /Independent stages will continue; dependent stages will be skipped/);
