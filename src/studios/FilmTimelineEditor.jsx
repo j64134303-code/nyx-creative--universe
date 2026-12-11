@@ -2353,8 +2353,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const scopedDurationReadyAssets = requestedSourceAssetIds
       ? durationReadyAssets.filter(asset => requestedSourceAssetIds.has(asset.id))
       : durationReadyAssets;
-    const mainVisualAssets = scopedDurationReadyAssets.filter(asset => !overlayIds.has(asset.id));
-    const visualAssets = forceAudioOnly ? [] : mainVisualAssets.length ? mainVisualAssets : requestedSourceAssetIds ? [] : durationReadyAssets;
+    // Character identity references are canon for continuity, never footage.
+    const mainVisualAssets = scopedDurationReadyAssets.filter(asset =>
+      !overlayIds.has(asset.id) &&
+      asset.metadata?.identityReference !== true &&
+      asset.metadata?.deliverableType !== "character-reference-png"
+    );
+    const visualAssets = forceAudioOnly ? [] : mainVisualAssets.length ? mainVisualAssets : requestedSourceAssetIds ? [] : durationReadyAssets.filter(asset =>
+      asset.metadata?.identityReference !== true && asset.metadata?.deliverableType !== "character-reference-png"
+    );
     const unreadableSourceVideos = allVisualAssets.filter(asset =>
       asset.asset_type === "video" &&
       Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) &&
@@ -2366,6 +2373,19 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const orderedVisualAssets = preservedTimelineClips.length
       ? preservedTimelineClips.map(clip => visualAssets.find(asset => asset.id === clip.id)).filter(Boolean)
       : visualAssets;
+    const defaultDirectedShotDuration = /energetic|exciting|fast.?paced|action|quick cuts|beat.?sync/i.test(prompt) ? 2.8 : /cinematic|documentary|travel film|film look|storytelling/i.test(prompt) ? 5.5 : 4;
+    const requestedDirectedRuntime = resolveFilmVisualDuration(autoCommand, 60);
+    const existingVisualCoverageSeconds = visualAssets.reduce((sum, asset) => {
+      const duration = asset.asset_type === "video"
+        ? Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds ?? asset.metadata?.duration ?? 0)
+        : Number(asset.metadata?.sceneDurationSeconds || autoCommand.clipDuration || defaultDirectedShotDuration);
+      return sum + (Number.isFinite(duration) && duration > 0 ? duration : 0);
+    }, 0);
+    const needsDirectedSceneCoverage = autoCommand.autoDirector === true &&
+      !forceAudioOnly && !requiresRealFootage && !requiresVerifiedKenyaFinanceBillEvidence &&
+      autoCommand.studioShowcase !== true && Boolean(projectId && onSaveVisual) &&
+      existingVisualCoverageSeconds < requestedDirectedRuntime - 0.75;
+    const shouldCreateDirectedScenes = !visualAssets.length || needsDirectedSceneCoverage;
     if (!visualAssets.length && unreadableSourceVideos.length && autoCommand?.studioShowcase !== true) {
       const failure = "NYX could not read the duration of " + unreadableSourceVideos.length + " source video file(s). Re-import or replace those files before editing.";
       setMessage(failure);
@@ -2382,7 +2402,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       lastAutoCommandRef.current = autoCommand.id;
       return;
     }
-    if (!visualAssets.length) {
+    if (shouldCreateDirectedScenes) {
       const canCreateNativeVisual = autoCommand.studioShowcase !== true && !forceAudioOnly && !requiresRealFootage && !requiresVerifiedKenyaFinanceBillEvidence &&
         Boolean(projectId && onSaveVisual) && (autoCommand.autoDirector || autoCommand.createVisuals === true);
       if (canCreateNativeVisual && autoVisualCommandRef.current !== autoCommand.id) {
@@ -2395,7 +2415,30 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             if (autoCommand.studioShowcase === true) {
               throw new Error("No verified visual output was handed off by the specialist studios. NYX will not substitute decorative showcase panels for real work.");
             }
-            const scenePlan = buildDirectedFilmScenePlan(autoCommand);
+            const targetDuration = resolveFilmVisualDuration(autoCommand, 60);
+            const existingClips = [];
+            let existingSeconds = 0;
+            for (const asset of orderedVisualAssets) {
+              const sourceDuration = asset.asset_type === "video"
+                ? Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds ?? asset.metadata?.duration ?? 0)
+                : Number(asset.metadata?.sceneDurationSeconds || autoCommand.clipDuration || defaultDirectedShotDuration);
+              const clipDuration = Math.min(Math.max(0, sourceDuration), Math.max(0, targetDuration - existingSeconds));
+              if (clipDuration < 0.5) continue;
+              existingClips.push({
+                id: asset.id,
+                segmentId: "nyx-existing-scene-" + autoCommand.id + "-" + existingClips.length,
+                start: 0,
+                end: clipDuration,
+                transition: existingClips.length ? "dissolve" : "fade",
+                audioEnabled: asset.asset_type === "video",
+                audioVolume: 28,
+                playbackRate: 1
+              });
+              existingSeconds += clipDuration;
+              if (existingSeconds >= targetDuration - 0.25) break;
+            }
+            const remainingDuration = Math.max(0, targetDuration - existingSeconds);
+            const scenePlan = buildDirectedFilmScenePlan({ ...autoCommand, targetDuration: remainingDuration > 0 ? remainingDuration : targetDuration });
             const sceneValidation = validateDirectedFilmScenePlan(scenePlan);
             if (!sceneValidation.valid) throw new Error("NYX's directed scene plan failed validation: " + sceneValidation.errors.join(" "));
             const savedScenes = [];
@@ -2428,7 +2471,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               savedScenes.push({ scene, asset: savedScene, start: sceneCursor });
               sceneCursor += scene.durationSeconds;
             }
-            const targetDuration = resolveFilmVisualDuration(autoCommand, scenePlan.targetDuration);
             const visualTitle = String(autoCommand.title || autoCommand.visualSpec?.title || "").trim();
             const visualSubtitle = String(autoCommand.subtitle || autoCommand.visualSpec?.subtitle || "").trim();
             setAspectRatio(aspect);
@@ -2438,18 +2480,20 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               ...(visualTitle ? [{ id: "nyx-native-title-" + autoCommand.id, type: "text", text: visualTitle, startAt: 0, endAt: targetDuration, x: 50, y: 43, fontSize: 64, fontWeight: "800", color: "#ffffff", shadowEnabled: true, shadowColor: "#160d24", shadowBlur: 28, motion: "fade", easing: "ease-in-out" }] : []),
               ...(visualSubtitle ? [{ id: "nyx-native-subtitle-" + autoCommand.id, type: "text", text: visualSubtitle, startAt: 0, endAt: targetDuration, x: 50, y: 53, fontSize: 28, fontWeight: "500", color: "#eee6ff", motion: "fade", easing: "ease-in-out" }] : [])
             ]);
-            setClips(savedScenes.map(({ scene, asset }, index) => ({
+            const directedClips = savedScenes.map(({ scene, asset }, index) => ({
               id: asset.id,
               segmentId: "nyx-directed-scene-" + autoCommand.id + "-" + scene.sceneNumber,
               start: 0,
               end: scene.durationSeconds,
-              transition: index === 0 ? "fade" : "dissolve",
+              transition: index === 0 && !existingClips.length ? "fade" : "dissolve",
               audioEnabled: false,
               audioVolume: 0,
-              playbackRate: 1
-            })));
+              playbackRate: 1,
+              zoom: /push|close|portrait/i.test(scene.cameraMovement + " " + scene.shotType) ? 1.08 : /pull|wide|establishing/i.test(scene.cameraMovement + " " + scene.shotType) ? 0.94 : 1
+            }));
+            setClips([...existingClips, ...directedClips]);
             setAutoExportId(autoCommand.id);
-            setMessage("NYX directed and saved " + savedScenes.length + " distinct scenes (" + sceneValidation.durationSeconds + " seconds), with character actions and continuity notes, to the editable timeline. Preparing the MP4 render…");
+            setMessage("NYX directed and saved " + existingClips.length + " verified source scene(s) plus " + savedScenes.length + " distinct original scene(s), covering " + targetDuration + " seconds with character actions and continuity notes. Preparing the MP4 render…");
           } catch (visualError) {
             const message = visualError?.message || "NYX could not create the original visual scene.";
             setError(message);
