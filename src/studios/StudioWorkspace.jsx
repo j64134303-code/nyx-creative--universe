@@ -3523,6 +3523,50 @@ export default function StudioWorkspace({
                 onAutoResult={async result => {
                   // Ignore delayed callbacks from an earlier chat command.
                   if (!result?.message || !filmEditCommand?.id || result.id !== filmEditCommand.id) return;
+                  if (filmEditCommand.productionRunId) {
+                    const runId = filmEditCommand.productionRunId;
+                    if (!result.success) {
+                      const { error: ledgerError } = await supabase
+                        .from("nyx_studio_execution_ledger")
+                        .update({
+                          status: "failed",
+                          error_code: "film_export_failed",
+                          error_message: String(result.message || "Film export failed.").slice(0, 500),
+                          finished_at: new Date().toISOString(),
+                          updated_at: new Date().toISOString()
+                        })
+                        .eq("project_id", projectId)
+                        .eq("production_run_id", runId)
+                        .eq("studio_id", "film")
+                        .eq("operation", "create_timeline");
+                      if (ledgerError) console.error("NYX Film failure ledger update failed:", ledgerError);
+                    } else if (result.videoUrl) {
+                      const { data: filmLedgerRow, error: ledgerReadError } = await supabase
+                        .from("nyx_studio_execution_ledger")
+                        .select("status,asset_ids")
+                        .eq("project_id", projectId)
+                        .eq("production_run_id", runId)
+                        .eq("studio_id", "film")
+                        .eq("operation", "create_timeline")
+                        .maybeSingle();
+                      if (ledgerReadError || filmLedgerRow?.status !== "succeeded" || !filmLedgerRow?.asset_ids?.length) {
+                        const { error: ledgerError } = await supabase
+                          .from("nyx_studio_execution_ledger")
+                          .update({
+                            status: "failed",
+                            error_code: "film_mp4_not_saved",
+                            error_message: "The browser reported a render, but NYX did not confirm a saved MP4 in Project Files.",
+                            finished_at: new Date().toISOString(),
+                            updated_at: new Date().toISOString()
+                          })
+                          .eq("project_id", projectId)
+                          .eq("production_run_id", runId)
+                          .eq("studio_id", "film")
+                          .eq("operation", "create_timeline");
+                        if (ledgerError) console.error("NYX Film unsaved-export ledger update failed:", ledgerError);
+                      }
+                    }
+                  }
                   if (result.success && result.videoUrl) setFilmRenderedVideo({ url: result.videoUrl, fileName: result.fileName || "nyx-edited-video" });
                   const item = {
                     id: "film-edit-result-" + result.id,
