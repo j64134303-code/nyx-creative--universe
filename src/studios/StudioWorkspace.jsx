@@ -469,8 +469,23 @@ export default function StudioWorkspace({
               fadeIn: asset.studio_id === "music" ? 1.2 : asset.studio_id === "audio" ? 0.15 : 0,
               fadeOut: asset.studio_id === "music" ? 2 : asset.studio_id === "audio" ? 0.8 : 0
             }));
+        const characterBibleHandoff = specialistOutputAssets
+          .filter(asset => asset.studio_id === "characters" && (queue.characterAssetIds || []).includes(asset.id))
+          .map((asset, index) => {
+            const savedBible = asset.metadata?.characterBible;
+            const canon = savedBible && typeof savedBible === "object" && !Array.isArray(savedBible) ? savedBible : {};
+            return {
+              ...canon,
+              id: canon.id || asset.metadata?.characterId || asset.id,
+              name: canon.name || asset.metadata?.characterName || String(asset.file_name || "Character " + (index + 1)).replace(/[-_]?reference.*$/i, ""),
+              visualDescription: canon.visualDescription || canon.appearance || asset.metadata?.visualPrompt || "",
+              referenceAssetId: asset.id,
+              identityReference: asset.metadata?.identityReference === true
+            };
+          });
         setFilmEditCommand({
           ...queue.filmCommand,
+          ...(characterBibleHandoff.length ? { characterBible: characterBibleHandoff } : {}),
           productionRunId: queue.id,
           ...(generatedVisualAssets.length ? { sourceAssetIds: generatedVisualAssets.map(asset => asset.id) } : {}),
           ...(documentPreviewIds.length ? { studioDocumentPreviewIds: documentPreviewIds } : {}),
