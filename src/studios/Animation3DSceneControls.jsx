@@ -1,9 +1,10 @@
-import React,{useMemo,useState}from"react";
+import React,{useEffect,useMemo,useState}from"react";
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
 export default function Animation3DSceneControls({rendererRef,duration=5}){
  const [objects,setObjects]=useState([]),[selected,setSelected]=useState(""),[time,setTime]=useState(0),[skeleton,setSkeleton]=useState({bones:[],pose:"walk"}),[selectedBone,setSelectedBone]=useState("leftUpperArm"),[message,setMessage]=useState("Drag the 3D preview to orbit; use the mouse wheel or touchpad to zoom.");
  const current=useMemo(()=>objects.find(item=>item.id===selected)||null,[objects,selected]);
  const sync=()=>{const scene=rendererRef.current?.getScene?.();setObjects(scene?.objects||[]);setSkeleton(rendererRef.current?.getSkeleton?.()||{bones:[],pose:"walk"});};
+ useEffect(()=>{let frame=0,attempts=0;const attach=()=>{if(rendererRef.current){sync();return;}if(attempts++<30)frame=requestAnimationFrame(attach);};frame=requestAnimationFrame(attach);return()=>cancelAnimationFrame(frame);},[rendererRef]);
  const bone=skeleton.bones.find(item=>item.name===selectedBone)||null;
  const changeBone=(axis,value)=>{if(!bone)return;const rotation=[...bone.rotation];rotation[axis]=Number(value)*Math.PI/180;try{rendererRef.current?.setBoneRotation(selectedBone,rotation);sync();}catch(e){setMessage(e.message);}};
  const changePose=pose=>{try{rendererRef.current?.setPose(pose);sync();setMessage("Character pose changed to "+pose+".");}catch(e){setMessage(e.message);}};
