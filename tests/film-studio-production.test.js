@@ -2066,3 +2066,21 @@ test("fresh Film runs exclude stale project footage and size the animation hando
   assert.match(editor, /asset\.metadata\?\.productionRunId === autoCommand\.productionRunId/);
   assert.match(editor, /asset\.metadata\?\.deliverableType === "rendered-2d-animation-webm"/);
 });
+
+
+test("each fresh Film production gets an isolated saved timeline that stays active after command completion", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /nyx-film-active-run-v1-/);
+  assert.match(editor, /nyx-film-timeline-v3-/);
+  assert.match(editor, /requestedFreshRunId = autoCommand\?\.autoDirector && !autoCommand\?\.preserveTimeline/);
+  assert.match(editor, /effectiveProductionRunId = requestedFreshRunId \|\| activeProductionRunId/);
+  assert.match(editor, /setActiveProductionRunId\(requestedFreshRunId\)/);
+  assert.match(editor, /nyx-film-timeline-v2-/);
+});
+
+test("fresh Film productions do not analyse unrelated videos from older project tests", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /!autoCommand\.productionRunId \|\| autoCommand\.preserveTimeline \|\|\s*asset\.metadata\?\.productionRunId === autoCommand\.productionRunId/);
+  assert.match(editor, /A fresh chat production may consume only assets created by that run/);
+  assert.match(editor, /asset\.metadata\?\.productionRunId === autoCommand\.productionRunId/);
+});
