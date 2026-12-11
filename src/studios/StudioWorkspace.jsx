@@ -382,6 +382,10 @@ export default function StudioWorkspace({
           operation: candidate.operation,
           blockedBy: failedDependency
         }];
+        await persistStudioLedger(queue, candidate, {
+          status: "skipped", error_code: "dependency_failed",
+          error_message: "Blocked by " + failedDependency, finished_at: new Date().toISOString()
+        });
         continue;
       }
       if (canUseLocalAnimationFallback) {
@@ -538,6 +542,11 @@ export default function StudioWorkspace({
         operation: sourceOperation.operation
       }];
       queue.errors = [...(queue.errors || []), sourceOperation.studioId + ": no registered execution engine for " + sourceOperation.operation];
+      await persistStudioLedger(queue, sourceOperation, {
+        status: "failed", error_code: "engine_not_registered",
+        error_message: "No registered execution engine for " + sourceOperation.operation,
+        finished_at: new Date().toISOString()
+      });
       setError("NYX could not start " + sourceOperation.studioId + ": the operation has no connected execution engine. Dependent stages will be held; independent stages will continue.");
       dispatchNextStudioOperation();
       return;
@@ -614,7 +623,11 @@ export default function StudioWorkspace({
     }
     const operation = { ...sourceOperation, parameters };
     const executionId = queue.id + "-operation-" + queue.nextIndex;
-    activeStudioOperationRef.current = { executionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, requiresExplicitCompletion: ["music", "books"].includes(operation.studioId) };
+    activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, requiresExplicitCompletion: ["music", "books"].includes(operation.studioId) };
+    await persistStudioLedger(queue, sourceOperation, {
+      status: "dispatched", execution_mode: engineRoute.executionMode,
+      started_at: new Date().toISOString(), error_code: null, error_message: null
+    });
     setStudioExecution({
       ...queue.baseExecution,
       id: executionId,
@@ -640,6 +653,12 @@ export default function StudioWorkspace({
           executionId: failed.executionId
         }];
         queue.errors = [...(queue.errors || []), failed.studioId + ": output was not confirmed before timeout"];
+        const ledgerOperation = queue.operations.find(item => item.ledgerExecutionId === failed.ledgerExecutionId);
+        if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
+          status: "failed", error_code: "execution_timeout",
+          error_message: "Output was not confirmed before the 180-second execution timeout.",
+          finished_at: new Date().toISOString()
+        });
         setError("NYX recorded a failed " + failed.studioId + " stage. Independent stages will continue; dependent stages and Film export will be held if they require its output.");
         dispatchNextStudioOperation();
       } else {
@@ -648,7 +667,7 @@ export default function StudioWorkspace({
     }, 180000);
   }
 
-  function handleStudioOperationCompleted(result) {
+  async function handleStudioOperationCompleted(result) {
     const active = activeStudioOperationRef.current;
     if (!active || active.studioId !== result?.studioId || active.operation !== result?.operation) return;
     clearStudioExecutionTimeout();
@@ -660,12 +679,22 @@ export default function StudioWorkspace({
         operation: result.operation,
         completionType: "verified-action"
       }];
+      const ledgerOperation = queue.operations.find(item =>
+        item.studioId === result.studioId && item.operation === result.operation &&
+        item.ledgerExecutionId === active.ledgerExecutionId
+      );
+      if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
+        status: "succeeded",
+        asset_ids: (queue.savedAssets || []).filter(asset => asset.studio_id === result.studioId).map(asset => asset.id),
+        handoff_ready: (queue.savedAssets || []).some(asset => asset.studio_id === result.studioId && asset.metadata?.handoffReady !== false),
+        finished_at: new Date().toISOString()
+      });
     }
     setStudioExecution(null);
     dispatchNextStudioOperation();
   }
 
-  function handleStudioOperationFailed(result) {
+  async function handleStudioOperationFailed(result) {
     const active = activeStudioOperationRef.current;
     if (!active || active.studioId !== result?.studioId || active.operation !== result?.operation) return;
     clearStudioExecutionTimeout();
@@ -678,6 +707,12 @@ export default function StudioWorkspace({
         executionId: active.executionId
       }];
       queue.errors = [...(queue.errors || []), result.studioId + ": " + String(result.error || "execution failed").slice(0, 300)];
+      const ledgerOperation = queue.operations.find(item => item.ledgerExecutionId === active.ledgerExecutionId);
+      if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
+        status: "failed", error_code: "studio_operation_failed",
+        error_message: String(result.error || result.message || "execution failed").slice(0, 500),
+        finished_at: new Date().toISOString()
+      });
     }
     setStudioExecution(null);
     setError(result?.message || ("NYX could not complete " + result.studioId + " " + result.operation + ". Independent stages will continue; dependent stages will be skipped."));
@@ -783,6 +818,7 @@ export default function StudioWorkspace({
     }
 
     const activeOperation = activeStudioOperationRef.current;
+    const currentQueue = studioExecutionQueueRef.current;
     const savedOwnerStudioId = contractAsset.studio_id || contractAsset.studioId;
     if (!artifactValidation.valid) {
       if (currentQueue && activeOperation && savedOwnerStudioId === activeOperation.studioId) {
@@ -796,7 +832,6 @@ export default function StudioWorkspace({
       }
       return;
     }
-    const currentQueue = studioExecutionQueueRef.current;
     const failedBookOperation = savedOwnerStudioId === "books"
       ? [...(currentQueue?.failedOperations || [])].reverse().find(item => item.studioId === "books")
       : null;
@@ -817,6 +852,13 @@ export default function StudioWorkspace({
     if (!currentQueue) return;
     const refreshedAsset = refreshed?.find(item => item.id === asset.id) || contractAsset;
     currentQueue.savedAssets.push(refreshedAsset);
+    const ledgerOperation = currentQueue.operations.find(item => item.ledgerExecutionId === activeOperation.ledgerExecutionId);
+    if (ledgerOperation) await persistStudioLedger(currentQueue, ledgerOperation, {
+      status: activeOperation.requiresExplicitCompletion ? "dispatched" : "succeeded",
+      asset_ids: currentQueue.savedAssets.filter(item => item.studio_id === savedOwnerStudioId).map(item => item.id),
+      handoff_ready: artifactValidation.handoffReady,
+      ...(!activeOperation.requiresExplicitCompletion ? { finished_at: new Date().toISOString() } : {})
+    });
     // Music and Books can save several deliverables per operation. Wait for
     // their workspace to confirm the complete output set before releasing dependencies.
     if (activeOperation.requiresExplicitCompletion) return;
