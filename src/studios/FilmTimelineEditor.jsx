@@ -552,6 +552,12 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
 
   useEffect(() => {
     setLoadedStorageKey("");
+    hasLocalSavedRef.current = false;
+    cloudRestoreStartedRef.current = false;
+    historyRef.current = [];
+    futureRef.current = [];
+    lastSnapshotRef.current = null;
+    historyActionRef.current = false;
     try {
       const localSnapshot = JSON.parse(localStorage.getItem(storageKey) || "null");
       hasLocalSavedRef.current = Boolean(localSnapshot && ((localSnapshot.clips || []).length || (localSnapshot.overlayLayers || []).length || (localSnapshot.audioTracks || []).length || localSnapshot.title || localSnapshot.subtitle || (localSnapshot.captions || []).length));
@@ -711,10 +717,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
 
   async function saveEditableProject() {
     if (!projectId || !onSaveProject) { setProjectSaveStatus("Cloud project saving is not connected."); return false; }
-    const project = { version: 1, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume, frameRate, videoBitrate, savedAt: new Date().toISOString() };
+    const project = { version: 1, productionRunId: effectiveProductionRunId || null, clips, overlayLayers, musicId, audioTracks, title, subtitle, captions, aspectRatio, resolution, colour, brightness, contrast, saturation, masterVolume, frameRate, videoBitrate, savedAt: new Date().toISOString() };
     try {
-      const file = new File([JSON.stringify(project, null, 2)], "nyx-film-edit-project.json", { type: "application/json" });
-      await onSaveProject(file, { createdBy: "nyx-film-editor-project", projectVersion: 1, projectId });
+      const snapshotName = effectiveProductionRunId ? "nyx-film-edit-project-" + effectiveProductionRunId + ".json" : "nyx-film-edit-project.json";
+      const file = new File([JSON.stringify(project, null, 2)], snapshotName, { type: "application/json" });
+      await onSaveProject(file, { createdBy: "nyx-film-editor-project", projectVersion: 1, projectId, productionRunId: effectiveProductionRunId || null });
       hasLocalSavedRef.current = true;
       setProjectSaveStatus("Editable timeline saved to this NYX project.");
       return true;
@@ -722,8 +729,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
   }
 
   useEffect(() => {
-    if (!projectId || loadedStorageKey !== storageKey || hasLocalSavedRef.current || cloudRestoreStartedRef.current) return;
-    const snapshot = [...assets].filter(asset => asset.file_name === "nyx-film-edit-project.json" && asset.signedUrl).sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
+    // A run-scoped timeline must never restore the old project-wide snapshot.
+    if (!projectId || effectiveProductionRunId || loadedStorageKey !== storageKey || hasLocalSavedRef.current || cloudRestoreStartedRef.current) return;
+    const snapshot = [...assets].filter(asset => asset.file_name === "nyx-film-edit-project.json" && !asset.metadata?.productionRunId && asset.signedUrl).sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
     if (!snapshot) return;
     cloudRestoreStartedRef.current = true;
     let cancelled = false;
