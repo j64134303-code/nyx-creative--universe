@@ -3563,7 +3563,7 @@ export default function StudioWorkspace({
                           .eq("project_id", projectId)
                           .eq("production_run_id", runId)
                           .eq("studio_id", "film")
-                          .eq("operation", "create_timeline");
+                          .eq("execution_id", filmEditCommand.studioExecutionLedgerId);
                         if (ledgerError) console.error("NYX Film unsaved-export ledger update failed:", ledgerError);
                       }
                     }
