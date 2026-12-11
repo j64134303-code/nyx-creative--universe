@@ -2642,7 +2642,7 @@ async function createResearchResult(
   const timeout = setTimeout(() => controller.abort(), 12000);
 
   try {
-    const response = await fetch("https://api.tavily.com/search", {
+    let response = await fetch("https://api.tavily.com/search", {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
@@ -2675,8 +2675,33 @@ async function createResearchResult(
       })
     });
 
+    // Tavily can reject the richer media-search payload with HTTP 400 when
+    // an optional search feature is unavailable for the account or request.
+    // Retry once with the documented minimal search contract before declaring
+    // Research unavailable. This preserves the original subject and never
+    // fabricates results.
+    if (!response.ok && response.status === 400) {
+      const firstError = await response.clone().text().catch(() => "");
+      console.warn("Tavily advanced request rejected; retrying minimal search:", firstError.slice(0, 300));
+      response = await fetch("https://api.tavily.com/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          api_key: TAVILY_API_KEY,
+          query: safeString(context.message, 700),
+          topic: "general",
+          search_depth: "basic",
+          max_results: 8,
+          include_answer: false,
+          include_raw_content: false
+        })
+      });
+    }
+
     if (!response.ok) {
-      console.error("Tavily research request failed:", response.status);
+      const providerError = await response.clone().text().catch(() => "");
+      console.error("Tavily research request failed:", response.status, providerError.slice(0, 500));
       return openMediaSources.length ? {
         requested: true, available: true, verified: true, saved: false,
         saveMessage: "Found archive candidates. Additional broadcaster and publisher reference search was unavailable.",
