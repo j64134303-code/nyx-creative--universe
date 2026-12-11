@@ -2286,7 +2286,7 @@ test("Film editor renders separate directed scenes instead of holding one genera
   assert.match(editor, /scene\.durationSeconds/);
   assert.match(editor, /nyx-directed-scene-/);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /"scenePlan", "sceneDirections", "characterBible", "characters", "shotList", "directorNotes"/);
+  assert.match(workspace, /"scenePlan", "sceneDirections", "storyboard", "characterBible", "characters", "characterDirections", "shotList", "directorNotes"/);
 });
 
 
