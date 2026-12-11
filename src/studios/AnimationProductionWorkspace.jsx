@@ -29,7 +29,8 @@ export default function AnimationProductionWorkspace({projectId,onProjectSaved,o
   const op=(execution.plan?.operations||[]).find(item=>item.studioId==="animation"&&item.operation==="create_animation");
   if(!op)return;handledExecution.current=execution.id;const p=op.parameters||{};
   const characterRequested=p.useCharacterReference===true||Boolean(p.characterAssetId||p.characterName||p.characterReference);
-  const identityAssets=projectAssets.filter(asset=>asset.asset_type==="image"&&asset.metadata?.identityReference===true&&asset.signedUrl);
+  const availableAssets=[...new Map([...(projectAssets||[]),...(execution?.handoffAssetRecords||[])].filter(asset=>asset?.id).map(asset=>[asset.id,asset])).values()];
+  const identityAssets=availableAssets.filter(asset=>asset.asset_type==="image"&&asset.metadata?.identityReference===true&&asset.signedUrl);
   const requestedAsset=String(p.characterAssetId||p.referenceAssetId||"");
   const matchedAsset=identityAssets.find(asset=>asset.id===requestedAsset)||identityAssets.find(asset=>p.characterName&&String(asset.metadata?.characterName||"").toLowerCase()===String(p.characterName).toLowerCase())||identityAssets[0];
   const nextPreset=ANIMATION_PRESETS.some(item=>item.id===p.preset)?p.preset:(characterRequested?"character-bounce":"bounce");
