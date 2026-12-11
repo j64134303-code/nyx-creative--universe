@@ -130,6 +130,7 @@ type ResearchSource = {
   publishedDate?: string;
   verified: boolean;
   pageInspected?: boolean;
+  publisherPageText?: string;
   downloadUrl?: string;
   previewUrl?: string;
   license?: string;
@@ -2790,6 +2791,7 @@ async function createResearchResult(
           downloadUrl: directFile ? directDownloadUrl : directResearchFile,
           verified: false,
           pageInspected,
+          publisherPageText: pageInspected ? pageText : undefined,
           contentEvidence: kenyaTopicEvidence || (pageInspected ? "Publisher page text was retrieved for relevance review; factual claims still require corroboration." : undefined),
           locationEvidence: publisherLocation || undefined,
           filmingLocationStatus: kenyaRequest ? (publisherLocation ? "verified" : "unverified") : "not-applicable",
