@@ -431,7 +431,7 @@ export default function StudioWorkspace({
             asset.metadata?.deliverableType === "rendered-2d-animation-webm" &&
             Boolean(asset.id)
           );
-        const filmDependencies = animationCompleted
+        const filmDependencies = animationCompleted && !queue.requireAllStudioOutputs
           ? (filmOperation?.dependsOn || []).filter(dependency => String(dependency).split(":")[0] !== "characters")
           : (filmOperation?.dependsOn || []);
         const filmBlockedBy = getFailedStudioDependency({ ...filmOperation, dependsOn: filmDependencies }, queue.failedOperations);
@@ -2256,6 +2256,7 @@ export default function StudioWorkspace({
           id: baseExecution.id,
           baseExecution,
           ledgerOperations,
+          requireAllStudioOutputs: new Set(ledgerOperations.map(operation => operation.studioId)).size === 12,
           operations: orderedOperations,
           nextIndex: 0,
           savedAssets: [],
