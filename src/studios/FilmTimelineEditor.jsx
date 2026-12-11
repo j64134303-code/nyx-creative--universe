@@ -2224,6 +2224,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       : null;
     const allVisualAssets = assets
       .filter(asset => {
+        // A fresh chat production may consume only assets created by that run.
+        // Never pull an old project timeline's clips into a new 30-second film.
+        if (autoCommand.productionRunId && autoCommand.autoDirector && !autoCommand.preserveTimeline) {
+          return asset.metadata?.productionRunId === autoCommand.productionRunId &&
+            asset.metadata?.deliverableType === "rendered-2d-animation-webm" &&
+            asset.asset_type === "video" && Boolean(asset.signedUrl);
+        }
         if (requestedSourceAssetIds) {
           return requestedSourceAssetIds.has(asset.id) &&
             ["image", "video"].includes(asset.asset_type) &&
