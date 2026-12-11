@@ -36,6 +36,9 @@ const MIME_TO_DELIVERABLE = Object.freeze({
 export function inferDeliverableType(asset = {}) {
   const explicit = String(asset.deliverable_type || asset.deliverableType || asset.metadata?.deliverableType || "").toLowerCase();
   if (["video", "audio", "image", "document", "game", "campaign", "project"].includes(explicit)) return explicit;
+  if (/webm|mp4|mov|video/.test(explicit)) return "video";
+  if (/wav|mp3|ogg|audio/.test(explicit)) return "audio";
+  if (/png|jpe?g|webp|image/.test(explicit)) return "image";
   const mime = String(asset.mime_type || asset.mimeType || "").toLowerCase().split(";")[0].trim();
   if (MIME_TO_DELIVERABLE[mime]) return MIME_TO_DELIVERABLE[mime];
   const type = String(asset.asset_type || asset.assetType || "").toLowerCase();
