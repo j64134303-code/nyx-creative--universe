@@ -11,7 +11,7 @@ test("live studio assets use the universal output contract before the next studi
   assert.match(source, /outputStatus:\s*"needs_review"/);
   assert.match(source, /completionStatus:\s*"artifact_saved"/);
   assert.match(source, /artifact_contract_failed/);
-  assert.match(source, /handoffReady:\s*artifactValidation\.valid/);
+  assert.match(source, /handoffReady:\s*artifactValidation\.handoffReady/);
   assert.match(source, /upstreamAssetIds/);
   assert.match(source, /\.update\(\{ metadata: nextMetadata \}\)/);
   assert.match(source, /Independent stages will continue; dependent stages will be skipped/);
