@@ -4,7 +4,7 @@ import { saveProjectAsset } from "./ProjectAssets";
 import { combineWavFiles, decodeBase64Audio } from "./AudiobookStudioEngine";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
-export default function VoiceProductionWorkspace({projectId,onProjectSaved,execution}){
+export default function VoiceProductionWorkspace({projectId,onProjectSaved,onOperationFailed,execution}){
  const handledExecution=useRef("");
  const [text,setText]=useState("Welcome to NYX. Your imagination, with NYX.");const [voice,setVoice]=useState("daniel");const [direction,setDirection]=useState("warm");
  const [audio,setAudio]=useState(null),[url,setUrl]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
@@ -15,9 +15,9 @@ export default function VoiceProductionWorkspace({projectId,onProjectSaved,execu
   const op=(execution.plan?.operations||[]).find(item=>item.studioId==="voice"&&["generate_voice","direct_performance"].includes(item.operation));
   if(!op)return;handledExecution.current=execution.id;
   const p=op.parameters||{},script=String(p.script||p.text||p.narrationScript||"").trim(),nextVoice=String(p.voice||"daniel"),nextDirection=String(p.direction||p.delivery||"warm");
-  if(!script){setError("The chat request reached Voice Studio, but the production plan did not include the performance script.");return;}
+  if(!script){const reason="The production plan did not include a narration script.";setError("The chat request reached Voice Studio, but "+reason);onOperationFailed?.({studioId:"voice",operation:op.operation,error:reason,message:"Voice could not start because no narration script was supplied. Independent studios will continue."});return;}
   setText(script);setVoice(nextVoice);setDirection(nextDirection);
-  if(!projectId){setError("Voice request received, but no project is available to save the performance.");return;}
+  if(!projectId){const reason="No project is available to save the voice performance.";setError("Voice request received, but "+reason);onOperationFailed?.({studioId:"voice",operation:op.operation,error:reason,message:"Voice could not save its output because no project is open."});return;}
   (async()=>{setBusy(true);setError("");setStatus("Generating the voice performance from your chat instruction…");try{
    const {data,error:invokeError}=await supabase.functions.invoke("nyx-core",{body:{action:"film_narration",projectId,script,voice:nextVoice,direction:nextDirection}});
    if(invokeError)throw new Error(invokeError.message||"Voice generation failed.");if(!data?.success)throw new Error(data?.error||"NYX did not confirm voice generation.");
@@ -26,7 +26,7 @@ export default function VoiceProductionWorkspace({projectId,onProjectSaved,execu
    const file=new File([wav],"nyx-voice-performance.wav",{type:"audio/wav"});
    const asset=await saveProjectAsset({projectId,studioId:"voice",file,assetType:"audio",metadata:{deliverableType:"voice-performance-wav",voice:nextVoice,direction:nextDirection,script:script.slice(0,3000),provider:"Groq Orpheus",createdFromChat:true}});
    onProjectSaved?.(asset);setStatus("Voice performance generated from chat and saved to NYX Project Files.");
-  }catch(err){setError(err.message||"Voice production failed.");}finally{setBusy(false);}})();
+  }catch(err){const reason=err.message||"Voice production failed.";setError(reason);onOperationFailed?.({studioId:"voice",operation:op.operation,error:reason,message:"Voice production failed. Independent studios will continue."});}finally{setBusy(false);}})();
  },[execution,projectId,onProjectSaved]);
  const save=async()=>{setError("");setStatus("");if(!audio||!projectId){setError("Generate a voice performance first.");return;}setBusy(true);try{const file=new File([audio],"nyx-voice-performance.wav",{type:"audio/wav"});const asset=await saveProjectAsset({projectId,studioId:"voice",file,assetType:"audio",metadata:{deliverableType:"voice-performance-wav",voice,direction,script:text.slice(0,3000),provider:"Groq Orpheus"}});onProjectSaved?.(asset);setStatus("Voice performance saved to NYX Project Files.");}catch(err){setError(err.message||"Could not save the voice performance.");}finally{setBusy(false);}};
  return <section className="nyx-voice-workspace" aria-label="Voice production workspace"><style>{`
