@@ -2045,3 +2045,24 @@ test("explicit all-12-studio film requests build a local work order before any A
   assert.match(core, /make\("audiobooks", "create_document"/);
   assert.match(core, /make\("research", "research_web"/);
 });
+
+
+test("Character Studio falls back to a saved local PNG when Cloudflare image authentication fails", async () => {
+  const engine = await read("../src/studios/CharacterCreationEngine.js");
+  assert.match(engine, /localCharacterReference/);
+  assert.match(engine, /canvas\.toBlob/);
+  assert.match(engine, /deliverableType: "character-reference-png"/);
+  assert.match(engine, /identityReference: true/);
+  assert.match(engine, /renderer: "NYX Local Procedural Character Illustrator"/);
+  assert.match(engine, /HTTP\\s\+401/);
+});
+
+test("fresh Film runs exclude stale project footage and size the animation handoff to the requested film runtime", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(workspace, /parameters\.durationSeconds = Math\.min\(30, Math\.max\(1, requestedDuration\)\)/);
+  assert.match(workspace, /createVisuals: generatedVisualAssets\.length === 0/);
+  assert.match(editor, /A fresh chat production may consume only assets created by that run/);
+  assert.match(editor, /asset\.metadata\?\.productionRunId === autoCommand\.productionRunId/);
+  assert.match(editor, /asset\.metadata\?\.deliverableType === "rendered-2d-animation-webm"/);
+});
