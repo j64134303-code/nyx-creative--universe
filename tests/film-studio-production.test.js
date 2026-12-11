@@ -2084,3 +2084,22 @@ test("fresh Film productions do not analyse unrelated videos from older project 
   assert.match(editor, /A fresh chat production may consume only assets created by that run/);
   assert.match(editor, /asset\.metadata\?\.productionRunId === autoCommand\.productionRunId/);
 });
+
+test("fresh Film runs never restore legacy project-wide editor snapshots", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /effectiveProductionRunId \|\| loadedStorageKey/);
+  assert.match(editor, /nyx-film-edit-project-" \+ effectiveProductionRunId/);
+  assert.match(editor, /productionRunId: effectiveProductionRunId \|\| null/);
+  assert.match(editor, /cloudRestoreStartedRef.current = false/);
+  assert.match(editor, /historyRef.current = \[\]/);
+});
+
+test("Research only hands off sources with inspected publisher page text", async () => {
+  const research = await read("../src/studios/ResearchProductionWorkspace.jsx");
+  assert.match(research, /function verifiedPublisherSources/);
+  assert.match(research, /pageText.length>=120/);
+  assert.match(research, /verifiedSourceCount:verifiedCount/);
+  assert.match(research, /if\(verifiedCount>0\)\{onProjectSaved/);
+  assert.match(research, /reference-only/);
+  assert.match(research, /verifiedSources.filter\(source=>source.downloadUrl/);
+});
