@@ -2208,7 +2208,7 @@ test("Film MP4 export verifies a later seeked frame and actual playback before s
 });
 
 
-test("audio mixing waits for same-run sound-effect generation even when the planner lists the mixer first", () => {
+test("audio mixing waits for same-run sound-effect generation even when the planner lists the mixer first", async () => {
   const operations = [
     { studioId: "audio", operation: "mix_audio", dependsOn: ["music", "voice", "audio"] },
     { studioId: "audio", operation: "create_sound_effect", dependsOn: [] },
