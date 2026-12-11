@@ -652,7 +652,7 @@ export default function StudioWorkspace({
       handoffAssetRecords: handoffAssets
     });
 
-    studioExecutionTimeoutRef.current = window.setTimeout(() => {
+    studioExecutionTimeoutRef.current = window.setTimeout(async () => {
       if (activeStudioOperationRef.current?.executionId !== executionId) return;
       const failed = activeStudioOperationRef.current;
       const queue = studioExecutionQueueRef.current;
