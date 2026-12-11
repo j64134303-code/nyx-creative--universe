@@ -5,6 +5,68 @@ function normalizePalette(value) {
   return colors.length >= 2 ? colors : ["#10091f", "#35205d", "#8b5cf6", "#d8b4fe"];
 }
 
+function drawDirectedCharacters(ctx, width, height, spec = {}) {
+  const characters = Array.isArray(spec.characters) ? spec.characters.slice(0, 6) : [];
+  if (!characters.length) return;
+  const shot = String(spec.shotType || "").toLowerCase();
+  const close = /close|portrait|detail/.test(shot);
+  const scale = close ? 1.45 : /wide|establishing/.test(shot) ? 0.78 : 1;
+  const floorY = height * 0.82;
+  characters.forEach((character, index) => {
+    const count = characters.length;
+    const fallbackX = count === 1 ? 0.5 : 0.24 + (index / Math.max(1, count - 1)) * 0.52;
+    const blocking = String(character.blocking || "").toLowerCase();
+    const x = width * (/left/.test(blocking) ? 0.28 : /right/.test(blocking) ? 0.72 : fallbackX);
+    const y = floorY - (index % 2) * height * 0.035;
+    const h = height * 0.23 * scale, head = h * 0.17, limb = h * 0.27;
+    const action = String(character.action || spec.action || "").toLowerCase();
+    const running = /run|sprint|charge|rush/.test(action);
+    const walking = /walk|approach|advance|move forward/.test(action);
+    const kneeling = /kneel|crouch|duck|hide/.test(action);
+    const raised = /raise|signal|surrender|defend|point|reach|wave/.test(action) || conflict;
+    const fallen = /fall|collapse|wounded|down/.test(action);
+    const embrace = /embrace|hug|hold each other/.test(action);
+    const conflict = /confront|fight|strike|attack|defend|protect|draw weapon|sword|shield/.test(action);
+    const turn = /turn|look back|look toward/.test(action);
+    const swing = running ? 0.72 : walking ? 0.35 : 0;
+    const phase = index * 0.7;
+    const cloth = /^#[0-9a-f]{6}$/i.test(character.wardrobeColor || "") ? character.wardrobeColor : "#62516f";
+    const emotion = String(character.emotion || "").toLowerCase();
+    ctx.save(); ctx.translate(x, y);
+    if (fallen) ctx.rotate(-0.72);
+    else if (/fear|terrified|grief|exhausted/.test(emotion)) ctx.rotate(-0.08);
+    else if (/determined|defiant|angry|resolute/.test(emotion)) ctx.rotate(0.06);
+    if (kneeling) ctx.translate(0, h * 0.12);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "rgba(0,0,0,0.24)";
+    ctx.beginPath(); ctx.ellipse(0, h * 0.06, h * 0.23, h * 0.055, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#9a7057";
+    ctx.beginPath(); ctx.arc(0, -h * 0.78, head, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = cloth;
+    ctx.beginPath(); ctx.moveTo(-h * 0.14, -h * 0.62); ctx.lineTo(h * 0.14, -h * 0.62); ctx.lineTo(h * 0.2, -h * 0.2); ctx.lineTo(-h * 0.2, -h * 0.2); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = cloth; ctx.lineWidth = Math.max(4, h * 0.075); ctx.lineCap = "round";
+    const leftArm = raised ? -1.05 : embrace ? -0.8 : swing * Math.sin(phase + 1);
+    const rightArm = raised ? -2.35 : embrace ? 0.8 : -swing * Math.sin(phase + 1);
+    ctx.beginPath();
+    ctx.moveTo(-h * 0.13, -h * 0.56); ctx.lineTo(-h * 0.25 + Math.sin(leftArm) * limb, -h * 0.43 + Math.cos(leftArm) * limb * 0.42);
+    ctx.moveTo(h * 0.13, -h * 0.56); ctx.lineTo(h * 0.25 + Math.sin(rightArm) * limb, -h * 0.43 + Math.cos(rightArm) * limb * 0.42);
+    ctx.stroke();
+    ctx.strokeStyle = "#29232d"; ctx.lineWidth = Math.max(5, h * 0.09);
+    const stride = running || walking ? Math.sin(phase + 1.1) * limb * (running ? 1.15 : 0.65) : 0;
+    ctx.beginPath();
+    if (kneeling) {
+      ctx.moveTo(-h * 0.06, -h * 0.22); ctx.lineTo(-h * 0.28, -h * 0.04); ctx.lineTo(-h * 0.42, -h * 0.04);
+      ctx.moveTo(h * 0.06, -h * 0.22); ctx.lineTo(h * 0.22, -h * 0.02); ctx.lineTo(h * 0.38, -h * 0.02);
+    } else {
+      ctx.moveTo(-h * 0.07, -h * 0.22); ctx.lineTo(-h * 0.1 + stride, h * 0.02);
+      ctx.moveTo(h * 0.07, -h * 0.22); ctx.lineTo(h * 0.1 - stride, h * 0.02);
+    }
+    ctx.stroke();
+    if (turn) { ctx.fillStyle = "rgba(255,225,190,0.65)"; ctx.beginPath(); ctx.arc(-head * 0.72, -h * 0.8, Math.max(2, head * 0.13), 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
+  });
+}
+
 function drawProceduralScene(ctx, width, height, palette, spec = {}) {
   const gradient = ctx.createLinearGradient(0, 0, width * 0.35, height);
   palette.forEach((color, index) => gradient.addColorStop(index / Math.max(1, palette.length - 1), color));
@@ -75,6 +137,7 @@ function drawProceduralScene(ctx, width, height, palette, spec = {}) {
   vignette.addColorStop(1, "rgba(0,0,0,0.42)");
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, width, height);
+  drawDirectedCharacters(ctx, width, height, spec);
 }
 
 export async function createProceduralFilmVisual({ prompt = "", visualSpec = {}, aspectRatio = "9:16" } = {}) {

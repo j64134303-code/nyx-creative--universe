@@ -5,6 +5,7 @@ import { inferTargetRuntime } from "../src/studios/FilmAutoDirector.js";
 import { analyzeMotionSequence } from "../src/studios/FilmMotionQuality.js";
 import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "../src/studios/FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets } from "../src/studios/StudioExecutionPipeline.js";
+import { buildDirectedFilmScenePlan, validateDirectedFilmScenePlan } from "../src/studios/FilmSceneDirector.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -627,7 +628,7 @@ test("Film scene analysis does not consume an empty first attempt before footage
 
 test("Film soundtrack search is not hidden behind the Kenya no-footage stop", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  const noVisuals = editor.indexOf("if (!visualAssets.length) {");
+  const noVisuals = editor.indexOf("const shouldCreateDirectedScenes = !visualAssets.length || needsDirectedSceneCoverage;");
   const audioSearch = editor.indexOf("const wantsAudio =", noVisuals);
   const waiting = editor.indexOf("Do not consume a full-film command", noVisuals);
   assert.ok(noVisuals >= 0 && audioSearch > noVisuals && waiting > audioSearch);
@@ -1966,7 +1967,7 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
   assert.match(editor, /createProceduralFilmVisual/);
   assert.match(editor, /canCreateNativeVisual = autoCommand\.studioShowcase !== true && !forceAudioOnly && !requiresRealFootage/);
   assert.match(editor, /onSaveVisual\(visualFile/);
-  assert.match(editor, /setClips\(\[\{ id: savedVisual\.id/);
+  assert.match(editor, /setClips\(\[\.\.\.existingClips, \.\.\.directedClips\]\)/);
   assert.match(editor, /setAutoExportId\(autoCommand\.id\)/);
   assert.match(workspace, /onSaveVisual=\{async \(file, metadata\) =>/);
   assert.match(workspace, /assetType: "image"/);
@@ -2236,4 +2237,73 @@ test("audio mixing waits for same-run sound-effect generation even when the plan
   );
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /audio:create_sound_effect/);
+});
+
+
+test("Film scene direction covers the requested runtime and assigns character actions", () => {
+  const plan = buildDirectedFilmScenePlan({
+    targetDuration: 60,
+    prompt: "A historical drama",
+    characterBible: [
+      { id: "mara", name: "Mara", appearance: "dark cloak", wardrobeColor: "#334455" },
+      { id: "messenger", name: "Messenger", appearance: "worn tunic", wardrobeColor: "#665544" }
+    ]
+  });
+  const result = validateDirectedFilmScenePlan(plan);
+  assert.equal(result.valid, true, result.errors.join("; "));
+  assert.equal(result.durationSeconds, 60);
+  assert.ok(plan.scenes.length >= 5);
+  for (const scene of plan.scenes) {
+    assert.ok(scene.shotType);
+    assert.ok(scene.cameraMovement);
+    assert.ok(scene.characters.length >= 2);
+    assert.ok(scene.characters.every(character => character.name && character.action && character.emotion));
+  }
+  assert.equal(plan.scenes[0].characters[0].wardrobeColor, "#334455");
+});
+
+test("Film respects a supplied scene-by-scene character performance and camera plan", () => {
+  const plan = buildDirectedFilmScenePlan({
+    targetDuration: 20,
+    characterBible: [{ id: "mara", name: "Mara", wardrobeColor: "#334455" }],
+    scenePlan: [
+      { id: "arrival", title: "Arrival", durationSeconds: 8, shotType: "wide", cameraMovement: "tracking", characters: [{ name: "Mara", action: "walk forward through the gate", emotion: "determined", blocking: "foreground left" }] },
+      { id: "warning", title: "Warning", durationSeconds: 12, shotType: "medium close-up", cameraMovement: "slow push-in", characters: [{ name: "Mara", action: "raise a hand to warn the others", emotion: "urgent", blocking: "centre" }] }
+    ]
+  });
+  const result = validateDirectedFilmScenePlan(plan);
+  assert.equal(result.valid, true, result.errors.join("; "));
+  assert.deepEqual(plan.scenes.map(scene => scene.durationSeconds), [8, 12]);
+  assert.equal(plan.scenes[1].characters[0].action, "raise a hand to warn the others");
+  assert.equal(plan.scenes[1].characters[0].wardrobeColor, "#334455");
+});
+
+test("Film editor renders separate directed scenes instead of holding one generated still for the whole runtime", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /buildDirectedFilmScenePlan\(\{ \.\.\.autoCommand, targetDuration: remainingDuration/);
+  assert.match(editor, /for \(const scene of scenePlan\.scenes\)/);
+  assert.match(editor, /characterPerformances: scene\.characters/);
+  assert.match(editor, /scene\.durationSeconds/);
+  assert.match(editor, /nyx-directed-scene-/);
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /"scenePlan", "sceneDirections", "storyboard", "characterBible", "characters", "characterDirections", "shotList", "directorNotes"/);
+});
+
+
+test("Film generates a default directed lead even when no character bible is returned", () => {
+  const plan = buildDirectedFilmScenePlan({ targetDuration: 30, prompt: "A short historical drama" });
+  assert.equal(validateDirectedFilmScenePlan(plan).valid, true);
+  assert.ok(plan.scenes.every(scene => scene.characters.length > 0));
+  assert.ok(plan.scenes.some(scene => /walk|confront|raise|survey|stand/i.test(scene.characters[0].action)));
+});
+
+test("Film treats character identity references as canon rather than picture-track footage", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /asset\.metadata\?\.identityReference !== true/);
+  assert.match(editor, /asset\.metadata\?\.deliverableType !== "character-reference-png"/);
+  assert.match(editor, /needsDirectedSceneCoverage/);
+  assert.match(editor, /remainingDuration/);
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /characterBibleHandoff/);
+  assert.match(workspace, /referenceAssetId: asset\.id/);
 });
