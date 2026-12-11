@@ -17,8 +17,8 @@ function mediaKind(source){
 }
 function inspectedPublisherSources(sources){
  return (sources||[]).filter(source=>{
-  const pageText=String(source?.publisherPageText||source?.pageText||source?.fullText||source?.extractedText||source?.content||source?.body||"").trim();
-  return /^https?:\/\//i.test(String(source?.url||"")) && Boolean(String(source?.title||"").trim()) && pageText.length>=120;
+  const pageText=String(source?.publisherPageText||"").trim();
+  return source?.pageInspected===true && /^https?:\/\//i.test(String(source?.url||"")) && Boolean(String(source?.title||"").trim()) && pageText.length>=240;
  });
 }
 function reportMarkdown(query,studioId,research){
