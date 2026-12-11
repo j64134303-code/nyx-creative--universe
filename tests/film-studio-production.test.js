@@ -190,7 +190,7 @@ test("deterministic twelve-studio work orders declare optional Film handoffs and
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.ok(core.includes("optionalDependsOn: string[] = []"));
   assert.ok(core.includes('make("film", "create_timeline"'));
-  assert.ok(core.includes('}, [], ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"])'));
+  assert.ok(core.includes('} , ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"])') || core.includes('}, ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"])'));
   assert.ok(core.includes('make("voice", "generate_voice"'));
   assert.ok(core.includes('make("audio", "create_sound_effect"'));
   assert.ok(core.includes('make("animation", "create_animation"'));
@@ -2193,21 +2193,18 @@ test("the plain phrase every studio triggers the universal showcase path", async
   assert.match(planner, /studio\(\?:s\)\?/);
 });
 
-test("every showcase studio still executes when an upstream contribution fails", async () => {
+test("all-studio Film export requires every specialist contribution before rendering", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const start = core.indexOf("function buildDeterministicAllStudioFallback");
   const end = core.indexOf("async function generateNYXStructuredResponse", start);
   const planner = core.slice(start, end);
-  const operationStart = planner.indexOf("  const operations = [");
-  const operationEnd = planner.indexOf("  const parsed =", operationStart);
-  const operations = planner.slice(operationStart, operationEnd);
-  for (const studioId of ["film", "music", "books", "voice", "games", "marketing", "characters", "audio", "comedy", "audiobooks"]) {
-    const from = operations.indexOf('make("' + studioId + '"');
-    assert.ok(from >= 0, "missing " + studioId + " showcase operation");
-    const next = operations.indexOf("\n    make(", from + 1);
-    const operation = operations.slice(from, next < 0 ? operations.length : next);
-    assert.match(operation, /\}, \[\], \[/, studioId + " must use optional rather than blocking handoffs");
-  }
+  const operationStart = planner.indexOf('make("film", "create_timeline"');
+  const operationEnd = planner.indexOf('make("music", "create_beat"', operationStart);
+  const filmOperation = planner.slice(operationStart, operationEnd);
+  assert.match(filmOperation, /\}, \["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"\]\)/);
+  assert.doesNotMatch(filmOperation, /optionalDependsOn/);
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /queue\.failedOperations = \[\.\.\.\(queue\.failedOperations \|\| \[\]\), \{/);
 });
 
 test("Animation keeps its character continuity requirement but not its Research requirement", async () => {
