@@ -14,6 +14,7 @@ import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
 import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
 import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "./FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation } from "./StudioExecutionPipeline.js";
+import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioProductionContract.js";
 
 async function createSpecialistDocumentPreview(asset) {
   const mime = String(asset?.mime_type || "").toLowerCase();
@@ -634,6 +635,7 @@ export default function StudioWorkspace({
     const active = activeStudioOperationRef.current;
     const savedStudioId = asset.studio_id || asset.studioId || active?.studioId || "";
     let contractAsset = asset;
+    let artifactValidation = validateStudioArtifact({ ...asset, studio_id: savedStudioId }, savedStudioId);
     if (activeProjectId && savedStudioId) {
       const upstreamAssetIds = [...new Set((queue?.savedAssets || [])
         .filter(item => item?.id && (item.studio_id || item.studioId) !== savedStudioId)
@@ -648,14 +650,15 @@ export default function StudioWorkspace({
       );
       const nextMetadata = {
         ...existingMetadata,
-        artifactContractVersion: 1,
+        artifactContractVersion: PRODUCTION_CONTRACT_VERSION,
         ownerStudioId: savedStudioId,
         productionRunId: queue?.id || existingMetadata.productionRunId || null,
         studioExecutionId: active?.executionId || existingMetadata.studioExecutionId || null,
         studioOperation: active?.operation || existingMetadata.studioOperation || null,
         outputStatus: "needs_review",
-        completionStatus: "completed",
-        handoffReady: true,
+        completionStatus: "artifact_saved",
+        handoffReady: artifactValidation.valid,
+        artifactValidation: { valid: artifactValidation.valid, errors: artifactValidation.errors, deliverableType: artifactValidation.deliverableType, mimeType: artifactValidation.mimeType, sizeBytes: artifactValidation.sizeBytes },
         ...(fallbackBookArtifact ? {
           completionStatus: "fallback_saved_after_operation_failure",
           handoffReady: false
@@ -725,6 +728,18 @@ export default function StudioWorkspace({
 
     const activeOperation = activeStudioOperationRef.current;
     const savedOwnerStudioId = contractAsset.studio_id || contractAsset.studioId;
+    if (!artifactValidation.valid) {
+      if (currentQueue && activeOperation && savedOwnerStudioId === activeOperation.studioId) {
+        currentQueue.failedOperations = [...(currentQueue.failedOperations || []), { studioId: activeOperation.studioId, operation: activeOperation.operation, reason: "artifact_contract_failed" }];
+        currentQueue.errors = [...(currentQueue.errors || []), activeOperation.studioId + ": saved output failed artifact validation (" + artifactValidation.errors.join(", ") + ")"];
+        activeStudioOperationRef.current = null;
+        clearStudioExecutionTimeout();
+        setStudioExecution(null);
+        setError("The " + activeOperation.studioId + " studio saved a file, but it did not pass NYX's shared artifact checks. It was kept in Project Files and was not handed to dependent studios.");
+        dispatchNextStudioOperation();
+      }
+      return;
+    }
     const currentQueue = studioExecutionQueueRef.current;
     const failedBookOperation = savedOwnerStudioId === "books"
       ? [...(currentQueue?.failedOperations || [])].reverse().find(item => item.studioId === "books")
