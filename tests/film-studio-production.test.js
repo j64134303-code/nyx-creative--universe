@@ -187,7 +187,8 @@ test("Film Studio chat commands can split and reorder timeline clips", async () 
 
 test("deterministic twelve-studio work orders declare real upstream handoff dependencies", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.match(core, /make\("film", "create_timeline",[\s\S]*?\["research", "characters", "books", "voice", "music", "audio", "animation"\]/);
+  assert.match(core, /optionalDependsOn: string\\[\\] = \\[\\]/);
+  assert.match(core, /make\\("film", "create_timeline",[\\s\\S]*?\\}, \\[\\], \\["research", "characters", "books", "voice", "music", "audio", "animation"/);
   assert.match(core, /make\("voice", "generate_voice",[\s\S]*?\["books", "characters"\]/);
   assert.match(core, /make\("audio", "create_sound_effect",[\s\S]*?\["music", "voice"\]/);
   assert.match(core, /make\("animation", "create_animation",[\s\S]*?\["characters"\]/);
@@ -994,7 +995,7 @@ test("Edit-only commands never assemble unrelated project media when no timeline
   assert.match(editor, /There is no music track in the current project to change/);
   assert.match(editor, /Add a video or image to the timeline before applying this visual edit/);
   assert.match(editor, /const forceAudioOnly = editOnlyWithoutTimeline/);
-  assert.match(editor, /const visualAssets = forceAudioOnly \? \[\]/);
+  assert.match(editor, /const visualAssets = autoCommand\\?\\.studioShowcase === true \\? \\[\\] : forceAudioOnly \\? \\[\\]/);
 });
 
 test("Research source metadata survives citation merging and supported documents can be imported", async () => {
