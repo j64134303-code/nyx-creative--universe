@@ -2263,15 +2263,21 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       : null;
     const allVisualAssets = assets
       .filter(asset => {
-        // A fresh chat production may consume only assets created by that run.
-        // Never pull an old project timeline's clips into a new 30-second film.
-        if (autoCommand.productionRunId && autoCommand.autoDirector && !autoCommand.preserveTimeline) {
-          return asset.metadata?.productionRunId === autoCommand.productionRunId &&
-            asset.metadata?.deliverableType === "rendered-2d-animation-webm" &&
-            asset.asset_type === "video" && Boolean(asset.signedUrl);
-        }
+        // Explicit handoff IDs are authoritative for this production. They
+        // include real image/video outputs from every completed specialist.
         if (requestedSourceAssetIds) {
           return requestedSourceAssetIds.has(asset.id) &&
+            ["image", "video"].includes(asset.asset_type) &&
+            asset.metadata?.handoffReady !== false &&
+            Boolean(asset.signedUrl);
+        }
+        // A fresh chat production may consume only assets created by that run.
+        // The explicit source ID list contains its verified specialist handoffs;
+        // resumed runs may resolve all verified visual artifacts by run ID.
+
+        if (autoCommand.productionRunId && autoCommand.autoDirector && !autoCommand.preserveTimeline) {
+          return asset.metadata?.productionRunId === autoCommand.productionRunId &&
+            asset.metadata?.handoffReady !== false &&
             ["image", "video"].includes(asset.asset_type) &&
             Boolean(asset.signedUrl);
         }
@@ -2328,7 +2334,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       ? durationReadyAssets.filter(asset => requestedSourceAssetIds.has(asset.id))
       : durationReadyAssets;
     const mainVisualAssets = scopedDurationReadyAssets.filter(asset => !overlayIds.has(asset.id));
-    const visualAssets = autoCommand?.studioShowcase === true ? [] : forceAudioOnly ? [] : mainVisualAssets.length ? mainVisualAssets : requestedSourceAssetIds ? [] : durationReadyAssets;
+    const visualAssets = forceAudioOnly ? [] : mainVisualAssets.length ? mainVisualAssets : requestedSourceAssetIds ? [] : durationReadyAssets;
     const unreadableSourceVideos = allVisualAssets.filter(asset =>
       asset.asset_type === "video" &&
       Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) &&
@@ -2348,8 +2354,16 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       lastAutoCommandRef.current = autoCommand.id;
       return;
     }
+    if (!visualAssets.length && autoCommand.studioShowcase === true) {
+      const message = "The specialist studios did not provide a verified image or video output for Film to use. No substitute panels were generated and no showcase MP4 was claimed.";
+      setError(message);
+      setMessage(message);
+      onAutoResult?.({ id: autoCommand.id, success: false, message });
+      lastAutoCommandRef.current = autoCommand.id;
+      return;
+    }
     if (!visualAssets.length) {
-      const canCreateNativeVisual = !forceAudioOnly && !requiresRealFootage && !requiresVerifiedKenyaFinanceBillEvidence &&
+      const canCreateNativeVisual = autoCommand.studioShowcase !== true && !forceAudioOnly && !requiresRealFootage && !requiresVerifiedKenyaFinanceBillEvidence &&
         Boolean(projectId && onSaveVisual) && (autoCommand.autoDirector || autoCommand.createVisuals === true);
       if (canCreateNativeVisual && autoVisualCommandRef.current !== autoCommand.id) {
         autoVisualCommandRef.current = autoCommand.id;
@@ -2358,69 +2372,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         (async () => {
           try {
             const aspect = ["9:16", "16:9", "1:1"].includes(autoCommand.aspectRatio) ? autoCommand.aspectRatio : "9:16";
-            const showcaseSegments = Array.isArray(autoCommand.studioShowcaseSegments) ? autoCommand.studioShowcaseSegments.slice(0, 12) : [];
-            if (autoCommand.studioShowcase === true && showcaseSegments.length === 12) {
-              const totalDuration = resolveFilmVisualDuration(autoCommand, 90);
-              const segmentDuration = totalDuration / showcaseSegments.length;
-              const showcaseClips = [];
-              const showcaseOverlays = [];
-              for (let index = 0; index < showcaseSegments.length; index += 1) {
-                const segment = showcaseSegments[index];
-                const segmentPrompt = String(autoCommand.prompt || "NYX creative studio showcase") + ". " + segment.studioName + ": " + segment.deliverable;
-                const visualFile = await createProceduralFilmVisual({
-                  prompt: segmentPrompt,
-                  visualSpec: { name: "nyx-showcase-" + segment.studioId, sceneType: index % 3 === 0 ? "cinematic" : "abstract", palette: segment.palette },
-                  aspectRatio: aspect
-                });
-                const savedVisual = await onSaveVisual(visualFile, {
-                  createdBy: "nyx-native-film-visual-engine",
-                  visualType: "studio-showcase-panel",
-                  studioId: segment.studioId,
-                  deliverableType: "studio-showcase-panel",
-                  productionRunId: autoCommand.productionRunId || autoCommand.id,
-                  studioShowcase: true,
-                  generatedLocally: true,
-                  noExternalProvider: true
-                });
-                if (!savedVisual?.id) throw new Error("NYX could not save the " + segment.studioName + " showcase panel.");
-                const startAt = index * segmentDuration;
-                const endAt = index === showcaseSegments.length - 1 ? totalDuration : (index + 1) * segmentDuration;
-                showcaseClips.push({
-                  id: savedVisual.id,
-                  segmentId: "nyx-showcase-" + autoCommand.id + "-" + segment.studioId,
-                  start: 0,
-                  end: endAt - startAt,
-                  transition: "fade",
-                  audioEnabled: false,
-                  audioVolume: 0
-                });
-                showcaseOverlays.push(
-                  {
-                    id: "nyx-showcase-title-" + autoCommand.id + "-" + segment.studioId,
-                    type: "text",
-                    text: String(index + 1).padStart(2, "0") + "  " + String(segment.studioName || segment.studioId).toUpperCase(),
-                    startAt, endAt, x: 50, y: 43, fontSize: 48, fontWeight: "800",
-                    color: "#ffffff", shadowEnabled: true, shadowColor: "#160d24", shadowBlur: 28,
-                    motion: "fade", easing: "ease-in-out"
-                  },
-                  {
-                    id: "nyx-showcase-detail-" + autoCommand.id + "-" + segment.studioId,
-                    type: "text",
-                    text: String(segment.deliverable || "Studio contribution").slice(0, 110),
-                    startAt, endAt, x: 50, y: 53, fontSize: 24, fontWeight: "500",
-                    color: "#eee6ff", shadowEnabled: true, shadowColor: "#160d24", shadowBlur: 18,
-                    motion: "fade", easing: "ease-in-out"
-                  }
-                );
-              }
-              setAspectRatio(aspect);
-              setTitle("");
-              setSubtitle("");
-              setClips(showcaseClips);
-              setOverlayLayers(showcaseOverlays);
-              setAutoExportId(autoCommand.id);
-              setMessage("Twelve locally generated studio scenes are saved and assembled on a fresh timeline. Preparing the MP4 render…");
-              return;
+            if (autoCommand.studioShowcase === true) {
+              throw new Error("No verified visual output was handed off by the specialist studios. NYX will not substitute decorative showcase panels for real work.");
             }
             const visualFile = await createProceduralFilmVisual({ prompt: autoCommand.prompt, visualSpec: autoCommand.visualSpec || {}, aspectRatio: aspect });
             const savedVisual = await onSaveVisual(visualFile, {

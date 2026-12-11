@@ -996,7 +996,8 @@ test("Edit-only commands never assemble unrelated project media when no timeline
   assert.match(editor, /There is no music track in the current project to change/);
   assert.match(editor, /Add a video or image to the timeline before applying this visual edit/);
   assert.match(editor, /const forceAudioOnly = editOnlyWithoutTimeline/);
-  assert.match(editor, /const visualAssets = autoCommand\?\.studioShowcase === true \? \[\] : forceAudioOnly \? \[\]/);
+  assert.match(editor, /const visualAssets = forceAudioOnly \? \[\] : mainVisualAssets\.length/);
+  assert.doesNotMatch(editor, /studioShowcase === true \? \[\]/);
 });
 
 test("Research source metadata survives citation merging and supported documents can be imported", async () => {
@@ -1963,7 +1964,7 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
   const visuals = await read("../src/studios/FilmProceduralVisuals.js");
   const audio = await read("../src/studios/FilmAudioComposer.js");
   assert.match(editor, /createProceduralFilmVisual/);
-  assert.match(editor, /canCreateNativeVisual = !forceAudioOnly && !requiresRealFootage && !requiresVerifiedKenyaFinanceBillEvidence/);
+  assert.match(editor, /canCreateNativeVisual = autoCommand\.studioShowcase !== true && !forceAudioOnly && !requiresRealFootage/);
   assert.match(editor, /onSaveVisual\(visualFile/);
   assert.match(editor, /setClips\(\[\{ id: savedVisual\.id/);
   assert.match(editor, /setAutoExportId\(autoCommand\.id\)/);
@@ -2066,7 +2067,8 @@ test("fresh Film runs exclude stale project footage and size the animation hando
   assert.match(workspace, /createVisuals: generatedVisualAssets\.length === 0/);
   assert.match(editor, /A fresh chat production may consume only assets created by that run/);
   assert.match(editor, /asset\.metadata\?\.productionRunId === autoCommand\.productionRunId/);
-  assert.match(editor, /asset\.metadata\?\.deliverableType === "rendered-2d-animation-webm"/);
+  assert.match(editor, /asset\.metadata\?\.handoffReady !== false/);
+  assert.match(editor, /\["image", "video"\]\.includes\(asset\.asset_type\)/);
 });
 
 
@@ -2132,10 +2134,11 @@ test("optional studio handoffs are awaited and shared with Film without blocking
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(pipeline, /operation\?\.optionalDependsOn/);
   assert.match(pipeline, /optionalDependsOn/);
-  assert.match(editor, /studioShowcaseSegments/);
-  assert.match(editor, /studio-showcase-panel/);
-  assert.match(editor, /setClips\(showcaseClips\)/);
-  assert.match(editor, /setOverlayLayers\(showcaseOverlays\)/);
+  assert.match(editor, /requestedSourceAssetIds\.has\(asset\.id\)/);
+  assert.match(editor, /asset\.metadata\?\.handoffReady !== false/);
+  assert.match(editor, /specialist studios did not provide a verified image or video output/);
+  assert.doesNotMatch(editor, /studio-showcase-panel/);
+  assert.doesNotMatch(editor, /setClips\(showcaseClips\)/);
 });
 
 test("twelve-studio Film showcase keeps supporting studio failures optional while still waiting for completed handoffs", async () => {
@@ -2151,6 +2154,9 @@ test("twelve-studio Film showcase keeps supporting studio failures optional whil
 test("Film plan parameter validation preserves the showcase scene manifest from the approved work order", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /"studioShowcase", "studioShowcaseSegments"/);
+  assert.match(workspace, /const specialistOutputAssets =/);
+  assert.match(workspace, /characterAssetIds:/);
+  assert.match(workspace, /productionRunId: queue\?\.id/);
 });
 
 test("the plain phrase every studio triggers the universal showcase path", async () => {
