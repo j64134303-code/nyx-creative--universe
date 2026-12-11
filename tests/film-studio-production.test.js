@@ -2150,3 +2150,10 @@ test("Film plan parameter validation preserves the showcase scene manifest from 
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /"studioShowcase", "studioShowcaseSegments"/);
 });
+
+test("the plain phrase every studio triggers the universal showcase path", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
+  assert.match(planner, /every\|each/);
+  assert.match(planner, /studio\(\?:s\?\)/);
+});
