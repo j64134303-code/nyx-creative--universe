@@ -181,7 +181,7 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
       } catch (err) { setError(err.message || "Audiobook production failed."); onOperationFailed?.({studioId:"audiobooks",operation:operation.operation,error:err.message||"Audiobook production failed."}); }
       finally { setBusy(""); }
     })();
-  }, [execution, projectId, onProjectSaved]);
+  }, [execution, projectId, onProjectSaved, onOperationFailed]);
 
   const generateChapter = async () => {
     setError("");setStatus("");
