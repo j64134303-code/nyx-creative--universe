@@ -660,7 +660,7 @@ export default function StudioWorkspace({
         studioOperation: active?.operation || existingMetadata.studioOperation || null,
         outputStatus: "needs_review",
         completionStatus: "artifact_saved",
-        handoffReady: artifactValidation.valid,
+        handoffReady: artifactValidation.valid && existingMetadata.qualityStatus !== "reference_only" && existingMetadata.qualityStatus !== "failed",
         artifactValidation: { valid: artifactValidation.valid, errors: artifactValidation.errors, deliverableType: artifactValidation.deliverableType, mimeType: artifactValidation.mimeType, sizeBytes: artifactValidation.sizeBytes },
         ...(fallbackBookArtifact ? {
           completionStatus: "fallback_saved_after_operation_failure",
