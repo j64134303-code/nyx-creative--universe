@@ -42,8 +42,8 @@ export function buildDirectedFilmScenePlan(command = {}) {
         ? scene.performances
         : fallbackCharacters.map((item, characterIndex) => ({
             ...item,
-            action: index === 0 ? "survey the surroundings" : DEFAULT_BEATS[index % DEFAULT_BEATS.length].action,
-            emotion: DEFAULT_BEATS[index % DEFAULT_BEATS.length].emotion,
+            action: scene?.action || (index === 0 ? "survey the surroundings" : DEFAULT_BEATS[index % DEFAULT_BEATS.length].action),
+            emotion: scene?.emotion || DEFAULT_BEATS[index % DEFAULT_BEATS.length].emotion,
             blocking: characterIndex === 0 ? "foreground left" : "midground right"
           }));
     const sceneCharacters = normalizeCharacters(requestedCharacters, characterBible);
