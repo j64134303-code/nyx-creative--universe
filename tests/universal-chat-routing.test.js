@@ -23,3 +23,42 @@ test("the planner-selected lead studio remains authoritative in universal orches
   const orchestration = core.slice(start, end);
   assert.match(orchestration, /getStudio\(plan\.leadStudio\)\?\.id \|\| input\.studio\.id/);
 });
+
+
+test("a new chat starts with an isolated project instead of inheriting the last active project", () => {
+  assert.match(app, /setWorkspaceNewProject\(true\)/);
+  assert.match(app, /newProjectOnStart=\{workspaceNewProject\}/);
+  const workspace = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /if \(newProjectOnStart\) return ""/);
+  assert.match(workspace, /localStorage\.removeItem\("nyx-active-project-id"\)/);
+  assert.match(workspace, /Never inherit the browser's/);
+});
+
+test("new chats expose the conversational surface while keeping production engines mounted", () => {
+  const workspace = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /chatOnly = false/);
+  assert.match(workspace, /nyx-chat-only/);
+  assert.match(workspace, /nyx-chat-content > :not\(\.nyx-chat-scroll\):not\(\.nyx-chat-composer\)/);
+  assert.match(workspace, /<FilmTimelineEditor/);
+  assert.match(workspace, /<VoiceProductionWorkspace/);
+});
+
+
+test("a new chat does not auto-open a prior studio conversation", () => {
+  const workspace = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /if \(newProjectOnStart \|\| studioId === "film"\)/);
+  assert.match(workspace, /\}, \[studioId, newProjectOnStart\]\);/);
+});
+
+test("character rendering can use the creator brief when the planner omits visualPrompt", () => {
+  const workspace = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /parameters\.visualPrompt \|\| parameters\.prompt \|\| parameters\.description \|\| characterBible\?\.visualDescription \|\| characterBible\?\.description \|\| finalCreatorMessage/);
+});
+
+
+test("voice generation retries only brief transient provider throttles and never claims empty audio", () => {
+  assert.match(core, /const speechRequest = \(\) => fetch\("https:\/\/api\.groq\.com\/openai\/v1\/audio\/speech"/);
+  assert.match(core, /\[408, 429, 502, 503, 504\]\.includes\(speechResponse\.status\)/);
+  assert.match(core, /retryAfterSeconds <= 3/);
+  assert.match(core, /if \(audioChunks\.length === 0\)/);
+});

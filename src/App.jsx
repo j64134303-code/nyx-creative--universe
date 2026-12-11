@@ -289,6 +289,7 @@ export default function App() {
   const [activeConversation, setActiveConversation] = useState(null);
   const [activeStudio, setActiveStudio] = useState(null);
   const [workspaceStudioId, setWorkspaceStudioId] = useState(null);
+  const [workspaceNewProject, setWorkspaceNewProject] = useState(false);
 
   const [page, setPage] = useState("home");
   const [menuSection, setMenuSection] = useState("overview");
@@ -471,6 +472,7 @@ export default function App() {
   const startConversation = (studio) => {
     if (!studio) return;
     setWorkspaceStudioId(studio.id);
+    setWorkspaceNewProject(true);
     setActiveStudio(studio);
     setChatSearch("");
     setChatSearchOpen(false);
@@ -480,6 +482,7 @@ export default function App() {
   const openStudioWorkspace = (studio) => {
     if (!studio) return;
 
+    setWorkspaceNewProject(false);
     setWorkspaceStudioId(studio.id);
     setActiveStudio(studio);
     setPage("studio-workspace");
@@ -1068,6 +1071,8 @@ export default function App() {
           <Suspense fallback={<section role="status" aria-live="polite" style={{ minHeight: "45vh", display: "grid", placeItems: "center", padding: 24, color: "#e9ddf5", background: "#0b0712" }}>Opening your studio…</section>}>
             <StudioWorkspace
               studioId={workspaceStudioId}
+              chatOnly
+              newProjectOnStart={workspaceNewProject}
               onBack={() => setPage("studio")}
               onResearch={openResearch}
             />

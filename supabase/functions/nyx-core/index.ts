@@ -7733,7 +7733,7 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
     const unit = speechUnits[index];
     const input = "[" + direction + "] " + unit.text;
     if (input.length > 200) throw new Error("A generated speech segment exceeds Groq's 200-character limit.");
-    const speechResponse = await fetch("https://api.groq.com/openai/v1/audio/speech", {
+    const speechRequest = () => fetch("https://api.groq.com/openai/v1/audio/speech", {
       method: "POST",
       headers: { Authorization: "Bearer " + GROQ_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -7744,6 +7744,18 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
       }),
       signal: AbortSignal.timeout(45000)
     });
+    let speechResponse = await speechRequest();
+    // A brief provider throttle is often recoverable. Retry only once and only
+    // when the server's Retry-After is short; never sleep through a long quota
+    // window or turn a failed voice job into a false success.
+    if ([408, 429, 502, 503, 504].includes(speechResponse.status)) {
+      const retryAfterSeconds = Number(speechResponse.headers.get("retry-after") || 1);
+      if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0 && retryAfterSeconds <= 3) {
+        await speechResponse.text().catch(() => "");
+        await new Promise(resolve => setTimeout(resolve, Math.max(250, retryAfterSeconds * 1000)));
+        speechResponse = await speechRequest();
+      }
+    }
     if (!speechResponse.ok) {
       const detail = await speechResponse.text().catch(() => "");
       speechWarning = "Voice generation stopped at segment " + (index + 1) + " of " + speechUnits.length + " (Groq HTTP " + speechResponse.status + "). " + detail.slice(0, 180);
