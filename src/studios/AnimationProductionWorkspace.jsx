@@ -36,6 +36,7 @@ export default function AnimationProductionWorkspace({projectId,onProjectSaved,o
   const matchedAsset=identityAssets.find(asset=>asset.id===requestedAsset)||identityAssets.find(asset=>p.characterName&&String(asset.metadata?.characterName||"").toLowerCase()===String(p.characterName).toLowerCase())||identityAssets[0];
   const nextPreset=ANIMATION_PRESETS.some(item=>item.id===p.preset)?p.preset:(characterRequested?"character-bounce":"bounce");
   const nextDuration=Math.max(1,Math.min(30,Number(p.durationSeconds||p.duration)||5));
+  setDimension(p.dimension==="3d"||p.mode3d===true?"3d":"2d");
   setPreset(nextPreset);setTitle(String(p.title||p.characterName||"NYX Animation"));setDuration(nextDuration);autoSaveAfterRender.current=true;
   setClip(null);setUrl("");setError("");
   if(characterRequested){
