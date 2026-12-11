@@ -472,7 +472,8 @@ export default function StudioWorkspace({
       if (queue) {
         queue.failedOperations = [...(queue.failedOperations || []), {
           studioId: failed.studioId,
-          operation: failed.operation
+          operation: failed.operation,
+          executionId: failed.executionId
         }];
         queue.errors = [...(queue.errors || []), failed.studioId + ": output was not confirmed before timeout"];
         setError("NYX recorded a failed " + failed.studioId + " stage. Independent stages will continue; dependent stages and Film export will be held if they require its output.");
@@ -509,7 +510,8 @@ export default function StudioWorkspace({
     if (queue) {
       queue.failedOperations = [...(queue.failedOperations || []), {
         studioId: result.studioId,
-        operation: result.operation
+        operation: result.operation,
+        executionId: active.executionId
       }];
       queue.errors = [...(queue.errors || []), result.studioId + ": " + String(result.error || "execution failed").slice(0, 300)];
     }
@@ -530,6 +532,13 @@ export default function StudioWorkspace({
         .filter(item => item?.id && (item.studio_id || item.studioId) !== savedStudioId)
         .map(item => item.id))];
       const existingMetadata = asset.metadata && typeof asset.metadata === "object" ? asset.metadata : {};
+      const failedBookOperation = savedStudioId === "books"
+        ? [...(queue?.failedOperations || [])].reverse().find(item => item.studioId === "books")
+        : null;
+      const fallbackBookArtifact = savedStudioId === "books" && (
+        (active?.studioId === "books" && existingMetadata.studioExecutionId !== active.executionId) ||
+        (failedBookOperation && existingMetadata.studioExecutionId !== failedBookOperation.executionId)
+      );
       const nextMetadata = {
         ...existingMetadata,
         artifactContractVersion: 1,
@@ -537,6 +546,10 @@ export default function StudioWorkspace({
         outputStatus: "needs_review",
         completionStatus: "completed",
         handoffReady: true,
+        ...(fallbackBookArtifact ? {
+          completionStatus: "fallback_saved_after_operation_failure",
+          handoffReady: false
+        } : {}),
         version: Math.max(1, Number(existingMetadata.version) || 1),
         upstreamAssetIds
       };
@@ -602,8 +615,24 @@ export default function StudioWorkspace({
 
     const activeOperation = activeStudioOperationRef.current;
     const savedOwnerStudioId = contractAsset.studio_id || contractAsset.studioId;
-    if (!activeOperation || savedOwnerStudioId !== activeOperation.studioId) return;
     const currentQueue = studioExecutionQueueRef.current;
+    const failedBookOperation = savedOwnerStudioId === "books"
+      ? [...(currentQueue?.failedOperations || [])].reverse().find(item => item.studioId === "books")
+      : null;
+    const fallbackBookArtifact = savedOwnerStudioId === "books" && (
+      (activeOperation?.studioId === "books" && asset.metadata?.studioExecutionId !== activeOperation.executionId) ||
+      (failedBookOperation && asset.metadata?.studioExecutionId !== failedBookOperation.executionId)
+    );
+    if (fallbackBookArtifact) {
+      if (currentQueue) {
+        currentQueue.fallbackAssets = [...(currentQueue.fallbackAssets || []), contractAsset];
+        currentQueue.errors = [...(currentQueue.errors || []), "books: a saved fallback manuscript was retained for review but did not satisfy the failed write operation"];
+      }
+      setError("A Books fallback file was saved and kept in Project Files for review. It did not count as successful completion of the failed Books operation or as a dependency handoff.");
+      return;
+    }
+    if (!activeOperation || savedOwnerStudioId !== activeOperation.studioId) return;
+    if (savedOwnerStudioId === "books" && asset.metadata?.studioExecutionId !== activeOperation.executionId) return;
     if (!currentQueue) return;
     const refreshedAsset = refreshed?.find(item => item.id === asset.id) || contractAsset;
     currentQueue.savedAssets.push(refreshedAsset);
