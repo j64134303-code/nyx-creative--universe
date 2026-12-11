@@ -3147,6 +3147,7 @@ export default function StudioWorkspace({
           execution={{...studioExecution, studioId: "voice"}}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
+          onOperationFailed={handleStudioOperationFailed}
         />}
         <details className="nyx-universal-research" open={studioId === "research"}>
           <summary>Research & Discovery · {studio.name}</summary>
@@ -3156,6 +3157,7 @@ export default function StudioWorkspace({
             requestingStudioId={studioExecution?.studioId === "research" ? "research" : studioId}
             projectId={projectId}
             onProjectSaved={handleStudioProjectAssetSaved}
+            onOperationFailed={handleStudioOperationFailed}
           />
         </details>
         {(studioId === "audio" || (studioExecution && hasStudioExecutionOperation(studioExecution, "audio"))) && <AudioProductionWorkspace
