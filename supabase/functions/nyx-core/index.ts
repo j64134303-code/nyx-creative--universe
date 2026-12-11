@@ -5420,14 +5420,15 @@ function buildCompactStudioExecutorContract(): string {
 function buildDeterministicAllStudioFallback(
   context: RequestContext
 ): NYXStructuredOutput | null {
-  const asksForAllStudios = /\b(all|every)\s+(?:the\s+)?12\s+(?:nyx\s+)?studios\b/i.test(context.message);
-  const asksToCreate = /\b(create|make|produce|generate|build|write|design|assemble|render|export)\b/i.test(context.message);
-  if (!asksForAllStudios || !asksToCreate || context.studio.id !== "film") return null;
+  const asksForAllStudios = /\\b(?:(?:all|every|each)\\s+(?:of\\s+)?(?:the\\s+)?(?:12|twelve)?\\s*(?:nyx\\s+)?studios|(?:12|twelve)\\s+(?:nyx\\s+)?studios)\\b/i.test(context.message);
+  const asksForShowcase = /\\b(show|see|demonstrat(?:e|ion)|demo|showcase|present|create|make|produce|generate|build|write|design|assemble|render|export)\\b/i.test(context.message);
+  const namesDemonstration = /\\b(demo|demonstration|showcase|doing\\s+their\\s+jobs?|at\\s+work)\\b/i.test(context.message);
+  if (!asksForAllStudios || !(asksForShowcase || namesDemonstration) || context.studio.id !== "film") return null;
 
-  const titleMatch = context.message.match(/(?:titled|called)\s+[“"']([^”"']{2,120})[”"']/i);
-  const title = titleMatch?.[1]?.trim() || "NYX Creative Production";
-  const durationMatch = context.message.match(/\b(\d{1,3})[- ]second\b/i);
-  const targetDuration = Math.max(5, Math.min(180, Number(durationMatch?.[1]) || 30));
+  const titleMatch = context.message.match(/(?:titled|called)\\s+[“"']([^”"']{2,120})[”"']/i);
+  const title = titleMatch?.[1]?.trim() || "NYX — Twelve Studios at Work";
+  const durationMatch = context.message.match(/\\b(\\d{1,3})[- ]second\\b/i);
+  const targetDuration = Math.max(30, Math.min(180, Number(durationMatch?.[1]) || 90));
   const brief = context.message.slice(0, 2_000);
   const make = (
     studioId: string,
@@ -5442,10 +5443,17 @@ function buildDeterministicAllStudioFallback(
   // Research and Music can begin independently; creative and production stages
   // consume only the saved outputs they actually need.
   const operations = [
-    make("film", "create_timeline", { targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4", createVisuals: true }, ["research", "characters", "books", "voice", "music", "audio", "animation"]),
+    make("film", "create_timeline", {
+      targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4",
+      createVisuals: true, studioShowcase: true, studioShowcaseSegments: [{"studioId":"research","studioName":"Research & Discovery","deliverable":"Verifies facts, sources and creative references","palette":["#10172d","#2563a6","#67e8f9","#e0f2fe"]},{"studioId":"characters","studioName":"Character Studio","deliverable":"Builds character identity, design and continuity","palette":["#26113d","#7c3aed","#f0abfc","#fdf4ff"]},{"studioId":"books","studioName":"Books & Writing","deliverable":"Develops the story, screenplay and written world","palette":["#21170f","#8b5a2b","#fbbf24","#fef3c7"]},{"studioId":"voice","studioName":"Storytelling & Voice","deliverable":"Shapes narration, dialogue and performance","palette":["#172b2b","#0f766e","#5eead4","#ecfdf5"]},{"studioId":"music","studioName":"Music Studio","deliverable":"Composes an original musical arrangement","palette":["#24122f","#9333ea","#c084fc","#f5d0fe"]},{"studioId":"audio","studioName":"Audio Production","deliverable":"Creates effects, atmosphere and the final mix","palette":["#2b1b12","#b45309","#f59e0b","#ffedd5"]},{"studioId":"animation","studioName":"Animation Studio","deliverable":"Creates motion and animated visual sequences","palette":["#102b28","#0f766e","#34d399","#d1fae5"]},{"studioId":"comedy","studioName":"Comedy & Entertainment","deliverable":"Builds an entertainment beat and comic timing","palette":["#30200d","#ca8a04","#fde047","#fef9c3"]},{"studioId":"film","studioName":"Film & Video","deliverable":"Directs scenes, edits the timeline and delivers the film","palette":["#160d28","#6d28d9","#a78bfa","#ede9fe"]},{"studioId":"games","studioName":"Game Creation","deliverable":"Builds a playable interactive experience","palette":["#10233b","#2563eb","#60a5fa","#dbeafe"]},{"studioId":"audiobooks","studioName":"Audiobook Production","deliverable":"Prepares chapter narration and audiobook structure","palette":["#30151d","#be123c","#fb7185","#ffe4e6"]},{"studioId":"marketing","studioName":"Marketing","deliverable":"Creates launch strategy, audience messaging and campaign assets","palette":["#13271d","#15803d","#4ade80","#dcfce7"]}],
+      visualSpec: { name: "nyx-twelve-studios-showcase", sceneType: "cinematic", palette: ["#0b0712", "#241342", "#7c3aed", "#e9d5ff"] }
+    }, []),
     make("music", "create_beat", { arrangement: true, bpm: 88, bars: 8, key: "A", scale: "minor", genre: "afrobeat" }, ["research"]),
     make("books", "write_chapter", { chapterTitle: title + " — Screenplay", brief: "Write the complete concise screenplay and shot-by-shot story." }, ["research", "characters"]),
-    make("voice", "generate_voice", { voice: "Daniel", delivery: "warm cinematic male narration", script: "Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning. A small beginning can change everything." }, ["books", "characters"]),
+    make("voice", "generate_voice", {
+      voice: "Daniel", delivery: "clear, confident cinematic studio-tour narration",
+      script: "Welcome to NYX, the creative universe. Research discovers and verifies. Character Studio builds identity. Books shapes stories. Voice brings words to life. Music composes. Audio designs sound. Animation creates motion. Comedy entertains. Film directs and edits. Games builds interactive worlds. Audiobooks prepares spoken stories. Marketing connects every creation with its audience. Twelve studios, one connected creative universe."
+    }, ["books", "characters"]),
     make("games", "create_game", { mode: "collect", instructions: "Create a playable 2D companion game themed around the film. Use a small beginning, a clear goal, one obstacle and a satisfying finish.", difficulty: "normal" }, ["books", "characters", "voice", "music", "audio", "animation"]),
     make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the short film", audience: "Short-film and inspirational storytelling audiences", tone: "Hopeful and cinematic", copy: "A small idea. One brave step. A whole new beginning. Watch A Small Beginning and remember that every great story starts somewhere.", cta: "Watch the film" }, ["research", "books", "characters", "voice"]),
     make("characters", "generate_character", { characterName: title + " — Lead Character", visualPrompt: "Create one original lead character reference consistent with the film brief; preserve a coherent cinematic design.", characterBible: "Create a concise character identity and continuity profile from the creator brief." }, ["research"]),
@@ -5463,31 +5471,33 @@ function buildDeterministicAllStudioFallback(
   parsed.productionStatus = "preparing";
   parsed.deliverables = [
     {
-      title: title + " — Screenplay",
+      title: title + " — Twelve-studio showcase script",
       type: "script",
-      description: "A concise, production-ready 30-second screenplay and shot sequence.",
-      content: "TITLE: " + title + "\nFORMAT: Vertical 9:16 · " + targetDuration + " seconds\n\nSCENE 1 — THE IDEA (0–8s)\nA quiet, intimate opening. A person pauses before a blank page or an unfinished idea. Soft morning light.\n\nSCENE 2 — THE FIRST STEP (8–18s)\nA small action begins: the first line is written, the first brushstroke lands, or the first step is taken. Cut closer as confidence grows.\n\nSCENE 3 — MOMENTUM (18–26s)\nThe action becomes movement. The frame opens, the score lifts, and the character moves forward with purpose.\n\nSCENE 4 — THE BEGINNING (26–" + targetDuration + "s)\nHold on the result and reveal the title: A SMALL BEGINNING.\n\nNARRATION: Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning.",
+      description: "A studio-by-studio demonstration outline for the NYX universe.",
+      content: "TITLE: " + title + "\\nFORMAT: Vertical 9:16 · " + targetDuration + " seconds\\n\\n" +
+        "RESEARCH & DISCOVERY — Verifies facts, sources and creative references\\\\n\\\\nCHARACTER STUDIO — Builds character identity, design and continuity\\\\n\\\\nBOOKS & WRITING — Develops the story, screenplay and written world\\\\n\\\\nSTORYTELLING & VOICE — Shapes narration, dialogue and performance\\\\n\\\\nMUSIC STUDIO — Composes an original musical arrangement\\\\n\\\\nAUDIO PRODUCTION — Creates effects, atmosphere and the final mix\\\\n\\\\nANIMATION STUDIO — Creates motion and animated visual sequences\\\\n\\\\nCOMEDY & ENTERTAINMENT — Builds an entertainment beat and comic timing\\\\n\\\\nFILM & VIDEO — Directs scenes, edits the timeline and delivers the film\\\\n\\\\nGAME CREATION — Builds a playable interactive experience\\\\n\\\\nAUDIOBOOK PRODUCTION — Prepares chapter narration and audiobook structure\\\\n\\\\nMARKETING — Creates launch strategy, audience messaging and campaign assets" +
+        "\\n\\nCLOSING: Twelve specialist studios. One connected creative universe. Your imagination, with NYX.",
       status: "draft"
     },
     {
-      title: title + " — Campaign Copy",
+      title: title + " — Launch campaign",
       type: "marketing-campaign",
-      description: "A short launch caption and call to action.",
-      content: "A small idea. One brave step. A whole new beginning. Watch A Small Beginning and remember that every great story starts somewhere.",
+      description: "Campaign copy introducing the complete NYX studio universe.",
+      content: "Twelve studios. One connected creative universe. From the first idea to the final export, NYX brings every creative discipline together. Your imagination, with NYX.",
       status: "draft"
     },
     {
-      title: title + " — Comedy Beat",
+      title: title + " — Entertainment segment",
       type: "comedy-scene",
-      description: "A brief, optional light moment that does not undermine the film's hopeful tone.",
-      content: "A friend watches the creator hesitate over the first step. FRIEND: “You know you can start small, right?” CREATOR: “I am. I have been preparing to start for three weeks.” They share a smile. The creator finally begins.",
+      description: "A short behind-the-scenes entertainment beat for the showcase.",
+      content: "A creator asks all twelve studios to work together. The Film editor says: \\"No pressure. Just make the impossible look organised.\\"",
       status: "draft"
     },
     {
-      title: title + " — Audiobook-ready Narration",
+      title: title + " — Narration script",
       type: "audiobook-narration",
-      description: "Clean narration text prepared for an audiobook-style read.",
-      content: "Every great journey begins with one small step. A quiet idea becomes a choice, a choice becomes courage, and courage turns possibility into motion. This is not the end of the story. It is the beginning. A small beginning can change everything.",
+      description: "The spoken introduction and closing for the studio demonstration.",
+      content: "Welcome to NYX, the creative universe. Twelve studios work together, each responsible for its craft, sharing real outputs and building one connected result. Your imagination, with NYX.",
       status: "draft"
     }
   ];
