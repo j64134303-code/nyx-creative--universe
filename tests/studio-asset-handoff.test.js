@@ -32,7 +32,7 @@ test("chat-generated Comedy scripts are saved as project assets", async () => {
 test("specialist studios execute one at a time and Film waits for confirmed saved assets", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /function dispatchNextStudioOperation\(\)/);
-  assert.match(workspace, /activeStudioOperationRef\.current = \{ executionId, studioId: operation\.studioId/);
+  assert.match(workspace, /activeStudioOperationRef\.current = \{ executionId, ledgerExecutionId: operation\.ledgerExecutionId, studioId: operation\.studioId/);
   assert.match(workspace, /function handleStudioProjectAssetSaved\(asset\)/);
   assert.match(workspace, /listProjectAssets\(\{ projectId: activeProjectId \}\)/);
   assert.match(workspace, /dispatchNextStudioOperation\(\)/);
