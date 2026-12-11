@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useRef,useState}from"react";
 import{saveProjectAsset}from"./ProjectAssets";
 function esc(v){return '"'+String(v??"").replace(/"/g,'""')+'"';}
 function campaignText(campaign){const isAdCopy=campaign.posts.length>0&&campaign.posts.every(post=>post.format==="Ad copy");return ["# "+campaign.name,"","Objective: "+campaign.objective,"Audience: "+campaign.audience,"Offer: "+campaign.offer,"Platforms: "+campaign.platforms.join(", "),"Tone: "+campaign.tone,"",isAdCopy?"## Ad copy variations":"## Content calendar",...campaign.posts.flatMap((p,i)=>[isAdCopy?"### "+p.hook:"### Day "+(i+1)+" — "+p.platform,"**Format:** "+p.format,"**Hook:** "+p.hook,"**Copy:** "+p.caption,"**Call to action:** "+p.cta,""])].join("\n");}
-export default function MarketingProductionWorkspace({projectId,onProjectSaved,execution}){
+export default function MarketingProductionWorkspace({projectId,onProjectSaved,onOperationFailed,execution}){
  const handledExecution=useRef("");
  const [name,setName]=useState("New campaign"),[objective,setObjective]=useState("Build awareness and drive engagement"),[audience,setAudience]=useState("People interested in the product"),[offer,setOffer]=useState(""),[platforms,setPlatforms]=useState(["TikTok","Instagram","YouTube"]),[tone,setTone]=useState("Confident and engaging"),[posts,setPosts]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
  const toggle=p=>setPlatforms(items=>items.includes(p)?items.filter(x=>x!==p):[...items,p]);
@@ -40,14 +40,14 @@ export default function MarketingProductionWorkspace({projectId,onProjectSaved,e
    const suppliedCopy=String(p.copy||p.text||p.body||p.content||"").trim();
    if(suppliedCopy)nextPosts.push({platform:nextPlatforms[0],format:op.operation==="write_ad_copy"?"Ad copy":"Campaign content",hook:String(p.headline||nextName),caption:suppliedCopy,cta:String(p.cta||"Review before publishing")});
   }
-  if(!nextPosts.length){setError("The chat request reached Marketing, but NYX returned no usable ad copy or campaign content.");setStatus("");return;}
+  if(!nextPosts.length){const reason="NYX returned no usable campaign or ad-copy content.";setError("The chat request reached Marketing, but "+reason);setStatus("");onOperationFailed?.({studioId:"marketing",operation:op.operation,error:reason});return;}
   setName(nextName);setObjective(nextObjective);setAudience(nextAudience);setOffer(nextOffer);setPlatforms(nextPlatforms);setTone(nextTone);setPosts(nextPosts);setStatus("Actual Marketing deliverables received from NYX. Saving the creator's draft to Project Files…");
   if(projectId){setBusy(true);const content=campaignText({name:nextName,objective:nextObjective,audience:nextAudience,offer:nextOffer,platforms:nextPlatforms,tone:nextTone,posts:nextPosts});const file=new File([content],"nyx-campaign.md",{type:"text/markdown;charset=utf-8"});
    saveProjectAsset({projectId,studioId:"marketing",file,assetType:"document",metadata:{deliverableType:nextPosts.every(post=>post.format==="Ad copy")?"marketing-ad-copy":"marketing-campaign-calendar",campaignName:nextName,platforms:nextPlatforms,postCount:nextPosts.length,publicationStatus:"draft",createdFromChat:true}})
     .then(asset=>{onProjectSaved?.(asset);setStatus("Campaign generated from chat and saved to NYX Project Files. It has not been published.");})
-    .catch(err=>setError(err.message||"Campaign generated but could not be saved.")).finally(()=>setBusy(false));
-  }
- },[execution,projectId,onProjectSaved]);
+    .catch(err=>{setError(err.message||"Campaign generated but could not be saved.");onOperationFailed?.({studioId:"marketing",operation:op.operation,error:err.message||"Campaign save failed."});}).finally(()=>setBusy(false));
+  } else {const reason="No project is available to save the campaign.";onOperationFailed?.({studioId:"marketing",operation:op.operation,error:reason});setError(reason);}
+ },[execution,projectId,onProjectSaved,onOperationFailed]);
  const download=(content,mime,filename)=>{const blob=new Blob([content],{type:mime}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);};
  const save=async()=>{if(!projectId||!posts.length){setError("Generate a campaign draft and open a NYX project before saving.");return;}setBusy(true);setError("");try{const file=new File([campaignText(campaign)],"nyx-campaign.md",{type:"text/markdown;charset=utf-8"});const asset=await saveProjectAsset({projectId,studioId:"marketing",file,assetType:"document",metadata:{deliverableType:posts.every(post=>post.format==="Ad copy")?"marketing-ad-copy":"marketing-campaign-calendar",campaignName:name,platforms,postCount:posts.length,publicationStatus:"draft"}});onProjectSaved?.(asset);setStatus("Campaign saved to NYX Project Files. It has not been published.");}catch(e){setError(e.message||"Could not save campaign.");}finally{setBusy(false);}};
  return <section className="nyx-marketing-workspace" aria-label="Marketing campaign workspace"><style>{`
