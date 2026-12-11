@@ -15,6 +15,60 @@ import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
 import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "./FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation } from "./StudioExecutionPipeline.js";
 
+async function createSpecialistDocumentPreview(asset) {
+  const mime = String(asset?.mime_type || "").toLowerCase();
+  if (!asset?.signedUrl || !/^(text\/(plain|markdown|html)|application\/json)/.test(mime)) return null;
+  const response = await fetch(asset.signedUrl);
+  if (!response.ok) throw new Error("Could not read " + (asset.file_name || "the specialist document") + " for Film preview.");
+  let content = (await response.text()).slice(0, 24000);
+  if (mime.includes("json")) {
+    try { content = JSON.stringify(JSON.parse(content), null, 2); } catch {}
+  } else if (mime.includes("html")) {
+    content = content.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<\/(?:p|div|h[1-6]|li|tr|section|article)>/gi, "\n")
+      .replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, '"');
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = 720; canvas.height = 1280;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Film could not prepare a document preview canvas.");
+  ctx.fillStyle = "#0b0712"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#9b7bea"; ctx.font = "700 18px Arial"; ctx.fillText("NYX  /  " + String(asset.studio_id || "SPECIALIST").toUpperCase(), 48, 62);
+  ctx.fillStyle = "#ffffff"; ctx.font = "700 30px Arial";
+  const title = String(asset.metadata?.title || asset.file_name || "Studio deliverable").slice(0, 100);
+  const titleWords = title.split(/\s+/); let titleLine = "", y = 118;
+  for (const word of titleWords) {
+    const next = titleLine ? titleLine + " " + word : word;
+    if (ctx.measureText(next).width > 620 && titleLine) { ctx.fillText(titleLine, 48, y); y += 38; titleLine = word; }
+    else titleLine = next;
+  }
+  if (titleLine) { ctx.fillText(titleLine, 48, y); y += 58; }
+  ctx.strokeStyle = "#4b356d"; ctx.beginPath(); ctx.moveTo(48, y); ctx.lineTo(672, y); ctx.stroke(); y += 34;
+  ctx.fillStyle = "#e9e2f5"; ctx.font = "20px Arial";
+  const maxY = 1190, lineHeight = 29, maxWidth = 620;
+  const lines = String(content || "").replace(/\r/g, "").split("\n");
+  for (const rawLine of lines) {
+    const words = rawLine.trim().split(/\s+/);
+    if (!rawLine.trim()) { y += lineHeight * 0.6; continue; }
+    let line = "";
+    for (const word of words) {
+      const next = line ? line + " " + word : word;
+      if (ctx.measureText(next).width > maxWidth && line) {
+        if (y > maxY) break;
+        ctx.fillText(line, 48, y); y += lineHeight; line = word;
+      } else line = next;
+    }
+    if (y > maxY) break;
+    if (line) { ctx.fillText(line, 48, y); y += lineHeight; }
+    if (y > maxY) break;
+  }
+  if (y > maxY) { ctx.fillStyle = "#a99abf"; ctx.font = "16px Arial"; ctx.fillText("Preview shortened. Open the original file in Project Files for the complete work.", 48, 1230); }
+  const blob = await new Promise((resolve, reject) => canvas.toBlob(value => value ? resolve(value) : reject(new Error("Film could not encode the document preview.")), "image/png"));
+  const safeName = String(asset.file_name || "studio-document").replace(/[^a-z0-9_-]+/gi, "-").slice(0, 64);
+  return new File([blob], safeName + "-film-preview.png", { type: "image/png" });
+}
+
 class FilmWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
@@ -336,13 +390,55 @@ export default function StudioWorkspace({
           ...(queue.savedAssets || []),
           ...(queue.knownAssets || []).filter(asset => (queue.characterAssetIds || []).includes(asset.id))
         ].filter((asset, index, all) => asset?.id && all.findIndex(item => item.id === asset.id) === index);
-        const generatedVisualAssets = specialistOutputAssets.filter(asset =>
+        let generatedVisualAssets = specialistOutputAssets.filter(asset =>
           ["image", "video"].includes(asset.asset_type) &&
           asset.studio_id !== "film" &&
           asset.metadata?.handoffReady !== false &&
           Boolean(asset.signedUrl) &&
           asset.id
         );
+        // Text-based deliverables (manuscripts, campaign plans, research notes,
+        // scripts and game specs) are rendered from their actual saved contents
+        // into readable Film frames. The original document remains untouched.
+        const documentAssets = specialistOutputAssets.filter(asset =>
+          asset.asset_type === "document" && asset.studio_id !== "film" &&
+          asset.metadata?.handoffReady !== false && Boolean(asset.signedUrl) &&
+          /^(text\/(plain|markdown|html)|application\/json)/i.test(String(asset.mime_type || ""))
+        ).slice(0, 12);
+        const documentPreviewIds = [];
+        for (const documentAsset of documentAssets) {
+          try {
+            const previewFile = await createSpecialistDocumentPreview(documentAsset);
+            if (!previewFile) continue;
+            const previewAsset = await saveProjectAsset({
+              projectId: queue.projectId,
+              studioId: "film",
+              file: previewFile,
+              assetType: "image",
+              metadata: {
+                createdBy: "nyx-film-specialist-document-preview",
+                deliverableType: "specialist-document-preview",
+                sourceAssetId: documentAsset.id,
+                sourceStudioId: documentAsset.studio_id,
+                sourceFileName: documentAsset.file_name || "",
+                productionRunId: queue.id,
+                handoffReady: true,
+                originalDocumentPreserved: true
+              }
+            });
+            if (previewAsset?.id) documentPreviewIds.push(previewAsset.id);
+          } catch (previewError) {
+            queue.errors = [...(queue.errors || []), (documentAsset.studio_id || "studio") + ": Film could not render document preview — " + String(previewError?.message || "preview unavailable").slice(0, 180)];
+          }
+        }
+        if (documentPreviewIds.length) {
+          const refreshedProjectAssets = await listProjectAssets({ projectId: queue.projectId });
+          setProjectAssets(refreshedProjectAssets);
+          generatedVisualAssets = [
+            ...generatedVisualAssets,
+            ...refreshedProjectAssets.filter(asset => documentPreviewIds.includes(asset.id))
+          ];
+        }
         const mixedAudioAsset = queue.savedAssets.find(asset =>
           asset.asset_type === "audio" && asset.studio_id === "audio" &&
           asset.metadata?.deliverableType === "multitrack-stereo-mix-wav" && asset.id
@@ -368,6 +464,7 @@ export default function StudioWorkspace({
           ...queue.filmCommand,
           productionRunId: queue.id,
           ...(generatedVisualAssets.length ? { sourceAssetIds: generatedVisualAssets.map(asset => asset.id) } : {}),
+          ...(documentPreviewIds.length ? { studioDocumentPreviewIds: documentPreviewIds } : {}),
           createVisuals: generatedVisualAssets.length === 0,
           ...(audioAssetIds.length ? { audioAssetIds } : {})
         });
