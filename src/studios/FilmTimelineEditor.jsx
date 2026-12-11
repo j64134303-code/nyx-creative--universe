@@ -6,6 +6,7 @@ import { createFilmAudioFile } from "./FilmAudioComposer";
 import { analyzeMotionSequence } from "./FilmMotionQuality";
 import { supabase } from "../lib/supabase";
 import { createProceduralFilmVisual, resolveFilmVisualDuration } from "./FilmProceduralVisuals.js";
+import { buildDirectedFilmScenePlan, validateDirectedFilmScenePlan } from "./FilmSceneDirector.js";
 
 async function verifyRenderedVideoBlob(blob, expectedDuration) {
   if (!(blob instanceof Blob) || blob.size < 1024) throw new Error("The rendered video file is empty or incomplete.");
@@ -2394,17 +2395,40 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             if (autoCommand.studioShowcase === true) {
               throw new Error("No verified visual output was handed off by the specialist studios. NYX will not substitute decorative showcase panels for real work.");
             }
-            const visualFile = await createProceduralFilmVisual({ prompt: autoCommand.prompt, visualSpec: autoCommand.visualSpec || {}, aspectRatio: aspect });
-            const savedVisual = await onSaveVisual(visualFile, {
-              createdBy: "nyx-native-film-visual-engine",
-              visualType: "procedural-scene-background",
-              prompt: String(autoCommand.prompt || "").slice(0, 1200),
-              visualSpec: autoCommand.visualSpec || {},
-              generatedLocally: true,
-              noExternalProvider: true
-            });
-            if (!savedVisual?.id) throw new Error("NYX created the visual but could not save it to Project Files.");
-            const targetDuration = resolveFilmVisualDuration(autoCommand, 10);
+            const scenePlan = buildDirectedFilmScenePlan(autoCommand);
+            const sceneValidation = validateDirectedFilmScenePlan(scenePlan);
+            if (!sceneValidation.valid) throw new Error("NYX's directed scene plan failed validation: " + sceneValidation.errors.join(" "));
+            const savedScenes = [];
+            let sceneCursor = 0;
+            for (const scene of scenePlan.scenes) {
+              const visualFile = await createProceduralFilmVisual({
+                prompt: [autoCommand.prompt, scene.visualPrompt, scene.title, scene.action].filter(Boolean).join("\n"),
+                visualSpec: { ...(autoCommand.visualSpec || {}), ...scene.visualSpec, title: scene.title, sceneDescription: scene.description },
+                aspectRatio: aspect
+              });
+              const savedScene = await onSaveVisual(visualFile, {
+                createdBy: "nyx-directed-film-scene-engine",
+                visualType: "directed-scene-illustration",
+                prompt: String(autoCommand.prompt || "").slice(0, 1200),
+                sceneId: scene.id,
+                sceneNumber: scene.sceneNumber,
+                sceneTitle: scene.title,
+                sceneDescription: scene.description,
+                shotType: scene.shotType,
+                cameraMovement: scene.cameraMovement,
+                lighting: scene.lighting,
+                characterPerformances: scene.characters,
+                sceneDurationSeconds: scene.durationSeconds,
+                characterContinuityPolicy: scenePlan.directionPolicy,
+                visualSpec: scene.visualSpec,
+                generatedLocally: true,
+                noExternalProvider: true
+              });
+              if (!savedScene?.id) throw new Error("NYX created scene " + scene.sceneNumber + " but could not save it to Project Files.");
+              savedScenes.push({ scene, asset: savedScene, start: sceneCursor });
+              sceneCursor += scene.durationSeconds;
+            }
+            const targetDuration = resolveFilmVisualDuration(autoCommand, scenePlan.targetDuration);
             const visualTitle = String(autoCommand.title || autoCommand.visualSpec?.title || "").trim();
             const visualSubtitle = String(autoCommand.subtitle || autoCommand.visualSpec?.subtitle || "").trim();
             setAspectRatio(aspect);
@@ -2414,9 +2438,18 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               ...(visualTitle ? [{ id: "nyx-native-title-" + autoCommand.id, type: "text", text: visualTitle, startAt: 0, endAt: targetDuration, x: 50, y: 43, fontSize: 64, fontWeight: "800", color: "#ffffff", shadowEnabled: true, shadowColor: "#160d24", shadowBlur: 28, motion: "fade", easing: "ease-in-out" }] : []),
               ...(visualSubtitle ? [{ id: "nyx-native-subtitle-" + autoCommand.id, type: "text", text: visualSubtitle, startAt: 0, endAt: targetDuration, x: 50, y: 53, fontSize: 28, fontWeight: "500", color: "#eee6ff", motion: "fade", easing: "ease-in-out" }] : [])
             ]);
-            setClips([{ id: savedVisual.id, segmentId: "nyx-native-visual-" + autoCommand.id, start: 0, end: targetDuration, transition: "fade", audioEnabled: false, audioVolume: 0 }]);
+            setClips(savedScenes.map(({ scene, asset }, index) => ({
+              id: asset.id,
+              segmentId: "nyx-directed-scene-" + autoCommand.id + "-" + scene.sceneNumber,
+              start: 0,
+              end: scene.durationSeconds,
+              transition: index === 0 ? "fade" : "dissolve",
+              audioEnabled: false,
+              audioVolume: 0,
+              playbackRate: 1
+            })));
             setAutoExportId(autoCommand.id);
-            setMessage("Original visual saved to Project Files and placed on the editable timeline. Preparing the MP4 render…");
+            setMessage("NYX directed and saved " + savedScenes.length + " distinct scenes (" + sceneValidation.durationSeconds + " seconds), with character actions and continuity notes, to the editable timeline. Preparing the MP4 render…");
           } catch (visualError) {
             const message = visualError?.message || "NYX could not create the original visual scene.";
             setError(message);
