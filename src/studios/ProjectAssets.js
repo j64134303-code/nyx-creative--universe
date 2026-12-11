@@ -167,7 +167,7 @@ export async function verifyResearchMediaPlayback(asset) {
   return { ...updated, signedUrl: signed.signedUrl, durationSeconds };
 }
 
-export async function verifyPlayableVideoBlob(blob) {
+export async function checkLocalVideoPlayback(blob) {
   if (!(blob instanceof Blob) || !blob.size) throw new Error("The video file is empty.");
   const url = URL.createObjectURL(blob);
   try { return await verifyPlayableVideoUrl(url); }
@@ -271,7 +271,7 @@ export async function importDirectVideoUrl({ projectId, studioId = "film", url, 
     if (blob.size > MAX_FILE_BYTES) throw new Error("This video exceeds NYX's 50 MB project-file limit.");
     const extension = /\.(mp4|webm|mov)(?:$)/i.exec(parsed.pathname)?.[1] || (responseType.includes("webm") ? "webm" : "mp4");
     const inferredMime = extension.toLowerCase() === "webm" ? "video/webm" : extension.toLowerCase() === "mov" ? "video/quicktime" : "video/mp4";
-    const playableDuration = await verifyPlayableVideoBlob(blob);
+    const playableDuration = await checkLocalVideoPlayback(blob);
     const file = new File([blob], "source-video-" + Date.now() + "." + extension, { type: responseType.startsWith("video/") ? responseType : inferredMime });
     const licenceCleared = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license);
     return await saveProjectAsset({
