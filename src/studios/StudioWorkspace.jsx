@@ -958,11 +958,10 @@ export default function StudioWorkspace({
         }
         if (!active) return;
         setConversations(available);
-        if (studioId === "film") {
-          // Open a clean film conversation without disconnecting the creator's
-          // selected project. The selected project owns the uploaded media,
-          // and clearing it here prevents the hidden renderer from receiving
-          // the project's signed asset URLs.
+        if (newProjectOnStart || studioId === "film") {
+          // A new chat must never silently resume the latest conversation.
+          // Existing project history is reopened only through an explicit
+          // project/history selection, not by starting a fresh chat.
           setActiveConversationId(null);
           setConversationType("conversation");
           setConversationTitle("");
@@ -993,7 +992,7 @@ export default function StudioWorkspace({
       }
     })();
     return () => { active = false; };
-  }, [studioId]);
+  }, [studioId, newProjectOnStart]);
 
   useEffect(() => {
     if (loadedStudioId !== studioId || !activeConversationId) return;
@@ -1560,7 +1559,7 @@ export default function StudioWorkspace({
         const characterName = String(parameters.characterName || "Film character").slice(0, 120);
         const characterBible = parameters.characterBible && typeof parameters.characterBible === "object"
           ? parameters.characterBible : { description: String(parameters.characterBible || parameters.prompt || "").slice(0, 5000) };
-        const characterPrompt = String(parameters.visualPrompt || parameters.prompt || parameters.description || "").slice(0, 6500);
+        const characterPrompt = String(parameters.visualPrompt || parameters.prompt || parameters.description || characterBible?.visualDescription || characterBible?.description || finalCreatorMessage).slice(0, 6500);
         if (!characterPrompt.trim()) {
           output = {
             ...(output || {}),
