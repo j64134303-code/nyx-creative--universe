@@ -15,7 +15,24 @@ function mediaKind(source){
  if(/\.(pdf|docx?|xlsx?|pptx?|epub|csv|json|txt)$/.test(url))return "document";
  return "";
 }
-function reportMarkdown(query,studioId,research){const lines=["# NYX Research Report","","**Studio:** "+studioId,"**Research request:** "+query,"**Generated:** "+new Date().toISOString(),""];if(!(research.sources||[]).length)lines.push("No matching sources were returned. This report records the research result; it does not claim that any source was verified or saved.","");for(const source of research.sources||[]){lines.push("## "+(source.title||"Untitled source"),"",source.description||source.snippet||"", "",source.url||"",source.platform?"Platform: "+source.platform:"",source.creator?"Creator: "+source.creator:"",source.publishedDate?"Published: "+source.publishedDate:"",source.license?"Licence: "+source.license:"",source.reuseStatus?"Reuse status: "+source.reuseStatus:"","---","");}return lines.join("\n");}
+function verifiedPublisherSources(sources){
+ return (sources||[]).filter(source=>{
+  const pageText=String(source?.publisherPageText||source?.pageText||source?.fullText||source?.extractedText||source?.content||source?.body||"").trim();
+  return /^https?:\/\//i.test(String(source?.url||"")) && Boolean(String(source?.title||"").trim()) && pageText.length>=120;
+ });
+}
+function reportMarkdown(query,studioId,research){
+ const sources=research.sources||[];
+ const verified=new Set(verifiedPublisherSources(sources).map(source=>source.url));
+ const lines=["# NYX Research Report","","**Studio:** "+studioId,"**Research request:** "+query,"**Generated:** "+new Date().toISOString(),"**Verified publisher sources:** "+verified.size,"**Unverified candidate references:** "+(sources.length-verified.size),""];
+ if(!sources.length)lines.push("No matching sources were returned. This report records the research result; it does not claim that any source was verified or saved.","");
+ for(const source of sources){
+  const isVerified=verified.has(source.url);
+  const pageText=String(source.publisherPageText||source.pageText||source.fullText||source.extractedText||source.content||source.body||"").trim();
+  lines.push("## "+(source.title||"Untitled source"),"",isVerified?"Verification: publisher page text inspected.":"Verification: reference only; publisher page text was not sufficient.",pageText||source.description||source.snippet||"", "",source.url||"",source.platform?"Platform: "+source.platform:"",source.creator?"Creator: "+source.creator:"",source.publishedDate?"Published: "+source.publishedDate:"",source.license?"Licence: "+source.license:"",source.reuseStatus?"Reuse status: "+source.reuseStatus:"","---","");
+ }
+ return lines.join("\n");
+}
 export default function ResearchProductionWorkspace({studioId,requestingStudioId=studioId,projectId,onProjectSaved,onOperationFailed,execution}){
  const handledExecution=useRef(""),handledReport=useRef(""),handledAutoImport=useRef("");
  const [query,setQuery]=useState(""),[type,setType]=useState("all"),[results,setResults]=useState(null),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[imports,setImports]=useState({});
@@ -49,15 +66,18 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
   const nextResults=execution.output?.research||{sources:execution.output?.sources||[],saveMessage:execution.output?.response||""};
   const nextQuery=execution.message||"";
   setQuery(nextQuery);setResults(nextResults);
-  const count=(nextResults.sources||[]).length;
-  setStatus(count+" source(s) returned for "+studioId+".");
+  const candidates=(nextResults.sources||[]);
+  const verifiedSources=verifiedPublisherSources(candidates);
+  const count=candidates.length;
+  const verifiedCount=verifiedSources.length;
+  setStatus(verifiedCount+" verified publisher source(s); "+count+" candidate result(s) returned for "+studioId+".");
   if(projectId&&handledReport.current!==execution.id){
    handledReport.current=execution.id;
    const report=new File([reportMarkdown(nextQuery,studioId,nextResults)],safeName(nextQuery)+"-research.md",{type:"text/markdown;charset=utf-8"});
-   saveProjectAsset({projectId,studioId:requestingStudioId,file:report,assetType:"document",metadata:{deliverableType:"research-report",query:nextQuery,sourceCount:count,searchType:"chat-request",createdFromChat:true,researchStatus:count>0?"sources-returned":"no-sources-returned"}})
+   saveProjectAsset({projectId,studioId:requestingStudioId,file:report,assetType:"document",metadata:{deliverableType:"research-report",query:nextQuery,sourceCount:count,verifiedSourceCount:verifiedCount,searchType:"chat-request",createdFromChat:true,researchStatus:verifiedCount>0?"verified-sources":"reference-only"}})
     .then(asset=>{
-      if(count>0){onProjectSaved?.(asset);setStatus(count+" sources found. Research report saved to NYX Project Files.");}
-      else{setStatus("Research returned zero sources. The diagnostic report was saved, but Research is marked failed and no empty result is handed off as completed.");onOperationFailed?.({studioId:"research",operation:operation.operation,error:"Research provider returned zero usable sources. The diagnostic report is saved; no research handoff is available.",message:"Research did not return any usable sources. Independent studios will continue."});}
+      if(verifiedCount>0){onProjectSaved?.(asset);setStatus(verifiedCount+" verified sources saved to NYX Project Files. "+(count-verifiedCount)+" candidate reference(s) remain unverified.");}
+      else{setStatus(count+" candidate result(s) returned, but none contained enough publisher page text to verify. Diagnostic report saved; no research handoff was declared complete.");onOperationFailed?.({studioId:"research",operation:operation.operation,error:"No candidate exposed sufficient publisher page text for verification. The diagnostic report is saved as reference-only.",message:"Research found candidate references but no verifiable publisher sources. Independent studios will continue."});}
     })
     .catch(err=>{setStatus("Research report could not be saved: "+(err.message||"save failed"));onOperationFailed?.({studioId:"research",operation:operation.operation,error:err.message||"Research report save failed",message:"Research output could not be saved. Independent studios will continue."});});
   } else if(!projectId){
@@ -68,7 +88,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
   const explicitlyRequestsImport = operation.parameters?.importMedia === true;
   if(explicitlyRequestsImport&&requestingStudioId!=="film"&&projectId&&handledAutoImport.current!==execution.id){
    handledAutoImport.current=execution.id;
-   const candidates=(nextResults.sources||[]).filter(source=>source.downloadUrl&&source.url&&mediaKind(source));
+   const candidates=verifiedSources.filter(source=>source.downloadUrl&&source.url&&mediaKind(source));
    (async()=>{
     if(!candidates.length){setStatus("Research completed, but no direct downloadable media files were exposed. Original source pages remain available; no post pages were scraped.");return;}
     let saved=0,failed=0;
@@ -86,7 +106,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
    if(invokeError)throw new Error(invokeError.message||"Research request failed.");
    if(!data?.success)throw new Error(data?.error||"NYX did not confirm research.");
    const next=data.research||{sources:data.sources||[],saveMessage:data.response||""};
-   setResults(next);setStatus((next.sources||[]).length+" source(s) returned for "+studioId+".");
+   setResults(next);const verified=verifiedPublisherSources(next.sources||[]).length;setStatus(verified+" verified publisher source(s); "+(next.sources||[]).length+" candidate result(s) returned.");
   }catch(err){setError(err.message||"Research could not be completed.");}
   finally{setBusy(false);}
  };
@@ -95,7 +115,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
   setSaving(true);setError("");
   try{
    const file=new File([reportMarkdown(query,studioId,results)],safeName(query)+".md",{type:"text/markdown;charset=utf-8"});
-   const asset=await saveProjectAsset({projectId,studioId,file,assetType:"document",metadata:{deliverableType:"research-report",query,sourceCount:sourceList.length,searchType:type}});
+   const asset=await saveProjectAsset({projectId,studioId,file,assetType:"document",metadata:{deliverableType:"research-report",query,sourceCount:sourceList.length,verifiedSourceCount:verifiedPublisherSources(sourceList).length,searchType:type,researchStatus:verifiedPublisherSources(sourceList).length>0?"verified-sources":"reference-only"}});
    onProjectSaved?.(asset);setStatus("Research report saved to NYX Project Files.");
   }catch(err){setError(err.message||"Could not save the research report.");}
   finally{setSaving(false);}
