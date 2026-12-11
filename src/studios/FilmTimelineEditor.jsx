@@ -1976,6 +1976,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const requiresVerifiedKenyaFinanceBillEvidence = /\bkenya\b/i.test(prompt) && /\bfinance bill\b/i.test(prompt);
     const sourceVideos = assets.filter(asset =>
       asset.asset_type === "video" && asset.signedUrl &&
+      // New productions may analyse only footage created for this exact run.
+      // Project-wide media remains available in Project Files, but is never
+      // silently treated as footage for a different production.
+      (!autoCommand.productionRunId || autoCommand.preserveTimeline ||
+        asset.metadata?.productionRunId === autoCommand.productionRunId) &&
       hasRequestedActionEvidence(asset, prompt) && hasRequestedSubjectEvidence(asset, prompt) &&
       (!requiresVerifiedKenyaFinanceBillEvidence || hasVerifiedKenyaFinanceBillEvidence(asset))
     );
