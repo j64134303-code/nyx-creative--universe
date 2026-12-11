@@ -2206,3 +2206,34 @@ test("Film MP4 export verifies a later seeked frame and actual playback before s
   assert.match(editor, /verifyRenderedVideoBlob\(blob, total\)/);
   assert.match(editor, /renderCheck\.playableFrame/);
 });
+
+
+test("audio mixing waits for same-run sound-effect generation even when the planner lists the mixer first", async () => {
+  const operations = [
+    { studioId: "audio", operation: "mix_audio", dependsOn: ["music", "voice", "audio"] },
+    { studioId: "audio", operation: "create_sound_effect", dependsOn: [] },
+    { studioId: "music", operation: "create_beat", dependsOn: [] },
+    { studioId: "voice", operation: "generate_voice", dependsOn: [] }
+  ];
+  const normalized = operations.map(item => {
+    if (item.studioId !== "audio" || item.operation !== "mix_audio") return item;
+    const hasGeneratedEffects = operations.some(candidate =>
+      candidate.studioId === "audio" && candidate.operation === "create_sound_effect"
+    );
+    if (!hasGeneratedEffects) return item;
+    return {
+      ...item,
+      dependsOn: [...new Set([
+        ...item.dependsOn.filter(dependency => dependency !== "audio"),
+        "audio:create_sound_effect"
+      ])]
+    };
+  });
+  const ordered = orderStudioOperations(normalized);
+  assert.ok(
+    ordered.findIndex(item => item.operation === "create_sound_effect") <
+    ordered.findIndex(item => item.operation === "mix_audio")
+  );
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /audio:create_sound_effect/);
+});
