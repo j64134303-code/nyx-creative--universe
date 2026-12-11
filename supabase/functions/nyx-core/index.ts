@@ -2703,8 +2703,8 @@ async function createResearchResult(
       const providerError = await response.clone().text().catch(() => "");
       console.error("Tavily research request failed:", response.status, providerError.slice(0, 500));
       return openMediaSources.length ? {
-        requested: true, available: true, verified: true, saved: false,
-        saveMessage: "Found archive candidates. Additional broadcaster and publisher reference search was unavailable.",
+        requested: true, available: true, verified: false, saved: false,
+        saveMessage: "Found archive candidates. These remain unverified references; additional broadcaster and publisher reference search was unavailable.",
         sources: openMediaSources
       } : unavailable;
     }
