@@ -277,7 +277,12 @@ export default function StudioWorkspace({
     while (queue.nextIndex < queue.operations.length && !sourceOperation) {
       const candidate = queue.operations[queue.nextIndex++];
       const failedDependency = getFailedStudioDependency(candidate, queue.failedOperations);
-      if (failedDependency) {
+      const canUseLocalAnimationFallback =
+        candidate.studioId === "animation" &&
+        candidate.operation === "create_animation" &&
+        failedDependency &&
+        String(failedDependency).split(":")[0] === "characters";
+      if (failedDependency && !canUseLocalAnimationFallback) {
         queue.skippedOperations = [...(queue.skippedOperations || []), {
           studioId: candidate.studioId,
           operation: candidate.operation,
@@ -285,7 +290,20 @@ export default function StudioWorkspace({
         }];
         continue;
       }
-      sourceOperation = candidate;
+      if (canUseLocalAnimationFallback) {
+        const parameters = { ...(candidate.parameters || {}) };
+        delete parameters.characterAssetId;
+        delete parameters.referenceAssetId;
+        delete parameters.characterAsset;
+        delete parameters.characterReference;
+        delete parameters.characterName;
+        parameters.useCharacterReference = false;
+        parameters.preset = parameters.preset || "bounce";
+        queue.errors = [...(queue.errors || []), "animation: Character Studio failed; switched to the local character-independent animation renderer"];
+        sourceOperation = { ...candidate, parameters };
+      } else {
+        sourceOperation = candidate;
+      }
     }
     if (!sourceOperation) {
       activeStudioOperationRef.current = null;
@@ -294,7 +312,19 @@ export default function StudioWorkspace({
       if (queue.filmCommand) {
         const filmOperation = (queue.filmCommand.executionPlan?.operations || [])
           .find(operation => operation.studioId === "film");
-        const filmBlockedBy = getFailedStudioDependency(filmOperation, queue.failedOperations);
+        const animationCompleted =
+          (queue.completedOperations || []).some(item =>
+            item.studioId === "animation" && item.operation === "create_animation"
+          ) ||
+          queue.savedAssets.some(asset =>
+            asset.studio_id === "animation" &&
+            asset.metadata?.deliverableType === "rendered-2d-animation-webm" &&
+            Boolean(asset.id)
+          );
+        const filmDependencies = animationCompleted
+          ? (filmOperation?.dependsOn || []).filter(dependency => String(dependency).split(":")[0] !== "characters")
+          : (filmOperation?.dependsOn || []);
+        const filmBlockedBy = getFailedStudioDependency({ ...filmOperation, dependsOn: filmDependencies }, queue.failedOperations);
         if (filmBlockedBy) {
           setError("Film production was held because its required " + filmBlockedBy + " handoff failed. Independent studio stages were allowed to finish.");
           return;
@@ -367,8 +397,19 @@ export default function StudioWorkspace({
       sourceOperation,
       [...(queue.knownAssets || []), ...(queue.savedAssets || [])]
     );
-    const upstreamAssetIds = [...new Set(upstreamAssets.map(asset => asset.id))];
-    const upstreamAssetManifest = upstreamAssets.map(asset => ({
+    let handoffAssets = upstreamAssets;
+    if (sourceOperation.studioId === "animation" && sourceOperation.operation === "create_animation" &&
+        !parameters.characterAssetId && !parameters.referenceAssetId) {
+      const characterAsset = [...(queue.knownAssets || []), ...(queue.savedAssets || [])].find(asset =>
+        asset.asset_type === "image" && asset.metadata?.identityReference === true && asset.id
+      );
+      if (characterAsset) {
+        parameters.characterAssetId = characterAsset.id;
+        if (!handoffAssets.some(asset => asset.id === characterAsset.id)) handoffAssets = [...handoffAssets, characterAsset];
+      }
+    }
+    const upstreamAssetIds = [...new Set(handoffAssets.map(asset => asset.id))];
+    const upstreamAssetManifest = handoffAssets.map(asset => ({
       id: asset.id,
       studioId: asset.studio_id || asset.studioId || "shared",
       assetType: asset.asset_type || asset.assetType || "unknown",
@@ -381,7 +422,7 @@ export default function StudioWorkspace({
       ...upstreamAssetIds
     ])];
     if (sourceOperation.studioId === "audio" && sourceOperation.operation === "mix_audio") {
-      const completedAudioIds = upstreamAssets
+      const completedAudioIds = handoffAssets
         .filter(asset => asset.asset_type === "audio" && asset.id)
         .map(asset => asset.id);
       parameters.assetIds = [...new Set([
@@ -390,7 +431,7 @@ export default function StudioWorkspace({
       ])];
     }
     if (sourceOperation.studioId === "audiobooks" && sourceOperation.operation === "assemble_audiobook") {
-      const voiceChapterIds = upstreamAssets
+      const voiceChapterIds = handoffAssets
         .filter(asset => asset.asset_type === "audio" && asset.studio_id === "voice" &&
           asset.metadata?.deliverableType === "voice-performance-wav" && asset.id)
         .map(asset => asset.id);
@@ -408,14 +449,6 @@ export default function StudioWorkspace({
       parameters.chapterAudioAssetIds = voiceChapterIds;
       parameters.title = parameters.title || "A Small Beginning";
     }
-    if (sourceOperation.studioId === "animation" && sourceOperation.operation === "create_animation" &&
-        !parameters.characterAssetId && !parameters.referenceAssetId) {
-      const characterAsset = [...queue.knownAssets, ...queue.savedAssets].find(asset =>
-        asset.asset_type === "image" && asset.metadata?.identityReference === true && asset.id
-      );
-      if (characterAsset) parameters.characterAssetId = characterAsset.id;
-    }
-
     const operation = { ...sourceOperation, parameters };
     const executionId = queue.id + "-operation-" + queue.nextIndex;
     activeStudioOperationRef.current = { executionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode };
@@ -427,7 +460,7 @@ export default function StudioWorkspace({
       engineRoute: { component: engineRoute.component, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode },
       plan: { ...queue.baseExecution.plan, operations: [operation] },
       handoffAssets: upstreamAssetManifest,
-      handoffAssetRecords: upstreamAssets
+      handoffAssetRecords: handoffAssets
     });
 
     studioExecutionTimeoutRef.current = window.setTimeout(() => {
