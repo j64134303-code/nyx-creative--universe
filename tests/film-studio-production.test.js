@@ -2135,3 +2135,13 @@ test("optional studio handoffs are awaited and shared with Film without blocking
   assert.match(editor, /setClips\(showcaseClips\)/);
   assert.match(editor, /setOverlayLayers\(showcaseOverlays\)/);
 });
+
+test("twelve-studio Film showcase keeps supporting studio failures optional while still waiting for completed handoffs", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
+  const filmOperation = planner.slice(planner.indexOf('make("film", "create_timeline"'), planner.indexOf('make("music", "create_beat"'));
+  assert.match(filmOperation, /optionalDependsOn|\], \[\s*"research"/);
+  assert.match(filmOperation, /"marketing"\]\)/);
+  const pipeline = await read("../src/studios/StudioExecutionPipeline.js");
+  assert.match(pipeline, /optionalDependsOn/);
+});
