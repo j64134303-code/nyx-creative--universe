@@ -2103,3 +2103,14 @@ test("Research only hands off sources with inspected publisher page text", async
   assert.match(research, /reference-only/);
   assert.match(research, /verifiedSources.filter\(source=>source.downloadUrl/);
 });
+
+test("Books outputs are matched to the active execution and fallback files stay review-only", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const books = await read("../src/studios/BookProductionWorkspace.jsx");
+  assert.match(books, /studioExecutionId: execution.id/);
+  assert.match(books, /studioOperation: operation.operation/);
+  assert.match(workspace, /fallback_saved_after_operation_failure/);
+  assert.match(workspace, /handoffReady: !fallbackBookArtifact/);
+  assert.match(workspace, /asset.metadata\?\.studioExecutionId !== activeOperation.executionId/);
+  assert.match(workspace, /executionId: active.executionId/);
+});
