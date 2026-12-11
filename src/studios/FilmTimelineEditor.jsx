@@ -11,7 +11,7 @@ async function verifyRenderedVideoBlob(blob, expectedDuration) {
   if (!(blob instanceof Blob) || blob.size < 1024) throw new Error("The rendered video file is empty or incomplete.");
   const url = URL.createObjectURL(blob);
   const video = document.createElement("video");
-  video.preload = "auto"; video.muted = true; video.playsInline = true; video.src = url;
+  video.preload = "auto"; video.muted = true; video.playsInline = true;
   const waitForEvent = (event, timeoutMs, failure) => new Promise((resolve, reject) => {
     let timer;
     const cleanup = () => { clearTimeout(timer); video.removeEventListener(event, done); video.removeEventListener("error", failed); };
@@ -22,7 +22,10 @@ async function verifyRenderedVideoBlob(blob, expectedDuration) {
     video.addEventListener("error", failed, { once: true });
   });
   try {
-    await waitForEvent("loadedmetadata", 30000, "The rendered file could not be decoded for playback verification.");
+    const metadataReady = waitForEvent("loadedmetadata", 30000, "The rendered file could not be decoded for playback verification.");
+    video.src = url;
+    video.load();
+    await metadataReady;
     if (!(video.videoWidth > 0 && video.videoHeight > 0 && Number.isFinite(video.duration) && video.duration > 0)) {
       throw new Error("The rendered file has no valid video picture or duration.");
     }
