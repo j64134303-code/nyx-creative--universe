@@ -5420,23 +5420,25 @@ function buildCompactStudioExecutorContract(): string {
 function buildDeterministicAllStudioFallback(
   context: RequestContext
 ): NYXStructuredOutput | null {
-  const asksForAllStudios = /\\b(?:(?:all|every|each)\\s+(?:of\\s+)?(?:the\\s+)?(?:12|twelve)?\\s*(?:nyx\\s+)?studios|(?:12|twelve)\\s+(?:nyx\\s+)?studios)\\b/i.test(context.message);
-  const asksForShowcase = /\\b(show|see|demonstrat(?:e|ion)|demo|showcase|present|create|make|produce|generate|build|write|design|assemble|render|export)\\b/i.test(context.message);
-  const namesDemonstration = /\\b(demo|demonstration|showcase|doing\\s+their\\s+jobs?|at\\s+work)\\b/i.test(context.message);
+  const asksForAllStudios = /\b(?:(?:all|every|each)\s+(?:of\s+)?(?:the\s+)?(?:12|twelve)?\s*(?:nyx\s+)?studios|(?:12|twelve)\s+(?:nyx\s+)?studios)\b/i.test(context.message);
+  const asksForShowcase = /\b(show|see|demonstrat(?:e|ion)|demo|showcase|present|create|make|produce|generate|build|write|design|assemble|render|export)\b/i.test(context.message);
+  const namesDemonstration = /\b(demo|demonstration|showcase|doing\s+their\s+jobs?|at\s+work)\b/i.test(context.message);
   if (!asksForAllStudios || !(asksForShowcase || namesDemonstration) || context.studio.id !== "film") return null;
 
-  const titleMatch = context.message.match(/(?:titled|called)\\s+[“"']([^”"']{2,120})[”"']/i);
+  const titleMatch = context.message.match(/(?:titled|called)\s+[“"']([^”"']{2,120})[”"']/i);
   const title = titleMatch?.[1]?.trim() || "NYX — Twelve Studios at Work";
-  const durationMatch = context.message.match(/\\b(\\d{1,3})[- ]second\\b/i);
+  const durationMatch = context.message.match(/\b(\d{1,3})[- ]second\b/i);
   const targetDuration = Math.max(30, Math.min(180, Number(durationMatch?.[1]) || 90));
   const brief = context.message.slice(0, 2_000);
   const make = (
     studioId: string,
     operation: string,
     parameters: Record<string, unknown>,
-    dependsOn: string[] = []
+    dependsOn: string[] = [],
+    optionalDependsOn: string[] = []
   ) => ({
-    studioId, operation, parameters: { title, originalRequest: brief, ...parameters }, dependsOn
+    studioId, operation, parameters: { title, originalRequest: brief, ...parameters }, dependsOn,
+    ...(optionalDependsOn.length ? { optionalDependsOn } : {})
   });
 
   // Explicit cross-studio dependencies make the staged handoffs executable.
@@ -5447,18 +5449,18 @@ function buildDeterministicAllStudioFallback(
       targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4",
       createVisuals: true, studioShowcase: true, studioShowcaseSegments: [{"studioId":"research","studioName":"Research & Discovery","deliverable":"Verifies facts, sources and creative references","palette":["#10172d","#2563a6","#67e8f9","#e0f2fe"]},{"studioId":"characters","studioName":"Character Studio","deliverable":"Builds character identity, design and continuity","palette":["#26113d","#7c3aed","#f0abfc","#fdf4ff"]},{"studioId":"books","studioName":"Books & Writing","deliverable":"Develops the story, screenplay and written world","palette":["#21170f","#8b5a2b","#fbbf24","#fef3c7"]},{"studioId":"voice","studioName":"Storytelling & Voice","deliverable":"Shapes narration, dialogue and performance","palette":["#172b2b","#0f766e","#5eead4","#ecfdf5"]},{"studioId":"music","studioName":"Music Studio","deliverable":"Composes an original musical arrangement","palette":["#24122f","#9333ea","#c084fc","#f5d0fe"]},{"studioId":"audio","studioName":"Audio Production","deliverable":"Creates effects, atmosphere and the final mix","palette":["#2b1b12","#b45309","#f59e0b","#ffedd5"]},{"studioId":"animation","studioName":"Animation Studio","deliverable":"Creates motion and animated visual sequences","palette":["#102b28","#0f766e","#34d399","#d1fae5"]},{"studioId":"comedy","studioName":"Comedy & Entertainment","deliverable":"Builds an entertainment beat and comic timing","palette":["#30200d","#ca8a04","#fde047","#fef9c3"]},{"studioId":"film","studioName":"Film & Video","deliverable":"Directs scenes, edits the timeline and delivers the film","palette":["#160d28","#6d28d9","#a78bfa","#ede9fe"]},{"studioId":"games","studioName":"Game Creation","deliverable":"Builds a playable interactive experience","palette":["#10233b","#2563eb","#60a5fa","#dbeafe"]},{"studioId":"audiobooks","studioName":"Audiobook Production","deliverable":"Prepares chapter narration and audiobook structure","palette":["#30151d","#be123c","#fb7185","#ffe4e6"]},{"studioId":"marketing","studioName":"Marketing","deliverable":"Creates launch strategy, audience messaging and campaign assets","palette":["#13271d","#15803d","#4ade80","#dcfce7"]}],
       visualSpec: { name: "nyx-twelve-studios-showcase", sceneType: "cinematic", palette: ["#0b0712", "#241342", "#7c3aed", "#e9d5ff"] }
-    }, []),
+    }, [], ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"]),
     make("music", "create_beat", { arrangement: true, bpm: 88, bars: 8, key: "A", scale: "minor", genre: "afrobeat" }, ["research"]),
-    make("books", "write_chapter", { chapterTitle: title + " — Screenplay", brief: "Write the complete concise screenplay and shot-by-shot story." }, ["research", "characters"]),
+    make("books", "write_chapter", { chapterTitle: title + " — Screenplay", brief: "Write the studio-tour narration and a concise showcase script introducing all twelve NYX studios and their distinct deliverables." }, ["research", "characters"]),
     make("voice", "generate_voice", {
       voice: "Daniel", delivery: "clear, confident cinematic studio-tour narration",
       script: "Welcome to NYX, the creative universe. Research discovers and verifies. Character Studio builds identity. Books shapes stories. Voice brings words to life. Music composes. Audio designs sound. Animation creates motion. Comedy entertains. Film directs and edits. Games builds interactive worlds. Audiobooks prepares spoken stories. Marketing connects every creation with its audience. Twelve studios, one connected creative universe."
     }, ["books", "characters"]),
     make("games", "create_game", { mode: "collect", instructions: "Create a playable 2D companion game themed around the film. Use a small beginning, a clear goal, one obstacle and a satisfying finish.", difficulty: "normal" }, ["books", "characters", "voice", "music", "audio", "animation"]),
-    make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the short film", audience: "Short-film and inspirational storytelling audiences", tone: "Hopeful and cinematic", copy: "A small idea. One brave step. A whole new beginning. Watch A Small Beginning and remember that every great story starts somewhere.", cta: "Watch the film" }, ["research", "books", "characters", "voice"]),
+    make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the short film", audience: "Short-film and inspirational storytelling audiences", tone: "Hopeful and cinematic", copy: "Twelve studios. One connected creative universe. See every NYX studio bring a different creative discipline to life.", cta: "Watch the film" }, ["research", "books", "characters", "voice"]),
     make("characters", "generate_character", { characterName: title + " — Lead Character", visualPrompt: "Create one original lead character reference consistent with the film brief; preserve a coherent cinematic design.", characterBible: "Create a concise character identity and continuity profile from the creator brief." }, ["research"]),
     make("audio", "create_sound_effect", { type: "impact", durationSeconds: 2.5, intensity: 0.65 }, ["music", "voice"]),
-    make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "title", title: title + " — A Small Beginning" }, ["characters"]),
+    make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "title", title: title + " — Studio Showcase" }, ["characters"]),
     make("comedy", "write_comedy_scene", { brief: "Create one short comedy beat only if it fits the film's tone; otherwise provide a restrained entertainment beat." }, ["books", "characters"]),
     make("audiobooks", "create_document", { documentType: "audiobook-ready-script", brief: "Prepare the complete audiobook-ready narration text and pronunciation notes; save the written deliverable without starting another speech-generation request." }, ["books", "voice"]),
     make("research", "research_web", { query: title + " creative context and factual references", purpose: "Find relevant, attributable references for the film." })
@@ -5474,9 +5476,9 @@ function buildDeterministicAllStudioFallback(
       title: title + " — Twelve-studio showcase script",
       type: "script",
       description: "A studio-by-studio demonstration outline for the NYX universe.",
-      content: "TITLE: " + title + "\\nFORMAT: Vertical 9:16 · " + targetDuration + " seconds\\n\\n" +
-        "RESEARCH & DISCOVERY — Verifies facts, sources and creative references\\\\n\\\\nCHARACTER STUDIO — Builds character identity, design and continuity\\\\n\\\\nBOOKS & WRITING — Develops the story, screenplay and written world\\\\n\\\\nSTORYTELLING & VOICE — Shapes narration, dialogue and performance\\\\n\\\\nMUSIC STUDIO — Composes an original musical arrangement\\\\n\\\\nAUDIO PRODUCTION — Creates effects, atmosphere and the final mix\\\\n\\\\nANIMATION STUDIO — Creates motion and animated visual sequences\\\\n\\\\nCOMEDY & ENTERTAINMENT — Builds an entertainment beat and comic timing\\\\n\\\\nFILM & VIDEO — Directs scenes, edits the timeline and delivers the film\\\\n\\\\nGAME CREATION — Builds a playable interactive experience\\\\n\\\\nAUDIOBOOK PRODUCTION — Prepares chapter narration and audiobook structure\\\\n\\\\nMARKETING — Creates launch strategy, audience messaging and campaign assets" +
-        "\\n\\nCLOSING: Twelve specialist studios. One connected creative universe. Your imagination, with NYX.",
+      content: "TITLE: " + title + "\nFORMAT: Vertical 9:16 · " + targetDuration + " seconds\n\n" +
+        "RESEARCH & DISCOVERY — Verifies facts, sources and creative references\\n\\nCHARACTER STUDIO — Builds character identity, design and continuity\\n\\nBOOKS & WRITING — Develops the story, screenplay and written world\\n\\nSTORYTELLING & VOICE — Shapes narration, dialogue and performance\\n\\nMUSIC STUDIO — Composes an original musical arrangement\\n\\nAUDIO PRODUCTION — Creates effects, atmosphere and the final mix\\n\\nANIMATION STUDIO — Creates motion and animated visual sequences\\n\\nCOMEDY & ENTERTAINMENT — Builds an entertainment beat and comic timing\\n\\nFILM & VIDEO — Directs scenes, edits the timeline and delivers the film\\n\\nGAME CREATION — Builds a playable interactive experience\\n\\nAUDIOBOOK PRODUCTION — Prepares chapter narration and audiobook structure\\n\\nMARKETING — Creates launch strategy, audience messaging and campaign assets" +
+        "\n\nCLOSING: Twelve specialist studios. One connected creative universe. Your imagination, with NYX.",
       status: "draft"
     },
     {
@@ -5490,7 +5492,7 @@ function buildDeterministicAllStudioFallback(
       title: title + " — Entertainment segment",
       type: "comedy-scene",
       description: "A short behind-the-scenes entertainment beat for the showcase.",
-      content: "A creator asks all twelve studios to work together. The Film editor says: \\"No pressure. Just make the impossible look organised.\\"",
+      content: "A creator asks all twelve studios to work together. The Film editor says: \"No pressure. Just make the impossible look organised.\"",
       status: "draft"
     },
     {
