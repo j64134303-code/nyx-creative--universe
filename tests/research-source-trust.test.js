@@ -10,3 +10,12 @@ test("archive fallback candidates remain unverified when publisher search fails"
   const fallback = core.slice(core.indexOf("Found archive candidates. These remain unverified references") - 180);
   assert.match(fallback, /verified: false, saved: false/);
 });
+
+test("Research exposes raw publisher page text while keeping factual verification separate", async () => {
+  const workspace = await readFile(new URL("../src/studios/ResearchProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(core, /publisherPageText: pageInspected \? pageText : undefined/);
+  assert.match(workspace, /source\?\.pageInspected===true/);
+  assert.match(workspace, /verifiedSourceCount:0/);
+  assert.match(workspace, /inspectedSourceCount/);
+  assert.match(workspace, /Facts and claims still require independent corroboration/);
+});
