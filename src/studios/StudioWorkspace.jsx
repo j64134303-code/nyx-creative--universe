@@ -410,6 +410,13 @@ export default function StudioWorkspace({
       if (queue.filmCommand) {
         const filmOperation = (queue.filmCommand.executionPlan?.operations || [])
           .find(operation => operation.studioId === "film");
+        const filmLedgerOperation = (queue.ledgerOperations || []).find(operation =>
+          operation.studioId === "film" && operation.operation === filmOperation?.operation
+        );
+        if (filmLedgerOperation) await persistStudioLedger(queue, filmLedgerOperation, {
+          status: "dispatched", execution_mode: "film-timeline-editor",
+          started_at: new Date().toISOString()
+        });
         const animationCompleted =
           (queue.completedOperations || []).some(item =>
             item.studioId === "animation" && item.operation === "create_animation"
@@ -2221,6 +2228,7 @@ export default function StudioWorkspace({
         const ledgerQueue = {
           id: baseExecution.id,
           baseExecution,
+          ledgerOperations,
           operations: orderedOperations,
           nextIndex: 0,
           savedAssets: [],
@@ -3398,9 +3406,30 @@ export default function StudioWorkspace({
                     studioId: "film",
                     file,
                     assetType: "video",
-                    metadata: { createdBy: "nyx-conversational-film-editor", exportFormat: file.type }
+                    metadata: {
+                      createdBy: "nyx-conversational-film-editor",
+                      exportFormat: file.type,
+                      productionRunId: filmEditCommand?.productionRunId || filmEditCommand?.id || null
+                    }
                   });
                   await handleStudioProjectAssetSaved(saved);
+                  const productionRunId = filmEditCommand?.productionRunId;
+                  if (productionRunId && String(file.type || "").toLowerCase() === "video/mp4") {
+                    const { error: filmLedgerError } = await supabase
+                      .from("nyx_studio_execution_ledger")
+                      .update({
+                        status: "succeeded",
+                        asset_ids: [saved.id],
+                        handoff_ready: true,
+                        finished_at: new Date().toISOString(),
+                        updated_at: new Date().toISOString()
+                      })
+                      .eq("project_id", projectId)
+                      .eq("production_run_id", productionRunId)
+                      .eq("studio_id", "film")
+                      .eq("operation", "create_timeline");
+                    if (filmLedgerError) console.error("NYX Film export ledger update failed:", filmLedgerError);
+                  }
                   const refreshed = await listProjectAssets({ projectId });
                   setProjectAssets(refreshed);
                 }}
