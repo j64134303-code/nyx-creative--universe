@@ -2328,7 +2328,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       ? durationReadyAssets.filter(asset => requestedSourceAssetIds.has(asset.id))
       : durationReadyAssets;
     const mainVisualAssets = scopedDurationReadyAssets.filter(asset => !overlayIds.has(asset.id));
-    const visualAssets = forceAudioOnly ? [] : mainVisualAssets.length ? mainVisualAssets : requestedSourceAssetIds ? [] : durationReadyAssets;
+    const visualAssets = autoCommand?.studioShowcase === true ? [] : forceAudioOnly ? [] : mainVisualAssets.length ? mainVisualAssets : requestedSourceAssetIds ? [] : durationReadyAssets;
     const unreadableSourceVideos = allVisualAssets.filter(asset =>
       asset.asset_type === "video" &&
       Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) &&
@@ -2340,7 +2340,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const orderedVisualAssets = preservedTimelineClips.length
       ? preservedTimelineClips.map(clip => visualAssets.find(asset => asset.id === clip.id)).filter(Boolean)
       : visualAssets;
-    if (!visualAssets.length && unreadableSourceVideos.length) {
+    if (!visualAssets.length && unreadableSourceVideos.length && autoCommand?.studioShowcase !== true) {
       const failure = "NYX could not read the duration of " + unreadableSourceVideos.length + " source video file(s). Re-import or replace those files before editing.";
       setMessage(failure);
       setError(failure);
@@ -2358,6 +2358,70 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         (async () => {
           try {
             const aspect = ["9:16", "16:9", "1:1"].includes(autoCommand.aspectRatio) ? autoCommand.aspectRatio : "9:16";
+            const showcaseSegments = Array.isArray(autoCommand.studioShowcaseSegments) ? autoCommand.studioShowcaseSegments.slice(0, 12) : [];
+            if (autoCommand.studioShowcase === true && showcaseSegments.length === 12) {
+              const totalDuration = resolveFilmVisualDuration(autoCommand, 90);
+              const segmentDuration = totalDuration / showcaseSegments.length;
+              const showcaseClips = [];
+              const showcaseOverlays = [];
+              for (let index = 0; index < showcaseSegments.length; index += 1) {
+                const segment = showcaseSegments[index];
+                const segmentPrompt = String(autoCommand.prompt || "NYX creative studio showcase") + ". " + segment.studioName + ": " + segment.deliverable;
+                const visualFile = await createProceduralFilmVisual({
+                  prompt: segmentPrompt,
+                  visualSpec: { name: "nyx-showcase-" + segment.studioId, sceneType: index % 3 === 0 ? "cinematic" : "abstract", palette: segment.palette },
+                  aspectRatio: aspect
+                });
+                const savedVisual = await onSaveVisual(visualFile, {
+                  createdBy: "nyx-native-film-visual-engine",
+                  visualType: "studio-showcase-panel",
+                  studioId: segment.studioId,
+                  deliverableType: "studio-showcase-panel",
+                  productionRunId: autoCommand.productionRunId || autoCommand.id,
+                  studioShowcase: true,
+                  generatedLocally: true,
+                  noExternalProvider: true
+                });
+                if (!savedVisual?.id) throw new Error("NYX could not save the " + segment.studioName + " showcase panel.");
+                const startAt = index * segmentDuration;
+                const endAt = index === showcaseSegments.length - 1 ? totalDuration : (index + 1) * segmentDuration;
+                showcaseClips.push({
+                  id: savedVisual.id,
+                  segmentId: "nyx-showcase-" + autoCommand.id + "-" + segment.studioId,
+                  start: 0,
+                  end: endAt - startAt,
+                  transition: "fade",
+                  audioEnabled: false,
+                  audioVolume: 0
+                });
+                showcaseOverlays.push(
+                  {
+                    id: "nyx-showcase-title-" + autoCommand.id + "-" + segment.studioId,
+                    type: "text",
+                    text: String(index + 1).padStart(2, "0") + "  " + String(segment.studioName || segment.studioId).toUpperCase(),
+                    startAt, endAt, x: 50, y: 43, fontSize: 48, fontWeight: "800",
+                    color: "#ffffff", shadowEnabled: true, shadowColor: "#160d24", shadowBlur: 28,
+                    motion: "fade", easing: "ease-in-out"
+                  },
+                  {
+                    id: "nyx-showcase-detail-" + autoCommand.id + "-" + segment.studioId,
+                    type: "text",
+                    text: String(segment.deliverable || "Studio contribution").slice(0, 110),
+                    startAt, endAt, x: 50, y: 53, fontSize: 24, fontWeight: "500",
+                    color: "#eee6ff", shadowEnabled: true, shadowColor: "#160d24", shadowBlur: 18,
+                    motion: "fade", easing: "ease-in-out"
+                  }
+                );
+              }
+              setAspectRatio(aspect);
+              setTitle("");
+              setSubtitle("");
+              setClips(showcaseClips);
+              setOverlayLayers(showcaseOverlays);
+              setAutoExportId(autoCommand.id);
+              setMessage("Twelve locally generated studio scenes are saved and assembled on a fresh timeline. Preparing the MP4 render…");
+              return;
+            }
             const visualFile = await createProceduralFilmVisual({ prompt: autoCommand.prompt, visualSpec: autoCommand.visualSpec || {}, aspectRatio: aspect });
             const savedVisual = await onSaveVisual(visualFile, {
               createdBy: "nyx-native-film-visual-engine",

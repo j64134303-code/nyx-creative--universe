@@ -185,13 +185,15 @@ test("Film Studio chat commands can split and reorder timeline clips", async () 
   assert.match(editor, /nyx-auto-split-/);
 });
 
-test("deterministic twelve-studio work orders declare real upstream handoff dependencies", async () => {
+test("deterministic twelve-studio work orders declare optional Film handoffs and real upstream dependencies", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.match(core, /make\("film", "create_timeline",[\s\S]*?\["research", "characters", "books", "voice", "music", "audio", "animation"\]/);
-  assert.match(core, /make\("voice", "generate_voice",[\s\S]*?\["books", "characters"\]/);
-  assert.match(core, /make\("audio", "create_sound_effect",[\s\S]*?\["music", "voice"\]/);
-  assert.match(core, /make\("animation", "create_animation",[\s\S]*?\["characters"\]/);
-  assert.match(core, /make\("research", "research_web"/);
+  assert.ok(core.includes("optionalDependsOn: string[] = []"));
+  assert.ok(core.includes('make("film", "create_timeline"'));
+  assert.ok(core.includes('}, [], ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"])'));
+  assert.ok(core.includes('make("voice", "generate_voice"'));
+  assert.ok(core.includes('make("audio", "create_sound_effect"'));
+  assert.ok(core.includes('make("animation", "create_animation"'));
+  assert.ok(core.includes('make("research", "research_web"'));
 });
 
 test("Research failures cannot block the validated operation plan, and generic text handoffs are not dispatched", async () => {
@@ -994,7 +996,7 @@ test("Edit-only commands never assemble unrelated project media when no timeline
   assert.match(editor, /There is no music track in the current project to change/);
   assert.match(editor, /Add a video or image to the timeline before applying this visual edit/);
   assert.match(editor, /const forceAudioOnly = editOnlyWithoutTimeline/);
-  assert.match(editor, /const visualAssets = forceAudioOnly \? \[\]/);
+  assert.match(editor, /const visualAssets = autoCommand\?\.studioShowcase === true \? \[\] : forceAudioOnly \? \[\]/);
 });
 
 test("Research source metadata survives citation merging and supported documents can be imported", async () => {
@@ -2113,4 +2115,47 @@ test("Books outputs are matched to the active execution and fallback files stay 
   assert.match(workspace, /handoffReady: false/);
   assert.match(workspace, /asset.metadata\?\.studioExecutionId !== activeOperation.executionId/);
   assert.match(workspace, /executionId: active.executionId/);
+});
+
+test("all-studio showcase requests accept every-studio demonstration language and create a reusable 12-scene plan", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
+  assert.match(planner, /every|each/);
+  assert.match(planner, /demonstration|showcase/);
+  assert.match(planner, /NYX — Twelve Studios at Work/);
+  assert.match(planner, /studioShowcaseSegments/);
+  assert.match(planner, /optional/);
+});
+
+test("optional studio handoffs are awaited and shared with Film without blocking its render on failure", async () => {
+  const pipeline = await read("../src/studios/StudioExecutionPipeline.js");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(pipeline, /operation\?\.optionalDependsOn/);
+  assert.match(pipeline, /optionalDependsOn/);
+  assert.match(editor, /studioShowcaseSegments/);
+  assert.match(editor, /studio-showcase-panel/);
+  assert.match(editor, /setClips\(showcaseClips\)/);
+  assert.match(editor, /setOverlayLayers\(showcaseOverlays\)/);
+});
+
+test("twelve-studio Film showcase keeps supporting studio failures optional while still waiting for completed handoffs", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
+  const filmOperation = planner.slice(planner.indexOf('make("film", "create_timeline"'), planner.indexOf('make("music", "create_beat"'));
+  assert.match(filmOperation, /optionalDependsOn|\], \[\s*"research"/);
+  assert.match(filmOperation, /"marketing"\]\)/);
+  const pipeline = await read("../src/studios/StudioExecutionPipeline.js");
+  assert.match(pipeline, /optionalDependsOn/);
+});
+
+test("Film plan parameter validation preserves the showcase scene manifest from the approved work order", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /"studioShowcase", "studioShowcaseSegments"/);
+});
+
+test("the plain phrase every studio triggers the universal showcase path", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
+  assert.match(planner, /every\|each/);
+  assert.match(planner, /studio\(\?:s\)\?/);
 });

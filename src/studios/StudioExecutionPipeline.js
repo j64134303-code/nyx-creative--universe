@@ -26,9 +26,10 @@ export function orderStudioOperations(operations, preferredOrder = DEFAULT_STUDI
   const entries = (Array.isArray(operations) ? operations : []).map((operation, index) => ({
     operation,
     index,
-    dependencies: Array.isArray(operation?.dependsOn)
-      ? [...new Set(operation.dependsOn.map(value => String(value || "").trim()).filter(Boolean))]
-      : []
+    dependencies: [...new Set([
+      ...(Array.isArray(operation?.dependsOn) ? operation.dependsOn : []),
+      ...(Array.isArray(operation?.optionalDependsOn) ? operation.optionalDependsOn : [])
+    ].map(value => String(value || "").trim()).filter(Boolean))]
   }));
   const emitted = new Set();
   const ordered = [];
@@ -75,9 +76,10 @@ export function orderStudioOperations(operations, preferredOrder = DEFAULT_STUDI
 
 /** Only expose saved assets belonging to studios explicitly declared upstream. */
 export function selectStudioHandoffAssets(operation, assets) {
-  const dependencies = Array.isArray(operation?.dependsOn)
-    ? operation.dependsOn.map(dependency => dependencyParts(dependency).studioId).filter(Boolean)
-    : [];
+  const dependencies = [...new Set([
+    ...(Array.isArray(operation?.dependsOn) ? operation.dependsOn : []),
+    ...(Array.isArray(operation?.optionalDependsOn) ? operation.optionalDependsOn : [])
+  ].map(dependency => dependencyParts(dependency).studioId).filter(Boolean))];
   if (!dependencies.length) return [];
   const allowed = new Set(dependencies);
   const seen = new Set();
