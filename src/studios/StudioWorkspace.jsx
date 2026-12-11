@@ -323,7 +323,7 @@ export default function StudioWorkspace({
     }
   }
 
-  function dispatchNextStudioOperation() {
+  async function dispatchNextStudioOperation() {
     const queue = studioExecutionQueueRef.current;
     if (!queue) return;
     clearStudioExecutionTimeout();
@@ -432,12 +432,16 @@ export default function StudioWorkspace({
           }
         }
         if (documentPreviewIds.length) {
-          const refreshedProjectAssets = await listProjectAssets({ projectId: queue.projectId });
-          setProjectAssets(refreshedProjectAssets);
-          generatedVisualAssets = [
-            ...generatedVisualAssets,
-            ...refreshedProjectAssets.filter(asset => documentPreviewIds.includes(asset.id))
-          ];
+          try {
+            const refreshedProjectAssets = await listProjectAssets({ projectId: queue.projectId });
+            setProjectAssets(refreshedProjectAssets);
+            generatedVisualAssets = [
+              ...generatedVisualAssets,
+              ...refreshedProjectAssets.filter(asset => documentPreviewIds.includes(asset.id))
+            ];
+          } catch (refreshError) {
+            queue.errors = [...(queue.errors || []), "film: document previews were saved but their secure playback URLs could not be refreshed — " + String(refreshError?.message || "refresh failed").slice(0, 160)];
+          }
         }
         const mixedAudioAsset = queue.savedAssets.find(asset =>
           asset.asset_type === "audio" && asset.studio_id === "audio" &&
