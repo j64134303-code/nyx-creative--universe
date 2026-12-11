@@ -343,18 +343,6 @@ export default function StudioWorkspace({
           Boolean(asset.signedUrl) &&
           asset.id
         );
-        const voiceAsset = queue.savedAssets.find(asset =>
-          asset.asset_type === "audio" && asset.studio_id === "voice" &&
-          asset.metadata?.deliverableType === "voice-performance-wav" && asset.id
-        );
-        const musicAsset = queue.savedAssets.find(asset =>
-          asset.asset_type === "audio" && asset.studio_id === "music" &&
-          /instrumental-arrangement-mix-wav|generated-beat-wav/.test(String(asset.metadata?.deliverableType || "")) && asset.id
-        );
-        const soundEffectAsset = queue.savedAssets.find(asset =>
-          asset.asset_type === "audio" && asset.studio_id === "audio" &&
-          asset.metadata?.deliverableType === "generated-sound-effect" && asset.id
-        );
         const mixedAudioAsset = queue.savedAssets.find(asset =>
           asset.asset_type === "audio" && asset.studio_id === "audio" &&
           asset.metadata?.deliverableType === "multitrack-stereo-mix-wav" && asset.id
