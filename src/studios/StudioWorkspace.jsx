@@ -2066,7 +2066,25 @@ export default function StudioWorkspace({
             !executionPlan.operations.some(item => item.studioId === "audio" && item.operation === "mix_audio")
               ? [{ studioId: "audio", operation: "mix_audio", parameters: { assetIds: [] }, dependsOn: ["music", "voice", "audio"] }]
               : []
-          )
+          ).map(item => {
+            // A mixer must run after this run's generated sound effects, even
+            // when the planner listed mix_audio before create_sound_effect.
+            // Use a concrete operation dependency so topological ordering is
+            // independent of the model's operation array order.
+            if (item.studioId !== "audio" || item.operation !== "mix_audio") return item;
+            const hasGeneratedEffects = executionPlan.operations.some(candidate =>
+              candidate.studioId === "audio" && candidate.operation === "create_sound_effect"
+            );
+            if (!hasGeneratedEffects) return item;
+            const dependencies = Array.isArray(item.dependsOn) ? item.dependsOn : [];
+            return {
+              ...item,
+              dependsOn: [...new Set([
+                ...dependencies.filter(dependency => dependency !== "audio"),
+                "audio:create_sound_effect"
+              ])]
+            };
+          })
         };
         plannedOperations = executionPlan.operations;
       }
