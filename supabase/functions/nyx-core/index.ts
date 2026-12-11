@@ -1602,7 +1602,10 @@ function buildOrchestrationFromExecutionPlan(
   input: Pick<RequestContext, "message" | "studio" | "selectionMode" | "selectedStudios">,
   plan: NYXExecutionPlan
 ): Orchestration {
-  const leadStudioId = input.studio.id;
+  // In universal chat, the initial workspace is only the execution host.
+  // The planner's validated leadStudio is authoritative so a book, game,
+  // music or other request is not incorrectly labelled as Film-led.
+  const leadStudioId = getStudio(plan.leadStudio)?.id || input.studio.id;
   const hasResearchOperation = plan.operations.some(operation => operation.studioId === "research");
   const researchAuthorized = plan.researchRequired === true && hasResearchOperation;
   const operationStudioIds = new Set(
