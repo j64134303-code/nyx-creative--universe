@@ -328,6 +328,41 @@ export default function StudioWorkspace({
     }
   }
 
+  async function persistStudioLedger(queue, operation, patch = {}) {
+    if (!queue?.projectId || !queue?.id || !operation?.ledgerExecutionId) return false;
+    operation.ledgerState = { ...(operation.ledgerState || {}), ...patch };
+    const state = operation.ledgerState;
+    const { error: ledgerError } = await supabase
+      .from("nyx_studio_execution_ledger")
+      .upsert({
+        project_id: queue.projectId,
+        production_run_id: queue.id,
+        execution_id: operation.ledgerExecutionId,
+        studio_id: operation.studioId,
+        operation: operation.operation,
+        status: state.status || "planned",
+        execution_mode: state.execution_mode || null,
+        error_code: state.error_code || null,
+        error_message: state.error_message || null,
+        asset_ids: Array.isArray(state.asset_ids) ? state.asset_ids : [],
+        handoff_ready: state.handoff_ready === true,
+        details: {
+          dependsOn: operation.dependsOn || [],
+          optionalDependsOn: operation.optionalDependsOn || [],
+          ...(state.details || {})
+        },
+        started_at: state.started_at || null,
+        finished_at: state.finished_at || null,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "project_id,execution_id" });
+    if (ledgerError) {
+      console.error("NYX execution ledger write failed:", operation.studioId, operation.operation, ledgerError);
+      queue.ledgerErrors = [...(queue.ledgerErrors || []), operation.studioId + ": execution status could not be saved"];
+      return false;
+    }
+    return true;
+  }
+
   async function dispatchNextStudioOperation() {
     const queue = studioExecutionQueueRef.current;
     if (!queue) return;
@@ -2131,8 +2166,17 @@ export default function StudioWorkspace({
         const studioOrder = ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "film", "games", "audiobooks", "marketing"];
         // Respect the actual dependency graph first; use the preferred studio
         // sequence only to break ties between independent operations.
-        const orderedOperations = orderStudioOperations(specialistOperations, studioOrder);
-        studioExecutionQueueRef.current = {
+        const ledgerOperations = (executionPlan?.operations || []).map((operation, index) => ({
+          ...operation,
+          ledgerExecutionId: baseExecution.id + "-operation-" + index
+        }));
+        executionPlan = { ...executionPlan, operations: ledgerOperations };
+        baseExecution.plan = executionPlan;
+        const orderedOperations = orderStudioOperations(
+          ledgerOperations.filter(operation => operation.studioId !== "film" && operation.studioId !== "characters"),
+          studioOrder
+        );
+        const ledgerQueue = {
           id: baseExecution.id,
           baseExecution,
           operations: orderedOperations,
@@ -2150,6 +2194,16 @@ export default function StudioWorkspace({
           projectId: projectForRequest,
           filmCommand: null
         };
+        studioExecutionQueueRef.current = ledgerQueue;
+        await Promise.all(ledgerOperations.map(operation =>
+          persistStudioLedger(ledgerQueue, operation, { status: "planned" })
+        ));
+        const characterLedgerOperation = ledgerOperations.find(operation => operation.studioId === "characters");
+        if (characterLedgerOperation) {
+          await persistStudioLedger(ledgerQueue, characterLedgerOperation, output.characterCreated === true
+            ? { status: "succeeded", asset_ids: output.characterAssetId ? [output.characterAssetId] : [], handoff_ready: Boolean(output.characterAssetId), finished_at: new Date().toISOString() }
+            : { status: "failed", error_code: "character_output_not_saved", error_message: "Character Studio did not save a verified identity reference.", finished_at: new Date().toISOString() });
+        }
         dispatchNextStudioOperation();
       } else {
         setStudioExecution(baseExecution);
