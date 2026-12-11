@@ -321,3 +321,18 @@ test("engine diagnostics distinguish connected local renderers from missing exte
  assert.doesNotMatch(handler,/id: "music-generation"[^\n]*status: "not_implemented"/);
 });
 
+
+
+test("multi-artifact Music and Books operations wait for every saved file before releasing downstream studios",()=>{
+ const music=readFileSync(new URL("../src/studios/BeatMakerWorkspace.jsx",import.meta.url),"utf8");
+ const books=readFileSync(new URL("../src/studios/BookProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(workspace,/requiresExplicitCompletion: \["music", "books"\]\.includes\(operation\.studioId\)/);
+ assert.match(workspace,/if \(activeOperation\.requiresExplicitCompletion\) return/);
+ assert.match(workspace,/onOperationCompleted=\{handleStudioOperationCompleted\}/);
+ assert.match(music,/await onProjectSaved\?\.\(asset\)/);
+ assert.match(music,/for\(const stemAsset of stemAssets\)await onProjectSaved\?\.\(stemAsset\)/);
+ assert.match(music,/onOperationCompleted\?\.\(\{studioId:"music",operation:op\.operation\}\)/);
+ assert.match(books,/await onProjectSaved\?\.\(manuscriptAsset\)/);
+ assert.match(books,/await onProjectSaved\?\.\(epubAsset\)/);
+ assert.match(books,/onOperationCompleted\?\.\(\{studioId:"books",operation:operation\.operation\}\)/);
+});
