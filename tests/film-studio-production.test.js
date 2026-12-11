@@ -628,7 +628,7 @@ test("Film scene analysis does not consume an empty first attempt before footage
 
 test("Film soundtrack search is not hidden behind the Kenya no-footage stop", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  const noVisuals = editor.indexOf("if (!visualAssets.length) {");
+  const noVisuals = editor.indexOf("const shouldCreateDirectedScenes = !visualAssets.length || needsDirectedSceneCoverage;");
   const audioSearch = editor.indexOf("const wantsAudio =", noVisuals);
   const waiting = editor.indexOf("Do not consume a full-film command", noVisuals);
   assert.ok(noVisuals >= 0 && audioSearch > noVisuals && waiting > audioSearch);
@@ -1967,7 +1967,7 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
   assert.match(editor, /createProceduralFilmVisual/);
   assert.match(editor, /canCreateNativeVisual = autoCommand\.studioShowcase !== true && !forceAudioOnly && !requiresRealFootage/);
   assert.match(editor, /onSaveVisual\(visualFile/);
-  assert.match(editor, /setClips\(\[\{ id: savedVisual\.id/);
+  assert.match(editor, /setClips\(\[\.\.\.existingClips, \.\.\.directedClips\]\)/);
   assert.match(editor, /setAutoExportId\(autoCommand\.id\)/);
   assert.match(workspace, /onSaveVisual=\{async \(file, metadata\) =>/);
   assert.match(workspace, /assetType: "image"/);
@@ -2280,7 +2280,7 @@ test("Film respects a supplied scene-by-scene character performance and camera p
 
 test("Film editor renders separate directed scenes instead of holding one generated still for the whole runtime", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(editor, /buildDirectedFilmScenePlan\(autoCommand\)/);
+  assert.match(editor, /buildDirectedFilmScenePlan\(\{ \.\.\.autoCommand, targetDuration: remainingDuration/);
   assert.match(editor, /for \(const scene of scenePlan\.scenes\)/);
   assert.match(editor, /characterPerformances: scene\.characters/);
   assert.match(editor, /scene\.durationSeconds/);
