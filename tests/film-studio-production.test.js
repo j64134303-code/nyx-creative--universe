@@ -2137,6 +2137,8 @@ test("studio operations are durably recorded with explicit dispatch, completion,
   assert.match(workspace, /no_verified_saved_artifact/);
   assert.match(workspace, /asset\.metadata\?\.artifactValidation\?\.valid !== false/);
   assert.match(workspace, /studioShowcaseScenePlan/);
+  assert.match(workspace, /film_export_failed/);
+  assert.match(workspace, /film_mp4_not_saved/);
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /auth\.uid\(\)/);
   assert.match(migration, /unique \(project_id, execution_id\)/);
