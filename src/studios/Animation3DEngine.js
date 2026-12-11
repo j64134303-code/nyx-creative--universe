@@ -20,8 +20,7 @@ export function parseOBJ(text){
  const positions=[],vertices=[];
  for(const raw of String(text||"").split(/\r?\n/)){const line=raw.trim();if(line.startsWith("v ")){const n=line.slice(2).trim().split(/\s+/).slice(0,3).map(Number);if(n.length===3&&n.every(Number.isFinite)){if(positions.length>=100000)throw new Error("This OBJ file exceeds the mobile editor vertex limit.");positions.push(n);}}else if(line.startsWith("f ")){const face=line.slice(2).trim().split(/\s+/).map(part=>{const i=Number(part.split("/")[0]);return i<0?positions.length+i:i-1;});for(let i=1;i<face.length-1;i++)for(const index of [face[0],face[i],face[i+1]]){if(!positions[index])throw new Error("OBJ face references a missing vertex.");vertices.push(...positions[index]);}}}
  if(vertices.length<9)throw new Error("This OBJ file has no triangulated faces to render.");
- const xs=[],ys=[],zs=[];for(let i=0;i<vertices.length;i+=3){xs.push(vertices[i]);ys.push(vertices[i+1]);zs.push(vertices[i+2]);}
- const min=[Math.min(...xs),Math.min(...ys),Math.min(...zs)],max=[Math.max(...xs),Math.max(...ys),Math.max(...zs)],center=min.map((v,i)=>(v+max[i])/2),extent=Math.max(...max.map((v,i)=>v-min[i]),.001),normalized=[];
+ const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(let i=0;i<vertices.length;i+=3)for(let axis=0;axis<3;axis++){min[axis]=Math.min(min[axis],vertices[i+axis]);max[axis]=Math.max(max[axis],vertices[i+axis]);}const center=min.map((v,i)=>(v+max[i])/2),extent=Math.max(...max.map((v,i)=>v-min[i]),.001),normalized=[];
  for(let i=0;i<vertices.length;i+=3)normalized.push((vertices[i]-center[0])/extent*2,(vertices[i+1]-center[1])/extent*2,(vertices[i+2]-center[2])/extent*2);
  return new Float32Array(normalized);
 }
