@@ -2328,7 +2328,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       ? durationReadyAssets.filter(asset => requestedSourceAssetIds.has(asset.id))
       : durationReadyAssets;
     const mainVisualAssets = scopedDurationReadyAssets.filter(asset => !overlayIds.has(asset.id));
-    const visualAssets = forceAudioOnly ? [] : mainVisualAssets.length ? mainVisualAssets : requestedSourceAssetIds ? [] : durationReadyAssets;
+    const visualAssets = autoCommand?.studioShowcase === true ? [] : forceAudioOnly ? [] : mainVisualAssets.length ? mainVisualAssets : requestedSourceAssetIds ? [] : durationReadyAssets;
     const unreadableSourceVideos = allVisualAssets.filter(asset =>
       asset.asset_type === "video" &&
       Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id) &&
@@ -2340,7 +2340,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const orderedVisualAssets = preservedTimelineClips.length
       ? preservedTimelineClips.map(clip => visualAssets.find(asset => asset.id === clip.id)).filter(Boolean)
       : visualAssets;
-    if (!visualAssets.length && unreadableSourceVideos.length) {
+    if (!visualAssets.length && unreadableSourceVideos.length && autoCommand?.studioShowcase !== true) {
       const failure = "NYX could not read the duration of " + unreadableSourceVideos.length + " source video file(s). Re-import or replace those files before editing.";
       setMessage(failure);
       setError(failure);
