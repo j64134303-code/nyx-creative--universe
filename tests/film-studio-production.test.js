@@ -2110,7 +2110,7 @@ test("Books outputs are matched to the active execution and fallback files stay 
   assert.match(books, /studioExecutionId: execution.id/);
   assert.match(books, /studioOperation: operation.operation/);
   assert.match(workspace, /fallback_saved_after_operation_failure/);
-  assert.match(workspace, /handoffReady: !fallbackBookArtifact/);
+  assert.match(workspace, /handoffReady: false/);
   assert.match(workspace, /asset.metadata\?\.studioExecutionId !== activeOperation.executionId/);
   assert.match(workspace, /executionId: active.executionId/);
 });
