@@ -132,7 +132,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId }) {
   }
 
   const queueOperations = orderStudioOperations(
-    pendingOperations.filter(operation => operation.studioId !== "film" && operation.studioId !== "characters"),
+    pendingOperations.filter(operation => operation.studioId !== "film"),
     DEFAULT_STUDIO_ORDER
   );
   const savedAssets = (Array.isArray(assets) ? assets : []).filter(asset =>
