@@ -405,3 +405,21 @@ test("Games reports every invalid or unsaved assigned operation as failed instea
   assert.match(games, /Game generated but could not be saved[\s\S]{0,180}onOperationFailed/);
   assert.match(games, /No project is available to save the generated game[\s\S]{0,180}onOperationFailed/);
 });
+
+test("Comedy and Audiobook accept complete assigned text when planner deliverable labels are inconsistent", async () => {
+ const comedy=readFileSync(new URL("../src/studios/ComedyProductionWorkspace.jsx",import.meta.url),"utf8");
+ const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(comedy,/params\.script, params\.comedyScript, params\.sceneText, params\.content, params\.text/);
+ assert.match(comedy,/usableResponse/);
+ assert.match(comedy,/productionRunId: execution\.productionRunId/);
+ assert.match(audiobook,/params\.narrationScript, params\.script, params\.chapterText/);
+ assert.match(audiobook,/usableResponse/);
+ assert.match(audiobook,/productionRunId: execution\.productionRunId/);
+});
+
+test("Film command is attached before the specialist queue starts so final render cannot be skipped by a queue race",()=>{
+ const assignment=workspace.indexOf("studioExecutionQueueRef.current.filmCommand = nextFilmEditCommand");
+ const dispatch=workspace.indexOf("if (studioExecutionQueueRef.current && !activeStudioOperationRef.current)",assignment);
+ assert.ok(assignment>=0 && dispatch>assignment);
+ assert.match(workspace,/conversationId: queue\.conversationId \|\| null/);
+});
