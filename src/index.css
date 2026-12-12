@@ -2762,3 +2762,54 @@ p { color: var(--muted); line-height: 1.7; }
 .nyx-engine-connection>span[data-status="not_implemented"],.nyx-engine-connection>span[data-status="missing_credentials"]{color:#f0adad}
 .nyx-engine-connection>span[data-status="built_in_unverified"]{color:#e7ce91}
 @media(max-width:480px){.nyx-engine-connection{flex-direction:column}.nyx-engine-connection>span{max-width:none;text-align:left}}
+
+
+/* Restored persistent menu access and consistent 6-by-2 studio layout. */
+.nyx-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.nyx-menu-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #49365f;
+  border-radius: 11px;
+  background: #171020;
+  color: #eee4fa;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.nyx-menu-toggle:hover,
+.nyx-menu-toggle:focus-visible {
+  border-color: #a78bfa;
+  background: #241632;
+  outline: none;
+}
+.nyx-studio-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px;
+}
+.nyx-studio-card {
+  min-width: 0;
+  min-height: 160px;
+}
+.nyx-menu-studio-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 420px) {
+  .nyx-topbar-actions { gap: 6px; }
+  .nyx-menu-toggle { min-height: 36px; padding: 7px 9px; font-size: 12px; }
+  .nyx-studio-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+  .nyx-studio-card { min-height: 150px; padding: 10px; }
+  .nyx-menu-studio-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+}
