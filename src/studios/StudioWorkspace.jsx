@@ -459,17 +459,15 @@ export default function StudioWorkspace({
             asset.metadata?.deliverableType === "rendered-2d-animation-webm" &&
             Boolean(asset.id)
           );
-        const filmDependencies = (filmOperation?.dependsOn || []).filter(dependency => {
-          const dependencyStudio = String(dependency).split(":")[0];
-          // Specialist enrichments must not prevent a valid Film render.
-          if (["books", "comedy", "games", "audiobooks", "marketing"].includes(dependencyStudio)) return false;
-          if (dependencyStudio === "characters" && animationCompleted && !queue.requireAllStudioOutputs) return false;
-          return true;
-        });
-        const filmBlockedBy = getFailedStudioDependency({ ...filmOperation, dependsOn: filmDependencies }, queue.failedOperations);
-        if (filmBlockedBy) {
-          setError("Film production was held because its required " + filmBlockedBy + " handoff failed. Independent studio stages were allowed to finish.");
-          return;
+        const failedSpecialistHandoffs = [...new Set((queue.failedOperations || []).map(item => item.studioId).filter(Boolean))];
+        // Specialist studios are all attempted and their saved deliverables are
+        // passed through below. A failed optional enrichment must not prevent
+        // Film from assembling a valid story from the creator's brief and the
+        // verified assets that did succeed. Missing sources are handled by the
+        // Film editor's own media/visual validation, never by waiting forever
+        // for an unrelated studio callback.
+        if (failedSpecialistHandoffs.length) {
+          queue.errors = [...(queue.errors || []), "Film continued with available verified handoffs; unavailable studios: " + failedSpecialistHandoffs.join(", ")];
         }
         // Film receives the actual saved outputs from every specialist studio,
         // not only Animation's video. Image/video files become picture-track
@@ -605,7 +603,7 @@ export default function StudioWorkspace({
       const filmParameters = filmOperation?.parameters || {};
       const requestedDuration = Number(filmParameters.targetDuration ?? filmParameters.durationSeconds ?? filmParameters.duration);
       if (Number.isFinite(requestedDuration) && requestedDuration > 0) {
-        parameters.durationSeconds = Math.min(30, Math.max(1, requestedDuration));
+        parameters.durationSeconds = Math.min(60, Math.max(1, requestedDuration));
       }
       parameters.title = parameters.title || "A Small Beginning";
     }
@@ -684,6 +682,7 @@ export default function StudioWorkspace({
       handoffAssetRecords: handoffAssets
     });
 
+    const operationTimeoutMs = operation.studioId === "film" ? 240000 : 90000;
     studioExecutionTimeoutRef.current = window.setTimeout(async () => {
       if (activeStudioOperationRef.current?.executionId !== executionId) return;
       const failed = activeStudioOperationRef.current;
@@ -700,7 +699,7 @@ export default function StudioWorkspace({
         const ledgerOperation = queue.operations.find(item => item.ledgerExecutionId === failed.ledgerExecutionId);
         if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
           status: "failed", error_code: "execution_timeout",
-          error_message: "Output was not confirmed before the 180-second execution timeout.",
+          error_message: "Output was not confirmed before the " + Math.round(operationTimeoutMs / 1000) + "-second execution timeout.",
           finished_at: new Date().toISOString()
         });
         setError("NYX recorded a failed " + failed.studioId + " stage. Independent stages will continue; dependent stages and Film export will be held if they require its output.");
@@ -708,7 +707,7 @@ export default function StudioWorkspace({
       } else {
         setError("NYX could not confirm the " + failed.studioId + " studio output.");
       }
-    }, 180000);
+    }, operationTimeoutMs);
   }
 
   async function handleStudioOperationCompleted(result) {
@@ -968,7 +967,8 @@ export default function StudioWorkspace({
       if (document.visibilityState !== "visible") return;
       const active = activeStudioOperationRef.current;
       const startedAt = Number(active?.startedAt || 0);
-      const stale = Boolean(active && startedAt > 0 && Date.now() - startedAt >= 180000);
+      const staleAfterMs = active?.studioId === "film" ? 240000 : 90000;
+      const stale = Boolean(active && startedAt > 0 && Date.now() - startedAt >= staleAfterMs);
       if (stale) {
         clearStudioExecutionTimeout();
         activeStudioOperationRef.current = null;
@@ -1830,7 +1830,26 @@ export default function StudioWorkspace({
 
       let plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
       // Generic AI-video work orders use NYX's local Film pipeline; no paid service is started.
-      const locallyRoutedVideoOperations = plannedOperations.map(operation => routeFilmVideoOperationToLocal(operation, 30));
+      const originalFilmBrief = buildOriginalVideoPrompt(projectHistoryMessages, creatorMessage);
+      const durationBriefs = [
+        ...(Array.isArray(projectHistoryMessages) ? projectHistoryMessages : []),
+        { role: "user", content: creatorMessage }
+      ].filter(item => item?.role === "user" && typeof item.content === "string").map(item => item.content);
+      const explicitDurationBrief = [...durationBriefs].reverse().find(brief =>
+        /\\b\\d+(?:\\.\\d+)?\\s*[- ]?\\s*(?:seconds?|secs?|s|minutes?|mins?)\\b/i.test(brief)
+      ) || originalFilmBrief;
+      const requestedBriefDurationMatch = explicitDurationBrief.match(/\\b(\\d+(?:\\.\\d+)?)\\s*[- ]?\\s*(?:seconds?|secs?|s)\\b/i);
+      const requestedBriefMinuteMatch = explicitDurationBrief.match(/\\b(\\d+(?:\\.\\d+)?)\\s*[- ]?\\s*(?:minutes?|mins?)\\b/i);
+      const requestedBriefDuration = requestedBriefDurationMatch
+        ? Number(requestedBriefDurationMatch[1])
+        : requestedBriefMinuteMatch ? Number(requestedBriefMinuteMatch[1]) * 60 : null;
+      const locallyRoutedVideoOperations = plannedOperations.map(operation => {
+        const routed = routeFilmVideoOperationToLocal(operation, requestedBriefDuration || 30);
+        if (routed !== operation && requestedBriefDuration > 0) {
+          return { ...routed, parameters: { ...routed.parameters, targetDuration: requestedBriefDuration, durationSeconds: requestedBriefDuration } };
+        }
+        return routed;
+      });
       const didRouteLocalVideo = locallyRoutedVideoOperations.some((operation, index) => operation !== plannedOperations[index]);
       if (didRouteLocalVideo) {
         plannedOperations = locallyRoutedVideoOperations;
@@ -1840,7 +1859,10 @@ export default function StudioWorkspace({
       // Recover from an empty/malformed AI plan with the one supported local
       // Film operation. This does not fabricate specialist tasks or use paid APIs.
       if (!plannedOperations.length && studioId === "film" && isExplicitFilmVideoCreationRequest(finalCreatorMessage)) {
-        const fallbackOperation = createLocalFilmVideoFallbackOperation(finalCreatorMessage, 30);
+        const fallbackOperation = createLocalFilmVideoFallbackOperation(
+          originalFilmBrief || finalCreatorMessage,
+          requestedBriefDuration || 30
+        );
         if (fallbackOperation) {
           if (!projectForRequest) {
             const filmProject = await createUserProject({ title: fallbackOperation.parameters.title, leadStudioId: "film" });
@@ -2583,9 +2605,12 @@ export default function StudioWorkspace({
         const filmProductionPrompt = requestsFreshFilmTimeline
           ? buildOriginalVideoPrompt(projectHistoryMessages, creatorMessage)
           : creatorMessage;
-        const requestedFilmDuration = Number(
+        const plannedFilmDuration = Number(
           filmPlanParameters.targetDuration ?? filmPlanParameters.durationSeconds ?? filmPlanParameters.timelineDuration ?? filmPlanParameters.duration
         );
+        const requestedFilmDuration = Number.isFinite(requestedBriefDuration) && requestedBriefDuration > 0
+          ? requestedBriefDuration
+          : plannedFilmDuration;
         const studioShowcaseScenePlan = Array.isArray(filmPlanParameters.studioShowcaseSegments)
           ? filmPlanParameters.studioShowcaseSegments.slice(0, 12).map((segment, index) => ({
               id: "studio-showcase-" + String(segment.studioId || index + 1),

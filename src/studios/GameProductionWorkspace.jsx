@@ -20,20 +20,20 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    const concept=(execution.output?.deliverables||[]).find(item=>
     typeof item.content==="string"&&item.content.trim()&&/game|concept|mechanic|level/i.test(String(item.type||"")+" "+String(item.title||""))
    );
-   if(!concept){setError("Games Studio did not receive a complete game concept. No placeholder document was saved.");return;}
-   if(!projectId){setError("Open a NYX project before saving the game concept.");return;}
+   if(!concept){const reason="Games Studio did not receive a complete game concept. No placeholder document was saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason,message:"Games Studio could not create a verified concept deliverable. Independent studios will continue."});return;}
+   if(!projectId){const reason="Open a NYX project before saving the game concept.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});return;}
    const conceptTitle=String(concept.title||p.title||"A Small Beginning — Game Concept");
    setTitle(conceptTitle);
    setBusy(true);setError("");setStatus("Saving the complete game concept to NYX Project Files…");
    const file=new File([concept.content],fileName(conceptTitle)+".md",{type:"text/markdown;charset=utf-8"});
    saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"game-concept",title:conceptTitle,engine:"NYX Games Studio",createdFromChat:true}})
     .then(asset=>{onProjectSaved?.(asset);setStatus("Game concept saved to NYX Project Files.");})
-    .catch(err=>setError(err.message||"Game concept could not be saved."))
+    .catch(err=>{const reason=err.message||"Game concept could not be saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .finally(()=>setBusy(false));
    return;
   }
   if(op.operation==="test_game"){
-   if(!projectId){setError("Testing needs a saved NYX game project.");return;}
+   if(!projectId){const reason="Testing needs a saved NYX game project.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});return;}
    (async()=>{
     setBusy(true);setError("");setStatus("Opening the latest saved playable game…");
     try{
@@ -63,9 +63,9 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   if(projectId){setBusy(true);const file=new File([generated],fileName(next.title)+".html",{type:"text/html;charset=utf-8"});
    saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"playable-html5-game",gameMode:next.mode,difficulty:next.difficulty,engine:"NYX Canvas 2D",standalone:true,createdFromChat:true}})
     .then(asset=>{onProjectSaved?.(asset);setStatus("Playable game generated from chat and saved to NYX Project Files.");})
-    .catch(err=>setError(err.message||"Game generated but could not be saved."))
+    .catch(err=>{const reason=err.message||"Game generated but could not be saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .finally(()=>setBusy(false));
-  }else setStatus("Game generated. Select a project to save it.");
+  }else {const reason="No project is available to save the generated game.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});}
  },[execution,projectId,onProjectSaved]);
  const save=async()=>{setError("");setStatus("");if(!projectId){setError("Send a message in this studio first so NYX can create your project.");return;}setBusy(true);try{const file=new File([buildGameFile(options)],name+".html",{type:"text/html;charset=utf-8"});const asset=await saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"playable-html5-game",gameMode:mode,difficulty,engine:"NYX Canvas 2D",standalone:true}});onProjectSaved?.(asset);setStatus("Playable game saved to NYX Project Files.");}catch(err){setError(err.message||"NYX could not save the game.");}finally{setBusy(false);}};
  return <section className="nyx-game-workspace" aria-label="Game production workspace">

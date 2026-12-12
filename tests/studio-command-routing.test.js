@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { STUDIO_EXECUTION_ROUTES, getStudioExecutionRoute, hasStudioExecutionOperation } from "../src/studios/StudioExecutionPipeline.js";
+import { STUDIO_EXECUTION_ROUTES, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies } from "../src/studios/StudioExecutionPipeline.js";
 
 const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
 const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
@@ -386,4 +386,22 @@ test("Books can recover a substantive chapter from explicit chapter fields or a 
  const books=readFileSync(new URL("../src/studios/BookProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.match(books,/params\.chapterText \|\| params\.manuscriptText \|\| params\.content/);
  assert.match(books,/responseChapter\.length >= 400/);
+});
+
+
+test("Audio mixing treats Voice as an optional enrichment so Music and sound effects can still be mixed", () => {
+  const operations = normalizeStudioOperationDependencies([
+    { studioId: "audio", operation: "mix_audio", dependsOn: ["music", "voice", "audio"] }
+  ]);
+  assert.deepEqual(operations[0].dependsOn, ["music", "audio"]);
+  assert.deepEqual(operations[0].optionalDependsOn, ["voice"]);
+});
+
+
+test("Games reports every invalid or unsaved assigned operation as failed instead of leaving the queue dispatched", async () => {
+  const games = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(games, /Games Studio did not receive a complete game concept[\s\S]{0,240}onOperationFailed/);
+  assert.match(games, /Game concept could not be saved[\s\S]{0,180}onOperationFailed/);
+  assert.match(games, /Game generated but could not be saved[\s\S]{0,180}onOperationFailed/);
+  assert.match(games, /No project is available to save the generated game[\s\S]{0,180}onOperationFailed/);
 });

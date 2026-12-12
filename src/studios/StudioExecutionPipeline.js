@@ -95,6 +95,7 @@ export function normalizeStudioOperationDependencies(operations) {
       const { studioId } = dependencyParts(dependency);
       if (!knownStudios.has(studioId)) continue;
       if (studioId === "books" && operation.studioId !== "audiobooks") optional.push(dependency);
+      else if (studioId === "voice" && operation.studioId === "audio" && operation.operation === "mix_audio") optional.push(dependency);
       else required.push(dependency);
     }
     return {

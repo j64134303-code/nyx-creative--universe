@@ -56,7 +56,8 @@ test("mobile foreground and reconnect events retry interrupted-run recovery", as
   assert.match(workspace, /window\.addEventListener\("pageshow", resumeInterruptedRun\)/);
   assert.match(workspace, /window\.addEventListener\("online", resumeInterruptedRun\)/);
   assert.match(workspace, /document\.addEventListener\("visibilitychange", resumeInterruptedRun\)/);
-  assert.match(workspace, /Date\.now\(\) - startedAt >= 180000/);
+  assert.match(workspace, /const staleAfterMs = active\?\.studioId === "film" \? 240000 : 90000/);
+  assert.match(workspace, /Date\.now\(\) - startedAt >= staleAfterMs/);
   assert.match(workspace, /studioRecoveryPulse\]/);
 });
 

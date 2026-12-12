@@ -192,7 +192,8 @@ export function createLocalFilmVideoFallbackOperation(message = "", fallbackDura
   const brief = String(message || "").trim();
   if (!brief) return null;
   const durationMatch = brief.match(/\b(\d+(?:\.\d+)?)\s*[- ]?\s*(?:seconds?|secs?|s)\b/i);
-  const parsedDuration = durationMatch ? Number(durationMatch[1]) : Number(fallbackDuration);
+  const minuteMatch = brief.match(/\b(\d+(?:\.\d+)?)\s*[- ]?\s*(?:minutes?|mins?)\b/i);
+  const parsedDuration = durationMatch ? Number(durationMatch[1]) : minuteMatch ? Number(minuteMatch[1]) * 60 : Number(fallbackDuration);
   const targetDuration = Math.max(0.5, Math.min(3600, Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : 30));
   const aspectRatio = /\b16\s*:\s*9\b|\bhorizontal\b|\blandscape\b/i.test(brief)
     ? "16:9"

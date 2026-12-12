@@ -26,7 +26,9 @@ test("a Voice operation with its own script is not blocked by an optional Books 
 
 test("Film can render when non-essential specialist enrichments fail", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /\["books", "comedy", "games", "audiobooks", "marketing"\]\.includes\(dependencyStudio\)/);
+  assert.match(workspace, /failedSpecialistHandoffs/);
+  assert.match(workspace, /Film continued with available verified handoffs/);
+  assert.doesNotMatch(workspace, /const filmBlockedBy = getFailedStudioDependency/);
 });
 
 test("NYX preserves authored deliverable text when optional title or description fields are omitted", async () => {
@@ -37,4 +39,15 @@ test("NYX preserves authored deliverable text when optional title or description
   assert.match(normalizer, /Studio deliverable/);
   assert.match(normalizer, /content \? content\.slice\(0, 500\) : ""/);
   assert.doesNotMatch(normalizer, /if \(!title \|\| !description\) continue/);
+});
+
+
+test("Games and Research failures release the shared execution queue with explicit failure callbacks", async () => {
+  const games = await read("../src/studios/GameProductionWorkspace.jsx");
+  const research = await read("../src/studios/ResearchProductionWorkspace.jsx");
+  assert.match(games, /Games Studio did not receive a complete game concept[\s\S]{0,240}onOperationFailed/);
+  assert.match(games, /Game concept could not be saved[\s\S]{0,180}onOperationFailed/);
+  assert.match(games, /Game generated but could not be saved[\s\S]{0,180}onOperationFailed/);
+  assert.match(research, /no direct downloadable media files were exposed[\s\S]{0,180}onOperationFailed/);
+  assert.match(research, /if\(saved===0\)onOperationFailed/);
 });
