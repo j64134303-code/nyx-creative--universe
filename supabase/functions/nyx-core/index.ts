@@ -5512,12 +5512,12 @@ function buildDeterministicAllStudioFallback(
   const comedyText = "COMEDY & ENTERTAINMENT REVIEW\nReview the actual story in the creator's brief and identify one character-led moment of levity only if it fits " + storyTone + ". Keep timing, reaction and performance consistent with the established characters. If humour conflicts with the genre or stakes, do not insert a joke; provide a pacing and performance note instead. Creator brief: " + brief.slice(0, 500);
   const marketingText = "HOOK: " + title + " — a small choice can change what happens next.\n\nCAPTION: " + title + " follows " + leadCharacterName + " through a story of " + storyTone + " choices, real challenges and a result worth sharing.\n\nCTA: Watch the film, share the moment that stayed with you, and pass the story on.\n\nFORMAT: Vertical short-film launch · teaser caption · story post.";
   const audiobookText = storyText + "\n\nPERFORMANCE NOTES\nNarrate with clear character distinction, natural pauses between scenes and a restrained emotional build. Pronounce character names consistently. Keep the final line warm and unhurried.";
-  const deterministicDeliverables = [
-    { title: title + " — Original Story", type: "book-chapter", content: storyText },
-    { title: title + " — Film Script and Storyboard", type: "film-script", content: screenplayText },
-    { title: title + " — Audiobook Script", type: "audiobook-script", content: audiobookText },
-    { title: title + " — Comedy Beat", type: "comedy-script", content: comedyText },
-    { title: title + " — Marketing Launch Copy", type: "marketing-ad-copy", content: marketingText }
+  const deterministicDeliverables: Deliverable[] = [
+    { title: title + " — Original Story", type: "book-chapter", description: storyText.slice(0, 500), content: storyText, status: "draft" },
+    { title: title + " — Film Script and Storyboard", type: "film-script", description: screenplayText.slice(0, 500), content: screenplayText, status: "draft" },
+    { title: title + " — Audiobook Script", type: "audiobook-script", description: audiobookText.slice(0, 500), content: audiobookText, status: "draft" },
+    { title: title + " — Comedy Beat", type: "comedy-script", description: comedyText.slice(0, 500), content: comedyText, status: "draft" },
+    { title: title + " — Marketing Launch Copy", type: "marketing-ad-copy", description: marketingText.slice(0, 500), content: marketingText, status: "draft" }
   ];
   const soundEffectType = /\b(?:rain|storm|thunder)\b/i.test(brief)
     ? "rain"
