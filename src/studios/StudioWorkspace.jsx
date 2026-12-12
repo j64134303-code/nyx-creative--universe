@@ -1515,9 +1515,11 @@ export default function StudioWorkspace({
 
       // A continuation command resumes a versioned ledger run directly. It must
       // never be sent back through the planner, which would create a duplicate run.
+      const shortContinuationAcknowledgement = /^(?:ok(?:ay)?[\\s,]*)?(?:continue|resume|go\\s+on|carry\\s+on)[.!…\\s]*$/i.test(finalCreatorMessage);
       const explicitResumeRequest = studioId === "film" &&
-        /\b(?:continue|resume|pick\s+up|carry\s+on)\b/i.test(finalCreatorMessage) &&
-        /\b(?:existing|saved|previous|interrupted|unfinished|production|project|work)\b/i.test(finalCreatorMessage);
+        /\\b(?:continue|resume|pick\\s+up|carry\\s+on)\\b/i.test(finalCreatorMessage) &&
+        (shortContinuationAcknowledgement ||
+          /\\b(?:existing|saved|previous|interrupted|unfinished|production|project|work)\\b/i.test(finalCreatorMessage));
       if (explicitResumeRequest && projectForRequest) {
         const activeQueue = studioExecutionQueueRef.current;
         if (activeQueue?.projectId === projectForRequest) {
