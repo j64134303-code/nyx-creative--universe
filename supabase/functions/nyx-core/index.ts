@@ -2654,7 +2654,10 @@ async function createResearchResult(
       signal: controller.signal,
       body: JSON.stringify({
         api_key: TAVILY_API_KEY,
-        query: mediaOnlySearch
+        // Keep the complete query (including appended research directives)
+        // inside Tavily's 1,500-character limit. Truncating only the creator
+        // message before appending directives caused HTTP 400 on long briefs.
+        query: safeString(mediaOnlySearch
           ? safeString(context.message, 1100) + " downloadable stock video footage clips, direct video files and video-library item pages from Pexels, Pixabay, Coverr, Mixkit, Videvo, Wikimedia Commons and Internet Archive. Search for the requested subject itself. Exclude tutorials, articles and unrelated reference pages."
           : soundVideoSearch
             ? safeString(context.message, 1400) + " exact sound audio uses public videos posts creator links"
@@ -2666,7 +2669,7 @@ async function createResearchResult(
                   : safeString(context.message, 1100)) + " Research this subject broadly, not footage-only. Search news articles, official government and parliamentary records, county statements, court records, human-rights reports, NGO publications, academic papers, books, PDFs, historical archives, datasets, photographs, audio and video. For Kenya-wide events, search county-specific reporting and records across all 47 counties; do not assume Nairobi represents the whole country. Also search Wikimedia Commons, Internet Archive, public broadcaster archives, universities, civil-society archives and creator-owned footage. Separate articles and documents from actual downloadable media. For every result record source, author/creator, publication date, event date, exact location/county, original URL, relevant excerpt and access or reuse terms. Only label media as downloadable when a direct file URL is confirmed; never turn a player-only preview into an importable file or imply a licence that is not documented."
                 : mediaDiscoverySearch
                   ? safeString(context.message, 1100) + " relevant images, photographs, diagrams and charts; actual downloadable video footage and video files; image and video archives; creator and publisher media libraries. Prioritise the exact requested subject. Keep articles and reference pages separate from actual media files."
-                  : safeString(context.message, 700),
+                  : safeString(context.message, 700), 1450),
         topic: "general",
         search_depth: targetedMediaSearch || forceAdvanced ? "advanced" : "basic",
         max_results: targetedMediaSearch || forceAdvanced ? 12 : 8,
@@ -5502,23 +5505,13 @@ async function generateNYXStructuredResponse(
   provider: AIProvider;
   model: string;
 }> {
-  // Explicit all-studio productions use the validated local work-order
-  // builder first. Do not spend provider quota or Edge runtime waiting for
-  // an AI planner that may be rate-limited; specialist executors still run
-  // normally and must persist their own outputs before completion.
-  const deterministicAllStudioPlan = buildDeterministicAllStudioFallback(context);
-  if (deterministicAllStudioPlan) {
-    console.info("NYX using deterministic all-studio work order", {
-      leadStudio: context.studio.id,
-      operationCount: deterministicAllStudioPlan.executionPlan.operations.length,
-      providerCallsSkipped: true
-    });
-    return {
-      parsed: deterministicAllStudioPlan,
-      provider: "local",
-      model: "nyx-deterministic-work-order-v1"
-    };
-  }
+  // Always ask the configured AI planner for the creator's actual intent.
+  // The deterministic registry-backed plan remains a last-resort recovery
+  // below, after Groq/OpenRouter have both been attempted.
+  console.info("NYX starting structured AI planning", {
+    leadStudio: context.studio.id,
+    providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY)
+  });
 
   const intent = detectExplicitMemoryIntent(
     context.message
@@ -7621,6 +7614,28 @@ function splitNarrationText(value: string, maxLength = 155): string[] {
   return chunks;
 }
 
+function isCompleteWavPayload(input: Uint8Array): boolean {
+  if (input.length < 44) return false;
+  const ascii = (offset: number, length: number) =>
+    String.fromCharCode(...input.subarray(offset, offset + length));
+  if (ascii(0, 4) !== "RIFF" || ascii(8, 4) !== "WAVE") return false;
+  const view = new DataView(input.buffer, input.byteOffset, input.byteLength);
+  const riffEnd = view.getUint32(4, true) + 8;
+  if (riffEnd < 44 || riffEnd > input.length) return false;
+  let offset = 12, hasFormat = false, hasSamples = false;
+  while (offset + 8 <= riffEnd) {
+    const id = ascii(offset, 4);
+    const size = view.getUint32(offset + 4, true);
+    const start = offset + 8;
+    const end = start + size;
+    if (end > riffEnd) return false;
+    if (id === "fmt " && size >= 16) hasFormat = true;
+    if (id === "data" && size > 0) hasSamples = true;
+    offset = end + (size % 2);
+  }
+  return hasFormat && hasSamples;
+}
+
 async function handleFilmNarrationRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
   const { client, user } = await authenticateRequest(request);
   const projectId = typeof body.projectId === "string" ? body.projectId : "";
@@ -7739,10 +7754,31 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
       }
       break;
     }
-    const audioBytes = new Uint8Array(await speechResponse.arrayBuffer());
+    let audioBytes = new Uint8Array(await speechResponse.arrayBuffer());
     if (!audioBytes.length || audioBytes.length > 12_000_000) {
       speechWarning = "Voice generation stopped at segment " + (index + 1) + " because the provider returned an empty or oversized audio file.";
       break;
+    }
+    // Orpheus can occasionally close a successful HTTP response before the
+    // WAV payload is complete. Validate the RIFF/chunk lengths and retry once
+    // rather than handing a truncated file to the browser's WAV combiner.
+    if (!isCompleteWavPayload(audioBytes)) {
+      console.warn("NYX Orpheus returned an incomplete WAV; retrying segment", index + 1);
+      const retryResponse = await speechRequest();
+      if (retryResponse.ok) {
+        const retryBytes = new Uint8Array(await retryResponse.arrayBuffer());
+        if (isCompleteWavPayload(retryBytes)) {
+          audioBytes = retryBytes;
+          speechResponse = retryResponse;
+        } else {
+          speechWarning = "Voice generation stopped at segment " + (index + 1) + " because Orpheus returned a truncated WAV twice.";
+          break;
+        }
+      } else {
+        const retryDetail = await retryResponse.text().catch(() => "");
+        speechWarning = "Voice generation stopped at segment " + (index + 1) + " because the WAV was truncated and its retry failed (Groq HTTP " + retryResponse.status + "). " + retryDetail.slice(0, 120);
+        break;
+      }
     }
     audioChunks.push({
       index,
