@@ -1067,6 +1067,18 @@ export default function App() {
   if (page === "studio-workspace" && workspaceStudioId) {
     return (
       <main className="nyx-app">
+        <header className="nyx-workspace-menu-bar">
+          <button
+            className="nyx-menu-toggle"
+            type="button"
+            onClick={() => { setMenuSection("overview"); setPage("menu"); }}
+            aria-label="Open History, Projects and Production menu"
+          >
+            <MenuIcon size={20} />
+            <span>Menu</span>
+          </button>
+          <span className="nyx-workspace-menu-title">NYX · Visual Production</span>
+        </header>
         <StudioWorkspaceErrorBoundary onBack={() => setPage("studio")}>
           <Suspense fallback={<section role="status" aria-live="polite" style={{ minHeight: "45vh", display: "grid", placeItems: "center", padding: 24, color: "#e9ddf5", background: "#0b0712" }}>Opening your studio…</section>}>
             <StudioWorkspace
@@ -1274,13 +1286,25 @@ export default function App() {
           <span>NYX</span>
         </button>
 
-        <button
-          className="nyx-account-button"
-          onClick={() => setPage("account")}
-        >
-          <UserRound size={18} />
-          {user ? "Account" : "Sign in"}
-        </button>
+        <div className="nyx-topbar-actions">
+          <button
+            className="nyx-menu-toggle"
+            type="button"
+            onClick={() => { setMenuSection("overview"); setPage("menu"); }}
+            aria-label="Open History, Projects and Production menu"
+            title="Menu"
+          >
+            <MenuIcon size={21} />
+            <span>Menu</span>
+          </button>
+          <button
+            className="nyx-account-button"
+            onClick={() => setPage("account")}
+          >
+            <UserRound size={18} />
+            {user ? "Account" : "Sign in"}
+          </button>
+        </div>
       </header>
 
       {page === "menu" ? (
@@ -1301,7 +1325,7 @@ export default function App() {
                 <span className="nyx-menu-number">02</span><span><strong>Major Projects</strong><small>Choose a shared project across studios</small></span><ChevronRight size={19} />
               </button>
               <button type="button" className="nyx-menu-section" onClick={() => setMenuSection("studios")}>
-                <span className="nyx-menu-number">03</span><span><strong>Studios</strong><small>Explore all 12 creative studios</small></span><ChevronRight size={19} />
+                <span className="nyx-menu-number">03</span><span><strong>Production</strong><small>Open the 12 production studios</small></span><ChevronRight size={19} />
               </button>
             </div>
           ) : menuSection === "history" ? (
@@ -1340,8 +1364,8 @@ export default function App() {
             </>
           ) : (
             <>
-              <h2>03 — Studios</h2>
-              <p>Choose a studio to open its workspace.</p>
+              <h2>03 — Production</h2>
+              <p>Choose a production studio to open its workspace.</p>
               <div className="nyx-menu-studio-list">
                 {STUDIOS.map((studio, index) => {
                   const Icon = studio.icon;
