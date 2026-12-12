@@ -22,7 +22,7 @@ test("a missing written deliverable no longer deletes every studio operation dur
 test("a Voice operation with its own script is not blocked by an optional Books handoff", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /candidate\.studioId === "voice" && typeof candidate\.parameters\?\.script === "string"/);
-  assert.match(workspace, /filter\(dependency => String\(dependency\)\.split\(": "\)\[0\] !== "books"\)/);
+  assert.match(workspace, /filter\(dependency => String\(dependency\)\.split\(":"\)\[0\] !== "books"\)/);
 });
 
 test("Film can render when non-essential specialist enrichments fail", async () => {
