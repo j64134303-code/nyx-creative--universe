@@ -241,7 +241,12 @@ test("deterministic fallback keeps planner notes internal and supplies real crea
  assert.match(core,/operations: parsed\.executionPlan\.operations\.filter\(operation =>/);
  assert.match(core,/normalizeNYXDeliverables\(\s*parsed\.deliverables/);
  const fallback=core.slice(core.indexOf("function buildDeterministicAllStudioFallback"),core.indexOf("async function generateNYXStructuredResponse"));
- assert.match(fallback,/parsed\.deliverables = \[\]/);
+ assert.match(fallback,/parsed\.deliverables = deterministicDeliverables/);
+ assert.match(fallback,/type: "book-chapter"/);
+ assert.match(fallback,/type: "film-script"/);
+ assert.match(fallback,/type: "audiobook-script"/);
+ assert.match(fallback,/type: "comedy-script"/);
+ assert.match(fallback,/type: "marketing-ad-copy"/);
  assert.match(fallback,/internal 12-studio work order/);
  assert.doesNotMatch(fallback,/marketing-campaign|comedy-scene|audiobook-narration/);
 });
