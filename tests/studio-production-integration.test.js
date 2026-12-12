@@ -16,3 +16,32 @@ test("only quality-cleared upstream assets can cross a studio handoff",()=>{
  ];
  assert.deepEqual(selectStudioHandoffAssets(operation,assets).map(x=>x.id),["music-ok"]);
 });
+
+
+test("Audio mix automatically receives available Music, Voice and sound-effect producers without failure-coupling",()=>{
+ const operations=normalizeStudioOperationDependencies([
+  {studioId:"audio",operation:"mix_audio",dependsOn:[]},
+  {studioId:"audio",operation:"create_sound_effect"},
+  {studioId:"music",operation:"create_beat"},
+  {studioId:"voice",operation:"generate_voice"}
+ ]);
+ const mix=operations.find(item=>item.studioId==="audio"&&item.operation==="mix_audio");
+ assert.deepEqual(mix.dependsOn,[]);
+ assert.deepEqual(mix.optionalDependsOn,["music:create_beat","voice:generate_voice","audio:create_sound_effect"]);
+ const ordered=orderStudioOperations(operations,["voice","music","audio"]);
+ assert.deepEqual(ordered.map(item=>item.studioId+":"+item.operation),[
+  "voice:generate_voice","music:create_beat","audio:create_sound_effect","audio:mix_audio"
+ ]);
+});
+
+test("Audio mix prefers the Music master and avoids mixing duplicate stems or previous mixes",()=>{
+ const assets=[
+  {id:"music-master",studio_id:"music",asset_type:"audio",metadata:{deliverableType:"instrumental-arrangement-mix-wav"}},
+  {id:"music-stem",studio_id:"music",asset_type:"audio",metadata:{deliverableType:"instrumental-arrangement-stem"}},
+  {id:"voice",studio_id:"voice",asset_type:"audio",metadata:{deliverableType:"voice-performance-wav"}},
+  {id:"sfx",studio_id:"audio",asset_type:"audio",metadata:{deliverableType:"generated-sound-effect"}},
+  {id:"old-mix",studio_id:"audio",asset_type:"audio",metadata:{deliverableType:"multitrack-stereo-mix-wav"}},
+  {id:"reference",studio_id:"music",asset_type:"audio",metadata:{deliverableType:"generated-beat-wav",qualityStatus:"reference_only"}}
+ ];
+ assert.deepEqual(selectAudioMixSourceAssets(assets).map(item=>item.id),["music-master","voice","sfx"]);
+});
