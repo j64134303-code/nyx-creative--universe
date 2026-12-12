@@ -37,3 +37,23 @@ test("the studio workspace binds callbacks to their mounting execution and prese
   assert.match(workspace, /studioExecutionId: existingMetadata\.studioExecutionId \|\| active\?\.executionId/);
   assert.match(workspace, /if \(savedExecutionId && savedExecutionId !== activeOperation\.executionId\) return/);
 });
+
+
+test("studio ledger persists versioned operation and run snapshots for browser recovery", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /schemaVersion: 1/);
+  assert.match(workspace, /operationSnapshot:/);
+  assert.match(workspace, /runSnapshot:/);
+  assert.match(workspace, /buildStudioRecoveryQueue/);
+  assert.match(workspace, /resumed_after_interruption/);
+  assert.match(workspace, /NYX resumed the unfinished stages of your saved production run/);
+});
+
+test("the completed Film command is persisted after its final parameters are assembled", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  const assignment = workspace.indexOf("studioExecutionQueueRef.current.filmCommand = nextFilmEditCommand");
+  const snapshot = workspace.indexOf("persistStudioLedger(activeQueue, operation", assignment);
+  assert.ok(assignment >= 0 && snapshot > assignment);
+});
