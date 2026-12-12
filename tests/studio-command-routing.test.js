@@ -387,3 +387,12 @@ test("Books can recover a substantive chapter from explicit chapter fields or a 
  assert.match(books,/params\.chapterText \|\| params\.manuscriptText \|\| params\.content/);
  assert.match(books,/responseChapter\.length >= 400/);
 });
+
+
+test("Audio mixing treats Voice as an optional enrichment so Music and sound effects can still be mixed", () => {
+  const operations = normalizeStudioOperationDependencies([
+    { studioId: "audio", operation: "mix_audio", dependsOn: ["music", "voice", "audio"] }
+  ]);
+  assert.deepEqual(operations[0].dependsOn, ["music", "audio"]);
+  assert.deepEqual(operations[0].optionalDependsOn, ["voice"]);
+});
