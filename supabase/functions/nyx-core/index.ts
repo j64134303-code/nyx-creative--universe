@@ -5450,7 +5450,50 @@ function buildDeterministicAllStudioFallback(
   const title = titleMatch?.[1]?.trim() || "NYX — Twelve Studios at Work";
   const durationMatch = context.message.match(/\b(\d{1,3})[- ]second\b/i);
   const targetDuration = Math.max(30, Math.min(180, Number(durationMatch?.[1]) || 90));
-  const brief = context.message.slice(0, 2_000);
+  const projectContext = String(context.studioContext || "").slice(0, 2_000);
+  const brief = [context.message, projectContext].filter(Boolean).join("\n\n").slice(0, 4_000);
+  const smallBeginning = /small beginning/i.test(title);
+  const place = /\\b(?:kenya|kenyan)\\b/i.test(brief)
+    ? "a Kenyan village"
+    : /\\b(?:city|urban|town)\\b/i.test(brief)
+      ? "a close-knit town"
+      : /\\b(?:forest|woods|jungle)\\b/i.test(brief)
+        ? "a forest settlement"
+        : "a quiet community";
+  const leadCharacterName = /\\b(?:kenya|kenyan)\\b/i.test(brief) ? "Kendi" : "Mara";
+  const storyTone = /\\b(?:horror|thriller|suspense)\\b/i.test(brief)
+    ? "suspenseful"
+    : /\\b(?:comedy|funny|humorous)\\b/i.test(brief)
+      ? "light-hearted"
+      : /\\b(?:historical|medieval|ancient)\\b/i.test(brief)
+        ? "historical cinematic"
+        : "hopeful cinematic";
+  const sceneDuration = Number((targetDuration / 5).toFixed(3));
+  const scenePlan = smallBeginning
+    ? [
+        { id: "opening", title: "A Quiet Morning", description: "At dawn in " + place + ", " + leadCharacterName + " notices one tiny seed beside a dry patch of earth.", visualPrompt: "Opening wide shot of " + place + " at first light; " + leadCharacterName + " discovers a tiny seed. Original story: " + title + ". Creator brief: " + brief.slice(0, 500), shotType: "wide", cameraMovement: "slow push-in", sceneType: "landscape", lighting: "soft dawn light", action: "notice and carefully lift the tiny seed", emotion: "curiosity", durationSeconds: sceneDuration, characters: [{ name: leadCharacterName, action: "notice and carefully lift the tiny seed", emotion: "curiosity", blocking: "foreground left" }] },
+        { id: "first-step", title: "The First Step", description: "The ground is dry, but " + leadCharacterName + " kneels and plants the seed anyway.", visualPrompt: "Medium shot in " + place + "; " + leadCharacterName + " gently presses one seed into dry soil, choosing to begin despite the odds.", shotType: "medium", cameraMovement: "gentle tracking move", sceneType: "cinematic", lighting: "warm side light", action: "kneel, plant the seed and cover it carefully", emotion: "determination", durationSeconds: sceneDuration, characters: [{ name: leadCharacterName, action: "kneel, plant the seed and cover it carefully", emotion: "determination", blocking: "center foreground" }] },
+        { id: "setback", title: "A Difficult Moment", description: "A gust of wind scatters the loose soil. " + leadCharacterName + " shields the small place where the seed rests.", visualPrompt: "Close cinematic shot; a sudden gust moves dust and leaves across the small planting place while " + leadCharacterName + " protects it with both hands.", shotType: "close-up", cameraMovement: "restrained handheld drift", sceneType: "cinematic", lighting: "contrasting afternoon light", action: "shield the seed from the wind and refuse to give up", emotion: "concern turning to resolve", durationSeconds: sceneDuration, characters: [{ name: leadCharacterName, action: "shield the seed from the wind and refuse to give up", emotion: "resolve", blocking: "kneeling foreground" }] },
+        { id: "shared-effort", title: "A Hand Joins", description: "A neighbour notices and brings water. One small effort becomes shared work.", visualPrompt: "Two people work together in " + place + "; a neighbour offers a small cup of water and joins " + leadCharacterName + " beside the seed.", shotType: "medium two-shot", cameraMovement: "slow lateral tracking", sceneType: "cinematic", lighting: "warm practical light", action: "accept help and water the soil together", emotion: "relief and connection", durationSeconds: sceneDuration, characters: [{ name: leadCharacterName, action: "accept help and water the soil together", emotion: "relief", blocking: "foreground left" }, { name: "Neighbour", action: "offer water and join the work", emotion: "kindness", blocking: "midground right" }] },
+        { id: "new-beginning", title: "Something Has Begun", description: "A green shoot appears. It is small, but the whole community can see what has started.", visualPrompt: "Final hopeful sunrise shot in " + place; a fresh green shoot breaks through the soil as " + leadCharacterName + " and the neighbour look on.", shotType: "wide close-to-wide reveal", cameraMovement: "slow pull-back", sceneType: "landscape", lighting: "golden sunrise afterglow", action: "smile quietly and look toward the growing garden", emotion: "quiet hope", durationSeconds: sceneDuration, characters: [{ name: leadCharacterName, action: "smile quietly and look toward the growing garden", emotion: "hope", blocking: "foreground left" }, { name: "Neighbour", action: "stand beside the lead and look at the new shoot", emotion: "shared pride", blocking: "midground right" }] }
+      ]
+    : [
+        { id: "opening", title: "The World Before Change", description: "Establish " + place + " and the lead character before the central event.", visualPrompt: "Opening establishing shot for " + title + " in " + place + ". Respect the creator's genre and exact brief: " + brief.slice(0, 500), shotType: "wide", cameraMovement: "slow push-in", sceneType: "landscape", lighting: "atmospheric opening light", action: "observe the world and notice the first sign of change", emotion: "anticipation", durationSeconds: sceneDuration, characters: [{ name: leadCharacterName, action: "observe the world and notice the first sign of change", emotion: "anticipation", blocking: "foreground" }] },
+        { id: "turning-point", title: "The Turning Point", description: "A specific event from the creator's brief interrupts the ordinary.", visualPrompt: "A clear story turning point for " + title + " using the creator's actual brief: " + brief.slice(0, 700), shotType: "medium-wide", cameraMovement: "tracking", sceneType: "cinematic", lighting: "motivated side light", action: "react to the event and turn toward its source", emotion: "surprise", durationSeconds: sceneDuration, characters: [{ name: leadCharacterName, action: "react to the event and turn toward its source", emotion: "surprise", blocking: "midground" }] },
+        { id: "decision", title: "The Choice", description: "The lead character makes a consequential choice that moves the story forward.", visualPrompt: "A decisive character moment in " + title + "; maintain the creator's setting, genre and story details: " + brief.slice(0, 700), shotType: "medium close-up", cameraMovement: "restrained push-in", sceneType: "cinematic", lighting: "dramatic key light", action: "make a clear decisive choice", emotion: "determination", durationSeconds: sceneDuration, characters: [{ name: leadCharacterName, action: "make a clear decisive choice", emotion: "determination", blocking: "center foreground" }] },
+        { id: "consequence", title: "The Test", description: "The choice is tested by a challenge grounded in the creator's brief.", visualPrompt: "Show the main challenge and its consequence for " + title + " without changing the creator's story: " + brief.slice(0, 700), shotType: "medium", cameraMovement: "lateral move", sceneType: "cinematic", lighting: "contrasting light", action: "face the challenge and respond", emotion: "tension turning to resolve", durationSeconds: sceneDuration, characters: [{ name: leadCharacterName, action: "face the challenge and respond", emotion: "resolve", blocking: "foreground" }] },
+        { id: "resolution", title: "A New Beginning", description: "Resolve the short story with a visible consequence and a memorable final image.", visualPrompt: "Closing image for " + title + "; show the result of the lead character's choice and preserve the creator's requested tone: " + brief.slice(0, 700), shotType: "wide", cameraMovement: "slow pull-back", sceneType: "landscape", lighting: "final cinematic afterglow", action: "look toward the consequence of the choice", emotion: "earned resolution", durationSeconds: sceneDuration, characters: [{ name: leadCharacterName, action: "look toward the consequence of the choice", emotion: "resolution", blocking: "foreground" }] }
+      ];
+  const narrationScript = smallBeginning
+    ? "In " + place + ", " + leadCharacterName + " found a seed no bigger than a fingernail. The earth was dry, and the wind kept pulling the soil away. Still, " + leadCharacterName + " planted it. One neighbour brought water. Another cleared the ground. Days later, a green shoot appeared. It was not a forest. Not yet. But every great thing begins somewhere."
+    : "Every story begins before anyone knows where it will lead. In " + place + ", " + leadCharacterName + " faces a moment that asks for a choice. The first step is small. The challenge is real. But the choice changes what happens next. This is " + title + ".";
+  const soundEffectType = /\\b(?:rain|storm|thunder)\\b/i.test(brief)
+    ? "rain"
+    : /\\b(?:footsteps|running|walking|journey)\\b/i.test(brief)
+      ? "footsteps"
+      : /\\b(?:wind|village|outdoor|forest)\\b/i.test(brief)
+        ? "wind"
+        : "drone";
   const make = (
     studioId: string,
     operation: string,
@@ -5462,29 +5505,28 @@ function buildDeterministicAllStudioFallback(
     ...(optionalDependsOn.length ? { optionalDependsOn } : {})
   });
 
-  // Explicit cross-studio dependencies make the staged handoffs executable.
-  // Research and Music can begin independently; creative and production stages
-  // consume only the saved outputs they actually need.
+  // Every specialist receives the same story brief, but contributes its own
+  // actual deliverable. Film receives directed story scenes, not a 12-studio
+  // promotional montage or static cards describing the departments.
   const operations = [
     make("film", "create_timeline", {
       targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4",
-      createVisuals: true, studioShowcase: false, studioShowcaseSegments: [{"studioId":"research","studioName":"Research & Discovery","deliverable":"Verifies facts, sources and creative references","palette":["#10172d","#2563a6","#67e8f9","#e0f2fe"]},{"studioId":"characters","studioName":"Character Studio","deliverable":"Builds character identity, design and continuity","palette":["#26113d","#7c3aed","#f0abfc","#fdf4ff"]},{"studioId":"books","studioName":"Books & Writing","deliverable":"Develops the story, screenplay and written world","palette":["#21170f","#8b5a2b","#fbbf24","#fef3c7"]},{"studioId":"voice","studioName":"Storytelling & Voice","deliverable":"Shapes narration, dialogue and performance","palette":["#172b2b","#0f766e","#5eead4","#ecfdf5"]},{"studioId":"music","studioName":"Music Studio","deliverable":"Composes an original musical arrangement","palette":["#24122f","#9333ea","#c084fc","#f5d0fe"]},{"studioId":"audio","studioName":"Audio Production","deliverable":"Creates effects, atmosphere and the final mix","palette":["#2b1b12","#b45309","#f59e0b","#ffedd5"]},{"studioId":"animation","studioName":"Animation Studio","deliverable":"Creates motion and animated visual sequences","palette":["#102b28","#0f766e","#34d399","#d1fae5"]},{"studioId":"comedy","studioName":"Comedy & Entertainment","deliverable":"Builds an entertainment beat and comic timing","palette":["#30200d","#ca8a04","#fde047","#fef9c3"]},{"studioId":"film","studioName":"Film & Video","deliverable":"Directs scenes, edits the timeline and delivers the film","palette":["#160d28","#6d28d9","#a78bfa","#ede9fe"]},{"studioId":"games","studioName":"Game Creation","deliverable":"Builds a playable interactive experience","palette":["#10233b","#2563eb","#60a5fa","#dbeafe"]},{"studioId":"audiobooks","studioName":"Audiobook Production","deliverable":"Prepares chapter narration and audiobook structure","palette":["#30151d","#be123c","#fb7185","#ffe4e6"]},{"studioId":"marketing","studioName":"Marketing","deliverable":"Creates launch strategy, audience messaging and campaign assets","palette":["#13271d","#15803d","#4ade80","#dcfce7"]}],
-      visualSpec: { name: "nyx-twelve-studios-showcase", sceneType: "cinematic", palette: ["#0b0712", "#241342", "#7c3aed", "#e9d5ff"] }
+      createVisuals: true, autoDirector: true, storyTone, scenePlan,
+      narrationScript, visualSpec: { name: title, sceneType: "cinematic", palette: ["#0b0712", "#241342", "#7c3aed", "#e9d5ff"] }
     }, ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"]),
-    make("music", "create_beat", { arrangement: true, bpm: 88, bars: 8, key: "A", scale: "minor", genre: "afrobeat" }, [], ["research"]),
-    make("books", "write_chapter", { chapterTitle: title + " — Screenplay", brief: "Write the studio-tour narration and a concise showcase script introducing all twelve NYX studios and their distinct deliverables." }, [], ["research", "characters"]),
+    make("music", "create_beat", { arrangement: true, bpm: 84, bars: 8, key: "A", scale: "minor", genre: "cinematic", mood: storyTone, brief }, [], ["research"]),
+    make("books", "write_chapter", { chapterTitle: title + " — Original Story", brief: "Write the actual original story and timed screenplay for the creator's production. Preserve the requested title, setting, genre, characters and runtime. Do not write a NYX studio-tour script. Creator brief: " + brief }, [], ["research", "characters"]),
     make("voice", "generate_voice", {
-      voice: "Daniel", delivery: "clear, confident cinematic studio-tour narration",
-      script: "Welcome to NYX, the creative universe. Research discovers and verifies. Character Studio builds identity. Books shapes stories. Voice brings words to life. Music composes. Audio designs sound. Animation creates motion. Comedy entertains. Film directs and edits. Games builds interactive worlds. Audiobooks prepares spoken stories. Marketing connects every creation with its audience. Twelve studios, one connected creative universe."
-    }, [], ["research", "books", "characters"]),
-    make("games", "create_game", { mode: "collect", instructions: "Create a playable 2D companion game themed around the film. Use a small beginning, a clear goal, one obstacle and a satisfying finish.", difficulty: "normal" }, [], ["research", "books", "characters", "voice", "music", "audio", "animation"]),
-    make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the short film", audience: "Short-film and inspirational storytelling audiences", tone: "Hopeful and cinematic", copy: "Twelve studios. One connected creative universe. See every NYX studio bring a different creative discipline to life.", cta: "Watch the film" }, [], ["research", "books", "characters", "voice"]),
-    make("characters", "generate_character", { characterName: title + " — Lead Character", visualPrompt: "Create one original lead character reference consistent with the film brief; preserve a coherent cinematic design.", characterBible: "Create a concise character identity and continuity profile from the creator brief." }, [], ["research"]),
-    make("audio", "create_sound_effect", { type: "impact", durationSeconds: 2.5, intensity: 0.65 }, [], ["music", "voice"]),
-    make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "title", title: title + " — Studio Showcase" }, ["characters"], ["research"]),
-    make("comedy", "write_comedy_scene", { brief: "Create one short comedy beat only if it fits the film's tone; otherwise provide a restrained entertainment beat." }, [], ["books", "characters"]),
-    make("audiobooks", "create_document", { documentType: "audiobook-ready-script", brief: "Prepare the complete audiobook-ready narration text and pronunciation notes; save the written deliverable without starting another speech-generation request." }, [], ["books", "voice"]),
-    make("research", "research_web", { query: title + " creative context and factual references", purpose: "Find relevant, attributable references for the film." })
+      voice: "Daniel", delivery: storyTone + " cinematic narration", script: narrationScript
+    }, ["books", "characters"], ["research"]),
+    make("games", "create_game", { mode: "story-companion", instructions: "Create a playable 2D companion experience based on the actual story in this brief. Reuse its characters, setting, central choice and resolution. Do not make a generic NYX studio-tour game. Story brief: " + brief, difficulty: "normal" }, ["books", "characters"], ["research", "voice", "music", "audio", "animation"]),
+    make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the actual film described by the creator", audience: "The audience most relevant to the story and genre in the creator's brief", tone: storyTone, copy: title + ": one story, one memorable choice. Discover the film and share its message.", cta: "Watch the film", brief }, ["books", "characters"], ["research", "voice"]),
+    make("characters", "generate_character", { characterName: leadCharacterName, visualPrompt: "Design the consistent lead character for the original film " + title + " set in " + place + ". Match the creator's genre, time period, wardrobe and story brief; preserve identity for Film and Animation. " + brief.slice(0, 700), characterBible: "Lead character: " + leadCharacterName + ". Maintain one consistent face, age range, wardrobe, silhouette and personality across all scenes. Story tone: " + storyTone + ". Creator brief: " + brief.slice(0, 700) }, [], ["research"]),
+    make("audio", "create_sound_effect", { type: soundEffectType, durationSeconds: 3, intensity: 0.55 }, ["music", "voice"], ["research"]),
+    make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "character-slide", useCharacterReference: true, characterName: leadCharacterName, title: title + " — Character Motion" }, ["characters"], ["research"]),
+    make("comedy", "write_comedy_scene", { brief: "Review the actual story and add one brief, character-consistent moment of levity only if it fits " + storyTone + ". If it does not fit, return a pacing/performance note and do not insert a joke. Creator brief: " + brief }, ["books", "characters"]),
+    make("audiobooks", "create_document", { documentType: "audiobook-ready-script", brief: "Adapt the actual story and narration from this production into a narration-ready short audiobook script with character names, pronunciation notes and scene breaks. Do not write a studio-tour script. Creator brief: " + brief }, ["books", "voice"]),
+    make("research", "research_web", { query: title + " " + place + " " + brief.slice(0, 400), purpose: "Find only relevant, attributable creative or factual references for the actual story requested." })
   ];
 
   const parsed = createEmptyStructuredOutput(
