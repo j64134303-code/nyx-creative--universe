@@ -282,7 +282,8 @@ export default function StudioWorkspace({
   onResult,
   onResearch,
   chatOnly = false,
-  newProjectOnStart = false
+  newProjectOnStart = false,
+  initialConversationId = null
 }) {
   const studio = getStudio(studioId);
   const [messages, setMessages] = useState([]);
@@ -1209,7 +1210,25 @@ export default function StudioWorkspace({
         }
         if (!active) return;
         setConversations(available);
-        if (newProjectOnStart || studioId === "film") {
+        if (initialConversationId) {
+          const selected = available.find(item => item.id === initialConversationId);
+          if (!selected) {
+            setActiveConversationId(null);
+            setMessages([]);
+            setError("That saved conversation is no longer available in this studio.");
+          } else {
+            setActiveConversationId(selected.id);
+            setProjectId(selected.project_id || (() => {
+              try { return localStorage.getItem("nyx-active-project-id") || ""; }
+              catch { return ""; }
+            })());
+            setConversationType(selected.conversation_type || "conversation");
+            setConversationTitle(selected.title || "");
+            setContextDraft(selected.context?.notes || selected.context?.text || "");
+            const history = await listStudioMessages(selected.id);
+            if (active) setMessages(history);
+          }
+        } else if (newProjectOnStart || studioId === "film") {
           // A new chat must never silently resume the latest conversation.
           // Existing project history is reopened only through an explicit
           // project/history selection, not by starting a fresh chat.
@@ -1287,7 +1306,7 @@ export default function StudioWorkspace({
       }
     })();
     return () => { active = false; };
-  }, [studioId, newProjectOnStart]);
+  }, [studioId, newProjectOnStart, initialConversationId]);
 
   useEffect(() => {
     if (loadedStudioId !== studioId || !activeConversationId) return;
