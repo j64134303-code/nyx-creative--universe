@@ -284,6 +284,9 @@ export default function App() {
   const [savedStudioConversations, setSavedStudioConversations] = useState([]);
   const [projectConversationsLoading, setProjectConversationsLoading] = useState(false);
   const [savedStudioConversationsError, setSavedStudioConversationsError] = useState("");
+  const [savedReels, setSavedReels] = useState([]);
+  const [reelsLoading, setReelsLoading] = useState(false);
+  const [reelsError, setReelsError] = useState("");
   const [activeSharedProjectId, setActiveSharedProjectId] = useState(() => {
     try { return localStorage.getItem("nyx-active-project-id") || ""; } catch { return ""; }
   });
@@ -433,6 +436,55 @@ export default function App() {
       conversation.project_id === activeSharedProjectId
     );
   }, [savedStudioConversations, activeSharedProjectId]);
+
+  useEffect(() => {
+    if (page !== "reels") return;
+    if (!user) {
+      setSavedReels([]);
+      setReelsError("");
+      return;
+    }
+    let active = true;
+    setReelsLoading(true);
+    setReelsError("");
+    (async () => {
+      const { data, error } = await supabase
+        .from("nyx_project_assets")
+        .select("id, project_id, studio_id, file_name, mime_type, storage_bucket, storage_path, metadata, created_at")
+        .eq("user_id", user.id)
+        .eq("asset_type", "video")
+        .order("created_at", { ascending: false })
+        .limit(24);
+      if (!active) return;
+      if (error) {
+        setReelsError(error.message || "Could not load your saved videos.");
+        setSavedReels([]);
+        setReelsLoading(false);
+        return;
+      }
+      const playable = (Array.isArray(data) ? data : []).filter(asset =>
+        ["video/mp4", "video/webm", "video/quicktime"].includes(String(asset.mime_type || "").toLowerCase()) &&
+        asset.metadata?.qualityStatus !== "reference_only" &&
+        asset.metadata?.reuseStatus !== "reference-only" &&
+        asset.metadata?.handoffReady !== false
+      );
+      const signed = await Promise.all(playable.map(async asset => {
+        const bucket = asset.storage_bucket || "nyx-project-assets";
+        const { data: signedData, error: signedError } = await supabase.storage
+          .from(bucket)
+          .createSignedUrl(asset.storage_path, 3600);
+        return { ...asset, playbackUrl: signedError ? "" : signedData?.signedUrl || "", playbackError: signedError?.message || "" };
+      }));
+      if (!active) return;
+      setSavedReels(signed);
+      setReelsLoading(false);
+    })().catch(error => {
+      if (!active) return;
+      setReelsError(error?.message || "Could not load your saved videos.");
+      setReelsLoading(false);
+    });
+    return () => { active = false; };
+  }, [page, user]);
 
   const selectSharedProject = (id) => {
     setActiveSharedProjectId(id);
@@ -1442,19 +1494,50 @@ export default function App() {
         <section className="nyx-page-content">
           <div className="nyx-page-title">
             <Video size={25} />
-            <h1>NYX Reels</h1>
+            <h1>Your Reels</h1>
           </div>
 
-          <p>Discover creative videos, new ideas and inspiration.</p>
+          <p>Your saved, playable video exports from NYX projects.</p>
 
-          <div className="nyx-empty-chat">
-            <Film size={38} />
-            <h3>Your creative feed starts here</h3>
-            <p>
-              The scrollable Reels feed and video creation features
-              will be built in the next stage.
-            </p>
-          </div>
+          {!user ? (
+            <div className="nyx-empty-chat">
+              <Film size={38} />
+              <h3>Sign in to view your videos</h3>
+              <p>Your saved videos are private to your NYX account.</p>
+            </div>
+          ) : reelsLoading ? (
+            <div className="nyx-empty-chat"><p>Loading your saved videos…</p></div>
+          ) : reelsError ? (
+            <div className="nyx-chat-error">{reelsError}</div>
+          ) : savedReels.length === 0 ? (
+            <div className="nyx-empty-chat">
+              <Film size={38} />
+              <h3>No playable videos yet</h3>
+              <p>Finished MP4 and WebM exports saved to Project Files will appear here.</p>
+            </div>
+          ) : (
+            <div className="nyx-reels-grid">
+              {savedReels.map((asset, index) => (
+                <article className="nyx-reel-card" key={asset.id}>
+                  {asset.playbackUrl ? (
+                    <video
+                      src={asset.playbackUrl}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      aria-label={asset.file_name || "Saved NYX video"}
+                    />
+                  ) : (
+                    <div className="nyx-empty-chat"><p>Video could not be opened. Reopen Project Files to retry.</p></div>
+                  )}
+                  <div className="nyx-reel-caption">
+                    <strong>{asset.file_name || "NYX video " + (index + 1)}</strong>
+                    <small>{asset.studio_id || "Studio"} · {new Date(asset.created_at).toLocaleDateString()}</small>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       ) : page === "projects" ? (
         <section className="nyx-page-content">
