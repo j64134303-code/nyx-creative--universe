@@ -1545,7 +1545,7 @@ export default function StudioWorkspace({
         let recoveredQueue = null;
         let recoveredAssets = [];
         for (const runRows of groupedRuns.values()) {
-          if (!runRows.some(row => ["planned", "dispatched"].includes(row.status))) continue;
+          if (!runRows.some(row => ["planned", "dispatched", "failed", "skipped"].includes(row.status))) continue;
           const candidate = buildStudioRecoveryQueue({ rows: runRows, assets: [], projectId: projectForRequest });
           if (!candidate) continue;
           recoveredAssets = await listProjectAssets({ projectId: projectForRequest });
