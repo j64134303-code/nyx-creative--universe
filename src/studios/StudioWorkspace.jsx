@@ -334,6 +334,10 @@ export default function StudioWorkspace({
   const productionChecklistRef = useRef(null);
   const recognitionRef = useRef(null);
 
+  function getExecutionProjectId() {
+    return studioExecutionQueueRef.current?.projectId || studioExecution?.projectId || projectId;
+  }
+
   function clearStudioExecutionTimeout() {
     if (studioExecutionTimeoutRef.current) {
       window.clearTimeout(studioExecutionTimeoutRef.current);
@@ -3731,9 +3735,9 @@ export default function StudioWorkspace({
                   projectId={studioExecution?.projectId || projectId}
                   projectAssets={projectAssets}
                   onSave={async (file, metadata) => {
-                    const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
+                    const saved = await saveProjectAsset({ projectId: getExecutionProjectId(), studioId: "film", file, assetType: "document", metadata });
                     await handleStudioProjectAssetSaved(saved);
-                    const refreshed = await listProjectAssets({ projectId });
+                    const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
                     setProjectAssets(refreshed);
                   }}
                   onSendToChat={prompt => handleSubmit(null, prompt)}
@@ -3748,8 +3752,8 @@ export default function StudioWorkspace({
                   projectId={studioExecution?.projectId || projectId}
                   projectAssets={projectAssets}
                   onSavePlan={async (file, metadata) => {
-                    await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
-                    const refreshed = await listProjectAssets({ projectId });
+                    await saveProjectAsset({ projectId: getExecutionProjectId(), studioId: "film", file, assetType: "document", metadata });
+                    const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
                     setProjectAssets(refreshed);
                   }}
                   onSendToChat={prompt => handleSubmit(null, prompt)}
@@ -3757,11 +3761,11 @@ export default function StudioWorkspace({
               </details>
               <FilmWorkspaceErrorBoundary label="Footage retrieval"><VideoRetrievalEngine projectId={studioExecution?.projectId || projectId} onImported={async () => {
                 const knownIds = new Set(projectAssets.map(asset => asset.id));
-                const refreshed = await listProjectAssets({ projectId });
+                const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
                 for (const importedAsset of refreshed.filter(asset => !knownIds.has(asset.id))) {
                   await handleStudioProjectAssetSaved(importedAsset);
                 }
-                const latest = await listProjectAssets({ projectId });
+                const latest = await listProjectAssets({ projectId: getExecutionProjectId() });
                 setProjectAssets(latest);
               }} /></FilmWorkspaceErrorBoundary>
               <FilmWorkspaceErrorBoundary label="Timeline editor">
@@ -3772,7 +3776,7 @@ export default function StudioWorkspace({
                 autoCommand={filmEditCommand}
                 onGenerateNarration={async payload => {
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
-                    body: { action: "film_narration", projectId, ...payload }
+                    body: { action: "film_narration", projectId: getExecutionProjectId(), ...payload }
                   });
                   if (error) {
                     let detail = error.message || "NYX narration request failed.";
@@ -3795,7 +3799,7 @@ export default function StudioWorkspace({
                 }}
                 onTranscribeMedia={async payload => {
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
-                    body: { action: "film_transcribe", projectId, ...payload }
+                    body: { action: "film_transcribe", projectId: getExecutionProjectId(), ...payload }
                   });
                   if (error) throw new Error(await getFilmFunctionError(error, "NYX transcription request failed."));
                   if (!data?.success) throw new Error(data?.error || "NYX could not transcribe this media.");
@@ -3803,7 +3807,7 @@ export default function StudioWorkspace({
                 }}
                 onSearchMusic={async payload => {
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
-                    body: { action: "film_music_search", projectId, ...payload }
+                    body: { action: "film_music_search", projectId: getExecutionProjectId(), ...payload }
                   });
                   if (error) throw new Error(await getFilmFunctionError(error, "NYX music research request failed."));
                   if (!data?.success) throw new Error(data?.error || "NYX could not search for the requested music.");
@@ -3811,15 +3815,14 @@ export default function StudioWorkspace({
                 }}
                 onAnalyzeShots={async payload => {
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
-                    body: { action: "film_analyze_shots", projectId, ...payload }
+                    body: { action: "film_analyze_shots", projectId: getExecutionProjectId(), ...payload }
                   });
                   if (error) throw new Error(await getFilmFunctionError(error, "NYX visual scene-analysis request failed."));
                   if (!data?.success) throw new Error(data?.error || "NYX could not understand the source scenes.");
                   return data;
                 }}
                 onSaveExport={async file => {
-                  const saved = await saveProjectAsset({
-                    projectId,
+                  const saved = await saveProjectAsset({ projectId: getExecutionProjectId(),
                     studioId: "film",
                     file,
                     assetType: "video",
@@ -3841,25 +3844,24 @@ export default function StudioWorkspace({
                         finished_at: new Date().toISOString(),
                         updated_at: new Date().toISOString()
                       })
-                      .eq("project_id", projectId)
+                      .eq("project_id", getExecutionProjectId())
                       .eq("production_run_id", productionRunId)
                       .eq("studio_id", "film")
                       .eq("execution_id", filmEditCommand?.studioExecutionLedgerId || "");
                     if (filmLedgerError) console.error("NYX Film export ledger update failed:", filmLedgerError);
                   }
-                  const refreshed = await listProjectAssets({ projectId });
+                  const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
                   setProjectAssets(refreshed);
                 }}
                 onSaveVisual={async (file, metadata) => {
-                  const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "image", metadata });
+                  const saved = await saveProjectAsset({ projectId: getExecutionProjectId(), studioId: "film", file, assetType: "image", metadata });
                   await handleStudioProjectAssetSaved(saved);
-                  const refreshed = await listProjectAssets({ projectId });
+                  const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
                   setProjectAssets(refreshed);
                   return refreshed.find(asset => asset.id === saved.id) || saved;
                 }}
                 onImportAudio={async item => {
-                  const saved = await importResearchMedia({
-                    projectId,
+                  const saved = await importResearchMedia({ projectId: getExecutionProjectId(),
                     studioId: "film",
                     mediaType: "audio",
                     source: {
@@ -3875,21 +3877,21 @@ export default function StudioWorkspace({
                     }
                   });
                   await handleStudioProjectAssetSaved(saved);
-                  const refreshed = await listProjectAssets({ projectId });
+                  const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
                   setProjectAssets(refreshed);
                   return refreshed.find(asset => asset.id === saved.id) || null;
                 }}
                 onSaveAudio={async (file, metadata) => {
-                  const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "audio", metadata });
+                  const saved = await saveProjectAsset({ projectId: getExecutionProjectId(), studioId: "film", file, assetType: "audio", metadata });
                   await handleStudioProjectAssetSaved(saved);
-                  const refreshed = await listProjectAssets({ projectId });
+                  const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
                   setProjectAssets(refreshed);
                   return refreshed.find(asset => asset.id === saved.id) || null;
                 }}
                 onSaveProject={async (file, metadata) => {
-                  const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
+                  const saved = await saveProjectAsset({ projectId: getExecutionProjectId(), studioId: "film", file, assetType: "document", metadata });
                   await handleStudioProjectAssetSaved(saved);
-                  const refreshed = await listProjectAssets({ projectId });
+                  const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
                   setProjectAssets(refreshed);
                 }}
                 onAutoResult={async result => {
@@ -3907,7 +3909,7 @@ export default function StudioWorkspace({
                           finished_at: new Date().toISOString(),
                           updated_at: new Date().toISOString()
                         })
-                        .eq("project_id", projectId)
+                        .eq("project_id", getExecutionProjectId())
                         .eq("production_run_id", runId)
                         .eq("studio_id", "film")
                         .eq("execution_id", filmEditCommand.studioExecutionLedgerId);
@@ -3916,7 +3918,7 @@ export default function StudioWorkspace({
                       const { data: filmLedgerRow, error: ledgerReadError } = await supabase
                         .from("nyx_studio_execution_ledger")
                         .select("status,asset_ids")
-                        .eq("project_id", projectId)
+                        .eq("project_id", getExecutionProjectId())
                         .eq("production_run_id", runId)
                         .eq("studio_id", "film")
                         .eq("execution_id", filmEditCommand.studioExecutionLedgerId)
@@ -3931,7 +3933,7 @@ export default function StudioWorkspace({
                             finished_at: new Date().toISOString(),
                             updated_at: new Date().toISOString()
                           })
-                          .eq("project_id", projectId)
+                          .eq("project_id", getExecutionProjectId())
                           .eq("production_run_id", runId)
                           .eq("studio_id", "film")
                           .eq("execution_id", filmEditCommand.studioExecutionLedgerId);
