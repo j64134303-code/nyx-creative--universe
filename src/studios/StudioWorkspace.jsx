@@ -17,6 +17,7 @@ import { orderStudioOperations, selectStudioHandoffAssets, getFailedStudioDepend
 import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioProductionContract.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
+import { buildStudioRecoveryQueue } from "./StudioExecutionRecovery.js";
 
 async function createSpecialistDocumentPreview(asset) {
   const mime = String(asset?.mime_type || "").toLowerCase();
@@ -317,6 +318,7 @@ export default function StudioWorkspace({
   const studioExecutionQueueRef = useRef(null);
   const activeStudioOperationRef = useRef(null);
   const studioExecutionTimeoutRef = useRef(null);
+  const studioRecoveryProjectRef = useRef("");
 
   const bottomRef = useRef(null);
   const productionChecklistRef = useRef(null);
@@ -348,9 +350,24 @@ export default function StudioWorkspace({
         asset_ids: Array.isArray(state.asset_ids) ? state.asset_ids : [],
         handoff_ready: state.handoff_ready === true,
         details: {
+          ...(state.details || {}),
+          schemaVersion: 1,
           dependsOn: operation.dependsOn || [],
           optionalDependsOn: operation.optionalDependsOn || [],
-          ...(state.details || {})
+          operationSnapshot: {
+            studioId: operation.studioId,
+            operation: operation.operation,
+            parameters: operation.parameters || {},
+            dependsOn: operation.dependsOn || [],
+            optionalDependsOn: operation.optionalDependsOn || []
+          },
+          ...(queue.baseExecution ? {
+            runSnapshot: {
+              baseExecution: queue.baseExecution,
+              productionManifest: queue.productionManifest || queue.baseExecution.productionManifest || null,
+              filmCommand: queue.filmCommand || null
+            }
+          } : {})
         },
         started_at: state.started_at || null,
         finished_at: state.finished_at || null,
@@ -916,6 +933,58 @@ export default function StudioWorkspace({
     clearStudioExecutionTimeout();
     dispatchNextStudioOperation();
   }
+
+  // Resume the newest interrupted production run when its project is reopened.
+  // Only versioned snapshots are resumed; legacy ledger rows are never guessed.
+  useEffect(() => {
+    if (!projectId || newProjectOnStart || loading ||
+        studioExecutionQueueRef.current || studioRecoveryProjectRef.current === projectId) return;
+    studioRecoveryProjectRef.current = projectId;
+    let cancelled = false;
+    (async () => {
+      const { data: ledgerRows, error: ledgerReadError } = await supabase
+        .from("nyx_studio_execution_ledger")
+        .select("*")
+        .eq("project_id", projectId)
+        .order("created_at", { ascending: false })
+        .limit(120);
+      if (ledgerReadError || !Array.isArray(ledgerRows) || !ledgerRows.length) return;
+      const latestRunId = ledgerRows[0]?.production_run_id;
+      const runRows = ledgerRows.filter(row => row.production_run_id === latestRunId);
+      if (!runRows.some(row => ["planned", "dispatched"].includes(row.status))) return;
+      const assets = await listProjectAssets({ projectId });
+      if (cancelled) return;
+      const recoveredQueue = buildStudioRecoveryQueue({ rows: runRows, assets, projectId });
+      if (!recoveredQueue || (!recoveredQueue.operations.length && !recoveredQueue.filmCommand)) return;
+      setProjectAssets(assets);
+      studioExecutionQueueRef.current = recoveredQueue;
+      setError("NYX resumed the unfinished stages of your saved production run.");
+      const rowsByExecutionId = new Map(runRows.map(row => [row.execution_id, row]));
+      for (const operation of recoveredQueue.ledgerOperations) {
+        const previousRow = rowsByExecutionId.get(operation.ledgerExecutionId);
+        if (previousRow?.status === "dispatched" && operation.ledgerState?.status === "succeeded") {
+          await persistStudioLedger(recoveredQueue, operation, {
+            status: "succeeded",
+            asset_ids: previousRow.asset_ids || [],
+            handoff_ready: true,
+            finished_at: new Date().toISOString()
+          });
+        } else if (previousRow?.status === "dispatched" && operation.ledgerState?.status === "planned") {
+          await persistStudioLedger(recoveredQueue, operation, {
+            status: "planned",
+            error_code: "resumed_after_interruption",
+            error_message: "The browser session ended before completion was confirmed. NYX resumed this operation from its saved work order.",
+            started_at: null,
+            finished_at: null
+          });
+        }
+      }
+      if (!cancelled) dispatchNextStudioOperation();
+    })().catch(recoveryError => {
+      if (!cancelled) setError("NYX found a saved production run but could not resume it: " + String(recoveryError?.message || "recovery failed").slice(0, 220));
+    });
+    return () => { cancelled = true; };
+  }, [projectId, loading, newProjectOnStart]);
 
   // Keep a pending production command across refreshes. The command is scoped
   // to its project and is removed only when the editor completes or clears it.
@@ -2435,6 +2504,10 @@ export default function StudioWorkspace({
         };
         if (studioExecutionQueueRef.current) {
           studioExecutionQueueRef.current.filmCommand = nextFilmEditCommand;
+          const activeQueue = studioExecutionQueueRef.current;
+          await Promise.all((activeQueue.ledgerOperations || []).map(operation =>
+            persistStudioLedger(activeQueue, operation, { details: operation.ledgerState?.details || {} })
+          ));
         } else {
           setFilmEditCommand(nextFilmEditCommand);
         }

@@ -1,0 +1,103 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildStudioRecoveryQueue, hasCompleteExplicitStudioOutputSet } from "../src/studios/StudioExecutionRecovery.js";
+
+function ledgerRow(studioId, operation, status, extra = {}) {
+  const executionId = "run-1-operation-" + studioId;
+  return {
+    project_id: "project-1",
+    production_run_id: "run-1",
+    execution_id: executionId,
+    studio_id: studioId,
+    operation,
+    status,
+    asset_ids: [],
+    handoff_ready: false,
+    details: {
+      schemaVersion: 1,
+      operationSnapshot: {
+        studioId,
+        operation,
+        parameters: {},
+        dependsOn: [],
+        optionalDependsOn: []
+      },
+      runSnapshot: {
+        baseExecution: {
+          id: "run-1",
+          studioId: "film",
+          message: "Create a film with all studios.",
+          plan: {
+            operations: [
+              { studioId: "books", operation: "write_book", parameters: {}, dependsOn: [] },
+              { studioId: "music", operation: "create_beat", parameters: {}, dependsOn: [] },
+              { studioId: "voice", operation: "generate_voice", parameters: {}, dependsOn: [] },
+              { studioId: "film", operation: "render_video", parameters: {}, dependsOn: [] }
+            ]
+          },
+          output: { deliverables: [] },
+          productionManifest: { projectId: "project-1" }
+        },
+        productionManifest: { projectId: "project-1" },
+        filmCommand: { id: "film-command-1", prompt: "Create the final film." }
+      },
+      ...(extra.details || {})
+    },
+    ...extra
+  };
+}
+
+test("Books completion is recovered only when both the manuscript and EPUB are saved and handoff-ready", () => {
+  const row = ledgerRow("books", "write_book", "dispatched", {
+    handoff_ready: true,
+    asset_ids: ["manuscript", "epub"]
+  });
+  const assets = [
+    { id: "manuscript", studio_id: "books", metadata: { deliverableType: "editable-book-manuscript" } },
+    { id: "epub", studio_id: "books", metadata: { deliverableType: "ebook-epub" } }
+  ];
+  assert.equal(hasCompleteExplicitStudioOutputSet(row, assets), true);
+  assert.equal(hasCompleteExplicitStudioOutputSet({ ...row, handoff_ready: false }, assets), false);
+});
+
+test("Music completion is recovered for a saved beat or a full mix-and-stems arrangement", () => {
+  const beatRow = ledgerRow("music", "create_beat", "dispatched", {
+    handoff_ready: true,
+    asset_ids: ["beat"]
+  });
+  assert.equal(hasCompleteExplicitStudioOutputSet(beatRow, [
+    { id: "beat", studio_id: "music", metadata: { deliverableType: "generated-beat-wav" } }
+  ]), true);
+  const arrangementRow = { ...beatRow, asset_ids: ["mix", "stem"] };
+  assert.equal(hasCompleteExplicitStudioOutputSet(arrangementRow, [
+    { id: "mix", studio_id: "music", metadata: { deliverableType: "instrumental-arrangement-mix-wav" } },
+    { id: "stem", studio_id: "music", metadata: { deliverableType: "instrumental-arrangement-stem" } }
+  ]), true);
+});
+
+test("recovery rebuilds the queue, keeps completed work, retries interrupted work, and restores Film direction", () => {
+  const books = ledgerRow("books", "write_book", "failed", { error_code: "no_chapter" });
+  const music = ledgerRow("music", "create_beat", "dispatched", {
+    handoff_ready: true,
+    asset_ids: ["beat"]
+  });
+  const voice = ledgerRow("voice", "generate_voice", "planned");
+  const film = ledgerRow("film", "render_video", "planned");
+  const assets = [
+    { id: "beat", studio_id: "music", metadata: { productionRunId: "run-1", deliverableType: "generated-beat-wav", artifactValidation: { valid: true } } }
+  ];
+  const queue = buildStudioRecoveryQueue({ rows: [books, music, voice, film], assets, projectId: "project-1" });
+  assert.equal(queue.id, "run-1");
+  assert.equal(queue.completedOperations.some(item => item.studioId === "music"), true);
+  assert.equal(queue.failedOperations.some(item => item.studioId === "books"), true);
+  assert.deepEqual(queue.operations.map(item => item.studioId), ["voice"]);
+  assert.equal(queue.filmCommand.id, "film-command-1");
+  assert.equal(queue.savedAssets[0].id, "beat");
+  assert.equal(queue.baseExecution.message, "Create a film with all studios.");
+});
+
+test("legacy or incomplete ledger rows are not guessed into a recoverable run", () => {
+  const row = ledgerRow("books", "write_book", "planned");
+  row.details = { operationSnapshot: row.details.operationSnapshot };
+  assert.equal(buildStudioRecoveryQueue({ rows: [row], assets: [], projectId: "project-1" }), null);
+});
