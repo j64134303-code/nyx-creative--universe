@@ -13,7 +13,7 @@ import AnimationProductionWorkspace from "./AnimationProductionWorkspace";
 import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
 import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
 import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "./FilmProceduralVisuals.js";
-import { orderStudioOperations, selectStudioHandoffAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation } from "./StudioExecutionPipeline.js";
+import { orderStudioOperations, selectStudioHandoffAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies } from "./StudioExecutionPipeline.js";
 import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioProductionContract.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
@@ -2300,6 +2300,7 @@ export default function StudioWorkspace({
             };
           })
         };
+        executionPlan = { ...executionPlan, operations: normalizeStudioOperationDependencies(executionPlan.operations) };
         plannedOperations = executionPlan.operations;
       }
 
