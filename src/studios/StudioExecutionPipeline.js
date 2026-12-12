@@ -42,6 +42,15 @@ export function orderStudioOperations(operations, preferredOrder = DEFAULT_STUDI
     const index = preferredOrder.indexOf(id);
     return index < 0 ? preferredOrder.length : index;
   };
+  // When an audio mix is requested, render the source studios first even
+  // though their handoffs are optional: a failed source must not block a mix
+  // of the tracks that did succeed.
+  const operationRank = operation => {
+    if (operation?.studioId !== "audio") return 0;
+    if (operation.operation === "create_sound_effect") return 0;
+    if (operation.operation === "mix_audio") return 1;
+    return 0;
+  };
 
   while (emitted.size < entries.length) {
     const ready = entries.filter(entry => {
@@ -61,6 +70,7 @@ export function orderStudioOperations(operations, preferredOrder = DEFAULT_STUDI
       });
     }).sort((left, right) =>
       rank(left.operation?.studioId) - rank(right.operation?.studioId) ||
+      operationRank(left.operation) - operationRank(right.operation) ||
       left.index - right.index
     );
 
@@ -89,11 +99,15 @@ export function orderStudioOperations(operations, preferredOrder = DEFAULT_STUDI
  * instead of being mistaken for a studio ID.
  */
 export function normalizeStudioOperationDependencies(operations) {
+  const source = Array.isArray(operations) ? operations : [];
   const knownStudios = new Set([
     "film", "music", "books", "voice", "games", "marketing",
     "characters", "audio", "animation", "comedy", "audiobooks", "research"
   ]);
-  return (Array.isArray(operations) ? operations : []).map(operation => {
+  const hasOperation = (studioId, names) => source.some(item =>
+    item?.studioId === studioId && names.includes(item?.operation)
+  );
+  return source.map(operation => {
     const required = [];
     const optional = Array.isArray(operation?.optionalDependsOn) ? [...operation.optionalDependsOn] : [];
     for (const dependency of Array.isArray(operation?.dependsOn) ? operation.dependsOn : []) {
@@ -104,8 +118,25 @@ export function normalizeStudioOperationDependencies(operations) {
         !(operation.studioId === "film" && ["import_media", "research_import_media"].includes(operation.operation))) optional.push(dependency);
       else if (studioId === "audiobooks" && operation.studioId === "voice") optional.push(dependency);
       else if (studioId === "voice" && operation.studioId === "audio" && operation.operation === "mix_audio") optional.push(dependency);
+      else if (operation.studioId === "audio" && operation.operation === "mix_audio" &&
+        ["music", "voice", "audio"].includes(studioId)) optional.push(dependency);
       else required.push(dependency);
     }
+
+    // A chat planner may describe the tracks in mix_audio.parameters without
+    // declaring their producer edges. Infer those edges from the operations
+    // actually present in this run. They are optional for failure isolation,
+    // but orderStudioOperations still schedules source studios before Audio.
+    if (operation.studioId === "audio" && operation.operation === "mix_audio") {
+      if (hasOperation("music", ["create_beat"])) optional.push("music:create_beat");
+      if (hasOperation("voice", ["generate_voice", "direct_performance"])) {
+        for (const name of ["generate_voice", "direct_performance"]) {
+          if (hasOperation("voice", [name])) optional.push("voice:" + name);
+        }
+      }
+      if (hasOperation("audio", ["create_sound_effect"])) optional.push("audio:create_sound_effect");
+    }
+
     return {
       ...operation,
       dependsOn: [...new Set(required)],
@@ -115,6 +146,47 @@ export function normalizeStudioOperationDependencies(operations) {
       }))]
     };
   });
+}
+
+/**
+ * Select only the audio sources intended for a single production mix.
+ * Prefer a Music Studio master over its component stems to avoid doubling the
+ * same arrangement; exclude prior Audio Studio mixes to prevent feedback loops.
+ */
+export function selectAudioMixSourceAssets(assets) {
+  const usable = (Array.isArray(assets) ? assets : []).filter(asset =>
+    asset?.id &&
+    asset.asset_type === "audio" &&
+    asset.metadata?.handoffReady !== false &&
+    asset.metadata?.qualityStatus !== "failed" &&
+    asset.metadata?.qualityStatus !== "reference_only" &&
+    asset.metadata?.deliverableType !== "multitrack-stereo-mix-wav"
+  );
+  const unique = usable.filter((asset, index, all) =>
+    all.findIndex(candidate => candidate.id === asset.id) === index
+  );
+  const music = unique.filter(asset => asset.studio_id === "music");
+  const musicMaster = music.filter(asset =>
+    asset.metadata?.deliverableType === "instrumental-arrangement-mix-wav"
+  );
+  const musicBeat = music.filter(asset =>
+    asset.metadata?.deliverableType === "generated-beat-wav"
+  );
+  const musicStems = music.filter(asset =>
+    asset.metadata?.deliverableType === "instrumental-arrangement-stem"
+  );
+  const selectedMusic = musicMaster.length ? musicMaster.slice(0, 1)
+    : musicBeat.length ? musicBeat.slice(0, 1)
+    : musicStems;
+  const voice = unique.filter(asset =>
+    asset.studio_id === "voice" &&
+    asset.metadata?.deliverableType === "voice-performance-wav"
+  );
+  const effects = unique.filter(asset =>
+    asset.studio_id === "audio" &&
+    asset.metadata?.deliverableType === "generated-sound-effect"
+  );
+  return [...selectedMusic, ...voice, ...effects].slice(0, 12);
 }
 
 /** Only expose saved assets belonging to studios explicitly declared upstream. */
