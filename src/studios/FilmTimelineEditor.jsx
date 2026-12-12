@@ -4,6 +4,7 @@ import { createRifeInterpolator } from "./FilmRifeInterpolation";
 import { analyzeVideoShotWindows, buildAutomaticEditPlan, inferTargetRuntime } from "./FilmAutoDirector";
 import { createFilmAudioFile } from "./FilmAudioComposer";
 import { analyzeMotionSequence } from "./FilmMotionQuality";
+import { buildMp4ExportProfiles, findSupportedMp4ExportProfile } from "./FilmExportCompatibility.js";
 import { supabase } from "../lib/supabase";
 import { createProceduralFilmVisual, resolveFilmVisualDuration } from "./FilmProceduralVisuals.js";
 import { buildDirectedFilmScenePlan, validateDirectedFilmScenePlan } from "./FilmSceneDirector.js";
@@ -1180,15 +1181,32 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         }
       }
       const evenDimension = value => Math.max(2, Math.round(value / 2) * 2);
-      const width = evenDimension(Number(resolution));
-      const height = aspectRatio === "16:9" ? evenDimension(width * 9 / 16) : aspectRatio === "1:1" ? width : evenDimension(width * 16 / 9);
+      let width = evenDimension(Number(resolution));
+      let height = aspectRatio === "16:9" ? evenDimension(width * 9 / 16) : aspectRatio === "1:1" ? width : evenDimension(width * 16 / 9);
       const { Output, Mp4OutputFormat, CanvasSource, MediaStreamAudioTrackSource, BufferTarget, StreamTarget, Quality, canEncodeVideo, canEncodeAudio } = await import("mediabunny");
-      const frameRateValue = clamp(frameRate, 12, 60);
-      const videoQuality = new Quality({ bitrate: Math.max(500000, Number(videoBitrate) * 1000000 || 4000000) });
+      let frameRateValue = clamp(frameRate, 12, 60);
+      let videoQuality = new Quality({ bitrate: Math.max(500000, Number(videoBitrate) * 1000000 || 4000000) });
       const audioQuality = new Quality({ bitrate: 192000 });
-      const supportsAvc = await canEncodeVideo("avc", { width, height, frameRate: frameRateValue, quality: videoQuality });
-      if (!supportsAvc) {
-        throw new Error("This device or browser cannot encode H.264 video at the selected resolution and frame rate. Try a lower resolution or frame rate, or update Chrome. NYX has not started the export.");
+      const requestedWidth = width;
+      const requestedHeight = height;
+      const profiles = buildMp4ExportProfiles({
+        width, height, frameRate: frameRateValue,
+        bitrate: Math.max(500000, Number(videoBitrate) * 1000000 || 4000000)
+      });
+      const selectedProfile = await findSupportedMp4ExportProfile({
+        profiles,
+        canEncodeVideo,
+        createQuality: bitrate => new Quality({ bitrate })
+      });
+      if (!selectedProfile) {
+        throw new Error("This browser does not expose a usable H.264 video encoder for NYX MP4 export, even at the lowest supported profile. Update Chrome or use a browser/device with H.264 WebCodecs support. NYX has not started the export.");
+      }
+      width = selectedProfile.width;
+      height = selectedProfile.height;
+      frameRateValue = selectedProfile.frameRate;
+      videoQuality = new Quality({ bitrate: selectedProfile.bitrate });
+      if (width !== requestedWidth || height !== requestedHeight || frameRateValue !== clamp(frameRate, 12, 60)) {
+        setMessage("Your device needs a lighter export profile. NYX will render at " + width + " × " + height + " (" + frameRateValue + " fps) and keep your original aspect ratio and audio.");
       }
       canvas.width = width;
       canvas.height = height;
