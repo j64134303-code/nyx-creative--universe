@@ -7802,19 +7802,28 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
     // rather than handing a truncated file to the browser's WAV combiner.
     if (!isCompleteWavPayload(audioBytes)) {
       console.warn("NYX Orpheus returned an incomplete WAV; retrying segment", index + 1);
-      const retryResponse = await speechRequest();
-      if (retryResponse.ok) {
+      let recoveredWav = false;
+      let lastRetryFailure = "Orpheus returned an incomplete WAV.";
+      // Allow two bounded recovery attempts after the first malformed response.
+      // Only retry this segment; never repeat already completed narration chunks.
+      for (let retryAttempt = 2; retryAttempt <= 3; retryAttempt += 1) {
+        const retryResponse = await speechRequest();
+        if (!retryResponse.ok) {
+          const retryDetail = await retryResponse.text().catch(() => "");
+          lastRetryFailure = "Groq HTTP " + retryResponse.status + (retryDetail ? ": " + retryDetail.slice(0, 100) : "");
+          continue;
+        }
         const retryBytes = new Uint8Array(await retryResponse.arrayBuffer());
-        if (isCompleteWavPayload(retryBytes)) {
+        if (retryBytes.length > 0 && retryBytes.length <= 12_000_000 && isCompleteWavPayload(retryBytes)) {
           audioBytes = retryBytes;
           speechResponse = retryResponse;
-        } else {
-          speechWarning = "Voice generation stopped at segment " + (index + 1) + " because Orpheus returned a truncated WAV twice.";
+          recoveredWav = true;
           break;
         }
-      } else {
-        const retryDetail = await retryResponse.text().catch(() => "");
-        speechWarning = "Voice generation stopped at segment " + (index + 1) + " because the WAV was truncated and its retry failed (Groq HTTP " + retryResponse.status + "). " + retryDetail.slice(0, 120);
+        lastRetryFailure = "Orpheus returned another incomplete or oversized WAV.";
+      }
+      if (!recoveredWav) {
+        speechWarning = "Voice generation stopped at segment " + (index + 1) + " because Orpheus returned an invalid WAV after 3 attempts. " + lastRetryFailure;
         break;
       }
     }
