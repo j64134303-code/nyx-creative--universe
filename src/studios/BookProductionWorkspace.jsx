@@ -71,9 +71,11 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
     );
     if (!operation) return;
     const plannedBookText = (execution.output?.deliverables || []).filter(item =>
-      typeof item?.content === "string" && item.content.trim().length >= 400 &&
+      typeof item?.content === "string" && String(item.content).trim().length >= 400 &&
+      !/audiobook/i.test(String(item.type || "") + " " + String(item.title || "")) &&
       /book|chapter|manuscript|novel|short.?story/i.test(String(item.type || "") + " " + String(item.title || "")) &&
-      !/screenplay|film.?script|voice.?over|audiobook|mp4|playback verified/i.test(String(item.type || "") + " " + String(item.title || "") + " " + item.content.slice(0, 240))
+      !/screenplay|film.?script|voice.?over|audiobook/i.test(String(item.type || "") + " " + String(item.title || "")) &&
+      !/mp4|playback verified|project:\/\//i.test(item.content.slice(0, 240))
     );
     const params = operation.parameters || {};
     const parameterChapter = String(params.chapterText || params.manuscriptText || params.content || "").trim();
