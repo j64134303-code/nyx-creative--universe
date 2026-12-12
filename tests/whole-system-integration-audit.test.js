@@ -47,3 +47,20 @@ test("Cloudflare engine diagnostics test token access without starting media gen
   assert.match(status, /HTTP 403/);
   assert.match(status, /Image-generation permission and inference are not tested/);
 });
+
+
+test("Reels navigation displays only the signed-in user's saved playable video assets", async () => {
+  const app = await read("../src/App.jsx");
+  assert.match(app, /if \(page !== "reels"\) return/);
+  assert.match(app, /from\("nyx_project_assets"\)/);
+  assert.match(app, /\.eq\("user_id", user\.id\)/);
+  assert.match(app, /\.eq\("asset_type", "video"\)/);
+  assert.match(app, /createSignedUrl\(asset\.storage_path, 3600\)/);
+  assert.match(app, /<video[\s\S]*?controls[\s\S]*?playsInline/);
+  assert.doesNotMatch(app, /The scrollable Reels feed and video creation features/);
+});
+
+test("Settings describes cloud studio storage accurately", async () => {
+  const app = await read("../src/App.jsx");
+  assert.match(app, /Studio conversations and project files are saved to your NYX account/);
+});
