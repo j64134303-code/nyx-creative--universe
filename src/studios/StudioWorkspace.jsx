@@ -683,7 +683,7 @@ export default function StudioWorkspace({
       handoffAssetRecords: handoffAssets
     });
 
-    const operationTimeoutMs = operation.studioId === "film" ? 240000 : 90000;
+    const operationTimeoutMs = operation.studioId === "film" ? 240000 : ["voice", "books", "audiobooks"].includes(operation.studioId) ? 140000 : 90000;
     studioExecutionTimeoutRef.current = window.setTimeout(async () => {
       if (activeStudioOperationRef.current?.executionId !== executionId) return;
       const failed = activeStudioOperationRef.current;
@@ -968,7 +968,7 @@ export default function StudioWorkspace({
       if (document.visibilityState !== "visible") return;
       const active = activeStudioOperationRef.current;
       const startedAt = Number(active?.startedAt || 0);
-      const staleAfterMs = active?.studioId === "film" ? 240000 : 90000;
+      const staleAfterMs = active?.studioId === "film" ? 240000 : ["voice", "books", "audiobooks"].includes(active?.studioId) ? 140000 : 90000;
       const stale = Boolean(active && startedAt > 0 && Date.now() - startedAt >= staleAfterMs);
       if (stale) {
         clearStudioExecutionTimeout();
