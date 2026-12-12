@@ -70,20 +70,25 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
       item.studioId === "books" && ["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript"].includes(item.operation)
     );
     if (!operation) return;
-    const deliverables = (execution.output?.deliverables || []).filter(item =>
-      typeof item.content === "string" && item.content.trim() &&
-      !/audiobook/i.test(String(item.type || "") + " " + String(item.title || "")) &&
-      String(item.content).trim().length >= 400 &&
+    const plannedBookText = (execution.output?.deliverables || []).filter(item =>
+      typeof item?.content === "string" && item.content.trim().length >= 400 &&
       /book|chapter|manuscript|novel|short.?story/i.test(String(item.type || "") + " " + String(item.title || "")) &&
-      !/screenplay|film.?script|voice.?over|audiobook/i.test(String(item.type || "") + " " + String(item.title || ""))
+      !/screenplay|film.?script|voice.?over|audiobook|mp4|playback verified/i.test(String(item.type || "") + " " + String(item.title || "") + " " + item.content.slice(0, 240))
     );
+    const params = operation.parameters || {};
+    const parameterChapter = String(params.chapterText || params.manuscriptText || params.content || "").trim();
+    const responseChapter = String(execution.output?.response || "").trim();
+    const fallbackChapter = parameterChapter.length >= 400 ? parameterChapter :
+      responseChapter.length >= 400 && !/prepared the production work order|deliverable.*pending|playback verified|project:\/\//i.test(responseChapter)
+        ? responseChapter : "";
+    const deliverables = plannedBookText.length ? plannedBookText :
+      fallbackChapter ? [{ title: params.chapterTitle || params.title || "Chapter 1", type: "book-chapter", content: fallbackChapter }] : [];
     if (!deliverables.length) {
       handledExecution.current = execution.id;
       setError("The chat request reached Books, but NYX did not return complete chapter text to save."); onOperationFailed?.({studioId:"books",operation:operation.operation,error:"No complete book chapter text was returned.",message:"Books could not create a saved manuscript. Independent studios will continue."});
       return;
     }
     handledExecution.current = execution.id;
-    const params = operation.parameters || {};
     const nextBook = normalizeBook({
       title: params.title || deliverables[0].title || title,
       author: params.author || author || "NYX Creator",
