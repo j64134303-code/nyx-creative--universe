@@ -1718,7 +1718,11 @@ export default function StudioWorkspace({
           pendingConversationId: threadId,
           pendingProjectId: projectForRequest,
           pendingConversationTitle: activeTitle,
-          metadata: { ...(userMessage.metadata || {}), deliveryStatus: "sending" }
+          metadata: {
+            ...(userMessage.metadata || {}),
+            deliveryStatus: "sending",
+            attachments: optimisticMessage.metadata.attachments
+          }
         }));
       } catch {}
       let uploadedAttachments = [];
@@ -2760,7 +2764,12 @@ export default function StudioWorkspace({
         pendingConversationId,
         pendingProjectId,
         pendingConversationTitle,
-        metadata: { ...(failedBaseMessage.metadata || {}), deliveryStatus: "failed", deliveryError: conciseError }
+        metadata: {
+          ...(failedBaseMessage.metadata || {}),
+          deliveryStatus: "failed",
+          deliveryError: conciseError,
+          attachments: optimisticMessage.metadata.attachments
+        }
       };
       setMessages(previous => previous.map(item =>
         item.id === optimisticMessageId || (persistedUserMessage && item.id === persistedUserMessage.id)
