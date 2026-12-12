@@ -49,7 +49,7 @@ export default function EngineConnectionsPanel({ user }) {
       </div>
       {!user ? <p>Sign in to check private provider configuration.</p> : null}
       {error ? <p className="nyx-chat-error">{error}</p> : null}
-      {checkedAt ? <small>Last checked: {new Date(checkedAt).toLocaleString()} · Tavily is tested with one read-only search. Other provider statuses may report secret presence only. No paid media generation is started.</small> : null}
+      {checkedAt ? <small>Last checked: {new Date(checkedAt).toLocaleString()} · Tavily and Cloudflare are checked with read-only provider requests. Other provider statuses may report secret presence only. No paid media generation is started.</small> : null}
       {engines.length ? <div className="nyx-engine-connection-list">{engines.map(engine => (
         <div className="nyx-engine-connection" key={engine.id}>
           <div><strong>{engine.name}</strong><small>{engine.category}</small><p>{engine.note}</p></div>
