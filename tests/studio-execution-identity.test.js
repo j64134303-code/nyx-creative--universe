@@ -50,6 +50,16 @@ test("studio ledger persists versioned operation and run snapshots for browser r
   assert.match(workspace, /NYX resumed the unfinished stages of your saved production run/);
 });
 
+test("mobile foreground and reconnect events retry interrupted-run recovery", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /window\.addEventListener\("pageshow", resumeInterruptedRun\)/);
+  assert.match(workspace, /window\.addEventListener\("online", resumeInterruptedRun\)/);
+  assert.match(workspace, /document\.addEventListener\("visibilitychange", resumeInterruptedRun\)/);
+  assert.match(workspace, /Date\.now\(\) - startedAt >= 180000/);
+  assert.match(workspace, /studioRecoveryPulse\]/);
+});
+
 test("the completed Film command is persisted after its final parameters are assembled", async () => {
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");

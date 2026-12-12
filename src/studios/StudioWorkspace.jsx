@@ -315,6 +315,7 @@ export default function StudioWorkspace({
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
   const [studioExecution, setStudioExecution] = useState(null);
+  const [studioRecoveryPulse, setStudioRecoveryPulse] = useState(0);
   const studioExecutionQueueRef = useRef(null);
   const activeStudioOperationRef = useRef(null);
   const studioExecutionTimeoutRef = useRef(null);
@@ -658,7 +659,7 @@ export default function StudioWorkspace({
     }
     const operation = { ...sourceOperation, parameters };
     const executionId = queue.id + "-operation-" + queue.nextIndex;
-    activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, requiresExplicitCompletion: ["music", "books"].includes(operation.studioId) };
+    activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, startedAt: Date.now(), requiresExplicitCompletion: ["music", "books"].includes(operation.studioId) };
     await persistStudioLedger(queue, sourceOperation, {
       status: "dispatched", execution_mode: engineRoute.executionMode,
       started_at: new Date().toISOString(), error_code: null, error_message: null
@@ -951,6 +952,34 @@ export default function StudioWorkspace({
     dispatchNextStudioOperation();
   }
 
+  // Mobile browsers may suspend timers while NYX is backgrounded. On return,
+  // release only an operation that has exceeded the same execution timeout and
+  // rebuild it from the durable ledger instead of leaving the queue stuck.
+  useEffect(() => {
+    const resumeInterruptedRun = () => {
+      if (document.visibilityState !== "visible") return;
+      const active = activeStudioOperationRef.current;
+      const startedAt = Number(active?.startedAt || 0);
+      const stale = Boolean(active && startedAt > 0 && Date.now() - startedAt >= 180000);
+      if (stale) {
+        clearStudioExecutionTimeout();
+        activeStudioOperationRef.current = null;
+        studioExecutionQueueRef.current = null;
+        setStudioExecution(null);
+      }
+      studioRecoveryProjectRef.current = "";
+      setStudioRecoveryPulse(value => value + 1);
+    };
+    window.addEventListener("pageshow", resumeInterruptedRun);
+    window.addEventListener("online", resumeInterruptedRun);
+    document.addEventListener("visibilitychange", resumeInterruptedRun);
+    return () => {
+      window.removeEventListener("pageshow", resumeInterruptedRun);
+      window.removeEventListener("online", resumeInterruptedRun);
+      document.removeEventListener("visibilitychange", resumeInterruptedRun);
+    };
+  }, []);
+
   // Resume the newest interrupted production run when its project is reopened.
   // Only versioned snapshots are resumed; legacy ledger rows are never guessed.
   useEffect(() => {
@@ -1001,7 +1030,7 @@ export default function StudioWorkspace({
       if (!cancelled) setError("NYX found a saved production run but could not resume it: " + String(recoveryError?.message || "recovery failed").slice(0, 220));
     });
     return () => { cancelled = true; };
-  }, [projectId, loading, newProjectOnStart]);
+  }, [projectId, loading, newProjectOnStart, studioRecoveryPulse]);
 
   // Keep a pending production command across refreshes. The command is scoped
   // to its project and is removed only when the editor completes or clears it.
