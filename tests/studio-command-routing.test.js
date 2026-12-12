@@ -368,7 +368,7 @@ test("explicit continuation resumes a saved run instead of invoking a new planne
  assert.match(workspace,/const explicitResumeRequest = studioId === "film"/);
  assert.match(workspace,/shortContinuationAcknowledgement/);
  assert.match(workspace,/shortContinuationAcknowledgement/);
- assert.match(workspace,/buildStudioRecoveryQueue\(\{ rows: runRows, assets: recoveredAssets, projectId: projectForRequest \}\)/);
+ assert.match(workspace,/conversationId: activeConversationId/);
  assert.match(workspace,/NYX did not create a new run/);
  assert.match(workspace,/if \(explicitResumeRequest && projectForRequest\)/);
 });
