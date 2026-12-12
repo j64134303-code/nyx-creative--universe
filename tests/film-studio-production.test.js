@@ -2185,7 +2185,7 @@ test("Film plan parameter validation preserves the showcase scene manifest from 
   assert.match(workspace, /"studioShowcase", "studioShowcaseSegments"/);
   assert.match(workspace, /const specialistOutputAssets =/);
   assert.match(workspace, /characterAssetIds:/);
-  assert.match(workspace, /productionRunId: queue\?\.id/);
+  assert.match(workspace, /productionRunId: existingMetadata\.productionRunId \|\| \(active \? queue\?\.id : null\)/);
 });
 
 test("the plain phrase every studio triggers the universal showcase path", async () => {
