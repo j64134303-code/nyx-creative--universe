@@ -5774,9 +5774,8 @@ async function generateNYXStructuredResponse(
 
     parsed = {
       ...parsed,
-      response: "NYX recovered the studio work order, but it could not generate the complete script and supporting written assets required by the assigned studios. No dependent studio operations or Film render were started.",
-      productionStatus: "requires_service",
-      executionPlan: { ...parsed.executionPlan, operations: [] }
+      response: "NYX prepared the production work order, but one or more written deliverables still need recovery. Studios will execute independently; only stages that truly require a missing handoff will be held.",
+      productionStatus: "preparing"
     };
   }
 
