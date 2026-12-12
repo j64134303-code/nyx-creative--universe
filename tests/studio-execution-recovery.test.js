@@ -90,10 +90,19 @@ test("recovery rebuilds the queue, keeps completed work, retries interrupted wor
   assert.equal(queue.id, "run-1");
   assert.equal(queue.completedOperations.some(item => item.studioId === "music"), true);
   assert.equal(queue.failedOperations.some(item => item.studioId === "books"), true);
-  assert.deepEqual(queue.operations.map(item => item.studioId), ["voice"]);
+  assert.deepEqual(queue.operations.map(item => item.studioId), ["books", "voice"]);
   assert.equal(queue.filmCommand.id, "film-command-1");
   assert.equal(queue.savedAssets[0].id, "beat");
   assert.equal(queue.baseExecution.message, "Create a film with all studios.");
+});
+
+test("failed and skipped stages are queued for explicit recovery without marking them complete", () => {
+  const failed = ledgerRow("books", "write_book", "failed", { error_code: "provider_timeout" });
+  const skipped = ledgerRow("voice", "generate_voice", "skipped", { error_message: "books_dependency_failed" });
+  const queue = buildStudioRecoveryQueue({ rows: [failed, skipped], assets: [], projectId: "project-1" });
+  assert.deepEqual(queue.operations.map(item => item.studioId), ["books", "voice"]);
+  assert.equal(queue.completedOperations.length, 0);
+  assert.equal(queue.operations.every(item => item.ledgerState.status === "planned"), true);
 });
 
 test("legacy or incomplete ledger rows are not guessed into a recoverable run", () => {
