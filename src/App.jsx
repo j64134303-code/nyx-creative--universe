@@ -1623,7 +1623,7 @@ export default function App() {
             <span>
               <strong>Conversation storage</strong>
               <small>
-                Conversations are currently saved on this device.
+                Studio conversations and project files are saved to your NYX account. Older legacy chats may remain on this device.
               </small>
             </span>
           </div>
