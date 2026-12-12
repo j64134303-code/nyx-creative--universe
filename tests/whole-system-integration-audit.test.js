@@ -55,6 +55,7 @@ test("Reels navigation displays only the signed-in user's saved playable video a
   assert.match(app, /from\("nyx_project_assets"\)/);
   assert.match(app, /\.eq\("user_id", user\.id\)/);
   assert.match(app, /\.eq\("asset_type", "video"\)/);
+  assert.match(app, /split\(";"\)\[0\]\.trim\(\)\.toLowerCase\(\)/);
   assert.match(app, /createSignedUrl\(asset\.storage_path, 3600\)/);
   assert.match(app, /<video[\s\S]*?controls[\s\S]*?playsInline/);
   assert.doesNotMatch(app, /The scrollable Reels feed and video creation features/);
