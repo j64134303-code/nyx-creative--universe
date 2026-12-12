@@ -5571,7 +5571,7 @@ async function generateNYXStructuredResponse(
   try {
     result = await runNYXIntelligence(
       messages,
-      { maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }
+      { maxInputChars: 14_000, maxTokens: 8_192, jsonMode: true }
     );
     parsed = parseNYXOutput(result.content);
   } catch (providerError) {
@@ -5671,10 +5671,10 @@ async function generateNYXStructuredResponse(
     if (deterministicPlan) parsed = deterministicPlan;
   }
 
-  const hasContentDeliverable = (pattern: RegExp) => parsed.deliverables.some(item =>
+  const hasContentDeliverable = (pattern: RegExp, minimumCharacters = 41) => parsed.deliverables.some(item =>
     isPlainObject(item) &&
     typeof item.content === "string" &&
-    item.content.trim().length > 40 &&
+    item.content.trim().length >= minimumCharacters &&
     pattern.test(String(item.type || "") + " " + String(item.title || ""))
   );
   const operations = parsed.executionPlan.operations;
@@ -5693,7 +5693,7 @@ async function generateNYXStructuredResponse(
   const needsGameConcept = operations.some(operation =>
     operation.studioId === "games" && operation.operation === "create_document"
   );
-  const missingWrittenAssets = (needsBook && !hasContentDeliverable(/book|chapter|manuscript|novel|short.?story/i)) ||
+  const missingWrittenAssets = (needsBook && !hasContentDeliverable(/book|chapter|manuscript|novel|short.?story/i, 400)) ||
     (needsScript && !hasContentDeliverable(/film.?script|screenplay|shooting.?script/i)) ||
     (needsMarketing && !hasContentDeliverable(/marketing|ad.?copy|campaign/i)) ||
     (needsComedy && !hasContentDeliverable(/comedy|sketch|stand.?up/i)) ||
