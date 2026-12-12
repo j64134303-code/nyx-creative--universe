@@ -29,3 +29,12 @@ test("Film can render when non-essential specialist enrichments fail", async () 
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /\["books", "comedy", "games", "audiobooks", "marketing"\]\.includes\(dependencyStudio\)/);
 });
+
+test("NYX preserves authored deliverable text when optional title or description fields are omitted", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const normalizer = core.slice(core.indexOf("function normalizeNYXDeliverables("), core.indexOf("16. NORMALIZE RESEARCH SOURCES"));
+  assert.match(normalizer, /const content = getSafeText\(value\.content, "", 120000\)/);
+  assert.match(normalizer, /content \? \/chapter\/i\.test\(type\) \? "Chapter 1" : "Studio deliverable"/);
+  assert.match(normalizer, /content \? content\.slice\(0, 500\) : ""/);
+  assert.doesNotMatch(normalizer, /if \(!title \|\| !description\) continue/);
+});
