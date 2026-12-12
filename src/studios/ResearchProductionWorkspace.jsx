@@ -90,10 +90,11 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
    handledAutoImport.current=execution.id;
    const candidates=inspectedSources.filter(source=>source.downloadUrl&&source.url&&mediaKind(source));
    (async()=>{
-    if(!candidates.length){setStatus("Research completed, but no direct downloadable media files were exposed. Original source pages remain available; no post pages were scraped.");return;}
+    if(!candidates.length){const reason="Research completed, but no direct downloadable media files were exposed. Original source pages remain available; no post pages were scraped.";setStatus(reason);onOperationFailed?.({studioId:"research",operation:operation.operation,error:reason});return;}
     let saved=0,failed=0;
     for(const source of candidates.slice(0,8)){try{await importOne(source);saved++;}catch{failed++;}}
     setStatus(saved+" media file(s) imported to "+studioId+" Project Files"+(failed?", "+failed+" failed.":"."));
+    if(saved===0)onOperationFailed?.({studioId:"research",operation:operation.operation,error:"No verified media file could be imported. "+failed+" import(s) failed."});
    })();
   }
  },[execution,studioId,projectId,onProjectSaved,onOperationFailed]);
