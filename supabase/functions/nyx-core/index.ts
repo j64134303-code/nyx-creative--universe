@@ -5670,7 +5670,7 @@ async function generateNYXStructuredResponse(
   );
   const operations = parsed.executionPlan.operations;
   const needsBook = operations.some(operation =>
-    operation.studioId === "books" && ["write_book", "write_chapter", "revise_manuscript", "edit_manuscript"].includes(operation.operation)
+    operation.studioId === "books" && ["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript"].includes(operation.operation)
   );
   const needsScript = operations.some(operation =>
     operation.studioId === "film" && operation.operation === "develop_script"
