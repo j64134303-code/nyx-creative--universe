@@ -15,7 +15,8 @@ test("all-studio requests attempt the configured AI planner before deterministic
 
 test("Tavily receives a bounded complete query after research directives are appended", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.match(core, /query: safeString\([\s\S]{0,2600}, 1450\)/);
+  assert.match(core, /query: safeString\(mediaOnlySearch/);
+  assert.match(core, /, 1450\),\s*topic: "general"/);
   assert.match(core, /inside Tavily's 1,500-character limit/);
 });
 
