@@ -24,7 +24,9 @@ test("Orpheus WAV segments are checked and retried before being returned", async
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /function isCompleteWavPayload/);
   assert.match(core, /NYX Orpheus returned an incomplete WAV; retrying segment/);
-  assert.match(core, /truncated WAV twice/);
+  assert.match(core, /retryAttempt <= 3/);
+  assert.match(core, /invalid WAV after 3 attempts/);
+  assert.match(core, /recoveredWav/);
 });
 
 test("project asset uploads retry transient fetch/network failures without accepting failed saves", async () => {
