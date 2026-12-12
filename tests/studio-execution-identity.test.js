@@ -95,6 +95,9 @@ test("chat shows and preserves a pending user message before network persistence
   assert.match(workspace, /Not saved — your message is kept on this device/);
   assert.match(workspace, /handleSubmit\(null, item\.content\)/);
   assert.match(workspace, /!\["sending", "failed"\]\.includes\(item\.metadata\?\.deliveryStatus\)/);
+  assert.match(workspace, /pendingConversationId: threadId/);
+  assert.match(workspace, /recoveredHistory = await listStudioMessages\(pendingMessage\.pendingConversationId\)/);
+  assert.match(workspace, /localStorage\.removeItem\(pendingMessageKey\)/);
 });
 
 test("NYX CORE stops provider-to-provider retries on HTTP 429 and uses deterministic production recovery", async () => {
