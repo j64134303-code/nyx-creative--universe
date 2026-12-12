@@ -3733,6 +3733,7 @@ export default function StudioWorkspace({
           execution={studioExecution ? {...studioExecution, studioId: "audio"} : null}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
+          onOperationCompleted={handleStudioOperationCompleted}
           onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "animation") && <AnimationProductionWorkspace
