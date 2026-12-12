@@ -5487,6 +5487,54 @@ function buildDeterministicAllStudioFallback(
   const narrationScript = smallBeginning
     ? "In " + place + ", " + leadCharacterName + " found a seed no bigger than a fingernail. The earth was dry, and the wind kept pulling the soil away. Still, " + leadCharacterName + " planted it. One neighbour brought water. Another cleared the ground. Days later, a green shoot appeared. It was not a forest. Not yet. But every great thing begins somewhere."
     : "Every story begins before anyone knows where it will lead. In " + place + ", " + leadCharacterName + " faces a moment that asks for a choice. The first step is small. The challenge is real. But the choice changes what happens next. This is " + title + ".";
+  const storyText = smallBeginning
+    ? [
+        "# " + title,
+        "At first light, " + leadCharacterName + " found a seed resting in the dust beside the old community garden. The ground had cracked in the long dry spell. The garden was quiet, and most people had stopped expecting anything to grow there.",
+        leadCharacterName + " held the seed in one palm. It looked too small to matter. Still, " + leadCharacterName + " found a patch of soft earth, made a little hole and placed it inside. A little water. A little soil. One small beginning.",
+        "By midday, the wind had risen. Dust swept across the garden and threatened to uncover the seed. " + leadCharacterName + " hurried back and shielded the patch with both hands. The work was harder than it had looked, but walking away felt worse.",
+        "A neighbour, Juma, stopped at the gate. He looked at the tiny patch and smiled. \"That little thing is going to feed the whole village?\" he asked. " + leadCharacterName + " laughed. \"Not today. Today it only needs a chance.\"",
+        "Juma brought a cup of water. Another neighbour cleared the stones. Soon, two children were gathering leaves for compost while an older woman showed them how to protect the soil. No one had planned a garden. They had only answered one small act with another.",
+        "The days passed. The earth stayed stubborn. Then, one morning, a green shoot pushed through the soil. " + leadCharacterName + " knelt beside it. Juma called the others over, trying not to look too pleased with himself.",
+        "The shoot was tiny. The garden was not yet full. But the neighbours had begun returning, carrying water, seeds and tools. What had started in one pair of hands now belonged to everyone.",
+        "A great change had not arrived all at once. It had begun quietly, with one seed and one decision not to give up. Every forest begins somewhere. This one began here."
+      ].join("\n\n")
+    : [
+        "# " + title,
+        "In " + place + ", " + leadCharacterName + " moves through a world shaped by the creator's brief: " + brief.slice(0, 450),
+        "At first, the day seems ordinary. Then a small event reveals a problem that cannot be ignored. " + leadCharacterName + " pauses, studies what has changed and understands that waiting will not make the choice easier.",
+        "The first attempt is imperfect. A setback exposes what is at stake, and the easy way out remains close. " + leadCharacterName + " remembers why the journey began and chooses to continue.",
+        "A second person notices the effort and offers help. Together they face the central challenge described in the creator's brief. Their actions change the situation, but the result is earned through patience, courage and cooperation.",
+        "When the moment passes, the world is not magically perfect. Something real has changed: a door is open, a promise is kept, a danger is faced or a new possibility can finally be seen.",
+        "The story closes on a clear image of consequence. " + title + " is about the choice that turns an ordinary moment into the beginning of something larger."
+      ].join("\n\n");
+  const screenplayText = [
+    "TITLE: " + title,
+    "FORMAT: " + targetDuration + "-second vertical short film · 9:16",
+    "SCENE 1 (0–" + Math.round(targetDuration * 0.2) + "s) — ESTABLISHING",
+    "Wide dawn view of " + place + ". " + leadCharacterName + " discovers the story's central detail. Slow push-in. Natural ambience.",
+    "SCENE 2 (" + Math.round(targetDuration * 0.2) + "–" + Math.round(targetDuration * 0.4) + "s) — THE CHOICE",
+    "Medium shot. " + leadCharacterName + " takes the first small action. Close detail on hands and the object that carries the story.",
+    "SCENE 3 (" + Math.round(targetDuration * 0.4) + "–" + Math.round(targetDuration * 0.6) + "s) — THE TEST",
+    "The central challenge arrives. Hold on the character's reaction, then move with the action. Performance: concern turning to resolve.",
+    "SCENE 4 (" + Math.round(targetDuration * 0.6) + "–" + Math.round(targetDuration * 0.8) + "s) — COLLABORATION",
+    "A second character joins the action. Use a two-shot, clear eyelines and a visible exchange. Dialogue: \"One small step is still a step.\"",
+    "SCENE 5 (" + Math.round(targetDuration * 0.8) + "–" + targetDuration + "s) — RESOLUTION",
+    "Reveal the result in a wider frame. Let the final image breathe. Voice-over: " + narrationScript,
+    "END CARD: " + title
+  ].join("\n\n");
+  const comedyText = smallBeginning
+    ? "SHORT CHARACTER BEAT — GENTLE LEVITY\nJuma: \"That seed is so small, even the ants might miss it.\"\nKendi: \"Then we will make sure it has room to grow.\"\nJuma looks down, notices an ant carrying a crumb, and quietly moves the water cup out of its way. Keep the moment warm and brief; do not interrupt the emotional story."
+    : "COMEDY & ENTERTAINMENT REVIEW\nFind one character-led moment of lightness that fits the creator's requested tone. Keep the joke rooted in the actual scene and never undercut the central stakes. If the genre is serious, use timing and reaction rather than inserting a joke. Brief: " + brief.slice(0, 350);
+  const marketingText = "HOOK: " + title + " — a small choice can change what happens next.\n\nCAPTION: " + title + " follows " + leadCharacterName + " through a story of " + storyTone + " choices, real challenges and a result worth sharing.\n\nCTA: Watch the film, share the moment that stayed with you, and pass the story on.\n\nFORMAT: Vertical short-film launch · teaser caption · story post.";
+  const audiobookText = storyText + "\n\nPERFORMANCE NOTES\nNarrate with clear character distinction, natural pauses between scenes and a restrained emotional build. Pronounce character names consistently. Keep the final line warm and unhurried.";
+  const deterministicDeliverables = [
+    { title: title + " — Original Story", type: "book-chapter", content: storyText },
+    { title: title + " — Timed Screenplay", type: "film-script", content: screenplayText },
+    { title: title + " — Audiobook Script", type: "audiobook-script", content: audiobookText },
+    { title: title + " — Comedy Beat", type: "comedy-script", content: comedyText },
+    { title: title + " — Launch Copy", type: "marketing-ad-copy", content: marketingText }
+  ];
   const soundEffectType = /\b(?:rain|storm|thunder)\b/i.test(brief)
     ? "rain"
     : /\b(?:footsteps|running|walking|journey)\b/i.test(brief)
@@ -5534,9 +5582,9 @@ function buildDeterministicAllStudioFallback(
   );
   parsed.summary = "Internal fallback work order for all 12 studios; production outputs are pending.";
   parsed.productionStatus = "preparing";
-  // These are planner notes, not studio artifacts. Keep them out of the chat deliverables list.
-  // The actual specialist operations below must create and save their own files.
-  parsed.deliverables = [];
+  // These are real deterministic creative drafts, not completion claims.
+  // Each owning workspace must still save its own artifact and confirm handoff.
+  parsed.deliverables = deterministicDeliverables;
   parsed.executionPlan = {
     mode: "create",
     leadStudio: "film",
