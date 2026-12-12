@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { STUDIO_EXECUTION_ROUTES, getStudioExecutionRoute, selectStudioHandoffAssets } from "../src/studios/StudioExecutionPipeline.js";
+import { STUDIO_EXECUTION_ROUTES, getStudioExecutionRoute, selectStudioHandoffAssets, normalizeStudioOperationDependencies, orderStudioOperations, selectAudioMixSourceAssets } from "../src/studios/StudioExecutionPipeline.js";
 const expected=["film","music","books","voice","games","marketing","characters","audio","animation","comedy","audiobooks","research"];
 test("all twelve studios have a mounted execution route and at least one operation",()=>{
  assert.deepEqual(Object.keys(STUDIO_EXECUTION_ROUTES).sort(),expected.slice().sort());
