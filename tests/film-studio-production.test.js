@@ -2396,5 +2396,17 @@ test("deterministic all-studio fallback creates the requested story instead of a
   assert.match(planner, /useCharacterReference: true/);
   assert.match(planner, /create_timeline/);
   assert.doesNotMatch(planner, /Welcome to NYX, the creative universe/);
-  assert.doesNotMatch(planner, /studio-tour script/);
+  assert.doesNotMatch(planner, /Studio Showcase/);
+});
+
+
+test("partial all-studio plans receive only the missing real text deliverables", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const start = core.indexOf("function completeExplicitAllStudioExecutionPlan");
+  const end = core.indexOf("async function generateNYXStructuredResponse", start);
+  const completion = core.slice(start, end);
+  assert.match(completion, /fallbackDeliverables/);
+  assert.match(completion, /missingDeliverables/);
+  assert.match(completion, /existingDeliverables/);
+  assert.match(completion, /const deliverables = \[\.\.\.existingDeliverables, \.\.\.missingDeliverables\]/);
 });
