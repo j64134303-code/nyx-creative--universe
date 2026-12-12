@@ -2583,7 +2583,7 @@ export default function StudioWorkspace({
         operation.studioId !== "film" && operation.studioId !== "characters"
       );
       if (specialistOperations.length) {
-        const studioOrder = ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "film", "games", "audiobooks", "marketing"];
+        const studioOrder = ["characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing", "research"];
         // Respect the actual dependency graph first; use the preferred studio
         // sequence only to break ties between independent operations.
         const ledgerOperations = (executionPlan?.operations || []).map((operation, index) => ({
