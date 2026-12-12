@@ -2166,7 +2166,7 @@ test("all-studio production requests accept every-studio language and create a s
   assert.match(planner, /demonstration|showcase/);
   assert.match(planner, /NYX — Twelve Studios at Work/);
   assert.match(planner, /scenePlan/);
-  assert.match(planner, /parsed\.deliverables = \[\]/);
+  assert.match(planner, /parsed\.deliverables = deterministicDeliverables/);
   assert.match(planner, /outputs are pending/);
   assert.match(planner, /const narrationScript/);
   assert.match(planner, /useCharacterReference: true/);
