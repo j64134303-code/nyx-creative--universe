@@ -1831,7 +1831,10 @@ export default function StudioWorkspace({
       // Generic AI-video work orders use NYX's local Film pipeline; no paid service is started.
       const originalFilmBrief = buildOriginalVideoPrompt(projectHistoryMessages, creatorMessage);
       const requestedBriefDurationMatch = originalFilmBrief.match(/\b(\d+(?:\.\d+)?)\s*[- ]?\s*(?:seconds?|secs?|s)\b/i);
-      const requestedBriefDuration = requestedBriefDurationMatch ? Number(requestedBriefDurationMatch[1]) : null;
+      const requestedBriefMinuteMatch = originalFilmBrief.match(/\b(\d+(?:\.\d+)?)\s*[- ]?\s*(?:minutes?|mins?)\b/i);
+      const requestedBriefDuration = requestedBriefDurationMatch
+        ? Number(requestedBriefDurationMatch[1])
+        : requestedBriefMinuteMatch ? Number(requestedBriefMinuteMatch[1]) * 60 : null;
       const locallyRoutedVideoOperations = plannedOperations.map(operation => {
         const routed = routeFilmVideoOperationToLocal(operation, requestedBriefDuration || 30);
         if (routed !== operation && requestedBriefDuration > 0) {
