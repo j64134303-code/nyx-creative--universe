@@ -2385,15 +2385,6 @@ export default function StudioWorkspace({
           mode: "ai-generation"
         });
       }
-      // Persist the final run snapshot, including the Film command, after the
-      // planner response has supplied all executable parameters. This allows
-      // an interrupted browser session to resume without reconstructing intent.
-      if (studioExecutionQueueRef.current) {
-        const activeQueue = studioExecutionQueueRef.current;
-        await Promise.all((activeQueue.ledgerOperations || []).map(operation =>
-          persistStudioLedger(activeQueue, operation, { details: operation.ledgerState?.details || {} })
-        ));
-      }
       // Start Film production after research even when no direct file has imported yet. The editor can run independent audio/narration stages and keep the same command waiting for footage.
       // A create request must enter the real Film editor pipeline when its
       // work order includes any executable production stage, not only the
@@ -2513,6 +2504,10 @@ export default function StudioWorkspace({
         };
         if (studioExecutionQueueRef.current) {
           studioExecutionQueueRef.current.filmCommand = nextFilmEditCommand;
+          const activeQueue = studioExecutionQueueRef.current;
+          await Promise.all((activeQueue.ledgerOperations || []).map(operation =>
+            persistStudioLedger(activeQueue, operation, { details: operation.ledgerState?.details || {} })
+          ));
         } else {
           setFilmEditCommand(nextFilmEditCommand);
         }
