@@ -1944,6 +1944,13 @@ test("Studio deliverables are filtered by their responsible workspace", async ()
   const audiobook = await read("../src/studios/AudiobookProductionWorkspace.jsx");
   const game = await read("../src/studios/GameProductionWorkspace.jsx");
   assert.match(books, /!\/audiobook\/i\.test/);
+  assert.match(books, /book\\|chapter\\|manuscript\\|novel\\|short\\.\\?story/i);
+  assert.match(books, /!\\/screenplay\\|film\\.\\?script\\|voice\\.\\?over\\|audiobook\\/i);
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /const needsBook = operations\\.some/);
+  assert.match(core, /repairedHasBook/);
+  assert.match(core, /400–600 words/);
+  assert.match(core, /Never use one studio's script as another studio's manuscript/);
   assert.match(marketing, /marketing\|ad\.\?copy\|campaign/i);
   assert.match(comedy, /comedy\|sketch\|stand\.\?up/i);
   assert.match(audiobook, /audiobookTextDeliverables/);
