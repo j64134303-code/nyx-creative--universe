@@ -4190,7 +4190,16 @@ async function callNYXProvider(
         model: configuration.model,
         messages: compactProviderMessages(messages, options.maxInputChars),
         temperature: 0.7,
-        max_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500))),
+        ...(provider === "groq"
+          ? {
+              max_completion_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500))),
+              ...(configuration.model.startsWith("openai/gpt-oss-")
+                ? { include_reasoning: false, reasoning_effort: "low" }
+                : {})
+            }
+          : {
+              max_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500)))
+            }),
         stream: false,
         tool_choice: "none",
         ...(options.jsonMode ? { response_format: { type: "json_object" } } : {})
@@ -5669,9 +5678,11 @@ async function generateNYXStructuredResponse(
     pattern.test(String(item.type || "") + " " + String(item.title || ""))
   );
   const operations = parsed.executionPlan.operations;
+  const needsBook = operations.some(operation =>
+    operation.studioId === "books" && ["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript"].includes(operation.operation)
+  );
   const needsScript = operations.some(operation =>
-    (operation.studioId === "books" && ["write_book", "write_chapter"].includes(operation.operation)) ||
-    (operation.studioId === "film" && operation.operation === "develop_script")
+    operation.studioId === "film" && operation.operation === "develop_script"
   );
   const needsMarketing = operations.some(operation =>
     operation.studioId === "marketing" && ["write_ad_copy", "create_campaign"].includes(operation.operation)
@@ -5682,7 +5693,8 @@ async function generateNYXStructuredResponse(
   const needsGameConcept = operations.some(operation =>
     operation.studioId === "games" && operation.operation === "create_document"
   );
-  const missingWrittenAssets = (needsScript && !hasContentDeliverable(/script|chapter|narration|voice.?over/i)) ||
+  const missingWrittenAssets = (needsBook && !hasContentDeliverable(/book|chapter|manuscript|novel|short.?story/i)) ||
+    (needsScript && !hasContentDeliverable(/film.?script|screenplay|shooting.?script/i)) ||
     (needsMarketing && !hasContentDeliverable(/marketing|ad.?copy|campaign/i)) ||
     (needsComedy && !hasContentDeliverable(/comedy|sketch|stand.?up/i)) ||
     (needsGameConcept && !hasContentDeliverable(/game|concept|mechanic|level/i));
@@ -5702,11 +5714,12 @@ async function generateNYXStructuredResponse(
             "Return exactly one valid JSON object using the required NYX response schema.",
             "Keep the same executionPlan operations and dependencies. Do not place the work order in the response field.",
             "Populate deliverables[].content with the complete usable text required by the assigned studios:",
-            needsScript ? "- A complete timed 30-second vertical production script titled A Small Beginning, with visual beats, voice-over narration, on-screen subtitle text and transitions." : "",
+            needsBook ? "- A real Books & Writing deliverable: at least one complete, original, publication-ready chapter of 400–600 words with a clear chapter title, coherent beginning, development and ending. Use type book-chapter or manuscript-chapter. It must be book prose, not a screenplay, outline, summary, or voice-over." : "",
+            needsScript ? "- A complete timed 30-second Film screenplay titled A Small Beginning, with scene headings, visual beats, dialogue or voice-over, on-screen subtitle text and transitions. Use type film-script or screenplay." : "",
             needsMarketing ? "- Complete ready-to-use marketing ad copy for the A Small Beginning short video, including hook, caption, CTA and platform variants." : "",
             needsComedy ? "- One complete short comedy moment/sketch that fits A Small Beginning, with dialogue and timing." : "",
             needsGameConcept ? "- A complete game concept inspired by A Small Beginning: premise, player goal, core mechanic, controls, progression, win condition and art/audio direction." : "",
-            "Use deliverable types script, marketing-ad-copy, comedy-script and game-concept as appropriate, with clear titles.",
+            "Use distinct deliverable types book-chapter, film-script, marketing-ad-copy, comedy-script and game-concept as appropriate. Never use one studio's script as another studio's manuscript.",
             "Do not use asset:// references as content, do not invent saved file IDs, and do not claim any media has been generated, rendered or saved.",
             "Keep response to 1–3 natural creator-facing sentences. Put all full written artifacts only in deliverables[].content."
           ].filter(Boolean).join("\n")
@@ -5717,9 +5730,14 @@ async function generateNYXStructuredResponse(
         { maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }
       );
       const repairedParsed = parseNYXOutput(repairedResult.content);
+      const repairedHasBook = !needsBook || repairedParsed.deliverables.some(item =>
+        isPlainObject(item) && typeof item.content === "string" && item.content.trim().length >= 400 &&
+        /book|chapter|manuscript|novel|short.?story/i.test(String(item.type || "") + " " + String(item.title || "")) &&
+        !/screenplay|film.?script|voice.?over|audiobook/i.test(String(item.type || "") + " " + String(item.title || ""))
+      );
       const repairedHasScript = !needsScript || repairedParsed.deliverables.some(item =>
         isPlainObject(item) && typeof item.content === "string" && item.content.trim().length > 40 &&
-        /script|chapter|narration|voice.?over/i.test(String(item.type || "") + " " + String(item.title || ""))
+        /film.?script|screenplay|shooting.?script/i.test(String(item.type || "") + " " + String(item.title || ""))
       );
       const repairedHasMarketing = !needsMarketing || repairedParsed.deliverables.some(item =>
         isPlainObject(item) && typeof item.content === "string" && item.content.trim().length > 40 &&
@@ -5734,7 +5752,7 @@ async function generateNYXStructuredResponse(
         /game|concept|mechanic|level/i.test(String(item.type || "") + " " + String(item.title || ""))
       );
 
-      if (repairedHasScript && repairedHasMarketing && repairedHasComedy && repairedHasGameConcept) {
+      if (repairedHasBook && repairedHasScript && repairedHasMarketing && repairedHasComedy && repairedHasGameConcept) {
         parsed = {
           ...parsed,
           response: "NYX has prepared the production work order and complete written assets. The assigned studios can now execute.",
@@ -7784,19 +7802,28 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
     // rather than handing a truncated file to the browser's WAV combiner.
     if (!isCompleteWavPayload(audioBytes)) {
       console.warn("NYX Orpheus returned an incomplete WAV; retrying segment", index + 1);
-      const retryResponse = await speechRequest();
-      if (retryResponse.ok) {
+      let recoveredWav = false;
+      let lastRetryFailure = "Orpheus returned an incomplete WAV.";
+      // Allow two bounded recovery attempts after the first malformed response.
+      // Only retry this segment; never repeat already completed narration chunks.
+      for (let retryAttempt = 2; retryAttempt <= 3; retryAttempt += 1) {
+        const retryResponse = await speechRequest();
+        if (!retryResponse.ok) {
+          const retryDetail = await retryResponse.text().catch(() => "");
+          lastRetryFailure = "Groq HTTP " + retryResponse.status + (retryDetail ? ": " + retryDetail.slice(0, 100) : "");
+          continue;
+        }
         const retryBytes = new Uint8Array(await retryResponse.arrayBuffer());
-        if (isCompleteWavPayload(retryBytes)) {
+        if (retryBytes.length > 0 && retryBytes.length <= 12_000_000 && isCompleteWavPayload(retryBytes)) {
           audioBytes = retryBytes;
           speechResponse = retryResponse;
-        } else {
-          speechWarning = "Voice generation stopped at segment " + (index + 1) + " because Orpheus returned a truncated WAV twice.";
+          recoveredWav = true;
           break;
         }
-      } else {
-        const retryDetail = await retryResponse.text().catch(() => "");
-        speechWarning = "Voice generation stopped at segment " + (index + 1) + " because the WAV was truncated and its retry failed (Groq HTTP " + retryResponse.status + "). " + retryDetail.slice(0, 120);
+        lastRetryFailure = "Orpheus returned another incomplete or oversized WAV.";
+      }
+      if (!recoveredWav) {
+        speechWarning = "Voice generation stopped at segment " + (index + 1) + " because Orpheus returned an invalid WAV after 3 attempts. " + lastRetryFailure;
         break;
       }
     }
