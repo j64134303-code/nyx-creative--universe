@@ -92,7 +92,7 @@ test("an empty planner response still routes explicit Film video creation to the
   assert.equal(createLocalFilmVideoFallbackOperation(""), null);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.ok(workspace.includes("!plannedOperations.length && studioId === \"film\" && isExplicitFilmVideoCreationRequest(finalCreatorMessage)"));
-  assert.ok(workspace.includes("createLocalFilmVideoFallbackOperation(finalCreatorMessage, 30)"));
+  assert.match(workspace, /createLocalFilmVideoFallbackOperation\([\s\S]{0,120}originalFilmBrief \|\| finalCreatorMessage/);
   assert.ok(workspace.includes('mode: "create", leadStudio: "film"'));
 });
 
@@ -2223,7 +2223,9 @@ test("all-studio Film export requires every specialist contribution before rende
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /queue\.failedOperations = \[\.\.\.\(queue\.failedOperations \|\| \[\]\), \{/);
   assert.match(workspace, /requireAllStudioOutputs: new Set\(ledgerOperations\.map\(operation => operation\.studioId\)\)\.size === 12/);
-  assert.match(workspace, /animationCompleted && !queue\.requireAllStudioOutputs/);
+  assert.match(workspace, /failedSpecialistHandoffs/);
+  assert.match(workspace, /Film continued with available verified handoffs/);
+  assert.doesNotMatch(workspace, /const filmBlockedBy = getFailedStudioDependency/);
 });
 
 test("Animation keeps its character continuity requirement but not its Research requirement", async () => {
