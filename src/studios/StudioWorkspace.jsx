@@ -1523,7 +1523,9 @@ export default function StudioWorkspace({
     setError("");
     if (studioId === "film") setFilmVideoRequest(null);
     setLoading(true);
-    const previousMessages = messages;
+    const previousMessages = messages.filter(item =>
+      !["sending", "failed"].includes(item.metadata?.deliveryStatus)
+    );
     const optimisticMessageId = "pending-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
     const pendingMessageKey = "nyx-studio-pending-message-v1-" + studioId;
     const optimisticMessage = {
@@ -4028,7 +4030,7 @@ export default function StudioWorkspace({
               {item.role === "user" && item.metadata?.deliveryStatus && (
                 <small style={{ display: "block", marginTop: 6, color: item.metadata.deliveryStatus === "failed" ? "#ffc0ce" : "#d7c3e8", fontSize: 10 }}>
                   {item.metadata.deliveryStatus === "sending" ? "Sending…" : "Not saved — your message is kept on this device."}
-                  {item.metadata.deliveryStatus === "failed" && <button type="button" onClick={() => setMessage(item.content)} style={{ marginLeft: 8, border: 0, background: "transparent", color: "#e9d5ff", textDecoration: "underline" }}>Retry</button>}
+                  {item.metadata.deliveryStatus === "failed" && <button type="button" onClick={() => { setMessages(previous => previous.filter(messageItem => messageItem.id !== item.id)); handleSubmit(null, item.content); }} style={{ marginLeft: 8, border: 0, background: "transparent", color: "#e9d5ff", textDecoration: "underline" }}>Retry</button>}
                 </small>
               )}
               {item.metadata?.attachments?.map((file, index) => (
