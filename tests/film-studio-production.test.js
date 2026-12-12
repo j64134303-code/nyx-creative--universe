@@ -2352,24 +2352,46 @@ test("Film treats character identity references as canon rather than picture-tra
 });
 
 
-test("a failed Books handoff cannot block unrelated studios, while Audiobooks still requires Books", () => {
+test("Research, Books and Audiobook handoffs cannot block independent studios, while real import dependencies remain required", () => {
   const operations = normalizeStudioOperationDependencies([
-    { studioId: "voice", operation: "generate_voice", dependsOn: ["books", "characters"] },
+    { studioId: "voice", operation: "generate_voice", dependsOn: ["books", "characters", "audiobooks"] },
     { studioId: "film", operation: "create_storyboard", dependsOn: ["books", "research"] },
+    { studioId: "film", operation: "import_media", dependsOn: ["research"] },
+    { studioId: "books", operation: "write_book", dependsOn: ["research"] },
+    { studioId: "music", operation: "create_beat", dependsOn: ["research"] },
     { studioId: "audiobooks", operation: "create_document", dependsOn: ["books", "voice"] },
-    { studioId: "marketing", operation: "create_campaign", dependsOn: ["develop_script", "books"] }
+    { studioId: "marketing", operation: "create_campaign", dependsOn: ["develop_script", "books", "research"] }
   ]);
   const voice = operations.find(item => item.studioId === "voice");
-  const film = operations.find(item => item.studioId === "film");
+  const film = operations.find(item => item.studioId === "film" && item.operation === "create_storyboard");
+  const filmImport = operations.find(item => item.studioId === "film" && item.operation === "import_media");
+  const books = operations.find(item => item.studioId === "books");
+  const music = operations.find(item => item.studioId === "music");
   const audiobook = operations.find(item => item.studioId === "audiobooks");
   const marketing = operations.find(item => item.studioId === "marketing");
   assert.deepEqual(voice.dependsOn, ["characters"]);
-  assert.deepEqual(voice.optionalDependsOn, ["books"]);
-  assert.deepEqual(film.dependsOn, ["research"]);
-  assert.deepEqual(film.optionalDependsOn, ["books"]);
+  assert.deepEqual(voice.optionalDependsOn, ["books", "audiobooks"]);
+  assert.deepEqual(film.dependsOn, []);
+  assert.deepEqual(film.optionalDependsOn, ["books", "research"]);
+  assert.deepEqual(filmImport.dependsOn, ["research"]);
+  assert.deepEqual(books.dependsOn, []);
+  assert.deepEqual(books.optionalDependsOn, ["research"]);
+  assert.deepEqual(music.dependsOn, []);
+  assert.deepEqual(music.optionalDependsOn, ["research"]);
   assert.ok(audiobook.dependsOn.includes("books"));
   assert.ok(marketing.optionalDependsOn.includes("books"));
+  assert.ok(marketing.optionalDependsOn.includes("research"));
   assert.ok(!marketing.dependsOn.includes("develop_script"));
+});
+
+test("optional studio dependencies never delay independent execution order", () => {
+  const operations = normalizeStudioOperationDependencies([
+    { studioId: "books", operation: "write_book", dependsOn: ["research"] },
+    { studioId: "research", operation: "research_web", dependsOn: [] },
+    { studioId: "film", operation: "import_media", dependsOn: ["research"] }
+  ]);
+  const ordered = orderStudioOperations(operations, ["books", "research", "film"]);
+  assert.deepEqual(ordered.map(item => item.studioId), ["books", "research", "film"]);
 });
 
 test("Books preflight requires the same minimum chapter length as the Books workspace", async () => {
