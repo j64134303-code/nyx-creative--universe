@@ -1505,6 +1505,10 @@ export default function StudioWorkspace({
     // database work. A slow mobile connection must never make the text vanish.
     setMessages(previous => [...previous, optimisticMessage]);
     try { localStorage.setItem(pendingMessageKey, JSON.stringify(optimisticMessage)); } catch {}
+    let persistedUserMessage = null;
+    let pendingConversationId = activeConversationId || null;
+    let pendingProjectId = projectId || null;
+    let pendingConversationTitle = conversationTitle || "";
 
     try {
       // Every studio gets a private working project automatically so its
@@ -1517,6 +1521,7 @@ export default function StudioWorkspace({
           leadStudioId: studioId
         });
         projectForRequest = quickProject.id;
+        pendingProjectId = quickProject.id;
         createdProjectForRequest = true;
         setProjects(items => [quickProject, ...items.filter(item => item.id !== quickProject.id)]);
         setProjectId(quickProject.id);
@@ -1606,10 +1611,15 @@ export default function StudioWorkspace({
         });
         threadId = row.id;
         activeTitle = row.title;
+        pendingConversationId = row.id;
+        pendingConversationTitle = row.title;
         setActiveConversationId(row.id);
         setConversationTitle(row.title);
         setConversations(items => [row, ...items]);
       }
+      if (threadId) pendingConversationId = threadId;
+      if (projectForRequest) pendingProjectId = projectForRequest;
+      if (activeTitle) pendingConversationTitle = activeTitle;
       if (createdProjectForRequest && threadId) {
         await updateStudioConversationProject({ conversationId: threadId, projectId: projectForRequest });
       }
@@ -1662,10 +1672,23 @@ export default function StudioWorkspace({
         content: finalCreatorMessage,
         metadata: { attachments: stagedAttachments.map(item => ({ name: item.file.name, kind: item.file.type.startsWith("image/") ? "image" : item.file.type.startsWith("video/") ? "video" : item.file.type.startsWith("audio/") ? "audio" : "file", status: "Uploading", preview: item.preview })) }
       });
+      persistedUserMessage = userMessage;
       setMessages(previous => previous.map(item =>
         item.id === optimisticMessageId ? userMessage : item
       ));
-      try { localStorage.removeItem(pendingMessageKey); } catch {}
+      // Keep a durable local recovery copy until NYX has saved its assistant
+      // reply. The user bubble is already in the database, but a failed Edge
+      // Function call must still reopen this same conversation after a reload.
+      try {
+        localStorage.setItem(pendingMessageKey, JSON.stringify({
+          ...userMessage,
+          created_at: Date.now(),
+          pendingConversationId: threadId,
+          pendingProjectId: projectForRequest,
+          pendingConversationTitle: activeTitle,
+          metadata: { ...(userMessage.metadata || {}), deliveryStatus: "sending" }
+        }));
+      } catch {}
       let uploadedAttachments = [];
       if (stagedAttachments.length) {
         uploadedAttachments = await uploadMessageAttachments(stagedAttachments, threadId);
@@ -2546,6 +2569,7 @@ export default function StudioWorkspace({
         metadata: { sources: output.sources || [], provider: output.provider || null, model: output.model || null, deliverables: output.deliverables || [], research: output.research || null }
       });
       setMessages(previous => [...previous, assistantMessage]);
+      try { localStorage.removeItem(pendingMessageKey); } catch {}
       if (isVideoCreationRequest && studioId === "film" && projectForRequest) {
         setFilmVideoRequest({
           id: "film-video-" + Date.now().toString(36),
@@ -2697,14 +2721,21 @@ export default function StudioWorkspace({
       const conciseError = /429|rate.?limit|tokens per minute|TPM/i.test(rawError)
         ? "NYX couldn't finish because its AI service hit a temporary usage limit. Your project is saved; try again shortly."
         : rawError || "NYX could not complete that request.";
-      setMessages(previous => previous.map(item => item.id === optimisticMessageId
-        ? { ...item, metadata: { ...(item.metadata || {}), deliveryStatus: "failed", deliveryError: conciseError } }
-        : item
+      const failedBaseMessage = persistedUserMessage || optimisticMessage;
+      const failedMessage = {
+        ...failedBaseMessage,
+        created_at: Date.now(),
+        pendingConversationId,
+        pendingProjectId,
+        pendingConversationTitle,
+        metadata: { ...(failedBaseMessage.metadata || {}), deliveryStatus: "failed", deliveryError: conciseError }
+      };
+      setMessages(previous => previous.map(item =>
+        item.id === optimisticMessageId || (persistedUserMessage && item.id === persistedUserMessage.id)
+          ? failedMessage
+          : item
       ));
-      try {
-        const failedMessage = { ...optimisticMessage, metadata: { ...optimisticMessage.metadata, deliveryStatus: "failed", deliveryError: conciseError } };
-        localStorage.setItem(pendingMessageKey, JSON.stringify(failedMessage));
-      } catch {}
+      try { localStorage.setItem(pendingMessageKey, JSON.stringify(failedMessage)); } catch {}
       setError(conciseError);
     } finally {
       setLoading(false);
