@@ -2410,3 +2410,15 @@ test("partial all-studio plans receive only the missing real text deliverables",
   assert.match(completion, /existingDeliverables/);
   assert.match(completion, /const deliverables = \[\.\.\.existingDeliverables, \.\.\.missingDeliverables\]/);
 });
+
+
+test("Film handoffs keep written studio documents out of the picture track", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const start = workspace.indexOf("const specialistOutputAssets =");
+  const end = workspace.indexOf("const mixedAudioAsset =", start);
+  const handoff = workspace.slice(start, end);
+  assert.match(handoff, /\["image", "video"\]\.includes\(asset\.asset_type\)/);
+  assert.match(handoff, /const allSpecialistAudioAssets =/);
+  assert.doesNotMatch(handoff, /createSpecialistDocumentPreview/);
+  assert.doesNotMatch(handoff, /asset_type === "document"/);
+});
