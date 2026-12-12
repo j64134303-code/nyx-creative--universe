@@ -1067,6 +1067,18 @@ export default function App() {
   if (page === "studio-workspace" && workspaceStudioId) {
     return (
       <main className="nyx-app">
+        <header className="nyx-workspace-menu-bar">
+          <button
+            className="nyx-menu-toggle"
+            type="button"
+            onClick={() => { setMenuSection("overview"); setPage("menu"); }}
+            aria-label="Open History, Projects and Production menu"
+          >
+            <MenuIcon size={20} />
+            <span>Menu</span>
+          </button>
+          <span className="nyx-workspace-menu-title">NYX · Visual Production</span>
+        </header>
         <StudioWorkspaceErrorBoundary onBack={() => setPage("studio")}>
           <Suspense fallback={<section role="status" aria-live="polite" style={{ minHeight: "45vh", display: "grid", placeItems: "center", padding: 24, color: "#e9ddf5", background: "#0b0712" }}>Opening your studio…</section>}>
             <StudioWorkspace
