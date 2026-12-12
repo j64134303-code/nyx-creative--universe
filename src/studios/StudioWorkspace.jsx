@@ -484,52 +484,11 @@ export default function StudioWorkspace({
           Boolean(asset.signedUrl) &&
           asset.id
         );
-        // Text-based deliverables (manuscripts, campaign plans, research notes,
-        // scripts and game specs) are rendered from their actual saved contents
-        // into readable Film frames. The original document remains untouched.
-        const documentAssets = specialistOutputAssets.filter(asset =>
-          asset.asset_type === "document" && asset.studio_id !== "film" &&
-          asset.metadata?.artifactValidation?.valid !== false && Boolean(asset.signedUrl) &&
-          /^(text\/(plain|markdown|html)|application\/json)/i.test(String(asset.mime_type || ""))
-        ).slice(0, 12);
-        const documentPreviewIds = [];
-        for (const documentAsset of documentAssets) {
-          try {
-            const previewFile = await createSpecialistDocumentPreview(documentAsset);
-            if (!previewFile) continue;
-            const previewAsset = await saveProjectAsset({
-              projectId: queue.projectId,
-              studioId: "film",
-              file: previewFile,
-              assetType: "image",
-              metadata: {
-                createdBy: "nyx-film-specialist-document-preview",
-                deliverableType: "specialist-document-preview",
-                sourceAssetId: documentAsset.id,
-                sourceStudioId: documentAsset.studio_id,
-                sourceFileName: documentAsset.file_name || "",
-                productionRunId: queue.id,
-                handoffReady: true,
-                originalDocumentPreserved: true
-              }
-            });
-            if (previewAsset?.id) documentPreviewIds.push(previewAsset.id);
-          } catch (previewError) {
-            queue.errors = [...(queue.errors || []), (documentAsset.studio_id || "studio") + ": Film could not render document preview — " + String(previewError?.message || "preview unavailable").slice(0, 180)];
-          }
-        }
-        if (documentPreviewIds.length) {
-          try {
-            const refreshedProjectAssets = await listProjectAssets({ projectId: queue.projectId });
-            setProjectAssets(refreshedProjectAssets);
-            generatedVisualAssets = [
-              ...generatedVisualAssets,
-              ...refreshedProjectAssets.filter(asset => documentPreviewIds.includes(asset.id))
-            ];
-          } catch (refreshError) {
-            queue.errors = [...(queue.errors || []), "film: document previews were saved but their secure playback URLs could not be refreshed — " + String(refreshError?.message || "refresh failed").slice(0, 160)];
-          }
-        }
+        // Keep manuscripts, campaign plans, research reports, game specs and
+        // audiobook text in their owning studio files. They are production
+        // inputs, not footage: never turn every saved document into a still
+        // image on the Film picture track. Film receives only actual image/video
+        // assets here, while story/script text is passed in the directed command.
         const mixedAudioAsset = queue.savedAssets.find(asset =>
           asset.asset_type === "audio" && asset.studio_id === "audio" &&
           asset.metadata?.deliverableType === "multitrack-stereo-mix-wav" && asset.id
