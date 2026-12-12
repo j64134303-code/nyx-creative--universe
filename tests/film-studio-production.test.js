@@ -2231,7 +2231,7 @@ test("all-studio Film export requires every specialist contribution before rende
 test("Animation keeps its character continuity requirement but not its Research requirement", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
-  assert.ok(planner.includes('make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "title", title: title + " — Studio Showcase" }, ["characters"], ["research"])'));
+  assert.ok(planner.includes('make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "character-slide", useCharacterReference: true, characterName: leadCharacterName, title: title + " — Character Motion" }, ["characters"], ["research"])'));
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /canUseLocalAnimationFallback/);
 });
@@ -2380,4 +2380,19 @@ test("Books preflight requires the same minimum chapter length as the Books work
 test("local Film fallback preserves an explicit minute-based runtime", () => {
   const operation = createLocalFilmVideoFallbackOperation("Create a 1-minute cinematic video", 30);
   assert.equal(operation.parameters.targetDuration, 60);
+});
+
+
+test("deterministic all-studio fallback creates the requested story instead of a NYX promotional montage", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const start = core.indexOf("function buildDeterministicAllStudioFallback");
+  const end = core.indexOf("function completeExplicitAllStudioExecutionPlan", start);
+  const planner = core.slice(start, end);
+  assert.match(planner, /scenePlan/);
+  assert.match(planner, /const narrationScript/);
+  assert.match(planner, /creator's actual story/);
+  assert.match(planner, /useCharacterReference: true/);
+  assert.match(planner, /create_timeline/);
+  assert.doesNotMatch(planner, /Welcome to NYX, the creative universe/);
+  assert.doesNotMatch(planner, /studio-tour narration/);
 });
