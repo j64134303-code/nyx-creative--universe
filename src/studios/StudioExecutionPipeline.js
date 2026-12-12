@@ -26,10 +26,14 @@ export function orderStudioOperations(operations, preferredOrder = DEFAULT_STUDI
   const entries = (Array.isArray(operations) ? operations : []).map((operation, index) => ({
     operation,
     index,
-    dependencies: [...new Set([
-      ...(Array.isArray(operation?.dependsOn) ? operation.dependsOn : []),
-      ...(Array.isArray(operation?.optionalDependsOn) ? operation.optionalDependsOn : [])
-    ].map(value => String(value || "").trim()).filter(Boolean))]
+    // Optional handoffs must not delay an otherwise independent operation.
+    // They are included later when already-saved assets are selected, but only
+    // required dependencies participate in the execution order.
+    dependencies: [...new Set(
+      (Array.isArray(operation?.dependsOn) ? operation.dependsOn : [])
+        .map(value => String(value || "").trim())
+        .filter(Boolean)
+    )]
   }));
   const emitted = new Set();
   const ordered = [];
