@@ -1214,15 +1214,47 @@ export default function StudioWorkspace({
           const pendingKey = "nyx-studio-pending-message-v1-" + studioId;
           try {
             const savedPending = JSON.parse(localStorage.getItem(pendingKey) || "null");
+            const pendingTimestamp = typeof savedPending?.created_at === "number"
+              ? savedPending.created_at
+              : Date.parse(String(savedPending?.created_at || ""));
             if (savedPending && typeof savedPending.content === "string" &&
-                Date.now() - Number(savedPending.created_at || 0) < 24 * 60 * 60 * 1000 &&
+                Number.isFinite(pendingTimestamp) && Date.now() - pendingTimestamp < 24 * 60 * 60 * 1000 &&
                 ["sending", "failed"].includes(savedPending.metadata?.deliveryStatus)) {
-              pendingMessage = savedPending;
+              pendingMessage = {
+                ...savedPending,
+                metadata: {
+                  ...(savedPending.metadata || {}),
+                  deliveryStatus: "failed",
+                  deliveryError: savedPending.metadata?.deliveryError || "The previous request was interrupted. Tap Retry to send it again."
+                }
+              };
+              localStorage.setItem(pendingKey, JSON.stringify(pendingMessage));
             } else if (savedPending) {
               localStorage.removeItem(pendingKey);
             }
           } catch {}
-          setMessages(pendingMessage ? [pendingMessage] : []);
+          if (pendingMessage?.pendingConversationId) {
+            setActiveConversationId(pendingMessage.pendingConversationId);
+            setConversationType("conversation");
+            setConversationTitle(pendingMessage.pendingConversationTitle || "Recovered request");
+            if (pendingMessage.pendingProjectId) setProjectId(pendingMessage.pendingProjectId);
+            setMessages([pendingMessage]);
+            try {
+              const recoveredHistory = await listStudioMessages(pendingMessage.pendingConversationId);
+              const hasPendingMessage = recoveredHistory.some(item => item.id === pendingMessage.id);
+              setMessages([
+                ...recoveredHistory.map(item => item.id === pendingMessage.id
+                  ? { ...item, metadata: { ...(item.metadata || {}), deliveryStatus: "failed", deliveryError: pendingMessage.metadata.deliveryError } }
+                  : item
+                ),
+                ...(!hasPendingMessage ? [pendingMessage] : [])
+              ]);
+            } catch {
+              // Keep the local message visible if the conversation history is offline.
+            }
+          } else {
+            setMessages(pendingMessage ? [pendingMessage] : []);
+          }
         } else if (available.length > 0) {
           const selected = available[0];
           setActiveConversationId(selected.id);
