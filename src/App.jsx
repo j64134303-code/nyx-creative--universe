@@ -281,8 +281,9 @@ export default function App() {
   const [savedProjects, setSavedProjects] = useState([]);
   const [savedProjectsLoading, setSavedProjectsLoading] = useState(false);
   const [savedProjectsError, setSavedProjectsError] = useState("");
-  const [projectConversationIds, setProjectConversationIds] = useState([]);
+  const [savedStudioConversations, setSavedStudioConversations] = useState([]);
   const [projectConversationsLoading, setProjectConversationsLoading] = useState(false);
+  const [savedStudioConversationsError, setSavedStudioConversationsError] = useState("");
   const [activeSharedProjectId, setActiveSharedProjectId] = useState(() => {
     try { return localStorage.getItem("nyx-active-project-id") || ""; } catch { return ""; }
   });
@@ -290,6 +291,7 @@ export default function App() {
   const [activeStudio, setActiveStudio] = useState(null);
   const [workspaceStudioId, setWorkspaceStudioId] = useState(null);
   const [workspaceNewProject, setWorkspaceNewProject] = useState(false);
+  const [workspaceConversationId, setWorkspaceConversationId] = useState(null);
 
   const [page, setPage] = useState("home");
   const [menuSection, setMenuSection] = useState("overview");
@@ -396,43 +398,41 @@ export default function App() {
   }, [page, user]);
 
   useEffect(() => {
-    if ((page !== "projects" && page !== "menu") || !user || !activeSharedProjectId) {
-      setProjectConversationIds([]);
+    const shouldLoadHistory = page === "menu" && menuSection === "history";
+    const shouldLoadProjectThreads = page === "projects" && Boolean(activeSharedProjectId);
+    if ((!shouldLoadHistory && !shouldLoadProjectThreads) || !user) {
+      if (page === "projects" && !activeSharedProjectId) setSavedStudioConversations([]);
       return;
     }
     let active = true;
     setProjectConversationsLoading(true);
+    setSavedStudioConversationsError("");
     (async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("nyx_conversations")
-        .select("id")
+        .select("id, title, studio_id, project_id, conversation_type, created_at, updated_at")
         .eq("user_id", user.id)
-        .eq("project_id", activeSharedProjectId);
+        .order("updated_at", { ascending: false })
+        .limit(200);
+      if (shouldLoadProjectThreads) query = query.eq("project_id", activeSharedProjectId);
+      const { data, error } = await query;
       if (!active) return;
       if (error) {
-        console.error("Could not load project conversations:", error);
-        setProjectConversationIds([]);
+        setSavedStudioConversationsError(error.message || "Could not load saved studio conversations.");
+        setSavedStudioConversations([]);
       } else {
-        const ids = (data || []).map(row => row.id);
-        setProjectConversationIds(ids);
-        const keep = new Set(ids);
-        setConversations(previous => previous.filter(conversation =>
-          conversation.projectId === activeSharedProjectId ||
-          (conversation.cloudConversationId && keep.has(conversation.cloudConversationId))
-        ));
+        setSavedStudioConversations(Array.isArray(data) ? data : []);
       }
       setProjectConversationsLoading(false);
     })();
     return () => { active = false; };
-  }, [page, user, activeSharedProjectId]);
+  }, [page, menuSection, user, activeSharedProjectId]);
 
   const projectRecentConversations = useMemo(() => {
-    const ids = new Set(projectConversationIds);
-    return conversations.filter(conversation =>
-      (conversation.cloudConversationId && ids.has(conversation.cloudConversationId)) ||
-      conversation.projectId === activeSharedProjectId
+    return savedStudioConversations.filter(conversation =>
+      conversation.project_id === activeSharedProjectId
     );
-  }, [conversations, projectConversationIds, activeSharedProjectId]);
+  }, [savedStudioConversations, activeSharedProjectId]);
 
   const selectSharedProject = (id) => {
     setActiveSharedProjectId(id);
@@ -473,6 +473,7 @@ export default function App() {
     if (!studio) return;
     setWorkspaceStudioId(studio.id);
     setWorkspaceNewProject(true);
+    setWorkspaceConversationId(null);
     setActiveStudio(studio);
     setChatSearch("");
     setChatSearchOpen(false);
@@ -483,6 +484,17 @@ export default function App() {
     if (!studio) return;
 
     setWorkspaceNewProject(false);
+    setWorkspaceConversationId(null);
+    setWorkspaceStudioId(studio.id);
+    setActiveStudio(studio);
+    setPage("studio-workspace");
+  };
+
+  const openSavedStudioConversation = (conversation) => {
+    const studio = findStudio(conversation?.studio_id) || STUDIOS[0];
+    if (!conversation?.id) return;
+    setWorkspaceNewProject(false);
+    setWorkspaceConversationId(conversation.id);
     setWorkspaceStudioId(studio.id);
     setActiveStudio(studio);
     setPage("studio-workspace");
@@ -1085,6 +1097,7 @@ export default function App() {
               studioId={workspaceStudioId}
               chatOnly
               newProjectOnStart={workspaceNewProject}
+              initialConversationId={workspaceConversationId}
               onBack={() => setPage("studio")}
               onResearch={openResearch}
             />
@@ -1332,17 +1345,34 @@ export default function App() {
             <>
               <h2>01 — History</h2>
               <p>Your saved conversations. Select one to continue.</p>
-              {conversations.length === 0 ? <div className="nyx-empty-chat"><p>No conversations in history.</p></div> :
-                conversations.map((conversation, index) => {
-                  const studio = findStudio(conversation.studioId);
+              {!user ? <div className="nyx-empty-chat"><p>Sign in to view saved studio history.</p></div> :
+                projectConversationsLoading ? <p>Loading saved studio conversations…</p> :
+                savedStudioConversationsError ? <p className="nyx-chat-error">{savedStudioConversationsError}</p> :
+                savedStudioConversations.length === 0 ? <div className="nyx-empty-chat"><p>No saved studio conversations yet.</p></div> :
+                savedStudioConversations.map((conversation, index) => {
+                  const studio = findStudio(conversation.studio_id);
                   return <div className="nyx-project-item" key={conversation.id}>
-                    <button type="button" onClick={() => openConversation(conversation)}>
+                    <button type="button" onClick={() => openSavedStudioConversation(conversation)}>
                       <span className="nyx-menu-number">{String(index + 1).padStart(2, "0")}</span>
-                      <span><strong>{conversation.title || "New conversation"}</strong><small>{studio?.name || "Studio"} · {formatDate(conversation.updatedAt)}</small></span>
+                      <span><strong>{conversation.title || "New conversation"}</strong><small>{studio?.name || "Studio"} · {formatDate(conversation.updated_at)}</small></span>
                     </button>
-                    <button type="button" onClick={() => deleteConversation(conversation.id)} aria-label="Delete conversation"><Trash2 size={16} /></button>
                   </div>;
                 })}
+              {conversations.length > 0 ? (
+                <>
+                  <h3>Older device-only chats</h3>
+                  {conversations.map((conversation, index) => {
+                    const studio = findStudio(conversation.studioId);
+                    return <div className="nyx-project-item" key={"local-" + conversation.id}>
+                      <button type="button" onClick={() => openConversation(conversation)}>
+                        <span className="nyx-menu-number">{String(index + 1).padStart(2, "0")}</span>
+                        <span><strong>{conversation.title || "New conversation"}</strong><small>{studio?.name || "Studio"} · {formatDate(conversation.updatedAt)}</small></span>
+                      </button>
+                      <button type="button" onClick={() => deleteConversation(conversation.id)} aria-label="Delete conversation"><Trash2 size={16} /></button>
+                    </div>;
+                  })}
+                </>
+              ) : null}
             </>
           ) : menuSection === "projects" ? (
             <>
@@ -1492,22 +1522,15 @@ export default function App() {
           ) : projectRecentConversations.length === 0 ? (
             <div className="nyx-empty-chat"><p>No conversations are linked to this project yet.</p></div>
           ) : projectRecentConversations.map(conversation => {
-            const studio = findStudio(conversation.studioId);
+            const studio = findStudio(conversation.studio_id);
             return (
               <div className="nyx-project-item" key={conversation.id}>
-                <button type="button" onClick={() => openConversation(conversation)}>
+                <button type="button" onClick={() => openSavedStudioConversation(conversation)}>
                   <FolderOpen size={19} />
                   <span>
-                    <strong>{conversation.title}</strong>
-                    <small>{studio?.name || "Studio"} · {formatDate(conversation.updatedAt)}</small>
+                    <strong>{conversation.title || "New conversation"}</strong>
+                    <small>{studio?.name || "Studio"} · {formatDate(conversation.updated_at)}</small>
                   </span>
-                </button>
-                <button
-                  onClick={() => deleteConversation(conversation.id)}
-                  title="Delete conversation"
-                  aria-label="Delete conversation"
-                >
-                  <Trash2 size={16} />
                 </button>
               </div>
             );
