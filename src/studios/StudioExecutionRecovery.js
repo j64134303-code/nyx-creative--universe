@@ -1,0 +1,154 @@
+import { orderStudioOperations } from "./StudioExecutionPipeline.js";
+
+const DEFAULT_STUDIO_ORDER = [
+  "research", "characters", "books", "voice", "music", "audio",
+  "animation", "comedy", "film", "games", "audiobooks", "marketing"
+];
+
+function rowAssets(row, assets) {
+  const ids = new Set(Array.isArray(row?.asset_ids) ? row.asset_ids : []);
+  return (Array.isArray(assets) ? assets : []).filter(asset =>
+    ids.has(asset?.id) && (asset.studio_id || asset.studioId) === row.studio_id
+  );
+}
+
+/**
+ * Music and Books deliberately wait for an explicit completion callback after
+ * saving their full deliverable set. If the browser closed after the files were
+ * saved but before that callback reached the ledger, safely reconcile the
+ * already-verified files instead of regenerating them.
+ */
+export function hasCompleteExplicitStudioOutputSet(row, assets) {
+  if (!row?.handoff_ready) return false;
+  const owned = rowAssets(row, assets);
+  const types = new Set(owned.map(asset => String(asset.metadata?.deliverableType || "")));
+  if (row.studio_id === "books") {
+    return types.has("editable-book-manuscript") && types.has("ebook-epub");
+  }
+  if (row.studio_id === "music") {
+    return types.has("generated-beat-wav") ||
+      (types.has("instrumental-arrangement-mix-wav") && types.has("instrumental-arrangement-stem"));
+  }
+  return false;
+}
+
+/**
+ * Rebuild a browser execution queue from the durable ledger. Only runs that
+ * contain the versioned snapshot written by the current runner are resumable;
+ * older ledger rows are left untouched rather than guessed or replayed.
+ */
+export function buildStudioRecoveryQueue({ rows, assets, projectId }) {
+  const sourceRows = Array.isArray(rows) ? rows : [];
+  if (!sourceRows.length || !projectId) return null;
+  const runId = sourceRows[0]?.production_run_id;
+  if (!runId) return null;
+  const runRows = sourceRows.filter(row => row.production_run_id === runId);
+  const snapshotRow = runRows.find(row =>
+    row.details?.schemaVersion === 1 &&
+    row.details?.runSnapshot?.baseExecution?.id === runId
+  );
+  const snapshot = snapshotRow?.details?.runSnapshot;
+  if (!snapshot?.baseExecution?.plan?.operations?.length) return null;
+
+  const ledgerOperations = runRows.map(row => {
+    const saved = row.details?.operationSnapshot;
+    if (!saved?.studioId || !saved?.operation) return null;
+    return {
+      ...saved,
+      ledgerExecutionId: row.execution_id,
+      ledgerState: {
+        status: row.status,
+        execution_mode: row.execution_mode || null,
+        error_code: row.error_code || null,
+        error_message: row.error_message || null,
+        asset_ids: Array.isArray(row.asset_ids) ? row.asset_ids : [],
+        handoff_ready: row.handoff_ready === true,
+        started_at: row.started_at || null,
+        finished_at: row.finished_at || null,
+        details: row.details || {}
+      }
+    };
+  }).filter(Boolean);
+  if (!ledgerOperations.length) return null;
+
+  const rowByExecutionId = new Map(runRows.map(row => [row.execution_id, row]));
+  const completedOperations = [];
+  const failedOperations = [];
+  const pendingOperations = [];
+  const skippedOperations = [];
+  const errors = [];
+
+  for (const operation of ledgerOperations) {
+    const row = rowByExecutionId.get(operation.ledgerExecutionId);
+    if (!row) continue;
+    if (row.status === "succeeded" ||
+        (row.status === "dispatched" && hasCompleteExplicitStudioOutputSet(row, assets))) {
+      operation.ledgerState.status = "succeeded";
+      completedOperations.push({
+        studioId: operation.studioId,
+        operation: operation.operation,
+        completionType: row.status === "succeeded" ? "verified-saved-artifact" : "reconciled-saved-artifact"
+      });
+      continue;
+    }
+    if (row.status === "failed" || row.status === "skipped") {
+      failedOperations.push({
+        studioId: operation.studioId,
+        operation: operation.operation,
+        reason: row.error_code || row.status
+      });
+      if (row.status === "skipped") skippedOperations.push({
+        studioId: operation.studioId,
+        operation: operation.operation,
+        blockedBy: row.error_message || "dependency_failed"
+      });
+      if (row.error_message) errors.push(operation.studioId + ": " + row.error_message);
+      continue;
+    }
+    if (row.status === "planned" || row.status === "dispatched") {
+      if (row.status === "dispatched") {
+        operation.ledgerState = {
+          ...operation.ledgerState,
+          status: "planned",
+          error_code: null,
+          error_message: null,
+          started_at: null,
+          finished_at: null
+        };
+      }
+      pendingOperations.push(operation);
+    }
+  }
+
+  const queueOperations = orderStudioOperations(
+    pendingOperations.filter(operation => operation.studioId !== "film" && operation.studioId !== "characters"),
+    DEFAULT_STUDIO_ORDER
+  );
+  const savedAssets = (Array.isArray(assets) ? assets : []).filter(asset =>
+    asset?.id &&
+    asset.metadata?.productionRunId === runId &&
+    asset.metadata?.artifactValidation?.valid !== false
+  );
+  const characterRow = runRows.find(row => row.studio_id === "characters" && row.status === "succeeded");
+  const characterAssetIds = Array.isArray(characterRow?.asset_ids) ? characterRow.asset_ids : [];
+
+  return {
+    id: runId,
+    baseExecution: snapshot.baseExecution,
+    ledgerOperations,
+    requireAllStudioOutputs: new Set(ledgerOperations.map(operation => operation.studioId)).size === 12,
+    operations: queueOperations,
+    nextIndex: 0,
+    savedAssets,
+    failedOperations,
+    completedOperations,
+    skippedOperations,
+    errors,
+    ledgerErrors: [],
+    knownAssets: Array.isArray(assets) ? assets : [],
+    productionManifest: snapshot.productionManifest || snapshot.baseExecution.productionManifest || null,
+    characterAssetIds,
+    projectId,
+    filmCommand: snapshot.filmCommand || null
+  };
+}
