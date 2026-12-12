@@ -5509,7 +5509,7 @@ function buildDeterministicAllStudioFallback(
     "Reveal the result in a wider frame. Let the final image breathe. Voice-over: " + narrationScript,
     "END CARD: " + title
   ].join("\n\n");
-  const comedyText = "COMEDY & ENTERTAINMENT REVIEW\\nReview the actual story in the creator's brief and identify one character-led moment of levity only if it fits " + storyTone + ". Keep timing, reaction and performance consistent with the established characters. If humour conflicts with the genre or stakes, do not insert a joke; provide a pacing and performance note instead. Creator brief: " + brief.slice(0, 500);
+  const comedyText = "COMEDY & ENTERTAINMENT REVIEW\nReview the actual story in the creator's brief and identify one character-led moment of levity only if it fits " + storyTone + ". Keep timing, reaction and performance consistent with the established characters. If humour conflicts with the genre or stakes, do not insert a joke; provide a pacing and performance note instead. Creator brief: " + brief.slice(0, 500);
   const marketingText = "HOOK: " + title + " — a small choice can change what happens next.\n\nCAPTION: " + title + " follows " + leadCharacterName + " through a story of " + storyTone + " choices, real challenges and a result worth sharing.\n\nCTA: Watch the film, share the moment that stayed with you, and pass the story on.\n\nFORMAT: Vertical short-film launch · teaser caption · story post.";
   const audiobookText = storyText + "\n\nPERFORMANCE NOTES\nNarrate with clear character distinction, natural pauses between scenes and a restrained emotional build. Pronounce character names consistently. Keep the final line warm and unhurried.";
   const deterministicDeliverables = [
