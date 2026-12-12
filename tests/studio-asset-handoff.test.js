@@ -33,7 +33,7 @@ test("specialist studios execute one at a time and Film waits for confirmed save
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /function dispatchNextStudioOperation\(\)/);
   assert.match(workspace, /activeStudioOperationRef\.current = \{ executionId, ledgerExecutionId: operation\.ledgerExecutionId, studioId: operation\.studioId/);
-  assert.match(workspace, /function handleStudioProjectAssetSaved\(asset\)/);
+  assert.match(workspace, /function handleStudioProjectAssetSaved\\(asset, sourceExecutionId = null\\)/);
   assert.match(workspace, /listProjectAssets\(\{ projectId: activeProjectId \}\)/);
   assert.match(workspace, /dispatchNextStudioOperation\(\)/);
   assert.match(workspace, /studioExecutionQueueRef\.current\.filmCommand = nextFilmEditCommand/);
@@ -41,7 +41,7 @@ test("specialist studios execute one at a time and Film waits for confirmed save
   assert.match(workspace, /generatedVisualAssets\.map\(asset => asset\.id\)/);
   assert.match(workspace, /audioAssetIds/);
   assert.match(workspace, /Independent stages will continue; dependent stages and Film export will be held/);
-  assert.match(workspace, /onProjectSaved=\{handleStudioProjectAssetSaved\}/);
+  assert.match(workspace, /onProjectSaved=\\{asset => handleStudioProjectAssetSaved\\(asset, studioExecution\\?\\.id \\|\\| null\\)\\}/);
 });
 
 test("dependent Audio and Animation operations receive saved upstream asset IDs", async () => {
