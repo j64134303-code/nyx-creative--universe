@@ -58,9 +58,15 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
         typeof item.content === "string" && item.content.trim() &&
         /audiobook|narration/i.test(String(item.type || "") + " " + String(item.title || ""))
       );
-      if (!deliverable) { const reason="No audiobook-ready narration text was returned."; setError("Audiobook Studio received the task, but "+reason); onOperationFailed?.({studioId:"audiobooks",operation:operation.operation,error:reason}); return; }
-      const nextTitle = String(deliverable.title || params.title || title).trim();
-      const text = String(deliverable.content).trim();
+      const parameterText = [params.narrationScript, params.script, params.chapterText, params.manuscriptText, params.content, params.text]
+        .find(value => typeof value === "string" && value.trim().length >= 240);
+      const responseText = String(execution.output?.response || "").trim();
+      const usableResponse = responseText.length >= 400 &&
+        !/prepared the production work order|deliverable.*pending|studios? (?:are|is) preparing|recovered the production/i.test(responseText);
+      const narrationText = String(deliverable?.content || parameterText || (usableResponse ? responseText : "")).trim();
+      if (!narrationText) { const reason="No audiobook-ready narration text was returned in the assigned deliverable, parameters or complete response."; setError("Audiobook Studio received the task, but "+reason); onOperationFailed?.({studioId:"audiobooks",operation:operation.operation,error:reason}); return; }
+      const nextTitle = String(deliverable?.title || params.title || title).trim();
+      const text = narrationText;
       setTitle(nextTitle);
       setChapters([{ title: nextTitle, text }]);
       if (!projectId) { const reason="No project is available to save the audiobook narration."; setError("The narration text is ready, but "+reason); onOperationFailed?.({studioId:"audiobooks",operation:operation.operation,error:reason}); return; }
@@ -68,7 +74,7 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
         setBusy("save"); setError(""); setStatus("Saving audiobook-ready narration to NYX Project Files…");
         try {
           const file = new File([text], fileBase(nextTitle) + "-narration.md", { type: "text/markdown;charset=utf-8" });
-          const asset = await saveProjectAsset({ projectId, studioId: "audiobooks", file, assetType: "document", metadata: { deliverableType: "audiobook-ready-script", title: nextTitle, createdFromChat: true } });
+          const asset = await saveProjectAsset({ projectId, studioId: "audiobooks", file, assetType: "document", metadata: { deliverableType: "audiobook-ready-script", title: nextTitle, createdFromChat: true, productionRunId: execution.productionRunId || null, studioExecutionId: execution.id, studioOperation: operation.operation } });
           onProjectSaved?.(asset);
           setStatus("Audiobook-ready narration saved to NYX Project Files.");
         } catch (err) { setError(err.message || "Audiobook narration text could not be saved."); setStatus(""); onOperationFailed?.({studioId:"audiobooks",operation:operation.operation,error:err.message||"Audiobook narration save failed."}); }
