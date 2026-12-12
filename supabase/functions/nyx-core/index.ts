@@ -5505,6 +5505,58 @@ function buildDeterministicAllStudioFallback(
   return parsed;
 }
 
+function completeExplicitAllStudioExecutionPlan(
+  context: RequestContext,
+  parsed: NYXStructuredOutput
+): NYXStructuredOutput {
+  // An explicit request to use all twelve studios is a hard coverage
+  // requirement, not a suggestion to the AI planner. Preserve its useful
+  // assignments, then fill only studios it omitted with registered fallback
+  // operations so a partial non-empty plan cannot silently bypass studios.
+  const completePlan = buildDeterministicAllStudioFallback(context);
+  if (!completePlan) return parsed;
+
+  const existingPlan = parsed.executionPlan || completePlan.executionPlan;
+  const existingOperations = Array.isArray(existingPlan.operations)
+    ? existingPlan.operations
+    : [];
+  const assignedStudios = new Set(existingOperations.map(operation => operation.studioId));
+  const missingOperations = completePlan.executionPlan.operations.filter(operation =>
+    operation.studioId !== "film" && !assignedStudios.has(operation.studioId)
+  );
+  const hasFilmRenderOperation = existingOperations.some(operation =>
+    operation.studioId === "film" &&
+    ["create_timeline", "render_video", "generate_video"].includes(operation.operation)
+  );
+  const missingFilmRender = hasFilmRenderOperation
+    ? []
+    : completePlan.executionPlan.operations.filter(operation =>
+        operation.studioId === "film" &&
+        ["create_timeline", "render_video", "generate_video"].includes(operation.operation)
+      ).slice(0, 1);
+  const operations = [...existingOperations, ...missingOperations, ...missingFilmRender];
+  const leadStudio = "film";
+  const supportingStudios = [...new Set([
+    ...(Array.isArray(existingPlan.supportingStudios) ? existingPlan.supportingStudios : []),
+    ...completePlan.executionPlan.supportingStudios,
+    ...operations.map(operation => operation.studioId)
+  ])].filter(studioId => studioId !== leadStudio);
+
+  return {
+    ...parsed,
+    productionStatus: "preparing",
+    executionPlan: {
+      ...existingPlan,
+      mode: "create",
+      leadStudio,
+      supportingStudios,
+      preserveExistingAssets: false,
+      researchRequired: operations.some(operation => operation.studioId === "research"),
+      operations
+    }
+  };
+}
+
 async function generateNYXStructuredResponse(
   context: RequestContext,
   orchestration: Orchestration,
@@ -5672,6 +5724,7 @@ async function generateNYXStructuredResponse(
     const deterministicPlan = buildDeterministicAllStudioFallback(context);
     if (deterministicPlan) parsed = deterministicPlan;
   }
+  parsed = completeExplicitAllStudioExecutionPlan(context, parsed);
 
   const hasContentDeliverable = (pattern: RegExp, minimumCharacters = 41) => parsed.deliverables.some(item =>
     isPlainObject(item) &&
