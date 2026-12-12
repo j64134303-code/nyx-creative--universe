@@ -2368,6 +2368,6 @@ test("a failed Books handoff cannot block unrelated studios, while Audiobooks st
 
 test("Books preflight requires the same minimum chapter length as the Books workspace", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.match(core, /hasContentDeliverable\(\/book\|chapter\|manuscript\|novel\|short\?\.story\/i, 400\)/);
+  assert.ok(core.includes("hasContentDeliverable(/book|chapter|manuscript|novel|short.?story/i, 400)"));
   assert.match(core, /maxTokens: 8_192/);
 });
