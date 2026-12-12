@@ -47,7 +47,7 @@ test("new chats expose the conversational surface while keeping production engin
 test("a new chat does not auto-open a prior studio conversation", () => {
   const workspace = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /if \(newProjectOnStart \|\| studioId === "film"\)/);
-    assert.match(workspace, /\}, \[studioId, newProjectOnStart, initialConversationId\]\););
+  assert.match(workspace, /\}, \[studioId, newProjectOnStart, initialConversationId\]\);/);
 });
 
 test("character rendering can use the creator brief when the planner omits visualPrompt", () => {
