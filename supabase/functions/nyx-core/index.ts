@@ -5557,12 +5557,32 @@ async function generateNYXStructuredResponse(
 
   // Preserve enough of the request, operation contract and project context
   // for a full structured plan; the old 7k limit discarded the executor map.
-  let result = await runNYXIntelligence(
-    messages,
-    { maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }
-  );
-
-  let parsed = parseNYXOutput(result.content);
+  let result: NYXProviderResult;
+  let parsed: NYXStructuredOutput;
+  try {
+    result = await runNYXIntelligence(
+      messages,
+      { maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }
+    );
+    parsed = parseNYXOutput(result.content);
+  } catch (providerError) {
+    // A provider outage must not strand an explicit all-studio production.
+    // Use the validated local work-order builder only after Groq/OpenRouter
+    // have actually been attempted; the client-side studio executors still
+    // have to save and verify every real artifact before it counts complete.
+    const deterministicPlan = buildDeterministicAllStudioFallback(context);
+    if (!deterministicPlan) throw providerError;
+    console.warn("NYX AI planner unavailable; using deterministic execution recovery", {
+      leadStudio: context.studio.id,
+      operationCount: deterministicPlan.executionPlan.operations.length,
+      error: providerError instanceof Error ? providerError.message.slice(0, 240) : "Unknown provider error"
+    });
+    return {
+      parsed: deterministicPlan,
+      provider: "local",
+      model: "nyx-deterministic-work-order-v1"
+    };
+  }
 
   // Recover planner-format failures before returning an empty work order.
   // A roster or prose-only answer is not executable: ask the same provider
