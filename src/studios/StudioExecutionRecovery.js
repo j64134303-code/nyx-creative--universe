@@ -103,6 +103,17 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId }) {
         blockedBy: row.error_message || "dependency_failed"
       });
       if (row.error_message) errors.push(operation.studioId + ": " + row.error_message);
+      // Explicit continuation is a recovery action: retry failed work and
+      // re-evaluate formerly skipped dependents after upstream stages complete.
+      operation.ledgerState = {
+        ...operation.ledgerState,
+        status: "planned",
+        error_code: null,
+        error_message: null,
+        started_at: null,
+        finished_at: null
+      };
+      pendingOperations.push(operation);
       continue;
     }
     if (row.status === "planned" || row.status === "dispatched") {
@@ -121,7 +132,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId }) {
   }
 
   const queueOperations = orderStudioOperations(
-    pendingOperations.filter(operation => operation.studioId !== "film" && operation.studioId !== "characters"),
+    pendingOperations.filter(operation => operation.studioId !== "film"),
     DEFAULT_STUDIO_ORDER
   );
   const savedAssets = (Array.isArray(assets) ? assets : []).filter(asset =>
