@@ -1195,11 +1195,12 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       });
       const selectedProfile = await findSupportedMp4ExportProfile({
         profiles,
+        codecs: ["avc", "vp9", "vp8"],
         canEncodeVideo,
         createQuality: bitrate => new Quality({ bitrate })
       });
       if (!selectedProfile) {
-        throw new Error("This browser does not expose a usable H.264 video encoder for NYX MP4 export, even at the lowest supported profile. Update Chrome or use a browser/device with H.264 WebCodecs support. NYX has not started the export.");
+        throw new Error("This browser does not expose an MP4-compatible video encoder (H.264, VP9 or VP8). NYX checked smaller mobile export profiles and could not start a playable MP4 on this device.");
       }
       width = selectedProfile.width;
       height = selectedProfile.height;
@@ -1207,6 +1208,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       videoQuality = new Quality({ bitrate: selectedProfile.bitrate });
       if (width !== requestedWidth || height !== requestedHeight || frameRateValue !== clamp(frameRate, 12, 60)) {
         setMessage("Your device needs a lighter export profile. NYX will render at " + width + " × " + height + " (" + frameRateValue + " fps) and keep your original aspect ratio and audio.");
+      } else if (selectedProfile.codec !== "avc") {
+        setMessage("Your phone does not expose H.264 encoding. NYX is using " + selectedProfile.codec.toUpperCase() + " inside an MP4 container and will verify playback before saving.");
       }
       canvas.width = width;
       canvas.height = height;
@@ -1434,21 +1437,34 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       }
       output = new Output({ format: new Mp4OutputFormat(), target: outputTarget });
       videoSource = new CanvasSource(canvas, {
-        codec: "avc",
+        codec: selectedProfile.codec || "avc",
         quality: videoQuality
       });
       output.addVideoTrack(videoSource, { frameRate: frameRateValue });
       let encoderError = null;
       const mixedAudioTrack = stream.getAudioTracks?.()[0];
       if (mixedAudioTrack) {
-        const supportsAac = await canEncodeAudio("aac", {
-          numberOfChannels: 2,
-          sampleRate: audioContext?.sampleRate || 48000,
-          quality: audioQuality
-        });
-        if (!supportsAac) throw new Error("This device or browser cannot encode AAC audio for the MP4. Update Chrome or remove audio tracks only if you intentionally want a silent video. NYX has not started audio encoding.");
+        let selectedAudioCodec = null;
+        for (const codec of ["aac", "opus"]) {
+          try {
+            const supported = await canEncodeAudio(codec, {
+              numberOfChannels: 2,
+              sampleRate: audioContext?.sampleRate || 48000,
+              quality: audioQuality
+            });
+            if (supported) { selectedAudioCodec = codec; break; }
+          } catch {
+            // Test the next MP4-compatible audio codec on this device.
+          }
+        }
+        if (!selectedAudioCodec) throw new Error("This device cannot encode AAC or Opus audio for the MP4. NYX stopped rather than exporting a silent film.");
+        if (selectedAudioCodec === "opus" && selectedProfile.codec !== "avc") {
+          setMessage("NYX is using " + selectedProfile.codec.toUpperCase() + " video with Opus audio in MP4; the completed file must pass playback verification before it is saved.");
+        } else if (selectedAudioCodec === "opus") {
+          setMessage("NYX is keeping H.264 video and using Opus audio in MP4; the completed file must pass playback verification before it is saved.");
+        }
         audioTrackSource = new MediaStreamAudioTrackSource(mixedAudioTrack, {
-          codec: "aac",
+          codec: selectedAudioCodec,
           quality: audioQuality
         });
         output.addAudioTrack(audioTrackSource);
@@ -3335,7 +3351,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         <div><strong>NYX Video Editor · Working timeline</strong><small>{clips.length} clips · {duration.toFixed(1)} seconds</small></div>
         <span className="nyx-editor-ready">Browser render</span>
       </div>
-      <p className="nyx-editor-help">Build a video timeline, mix separate music, dialogue and sound-effect tracks, add titles and colour looks, then export MP4 when your browser supports it or WebM otherwise.</p>
+      <p className="nyx-editor-help">Build a video timeline, mix separate music, dialogue and sound-effect tracks, add titles and colour looks, then export a playback-verified MP4 using the best encoder supported by this device.</p>
       <div className="nyx-editor-history-controls"><button type="button" onClick={undoEditor} disabled={!historyCount}>↶ Undo</button><button type="button" onClick={redoEditor} disabled={!redoCount}>↷ Redo</button><small>Up to 60 editing steps</small></div>
       <div className="nyx-editor-project-save"><button type="button" onClick={saveEditableProject} disabled={!projectId || !onSaveProject}>Save editable project to NYX</button>{projectSaveStatus && <small>{projectSaveStatus}</small>}</div>
       <div className="nyx-editor-export-options">
