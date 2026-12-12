@@ -131,3 +131,13 @@ test("studio production workspaces stay bound to the project that owns their exe
   assert.match(workspace, /asset\.project_id !== queue\.projectId/);
   assert.match(workspace, /was not handed to the wrong project/);
 });
+
+
+test("a plain Film chat confirmation resumes an unfinished saved run instead of planning a new request", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /shortContinuationAcknowledgement = \/\^\(\?:ok\(\?:ay\)\?/);
+  assert.match(workspace, /explicitResumeRequest = studioId === "film" && \(\s*shortContinuationAcknowledgement/);
+  assert.match(workspace, /if \(explicitResumeRequest && projectForRequest\)/);
+  assert.match(workspace, /NYX did not create a new run/);
+});
