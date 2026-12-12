@@ -2832,3 +2832,43 @@ p { color: var(--muted); line-height: 1.7; }
   font-size: 12px;
   letter-spacing: .04em;
 }
+
+
+/* Private saved-video library shown by the Reels navigation item. */
+.nyx-reels-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+.nyx-reel-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(167,139,250,.2);
+  border-radius: 14px;
+  background: rgba(20,13,30,.86);
+}
+.nyx-reel-card video {
+  display: block;
+  width: 100%;
+  max-height: 72vh;
+  aspect-ratio: 9 / 16;
+  object-fit: contain;
+  background: #050308;
+}
+.nyx-reel-caption {
+  display: grid;
+  gap: 5px;
+  padding: 11px 12px;
+}
+.nyx-reel-caption strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #eee6f7;
+  font-size: 13px;
+}
+.nyx-reel-caption small {
+  color: var(--nyx-muted, #a69bb5);
+  font-size: 11px;
+}
