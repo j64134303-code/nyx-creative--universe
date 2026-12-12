@@ -16,6 +16,7 @@ import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, 
 import { orderStudioOperations, selectStudioHandoffAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation } from "./StudioExecutionPipeline.js";
 import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioProductionContract.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
+import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
 
 async function createSpecialistDocumentPreview(asset) {
   const mime = String(asset?.mime_type || "").toLowerCase();
@@ -681,8 +682,7 @@ export default function StudioWorkspace({
 
   async function handleStudioOperationCompleted(result) {
     const active = activeStudioOperationRef.current;
-    if (!active || active.studioId !== result?.studioId || active.operation !== result?.operation ||
-        (result?.executionId && active.executionId !== result.executionId)) return;
+    if (!isStudioExecutionCallbackCurrent(active, result)) return;
     clearStudioExecutionTimeout();
     activeStudioOperationRef.current = null;
     const queue = studioExecutionQueueRef.current;
@@ -762,7 +762,7 @@ export default function StudioWorkspace({
     const currentActive = activeStudioOperationRef.current;
     // A late save from an earlier workspace must never inherit the identity of
     // whichever operation happens to be active now.
-    const active = currentActive && (!sourceExecutionId || currentActive.executionId === sourceExecutionId)
+    const active = isStudioExecutionOwner(currentActive, sourceExecutionId, asset.metadata?.studioExecutionId)
       ? currentActive
       : null;
     const savedStudioId = asset.studio_id || asset.studioId || active?.studioId || "";
@@ -859,9 +859,11 @@ export default function StudioWorkspace({
     }
 
     const currentOperation = activeStudioOperationRef.current;
-    const activeOperation = currentOperation && (!sourceExecutionId || currentOperation.executionId === sourceExecutionId)
-      ? currentOperation
-      : null;
+    const activeOperation = isStudioExecutionOwner(
+      currentOperation,
+      sourceExecutionId,
+      contractAsset.metadata?.studioExecutionId || asset.metadata?.studioExecutionId || null
+    ) ? currentOperation : null;
     const currentQueue = studioExecutionQueueRef.current;
     const savedOwnerStudioId = contractAsset.studio_id || contractAsset.studioId;
     if (!artifactValidation.valid) {
