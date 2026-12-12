@@ -1830,8 +1830,15 @@ export default function StudioWorkspace({
       let plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
       // Generic AI-video work orders use NYX's local Film pipeline; no paid service is started.
       const originalFilmBrief = buildOriginalVideoPrompt(projectHistoryMessages, creatorMessage);
-      const requestedBriefDurationMatch = originalFilmBrief.match(/\b(\d+(?:\.\d+)?)\s*[- ]?\s*(?:seconds?|secs?|s)\b/i);
-      const requestedBriefMinuteMatch = originalFilmBrief.match(/\b(\d+(?:\.\d+)?)\s*[- ]?\s*(?:minutes?|mins?)\b/i);
+      const durationBriefs = [
+        ...(Array.isArray(projectHistoryMessages) ? projectHistoryMessages : []),
+        { role: "user", content: creatorMessage }
+      ].filter(item => item?.role === "user" && typeof item.content === "string").map(item => item.content);
+      const explicitDurationBrief = [...durationBriefs].reverse().find(brief =>
+        /\\b\\d+(?:\\.\\d+)?\\s*[- ]?\\s*(?:seconds?|secs?|s|minutes?|mins?)\\b/i.test(brief)
+      ) || originalFilmBrief;
+      const requestedBriefDurationMatch = explicitDurationBrief.match(/\\b(\\d+(?:\\.\\d+)?)\\s*[- ]?\\s*(?:seconds?|secs?|s)\\b/i);
+      const requestedBriefMinuteMatch = explicitDurationBrief.match(/\\b(\\d+(?:\\.\\d+)?)\\s*[- ]?\\s*(?:minutes?|mins?)\\b/i);
       const requestedBriefDuration = requestedBriefDurationMatch
         ? Number(requestedBriefDurationMatch[1])
         : requestedBriefMinuteMatch ? Number(requestedBriefMinuteMatch[1]) * 60 : null;
