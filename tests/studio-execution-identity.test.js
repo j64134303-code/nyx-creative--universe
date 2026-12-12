@@ -56,7 +56,7 @@ test("mobile foreground and reconnect events retry interrupted-run recovery", as
   assert.match(workspace, /window\.addEventListener\("pageshow", resumeInterruptedRun\)/);
   assert.match(workspace, /window\.addEventListener\("online", resumeInterruptedRun\)/);
   assert.match(workspace, /document\.addEventListener\("visibilitychange", resumeInterruptedRun\)/);
-  assert.match(workspace, /const staleAfterMs = active\?\.studioId === "film" \? 240000 : 90000/);
+  assert.match(workspace, /const staleAfterMs = active\?\.studioId === "film" \? 240000 : \["voice", "books", "audiobooks"\]\.includes\(active\?\.studioId\) \? 140000 : 90000/);
   assert.match(workspace, /Date\.now\(\) - startedAt >= staleAfterMs/);
   assert.match(workspace, /studioRecoveryPulse\]/);
 });
@@ -67,4 +67,19 @@ test("the completed Film command is persisted after its final parameters are ass
   const assignment = workspace.indexOf("studioExecutionQueueRef.current.filmCommand = nextFilmEditCommand");
   const snapshot = workspace.indexOf("persistStudioLedger(activeQueue, operation", assignment);
   assert.ok(assignment >= 0 && snapshot > assignment);
+});
+
+test("specialist queue dispatch begins only after the Film command is attached", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  const assignment = workspace.indexOf("studioExecutionQueueRef.current.filmCommand = nextFilmEditCommand");
+  const dispatch = workspace.indexOf("if (studioExecutionQueueRef.current && !activeStudioOperationRef.current)", assignment);
+  assert.ok(assignment >= 0 && dispatch > assignment);
+  assert.match(workspace, /conversationId: queue\.conversationId \|\| null/);
+});
+
+test("Voice, Books and Audiobook receive a bounded longer timeout than ordinary studio jobs", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /\["voice", "books", "audiobooks"\]\.includes\(operation\.studioId\) \? 140000 : 90000/);
 });
