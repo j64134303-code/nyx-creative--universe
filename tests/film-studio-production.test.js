@@ -140,9 +140,9 @@ test("Film timeline encodes verified MP4 with WebCodecs and saves project export
   assert.match(editor, /const evenDimension = value => Math\.max\(2, Math\.round\(value \/ 2\) \* 2\)/);
   assert.match(editor, /findSupportedMp4ExportProfile\(/);
   assert.match(editor, /buildMp4ExportProfiles\(/);
-  assert.match(editor, /canEncodeAudio\("aac"/);
-  assert.match(editor, /usable H\.264 video encoder for NYX MP4 export/);
-  assert.match(editor, /cannot encode AAC audio for the MP4/);
+  assert.match(editor, /for \(const codec of \["aac", "opus"\]\)/);
+  assert.match(editor, /MP4-compatible video encoder \(H\.264, VP9 or VP8\)/);
+  assert.match(editor, /cannot encode AAC or Opus audio for the MP4/);
   assert.match(editor, /import\("mediabunny"\)/);
   assert.match(editor, /new Output\(\{ format: new Mp4OutputFormat\(\), target: outputTarget \}\)/);
   assert.match(editor, /new CanvasSource\(canvas/);
