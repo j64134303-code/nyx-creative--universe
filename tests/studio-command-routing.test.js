@@ -267,6 +267,29 @@ test("Film and Character engines are invoked by their dedicated execution paths"
  assert.ok(core.includes("handleCharacterImageGenerationRequest"));
 });
 
+test("explicit all-twelve requests fill planner omissions even when the AI returned a partial non-empty plan", () => {
+ assert.match(core, /function completeExplicitAllStudioExecutionPlan\(/);
+ assert.match(core, /parsed = completeExplicitAllStudioExecutionPlan\(context, parsed\)/);
+ const start = core.indexOf("function completeExplicitAllStudioExecutionPlan");
+ const end = core.indexOf("async function generateNYXStructuredResponse", start);
+ const helper = core.slice(start, end);
+ for (const studio of ["research","characters","books","voice","music","audio","animation","comedy","film","games","audiobooks","marketing"]) {
+  assert.ok(helper.includes('"'+studio+'"') || helper.includes("studioId"), "all-studio coverage must include "+studio);
+ }
+ assert.match(helper, /missingOperations/);
+ assert.match(helper, /supportingStudios/);
+ assert.match(helper, /hasFilmRenderOperation/);
+});
+
+test("saving a handoff signs only the new asset instead of re-signing the entire project on mobile", () => {
+ const start = workspace.indexOf("async function handleStudioProjectAssetSaved");
+ const end = workspace.indexOf("// Resume the newest interrupted production run", start);
+ const handler = workspace.slice(start, end);
+ assert.match(handler, /createSignedUrl\(contractAsset\.storage_path, 60 \* 10\)/);
+ assert.match(handler, /refreshedAssetRecord/);
+ assert.doesNotMatch(handler, /listProjectAssets\(\{ projectId: activeProjectId \}\)/);
+});
+
 test("all twelve canonical studios resolve to their registered execution engine",()=>{
  const expected={
   film:["FilmTimelineEditor","FilmProceduralVisuals.js","create_timeline"],
