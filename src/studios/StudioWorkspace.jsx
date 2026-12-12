@@ -1215,7 +1215,10 @@ export default function StudioWorkspace({
         if (!active) return;
         setConversations(available);
         if (initialConversationId) {
-          const selected = available.find(item => item.id === initialConversationId);
+          // Explicit app History selection may target an older conversation
+          // hidden from the workspace's default recent list. It remains
+          // accessible by its exact saved ID.
+          const selected = rows.find(item => item.id === initialConversationId);
           if (!selected) {
             setActiveConversationId(null);
             setMessages([]);
