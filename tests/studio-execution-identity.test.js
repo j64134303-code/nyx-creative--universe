@@ -93,6 +93,8 @@ test("chat shows and preserves a pending user message before network persistence
   assert.match(workspace, /nyx-studio-pending-message-v1-/);
   assert.match(workspace, /deliveryStatus: "failed"/);
   assert.match(workspace, /Not saved — your message is kept on this device/);
+  assert.match(workspace, /handleSubmit\(null, item\.content\)/);
+  assert.match(workspace, /!\["sending", "failed"\]\.includes\(item\.metadata\?\.deliveryStatus\)/);
 });
 
 test("NYX CORE stops provider-to-provider retries on HTTP 429 and uses deterministic production recovery", async () => {
