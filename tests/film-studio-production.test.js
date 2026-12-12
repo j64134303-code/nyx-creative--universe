@@ -141,7 +141,7 @@ test("Film timeline encodes verified MP4 with WebCodecs and saves project export
   assert.match(editor, /findSupportedMp4ExportProfile\(/);
   assert.match(editor, /buildMp4ExportProfiles\(/);
   assert.match(editor, /canEncodeAudio\("aac"/);
-  assert.match(editor, /no usable H\\.264 video encoder for NYX MP4 export/);
+  assert.match(editor, /no usable H\.264 video encoder for NYX MP4 export/);
   assert.match(editor, /cannot encode AAC audio for the MP4/);
   assert.match(editor, /import\("mediabunny"\)/);
   assert.match(editor, /new Output\(\{ format: new Mp4OutputFormat\(\), target: outputTarget \}\)/);
