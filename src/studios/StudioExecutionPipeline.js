@@ -74,6 +74,40 @@ export function orderStudioOperations(operations, preferredOrder = DEFAULT_STUDI
   return ordered;
 }
 
+
+
+/**
+ * A failed Books deliverable must not cancel unrelated production studios.
+ * Audiobook Production is the only studio whose core output strictly requires
+ * a saved Books manuscript; other Books handoffs are opportunistic context.
+ * Invalid dependency labels (for example a bare operation name) are removed
+ * instead of being mistaken for a studio ID.
+ */
+export function normalizeStudioOperationDependencies(operations) {
+  const knownStudios = new Set([
+    "film", "music", "books", "voice", "games", "marketing",
+    "characters", "audio", "animation", "comedy", "audiobooks", "research"
+  ]);
+  return (Array.isArray(operations) ? operations : []).map(operation => {
+    const required = [];
+    const optional = Array.isArray(operation?.optionalDependsOn) ? [...operation.optionalDependsOn] : [];
+    for (const dependency of Array.isArray(operation?.dependsOn) ? operation.dependsOn : []) {
+      const { studioId } = dependencyParts(dependency);
+      if (!knownStudios.has(studioId)) continue;
+      if (studioId === "books" && operation.studioId !== "audiobooks") optional.push(dependency);
+      else required.push(dependency);
+    }
+    return {
+      ...operation,
+      dependsOn: [...new Set(required)],
+      optionalDependsOn: [...new Set(optional.filter(value => {
+        const { studioId } = dependencyParts(value);
+        return knownStudios.has(studioId);
+      }))]
+    };
+  });
+}
+
 /** Only expose saved assets belonging to studios explicitly declared upstream. */
 export function selectStudioHandoffAssets(operation, assets) {
   const dependencies = [...new Set([

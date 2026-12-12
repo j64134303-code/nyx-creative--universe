@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { inferTargetRuntime } from "../src/studios/FilmAutoDirector.js";
 import { analyzeMotionSequence } from "../src/studios/FilmMotionQuality.js";
 import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "../src/studios/FilmProceduralVisuals.js";
-import { orderStudioOperations, selectStudioHandoffAssets } from "../src/studios/StudioExecutionPipeline.js";
+import { orderStudioOperations, selectStudioHandoffAssets, normalizeStudioOperationDependencies } from "../src/studios/StudioExecutionPipeline.js";
 import { buildDirectedFilmScenePlan, validateDirectedFilmScenePlan } from "../src/studios/FilmSceneDirector.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
@@ -2343,4 +2343,31 @@ test("Film treats character identity references as canon rather than picture-tra
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /characterBibleHandoff/);
   assert.match(workspace, /referenceAssetId: asset\.id/);
+});
+
+
+test("a failed Books handoff cannot block unrelated studios, while Audiobooks still requires Books", () => {
+  const operations = normalizeStudioOperationDependencies([
+    { studioId: "voice", operation: "generate_voice", dependsOn: ["books", "characters"] },
+    { studioId: "film", operation: "create_storyboard", dependsOn: ["books", "research"] },
+    { studioId: "audiobooks", operation: "create_document", dependsOn: ["books", "voice"] },
+    { studioId: "marketing", operation: "create_campaign", dependsOn: ["develop_script", "books"] }
+  ]);
+  const voice = operations.find(item => item.studioId === "voice");
+  const film = operations.find(item => item.studioId === "film");
+  const audiobook = operations.find(item => item.studioId === "audiobooks");
+  const marketing = operations.find(item => item.studioId === "marketing");
+  assert.deepEqual(voice.dependsOn, ["characters"]);
+  assert.deepEqual(voice.optionalDependsOn, ["books"]);
+  assert.deepEqual(film.dependsOn, ["research"]);
+  assert.deepEqual(film.optionalDependsOn, ["books"]);
+  assert.ok(audiobook.dependsOn.includes("books"));
+  assert.ok(marketing.optionalDependsOn.includes("books"));
+  assert.ok(!marketing.dependsOn.includes("develop_script"));
+});
+
+test("Books preflight requires the same minimum chapter length as the Books workspace", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.ok(core.includes("hasContentDeliverable(/book|chapter|manuscript|novel|short.?story/i, 400)"));
+  assert.match(core, /maxTokens: 8_192/);
 });
