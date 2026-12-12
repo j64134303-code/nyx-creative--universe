@@ -29,8 +29,8 @@ export function buildMp4ExportProfiles({ width, height, frameRate, bitrate = 4_0
 export async function findSupportedMp4ExportProfile({ profiles, canEncodeVideo, createQuality, codecs = ["avc"] }) {
   // Prefer universally compatible H.264, then use VP9/VP8 inside the MP4
   // container on browsers whose hardware encoder does not expose AVC.
-  for (const codec of codecs) {
-    for (const profile of profiles) {
+  for (const profile of profiles) {
+    for (const codec of codecs) {
       try {
         const supported = await canEncodeVideo(codec, {
           width: profile.width,
@@ -40,7 +40,7 @@ export async function findSupportedMp4ExportProfile({ profiles, canEncodeVideo, 
         });
         if (supported) return { ...profile, codec };
       } catch {
-        // Continue to a smaller profile or the next supported codec.
+        // Continue to the next codec or a smaller profile.
       }
     }
   }
