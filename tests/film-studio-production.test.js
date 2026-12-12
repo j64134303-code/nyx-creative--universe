@@ -1906,7 +1906,7 @@ test("Structured work orders nested in response text are recovered and missing w
   assert.match(core, /nestedPayload\?\.deliverables/);
   assert.match(core, /PRODUCTION DELIVERABLE REPAIR/);
   assert.match(core, /repairedHasScript/);
-  assert.match(core, /No dependent studio operations or Film render were started/);
+  assert.match(core, /Studios will execute independently; only stages that truly require a missing handoff will be held/);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /planning roster instead of an executable work order/);
   assert.doesNotMatch(workspace, /filmDocumentDeliverables/);

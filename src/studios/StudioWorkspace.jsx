@@ -388,7 +388,8 @@ export default function StudioWorkspace({
     let sourceOperation = null;
     while (queue.nextIndex < queue.operations.length && !sourceOperation) {
       const candidate = queue.operations[queue.nextIndex++];
-      const failedDependency = getFailedStudioDependency(candidate, queue.failedOperations);
+      const dependencyCheckOperation = candidate.studioId === "voice" && typeof candidate.parameters?.script === "string" && candidate.parameters.script.trim() ? { ...candidate, dependsOn: (candidate.dependsOn || []).filter(dependency => String(dependency).split(":")[0] !== "books") } : candidate;
+      const failedDependency = getFailedStudioDependency(dependencyCheckOperation, queue.failedOperations);
       const canUseLocalAnimationFallback =
         candidate.studioId === "animation" &&
         candidate.operation === "create_animation" &&
@@ -449,9 +450,13 @@ export default function StudioWorkspace({
             asset.metadata?.deliverableType === "rendered-2d-animation-webm" &&
             Boolean(asset.id)
           );
-        const filmDependencies = animationCompleted && !queue.requireAllStudioOutputs
-          ? (filmOperation?.dependsOn || []).filter(dependency => String(dependency).split(":")[0] !== "characters")
-          : (filmOperation?.dependsOn || []);
+        const filmDependencies = (filmOperation?.dependsOn || []).filter(dependency => {
+          const dependencyStudio = String(dependency).split(":")[0];
+          // Specialist enrichments must not prevent a valid Film render.
+          if (["books", "comedy", "games", "audiobooks", "marketing"].includes(dependencyStudio)) return false;
+          if (dependencyStudio === "characters" && animationCompleted && !queue.requireAllStudioOutputs) return false;
+          return true;
+        });
         const filmBlockedBy = getFailedStudioDependency({ ...filmOperation, dependsOn: filmDependencies }, queue.failedOperations);
         if (filmBlockedBy) {
           setError("Film production was held because its required " + filmBlockedBy + " handoff failed. Independent studio stages were allowed to finish.");
@@ -3733,6 +3738,7 @@ export default function StudioWorkspace({
           execution={studioExecution ? {...studioExecution, studioId: "audio"} : null}
           projectId={projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
+          onOperationCompleted={handleStudioOperationCompleted}
           onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "animation") && <AnimationProductionWorkspace
