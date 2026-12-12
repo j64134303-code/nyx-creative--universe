@@ -20,7 +20,7 @@ SELECT
   p.id,
   p.user_id,
   CASE
-    WHEN lower(file_part) LIKE 'nyx-campaign%' THEN 'marketing'
+    WHEN lower(regexp_replace(file_part, '^[0-9a-fA-F-]{36}-', '')) LIKE 'nyx-campaign%' THEN 'marketing'
     WHEN lower(file_part) LIKE 'nyx-character-bounce-animation%' THEN 'animation'
     WHEN lower(file_part) LIKE 'nyx-impact%' THEN 'audio'
     WHEN lower(file_part) LIKE 'nyx-hip-hop%' THEN 'music'
