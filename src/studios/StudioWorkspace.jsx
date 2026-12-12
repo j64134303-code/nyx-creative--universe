@@ -681,7 +681,8 @@ export default function StudioWorkspace({
 
   async function handleStudioOperationCompleted(result) {
     const active = activeStudioOperationRef.current;
-    if (!active || active.studioId !== result?.studioId || active.operation !== result?.operation) return;
+    if (!active || active.studioId !== result?.studioId || active.operation !== result?.operation ||
+        (result?.executionId && active.executionId !== result.executionId)) return;
     clearStudioExecutionTimeout();
     activeStudioOperationRef.current = null;
     const queue = studioExecutionQueueRef.current;
@@ -730,7 +731,8 @@ export default function StudioWorkspace({
 
   async function handleStudioOperationFailed(result) {
     const active = activeStudioOperationRef.current;
-    if (!active || active.studioId !== result?.studioId || active.operation !== result?.operation) return;
+    if (!active || active.studioId !== result?.studioId || active.operation !== result?.operation ||
+        (result?.executionId && active.executionId !== result.executionId)) return;
     clearStudioExecutionTimeout();
     activeStudioOperationRef.current = null;
     const queue = studioExecutionQueueRef.current;
@@ -753,11 +755,16 @@ export default function StudioWorkspace({
     dispatchNextStudioOperation();
   }
 
-  async function handleStudioProjectAssetSaved(asset) {
+  async function handleStudioProjectAssetSaved(asset, sourceExecutionId = null) {
     if (!asset?.id) return;
     const queue = studioExecutionQueueRef.current;
     const activeProjectId = queue?.projectId || projectId;
-    const active = activeStudioOperationRef.current;
+    const currentActive = activeStudioOperationRef.current;
+    // A late save from an earlier workspace must never inherit the identity of
+    // whichever operation happens to be active now.
+    const active = currentActive && (!sourceExecutionId || currentActive.executionId === sourceExecutionId)
+      ? currentActive
+      : null;
     const savedStudioId = asset.studio_id || asset.studioId || active?.studioId || "";
     let contractAsset = asset;
     let artifactValidation = validateStudioArtifact({ ...asset, studio_id: savedStudioId }, savedStudioId);
@@ -777,9 +784,9 @@ export default function StudioWorkspace({
         ...existingMetadata,
         artifactContractVersion: PRODUCTION_CONTRACT_VERSION,
         ownerStudioId: savedStudioId,
-        productionRunId: queue?.id || existingMetadata.productionRunId || null,
-        studioExecutionId: active?.executionId || existingMetadata.studioExecutionId || null,
-        studioOperation: active?.operation || existingMetadata.studioOperation || null,
+        productionRunId: existingMetadata.productionRunId || (active ? queue?.id : null) || null,
+        studioExecutionId: existingMetadata.studioExecutionId || active?.executionId || sourceExecutionId || null,
+        studioOperation: existingMetadata.studioOperation || active?.operation || null,
         outputStatus: "needs_review",
         completionStatus: "artifact_saved",
         handoffReady: artifactValidation.handoffReady,
@@ -851,7 +858,10 @@ export default function StudioWorkspace({
       setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)]);
     }
 
-    const activeOperation = activeStudioOperationRef.current;
+    const currentOperation = activeStudioOperationRef.current;
+    const activeOperation = currentOperation && (!sourceExecutionId || currentOperation.executionId === sourceExecutionId)
+      ? currentOperation
+      : null;
     const currentQueue = studioExecutionQueueRef.current;
     const savedOwnerStudioId = contractAsset.studio_id || contractAsset.studioId;
     if (!artifactValidation.valid) {
@@ -881,8 +891,12 @@ export default function StudioWorkspace({
       setError("A Books fallback file was saved and kept in Project Files for review. It did not count as successful completion of the failed Books operation or as a dependency handoff.");
       return;
     }
+    const savedExecutionId = contractAsset.metadata?.studioExecutionId || asset.metadata?.studioExecutionId || null;
     if (!activeOperation || savedOwnerStudioId !== activeOperation.studioId) return;
-    if (savedOwnerStudioId === "books" && asset.metadata?.studioExecutionId !== activeOperation.executionId) return;
+    // Every explicitly identified asset must belong to this exact operation.
+    // This protects the ledger and dependency graph from delayed/cross-run saves.
+    if (savedExecutionId && savedExecutionId !== activeOperation.executionId) return;
+    if (sourceExecutionId && sourceExecutionId !== activeOperation.executionId) return;
     if (!currentQueue) return;
     const refreshedAsset = refreshed?.find(item => item.id === asset.id) || contractAsset;
     currentQueue.savedAssets.push(refreshedAsset);
@@ -3598,9 +3612,9 @@ export default function StudioWorkspace({
         {studioExecution && hasStudioExecutionOperation(studioExecution, "books") && <BookProductionWorkspace
           execution={{...studioExecution, studioId: "books"}}
           projectId={projectId}
-          onProjectSaved={handleStudioProjectAssetSaved}
-          onOperationCompleted={handleStudioOperationCompleted}
-          onOperationFailed={handleStudioOperationFailed}
+          onProjectSaved={asset => handleStudioProjectAssetSaved(asset, studioExecution?.id || null)}
+          onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
+          onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "audiobooks") && <AudiobookProductionWorkspace
           execution={{...studioExecution, studioId: "audiobooks"}}
