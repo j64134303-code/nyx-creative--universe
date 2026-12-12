@@ -236,7 +236,7 @@ test("explicit all-twelve production requests receive a deterministic registered
 });
 
 
-test("deterministic fallback keeps planner notes internal and returns only executable studio operations",()=>{
+test("deterministic fallback keeps planner notes internal and supplies real creative drafts to studio executors",()=>{
  assert.match(core,/generated = planningResult/);
  assert.match(core,/operations: parsed\.executionPlan\.operations\.filter\(operation =>/);
  assert.match(core,/normalizeNYXDeliverables\(\s*parsed\.deliverables/);
