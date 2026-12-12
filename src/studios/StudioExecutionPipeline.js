@@ -1,6 +1,7 @@
 const DEFAULT_STUDIO_OPERATION_ORDER = [
-  "research", "characters", "books", "voice", "music", "audio",
-  "animation", "comedy", "film", "games", "audiobooks", "marketing"
+  "characters", "books", "voice", "music", "audio",
+  "animation", "comedy", "games", "audiobooks", "marketing",
+  "research", "film"
 ];
 
 function dependencyParts(value) {
