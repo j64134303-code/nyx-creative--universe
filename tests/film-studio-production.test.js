@@ -2159,16 +2159,18 @@ test("studio operations are durably recorded with explicit dispatch, completion,
   assert.match(migration, /unique \(project_id, execution_id\)/);
 });
 
-test("all-studio showcase requests accept every-studio demonstration language and create a reusable 12-scene plan", async () => {
+test("all-studio production requests accept every-studio language and create a story-specific scene plan", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
   assert.match(planner, /every|each/);
   assert.match(planner, /demonstration|showcase/);
   assert.match(planner, /NYX — Twelve Studios at Work/);
-  assert.match(planner, /studioShowcase: false/);
+  assert.match(planner, /scenePlan/);
   assert.match(planner, /parsed\.deliverables = \[\]/);
   assert.match(planner, /outputs are pending/);
-  assert.match(planner, /studioShowcaseSegments/);
+  assert.match(planner, /const narrationScript/);
+  assert.match(planner, /useCharacterReference: true/);
+  assert.doesNotMatch(planner, /studioShowcaseSegments/);
   assert.match(planner, /optional/);
 });
 
