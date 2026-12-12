@@ -5634,8 +5634,36 @@ function completeExplicitAllStudioExecutionPlan(
     ...operations.map(operation => operation.studioId)
   ])].filter(studioId => studioId !== leadStudio);
 
+  // A partial AI plan can contain all twelve operations but omit the actual
+  // writing assets. Fill only missing deliverable categories from the same
+  // brief-aware deterministic draft so Books, Voice, Comedy, Audiobooks and
+  // Marketing receive real text to save instead of failing on an empty plan.
+  const existingDeliverables = Array.isArray(parsed.deliverables) ? parsed.deliverables : [];
+  const fallbackDeliverables = Array.isArray(completePlan.deliverables) ? completePlan.deliverables : [];
+  const deliverableGroups: Record<string, RegExp> = {
+    "book-chapter": /book|chapter|manuscript|novel|short.?story/i,
+    "film-script": /script|narration|voice.?over/i,
+    "audiobook-script": /audiobook|narration/i,
+    "comedy-script": /comedy|sketch|stand.?up/i,
+    "marketing-ad-copy": /marketing|ad.?copy|campaign/i
+  };
+  const missingDeliverables = fallbackDeliverables.filter(fallbackItem => {
+    const group = String(fallbackItem.type || "");
+    const matcher = deliverableGroups[group];
+    if (!matcher) return false;
+    return !existingDeliverables.some(existingItem => {
+      const label = String(existingItem?.type || "") + " " + String(existingItem?.title || "");
+      if (!matcher.test(label)) return false;
+      if (group === "book-chapter" && /screenplay|film.?script|voice.?over|audiobook/i.test(label)) return false;
+      if (group === "film-script" && /audiobook/i.test(label)) return false;
+      return typeof existingItem?.content === "string" && existingItem.content.trim().length >= 120;
+    });
+  });
+  const deliverables = [...existingDeliverables, ...missingDeliverables].slice(0, MAX_DELIVERABLES);
+
   return {
     ...parsed,
+    deliverables,
     productionStatus: "preparing",
     executionPlan: {
       ...existingPlan,
