@@ -273,9 +273,13 @@ test("explicit all-twelve requests fill planner omissions even when the AI retur
  const start = core.indexOf("function completeExplicitAllStudioExecutionPlan");
  const end = core.indexOf("async function generateNYXStructuredResponse", start);
  const helper = core.slice(start, end);
+ const fallbackStart = core.indexOf("function buildDeterministicAllStudioFallback");
+ const fallback = core.slice(fallbackStart, start);
  for (const studio of ["research","characters","books","voice","music","audio","animation","comedy","film","games","audiobooks","marketing"]) {
-  assert.ok(helper.includes('"'+studio+'"') || helper.includes("studioId"), "all-studio coverage must include "+studio);
+  assert.ok(fallback.includes('make("'+studio+'"'), "deterministic registered work order must cover "+studio);
  }
+ assert.match(helper, /completePlan\.executionPlan\.operations\.filter/);
+ assert.match(helper, /!assignedStudios\.has\(operation\.studioId\)/);
  assert.match(helper, /missingOperations/);
  assert.match(helper, /supportingStudios/);
  assert.match(helper, /hasFilmRenderOperation/);
