@@ -28,3 +28,12 @@ test("completion callbacks without an execution id remain compatible when studio
   const active = { executionId: "run-new-operation-1", studioId: "books", operation: "write_book" };
   assert.equal(isStudioExecutionCallbackCurrent(active, { studioId: "books", operation: "write_book" }), true);
 });
+
+test("the studio workspace binds callbacks to their mounting execution and preserves explicit asset identity", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /onProjectSaved=\{asset => handleStudioProjectAssetSaved\(asset, studioExecution\?\.id \|\| null\)\}/);
+  assert.match(workspace, /onOperationCompleted=\{result => handleStudioOperationCompleted\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
+  assert.match(workspace, /studioExecutionId: existingMetadata\.studioExecutionId \|\| active\?\.executionId/);
+  assert.match(workspace, /if \(savedExecutionId && savedExecutionId !== activeOperation\.executionId\) return/);
+});
