@@ -5453,19 +5453,19 @@ function buildDeterministicAllStudioFallback(
   const projectContext = String(context.studioContext || "").slice(0, 2_000);
   const brief = [context.message, projectContext].filter(Boolean).join("\n\n").slice(0, 4_000);
   const smallBeginning = /small beginning/i.test(title);
-  const place = /\\b(?:kenya|kenyan)\\b/i.test(brief)
+  const place = /\b(?:kenya|kenyan)\b/i.test(brief)
     ? "a Kenyan village"
-    : /\\b(?:city|urban|town)\\b/i.test(brief)
+    : /\b(?:city|urban|town)\b/i.test(brief)
       ? "a close-knit town"
-      : /\\b(?:forest|woods|jungle)\\b/i.test(brief)
+      : /\b(?:forest|woods|jungle)\b/i.test(brief)
         ? "a forest settlement"
         : "a quiet community";
-  const leadCharacterName = /\\b(?:kenya|kenyan)\\b/i.test(brief) ? "Kendi" : "Mara";
-  const storyTone = /\\b(?:horror|thriller|suspense)\\b/i.test(brief)
+  const leadCharacterName = /\b(?:kenya|kenyan)\b/i.test(brief) ? "Kendi" : "Mara";
+  const storyTone = /\b(?:horror|thriller|suspense)\b/i.test(brief)
     ? "suspenseful"
-    : /\\b(?:comedy|funny|humorous)\\b/i.test(brief)
+    : /\b(?:comedy|funny|humorous)\b/i.test(brief)
       ? "light-hearted"
-      : /\\b(?:historical|medieval|ancient)\\b/i.test(brief)
+      : /\b(?:historical|medieval|ancient)\b/i.test(brief)
         ? "historical cinematic"
         : "hopeful cinematic";
   const sceneDuration = Number((targetDuration / 5).toFixed(3));
@@ -5487,11 +5487,11 @@ function buildDeterministicAllStudioFallback(
   const narrationScript = smallBeginning
     ? "In " + place + ", " + leadCharacterName + " found a seed no bigger than a fingernail. The earth was dry, and the wind kept pulling the soil away. Still, " + leadCharacterName + " planted it. One neighbour brought water. Another cleared the ground. Days later, a green shoot appeared. It was not a forest. Not yet. But every great thing begins somewhere."
     : "Every story begins before anyone knows where it will lead. In " + place + ", " + leadCharacterName + " faces a moment that asks for a choice. The first step is small. The challenge is real. But the choice changes what happens next. This is " + title + ".";
-  const soundEffectType = /\\b(?:rain|storm|thunder)\\b/i.test(brief)
+  const soundEffectType = /\b(?:rain|storm|thunder)\b/i.test(brief)
     ? "rain"
-    : /\\b(?:footsteps|running|walking|journey)\\b/i.test(brief)
+    : /\b(?:footsteps|running|walking|journey)\b/i.test(brief)
       ? "footsteps"
-      : /\\b(?:wind|village|outdoor|forest)\\b/i.test(brief)
+      : /\b(?:wind|village|outdoor|forest)\b/i.test(brief)
         ? "wind"
         : "drone";
   const make = (
