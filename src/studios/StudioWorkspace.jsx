@@ -1251,7 +1251,19 @@ export default function StudioWorkspace({
           setConversationType("conversation");
           setConversationTitle("");
           setContextDraft("");
-          setMessages([]);
+          let pendingMessage = null;
+          const pendingKey = "nyx-studio-pending-message-v1-" + studioId;
+          try {
+            const savedPending = JSON.parse(localStorage.getItem(pendingKey) || "null");
+            if (savedPending && typeof savedPending.content === "string" &&
+                Date.now() - Number(savedPending.created_at || 0) < 24 * 60 * 60 * 1000 &&
+                ["sending", "failed"].includes(savedPending.metadata?.deliveryStatus)) {
+              pendingMessage = savedPending;
+            } else if (savedPending) {
+              localStorage.removeItem(pendingKey);
+            }
+          } catch {}
+          setMessages(pendingMessage ? [pendingMessage] : []);
         } else if (available.length > 0) {
           const selected = available[0];
           setActiveConversationId(selected.id);
@@ -1512,6 +1524,26 @@ export default function StudioWorkspace({
     if (studioId === "film") setFilmVideoRequest(null);
     setLoading(true);
     const previousMessages = messages;
+    const optimisticMessageId = "pending-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+    const pendingMessageKey = "nyx-studio-pending-message-v1-" + studioId;
+    const optimisticMessage = {
+      id: optimisticMessageId,
+      role: "user",
+      content: finalCreatorMessage,
+      created_at: Date.now(),
+      metadata: {
+        deliveryStatus: "sending",
+        attachments: stagedAttachments.map(item => ({
+          name: item.file.name,
+          kind: item.file.type.startsWith("image/") ? "image" : item.file.type.startsWith("video/") ? "video" : item.file.type.startsWith("audio/") ? "audio" : "file",
+          status: "Uploading"
+        }))
+      }
+    };
+    // Render and locally preserve the creator's message before any network or
+    // database work. A slow mobile connection must never make the text vanish.
+    setMessages(previous => [...previous, optimisticMessage]);
+    try { localStorage.setItem(pendingMessageKey, JSON.stringify(optimisticMessage)); } catch {}
 
     try {
       // Every studio gets a private working project automatically so its
@@ -1669,7 +1701,10 @@ export default function StudioWorkspace({
         content: finalCreatorMessage,
         metadata: { attachments: stagedAttachments.map(item => ({ name: item.file.name, kind: item.file.type.startsWith("image/") ? "image" : item.file.type.startsWith("video/") ? "video" : item.file.type.startsWith("audio/") ? "audio" : "file", status: "Uploading", preview: item.preview })) }
       });
-      setMessages(previous => [...previous, userMessage]);
+      setMessages(previous => previous.map(item =>
+        item.id === optimisticMessageId ? userMessage : item
+      ));
+      try { localStorage.removeItem(pendingMessageKey); } catch {}
       let uploadedAttachments = [];
       if (stagedAttachments.length) {
         uploadedAttachments = await uploadMessageAttachments(stagedAttachments, threadId);
@@ -2701,6 +2736,14 @@ export default function StudioWorkspace({
       const conciseError = /429|rate.?limit|tokens per minute|TPM/i.test(rawError)
         ? "NYX couldn't finish because its AI service hit a temporary usage limit. Your project is saved; try again shortly."
         : rawError || "NYX could not complete that request.";
+      setMessages(previous => previous.map(item => item.id === optimisticMessageId
+        ? { ...item, metadata: { ...(item.metadata || {}), deliveryStatus: "failed", deliveryError: conciseError } }
+        : item
+      ));
+      try {
+        const failedMessage = { ...optimisticMessage, metadata: { ...optimisticMessage.metadata, deliveryStatus: "failed", deliveryError: conciseError } };
+        localStorage.setItem(pendingMessageKey, JSON.stringify(failedMessage));
+      } catch {}
       setError(conciseError);
     } finally {
       setLoading(false);
@@ -3982,6 +4025,12 @@ export default function StudioWorkspace({
               } : undefined}
             >
               {item.role === "assistant" ? <MessageContent content={item.content} /> : item.content}
+              {item.role === "user" && item.metadata?.deliveryStatus && (
+                <small style={{ display: "block", marginTop: 6, color: item.metadata.deliveryStatus === "failed" ? "#ffc0ce" : "#d7c3e8", fontSize: 10 }}>
+                  {item.metadata.deliveryStatus === "sending" ? "Sending…" : "Not saved — your message is kept on this device."}
+                  {item.metadata.deliveryStatus === "failed" && <button type="button" onClick={() => setMessage(item.content)} style={{ marginLeft: 8, border: 0, background: "transparent", color: "#e9d5ff", textDecoration: "underline" }}>Retry</button>}
+                </small>
+              )}
               {item.metadata?.attachments?.map((file, index) => (
                 <div className="nyx-message-attachment" key={index}>
                   {file.kind === "image" && file.preview ? <img src={file.preview} alt={file.name} /> :
