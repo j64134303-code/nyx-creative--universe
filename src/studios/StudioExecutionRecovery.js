@@ -37,9 +37,9 @@ export function hasCompleteExplicitStudioOutputSet(row, assets) {
  * contain the versioned snapshot written by the current runner are resumable;
  * older ledger rows are left untouched rather than guessed or replayed.
  */
-export function buildStudioRecoveryQueue({ rows, assets, projectId }) {
+export function buildStudioRecoveryQueue({ rows, assets, projectId, conversationId }) {
   const sourceRows = Array.isArray(rows) ? rows : [];
-  if (!sourceRows.length || !projectId) return null;
+  if (!sourceRows.length || !projectId || !conversationId) return null;
   const runId = sourceRows[0]?.production_run_id;
   if (!runId) return null;
   const runRows = sourceRows.filter(row => row.production_run_id === runId);
@@ -48,6 +48,9 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId }) {
     row.details?.runSnapshot?.baseExecution?.id === runId
   );
   const snapshot = snapshotRow?.details?.runSnapshot;
+  // A project can contain many unrelated conversations. Never infer ownership
+  // from recency: only recover a run explicitly bound to this conversation.
+  if (!snapshot?.conversationId || snapshot.conversationId !== conversationId) return null;
   if (!snapshot?.baseExecution?.plan?.operations?.length) return null;
 
   const ledgerOperations = runRows.map(row => {
@@ -160,6 +163,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId }) {
     productionManifest: snapshot.productionManifest || snapshot.baseExecution.productionManifest || null,
     characterAssetIds,
     projectId,
+    conversationId,
     filmCommand: snapshot.filmCommand || null
   };
 }
