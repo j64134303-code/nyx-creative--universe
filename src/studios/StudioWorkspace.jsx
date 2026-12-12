@@ -850,11 +850,23 @@ export default function StudioWorkspace({
       }
       contractAsset = updatedAsset;
     }
-    let refreshed = null;
+    let refreshedAssetRecord = contractAsset;
     if (activeProjectId) {
       try {
-        refreshed = await listProjectAssets({ projectId: activeProjectId });
-        setProjectAssets(refreshed);
+        // Sign only the newly saved file. Refreshing and signing every asset in
+        // a large project after each handoff creates dozens of network calls
+        // and can stall the sequential studio queue on mobile connections.
+        let signedUrl = contractAsset.signedUrl || null;
+        if (!signedUrl && contractAsset.storage_path) {
+          const { data: signed, error: signedError } = await supabase.storage
+            .from(contractAsset.storage_bucket || "nyx-project-assets")
+            .createSignedUrl(contractAsset.storage_path, 60 * 10);
+          if (signedError) throw signedError;
+          signedUrl = signed?.signedUrl || null;
+        }
+        if (!signedUrl) throw new Error("The saved file did not receive a secure playback URL.");
+        refreshedAssetRecord = { ...contractAsset, signedUrl };
+        setProjectAssets(items => [refreshedAssetRecord, ...items.filter(item => item.id !== asset.id)]);
       } catch (refreshError) {
         const active = activeStudioOperationRef.current;
         if (active) {
@@ -922,7 +934,7 @@ export default function StudioWorkspace({
     if (savedExecutionId && savedExecutionId !== activeOperation.executionId) return;
     if (sourceExecutionId && sourceExecutionId !== activeOperation.executionId) return;
     if (!currentQueue) return;
-    const refreshedAsset = refreshed?.find(item => item.id === asset.id) || contractAsset;
+    const refreshedAsset = refreshedAssetRecord || contractAsset;
     currentQueue.savedAssets.push(refreshedAsset);
     const ledgerOperation = currentQueue.operations.find(item => item.ledgerExecutionId === activeOperation.ledgerExecutionId);
     if (ledgerOperation) await persistStudioLedger(currentQueue, ledgerOperation, {
