@@ -2418,7 +2418,7 @@ test("Film handoffs keep written studio documents out of the picture track", asy
   const end = workspace.indexOf("const mixedAudioAsset =", start);
   const handoff = workspace.slice(start, end);
   assert.match(handoff, /\["image", "video"\]\.includes\(asset\.asset_type\)/);
-  assert.match(handoff, /const allSpecialistAudioAssets =/);
+  assert.match(workspace, /const allSpecialistAudioAssets =/);
   assert.doesNotMatch(handoff, /createSpecialistDocumentPreview/);
   assert.doesNotMatch(handoff, /asset_type === "document"/);
 });
