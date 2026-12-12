@@ -13,7 +13,7 @@ import AnimationProductionWorkspace from "./AnimationProductionWorkspace";
 import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
 import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
 import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "./FilmProceduralVisuals.js";
-import { orderStudioOperations, selectStudioHandoffAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies } from "./StudioExecutionPipeline.js";
+import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies } from "./StudioExecutionPipeline.js";
 import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioProductionContract.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
@@ -605,11 +605,11 @@ export default function StudioWorkspace({
       ...upstreamAssetIds
     ])];
     if (sourceOperation.studioId === "audio" && sourceOperation.operation === "mix_audio") {
-      const completedAudioIds = handoffAssets
-        .filter(asset => asset.asset_type === "audio" && asset.id)
-        .map(asset => asset.id);
+      const mixSources = selectAudioMixSourceAssets(handoffAssets);
+      const completedAudioIds = mixSources.map(asset => asset.id);
+      const approvedIds = new Set(completedAudioIds);
       parameters.assetIds = [...new Set([
-        ...(Array.isArray(parameters.assetIds) ? parameters.assetIds : []),
+        ...(Array.isArray(parameters.assetIds) ? parameters.assetIds.filter(id => approvedIds.has(id)) : []),
         ...completedAudioIds
       ])];
     }
