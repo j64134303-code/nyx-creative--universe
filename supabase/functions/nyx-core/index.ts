@@ -7393,6 +7393,46 @@ async function handleEngineStatusRequest(request: Request): Promise<Response> {
     const cloudflareAIConfigured = Boolean(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN);
     const aiSpecialistConfigured = Boolean(GROQ_API_KEY || OPENROUTER_API_KEY);
     const tiktokConfigured = Boolean(Deno.env.get("TIKTOK_CLIENT_KEY") && Deno.env.get("TIKTOK_CLIENT_SECRET") && Deno.env.get("TIKTOK_TOKEN_ENCRYPTION_KEY"));
+    let cloudflareAIStatus = cloudflareAIConfigured ? "configured_unverified" : "missing_credentials";
+    let cloudflareAINote = cloudflareAIConfigured
+      ? "Account ID and token are present; checking Cloudflare Workers AI access without generating media."
+      : "Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to NYX CORE secrets.";
+    if (cloudflareAIConfigured) {
+      try {
+        const cloudflareCheck = await fetch(
+          "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(CLOUDFLARE_ACCOUNT_ID) + "/ai/models/search?search=flux",
+          {
+            method: "GET",
+            headers: { Authorization: "Bearer " + CLOUDFLARE_API_TOKEN },
+            signal: AbortSignal.timeout(6000)
+          }
+        );
+        if (cloudflareCheck.ok) {
+          const cloudflarePayload = await cloudflareCheck.json().catch(() => ({}));
+          if (cloudflarePayload?.success === false) {
+            cloudflareAIStatus = "provider_error";
+            cloudflareAINote = "Cloudflare returned an unsuccessful Workers AI metadata response. Check the account and AI permissions.";
+          } else {
+            cloudflareAIStatus = "configured_unverified";
+            cloudflareAINote = "Cloudflare token authenticated for read-only Workers AI model metadata. Image-generation permission and inference are not tested.";
+          }
+        } else if (cloudflareCheck.status === 401) {
+          cloudflareAIStatus = "provider_error";
+          cloudflareAINote = "Cloudflare rejected CLOUDFLARE_API_TOKEN with HTTP 401. Replace it with an active token for this account.";
+        } else if (cloudflareCheck.status === 403) {
+          cloudflareAIStatus = "provider_error";
+          cloudflareAINote = "Cloudflare returned HTTP 403. The token needs Workers AI Read or Workers AI Write permission scoped to this account.";
+        } else {
+          cloudflareAIStatus = "provider_error";
+          cloudflareAINote = "Cloudflare Workers AI metadata check returned HTTP " + cloudflareCheck.status + ".";
+        }
+      } catch (cloudflareError) {
+        cloudflareAIStatus = cloudflareError?.name === "AbortError" ? "timeout" : "provider_error";
+        cloudflareAINote = cloudflareError?.name === "AbortError"
+          ? "Cloudflare Workers AI metadata check timed out after 6 seconds."
+          : "Could not reach the Cloudflare Workers AI metadata endpoint.";
+      }
+    }
     let tavilyStatus = TAVILY_API_KEY ? "configured_unverified" : "missing_credentials";
     let tavilyNote = TAVILY_API_KEY
       ? "API key is present, but a live search has not been confirmed."
@@ -7437,7 +7477,7 @@ async function handleEngineStatusRequest(request: Request): Promise<Response> {
       { id: "nyx-ai-openrouter", name: "NYX AI — OpenRouter fallback", category: "AI", status: OPENROUTER_API_KEY ? "configured_unverified" : "missing_credentials", note: OPENROUTER_API_KEY ? "API key is present; live model request not tested by this check." : "Add OPENROUTER_API_KEY to Supabase Edge Function secrets." },
       { id: "research-tavily", name: "Web research — Tavily", category: "Research", status: tavilyStatus, note: tavilyNote },
       { id: "video-runway", name: "AI video generation — Runway", category: "Media", status: runwayConfigured ? "configured_unverified" : "missing_credentials", note: runwayConfigured ? "Secret is present; use Film Studio's read-only Runway connection check to verify it. Generation is not tested here." : "Add RUNWAYML_API_SECRET. Paid generations still require your approval." },
-      { id: "character-image-generation", name: "Character image generation — Cloudflare Workers AI", category: "Media", status: cloudflareAIConfigured ? "configured_unverified" : "missing_credentials", note: cloudflareAIConfigured ? "Cloudflare account ID and API token are present. Image generation is not run by this read-only check." : "Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to NYX CORE secrets." },
+      { id: "character-image-generation", name: "Character image generation — Cloudflare Workers AI", category: "Media", status: cloudflareAIStatus, note: cloudflareAINote },
       { id: "tiktok", name: "TikTok account connection and publishing", category: "Publishing", status: tiktokConfigured ? "configured_unverified" : "missing_credentials", note: tiktokConfigured ? "OAuth secrets are present; connect a creator account in Account and complete TikTok authorization." : "Requires TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET and TIKTOK_TOKEN_ENCRYPTION_KEY, plus TikTok app permissions." },
       { id: "speech-transcription", name: "Speech transcription — Groq Whisper", category: "Audio", status: GROQ_API_KEY ? "configured_unverified" : "missing_credentials", note: GROQ_API_KEY ? "Uses the Groq key; a live transcription has not been tested." : "Requires GROQ_API_KEY." },
       { id: "video-editor", name: "Browser video editor and export", category: "Media", status: "built_in_unverified", note: "FilmTimelineEditor, FilmProceduralVisuals and FilmAudioComposer are connected. Mobile export and long-file playback still need device testing." },
@@ -7451,7 +7491,7 @@ async function handleEngineStatusRequest(request: Request): Promise<Response> {
       { id: "comedy-production", name: "Comedy and script production", category: "Writing", status: aiSpecialistConfigured ? "configured_unverified" : "missing_credentials", note: "ComedyProductionWorkspace receives NYX specialist scripts and saves editable production documents." },
       { id: "audiobook-assembly", name: "Audiobook chapter assembly", category: "Audio", status: "built_in_unverified", note: "AudiobookProductionWorkspace uses AudiobookStudioEngine to validate and combine saved WAV chapters. Fresh long-form playback still needs testing." }
     ];
-    return new Response(JSON.stringify({ success: true, checkedAt: new Date().toISOString(), verification: "secret_presence_only", engines }), {
+    return new Response(JSON.stringify({ success: true, checkedAt: new Date().toISOString(), verification: "read_only_provider_checks", engines }), {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" }
     });
   } catch (error) {
@@ -8243,6 +8283,12 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
   const payload = await apiResponse.json().catch(() => ({}));
   if (!apiResponse.ok || payload?.success === false) {
     const detail = safeString(payload?.errors?.map((item: unknown) => isPlainObject(item) ? item.message : "").filter(Boolean).join("; ") || payload?.error || payload?.message, 350);
+    if (apiResponse.status === 401) {
+      throw new Error("Cloudflare rejected the configured Workers AI token (HTTP 401). Replace CLOUDFLARE_API_TOKEN with an active token for this account; no character image was generated.");
+    }
+    if (apiResponse.status === 403) {
+      throw new Error("Cloudflare denied Workers AI access (HTTP 403). The token needs Workers AI Read or Workers AI Write permission for this account; no character image was generated.");
+    }
     throw new Error("Cloudflare character image generation failed (HTTP " + apiResponse.status + "). " + (detail || "Check the Workers AI token permissions and account access."));
   }
   const imageBase64 = typeof payload?.result?.image === "string" ? payload.result.image : "";
