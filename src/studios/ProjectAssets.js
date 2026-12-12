@@ -57,15 +57,36 @@ export async function saveProjectAsset({
   const fileName = safeFileName(file.name);
   const storagePath = `${user.id}/${projectId}/${crypto.randomUUID()}-${fileName}`;
 
-  const { error: uploadError } = await supabase.storage
-    .from(BUCKET)
-    .upload(storagePath, file, {
-      contentType: file.type || "application/octet-stream",
-      upsert: false
-    });
-
-  if (uploadError) {
-    throw new Error(uploadError.message || "NYX could not upload this asset.");
+  let uploadError = null;
+  let uploaded = false;
+  let lastNetworkError = null;
+  for (let attempt = 0; attempt < 3 && !uploaded; attempt += 1) {
+    try {
+      const result = await supabase.storage
+        .from(BUCKET)
+        .upload(storagePath, file, {
+          contentType: file.type || "application/octet-stream",
+          // The path is unique to this save attempt, so upsert is safe on a
+          // retry after a response was lost but the object reached storage.
+          upsert: attempt > 0
+        });
+      uploadError = result.error || null;
+      if (!uploadError) {
+        uploaded = true;
+        break;
+      }
+      const message = String(uploadError.message || "");
+      if (!/fetch|network|timeout|connection|load failed/i.test(message) || attempt === 2) break;
+      lastNetworkError = uploadError;
+    } catch (error) {
+      lastNetworkError = error;
+      if (!/fetch|network|timeout|connection|load failed/i.test(String(error?.message || error)) || attempt === 2) break;
+    }
+    await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
+  }
+  if (!uploaded) {
+    const detail = uploadError?.message || lastNetworkError?.message || "network request failed";
+    throw new Error("NYX could not upload the " + (studioId || "studio") + " deliverable after 3 attempts: " + detail);
   }
 
   const { data, error: recordError } = await supabase
