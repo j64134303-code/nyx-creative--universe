@@ -121,3 +121,13 @@ test("all-twelve production fallback includes a Film timeline/export operation a
   assert.match(fallback, /"create_animation"/);
   assert.match(fallback, /"create_beat"/);
 });
+
+
+test("studio production workspaces stay bound to the project that owns their execution run", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /const baseExecution = \{[\s\S]*?projectId: projectForRequest/);
+  assert.match(workspace, /projectId=\{studioExecution\?\.projectId \|\| projectId\}/);
+  assert.match(workspace, /asset\.project_id !== queue\.projectId/);
+  assert.match(workspace, /was not handed to the wrong project/);
+});
