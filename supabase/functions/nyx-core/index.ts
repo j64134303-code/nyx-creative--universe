@@ -5530,10 +5530,10 @@ function buildDeterministicAllStudioFallback(
   const audiobookText = storyText + "\n\nPERFORMANCE NOTES\nNarrate with clear character distinction, natural pauses between scenes and a restrained emotional build. Pronounce character names consistently. Keep the final line warm and unhurried.";
   const deterministicDeliverables = [
     { title: title + " — Original Story", type: "book-chapter", content: storyText },
-    { title: title + " — Timed Screenplay", type: "film-script", content: screenplayText },
+    { title: title + " — Film Script and Storyboard", type: "film-script", content: screenplayText },
     { title: title + " — Audiobook Script", type: "audiobook-script", content: audiobookText },
     { title: title + " — Comedy Beat", type: "comedy-script", content: comedyText },
-    { title: title + " — Launch Copy", type: "marketing-ad-copy", content: marketingText }
+    { title: title + " — Marketing Launch Copy", type: "marketing-ad-copy", content: marketingText }
   ];
   const soundEffectType = /\b(?:rain|storm|thunder)\b/i.test(brief)
     ? "rain"
