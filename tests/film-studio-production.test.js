@@ -2397,6 +2397,8 @@ test("deterministic all-studio fallback creates the requested story instead of a
   assert.match(planner, /create_timeline/);
   assert.doesNotMatch(planner, /Welcome to NYX, the creative universe/);
   assert.doesNotMatch(planner, /Studio Showcase/);
+  assert.doesNotMatch(planner, /smallBeginning|Kendi|Juma|seed no bigger|green shoot/i);
+  assert.match(planner, /creator's brief/);
 });
 
 
