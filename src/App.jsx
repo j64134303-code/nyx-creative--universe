@@ -464,6 +464,7 @@ export default function App() {
       }
       const playable = (Array.isArray(data) ? data : []).filter(asset =>
         ["video/mp4", "video/webm", "video/quicktime"].includes(String(asset.mime_type || "").toLowerCase()) &&
+        Boolean(asset.storage_path) &&
         asset.metadata?.qualityStatus !== "reference_only" &&
         asset.metadata?.reuseStatus !== "reference-only" &&
         asset.metadata?.handoffReady !== false
