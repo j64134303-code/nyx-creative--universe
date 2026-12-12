@@ -1225,6 +1225,10 @@ test("NYX provider call options enforce specialist token and input budgets", asy
   assert.match(core, /maxInputChars: 3_200, maxTokens: 900/);
   assert.match(core, /maxInputChars: 7_000, maxTokens: 500/);
   assert.ok(core.includes("{ maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }"));
+  assert.match(core, /max_completion_tokens: Math\.max\(150, Math\.min\(4096,/);
+  assert.match(core, /include_reasoning: false/);
+  assert.match(core, /reasoning_effort: "low"/);
+  assert.match(core, /provider === "groq"/);
   assert.match(core, /max_tokens: Math\.max\(150, Math\.min\(4096,/);
   assert.match(core, /response_format: \{ type: "json_object" \}/);
   assert.match(core, /const integrationUser = \[/);
