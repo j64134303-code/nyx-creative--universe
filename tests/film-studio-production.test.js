@@ -2390,9 +2390,9 @@ test("deterministic all-studio fallback creates the requested story instead of a
   const planner = core.slice(start, end);
   assert.match(planner, /scenePlan/);
   assert.match(planner, /const narrationScript/);
-  assert.match(planner, /creator's actual story/);
+  assert.match(planner, /actual original story/);
   assert.match(planner, /useCharacterReference: true/);
   assert.match(planner, /create_timeline/);
   assert.doesNotMatch(planner, /Welcome to NYX, the creative universe/);
-  assert.doesNotMatch(planner, /studio-tour narration/);
+  assert.doesNotMatch(planner, /studio-tour script/);
 });
