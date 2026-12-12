@@ -2537,7 +2537,9 @@ export default function StudioWorkspace({
             ? { status: "succeeded", asset_ids: output.characterAssetId ? [output.characterAssetId] : [], handoff_ready: Boolean(output.characterAssetId), finished_at: new Date().toISOString() }
             : { status: "failed", error_code: "character_output_not_saved", error_message: "Character Studio did not save a verified identity reference.", finished_at: new Date().toISOString() });
         }
-        dispatchNextStudioOperation();
+        // Start only after the Film editor command has been attached to this
+        // queue. Dispatching here races the async planner response and can
+        // drain specialist work before Film's final command is registered.
       } else {
         setStudioExecution(baseExecution);
       }
@@ -2684,6 +2686,9 @@ export default function StudioWorkspace({
         } else {
           setFilmEditCommand(nextFilmEditCommand);
         }
+      }
+      if (studioExecutionQueueRef.current && !activeStudioOperationRef.current) {
+        dispatchNextStudioOperation();
       }
       setConversations(items => items.map(item => item.id === threadId ? { ...item, title: activeTitle, updated_at: new Date().toISOString() } : item));
 
