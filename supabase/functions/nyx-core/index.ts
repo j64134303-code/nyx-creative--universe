@@ -5286,19 +5286,23 @@ function normalizeNYXDeliverables(
   )) {
     if (!isPlainObject(value)) continue;
 
+    const content = getSafeText(value.content, "", 120000);
+    const type = getSafeText(value.type, "studio-document", 80);
     const title = getSafeText(
       value.title,
-      "",
+      content ? (/chapter/i.test(type) ? "Chapter 1" : "Studio deliverable") : "",
       200
     );
-
     const description = getSafeText(
       value.description,
-      "",
+      content ? content.slice(0, 500) : "",
       2000
     );
 
-    if (!title || !description) continue;
+    // Keep substantive model-authored content even if optional display
+    // metadata was omitted; dropping it here made valid chapter text vanish
+    // before the owning studio could validate and save it.
+    if (!title || (!description && !content)) continue;
 
     const status =
       typeof value.status === "string" &&
@@ -5308,8 +5312,6 @@ function normalizeNYXDeliverables(
         ? value.status
         : "draft";
 
-    const content = getSafeText(value.content, "", 120000);
-    const type = getSafeText(value.type, "studio-document", 80);
     const id = getSafeText(value.id, "", 120);
     output.push({
       ...(id ? { id } : {}),
