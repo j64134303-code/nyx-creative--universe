@@ -374,7 +374,8 @@ export default function StudioWorkspace({
             runSnapshot: {
               baseExecution: queue.baseExecution,
               productionManifest: queue.productionManifest || queue.baseExecution.productionManifest || null,
-              filmCommand: queue.filmCommand || null
+              filmCommand: queue.filmCommand || null,
+              conversationId: queue.conversationId || null
             }
           } : {})
         },
@@ -991,9 +992,10 @@ export default function StudioWorkspace({
   // Resume the newest interrupted production run when its project is reopened.
   // Only versioned snapshots are resumed; legacy ledger rows are never guessed.
   useEffect(() => {
-    if (!projectId || newProjectOnStart || loading ||
-        studioExecutionQueueRef.current || studioRecoveryProjectRef.current === projectId) return;
-    studioRecoveryProjectRef.current = projectId;
+    if (!projectId || !activeConversationId || newProjectOnStart || loading ||
+        studioExecutionQueueRef.current || studioRecoveryProjectRef.current === projectId + ":" + activeConversationId) return;
+    const recoveryKey = projectId + ":" + activeConversationId;
+    studioRecoveryProjectRef.current = recoveryKey;
     let cancelled = false;
     (async () => {
       const { data: ledgerRows, error: ledgerReadError } = await supabase
@@ -1003,12 +1005,27 @@ export default function StudioWorkspace({
         .order("created_at", { ascending: false })
         .limit(120);
       if (ledgerReadError || !Array.isArray(ledgerRows) || !ledgerRows.length) return;
-      const latestRunId = ledgerRows[0]?.production_run_id;
-      const runRows = ledgerRows.filter(row => row.production_run_id === latestRunId);
-      if (!runRows.some(row => ["planned", "dispatched"].includes(row.status))) return;
+      const groupedRuns = new Map();
+      for (const row of ledgerRows) {
+        if (!row?.production_run_id) continue;
+        if (!groupedRuns.has(row.production_run_id)) groupedRuns.set(row.production_run_id, []);
+        groupedRuns.get(row.production_run_id).push(row);
+      }
       const assets = await listProjectAssets({ projectId });
       if (cancelled) return;
-      const recoveredQueue = buildStudioRecoveryQueue({ rows: runRows, assets, projectId });
+      let recoveredQueue = null;
+      let runRows = [];
+      for (const candidateRows of groupedRuns.values()) {
+        if (!candidateRows.some(row => ["planned", "dispatched"].includes(row.status))) continue;
+        const candidate = buildStudioRecoveryQueue({
+          rows: candidateRows, assets, projectId, conversationId: activeConversationId
+        });
+        if (candidate && (candidate.operations.length || candidate.filmCommand)) {
+          recoveredQueue = candidate;
+          runRows = candidateRows;
+          break;
+        }
+      }
       if (!recoveredQueue || (!recoveredQueue.operations.length && !recoveredQueue.filmCommand)) return;
       setProjectAssets(assets);
       studioExecutionQueueRef.current = recoveredQueue;
@@ -1038,7 +1055,7 @@ export default function StudioWorkspace({
       if (!cancelled) setError("NYX found a saved production run but could not resume it: " + String(recoveryError?.message || "recovery failed").slice(0, 220));
     });
     return () => { cancelled = true; };
-  }, [projectId, loading, newProjectOnStart, studioRecoveryPulse]);
+  }, [projectId, activeConversationId, loading, newProjectOnStart, studioRecoveryPulse]);
 
   // Keep a pending production command across refreshes. The command is scoped
   // to its project and is removed only when the editor completes or clears it.
@@ -1546,10 +1563,14 @@ export default function StudioWorkspace({
         let recoveredAssets = [];
         for (const runRows of groupedRuns.values()) {
           if (!runRows.some(row => ["planned", "dispatched", "failed", "skipped"].includes(row.status))) continue;
-          const candidate = buildStudioRecoveryQueue({ rows: runRows, assets: [], projectId: projectForRequest });
+          const candidate = buildStudioRecoveryQueue({
+            rows: runRows, assets: [], projectId: projectForRequest, conversationId: activeConversationId
+          });
           if (!candidate) continue;
           recoveredAssets = await listProjectAssets({ projectId: projectForRequest });
-          const withAssets = buildStudioRecoveryQueue({ rows: runRows, assets: recoveredAssets, projectId: projectForRequest });
+          const withAssets = buildStudioRecoveryQueue({
+            rows: runRows, assets: recoveredAssets, projectId: projectForRequest, conversationId: activeConversationId
+          });
           if (withAssets && (withAssets.operations.length || withAssets.filmCommand)) {
             recoveredQueue = withAssets;
             break;
@@ -2503,6 +2524,7 @@ export default function StudioWorkspace({
           productionManifest: baseExecution.productionManifest,
           characterAssetIds: output?.characterAssetId ? [output.characterAssetId] : [],
           projectId: projectForRequest,
+          conversationId: threadId,
           filmCommand: null
         };
         studioExecutionQueueRef.current = ledgerQueue;
