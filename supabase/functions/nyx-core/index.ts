@@ -4190,7 +4190,16 @@ async function callNYXProvider(
         model: configuration.model,
         messages: compactProviderMessages(messages, options.maxInputChars),
         temperature: 0.7,
-        max_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500))),
+        ...(provider === "groq"
+          ? {
+              max_completion_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500))),
+              ...(configuration.model.startsWith("openai/gpt-oss-")
+                ? { include_reasoning: false, reasoning_effort: "low" }
+                : {})
+            }
+          : {
+              max_tokens: Math.max(150, Math.min(4096, Math.floor(Number(options.maxTokens) || 500)))
+            }),
         stream: false,
         tool_choice: "none",
         ...(options.jsonMode ? { response_format: { type: "json_object" } } : {})
