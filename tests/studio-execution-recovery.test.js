@@ -39,6 +39,7 @@ function ledgerRow(studioId, operation, status, extra = {}) {
           productionManifest: { projectId: "project-1" }
         },
         productionManifest: { projectId: "project-1" },
+        conversationId: "conversation-1",
         filmCommand: { id: "film-command-1", prompt: "Create the final film." }
       },
       ...(extra.details || {})
@@ -86,7 +87,7 @@ test("recovery rebuilds the queue, keeps completed work, retries interrupted wor
   const assets = [
     { id: "beat", studio_id: "music", metadata: { productionRunId: "run-1", deliverableType: "generated-beat-wav", artifactValidation: { valid: true } } }
   ];
-  const queue = buildStudioRecoveryQueue({ rows: [books, music, voice, film], assets, projectId: "project-1" });
+  const queue = buildStudioRecoveryQueue({ rows: [books, music, voice, film], assets, projectId: "project-1", conversationId: "conversation-1" });
   assert.equal(queue.id, "run-1");
   assert.equal(queue.completedOperations.some(item => item.studioId === "music"), true);
   assert.equal(queue.failedOperations.some(item => item.studioId === "books"), true);
@@ -99,7 +100,7 @@ test("recovery rebuilds the queue, keeps completed work, retries interrupted wor
 test("failed and skipped stages are queued for explicit recovery without marking them complete", () => {
   const failed = ledgerRow("books", "write_book", "failed", { error_code: "provider_timeout" });
   const skipped = ledgerRow("voice", "generate_voice", "skipped", { error_message: "books_dependency_failed" });
-  const queue = buildStudioRecoveryQueue({ rows: [failed, skipped], assets: [], projectId: "project-1" });
+  const queue = buildStudioRecoveryQueue({ rows: [failed, skipped], assets: [], projectId: "project-1", conversationId: "conversation-1" });
   assert.deepEqual(queue.operations.map(item => item.studioId), ["books", "voice"]);
   assert.equal(queue.completedOperations.length, 0);
   assert.equal(queue.operations.every(item => item.ledgerState.status === "planned"), true);
@@ -109,4 +110,18 @@ test("legacy or incomplete ledger rows are not guessed into a recoverable run", 
   const row = ledgerRow("books", "write_book", "planned");
   row.details = { operationSnapshot: row.details.operationSnapshot };
   assert.equal(buildStudioRecoveryQueue({ rows: [row], assets: [], projectId: "project-1" }), null);
+});
+
+test("a run from another conversation in the same project is never recovered", () => {
+  const row = ledgerRow("film", "render_video", "planned");
+  assert.equal(buildStudioRecoveryQueue({
+    rows: [row], assets: [], projectId: "project-1", conversationId: "different-conversation"
+  }), null);
+});
+
+test("recovery requires an explicit active conversation identity", () => {
+  const row = ledgerRow("film", "render_video", "planned");
+  assert.equal(buildStudioRecoveryQueue({
+    rows: [row], assets: [], projectId: "project-1"
+  }), null);
 });
