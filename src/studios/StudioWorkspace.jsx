@@ -19,6 +19,14 @@ import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue } from "./StudioExecutionRecovery.js";
 
+function isUsableNarrationScript(value) {
+  const script = String(value || "").trim();
+  if (script.length < 80) return false;
+  if (/project:\/\//i.test(script) || /\bplayback verified\b/i.test(script)) return false;
+  if (/\b(?:final\s+)?\d{0,3}\s*[- ]?second\s+(?:mp4\s+)?video\b[\s\S]{0,160}\b(?:saved|exported|rendered|verified)\b/i.test(script)) return false;
+  return true;
+}
+
 async function createSpecialistDocumentPreview(asset) {
   const mime = String(asset?.mime_type || "").toLowerCase();
   if (!asset?.signedUrl || !/^(text\/(plain|markdown|html)|application\/json)/.test(mime)) return null;
@@ -1504,6 +1512,72 @@ export default function StudioWorkspace({
         setProjectId(quickProject.id);
         try { localStorage.setItem("nyx-active-project-id", quickProject.id); } catch {}
       }
+
+      // A continuation command resumes a versioned ledger run directly. It must
+      // never be sent back through the planner, which would create a duplicate run.
+      const explicitResumeRequest = studioId === "film" &&
+        /\b(?:continue|resume|pick\s+up|carry\s+on)\b/i.test(finalCreatorMessage) &&
+        /\b(?:existing|saved|previous|interrupted|unfinished|production|project|work)\b/i.test(finalCreatorMessage);
+      if (explicitResumeRequest && projectForRequest) {
+        const activeQueue = studioExecutionQueueRef.current;
+        if (activeQueue?.projectId === projectForRequest) {
+          setError(activeStudioOperationRef.current
+            ? "The existing production run is already executing. NYX will continue from its current stage."
+            : "Continuing the existing saved production run.");
+          if (!activeStudioOperationRef.current) dispatchNextStudioOperation();
+          return;
+        }
+        const { data: ledgerRows, error: ledgerReadError } = await supabase
+          .from("nyx_studio_execution_ledger")
+          .select("*")
+          .eq("project_id", projectForRequest)
+          .order("created_at", { ascending: false })
+          .limit(240);
+        if (ledgerReadError) throw new Error("NYX could not read the saved production ledger: " + ledgerReadError.message);
+        const groupedRuns = new Map();
+        for (const row of Array.isArray(ledgerRows) ? ledgerRows : []) {
+          if (!row?.production_run_id) continue;
+          if (!groupedRuns.has(row.production_run_id)) groupedRuns.set(row.production_run_id, []);
+          groupedRuns.get(row.production_run_id).push(row);
+        }
+        let recoveredQueue = null;
+        let recoveredAssets = [];
+        for (const runRows of groupedRuns.values()) {
+          if (!runRows.some(row => ["planned", "dispatched"].includes(row.status))) continue;
+          const candidate = buildStudioRecoveryQueue({ rows: runRows, assets: [], projectId: projectForRequest });
+          if (!candidate) continue;
+          recoveredAssets = await listProjectAssets({ projectId: projectForRequest });
+          const withAssets = buildStudioRecoveryQueue({ rows: runRows, assets: recoveredAssets, projectId: projectForRequest });
+          if (withAssets && (withAssets.operations.length || withAssets.filmCommand)) {
+            recoveredQueue = withAssets;
+            break;
+          }
+        }
+        if (!recoveredQueue) {
+          setError("No unfinished, versioned production run was found in this project. NYX did not create a new run.");
+          return;
+        }
+        setProjectAssets(recoveredAssets);
+        studioExecutionQueueRef.current = recoveredQueue;
+        setError("Resuming saved production run " + recoveredQueue.id + ". Completed work will be preserved; pending stages will continue.");
+        const rowsByExecutionId = new Map((ledgerRows || []).map(row => [row.execution_id, row]));
+        for (const operation of recoveredQueue.ledgerOperations) {
+          const previousRow = rowsByExecutionId.get(operation.ledgerExecutionId);
+          if (previousRow?.production_run_id === recoveredQueue.id &&
+              previousRow.status === "dispatched" && operation.ledgerState?.status === "planned") {
+            await persistStudioLedger(recoveredQueue, operation, {
+              status: "planned",
+              error_code: "resumed_after_interruption",
+              error_message: "Recovered from an interrupted browser execution; retrying this pending stage.",
+              started_at: null,
+              finished_at: null
+            });
+          }
+        }
+        dispatchNextStudioOperation();
+        return;
+      }
+
       let threadId = activeConversationId;
       let activeTitle = conversationTitle;
       if (!threadId) {
@@ -2253,10 +2327,13 @@ export default function StudioWorkspace({
       const savedAssetInventory = [...requestAssets, ...savedStudioAssets];
       const knownAssetIds = new Set(savedAssetInventory.map(asset => asset?.id).filter(Boolean));
       const completeScriptDeliverable = (output.deliverables || []).find(item =>
-        typeof item?.content === "string" && item.content.trim() &&
-        /script|narration|voiceover|voice-over|chapter/i.test(String(item.type || "") + " " + String(item.title || ""))
-      ) || (output.deliverables || []).find(item => typeof item?.content === "string" && item.content.trim());
-      const completeScriptText = String(completeScriptDeliverable?.content || "").trim();
+        typeof item?.content === "string" &&
+        isUsableNarrationScript(item.content) &&
+        /script|narration|voiceover|voice-over|chapter|story/i.test(String(item.type || "") + " " + String(item.title || ""))
+      );
+      const completeScriptText = isUsableNarrationScript(completeScriptDeliverable?.content)
+        ? String(completeScriptDeliverable.content).trim()
+        : "";
       if (executionPlan?.operations?.length) {
         executionPlan = {
           ...executionPlan,
@@ -2492,9 +2569,9 @@ export default function StudioWorkspace({
           }
         }
         const suppliedFilmNarrationScript = String(filmPlanParameters.narrationScript || "").trim();
-        const plannedNarrationScript = (!suppliedFilmNarrationScript || /^asset:\/\//i.test(suppliedFilmNarrationScript))
-          ? String(completeScriptText || scriptDeliverable?.content || "")
-          : suppliedFilmNarrationScript;
+        const plannedNarrationScript = isUsableNarrationScript(suppliedFilmNarrationScript)
+          ? suppliedFilmNarrationScript
+          : String(completeScriptText || (isUsableNarrationScript(scriptDeliverable?.content) ? scriptDeliverable.content : ""));
         // A creator's short confirmation (for example, "Yes") must continue the
         // original production brief. An explicit timeline/render operation is
         // a new assembly request, even when CORE labels the follow-up as handoff.
