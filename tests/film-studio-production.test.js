@@ -2373,3 +2373,9 @@ test("Books preflight requires the same minimum chapter length as the Books work
   assert.ok(core.includes("hasContentDeliverable(/book|chapter|manuscript|novel|short.?story/i, 400)"));
   assert.match(core, /maxTokens: 8_192/);
 });
+
+
+test("local Film fallback preserves an explicit minute-based runtime", () => {
+  const operation = createLocalFilmVideoFallbackOperation("Create a 1-minute cinematic video", 30);
+  assert.equal(operation.parameters.targetDuration, 60);
+});
