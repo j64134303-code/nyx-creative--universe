@@ -4316,10 +4316,12 @@ function canUseFallback(
 
   // Provider credentials are independent: a Groq auth failure must not
   // prevent trying a configured OpenRouter fallback.
-  // A malformed or oversized request is unlikely to succeed unchanged elsewhere.
-  // A 429 is different: it is provider-specific rate limiting, so try the
-  // independently configured fallback provider rather than failing the request.
-  if (error.status === 413) return false;
+  // A malformed, oversized or rate-limited request must not trigger a second
+  // provider call in the same Edge Function invocation. Structured production
+  // has a validated deterministic work-order fallback in
+  // generateNYXStructuredResponse; browser studio engines then execute and
+  // persist bounded operations without waiting for another provider timeout.
+  if (error.status === 429 || error.status === 413) return false;
   // HTTP 400 can be model/provider-specific (for example, an unsupported
   // parameter or model capability). Try the independent fallback once;
   // malformed/oversized local inputs are still bounded before this point.
