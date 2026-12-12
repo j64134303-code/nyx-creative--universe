@@ -40,7 +40,13 @@ export default function ComedyProductionWorkspace({ execution, projectId, onProj
       typeof item.content === "string" && item.content.trim() &&
       /comedy|sketch|stand.?up/i.test(String(item.type || "") + " " + String(item.title || ""))
     );
-    const script = String(deliverable?.content || "").trim();
+    const params = operation.parameters || {};
+    const parameterScript = [params.script, params.comedyScript, params.sceneText, params.content, params.text]
+      .find(value => typeof value === "string" && value.trim().length >= 120);
+    const responseScript = String(execution.output?.response || "").trim();
+    const usableResponse = responseScript.length >= 240 &&
+      !/prepared the production work order|deliverable.*pending|studios? (?:are|is) preparing|recovered the production/i.test(responseScript);
+    const script = String(deliverable?.content || parameterScript || (usableResponse ? responseScript : "")).trim();
     if (!script) {
       setError("The Comedy Studio received the task, but NYX returned no complete script to display.");
       setStatus("");
@@ -61,7 +67,7 @@ export default function ComedyProductionWorkspace({ execution, projectId, onProj
             studioId: "comedy",
             file,
             assetType: "document",
-            metadata: { deliverableType: "comedy-script", title: nextTitle, createdFromChat: true }
+            metadata: { deliverableType: "comedy-script", title: nextTitle, createdFromChat: true, productionRunId: execution.productionRunId || null, studioExecutionId: execution.id, studioOperation: operation.operation }
           });
           onProjectSaved?.(asset);
           setStatus("Comedy script generated from chat and saved to NYX Project Files.");
