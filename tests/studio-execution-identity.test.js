@@ -83,3 +83,36 @@ test("Voice, Books and Audiobook receive a bounded longer timeout than ordinary 
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /\["voice", "books", "audiobooks"\]\.includes\(operation\.studioId\) \? 140000 : 90000/);
 });
+
+
+test("chat shows and preserves a pending user message before network persistence completes", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /const optimisticMessage = \{/);
+  assert.match(workspace, /setMessages\(previous => \[\.\.\.previous, optimisticMessage\]\)/);
+  assert.match(workspace, /nyx-studio-pending-message-v1-/);
+  assert.match(workspace, /deliveryStatus: "failed"/);
+  assert.match(workspace, /Not saved — your message is kept on this device/);
+});
+
+test("NYX CORE stops provider-to-provider retries on HTTP 429 and uses deterministic production recovery", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+  assert.match(core, /if \(error\.status === 429 \|\| error\.status === 413\) return false/);
+  assert.match(core, /const deterministicPlan = buildDeterministicAllStudioFallback\(context\)/);
+  assert.match(core, /completeExplicitAllStudioExecutionPlan\(context, parsed\)/);
+});
+
+test("all-twelve production fallback includes a Film timeline/export operation and distinct studio executors", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+  const start = core.indexOf("function buildDeterministicAllStudioFallback");
+  const end = core.indexOf("function completeExplicitAllStudioExecutionPlan", start);
+  const fallback = core.slice(start, end);
+  for (const studioId of ["film", "music", "books", "voice", "games", "marketing", "characters", "audio", "animation", "comedy", "audiobooks", "research"]) {
+    assert.match(fallback, new RegExp('make\\("' + studioId + '"'));
+  }
+  assert.match(fallback, /"create_timeline"/);
+  assert.match(fallback, /"create_animation"/);
+  assert.match(fallback, /"create_beat"/);
+});
