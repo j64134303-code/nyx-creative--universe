@@ -2079,7 +2079,7 @@ test("Character Studio falls back to a saved local PNG when Cloudflare image aut
 test("fresh Film runs exclude stale project footage and size the animation handoff to the requested film runtime", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /parameters\.durationSeconds = Math\.min\(30, Math\.max\(1, requestedDuration\)\)/);
+  assert.match(workspace, /parameters\.durationSeconds = Math\.min\(60, Math\.max\(1, requestedDuration\)\)/);
   assert.match(workspace, /createVisuals: generatedVisualAssets\.length === 0/);
   assert.match(editor, /A fresh chat production may consume only assets created by that run/);
   assert.match(editor, /asset\.metadata\?\.productionRunId === autoCommand\.productionRunId/);
