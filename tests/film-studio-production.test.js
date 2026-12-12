@@ -138,9 +138,10 @@ test("Film timeline encodes verified MP4 with WebCodecs and saves project export
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /typeof window\.VideoEncoder === "undefined"/);
   assert.match(editor, /const evenDimension = value => Math\.max\(2, Math\.round\(value \/ 2\) \* 2\)/);
-  assert.match(editor, /canEncodeVideo\("avc"/);
+  assert.match(editor, /findSupportedMp4ExportProfile\(/);
+  assert.match(editor, /buildMp4ExportProfiles\(/);
   assert.match(editor, /canEncodeAudio\("aac"/);
-  assert.match(editor, /cannot encode H\.264 video at the selected resolution and frame rate/);
+  assert.match(editor, /usable H\.264 video encoder for NYX MP4 export/);
   assert.match(editor, /cannot encode AAC audio for the MP4/);
   assert.match(editor, /import\("mediabunny"\)/);
   assert.match(editor, /new Output\(\{ format: new Mp4OutputFormat\(\), target: outputTarget \}\)/);
