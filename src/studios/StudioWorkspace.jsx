@@ -748,7 +748,14 @@ export default function StudioWorkspace({
   async function handleStudioProjectAssetSaved(asset, sourceExecutionId = null) {
     if (!asset?.id) return;
     const queue = studioExecutionQueueRef.current;
-    const activeProjectId = queue?.projectId || projectId;
+    const activeProjectId = queue?.projectId || asset.project_id || projectId;
+    // Never attach an asset saved under the currently selected project to a
+    // different project's still-running production queue.
+    if (queue?.projectId && asset.project_id && asset.project_id !== queue.projectId) {
+      setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)]);
+      setError("A studio file was saved to a different project than its active production run. It was kept in Project Files but was not handed to the wrong project.");
+      return;
+    }
     const currentActive = activeStudioOperationRef.current;
     // A late save from an earlier workspace must never inherit the identity of
     // whichever operation happens to be active now.
@@ -2529,6 +2536,7 @@ export default function StudioWorkspace({
 
       const baseExecution = {
         id: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
+        projectId: projectForRequest,
         studioId,
         message: finalCreatorMessage,
         plan: executionPlan,
@@ -3700,7 +3708,7 @@ export default function StudioWorkspace({
                   <span style={{ display: "block", marginTop: 3, color: "#a99bb7", fontSize: 10, fontWeight: 400 }}>Characters · canon · props · performance · approvals</span>
                 </summary>
                 <FilmContinuityManager
-                  projectId={projectId}
+                  projectId={studioExecution?.projectId || projectId}
                   projectAssets={projectAssets}
                   onSave={async (file, metadata) => {
                     const saved = await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
@@ -3717,7 +3725,7 @@ export default function StudioWorkspace({
                   <span style={{ display: "block", marginTop: 3, color: "#a99bb7", fontSize: 10, fontWeight: 400 }}>Scenes · shot coverage · camera · dialogue · sound · continuity</span>
                 </summary>
                 <FilmSceneShotManager
-                  projectId={projectId}
+                  projectId={studioExecution?.projectId || projectId}
                   projectAssets={projectAssets}
                   onSavePlan={async (file, metadata) => {
                     await saveProjectAsset({ projectId, studioId: "film", file, assetType: "document", metadata });
@@ -3727,7 +3735,7 @@ export default function StudioWorkspace({
                   onSendToChat={prompt => handleSubmit(null, prompt)}
                 />
               </details>
-              <FilmWorkspaceErrorBoundary label="Footage retrieval"><VideoRetrievalEngine projectId={projectId} onImported={async () => {
+              <FilmWorkspaceErrorBoundary label="Footage retrieval"><VideoRetrievalEngine projectId={studioExecution?.projectId || projectId} onImported={async () => {
                 const knownIds = new Set(projectAssets.map(asset => asset.id));
                 const refreshed = await listProjectAssets({ projectId });
                 for (const importedAsset of refreshed.filter(asset => !knownIds.has(asset.id))) {
@@ -3740,7 +3748,7 @@ export default function StudioWorkspace({
               <FilmTimelineEditor
                 assets={projectAssets}
                 assetsReady={!assetsLoading}
-                projectId={projectId}
+                projectId={studioExecution?.projectId || projectId}
                 autoCommand={filmEditCommand}
                 onGenerateNarration={async payload => {
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
@@ -3940,34 +3948,34 @@ export default function StudioWorkspace({
         )}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "books") && <BookProductionWorkspace
           execution={{...studioExecution, studioId: "books"}}
-          projectId={projectId}
+          projectId={studioExecution?.projectId || projectId}
           onProjectSaved={asset => handleStudioProjectAssetSaved(asset, studioExecution?.id || null)}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "audiobooks") && <AudiobookProductionWorkspace
           execution={{...studioExecution, studioId: "audiobooks"}}
-          projectId={projectId}
+          projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "music") && <BeatMakerWorkspace
           execution={{...studioExecution, studioId: "music"}}
-          projectId={projectId}
+          projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={handleStudioOperationCompleted}
           onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "games") && <GameProductionWorkspace
           execution={{...studioExecution, studioId: "games"}}
-          projectId={projectId}
+          projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={handleStudioOperationCompleted}
           onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "voice") && <VoiceProductionWorkspace
           execution={{...studioExecution, studioId: "voice"}}
-          projectId={projectId}
+          projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationFailed={handleStudioOperationFailed}
         />}
@@ -3977,34 +3985,34 @@ export default function StudioWorkspace({
             execution={studioExecution && hasStudioExecutionOperation(studioExecution, "research") ? { ...studioExecution, studioId: "research" } : null}
             studioId="research"
             requestingStudioId={studioExecution?.studioId === "research" ? "research" : studioId}
-            projectId={projectId}
+            projectId={studioExecution?.projectId || projectId}
             onProjectSaved={handleStudioProjectAssetSaved}
             onOperationFailed={handleStudioOperationFailed}
           />
         </details>
         {(studioId === "audio" || (studioExecution && hasStudioExecutionOperation(studioExecution, "audio"))) && <AudioProductionWorkspace
           execution={studioExecution ? {...studioExecution, studioId: "audio"} : null}
-          projectId={projectId}
+          projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={handleStudioOperationCompleted}
           onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "animation") && <AnimationProductionWorkspace
           execution={{...studioExecution, studioId: "animation"}}
-          projectId={projectId}
+          projectId={studioExecution?.projectId || projectId}
           projectAssets={projectAssets}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "marketing") && <MarketingProductionWorkspace
           execution={{...studioExecution, studioId: "marketing"}}
-          projectId={projectId}
+          projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationFailed={handleStudioOperationFailed}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "comedy") && <ComedyProductionWorkspace
           execution={{...studioExecution, studioId: "comedy"}}
-          projectId={projectId}
+          projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationFailed={handleStudioOperationFailed}
         />}
@@ -4117,7 +4125,7 @@ export default function StudioWorkspace({
           {studioId === "film" && filmVideoRequest && (
             <FilmChatVideoGenerator
               request={filmVideoRequest}
-              projectId={projectId}
+              projectId={studioExecution?.projectId || projectId}
               assets={projectAssets}
               onSaveVideo={async (savedAsset, savedDuration, savedPrompt) => {
                 const refreshed = await listProjectAssets({ projectId });
