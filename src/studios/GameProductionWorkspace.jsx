@@ -33,7 +33,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    return;
   }
   if(op.operation==="test_game"){
-   if(!projectId){setError("Testing needs a saved NYX game project.");return;}
+   if(!projectId){const reason="Testing needs a saved NYX game project.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});return;}
    (async()=>{
     setBusy(true);setError("");setStatus("Opening the latest saved playable game…");
     try{
