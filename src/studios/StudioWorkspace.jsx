@@ -398,7 +398,11 @@ export default function StudioWorkspace({
 
   async function dispatchNextStudioOperation() {
     const queue = studioExecutionQueueRef.current;
-    if (!queue) return;
+    // Only one specialist engine may own the queue at a time. Multiple save,
+    // timeout and completion callbacks can arrive close together on mobile;
+    // without this guard they can advance nextIndex concurrently and replace
+    // the active operation/timeout, leaving ledger rows stuck as dispatched.
+    if (!queue || activeStudioOperationRef.current) return;
     clearStudioExecutionTimeout();
     let sourceOperation = null;
     while (queue.nextIndex < queue.operations.length && !sourceOperation) {
