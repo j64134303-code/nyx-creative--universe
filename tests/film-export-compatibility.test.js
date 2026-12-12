@@ -58,3 +58,33 @@ test("an encoder rejection for one profile does not prevent trying smaller profi
   assert.equal(calls, 2);
   assert.equal(selected.width, profiles[1].width);
 });
+
+
+test("MP4 export falls back from AVC to VP9 and then VP8 when the phone lacks H.264", async () => {
+  const profiles = buildMp4ExportProfiles({ width: 720, height: 1280, frameRate: 30 });
+  const attempts = [];
+  const selected = await findSupportedMp4ExportProfile({
+    profiles,
+    codecs: ["avc", "vp9", "vp8"],
+    canEncodeVideo: async (codec, config) => {
+      attempts.push(codec);
+      return codec === "vp9" && config.width <= 720;
+    },
+    createQuality: bitrate => ({ bitrate })
+  });
+  assert.equal(selected.codec, "vp9");
+  assert.ok(attempts.includes("avc"));
+  assert.ok(attempts.includes("vp9"));
+  assert.ok(!attempts.includes("vp8"));
+});
+
+test("MP4 export tries the next codec when every profile of the preferred codec is rejected", async () => {
+  const profiles = buildMp4ExportProfiles({ width: 360, height: 640, frameRate: 24 });
+  const selected = await findSupportedMp4ExportProfile({
+    profiles,
+    codecs: ["avc", "vp9", "vp8"],
+    canEncodeVideo: async codec => codec === "vp8",
+    createQuality: bitrate => ({ bitrate })
+  });
+  assert.equal(selected.codec, "vp8");
+});
