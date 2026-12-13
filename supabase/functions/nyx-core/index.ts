@@ -4247,6 +4247,18 @@ async function callNYXProvider(
     );
   }
 
+  const choices = isPlainObject(payload) && Array.isArray(payload.choices)
+    ? payload.choices
+    : [];
+  const firstChoice = isPlainObject(choices[0]) ? choices[0] : null;
+  if (firstChoice?.finish_reason === "length") {
+    throw new NYXProviderError(
+      "AI provider truncated the response at its output limit.",
+      provider,
+      422
+    );
+  }
+
   return {
     content: extractProviderContent(payload),
     provider,
@@ -4316,12 +4328,10 @@ function canUseFallback(
 
   // Provider credentials are independent: a Groq auth failure must not
   // prevent trying a configured OpenRouter fallback.
-  // A malformed, oversized or rate-limited request must not trigger a second
-  // provider call in the same Edge Function invocation. Structured production
-  // has a validated deterministic work-order fallback in
-  // generateNYXStructuredResponse; browser studio engines then execute and
-  // persist bounded operations without waiting for another provider timeout.
-  if (error.status === 429 || error.status === 413) return false;
+  // A rate limit belongs to the provider, not necessarily to the request.
+  // Allow one attempt with the independent fallback provider; do not retry the
+  // same provider after a 429. A 413 indicates the bounded request is still too
+  // large and should use the deterministic recovery path instead.
   // HTTP 400 can be model/provider-specific (for example, an unsupported
   // parameter or model capability). Try the independent fallback once;
   // malformed/oversized local inputs are still bounded before this point.
@@ -4404,7 +4414,7 @@ async function runNYXIntelligence(
       // Groq's JSON-mode validation can reject otherwise usable model output.
       // Retry once with the same explicit JSON contract in the prompt, but no
       // response_format parameter. Never retry a timeout or a hard size error.
-      if (canUseFallback(error) && !(error instanceof NYXProviderError && error.status === 429)) {
+      if (canUseFallback(error) && !(error instanceof NYXProviderError && [429, 422].includes(error.status ?? 0))) {
         try {
           return await callNYXProviderWithDiagnostics("groq", messages, recoveryOptions);
         } catch (retryError) {
