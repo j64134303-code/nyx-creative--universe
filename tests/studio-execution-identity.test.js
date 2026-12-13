@@ -100,10 +100,12 @@ test("chat shows and preserves a pending user message before network persistence
   assert.match(workspace, /localStorage\.removeItem\(pendingMessageKey\)/);
 });
 
-test("NYX CORE stops provider-to-provider retries on HTTP 429 and uses deterministic production recovery", async () => {
+test("NYX CORE routes provider HTTP 429 to independent fallback and keeps deterministic production recovery", async () => {
   const { readFile } = await import("node:fs/promises");
   const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
-  assert.match(core, /if \(error\.status === 429 \|\| error\.status === 413\) return false/);
+  assert.match(core, /if \(error\.status === 413\) return false/);
+  assert.doesNotMatch(core, /if \(error\.status === 429/);
+  assert.match(core, /firstChoice\?\.finish_reason === "length"/);
   assert.match(core, /const deterministicPlan = buildDeterministicAllStudioFallback\(context\)/);
   assert.match(core, /completeExplicitAllStudioExecutionPlan\(context, parsed\)/);
 });
