@@ -437,3 +437,12 @@ test("provider rate limits use the independent fallback and truncated outputs ar
  assert.match(core,/AI provider truncated the response at its output limit/);
  assert.match(core,/\[429, 422\]\.includes\(error\.status \?\? 0\)/);
 });
+
+test("Film preserves dialogue awareness when Audio Studio hands off a completed stereo mix",()=>{
+ const film=readFileSync(new URL("../src/studios/FilmTimelineEditor.jsx",import.meta.url),"utf8");
+ assert.match(film,/isFullMix: asset\.metadata\?\.deliverableType === "multitrack-stereo-mix-wav"/);
+ assert.match(film,/containsDialogue: Array\.isArray\(asset\.metadata\?\.sourceAssetIds\)/);
+ assert.match(film,/\["voice", "audiobooks"\]\.includes\(source\.studio_id\)/);
+ assert.match(film,/track\.type === "dialogue" \|\| track\.containsDialogue === true/);
+ assert.match(film,/track\.type === "music" && hasDialogueTrack && track\.isFullMix !== true/);
+});
