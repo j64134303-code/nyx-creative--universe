@@ -4332,6 +4332,7 @@ function canUseFallback(
   // Allow one attempt with the independent fallback provider; do not retry the
   // same provider after a 429. A 413 indicates the bounded request is still too
   // large and should use the deterministic recovery path instead.
+  if (error.status === 413) return false;
   // HTTP 400 can be model/provider-specific (for example, an unsupported
   // parameter or model capability). Try the independent fallback once;
   // malformed/oversized local inputs are still bounded before this point.
