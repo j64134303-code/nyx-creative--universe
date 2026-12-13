@@ -1368,7 +1368,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const masterCompressor = audioContext.createDynamicsCompressor(); masterCompressor.threshold.value = -6; masterCompressor.knee.value = 10; masterCompressor.ratio.value = 8; masterCompressor.attack.value = 0.003; masterCompressor.release.value = 0.25;
         masterGain.connect(masterCompressor); masterCompressor.connect(destination);
         const soloActive = effectiveAudioTracks.some(track => track.solo);
-        const hasDialogueTrack = effectiveAudioTracks.some(track => track.type === "dialogue" && !track.muted);
+        const hasDialogueTrack = effectiveAudioTracks.some(track =>
+          !track.muted && (track.type === "dialogue" || track.containsDialogue === true)
+        );
         if (soloActive) prepared.forEach(item => { if (item.asset.asset_type === "video") item.element.muted = true; });
         for (const track of effectiveAudioTracks) {
           if (track.muted || (soloActive && !track.solo)) continue;
@@ -1391,7 +1393,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const requestedDuration = track.outPoint == null ? available : Math.max(0.05, Number(track.outPoint) - offset);
           const playbackRate = clamp(track.playbackRate ?? 1, 0.5, 4);
           const clipDuration = Math.min(available, requestedDuration, Math.max(0.05, total - startAt) * playbackRate);
-          const level = clamp(track.volume ?? 80, 0, 100) / 100 * (track.type === "music" && hasDialogueTrack ? 0.32 : 1);
+          const level = clamp(track.volume ?? 80, 0, 100) / 100 *
+            (track.type === "music" && hasDialogueTrack && track.isFullMix !== true ? 0.32 : 1);
           const fadeIn = Math.min(clipDuration, Math.max(0, Number(track.fadeIn) || 0));
           const fadeOut = Math.min(clipDuration, Math.max(0, Number(track.fadeOut) || 0));
           const startTime = audioContext.currentTime + startAt;
@@ -3121,6 +3124,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       assetId: asset.id,
       autoCommandId: autoCommand.id,
       type,
+      isFullMix: asset.metadata?.deliverableType === "multitrack-stereo-mix-wav",
+      containsDialogue: Array.isArray(asset.metadata?.sourceAssetIds) && asset.metadata.sourceAssetIds.some(sourceId =>
+        assets.some(source => source.id === sourceId && ["voice", "audiobooks"].includes(source.studio_id))
+      ),
       startAt: 0,
       inPoint: 0,
       outPoint: null,
