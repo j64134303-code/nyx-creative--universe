@@ -7912,26 +7912,73 @@ function splitNarrationText(value: string, maxLength = 160): string[] {
   return chunks;
 }
 
-function isCompleteWavPayload(input: Uint8Array): boolean {
-  if (input.length < 44) return false;
+function normalizeOrpheusWavPayload(input: Uint8Array): Uint8Array | null {
+  if (input.length < 44) return null;
   const ascii = (offset: number, length: number) =>
     String.fromCharCode(...input.subarray(offset, offset + length));
-  if (ascii(0, 4) !== "RIFF" || ascii(8, 4) !== "WAVE") return false;
-  const view = new DataView(input.buffer, input.byteOffset, input.byteLength);
-  const riffEnd = view.getUint32(4, true) + 8;
-  if (riffEnd < 44 || riffEnd > input.length) return false;
-  let offset = 12, hasFormat = false, hasSamples = false;
-  while (offset + 8 <= riffEnd) {
+  if (ascii(0, 4) !== "RIFF" || ascii(8, 4) !== "WAVE") return null;
+  const source = new DataView(input.buffer, input.byteOffset, input.byteLength);
+  let offset = 12;
+  let format: { tag: number; channels: number; sampleRate: number; bits: number } | null = null;
+  let dataStart = -1;
+  while (offset + 8 <= input.length) {
     const id = ascii(offset, 4);
-    const size = view.getUint32(offset + 4, true);
+    const size = source.getUint32(offset + 4, true);
     const start = offset + 8;
-    const end = start + size;
-    if (end > riffEnd) return false;
-    if (id === "fmt " && size >= 16) hasFormat = true;
-    if (id === "data" && size > 0) hasSamples = true;
-    offset = end + (size % 2);
+    if (id === "fmt " && size >= 16 && start + 16 <= input.length) {
+      format = {
+        tag: source.getUint16(start, true),
+        channels: source.getUint16(start + 2, true),
+        sampleRate: source.getUint32(start + 4, true),
+        bits: source.getUint16(start + 14, true)
+      };
+    }
+    if (id === "data") {
+      dataStart = start;
+      break;
+    }
+    // Walk declared metadata chunks only when their boundaries are inside the
+    // received buffer. A malformed size must not make us skip the audio chunk.
+    const next = start + size + (size % 2);
+    if (next <= offset || next > input.length) break;
+    offset = next;
   }
-  return hasFormat && hasSamples;
+  if (!format || dataStart < 0) return null;
+  const { tag, channels, sampleRate, bits } = format;
+  if (![1, 3].includes(tag) || ![1, 2].includes(channels) ||
+      ![8, 16, 24, 32].includes(bits) || !sampleRate) return null;
+  const blockAlign = channels * (bits / 8);
+  const available = input.length - dataStart;
+  const dataLength = available - (available % blockAlign);
+  if (dataLength < blockAlign) return null;
+  const output = new Uint8Array(44 + dataLength);
+  const header = new DataView(output.buffer);
+  const writeAscii = (at: number, value: string) => {
+    for (let i = 0; i < value.length; i += 1) output[at + i] = value.charCodeAt(i);
+  };
+  writeAscii(0, "RIFF");
+  header.setUint32(4, output.length - 8, true);
+  writeAscii(8, "WAVE");
+  writeAscii(12, "fmt ");
+  header.setUint32(16, 16, true);
+  header.setUint16(20, tag, true);
+  header.setUint16(22, channels, true);
+  header.setUint32(24, sampleRate, true);
+  header.setUint32(28, sampleRate * blockAlign, true);
+  header.setUint16(32, blockAlign, true);
+  header.setUint16(34, bits, true);
+  writeAscii(36, "data");
+  header.setUint32(40, dataLength, true);
+  output.set(input.subarray(dataStart, dataStart + dataLength), 44);
+  return output;
+}
+
+function isCompleteWavPayload(input: Uint8Array): boolean {
+  const normalized = normalizeOrpheusWavPayload(input);
+  if (!normalized) return false;
+  const view = new DataView(normalized.buffer, normalized.byteOffset, normalized.byteLength);
+  return view.getUint32(4, true) + 8 === normalized.length &&
+    view.getUint32(40, true) === normalized.length - 44;
 }
 
 async function handleFilmNarrationRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
@@ -8055,24 +8102,27 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
       }
       break;
     }
-    let audioBytes = new Uint8Array(await speechResponse.arrayBuffer());
-    if (!audioBytes.length || audioBytes.length > 12_000_000) {
+    let providerBytes = new Uint8Array(await speechResponse.arrayBuffer());
+    if (!providerBytes.length || providerBytes.length > 12_000_000) {
       speechWarning = "Voice generation stopped at segment " + (index + 1) + " because the provider returned an empty or oversized audio file.";
       break;
     }
-    // Orpheus can occasionally close a successful HTTP response before the
-    // WAV payload is complete. Validate the RIFF/chunk lengths and retry once
-    // rather than handing a truncated file to the browser's WAV combiner.
-    if (!isCompleteWavPayload(audioBytes)) {
-      console.warn("NYX Orpheus returned an incomplete WAV; retrying segment", index + 1);
+    // Groq/Orpheus WAV headers can report RIFF or data sizes that do not match
+    // the actual PCM bytes. Rebuild a canonical PCM WAV header before retrying;
+    // this preserves the generated sound and prevents valid audio being rejected
+    // solely because its provider-supplied length fields are stale.
+    let audioBytes = normalizeOrpheusWavPayload(providerBytes);
+    if (!audioBytes) {
+      console.warn("NYX Orpheus returned an unreadable WAV; retrying segment", {
+        segment: index + 1, bytes: providerBytes.length,
+        riffSize: providerBytes.length >= 8
+          ? new DataView(providerBytes.buffer, providerBytes.byteOffset, providerBytes.byteLength).getUint32(4, true)
+          : null
+      });
       let recoveredWav = false;
-      let lastRetryFailure = "Orpheus returned an incomplete WAV.";
-      // Allow two bounded recovery attempts after the first malformed response.
-      // Only retry this segment; never repeat already completed narration chunks.
+      let lastRetryFailure = "Orpheus returned an unreadable WAV payload.";
       for (let retryAttempt = 2; retryAttempt <= 3; retryAttempt += 1) {
-        // Give the speech provider time to finish/flush its previous response
-        // before requesting the same short segment again.
-        await new Promise(resolve => setTimeout(resolve, retryAttempt * 650));
+        await new Promise(resolve => setTimeout(resolve, retryAttempt * 900));
         const retryResponse = await speechRequest();
         if (!retryResponse.ok) {
           const retryDetail = await retryResponse.text().catch(() => "");
@@ -8080,18 +8130,25 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
           continue;
         }
         const retryBytes = new Uint8Array(await retryResponse.arrayBuffer());
-        if (retryBytes.length > 0 && retryBytes.length <= 12_000_000 && isCompleteWavPayload(retryBytes)) {
-          audioBytes = retryBytes;
-          speechResponse = retryResponse;
-          recoveredWav = true;
-          break;
+        if (retryBytes.length > 0 && retryBytes.length <= 12_000_000) {
+          const normalizedRetry = normalizeOrpheusWavPayload(retryBytes);
+          if (normalizedRetry) {
+            audioBytes = normalizedRetry;
+            speechResponse = retryResponse;
+            recoveredWav = true;
+            break;
+          }
         }
-        lastRetryFailure = "Orpheus returned another incomplete or oversized WAV.";
+        lastRetryFailure = "Orpheus returned another unreadable WAV payload (" + retryBytes.length + " bytes).";
       }
-      if (!recoveredWav) {
-        speechWarning = "Voice generation stopped at segment " + (index + 1) + " because Orpheus returned an invalid WAV after 3 attempts. " + lastRetryFailure;
+      if (!recoveredWav || !audioBytes) {
+        speechWarning = "Voice generation stopped at segment " + (index + 1) + " because Orpheus did not return decodable WAV audio after 3 attempts. " + lastRetryFailure;
         break;
       }
+    }
+    if (!isCompleteWavPayload(audioBytes)) {
+      speechWarning = "Voice generation stopped at segment " + (index + 1) + " because NYX could not normalize the WAV header.";
+      break;
     }
     audioChunks.push({
       index,
