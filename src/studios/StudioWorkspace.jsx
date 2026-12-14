@@ -3682,7 +3682,7 @@ export default function StudioWorkspace({
                   </button>
                 ))}
                 <div className="nyx-history-label">PROJECT FILES · {projectAssets.length}</div>
-                {projectAssets.map(asset => asset.signedUrl ? <a key={asset.id} className="nyx-history-item" href={asset.signedUrl} target="_blank" rel="noreferrer">↗ {asset.file_name || "Open project file"}</a> : <span key={asset.id} className="nyx-thread-meta">{asset.file_name}</span>)}
+                {projectAssets.map(asset => asset.signedUrl ? <div key={asset.id} className="nyx-project-file-item"><a className="nyx-history-item" href={asset.signedUrl} target="_blank" rel="noreferrer">↗ {asset.file_name || "Open project file"}</a>{asset.asset_type === "audio" ? <audio controls preload="metadata" src={asset.signedUrl} aria-label={"Play " + (asset.file_name || "project audio")} style={{ width: "100%", maxWidth: 300, margin: "4px 0 9px" }} /> : null}</div> : <span key={asset.id} className="nyx-thread-meta">{asset.file_name}</span>)}
                 {!projectAssets.length && <span className="nyx-thread-meta">Project files you add in Studio workspace & tools will appear here.</span>}
               </>}
             </> : studioMenuSection === "media" ? (
@@ -4181,6 +4181,19 @@ export default function StudioWorkspace({
               )}
             </article>
           ))}
+
+          {["voice", "audio", "audiobooks"].includes(studioId) && projectAssets.some(asset => asset.asset_type === "audio" && asset.studio_id === studioId && asset.signedUrl) && (
+            <div className="nyx-chat-audio-delivery" style={{ margin: "4px auto 18px", maxWidth: 760, padding: 12, border: "1px solid #49365f", borderRadius: 12, background: "#120d1a" }}>
+              <strong style={{ display: "block", marginBottom: 8, color: "#eee6f7", fontSize: 13 }}>Recorded audio</strong>
+              {projectAssets.filter(asset => asset.asset_type === "audio" && asset.studio_id === studioId && asset.signedUrl).slice(0, 3).map(asset => (
+                <div key={asset.id} style={{ marginBottom: 10 }}>
+                  <div style={{ marginBottom: 5, color: "#cbb9db", fontSize: 11 }}>{asset.file_name || "NYX audio recording"}</div>
+                  <audio controls preload="metadata" src={asset.signedUrl} style={{ width: "100%" }} aria-label={"Play " + (asset.file_name || "NYX audio recording")} />
+                  <a href={asset.signedUrl} download={asset.file_name || "nyx-audio.wav"} style={{ display: "inline-block", marginTop: 5, color: "#d8b7ff", fontSize: 11 }}>Download recording</a>
+                </div>
+              ))}
+            </div>
+          )}
 
           {studioId === "film" && filmVideoRequest && (
             <FilmChatVideoGenerator
