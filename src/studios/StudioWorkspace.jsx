@@ -635,7 +635,7 @@ export default function StudioWorkspace({
     }
     const operation = { ...sourceOperation, parameters };
     const executionId = queue.id + "-operation-" + queue.nextIndex;
-    activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, startedAt: Date.now(), requiresExplicitCompletion: ["music", "books"].includes(operation.studioId) };
+    activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, startedAt: Date.now(), requiresExplicitCompletion: ["music", "books"].includes(operation.studioId) || (operation.studioId === "research" && operation.parameters?.importMedia === true) };
     await persistStudioLedger(queue, sourceOperation, {
       status: "dispatched", execution_mode: engineRoute.executionMode,
       started_at: new Date().toISOString(), error_code: null, error_message: null
@@ -652,7 +652,7 @@ export default function StudioWorkspace({
       handoffAssetRecords: handoffAssets
     });
 
-    const operationTimeoutMs = operation.studioId === "film" ? 240000 : ["voice", "books", "audiobooks"].includes(operation.studioId) ? 140000 : 90000;
+    const operationTimeoutMs = operation.studioId === "film" ? 240000 : operation.studioId === "research" && operation.parameters?.importMedia === true ? 180000 : ["voice", "books", "audiobooks"].includes(operation.studioId) ? 140000 : 90000;
     studioExecutionTimeoutRef.current = window.setTimeout(async () => {
       if (activeStudioOperationRef.current?.executionId !== executionId) return;
       const failed = activeStudioOperationRef.current;
