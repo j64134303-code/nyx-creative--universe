@@ -56,6 +56,9 @@ test("document-only operations have an owning studio route and a real Project Fi
  }
  assert.match(workspace,/isStudioDocumentOperation\(studioExecution\.plan\?\.operations\?\.\[0\]\)/);
  assert.match(documentWorkspace,/item\.studioId === studioId/);
+ assert.match(documentWorkspace,/item\.operation === operationId/);
+ assert.match(workspace,/allOperations: queue\.operations/);
+ assert.match(core,/"operation": "exact operation id"/);
  assert.match(documentWorkspace,/studioExecutionId: execution\.id/);
  assert.match(documentWorkspace,/onProjectSaved\?\.\(asset, execution\.id\)/);
  assert.match(documentWorkspace,/handoffAccepted === false/);
