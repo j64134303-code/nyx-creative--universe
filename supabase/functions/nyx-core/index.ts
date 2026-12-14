@@ -6110,9 +6110,16 @@ function buildNYXResponseData(
   provider: AIProvider,
   model: string
 ): NYXResponse {
+  const hasExplicitAudioGeneration = context.studio.id === "audio" &&
+    /\b(?:create|generate|record|produce|make)\b/i.test(context.message) &&
+    /\b(?:audio|sound|soundscape|effect|recording|wav)\b/i.test(context.message) &&
+    parsed.executionPlan.operations.some(operation =>
+      operation.studioId === "audio" &&
+      ["create_sound_effect", "mix_audio"].includes(operation.operation)
+    );
   const responseText = [
-    parsed.response,
-    parsed.followUpQuestion
+    hasExplicitAudioGeneration ? "NYX is generating and saving your audio now." : parsed.response,
+    !hasExplicitAudioGeneration && parsed.followUpQuestion
       ? "\n\n" + parsed.followUpQuestion
       : ""
   ].join("");
