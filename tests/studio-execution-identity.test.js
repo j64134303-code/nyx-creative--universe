@@ -67,7 +67,7 @@ test("mobile foreground and reconnect events retry interrupted-run recovery", as
   assert.match(workspace, /window\.addEventListener\("pageshow", resumeInterruptedRun\)/);
   assert.match(workspace, /window\.addEventListener\("online", resumeInterruptedRun\)/);
   assert.match(workspace, /document\.addEventListener\("visibilitychange", resumeInterruptedRun\)/);
-  assert.match(workspace, /const staleAfterMs = active\?\.studioId === "film" \? 240000 : active\?\.studioId === "research" && active\?\.requiresExplicitCompletion \? 180000 : \["voice", "books", "audiobooks"\]\.includes\(active\?\.studioId\) \? 140000 : 90000/);
+  assert.match(workspace, /const staleAfterMs = active\?\.studioId === "film" \? 240000 : active\?\.studioId === "audiobooks" \? 900000 : active\?\.studioId === "books" \? 240000/);
   assert.match(workspace, /Date\.now\(\) - startedAt >= staleAfterMs/);
   assert.match(workspace, /studioRecoveryPulse\]/);
 });
@@ -89,10 +89,12 @@ test("specialist queue dispatch begins only after the Film command is attached",
   assert.match(workspace, /conversationId: queue\.conversationId \|\| null/);
 });
 
-test("Voice, Books and Audiobook receive a bounded longer timeout than ordinary studio jobs", async () => {
+test("Books and Audiobook receive timeouts sized for long-form production", async () => {
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /\["voice", "books", "audiobooks"\]\.includes\(operation\.studioId\) \? 140000 : 90000/);
+  assert.match(workspace, /operation\.studioId === "audiobooks" \? 900000/);
+  assert.match(workspace, /operation\.studioId === "books" \? 240000/);
+  assert.match(workspace, /operation\.studioId === "voice" \? 140000/);
 });
 
 
