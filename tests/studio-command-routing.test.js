@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { STUDIO_EXECUTION_ROUTES, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies } from "../src/studios/StudioExecutionPipeline.js";
+import { STUDIO_EXECUTION_ROUTES, STUDIO_DOCUMENT_OPERATIONS, getStudioExecutionRoute, hasStudioExecutionOperation, isStudioDocumentOperation, normalizeStudioOperationDependencies } from "../src/studios/StudioExecutionPipeline.js";
 
 const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
 const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
@@ -33,12 +33,28 @@ test("studio chat hands each structured operation to the workspace registered fo
 });
 
 test("planner defines natural-language operations for every non-Film production studio",()=>{
- for(const operation of ["create_beat","write_book","write_chapter","narrate_chapter","generate_voice","create_game","create_campaign","generate_character","create_sound_effect","create_animation","write_sketch","research_web"]){
+ for(const operation of ["create_beat","write_song","create_lyrics","write_book","write_chapter","create_cover_brief","narrate_chapter","generate_voice","create_game","create_campaign","create_brand_asset_brief","generate_character","create_character_bible","create_sound_effect","create_animation","create_storyboard","write_sketch","research_web","create_research_report"]){
   assert.ok(core.includes(operation),"missing operation "+operation);
  }
  assert.match(core,/Do not require special command words, prefixes, slash commands, keywords or studio-specific syntax/);
 });
 
+test("document-only operations have an owning studio route and a real Project Files writer",()=>{
+ const documentWorkspace=readFileSync(new URL("../src/studios/StudioDocumentWorkspace.jsx",import.meta.url),"utf8");
+ const contracts=readFileSync(new URL("../src/studios/StudioProductionContract.js",import.meta.url),"utf8");
+ for(const [studioId,operations] of Object.entries(STUDIO_DOCUMENT_OPERATIONS)){
+  for(const operation of operations){
+   const job={studioId,operation};
+   assert.ok(getStudioExecutionRoute(job),studioId+"/"+operation+" has no execution route");
+   assert.equal(isStudioDocumentOperation(job),true);
+  }
+ }
+ assert.match(workspace,/isStudioDocumentOperation\(studioExecution\.plan\?\.operations\?\.\[0\]\)/);
+ assert.match(documentWorkspace,/item\.studioId === studioId/);
+ assert.match(documentWorkspace,/studioExecutionId: execution\.id/);
+ assert.match(documentWorkspace,/onProjectSaved\?\.\(asset, execution\.id\)/);
+ assert.match(contracts,/animation: \{ name: "Animation", deliverables: \["video", "image", "document", "project"\]/);
+});
 test("all studios persist creator uploads into their own project",()=>{
  assert.match(workspace,/if \(projectForRequest\) \{/);
  assert.match(workspace,/studioId \+ "-chat"/);
