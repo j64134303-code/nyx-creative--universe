@@ -20,13 +20,17 @@ test("Tavily receives a bounded complete query after research directives are app
   assert.match(core, /inside Tavily's 1,500-character limit/);
 });
 
-test("Orpheus WAV segments are checked and retried before being returned", async () => {
+test("Orpheus WAV headers are normalized and unusable audio is reported as a real failure", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.match(core, /function isCompleteWavPayload/);
-  assert.match(core, /NYX Orpheus returned an incomplete WAV; retrying segment/);
+  assert.match(core, /function normalizeOrpheusWavPayload/);
+  assert.match(core, /source\.getUint16\(start, true\)/);
+  assert.match(core, /const available = input\.length - dataStart/);
+  assert.match(core, /header\.setUint32\(4, output\.length - 8, true\)/);
+  assert.match(core, /header\.setUint32\(40, dataLength, true\)/);
   assert.match(core, /retryAttempt <= 3/);
-  assert.match(core, /invalid WAV after 3 attempts/);
-  assert.match(core, /recoveredWav/);
+  assert.match(core, /normalizedRetry/);
+  assert.match(core, /success: audioChunks\.length > 0/);
+  assert.match(core, /Orpheus returned no usable audio/);
 });
 
 test("project asset uploads retry transient fetch/network failures without accepting failed saves", async () => {
