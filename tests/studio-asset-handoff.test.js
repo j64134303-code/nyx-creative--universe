@@ -25,7 +25,7 @@ test("chat-generated Comedy scripts are saved as project assets", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(comedy, /saveProjectAsset/);
   assert.match(comedy, /deliverableType: "comedy-script"/);
-  assert.match(comedy, /onProjectSaved\?\.\(asset\)/);
+  assert.match(comedy, /onProjectSaved\?\.\(asset, execution\.id\)/);
   assert.match(workspace, /ComedyProductionWorkspace[\s\S]*?onProjectSaved=\{asset => handleStudioProjectAssetSaved\(asset, studioExecution\?\.id \|\| null\)\}/);
 });
 
