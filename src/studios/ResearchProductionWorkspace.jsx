@@ -97,7 +97,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
     if(saved===0)onOperationFailed?.({studioId:"research",operation:operation.operation,error:"No verified media file could be imported. "+failed+" import(s) failed."});
    })();
   }
- },[execution,studioId,projectId,onProjectSaved,onOperationFailed]);
+ },[execution,studioId,projectId,onProjectSaved,onOperationCompleted,onOperationFailed]);
  const search=async()=>{
   setError("");setStatus("");setResults(null);
   if(!query.trim()){setError("Enter what NYX should investigate.");return;}
