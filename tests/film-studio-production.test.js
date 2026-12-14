@@ -1992,6 +1992,8 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
   assert.match(workspace, /assetType: "image"/);
   assert.match(visuals, /canvas\.toBlob/);
   assert.match(visuals, /sceneType/);
+  const characterRenderer = visuals.slice(visuals.indexOf("function drawDirectedCharacters"), visuals.indexOf("function drawProceduralScene"));
+  assert.ok(characterRenderer.indexOf("const conflict =") < characterRenderer.indexOf("const raised ="), "character conflict state must be initialized before raised-arm direction reads it");
   assert.equal(resolveFilmVisualDuration({ targetDuration: 5 }, 10), 5);
   assert.equal(resolveFilmVisualDuration({ targetDuration: 42 }, 10), 42);
   assert.equal(resolveFilmVisualDuration({}, 7), 7);
