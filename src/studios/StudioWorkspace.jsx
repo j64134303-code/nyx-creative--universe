@@ -539,7 +539,6 @@ export default function StudioWorkspace({
           ...(characterBibleHandoff.length ? { characterBible: characterBibleHandoff } : {}),
           productionRunId: queue.id,
           ...(generatedVisualAssets.length ? { sourceAssetIds: generatedVisualAssets.map(asset => asset.id) } : {}),
-          ...(documentPreviewIds.length ? { studioDocumentPreviewIds: documentPreviewIds } : {}),
           createVisuals: generatedVisualAssets.length === 0,
           ...(audioAssetIds.length ? { audioAssetIds } : {})
         });
