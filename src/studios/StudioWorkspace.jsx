@@ -930,7 +930,7 @@ export default function StudioWorkspace({
     });
     // Music and Books can save several deliverables per operation. Wait for
     // their workspace to confirm the complete output set before releasing dependencies.
-    if (activeOperation.requiresExplicitCompletion) return false;
+    if (activeOperation.requiresExplicitCompletion) return true;
     activeStudioOperationRef.current = null;
     clearStudioExecutionTimeout();
     dispatchNextStudioOperation();
