@@ -45,3 +45,10 @@ test("Audio mix prefers the Music master and avoids mixing duplicate stems or pr
  ];
  assert.deepEqual(selectAudioMixSourceAssets(assets).map(item=>item.id),["music-master","voice","sfx"]);
 });
+
+test("specialist queue can hand off to Film without an undeclared document-preview variable",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const workspace=await readFile(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
+ assert.doesNotMatch(workspace,/documentPreviewIds/);
+ assert.match(workspace,/setFilmEditCommand\(\{/);
+});
