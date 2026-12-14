@@ -1602,10 +1602,13 @@ export default function StudioWorkspace({
       // A continuation command resumes a versioned ledger run directly. It must
       // never be sent back through the planner, which would create a duplicate run.
       const shortContinuationAcknowledgement = /^(?:ok(?:ay)?[.!…\s]*|(?:ok(?:ay)?[\s,]*)?(?:continue|resume|go\s+on|carry\s+on)[.!…\s]*)$/i.test(finalCreatorMessage);
+      // A production brief may naturally contain words such as "continue",
+      // "production" and "project". Resume only when the creator explicitly
+      // starts by asking NYX to continue prior saved work.
       const explicitResumeRequest = studioId === "film" && (
         shortContinuationAcknowledgement ||
-        (/\b(?:continue|resume|pick\s+up|carry\s+on)\b/i.test(finalCreatorMessage) &&
-          /\b(?:existing|saved|previous|interrupted|unfinished|production|project|work)\b/i.test(finalCreatorMessage))
+        (/^\s*(?:please\s+)?(?:continue|resume|pick\s+up|carry\s+on)\b/i.test(finalCreatorMessage) &&
+          /\b(?:existing|saved|previous|interrupted|unfinished|last\s+run|where\s+we\s+left\s+off)\b/i.test(finalCreatorMessage))
       );
       if (explicitResumeRequest && projectForRequest) {
         const activeQueue = studioExecutionQueueRef.current;
@@ -2805,26 +2808,35 @@ export default function StudioWorkspace({
       const conciseError = /429|rate.?limit|tokens per minute|TPM/i.test(rawError)
         ? "NYX couldn't finish because its AI service hit a temporary usage limit. Your project is saved; try again shortly."
         : rawError || "NYX could not complete that request.";
-      const failedBaseMessage = persistedUserMessage || optimisticMessage;
-      const failedMessage = {
-        ...failedBaseMessage,
-        created_at: Date.now(),
-        pendingConversationId,
-        pendingProjectId,
-        pendingConversationTitle,
-        metadata: {
-          ...(failedBaseMessage.metadata || {}),
-          deliveryStatus: "failed",
-          deliveryError: conciseError,
-          attachments: optimisticMessage.metadata.attachments
-        }
-      };
-      setMessages(previous => previous.map(item =>
-        item.id === optimisticMessageId || (persistedUserMessage && item.id === persistedUserMessage.id)
-          ? failedMessage
-          : item
-      ));
-      try { localStorage.setItem(pendingMessageKey, JSON.stringify(failedMessage)); } catch {}
+      if (persistedUserMessage) {
+        // The creator's message is already durable. A later planner/provider
+        // failure must not relabel it as "Not saved" or invite a duplicate retry.
+        setMessages(previous => previous.map(item =>
+          item.id === optimisticMessageId || item.id === persistedUserMessage.id
+            ? { ...persistedUserMessage, metadata: { ...(persistedUserMessage.metadata || {}), deliveryStatus: "saved" } }
+            : item
+        ));
+        // Keep the local recovery copy so NYX can restore this saved message
+        // and conversation after a mobile browser interruption.
+      } else {
+        const failedMessage = {
+          ...optimisticMessage,
+          created_at: Date.now(),
+          pendingConversationId,
+          pendingProjectId,
+          pendingConversationTitle,
+          metadata: {
+            ...(optimisticMessage.metadata || {}),
+            deliveryStatus: "failed",
+            deliveryError: conciseError,
+            attachments: optimisticMessage.metadata.attachments
+          }
+        };
+        setMessages(previous => previous.map(item =>
+          item.id === optimisticMessageId ? failedMessage : item
+        ));
+        try { localStorage.setItem(pendingMessageKey, JSON.stringify(failedMessage)); } catch {}
+      }
       setError(conciseError);
     } finally {
       setLoading(false);
@@ -4113,7 +4125,7 @@ export default function StudioWorkspace({
               } : undefined}
             >
               {item.role === "assistant" ? <MessageContent content={item.content} /> : item.content}
-              {item.role === "user" && item.metadata?.deliveryStatus && (
+              {item.role === "user" && ["sending", "failed"].includes(item.metadata?.deliveryStatus) && (
                 <small style={{ display: "block", marginTop: 6, color: item.metadata.deliveryStatus === "failed" ? "#ffc0ce" : "#d7c3e8", fontSize: 10 }}>
                   {item.metadata.deliveryStatus === "sending" ? "Sending…" : "Not saved — your message is kept on this device."}
                   {item.metadata.deliveryStatus === "failed" && <button type="button" onClick={() => { setMessages(previous => previous.filter(messageItem => messageItem.id !== item.id)); handleSubmit(null, item.content); }} style={{ marginLeft: 8, border: 0, background: "transparent", color: "#e9d5ff", textDecoration: "underline" }}>Retry</button>}
