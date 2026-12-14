@@ -72,7 +72,7 @@ export default function StudioDocumentWorkspace({ execution, projectId, onProjec
     }
 
     const deliverables = Array.isArray(execution.output?.deliverables) ? execution.output.deliverables : [];
-    const documentOperationCount = (execution.plan?.operations || []).filter(item => item?.studioId === studioId && isStudioDocumentOperation(item)).length;
+    const documentOperationCount = (execution.allOperations || execution.plan?.operations || []).filter(item => item?.studioId === studioId && isStudioDocumentOperation(item)).length;
     const content = documentText(deliverables, operation.parameters || {}, studioId, operation.operation, documentOperationCount > 1);
     if (!content || content.trim().length < 80) {
       fail("NYX did not return a complete document assigned to " + studioId + ". No placeholder file was saved.");
