@@ -5304,6 +5304,18 @@ function normalizeNYXDeliverables(
   )) {
     if (!isPlainObject(value)) continue;
 
+    const requestedStudioId = getSafeText(value.studioId, "", 80);
+    const rawDeliverableText = [
+      value.content,
+      value.description
+    ].filter((item): item is string => typeof item === "string").join("\\n");
+    // Audio players are rendered from the exact saved storage asset by the
+    // client. Model-authored HTML and pseudo-URLs are never valid audio assets.
+    if (
+      requestedStudioId === "audio" &&
+      /<\\s*audio\\b|(?:project|workspace):\\/\\//i.test(rawDeliverableText)
+    ) continue;
+
     const content = getSafeText(value.content, "", 120000);
     const type = getSafeText(value.type, "studio-document", 80);
     const title = getSafeText(
@@ -5331,7 +5343,6 @@ function normalizeNYXDeliverables(
         : "draft";
 
     const id = getSafeText(value.id, "", 120);
-    const requestedStudioId = getSafeText(value.studioId, "", 80);
     const studioId = STUDIOS.some(studio => studio.id === requestedStudioId) ? requestedStudioId : "";
     const operation = getSafeText(value.operation, "", 120);
     output.push({
