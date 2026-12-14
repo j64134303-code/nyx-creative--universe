@@ -422,7 +422,7 @@ test("multi-artifact Music and Books operations wait for every saved file before
  const books=readFileSync(new URL("../src/studios/BookProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books"\]\.includes\(operation\.studioId\)/);
  assert.match(workspace,/if \(activeOperation\.requiresExplicitCompletion\) return/);
- assert.match(workspace,/onOperationCompleted=\{handleStudioOperationCompleted\}/);
+ assert.match(workspace,/onOperationCompleted=\{result => handleStudioOperationCompleted\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
  assert.match(music,/await onProjectSaved\?\.\(asset\)/);
  assert.match(music,/for\(const stemAsset of stemAssets\)await onProjectSaved\?\.\(stemAsset\)/);
  assert.match(music,/onOperationCompleted\?\.\(\{studioId:"music",operation:op\.operation\}\)/);
