@@ -1555,10 +1555,10 @@ test("end-to-end Film production planning requires executable Film operations in
 
 test("full productions save script and storyboard deliverables even when footage research is also requested", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /studioDocumentDeliverables = Array\.isArray\(output\.deliverables\)/);
+  assert.match(workspace, /studioId === "film" && !activeDocumentOperation && Array\.isArray\(output\.deliverables\)/);
   assert.match(workspace, /const shouldSaveStudioDocuments = Boolean\(projectForRequest\) && studioDocumentDeliverables\.length > 0/);
-  assert.match(workspace, /ownershipPatterns = \{/);
-  assert.match(workspace, /film: \/storyboard\|shot/);
+  assert.match(workspace, /ownershipPattern = \/storyboard\|shot/);
+  assert.match(workspace, /plannedOperations\.length > 1\) return item\.studioId === "film" && filmOperationIds\.includes\(item\.operation\)/);
   assert.match(workspace, /createdBy: "nyx-studio-deliverable", studioId/);
 });
 
@@ -1871,11 +1871,15 @@ test("all twelve studios use one shared planner and Character Studio executes it
 
 test("Every studio saves structured written deliverables into its own Project Files", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /const studioDocumentDeliverables = Array\.isArray\(output\.deliverables\)/);
-  assert.match(workspace, /const shouldSaveStudioDocuments = Boolean\(projectForRequest\)/);
-  assert.match(workspace, /studioId,\s*file,\s*assetType: "document"/);
-  assert.match(workspace, /createdBy: "nyx-studio-deliverable", studioId/);
-  assert.match(workspace, /studioDocumentDeliverables = Array\.isArray\(output\.deliverables\)/);
+  const documentWorkspace = await read("../src/studios/StudioDocumentWorkspace.jsx");
+  assert.match(workspace, /<StudioDocumentWorkspace/);
+  assert.match(workspace, /studioId === "film" && !activeDocumentOperation/);
+  assert.match(documentWorkspace, /saveProjectAsset/);
+  assert.match(documentWorkspace, /studioId,/);
+  assert.match(documentWorkspace, /deliverableType: "studio-document"/);
+  assert.match(documentWorkspace, /studioExecutionId: execution\.id/);
+  assert.match(documentWorkspace, /onProjectSaved\?\.\(asset, execution\.id\)/);
+  assert.match(workspace, /handleStudioProjectAssetSaved\(asset, sourceExecutionId/);
 });
 
 
@@ -2061,7 +2065,7 @@ test("explicit all-12-studio film requests try AI planning before deterministic 
   assert.ok(providerCall >= 0, "all-studio requests must attempt the configured AI planner");
   assert.ok(localPlan > providerCall, "deterministic work order must remain a last-resort recovery");
   assert.match(planner, /deterministic, registry-backed plan/);
-  assert.match(core, /make\("audiobooks", "create_document"/);
+  assert.match(core, /make\("audiobooks", "narrate_chapter"/);
   assert.match(core, /make\("research", "research_web"/);
 });
 

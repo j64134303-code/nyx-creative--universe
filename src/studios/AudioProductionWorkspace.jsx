@@ -46,8 +46,8 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
      const mixed=mixAudioTracks(loaded,{normalize:p.normalize!==false,maxDurationSeconds:180});
      setTracks(loaded);setMixResult(mixed);setMixUrl(URL.createObjectURL(mixed.blob));
      const file=new File([mixed.blob],"nyx-audio-mix.wav",{type:"audio/wav"});
-     const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"multitrack-stereo-mix-wav",trackCount:mixed.trackCount,durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,peak:mixed.peakAfter,sourceAssetIds:loaded.map(track=>track.sourceAssetId),engine:"NYX offline multitrack mixer",createdFromChat:true}});
-     onProjectSaved?.(asset);setStatus("Audio Studio mixed "+loaded.length+" assigned project track(s), rendered stereo WAV and saved the result to Project Files.");
+     const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"multitrack-stereo-mix-wav",trackCount:mixed.trackCount,durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,peak:mixed.peakAfter,sourceAssetIds:loaded.map(track=>track.sourceAssetId),engine:"NYX offline multitrack mixer",createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}});
+     onProjectSaved?.(asset,execution.id);setStatus("Audio Studio mixed "+loaded.length+" assigned project track(s), rendered stereo WAV and saved the result to Project Files.");
     }catch(err){setMixError(err.message||"NYX could not complete the requested audio mix.");setStatus("");onOperationFailed?.({studioId:"audio",operation:op.operation,error:err.message||"Audio mix failed."});}
     finally{setMixBusy(false);}
    })();
@@ -57,8 +57,8 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
   setType(nextType);setDuration(nextDuration);setIntensity(nextIntensity);
   try{const generated=generateSoundEffect({type:nextType,duration:nextDuration,intensity:nextIntensity});setResult(generated);setUrl(URL.createObjectURL(generated.blob));setStatus("Sound effect generated from your chat instruction. Saving it to NYX…");
    if(projectId){setBusy(true);const file=new File([generated.blob],"nyx-"+nextType+".wav",{type:"audio/wav"});
-    saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"generated-sound-effect",effect:nextType,durationSeconds:generated.durationSeconds,intensity:nextIntensity,sampleRate:generated.sampleRate,createdFromChat:true}})
-     .then(async asset=>{await onProjectSaved?.(asset);setStatus("Sound effect generated from chat and saved to NYX Project Files.");onOperationCompleted?.({studioId:"audio",operation:op.operation});})
+    saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"generated-sound-effect",effect:nextType,durationSeconds:generated.durationSeconds,intensity:nextIntensity,sampleRate:generated.sampleRate,createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}})
+     .then(async asset=>{await onProjectSaved?.(asset,execution.id);setStatus("Sound effect generated from chat and saved to NYX Project Files.");onOperationCompleted?.({studioId:"audio",operation:op.operation});})
      .catch(err=>{setError(err.message||"Sound generated but could not be saved.");onOperationFailed?.({studioId:"audio",operation:op.operation,error:err.message||"Sound-effect save failed."});}).finally(()=>setBusy(false));
    }else {const reason="No project is available to save the generated sound effect.";onOperationFailed?.({studioId:"audio",operation:op.operation,error:reason});setError(reason);}
   }catch(err){setError(err.message||"Sound generation failed.");onOperationFailed?.({studioId:"audio",operation:op.operation,error:err.message||"Sound generation failed."});}

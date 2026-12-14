@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { STUDIO_EXECUTION_ROUTES, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies } from "../src/studios/StudioExecutionPipeline.js";
+import { STUDIO_EXECUTION_ROUTES, STUDIO_DOCUMENT_OPERATIONS, getStudioExecutionRoute, hasStudioExecutionOperation, isStudioDocumentOperation, normalizeStudioOperationDependencies } from "../src/studios/StudioExecutionPipeline.js";
 
 const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
 const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
@@ -23,6 +23,9 @@ test("research handoffs are semantic and execute inside the requesting studio pr
  assert.match(research,/operation\.parameters\?\.importMedia === true/);
  assert.doesNotMatch(research,/explicitlyRequestsImport=.*test\(nextQuery\)/);
  assert.match(research,/studioId:requestingStudioId/);
+ assert.match(research,/onProjectSaved\?\.\(verifiedAsset,sourceExecutionId\)/);
+ assert.match(research,/onOperationCompleted\?\.\(\{studioId:"research",operation:operation\.operation,executionId:execution\.id\}\)/);
+ assert.match(workspace,/operation\.studioId === "research" && operation\.parameters\?\.importMedia === true/);
 });
 test("studio chat hands each structured operation to the workspace registered for its engine",()=>{
  assert.match(workspace,/setStudioExecution\(\{/);
@@ -33,12 +36,71 @@ test("studio chat hands each structured operation to the workspace registered fo
 });
 
 test("planner defines natural-language operations for every non-Film production studio",()=>{
- for(const operation of ["create_beat","write_book","write_chapter","narrate_chapter","generate_voice","create_game","create_campaign","generate_character","create_sound_effect","create_animation","write_sketch","research_web"]){
+ for(const operation of ["create_beat","write_song","create_lyrics","write_book","write_chapter","create_cover_brief","narrate_chapter","generate_voice","create_game","create_campaign","create_brand_asset_brief","generate_character","create_character_bible","create_sound_effect","create_animation","create_storyboard","write_sketch","research_web","create_research_report"]){
   assert.ok(core.includes(operation),"missing operation "+operation);
  }
  assert.match(core,/Do not require special command words, prefixes, slash commands, keywords or studio-specific syntax/);
 });
 
+test("document-only operations have an owning studio route and a real Project Files writer",()=>{
+ const documentWorkspace=readFileSync(new URL("../src/studios/StudioDocumentWorkspace.jsx",import.meta.url),"utf8");
+ const contracts=readFileSync(new URL("../src/studios/StudioProductionContract.js",import.meta.url),"utf8");
+ for(const [studioId,operations] of Object.entries(STUDIO_DOCUMENT_OPERATIONS)){
+  for(const operation of operations){
+   const job={studioId,operation};
+   assert.ok(getStudioExecutionRoute(job),studioId+"/"+operation+" has no execution route");
+   assert.equal(getStudioExecutionRoute(job).component,"StudioDocumentWorkspace");
+   assert.equal(getStudioExecutionRoute(job).executionMode,"verified-document-save");
+   assert.equal(isStudioDocumentOperation(job),true);
+  }
+ }
+ assert.match(workspace,/isStudioDocumentOperation\(studioExecution\.plan\?\.operations\?\.\[0\]\)/);
+ assert.match(documentWorkspace,/item\.studioId === studioId/);
+ assert.match(documentWorkspace,/item\.operation === operationId/);
+ assert.match(documentWorkspace,/allPlannedOperations\.length > 1/);
+ assert.match(workspace,/allOperations: queue\.baseExecution\.plan\?\.operations \|\| queue\.operations/);
+ assert.match(core,/"operation": "exact operation id"/);
+ assert.match(core,/studioId: "books", operation: "write_chapter"/);
+ assert.match(core,/studioId: "film", operation: "create_timeline"/);
+ assert.match(core,/make\("audiobooks", "narrate_chapter"/);
+ assert.match(core,/const requiredEngineOperations: Record<string, string\[\]> = \{/);
+ assert.match(core,/audiobooks: \["narrate_chapter"/);
+ assert.match(core,/const missingEngineOperations = completePlan\.executionPlan\.operations\.filter/);
+ assert.match(core,/const minimumContentLength = group === "book-chapter" \? 400 : 120/);
+ assert.match(core,/existingItem\?\.studioId !== assignedFallback\.studioId \|\| existingItem\?\.operation !== assignedFallback\.operation/);
+ for(const [path,pattern] of [
+  ["BookProductionWorkspace.jsx",/requireOperationTag = \(execution\.allOperations/],
+  ["GameProductionWorkspace.jsx",/requireOperationTag=\(execution\.allOperations/],
+  ["MarketingProductionWorkspace.jsx",/requireOperationTag=\(execution\.allOperations/],
+  ["ComedyProductionWorkspace.jsx",/requireOperationTag = \(execution\.allOperations/],
+  ["AudiobookProductionWorkspace.jsx",/requireOperationTag = \(execution\.allOperations/]
+ ]){
+  const source=readFileSync(new URL("../src/studios/"+path,import.meta.url),"utf8");
+  assert.match(source,pattern,path+" does not enforce operation-level ownership");
+ }
+ assert.match(documentWorkspace,/studioExecutionId: execution\.id/);
+ assert.match(documentWorkspace,/onProjectSaved\?\.\(asset, execution\.id\)/);
+ assert.match(documentWorkspace,/handoffAccepted === false/);
+ assert.match(documentWorkspace,/onOperationCompleted/);
+ assert.match(workspace,/if \(activeOperation\.requiresExplicitCompletion\) return true/);
+ for(const [path,pattern] of [
+  ["BookProductionWorkspace.jsx",/item\.studioId === "books"/],
+  ["GameProductionWorkspace.jsx",/item\.studioId==="games"/],
+  ["MarketingProductionWorkspace.jsx",/item\.studioId==="marketing"/],
+  ["ComedyProductionWorkspace.jsx",/item\.studioId === "comedy"/],
+  ["AudiobookProductionWorkspace.jsx",/item\.studioId === "audiobooks"/]
+ ]){
+  const source=readFileSync(new URL("../src/studios/"+path,import.meta.url),"utf8");
+  assert.match(source,pattern,path+" ignores explicit deliverable ownership");
+ }
+ assert.match(contracts,/animation: \{ name: "Animation", deliverables: \["video", "image", "document", "project"\]/);
+ assert.match(workspace,/operation\.studioId !== "film" &&\s*!\(operation\.studioId === "characters" && operation\.operation === "generate_character"\)/);
+ assert.match(workspace,/operation\.studioId === "characters" && operation\.operation === "generate_character"/);
+ assert.match(workspace,/!activeDocumentOperation && Array\.isArray\(output\.deliverables\)/);
+ assert.match(workspace,/studioId === "film" && !activeDocumentOperation && Array\.isArray\(output\.deliverables\)/);
+ assert.match(core,/const requestedStudioId = getSafeText\(value\.studioId/);
+ assert.match(core,/"studioId": "exact owning studio id"/);
+});
 test("all studios persist creator uploads into their own project",()=>{
  assert.match(workspace,/if \(projectForRequest\) \{/);
  assert.match(workspace,/studioId \+ "-chat"/);
@@ -82,7 +144,7 @@ test("supporting studio jobs are mounted inside the active studio project",()=>{
  assert.match(workspace,/characterJob && projectForRequest/);
  assert.match(workspace,/execution=\{\{\.\.\.studioExecution, studioId: "music"\}\}/);
  assert.match(workspace,/execution=\{\{\.\.\.studioExecution, studioId: "voice"\}\}/);
- assert.match(workspace,/execution=\{studioExecution \? \{\.\.\.studioExecution, studioId: "audio"\} : null\}/);
+ assert.match(workspace,/execution=\{studioExecution && hasStudioExecutionOperation\(studioExecution, "audio"\) \? \{\.\.\.studioExecution, studioId: "audio"\} : null\}/);
 });
 
 
@@ -232,7 +294,7 @@ test("explicit all-twelve production requests receive a deterministic registered
  assert.match(core,/parsed\.executionPlan\.operations\.length === 0/);
  assert.match(core,/maxTokens: 900/);
  assert.match(core,/no more than 700 tokens/);
- assert.match(core,/make\("audiobooks", "create_document"/);
+ assert.match(core,/make\("audiobooks", "narrate_chapter"/);
 });
 
 
@@ -360,12 +422,12 @@ test("multi-artifact Music and Books operations wait for every saved file before
  const books=readFileSync(new URL("../src/studios/BookProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books"\]\.includes\(operation\.studioId\)/);
  assert.match(workspace,/if \(activeOperation\.requiresExplicitCompletion\) return/);
- assert.match(workspace,/onOperationCompleted=\{handleStudioOperationCompleted\}/);
- assert.match(music,/await onProjectSaved\?\.\(asset\)/);
- assert.match(music,/for\(const stemAsset of stemAssets\)await onProjectSaved\?\.\(stemAsset\)/);
+ assert.match(workspace,/onOperationCompleted=\{result => handleStudioOperationCompleted\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
+ assert.match(music,/await onProjectSaved\?\.\(asset,execution\.id\)/);
+ assert.match(music,/for\(const stemAsset of stemAssets\)await onProjectSaved\?\.\(stemAsset,execution\.id\)/);
  assert.match(music,/onOperationCompleted\?\.\(\{studioId:"music",operation:op\.operation\}\)/);
- assert.match(books,/await onProjectSaved\?\.\(manuscriptAsset\)/);
- assert.match(books,/await onProjectSaved\?\.\(epubAsset\)/);
+ assert.match(books,/await onProjectSaved\?\.\(manuscriptAsset, execution\.id\)/);
+ assert.match(books,/await onProjectSaved\?\.\(epubAsset, execution\.id\)/);
  assert.match(books,/onOperationCompleted\?\.\(\{studioId:"books",operation:operation\.operation\}\)/);
 });
 

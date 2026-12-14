@@ -12,8 +12,9 @@ import AudioProductionWorkspace from "./AudioProductionWorkspace";
 import AnimationProductionWorkspace from "./AnimationProductionWorkspace";
 import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
 import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
+import StudioDocumentWorkspace from "./StudioDocumentWorkspace";
 import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "./FilmProceduralVisuals.js";
-import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies } from "./StudioExecutionPipeline.js";
+import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, isStudioDocumentOperation } from "./StudioExecutionPipeline.js";
 import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioProductionContract.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
@@ -634,7 +635,7 @@ export default function StudioWorkspace({
     }
     const operation = { ...sourceOperation, parameters };
     const executionId = queue.id + "-operation-" + queue.nextIndex;
-    activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, startedAt: Date.now(), requiresExplicitCompletion: ["music", "books"].includes(operation.studioId) };
+    activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, startedAt: Date.now(), requiresExplicitCompletion: ["music", "books"].includes(operation.studioId) || (operation.studioId === "research" && operation.parameters?.importMedia === true) };
     await persistStudioLedger(queue, sourceOperation, {
       status: "dispatched", execution_mode: engineRoute.executionMode,
       started_at: new Date().toISOString(), error_code: null, error_message: null
@@ -644,6 +645,7 @@ export default function StudioWorkspace({
       id: executionId,
       productionRunId: queue.id,
       studioId: operation.studioId,
+      allOperations: queue.baseExecution.plan?.operations || queue.operations,
       engineRoute: { component: engineRoute.component, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode },
       plan: { ...queue.baseExecution.plan, operations: [operation] },
       productionManifest: queue.productionManifest || null,
@@ -651,7 +653,7 @@ export default function StudioWorkspace({
       handoffAssetRecords: handoffAssets
     });
 
-    const operationTimeoutMs = operation.studioId === "film" ? 240000 : ["voice", "books", "audiobooks"].includes(operation.studioId) ? 140000 : 90000;
+    const operationTimeoutMs = operation.studioId === "film" ? 240000 : operation.studioId === "research" && operation.parameters?.importMedia === true ? 180000 : ["voice", "books", "audiobooks"].includes(operation.studioId) ? 140000 : 90000;
     studioExecutionTimeoutRef.current = window.setTimeout(async () => {
       if (activeStudioOperationRef.current?.executionId !== executionId) return;
       const failed = activeStudioOperationRef.current;
@@ -755,7 +757,7 @@ export default function StudioWorkspace({
   }
 
   async function handleStudioProjectAssetSaved(asset, sourceExecutionId = null) {
-    if (!asset?.id) return;
+    if (!asset?.id) return false;
     const queue = studioExecutionQueueRef.current;
     const activeProjectId = queue?.projectId || asset.project_id || projectId;
     // Never attach an asset saved under the currently selected project to a
@@ -763,7 +765,7 @@ export default function StudioWorkspace({
     if (queue?.projectId && asset.project_id && asset.project_id !== queue.projectId) {
       setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)]);
       setError("A studio file was saved to a different project than its active production run. It was kept in Project Files but was not handed to the wrong project.");
-      return;
+      return false;
     }
     const currentActive = activeStudioOperationRef.current;
     // A late save from an earlier workspace must never inherit the identity of
@@ -830,7 +832,7 @@ export default function StudioWorkspace({
         } else {
           setError("The studio created a file, but NYX could not register its shared handoff record.");
         }
-        return;
+        return false;
       }
       contractAsset = updatedAsset;
     }
@@ -870,7 +872,7 @@ export default function StudioWorkspace({
         } else {
           setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)]);
         }
-        return;
+        return false;
       }
     } else {
       setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)]);
@@ -894,7 +896,7 @@ export default function StudioWorkspace({
         setError("The " + activeOperation.studioId + " studio saved a file, but it did not pass NYX's shared artifact checks. It was kept in Project Files and was not handed to dependent studios.");
         dispatchNextStudioOperation();
       }
-      return;
+      return false;
     }
     const failedBookOperation = savedOwnerStudioId === "books"
       ? [...(currentQueue?.failedOperations || [])].reverse().find(item => item.studioId === "books")
@@ -909,15 +911,15 @@ export default function StudioWorkspace({
         currentQueue.errors = [...(currentQueue.errors || []), "books: a saved fallback manuscript was retained for review but did not satisfy the failed write operation"];
       }
       setError("A Books fallback file was saved and kept in Project Files for review. It did not count as successful completion of the failed Books operation or as a dependency handoff.");
-      return;
+      return false;
     }
     const savedExecutionId = contractAsset.metadata?.studioExecutionId || asset.metadata?.studioExecutionId || null;
-    if (!activeOperation || savedOwnerStudioId !== activeOperation.studioId) return;
+    if (!activeOperation || savedOwnerStudioId !== activeOperation.studioId) return false;
     // Every explicitly identified asset must belong to this exact operation.
     // This protects the ledger and dependency graph from delayed/cross-run saves.
-    if (savedExecutionId && savedExecutionId !== activeOperation.executionId) return;
-    if (sourceExecutionId && sourceExecutionId !== activeOperation.executionId) return;
-    if (!currentQueue) return;
+    if (savedExecutionId && savedExecutionId !== activeOperation.executionId) return false;
+    if (sourceExecutionId && sourceExecutionId !== activeOperation.executionId) return false;
+    if (!currentQueue) return false;
     const refreshedAsset = refreshedAssetRecord || contractAsset;
     currentQueue.savedAssets.push(refreshedAsset);
     const ledgerOperation = currentQueue.operations.find(item => item.ledgerExecutionId === activeOperation.ledgerExecutionId);
@@ -929,10 +931,11 @@ export default function StudioWorkspace({
     });
     // Music and Books can save several deliverables per operation. Wait for
     // their workspace to confirm the complete output set before releasing dependencies.
-    if (activeOperation.requiresExplicitCompletion) return;
+    if (activeOperation.requiresExplicitCompletion) return true;
     activeStudioOperationRef.current = null;
     clearStudioExecutionTimeout();
     dispatchNextStudioOperation();
+    return true;
   }
 
   // Mobile browsers may suspend timers while NYX is backgrounded. On return,
@@ -943,7 +946,7 @@ export default function StudioWorkspace({
       if (document.visibilityState !== "visible") return;
       const active = activeStudioOperationRef.current;
       const startedAt = Number(active?.startedAt || 0);
-      const staleAfterMs = active?.studioId === "film" ? 240000 : ["voice", "books", "audiobooks"].includes(active?.studioId) ? 140000 : 90000;
+      const staleAfterMs = active?.studioId === "film" ? 240000 : active?.studioId === "research" && active?.requiresExplicitCompletion ? 180000 : ["voice", "books", "audiobooks"].includes(active?.studioId) ? 140000 : 90000;
       const stale = Boolean(active && startedAt > 0 && Date.now() - startedAt >= staleAfterMs);
       if (stale) {
         clearStudioExecutionTimeout();
@@ -2405,21 +2408,18 @@ export default function StudioWorkspace({
       // Save only deliverables owned by the active lead studio. Supporting
       // studios persist their own outputs through their real workspace callbacks;
       // copying every shared deliverable into Film would create false ownership.
-      const studioDocumentDeliverables = Array.isArray(output.deliverables)
+      const activeDocumentOperation = plannedOperations.some(operation =>
+        operation?.studioId === studioId && isStudioDocumentOperation(operation)
+      );
+      const studioDocumentDeliverables = studioId === "film" && !activeDocumentOperation && Array.isArray(output.deliverables)
         ? output.deliverables.filter(item => {
             if (typeof item?.content !== "string" || !item.content.trim()) return false;
+            if (item.studioId && item.studioId !== "film") return false;
             const label = String(item.type || "") + " " + String(item.title || "");
-            const ownershipPatterns = {
-              film: /storyboard|shot.?list|scene.?breakdown|director.?bible|continuity|film.?brief/i,
-              books: /script|book|chapter|story/i,
-              marketing: /marketing|ad.?copy|campaign/i,
-              comedy: /comedy|sketch|stand.?up/i,
-              games: /game|quest|level/i,
-              audiobooks: /audiobook|narration|chapter/i,
-              research: /research|source|report/i
-            };
-            const pattern = ownershipPatterns[studioId];
-            return !pattern || pattern.test(label);
+            const ownershipPattern = /storyboard|shot.?list|scene.?breakdown|director.?bible|continuity|film.?brief/i;
+            const filmOperationIds = plannedOperations.filter(operation => operation.studioId === "film").map(operation => operation.operation);
+            if (plannedOperations.length > 1) return item.studioId === "film" && filmOperationIds.includes(item.operation);
+            return item.studioId === "film" || ownershipPattern.test(label);
           })
         : [];
       const shouldSaveStudioDocuments = Boolean(projectForRequest) && studioDocumentDeliverables.length > 0;
@@ -2584,7 +2584,8 @@ export default function StudioWorkspace({
       };
       baseExecution.productionManifest = { ...baseExecution.productionManifest, productionRunId: baseExecution.id };
       const specialistOperations = (executionPlan?.operations || []).filter(operation =>
-        operation.studioId !== "film" && operation.studioId !== "characters"
+        operation.studioId !== "film" &&
+        !(operation.studioId === "characters" && operation.operation === "generate_character")
       );
       if (specialistOperations.length) {
         const studioOrder = ["characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing", "research"];
@@ -2597,7 +2598,10 @@ export default function StudioWorkspace({
         executionPlan = { ...executionPlan, operations: ledgerOperations };
         baseExecution.plan = executionPlan;
         const orderedOperations = orderStudioOperations(
-          ledgerOperations.filter(operation => operation.studioId !== "film" && operation.studioId !== "characters"),
+          ledgerOperations.filter(operation =>
+            operation.studioId !== "film" &&
+            !(operation.studioId === "characters" && operation.operation === "generate_character")
+          ),
           studioOrder
         );
         const ledgerQueue = {
@@ -2625,7 +2629,9 @@ export default function StudioWorkspace({
         await Promise.all(ledgerOperations.map(operation =>
           persistStudioLedger(ledgerQueue, operation, { status: "planned" })
         ));
-        const characterLedgerOperation = ledgerOperations.find(operation => operation.studioId === "characters");
+        const characterLedgerOperation = ledgerOperations.find(operation =>
+          operation.studioId === "characters" && operation.operation === "generate_character"
+        );
         if (characterLedgerOperation) {
           await persistStudioLedger(ledgerQueue, characterLedgerOperation, output.characterCreated === true
             ? { status: "succeeded", asset_ids: output.characterAssetId ? [output.characterAssetId] : [], handoff_ready: Boolean(output.characterAssetId), finished_at: new Date().toISOString() }
@@ -3978,7 +3984,7 @@ export default function StudioWorkspace({
         {studioExecution && hasStudioExecutionOperation(studioExecution, "books") && <BookProductionWorkspace
           execution={{...studioExecution, studioId: "books"}}
           projectId={studioExecution?.projectId || projectId}
-          onProjectSaved={asset => handleStudioProjectAssetSaved(asset, studioExecution?.id || null)}
+          onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
@@ -3986,27 +3992,27 @@ export default function StudioWorkspace({
           execution={{...studioExecution, studioId: "audiobooks"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
-          onOperationFailed={handleStudioOperationFailed}
+          onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "music") && <BeatMakerWorkspace
           execution={{...studioExecution, studioId: "music"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
-          onOperationCompleted={handleStudioOperationCompleted}
-          onOperationFailed={handleStudioOperationFailed}
+          onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
+          onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "games") && <GameProductionWorkspace
           execution={{...studioExecution, studioId: "games"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
-          onOperationCompleted={handleStudioOperationCompleted}
-          onOperationFailed={handleStudioOperationFailed}
+          onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
+          onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "voice") && <VoiceProductionWorkspace
           execution={{...studioExecution, studioId: "voice"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
-          onOperationFailed={handleStudioOperationFailed}
+          onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
         <details className="nyx-universal-research" open={studioId === "research"}>
           <summary>Research & Discovery · {studio.name}</summary>
@@ -4016,34 +4022,42 @@ export default function StudioWorkspace({
             requestingStudioId={studioExecution?.studioId === "research" ? "research" : studioId}
             projectId={studioExecution?.projectId || projectId}
             onProjectSaved={handleStudioProjectAssetSaved}
-            onOperationFailed={handleStudioOperationFailed}
+            onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.studioId === "research" ? studioExecution.id : null })}
+            onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.studioId === "research" ? studioExecution.id : null })}
           />
         </details>
         {(studioId === "audio" || (studioExecution && hasStudioExecutionOperation(studioExecution, "audio"))) && <AudioProductionWorkspace
-          execution={studioExecution ? {...studioExecution, studioId: "audio"} : null}
+          execution={studioExecution && hasStudioExecutionOperation(studioExecution, "audio") ? {...studioExecution, studioId: "audio"} : null}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
-          onOperationCompleted={handleStudioOperationCompleted}
-          onOperationFailed={handleStudioOperationFailed}
+          onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
+          onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "animation") && <AnimationProductionWorkspace
           execution={{...studioExecution, studioId: "animation"}}
           projectId={studioExecution?.projectId || projectId}
           projectAssets={projectAssets}
           onProjectSaved={handleStudioProjectAssetSaved}
-          onOperationFailed={handleStudioOperationFailed}
+          onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "marketing") && <MarketingProductionWorkspace
           execution={{...studioExecution, studioId: "marketing"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
-          onOperationFailed={handleStudioOperationFailed}
+          onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "comedy") && <ComedyProductionWorkspace
           execution={{...studioExecution, studioId: "comedy"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
-          onOperationFailed={handleStudioOperationFailed}
+          onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
+        />}
+        {studioExecution && isStudioDocumentOperation(studioExecution.plan?.operations?.[0]) && <StudioDocumentWorkspace
+          execution={studioExecution}
+          projectId={studioExecution?.projectId || projectId}
+          onProjectSaved={(asset, sourceExecutionId) => handleStudioProjectAssetSaved(asset, sourceExecutionId || studioExecution?.id || null)}
+          onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
+          onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
         <style>{`.nyx-universal-research{margin:8px 12px;border:1px solid #49365f;border-radius:12px;background:#100b17;color:#eee6f7}.nyx-universal-research>summary{padding:11px 13px;cursor:pointer;font-size:12px;font-weight:600}.nyx-universal-research .nyx-research-workspace{margin:0;border:0;border-top:1px solid #382a47;border-radius:0}`}</style>
         <section className="nyx-chat-scroll">

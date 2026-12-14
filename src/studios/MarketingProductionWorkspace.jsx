@@ -22,11 +22,11 @@ export default function MarketingProductionWorkspace({projectId,onProjectSaved,o
  useEffect(()=>{
   if(!execution?.id||execution.studioId!=="marketing"||handledExecution.current===execution.id)return;
   const op=(execution.plan?.operations||[]).find(item=>item.studioId==="marketing"&&["create_campaign","create_content_calendar","write_ad_copy"].includes(item.operation));
-  if(!op)return;handledExecution.current=execution.id;const p=op.parameters||{};
+  if(!op)return;handledExecution.current=execution.id;const p=op.parameters||{};const requireOperationTag=(execution.allOperations||execution.plan?.operations||[]).length>1;
   const nextName=String(p.campaignName||p.title||name),nextObjective=String(p.objective||objective),nextAudience=String(p.audience||"Target audience"),nextOffer=String(p.offer||p.product||""),nextTone=String(p.tone||"Confident and engaging");
   const filteredPlatforms=Array.isArray(p.platforms)?p.platforms.filter(v=>["TikTok","Instagram","YouTube","Facebook","X","LinkedIn"].includes(v)):[];
   const nextPlatforms=filteredPlatforms.length?filteredPlatforms:(platforms.length?platforms:["Instagram"]);
-  const returnedDeliverables=(execution.output?.deliverables||[]).filter(item=>typeof item.content==="string"&&item.content.trim()&&/marketing|ad.?copy|campaign/i.test(String(item.type||"")+" "+String(item.title||"")));
+  const returnedDeliverables=(execution.output?.deliverables||[]).filter(item=>typeof item.content==="string"&&item.content.trim()&&((item.studioId==="marketing"||/marketing|ad.?copy|campaign/i.test(String(item.type||"")+" "+String(item.title||"")))&&(!requireOperationTag||(item.studioId==="marketing"&&item.operation===op.operation))&&(!item.operation||item.operation===op.operation)));
   // The chat workspace must show the actual specialist output. Never replace
   // a missing campaign with invented generic posts or a fabricated calendar.
   const nextPosts=returnedDeliverables.map((item,index)=>({
@@ -43,8 +43,8 @@ export default function MarketingProductionWorkspace({projectId,onProjectSaved,o
   if(!nextPosts.length){const reason="NYX returned no usable campaign or ad-copy content.";setError("The chat request reached Marketing, but "+reason);setStatus("");onOperationFailed?.({studioId:"marketing",operation:op.operation,error:reason});return;}
   setName(nextName);setObjective(nextObjective);setAudience(nextAudience);setOffer(nextOffer);setPlatforms(nextPlatforms);setTone(nextTone);setPosts(nextPosts);setStatus("Actual Marketing deliverables received from NYX. Saving the creator's draft to Project Files…");
   if(projectId){setBusy(true);const content=campaignText({name:nextName,objective:nextObjective,audience:nextAudience,offer:nextOffer,platforms:nextPlatforms,tone:nextTone,posts:nextPosts});const file=new File([content],"nyx-campaign.md",{type:"text/markdown;charset=utf-8"});
-   saveProjectAsset({projectId,studioId:"marketing",file,assetType:"document",metadata:{deliverableType:nextPosts.every(post=>post.format==="Ad copy")?"marketing-ad-copy":"marketing-campaign-calendar",campaignName:nextName,platforms:nextPlatforms,postCount:nextPosts.length,publicationStatus:"draft",createdFromChat:true}})
-    .then(asset=>{onProjectSaved?.(asset);setStatus("Campaign generated from chat and saved to NYX Project Files. It has not been published.");})
+   saveProjectAsset({projectId,studioId:"marketing",file,assetType:"document",metadata:{deliverableType:nextPosts.every(post=>post.format==="Ad copy")?"marketing-ad-copy":"marketing-campaign-calendar",campaignName:nextName,platforms:nextPlatforms,postCount:nextPosts.length,publicationStatus:"draft",createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}})
+    .then(asset=>{onProjectSaved?.(asset,execution.id);setStatus("Campaign generated from chat and saved to NYX Project Files. It has not been published.");})
     .catch(err=>{setError(err.message||"Campaign generated but could not be saved.");onOperationFailed?.({studioId:"marketing",operation:op.operation,error:err.message||"Campaign save failed."});}).finally(()=>setBusy(false));
   } else {const reason="No project is available to save the campaign.";onOperationFailed?.({studioId:"marketing",operation:op.operation,error:reason});setError(reason);}
  },[execution,projectId,onProjectSaved,onOperationFailed]);

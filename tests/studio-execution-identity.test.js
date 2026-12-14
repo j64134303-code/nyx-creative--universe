@@ -24,18 +24,29 @@ test("late completion callbacks from an earlier operation are ignored", () => {
   }), false);
 });
 
-test("completion callbacks without an execution id remain compatible when studio and operation match", () => {
+test("completion callbacks without an execution id cannot complete an active run", () => {
   const active = { executionId: "run-new-operation-1", studioId: "books", operation: "write_book" };
-  assert.equal(isStudioExecutionCallbackCurrent(active, { studioId: "books", operation: "write_book" }), true);
+  assert.equal(isStudioExecutionCallbackCurrent(active, { studioId: "books", operation: "write_book" }), false);
+});
+
+test("an asset without a source or saved execution identity cannot be claimed by the active run", () => {
+  const active = { executionId: "run-new-operation-1", studioId: "music" };
+  assert.equal(isStudioExecutionOwner(active, null, null), false);
 });
 
 test("the studio workspace binds callbacks to their mounting execution and preserves explicit asset identity", async () => {
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /onProjectSaved=\{asset => handleStudioProjectAssetSaved\(asset, studioExecution\?\.id \|\| null\)\}/);
+  const books = await readFile(new URL("../src/studios/BookProductionWorkspace.jsx", import.meta.url), "utf8");
+  const music = await readFile(new URL("../src/studios/BeatMakerWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /onProjectSaved=\{handleStudioProjectAssetSaved\}/);
+  assert.match(books, /onProjectSaved\?\.\(manuscriptAsset, execution\.id\)/);
+  assert.match(music, /onProjectSaved\?\.\(asset,execution\.id\)/);
   assert.match(workspace, /onOperationCompleted=\{result => handleStudioOperationCompleted\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
+  assert.match(workspace, /onOperationFailed=\{result => handleStudioOperationFailed\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
   assert.match(workspace, /studioExecutionId: existingMetadata\.studioExecutionId \|\| active\?\.executionId/);
   assert.match(workspace, /if \(savedExecutionId && savedExecutionId !== activeOperation\.executionId\) return/);
+  assert.match(workspace, /operation\.studioId === "research" && operation\.parameters\?\.importMedia === true/);
 });
 
 
@@ -56,7 +67,7 @@ test("mobile foreground and reconnect events retry interrupted-run recovery", as
   assert.match(workspace, /window\.addEventListener\("pageshow", resumeInterruptedRun\)/);
   assert.match(workspace, /window\.addEventListener\("online", resumeInterruptedRun\)/);
   assert.match(workspace, /document\.addEventListener\("visibilitychange", resumeInterruptedRun\)/);
-  assert.match(workspace, /const staleAfterMs = active\?\.studioId === "film" \? 240000 : \["voice", "books", "audiobooks"\]\.includes\(active\?\.studioId\) \? 140000 : 90000/);
+  assert.match(workspace, /const staleAfterMs = active\?\.studioId === "film" \? 240000 : active\?\.studioId === "research" && active\?\.requiresExplicitCompletion \? 180000 : \["voice", "books", "audiobooks"\]\.includes\(active\?\.studioId\) \? 140000 : 90000/);
   assert.match(workspace, /Date\.now\(\) - startedAt >= staleAfterMs/);
   assert.match(workspace, /studioRecoveryPulse\]/);
 });

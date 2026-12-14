@@ -114,6 +114,8 @@ type Orchestration = {
 
 type Deliverable = {
   id?: string;
+  studioId?: string;
+  operation?: string;
   title: string;
   type?: string;
   description: string;
@@ -5192,7 +5194,7 @@ function buildStructuredOutputInstructions(
     "{",
     '  "response": "Your complete natural response to the creator",',
     '  "summary": "A short summary",',
-    '  "deliverables": [{ "title": "Output title", "type": "artifact type", "description": "What it contains", "content": "Complete usable artifact content", "status": "draft" }],',
+    '  "deliverables": [{ "studioId": "exact owning studio id", "operation": "exact operation id", "title": "Output title", "type": "artifact type", "description": "What it contains", "content": "Complete usable artifact content", "status": "draft" }],',
     '  "sources": [],',
     '  "followUpQuestion": null,',
     '  "productionStatus": "planning",',
@@ -5207,6 +5209,7 @@ function buildStructuredOutputInstructions(
     "- The executionPlan is the authoritative machine-readable work order consumed by the studio, not decorative prose.",
     "- Use only the 12 canonical NYX studios and their exact IDs: film, music, books, voice, games, marketing, characters, audio, animation, comedy, audiobooks, research. Never invent alternate studio names or departments.",
     "- Never invent workspace:// addresses, output workspace paths, task IDs, saved files, media renders or completed work. The only confirmed file location is the actual NYX Project Files asset returned by a successful save.",
+    "- Every deliverable in a multi-studio work order must include studioId using one of the twelve exact canonical studio IDs and operation using the exact assigned operation ID so the correct production workspace can save it without duplicating another operation's content."
     "- A planned operation is not a completed studio result. Use planning/preparing until an actual executor confirms its output; do not mark media ready or completed merely because a prompt, script or handoff exists.",
     "- Interpret the creator's intended action and outcome, not isolated words. A studio name, tool name, media type, quoted phrase, example, explanation, or discussion is not by itself an instruction to execute that capability.",
     "- Treat prohibitions, exclusions, and preservation constraints as hard limits. Text such as 'do not search', 'without research', 'don't download', or quoted instructions being discussed must never authorize the prohibited operation.",
@@ -5231,6 +5234,7 @@ function buildStructuredOutputInstructions(
     
     "- For Comedy operations, use write_sketch, write_standup, write_comedy_scene, revise_comedy or create_document. Preserve the requested comedy form, target audience, voice, tone and boundaries; provide complete usable scripts rather than only premises.",
     "- For Research & Discovery operations, use research_web, search_images, search_videos, search_audio, search_documents, verify_facts or create_research_report. Include source links and publication dates when returned; never invent sources or reuse rights.",
+    "- For document-only operations assigned to Music, Books, Voice, Characters, Animation, Marketing or Research, return a complete deliverables[] item with studioId set to the exact owning studio ID, plus title, type, description, content and status. The shared document executor saves that content into the owning studio Project Files. Never omit studioId on multi-studio deliverables or place one studio's content under another studio.",
     "- Every operation must name the studio that owns the work. Add supporting studios only when they have concrete dependent tasks, and pass approved shared project assets/canon between them.",
     "- For an end-to-end Film & Video production request (a finished film/video, not a plan), use mode create and issue an executable Film lead operation for the actual editor pipeline even when supporting studios are also selected. Include create_timeline and render_video when final assembly/export is requested; include prepare_audio when narration/music/effects are requested; include develop_script and create_storyboard when a script/storyboard is part of the requested production. Research operations must remain separate and must only be included when the creator requested research.",
     "- Never answer an execution request with a JSON roster, studio assignments, 'preparing' labels, or a list of services. Those are internal routing details. The response must state what the app is actually doing or identify the exact unavailable executor; the executionPlan must carry the real work order.",
@@ -5326,8 +5330,13 @@ function normalizeNYXDeliverables(
         : "draft";
 
     const id = getSafeText(value.id, "", 120);
+    const requestedStudioId = getSafeText(value.studioId, "", 80);
+    const studioId = STUDIOS.some(studio => studio.id === requestedStudioId) ? requestedStudioId : "";
+    const operation = getSafeText(value.operation, "", 120);
     output.push({
       ...(id ? { id } : {}),
+      ...(studioId ? { studioId } : {}),
+      ...(operation ? { operation } : {}),
       title,
       type,
       description,
@@ -5524,11 +5533,11 @@ function buildDeterministicAllStudioFallback(
   const marketingText = "HOOK: " + title + " — a small choice can change what happens next.\n\nCAPTION: " + title + " follows " + leadCharacterName + " through a story of " + storyTone + " choices, real challenges and a result worth sharing.\n\nCTA: Watch the film, share the moment that stayed with you, and pass the story on.\n\nFORMAT: Vertical short-film launch · teaser caption · story post.";
   const audiobookText = storyText + "\n\nPERFORMANCE NOTES\nNarrate with clear character distinction, natural pauses between scenes and a restrained emotional build. Pronounce character names consistently. Keep the final line warm and unhurried.";
   const deterministicDeliverables: Deliverable[] = [
-    { title: title + " — Original Story", type: "book-chapter", description: storyText.slice(0, 500), content: storyText, status: "draft" },
-    { title: title + " — Film Script and Storyboard", type: "film-script", description: screenplayText.slice(0, 500), content: screenplayText, status: "draft" },
-    { title: title + " — Audiobook Script", type: "audiobook-script", description: audiobookText.slice(0, 500), content: audiobookText, status: "draft" },
-    { title: title + " — Comedy Beat", type: "comedy-script", description: comedyText.slice(0, 500), content: comedyText, status: "draft" },
-    { title: title + " — Marketing Launch Copy", type: "marketing-ad-copy", description: marketingText.slice(0, 500), content: marketingText, status: "draft" }
+    { studioId: "books", operation: "write_chapter", title: title + " — Original Story", type: "book-chapter", description: storyText.slice(0, 500), content: storyText, status: "draft" },
+    { studioId: "film", operation: "create_timeline", title: title + " — Film Script and Storyboard", type: "film-script", description: screenplayText.slice(0, 500), content: screenplayText, status: "draft" },
+    { studioId: "audiobooks", operation: "narrate_chapter", title: title + " — Audiobook Script", type: "audiobook-script", description: audiobookText.slice(0, 500), content: audiobookText, status: "draft" },
+    { studioId: "comedy", operation: "write_comedy_scene", title: title + " — Comedy Beat", type: "comedy-script", description: comedyText.slice(0, 500), content: comedyText, status: "draft" },
+    { studioId: "marketing", operation: "create_campaign", title: title + " — Marketing Launch Copy", type: "marketing-ad-copy", description: marketingText.slice(0, 500), content: marketingText, status: "draft" }
   ];
   const soundEffectType = /\b(?:rain|storm|thunder)\b/i.test(brief)
     ? "rain"
@@ -5568,7 +5577,7 @@ function buildDeterministicAllStudioFallback(
     make("audio", "create_sound_effect", { type: soundEffectType, durationSeconds: 3, intensity: 0.55 }, ["music"], ["voice", "research"]),
     make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "character-slide", useCharacterReference: true, characterName: leadCharacterName, title: title + " — Character Motion" }, ["characters"], ["research"]),
     make("comedy", "write_comedy_scene", { comedyScript: comedyText, brief: "Review the actual story and add one brief, character-consistent moment of levity only if it fits " + storyTone + ". If it does not fit, return a pacing/performance note and do not insert a joke. Creator brief: " + brief }, ["books", "characters"]),
-    make("audiobooks", "create_document", { documentType: "audiobook-ready-script", narrationScript: audiobookText, brief: "Adapt the actual story and narration from this production into a narration-ready short audiobook script with character names, pronunciation notes and scene breaks. Do not write a studio-tour script. Creator brief: " + brief }, ["books"], ["voice"]),
+    make("audiobooks", "narrate_chapter", { documentType: "audiobook-ready-script", narrationScript: audiobookText, brief: "Adapt the actual story and narration from this production into a narration-ready short audiobook script with character names, pronunciation notes and scene breaks. Do not write a studio-tour script. Creator brief: " + brief }, ["books"], ["voice"]),
     make("research", "research_web", { query: title + " " + place + " " + brief.slice(0, 400), purpose: "Find only relevant, attributable creative or factual references for the actual story requested." })
   ];
 
@@ -5621,7 +5630,30 @@ function completeExplicitAllStudioExecutionPlan(
         operation.studioId === "film" &&
         ["create_timeline", "render_video", "generate_video"].includes(operation.operation)
       ).slice(0, 1);
-  const operations = [...existingOperations, ...missingOperations, ...missingFilmRender];
+  const requiredEngineOperations: Record<string, string[]> = {
+    music: ["create_beat"],
+    books: ["write_book", "write_chapter"],
+    voice: ["generate_voice", "direct_performance"],
+    games: ["create_game"],
+    marketing: ["create_campaign"],
+    characters: ["generate_character"],
+    audio: ["create_sound_effect"],
+    animation: ["create_animation"],
+    comedy: ["write_sketch", "write_standup", "write_comedy_scene"],
+    audiobooks: ["narrate_chapter"],
+    research: ["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts"]
+  };
+  const missingEngineOperations = completePlan.executionPlan.operations.filter(fallbackOperation => {
+    const required = requiredEngineOperations[fallbackOperation.studioId] || [];
+    return required.includes(fallbackOperation.operation) &&
+      !existingOperations.some(operation =>
+        operation.studioId === fallbackOperation.studioId && required.includes(operation.operation)
+      );
+  });
+  const operations = [...existingOperations, ...missingOperations, ...missingFilmRender, ...missingEngineOperations]
+    .filter((operation, index, all) => all.findIndex(candidate =>
+      candidate.studioId === operation.studioId && candidate.operation === operation.operation
+    ) === index);
   const leadStudio = "film";
   const supportingStudios = [...new Set([
     ...(Array.isArray(existingPlan.supportingStudios) ? existingPlan.supportingStudios : []),
@@ -5642,17 +5674,36 @@ function completeExplicitAllStudioExecutionPlan(
     "comedy-script": /comedy|sketch|stand.?up/i,
     "marketing-ad-copy": /marketing|ad.?copy|campaign/i
   };
-  const missingDeliverables = fallbackDeliverables.filter(fallbackItem => {
+  const fallbackOperationAllowlist: Record<string, string[]> = {
+    film: ["develop_script", "create_timeline", "render_video", "generate_video", "edit_timeline", "create_storyboard"],
+    books: ["write_book", "write_chapter", "revise_manuscript", "edit_manuscript"],
+    film: ["develop_script", "create_timeline", "create_storyboard"],
+    audiobooks: ["narrate_chapter", "assemble_audiobook", "create_document"],
+    comedy: ["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy"],
+    marketing: ["create_campaign", "create_content_calendar", "write_ad_copy"]
+  };
+  const missingDeliverables = fallbackDeliverables.flatMap(fallbackItem => {
     const group = String(fallbackItem.type || "");
     const matcher = deliverableGroups[group];
-    if (!matcher) return false;
-    return !existingDeliverables.some(existingItem => {
+    if (!matcher) return [];
+    const assignedOperation = operations.find(operation =>
+      operation.studioId === fallbackItem.studioId && operation.operation === fallbackItem.operation
+    ) || operations.find(operation =>
+      operation.studioId === fallbackItem.studioId &&
+      fallbackOperationAllowlist[fallbackItem.studioId]?.includes(operation.operation)
+    );
+    if (!assignedOperation) return [];
+    const assignedFallback = { ...fallbackItem, operation: assignedOperation.operation };
+    const minimumContentLength = group === "book-chapter" ? 400 : 120;
+    const alreadySupplied = existingDeliverables.some(existingItem => {
       const label = String(existingItem?.type || "") + " " + String(existingItem?.title || "");
+      if (existingItem?.studioId !== assignedFallback.studioId || existingItem?.operation !== assignedFallback.operation) return false;
       if (!matcher.test(label)) return false;
       if (group === "book-chapter" && /screenplay|film.?script|voice.?over|audiobook/i.test(label)) return false;
       if (group === "film-script" && /audiobook/i.test(label)) return false;
-      return typeof existingItem?.content === "string" && existingItem.content.trim().length >= 120;
+      return typeof existingItem?.content === "string" && existingItem.content.trim().length >= minimumContentLength;
     });
+    return alreadySupplied ? [] : [assignedFallback];
   });
   const deliverables = [...existingDeliverables, ...missingDeliverables].slice(0, MAX_DELIVERABLES);
 

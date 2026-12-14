@@ -51,12 +51,14 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
     );
     if (!operation) return;
     const params = operation.parameters || {};
+    const requireOperationTag = (execution.allOperations || execution.plan?.operations || []).length > 1;
 
     if (operation.operation === "create_document") {
       handledExecution.current = execution.id;
       const deliverable = (execution.output?.deliverables || []).find(item =>
         typeof item.content === "string" && item.content.trim() &&
-        /audiobook|narration/i.test(String(item.type || "") + " " + String(item.title || ""))
+        (item.studioId === "audiobooks" || /audiobook|narration/i.test(String(item.type || "") + " " + String(item.title || ""))) && (!requireOperationTag || (item.studioId === "audiobooks" && item.operation === operation.operation))
+        && (!item.operation || item.operation === operation.operation || (operation.operation === "narrate_chapter" && item.operation === "create_document"))
       );
       const parameterText = [params.narrationScript, params.script, params.chapterText, params.manuscriptText, params.content, params.text]
         .find(value => typeof value === "string" && value.trim().length >= 240);
@@ -75,7 +77,7 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
         try {
           const file = new File([text], fileBase(nextTitle) + "-narration.md", { type: "text/markdown;charset=utf-8" });
           const asset = await saveProjectAsset({ projectId, studioId: "audiobooks", file, assetType: "document", metadata: { deliverableType: "audiobook-ready-script", title: nextTitle, createdFromChat: true, productionRunId: execution.productionRunId || null, studioExecutionId: execution.id, studioOperation: operation.operation } });
-          onProjectSaved?.(asset);
+          onProjectSaved?.(asset, execution.id);
           setStatus("Audiobook-ready narration saved to NYX Project Files.");
         } catch (err) { setError(err.message || "Audiobook narration text could not be saved."); setStatus(""); onOperationFailed?.({studioId:"audiobooks",operation:operation.operation,error:err.message||"Audiobook narration save failed."}); }
         finally { setBusy(""); }
@@ -123,10 +125,10 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
             metadata: {
               deliverableType: "complete-audiobook-wav", bookTitle: nextTitle,
               chapterCount: chapterAssets.length, chapterAssets: chapterAssets.map(asset => asset.id),
-              assembledFromSavedChapters: true, createdFromChat: true
+              assembledFromSavedChapters: true, createdFromChat: true, productionRunId: execution.productionRunId || null, studioExecutionId: execution.id, studioOperation: operation.operation
             }
           });
-          onProjectSaved?.(fullAsset);
+          onProjectSaved?.(fullAsset, execution.id);
           setStatus("Assembled " + chapterAssets.length + " saved chapters into a complete audiobook and saved it to NYX Project Files.");
         } catch (err) {
           setError(err.message || "Audiobook assembly failed."); onOperationFailed?.({studioId:"audiobooks",operation:operation.operation,error:err.message||"Audiobook assembly failed."});
@@ -138,10 +140,15 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
     }
 
     const allTextDeliverables = (execution.output?.deliverables || []).filter(item =>
-      typeof item.content === "string" && item.content.trim()
+      typeof item.content === "string" && item.content.trim() &&
+      (item.studioId === "audiobooks" || /audiobook|narration|script|chapter|voice.?over/i.test(String(item.type || "") + " " + String(item.title || ""))) &&
+      (!requireOperationTag || (item.studioId === "audiobooks" && (item.operation === operation.operation || (operation.operation === "narrate_chapter" && item.operation === "create_document")))) &&
+      (!item.operation || item.operation === operation.operation || (operation.operation === "narrate_chapter" && item.operation === "create_document"))
     );
     const audiobookTextDeliverables = allTextDeliverables.filter(item =>
-      /audiobook|narration/i.test(String(item.type || "") + " " + String(item.title || ""))
+      (item.studioId === "audiobooks" || /audiobook|narration/i.test(String(item.type || "") + " " + String(item.title || ""))) &&
+      (!requireOperationTag || (item.studioId === "audiobooks" && (item.operation === operation.operation || (operation.operation === "narrate_chapter" && item.operation === "create_document")))) &&
+      (!item.operation || item.operation === operation.operation || (operation.operation === "narrate_chapter" && item.operation === "create_document"))
     );
     const deliverables = audiobookTextDeliverables.length
       ? audiobookTextDeliverables
@@ -174,15 +181,15 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
           }
           const wav = combineWavFiles(renderedParts);
           const chapterFile = new File([wav], safeName(chapter.title) + ".wav", { type: "audio/wav" });
-          const asset = await saveProjectAsset({ projectId, studioId: "audiobooks", file: chapterFile, assetType: "audio", metadata: { deliverableType: "audiobook-chapter-wav", bookTitle: nextTitle, chapterTitle: chapter.title, chapterIndex: index, voice: nextVoice, direction: nextDirection, createdFromChat: true } });
+          const asset = await saveProjectAsset({ projectId, studioId: "audiobooks", file: chapterFile, assetType: "audio", metadata: { deliverableType: "audiobook-chapter-wav", bookTitle: nextTitle, chapterTitle: chapter.title, chapterIndex: index, voice: nextVoice, direction: nextDirection, createdFromChat: true, productionRunId: execution.productionRunId || null, studioExecutionId: execution.id, studioOperation: operation.operation } });
           chapterBlobs.push(wav); chapterAssets.push(asset);
           setAudioByChapter(items => ({ ...items, [index]: { blob: wav, fileName: chapterFile.name, asset, partial: false, warning: "" } }));
         }
         if (!chapterBlobs.length) throw new Error("No audiobook chapters were rendered.");
         const full = combineWavFiles(chapterBlobs);
         const fullFile = new File([full], safeName(nextTitle) + ".wav", { type: "audio/wav" });
-        const fullAsset = await saveProjectAsset({ projectId, studioId: "audiobooks", file: fullFile, assetType: "audio", metadata: { deliverableType: "complete-audiobook-wav", bookTitle: nextTitle, chapterCount: chapterBlobs.length, voice: nextVoice, direction: nextDirection, chapterAssets: chapterAssets.map(asset => asset.id), createdFromChat: true } });
-        onProjectSaved?.(fullAsset);
+        const fullAsset = await saveProjectAsset({ projectId, studioId: "audiobooks", file: fullFile, assetType: "audio", metadata: { deliverableType: "complete-audiobook-wav", bookTitle: nextTitle, chapterCount: chapterBlobs.length, voice: nextVoice, direction: nextDirection, chapterAssets: chapterAssets.map(asset => asset.id), createdFromChat: true, productionRunId: execution.productionRunId || null, studioExecutionId: execution.id, studioOperation: operation.operation } });
+        onProjectSaved?.(fullAsset, execution.id);
         setStatus("Audiobook chapters narrated, assembled and saved to NYX Project Files.");
       } catch (err) { setError(err.message || "Audiobook production failed."); onOperationFailed?.({studioId:"audiobooks",operation:operation.operation,error:err.message||"Audiobook production failed."}); }
       finally { setBusy(""); }
