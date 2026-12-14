@@ -320,6 +320,14 @@ export function getStudioExecutionRoute(operation) {
   if (!operation || typeof operation.studioId !== "string" || typeof operation.operation !== "string") return null;
   const route = STUDIO_EXECUTION_ROUTES[operation.studioId];
   if (!route || !route.operations.includes(operation.operation)) return null;
+  if (isStudioDocumentOperation(operation)) {
+    return {
+      ...route,
+      component: "StudioDocumentWorkspace",
+      engineModule: "StudioDocumentWorkspace.js + ProjectAssets",
+      executionMode: "verified-document-save"
+    };
+  }
   return route;
 }
 
