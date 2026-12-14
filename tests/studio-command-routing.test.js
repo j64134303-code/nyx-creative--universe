@@ -538,3 +538,10 @@ test("long-form Audiobook operations receive a long timeout and mobile recovery 
  assert.match(workspace,/operationTimeoutMs = operation\.studioId === "film" \? 240000 : operation\.studioId === "audiobooks" \? 900000/);
  assert.match(workspace,/staleAfterMs = active\?\.studioId === "film" \? 240000 : active\?\.studioId === "audiobooks" \? 900000/);
 });
+
+
+test("Voice can recover its script from the saved Film screenplay when no Voice-tagged script is attached",()=>{
+ const voice=readFileSync(new URL("../src/studios/VoiceProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(voice,/screenplayFallback=deliverables\.find/);
+ assert.match(voice,/voiceScriptDeliverable\?\.content\|\|screenplayFallback\?\.content/);
+});
