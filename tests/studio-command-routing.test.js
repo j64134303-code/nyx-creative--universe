@@ -5,6 +5,7 @@ import { STUDIO_EXECUTION_ROUTES, STUDIO_DOCUMENT_OPERATIONS, getStudioExecution
 
 const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
 const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
+const voiceWorkspace=readFileSync(new URL("../src/studios/VoiceProductionWorkspace.jsx",import.meta.url),"utf8");
 const components=[
  ["books","BookProductionWorkspace"],["audiobooks","AudiobookProductionWorkspace"],
  ["music","BeatMakerWorkspace"],["games","GameProductionWorkspace"],["voice","VoiceProductionWorkspace"],
@@ -33,6 +34,14 @@ test("studio chat hands each structured operation to the workspace registered fo
   assert.ok(workspace.includes('hasStudioExecutionOperation(studioExecution, "'+id+'")'),id+" workspace is not mounted from the shared engine registry");
   assert.match(workspace,new RegExp(name+'[\\s\\S]{0,300}execution='));
  }
+});
+
+test("Voice narration handoffs respect the endpoint limit and retry incomplete WAVs safely",()=>{
+ assert.match(workspace,/parameters\.script = completeScriptText\.slice\(0, 3000\)/);
+ assert.match(voiceWorkspace,/screenplayFallback\?\.content\|\|"\)\)\.trim\(\)\.slice\(0,3000\)/);
+ assert.match(core,/function splitNarrationText\(value: string, maxLength = 160\)/);
+ assert.match(core,/setTimeout\(resolve, retryAttempt \* 650\)/);
+ assert.match(core,/isCompleteWavPayload\(retryBytes\)/);
 });
 
 test("planner defines natural-language operations for every non-Film production studio",()=>{
