@@ -74,7 +74,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
     const plannedBookText = (execution.output?.deliverables || []).filter(item =>
       typeof item?.content === "string" && String(item.content).trim().length >= 400 &&
       !/audiobook/i.test(String(item.type || "") + " " + String(item.title || "")) &&
-      (item.studioId === "books" || /book|chapter|manuscript|novel|short.?story/i.test(String(item.type || "") + " " + String(item.title || ""))) && (!item.operation || item.operation === operation.operation) &&
+      (item.studioId === "books" || /book|chapter|manuscript|novel|short.?story/i.test(String(item.type || "") + " " + String(item.title || ""))) && (!requireOperationTag || (item.studioId === "books" && item.operation === operation.operation)) && (!item.operation || item.operation === operation.operation) &&
       !/screenplay|film.?script|voice.?over|audiobook/i.test(String(item.type || "") + " " + String(item.title || "")) &&
       !/mp4|playback verified|project:\/\//i.test(item.content.slice(0, 240))
     );
