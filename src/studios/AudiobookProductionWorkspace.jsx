@@ -51,6 +51,7 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
     );
     if (!operation) return;
     const params = operation.parameters || {};
+    const requireOperationTag = (execution.allOperations || execution.plan?.operations || []).length > 1;
 
     if (operation.operation === "create_document") {
       handledExecution.current = execution.id;
