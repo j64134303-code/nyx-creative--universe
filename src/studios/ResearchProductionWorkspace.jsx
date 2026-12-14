@@ -50,7 +50,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
     setImports(current=>({...current,[key]:{state:"verifying",asset,message:"Saved. Checking that the video actually plays…"}}));
     verifiedAsset=await verifyResearchMediaPlayback(asset);
    }
-   onProjectSaved?.(verifiedAsset);
+   onProjectSaved?.(verifiedAsset,sourceExecutionId);
    setImports(current=>({...current,[key]:{state:"saved",asset:verifiedAsset,message:kind==="video"?"Imported, saved and playback verified.":"Imported and saved to NYX Project Files."}}));
    return verifiedAsset;
   }catch(err){
