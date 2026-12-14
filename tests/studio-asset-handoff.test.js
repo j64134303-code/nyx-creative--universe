@@ -45,7 +45,7 @@ test("specialist studios execute one at a time and Film waits for confirmed save
   assert.match(workspace, /generatedVisualAssets\.map\(asset => asset\.id\)/);
   assert.match(workspace, /audioAssetIds/);
   assert.match(workspace, /Independent stages will continue; dependent stages and Film export will be held/);
-  assert.match(workspace, /onProjectSaved=\{asset => handleStudioProjectAssetSaved\(asset, studioExecution\?\.id \|\| null\)\}/);
+  assert.match(workspace, /onProjectSaved=\{handleStudioProjectAssetSaved\}/);
 });
 
 test("dependent Audio and Animation operations receive saved upstream asset IDs", async () => {
