@@ -38,7 +38,7 @@ export default function ComedyProductionWorkspace({ execution, projectId, onProj
     handledExecution.current = execution.id;
     const deliverable = (execution.output?.deliverables || []).find(item =>
       typeof item.content === "string" && item.content.trim() &&
-      /comedy|sketch|stand.?up/i.test(String(item.type || "") + " " + String(item.title || ""))
+      (item.studioId === "comedy" || /comedy|sketch|stand.?up/i.test(String(item.type || "") + " " + String(item.title || "")))
     );
     const params = operation.parameters || {};
     const parameterScript = [params.script, params.comedyScript, params.sceneText, params.content, params.text]
