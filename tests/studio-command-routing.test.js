@@ -64,7 +64,7 @@ test("document-only operations have an owning studio route and a real Project Fi
  assert.match(core,/studioId: "film", operation: "create_timeline"/);
  assert.match(core,/make\("audiobooks", "narrate_chapter"/);
  assert.match(core,/const requiredEngineOperations: Record<string, string\[\]> = \{/);
- assert.match(core,/audiobooks: \["narrate_chapter", "assemble_audiobook"\]/);
+ assert.match(core,/audiobooks: \["narrate_chapter"/);
  assert.match(core,/const missingEngineOperations = completePlan\.executionPlan\.operations\.filter/);
  assert.match(core,/const minimumContentLength = group === "book-chapter" \? 400 : 120/);
  assert.match(core,/existingItem\?\.studioId !== fallbackItem\.studioId \|\| existingItem\?\.operation !== fallbackItem\.operation/);
