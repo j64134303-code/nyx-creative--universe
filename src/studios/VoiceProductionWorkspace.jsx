@@ -4,7 +4,7 @@ import { saveProjectAsset } from "./ProjectAssets";
 import { combineWavFiles, decodeBase64Audio } from "./AudiobookStudioEngine";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
-export default function VoiceProductionWorkspace({projectId,onProjectSaved,onOperationFailed,execution}){
+export default function VoiceProductionWorkspace({projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
  const handledExecution=useRef("");
  const [text,setText]=useState("Welcome to NYX. Your imagination, with NYX.");const [voice,setVoice]=useState("daniel");const [direction,setDirection]=useState("warm");
  const [audio,setAudio]=useState(null),[url,setUrl]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
@@ -25,7 +25,7 @@ export default function VoiceProductionWorkspace({projectId,onProjectSaved,onOpe
    const wav=combineWavFiles(chunks.map(item=>decodeBase64Audio(item.audioBase64)));if(url)URL.revokeObjectURL(url);setAudio(wav);setUrl(URL.createObjectURL(wav));
    const file=new File([wav],"nyx-voice-performance.wav",{type:"audio/wav"});
    const asset=await saveProjectAsset({projectId,studioId:"voice",file,assetType:"audio",metadata:{deliverableType:"voice-performance-wav",voice:nextVoice,direction:nextDirection,script:script.slice(0,3000),provider:"Groq Orpheus",createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}});
-   onProjectSaved?.(asset,execution.id);setStatus("Voice performance generated from chat and saved to NYX Project Files.");
+   await onProjectSaved?.(asset,execution.id);setStatus("Voice performance generated from chat and saved to NYX Project Files.");onOperationCompleted?.({studioId:"voice",operation:op.operation});
   }catch(err){const reason=err.message||"Voice production failed.";setError(reason);onOperationFailed?.({studioId:"voice",operation:op.operation,error:reason,message:"Voice production failed. Independent studios will continue."});}finally{setBusy(false);}})();
  },[execution,projectId,onProjectSaved,onOperationFailed]);
  const save=async()=>{setError("");setStatus("");if(!audio||!projectId){setError("Generate a voice performance first.");return;}setBusy(true);try{const file=new File([audio],"nyx-voice-performance.wav",{type:"audio/wav"});const asset=await saveProjectAsset({projectId,studioId:"voice",file,assetType:"audio",metadata:{deliverableType:"voice-performance-wav",voice,direction,script:text.slice(0,3000),provider:"Groq Orpheus"}});onProjectSaved?.(asset);setStatus("Voice performance saved to NYX Project Files.");}catch(err){setError(err.message||"Could not save the voice performance.");}finally{setBusy(false);}};
