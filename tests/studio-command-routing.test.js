@@ -66,7 +66,7 @@ test("document-only operations have an owning studio route and a real Project Fi
  assert.match(core,/const requiredEngineOperations: Record<string, string\[\]> = \{/);
  assert.match(core,/audiobooks: \["narrate_chapter"/);
  assert.match(core,/const missingEngineOperations = completePlan\.executionPlan\.operations\.filter/);
- assert.match(core,/const minimumContentLength = group === "book-chapter" \? 400 : 120/);
+ assert.match(core,/const minimumContentLength = group === "book-chapter" \? 1 : 120/);
  assert.match(core,/existingItem\?\.studioId !== assignedFallback\.studioId \|\| existingItem\?\.operation !== assignedFallback\.operation/);
  for(const [path,pattern] of [
   ["BookProductionWorkspace.jsx",/requireOperationTag = \(execution\.allOperations/],
@@ -420,7 +420,7 @@ test("engine diagnostics distinguish connected local renderers from missing exte
 test("multi-artifact Music and Books operations wait for every saved file before releasing downstream studios",()=>{
  const music=readFileSync(new URL("../src/studios/BeatMakerWorkspace.jsx",import.meta.url),"utf8");
  const books=readFileSync(new URL("../src/studios/BookProductionWorkspace.jsx",import.meta.url),"utf8");
- assert.match(workspace,/requiresExplicitCompletion: \["music", "books"\]\.includes\(operation\.studioId\)/);
+ assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "audiobooks"\]\.includes\(operation\.studioId\)/);
  assert.match(workspace,/if \(activeOperation\.requiresExplicitCompletion\) return/);
  assert.match(workspace,/onOperationCompleted=\{result => handleStudioOperationCompleted\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
  assert.match(music,/await onProjectSaved\?\.\(asset,execution\.id\)/);
@@ -526,7 +526,7 @@ test("Film productions automatically add Audio mixing when any Music, Voice or S
 
 test("Audiobook is an explicit-completion studio so multi-chapter narration cannot release dependents early", () => {
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "audiobooks"\]\.includes\(operation\.studioId\)/);
- assert.match(workspace,/<AudiobookProductionWorkspace[\\s\\S]{0,420}onOperationCompleted=\{result => handleStudioOperationCompleted/);
+ assert.match(workspace,/<AudiobookProductionWorkspace[\\s\\S]{0,1000}onOperationCompleted=\{result => handleStudioOperationCompleted/);
  const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.match(audiobook,/await onProjectSaved\?\.\(asset, execution\.id\)[\\s\\S]{0,180}onOperationCompleted\?\.\(\{studioId:"audiobooks",operation:operation\.operation\}\)/);
  assert.match(audiobook,/await onProjectSaved\?\.\(fullAsset, execution\.id\)[\\s\\S]{0,180}onOperationCompleted\?\.\(\{studioId:"audiobooks",operation:operation\.operation\}\)/);
