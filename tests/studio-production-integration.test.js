@@ -52,3 +52,19 @@ test("specialist queue can hand off to Film without an undeclared document-previ
  assert.doesNotMatch(workspace,/documentPreviewIds/);
  assert.match(workspace,/setFilmEditCommand\(\{/);
 });
+
+test("Research is optional enrichment for every studio except Film media import",()=>{
+ const studios=["film","music","books","voice","games","marketing","characters","audio","animation","comedy","audiobooks"];
+ const operations=normalizeStudioOperationDependencies(studios.map(studioId=>({
+  studioId,
+  operation:studioId==="film"?"create_timeline":"create_document",
+  dependsOn:["research"]
+ })).concat([{studioId:"film",operation:"import_media",dependsOn:["research"]}]));
+ for(const studioId of studios){
+  const operation=operations.find(item=>item.studioId===studioId);
+  assert.deepEqual(operation.dependsOn,[],studioId+" must not be blocked by Research");
+  assert.deepEqual(operation.optionalDependsOn,["research"],studioId+" may receive Research assets when available");
+ }
+ const filmImport=operations.find(item=>item.studioId==="film"&&item.operation==="import_media");
+ assert.deepEqual(filmImport.dependsOn,["research"]);
+});
