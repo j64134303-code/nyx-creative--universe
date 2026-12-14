@@ -508,3 +508,15 @@ test("Film preserves dialogue awareness when Audio Studio hands off a completed 
  assert.match(film,/track\.type === "dialogue" \|\| track\.containsDialogue === true/);
  assert.match(film,/track\.type === "music" && hasDialogueTrack && track\.isFullMix !== true/);
 });
+
+
+test("Film productions automatically add Audio mixing when any Music, Voice or SFX source is assigned", () => {
+  const start = workspace.indexOf("}).concat(");
+  const end = workspace.indexOf(").map(item => {", start);
+  const scheduling = workspace.slice(start, end);
+  assert.match(scheduling, /executionPlan\.operations\.some\(item => item\.studioId === "film" && \["create_timeline", "render_video", "generate_video"\]\.includes\(item\.operation\)\)/);
+  assert.match(scheduling, /item\.studioId === "music" && item\.operation === "create_beat"/);
+  assert.match(scheduling, /item\.studioId === "voice" && \["generate_voice", "direct_performance"\]\.includes\(item\.operation\)/);
+  assert.match(scheduling, /item\.studioId === "audio" && item\.operation === "create_sound_effect"/);
+  assert.match(scheduling, /!executionPlan\.operations\.some\(item => item\.studioId === "audio" && item\.operation === "mix_audio"\)/);
+});
