@@ -9,10 +9,10 @@ function safeFileName(value) {
     .replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "nyx-studio-deliverable";
 }
 
-function documentText(deliverables, parameters, studioId) {
+function documentText(deliverables, parameters, studioId, operationId, requireOperationTag) {
   const assigned = deliverables.filter(item =>
     item && typeof item.content === "string" && item.content.trim() &&
-    item.studioId === studioId
+    item.studioId === studioId && (item.operation === operationId || (!requireOperationTag && !item.operation))
   );
   const sections = assigned.map(item => ({
     title: String(item.title || "Studio deliverable").slice(0, 180),
@@ -28,7 +28,7 @@ function documentText(deliverables, parameters, studioId) {
       content: fallback.trim()
     });
   }
-  if (!sections.length && deliverables.length === 1 && !deliverables[0]?.studioId &&
+  if (!sections.length && !requireOperationTag && deliverables.length === 1 && !deliverables[0]?.studioId &&
       typeof deliverables[0]?.content === "string" && deliverables[0].content.trim()) {
     sections.push({
       title: String(deliverables[0].title || "Studio deliverable").slice(0, 180),
@@ -72,13 +72,14 @@ export default function StudioDocumentWorkspace({ execution, projectId, onProjec
     }
 
     const deliverables = Array.isArray(execution.output?.deliverables) ? execution.output.deliverables : [];
-    const content = documentText(deliverables, operation.parameters || {}, studioId);
+    const documentOperationCount = (execution.plan?.operations || []).filter(item => item?.studioId === studioId && isStudioDocumentOperation(item)).length;
+    const content = documentText(deliverables, operation.parameters || {}, studioId, operation.operation, documentOperationCount > 1);
     if (!content || content.trim().length < 80) {
       fail("NYX did not return a complete document assigned to " + studioId + ". No placeholder file was saved.");
       return;
     }
 
-    const matching = deliverables.filter(item => item?.studioId === studioId && typeof item.content === "string" && item.content.trim());
+    const matching = deliverables.filter(item => item?.studioId === studioId && (item.operation === operation.operation || (documentOperationCount <= 1 && !item.operation)) && typeof item.content === "string" && item.content.trim());
     const title = String(operation.parameters?.title || matching[0]?.title || studioId + " deliverable").trim().slice(0, 180);
     const file = new File([content], safeFileName(title) + ".md", { type: "text/markdown;charset=utf-8" });
     setError("");
