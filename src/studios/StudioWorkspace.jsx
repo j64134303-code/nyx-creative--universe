@@ -3981,7 +3981,7 @@ export default function StudioWorkspace({
         {studioExecution && hasStudioExecutionOperation(studioExecution, "books") && <BookProductionWorkspace
           execution={{...studioExecution, studioId: "books"}}
           projectId={studioExecution?.projectId || projectId}
-          onProjectSaved={asset => handleStudioProjectAssetSaved(asset, studioExecution?.id || null)}
+          onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
