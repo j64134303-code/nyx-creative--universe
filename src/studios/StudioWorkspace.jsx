@@ -2410,21 +2410,13 @@ export default function StudioWorkspace({
       const activeDocumentOperation = plannedOperations.some(operation =>
         operation?.studioId === studioId && isStudioDocumentOperation(operation)
       );
-      const studioDocumentDeliverables = !activeDocumentOperation && Array.isArray(output.deliverables)
+      const studioDocumentDeliverables = studioId === "film" && !activeDocumentOperation && Array.isArray(output.deliverables)
         ? output.deliverables.filter(item => {
             if (typeof item?.content !== "string" || !item.content.trim()) return false;
+            if (item.studioId && item.studioId !== "film") return false;
             const label = String(item.type || "") + " " + String(item.title || "");
-            const ownershipPatterns = {
-              film: /storyboard|shot.?list|scene.?breakdown|director.?bible|continuity|film.?brief/i,
-              books: /script|book|chapter|story/i,
-              marketing: /marketing|ad.?copy|campaign/i,
-              comedy: /comedy|sketch|stand.?up/i,
-              games: /game|quest|level/i,
-              audiobooks: /audiobook|narration|chapter/i,
-              research: /research|source|report/i
-            };
-            const pattern = ownershipPatterns[studioId];
-            return !pattern || pattern.test(label);
+            const ownershipPattern = /storyboard|shot.?list|scene.?breakdown|director.?bible|continuity|film.?brief/i;
+            return item.studioId === "film" || ownershipPattern.test(label);
           })
         : [];
       const shouldSaveStudioDocuments = Boolean(projectForRequest) && studioDocumentDeliverables.length > 0;
