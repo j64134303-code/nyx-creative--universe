@@ -22,7 +22,7 @@ export default function MarketingProductionWorkspace({projectId,onProjectSaved,o
  useEffect(()=>{
   if(!execution?.id||execution.studioId!=="marketing"||handledExecution.current===execution.id)return;
   const op=(execution.plan?.operations||[]).find(item=>item.studioId==="marketing"&&["create_campaign","create_content_calendar","write_ad_copy"].includes(item.operation));
-  if(!op)return;handledExecution.current=execution.id;const p=op.parameters||{};
+  if(!op)return;handledExecution.current=execution.id;const p=op.parameters||{};const requireOperationTag=(execution.allOperations||execution.plan?.operations||[]).length>1;
   const nextName=String(p.campaignName||p.title||name),nextObjective=String(p.objective||objective),nextAudience=String(p.audience||"Target audience"),nextOffer=String(p.offer||p.product||""),nextTone=String(p.tone||"Confident and engaging");
   const filteredPlatforms=Array.isArray(p.platforms)?p.platforms.filter(v=>["TikTok","Instagram","YouTube","Facebook","X","LinkedIn"].includes(v)):[];
   const nextPlatforms=filteredPlatforms.length?filteredPlatforms:(platforms.length?platforms:["Instagram"]);
