@@ -111,7 +111,7 @@ export default function StudioDocumentWorkspace({ execution, projectId, onProjec
         fail(saveError?.message || "The studio document could not be saved.");
       }
     })();
-  }, [execution, projectId, onProjectSaved, onOperationFailed]);
+  }, [execution, projectId, onProjectSaved, onOperationCompleted, onOperationFailed]);
 
   return (
     <section className="nyx-studio-document-result" aria-live="polite" aria-label="Studio document delivery">
