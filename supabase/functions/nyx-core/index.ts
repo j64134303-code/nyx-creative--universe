@@ -5675,6 +5675,7 @@ function completeExplicitAllStudioExecutionPlan(
     "marketing-ad-copy": /marketing|ad.?copy|campaign/i
   };
   const fallbackOperationAllowlist: Record<string, string[]> = {
+    film: ["develop_script", "create_timeline", "render_video", "generate_video", "edit_timeline", "create_storyboard"],
     books: ["write_book", "write_chapter", "revise_manuscript", "edit_manuscript"],
     film: ["develop_script", "create_timeline", "create_storyboard"],
     audiobooks: ["narrate_chapter", "assemble_audiobook", "create_document"],
