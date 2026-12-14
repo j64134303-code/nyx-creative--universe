@@ -7996,8 +7996,11 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
   }
   script = script.replace(new RegExp("^" + String.fromCharCode(96).repeat(3) + "[a-z]*\\s*", "i"), "").replace(new RegExp("\\s*" + String.fromCharCode(96).repeat(3) + "$"), "").trim();
   if (!script || script.length > 3000) throw new Error("Narration must contain between 1 and 3,000 characters.");
-  const chunks = splitNarrationText(script, 145);
-  if (!chunks.length || chunks.length > 20) throw new Error("This narration is too long for one automatic generation. Shorten it to 3,000 characters or less.");
+  // Align the full script allowance with the provider request budget.
+  // 3,000 characters at 150 characters per segment needs at most 22 chunks
+  // after word-boundary splitting; optional dialogue adds two more requests.
+  const chunks = splitNarrationText(script, 150);
+  if (!chunks.length || chunks.length > 22) throw new Error("NYX could not split this narration safely. Please try a shorter script.");
   const requestedVoice = typeof body.voice === "string" ? body.voice.toLowerCase() : "daniel";
   const voice = ["autumn", "diana", "hannah", "austin", "daniel", "troy"].includes(requestedVoice) ? requestedVoice : "daniel";
   const direction = typeof body.direction === "string" ? body.direction.trim().slice(0, 24) : "serious";
@@ -8010,7 +8013,7 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
     );
   }
   for (const chunk of chunks) speechUnits.push({ speaker: "Narrator", voice, text: chunk });
-  if (speechUnits.length > 24) throw new Error("This dialogue and narration are too long for one automatic generation.");
+  if (speechUnits.length > 24) throw new Error("NYX could not fit this narration into the speech provider supported segments.");
   const audioChunks: Array<{ index: number; text: string; speaker: string; voice: string; audioBase64: string; mimeType: string }> = [];
   let speechWarning: string | null = null;
   for (let index = 0; index < speechUnits.length; index += 1) {
