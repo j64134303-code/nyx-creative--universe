@@ -144,7 +144,7 @@ test("supporting studio jobs are mounted inside the active studio project",()=>{
  assert.match(workspace,/characterJob && projectForRequest/);
  assert.match(workspace,/execution=\{\{\.\.\.studioExecution, studioId: "music"\}\}/);
  assert.match(workspace,/execution=\{\{\.\.\.studioExecution, studioId: "voice"\}\}/);
- assert.match(workspace,/execution=\{studioExecution \? \{\.\.\.studioExecution, studioId: "audio"\} : null\}/);
+ assert.match(workspace,/execution=\{studioExecution && hasStudioExecutionOperation\(studioExecution, "audio"\) \? \{\.\.\.studioExecution, studioId: "audio"\} : null\}/);
 });
 
 
