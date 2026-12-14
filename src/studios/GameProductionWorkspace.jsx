@@ -16,6 +16,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   if(!op)return;
   handledExecution.current=execution.id;
   const p=op.parameters||{};
+  const requireOperationTag=(execution.allOperations||execution.plan?.operations||[]).length>1;
   if(op.operation==="create_document"){
    const concept=(execution.output?.deliverables||[]).find(item=>
     typeof item.content==="string"&&item.content.trim()&&((item.studioId==="games"||/game|concept|mechanic|level/i.test(String(item.type||"")+" "+String(item.title||"")))&&(!item.operation||item.operation===op.operation))
