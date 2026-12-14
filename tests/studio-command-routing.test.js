@@ -57,7 +57,8 @@ test("document-only operations have an owning studio route and a real Project Fi
  assert.match(workspace,/isStudioDocumentOperation\(studioExecution\.plan\?\.operations\?\.\[0\]\)/);
  assert.match(documentWorkspace,/item\.studioId === studioId/);
  assert.match(documentWorkspace,/item\.operation === operationId/);
- assert.match(workspace,/allOperations: queue\.operations/);
+ assert.match(documentWorkspace,/allPlannedOperations\.length > 1/);
+ assert.match(workspace,/allOperations: queue\.baseExecution\.plan\?\.operations \|\| queue\.operations/);
  assert.match(core,/"operation": "exact operation id"/);
  assert.match(core,/studioId: "books", operation: "write_chapter"/);
  assert.match(core,/studioId: "film", operation: "create_timeline"/);
