@@ -782,6 +782,15 @@ test("Film auto-director creates narration and timed captions while waiting for 
 });
 
 
+test("Voice narration segment budget supports the full 3,000-character script limit", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /script\.length > 3000/);
+  assert.match(core, /splitNarrationText\(script, 150\)/);
+  assert.match(core, /chunks\.length > 22/);
+  assert.match(core, /speechUnits\.length > 24/);
+  assert.match(core, /input\.length > 200/);
+});
+
 test("Groq voice rate limits preserve the written script and completed speech segments", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
