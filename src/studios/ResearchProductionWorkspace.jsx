@@ -33,7 +33,7 @@ function reportMarkdown(query,studioId,research){
  }
  return lines.join("\n");
 }
-export default function ResearchProductionWorkspace({studioId,requestingStudioId=studioId,projectId,onProjectSaved,onOperationFailed,execution}){
+export default function ResearchProductionWorkspace({studioId,requestingStudioId=studioId,projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
  const handledExecution=useRef(""),handledReport=useRef(""),handledAutoImport=useRef("");
  const [query,setQuery]=useState(""),[type,setType]=useState("all"),[results,setResults]=useState(null),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[imports,setImports]=useState({});
  const sourceList=results?.sources||[];
@@ -77,9 +77,9 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
    saveProjectAsset({projectId,studioId:requestingStudioId,file:report,assetType:"document",metadata:{deliverableType:"research-report",query:nextQuery,sourceCount:count,verifiedSourceCount:0,inspectedSourceCount:inspectedCount,searchType:"chat-request",createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:operation.operation,researchStatus:inspectedCount>0?"page-inspected-reference-only":"reference-only"}})
     .then(asset=>{
       if(inspectedCount>0){onProjectSaved?.(asset,execution.id);setStatus(inspectedCount+" publisher page(s) inspected and saved. Claims remain unverified until independently corroborated.");}
-      else{setStatus(count+" candidate result(s) returned, but none contained enough publisher page text to verify. Diagnostic report saved; no research handoff was declared complete.");onOperationFailed?.({studioId:"research",operation:operation.operation,error:"No candidate exposed sufficient publisher page text for verification. The diagnostic report is saved as reference-only.",message:"Research found candidate references but no verifiable publisher sources. Independent studios will continue."});}
+      else{setStatus(count+" candidate result(s) returned, but none contained enough publisher page text to verify. Diagnostic report saved; no research handoff was declared complete.");if(operation.parameters?.importMedia!==true)onOperationFailed?.({studioId:"research",operation:operation.operation,error:"No candidate exposed sufficient publisher page text for verification. The diagnostic report is saved as reference-only.",message:"Research found candidate references but no verifiable publisher sources. Independent studios will continue."});}
     })
-    .catch(err=>{setStatus("Research report could not be saved: "+(err.message||"save failed"));onOperationFailed?.({studioId:"research",operation:operation.operation,error:err.message||"Research report save failed",message:"Research output could not be saved. Independent studios will continue."});});
+    .catch(err=>{setStatus("Research report could not be saved: "+(err.message||"save failed"));if(operation.parameters?.importMedia!==true)onOperationFailed?.({studioId:"research",operation:operation.operation,error:err.message||"Research report save failed",message:"Research output could not be saved. Independent studios will continue."});});
   } else if(!projectId){
    onOperationFailed?.({studioId:"research",operation:operation.operation,error:"No project is available to save the research report.",message:"Research could not save its result because no project is open."});
   }
