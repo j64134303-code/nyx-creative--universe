@@ -56,7 +56,7 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
       handledExecution.current = execution.id;
       const deliverable = (execution.output?.deliverables || []).find(item =>
         typeof item.content === "string" && item.content.trim() &&
-        /audiobook|narration/i.test(String(item.type || "") + " " + String(item.title || ""))
+        (item.studioId === "audiobooks" || /audiobook|narration/i.test(String(item.type || "") + " " + String(item.title || "")))
       );
       const parameterText = [params.narrationScript, params.script, params.chapterText, params.manuscriptText, params.content, params.text]
         .find(value => typeof value === "string" && value.trim().length >= 240);
