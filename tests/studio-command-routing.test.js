@@ -423,7 +423,7 @@ test("multi-artifact Music and Books operations wait for every saved file before
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books"\]\.includes\(operation\.studioId\)/);
  assert.match(workspace,/if \(activeOperation\.requiresExplicitCompletion\) return/);
  assert.match(workspace,/onOperationCompleted=\{result => handleStudioOperationCompleted\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
- assert.match(music,/await onProjectSaved\?\.\(asset\)/);
+ assert.match(music,/await onProjectSaved\?\.\(asset,execution\.id\)/);
  assert.match(music,/for\(const stemAsset of stemAssets\)await onProjectSaved\?\.\(stemAsset\)/);
  assert.match(music,/onOperationCompleted\?\.\(\{studioId:"music",operation:op\.operation\}\)/);
  assert.match(books,/await onProjectSaved\?\.\(manuscriptAsset\)/);
