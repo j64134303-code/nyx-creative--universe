@@ -5227,7 +5227,7 @@ function buildStructuredOutputInstructions(
     "- For Game Development operations, use create_game, create_level, implement_mechanics or test_game for the connected playable HTML5 2D game executor; use create_document for written game assets such as item specifications, quests, dialogue, lore and design briefs. Do not issue create_game_asset as a completed operation because no separate game-asset renderer consumes it. test_game opens the latest saved playable game for creator-led manual testing; do not claim automated gameplay assertions. Preserve the requested genre and mechanics. The built-in HTML5 engine currently exports playable 2D starter templates; do not claim a complex 3D game build unless a compatible engine produces it.",
     "- For Marketing operations, use create_campaign, create_content_calendar, write_ad_copy, create_brand_asset_brief or create_document. Include target audience, objective, platform, content format, CTA and measurement plan when requested. Publishing is separate and requires an authorized platform connection.",
     "- For Character Studio operations, use generate_character and create_character_bible. Keep approved character identity and canon consistent across all studios.",
-    "- For Audio Production operations, use create_sound_effect for original procedural sound-effect WAVs. If the creator asks for a musical tone, subtle melody, tonal layer or music bed, set parameters.musicalTone=true so the local WAV generator includes a soft harmonic chord layer. If they select an option you just offered, treat that reply as the completed creative direction and execute immediately without another approval gate. Use sensible defaults for effect type, 3–5 second duration and moderate intensity when omitted. Use mix_audio when the creator asks to combine or edit existing audio. If project audio assets exist, include their exact assetIds from the shared project asset manifest (never invent IDs) and optional per-track gain, pan, playbackRate, startSeconds and muted settings in parameters.trackSettings. If no source audio assets exist yet, still assign mix_audio with assetIds:[] so the Audio mixer opens, and clearly ask the creator to add the missing audio files; do not claim a mix was made. When source tracks are available, the connected offline stereo mixer decodes them, applies the settings, renders a PCM WAV and saves it back to the same project. Do not issue edit_audio or master_audio as completed jobs. Do not describe procedural effects as recordings of real-world events.",
+    "- For Audio Production operations, use create_sound_effect for original procedural sound-effect WAVs. If the creator asks for a musical tone, subtle melody, tonal layer or music bed, set parameters.musicalTone=true so the local WAV generator includes a soft harmonic chord layer. If they select an option you just offered, treat that reply as the completed creative direction and execute immediately without another approval gate. Support a broad sound library: nature and wildlife, weather, water, fire, human and animal movement, vehicles, machinery, household objects, impacts, transitions, alarms, sci-fi, ambience and custom layered soundscapes. Select the best matching sound type from the creator's natural-language description; never silently fall back to impact for a recognized sound. Preserve explicitly requested duration exactly within the local 0.5–30 second engine limit. Use sensible defaults only when omitted. Layer multiple requested elements (for example birds + wind + music) in one soundscape, not as one generic noise. Use parameters.layers for additional layers and musicalTone=true for a requested musical layer. Use mix_audio when the creator asks to combine or edit existing audio. If project audio assets exist, include their exact assetIds from the shared project asset manifest (never invent IDs) and optional per-track gain, pan, playbackRate, startSeconds and muted settings in parameters.trackSettings. If no source audio assets exist yet, still assign mix_audio with assetIds:[] so the Audio mixer opens, and clearly ask the creator to add the missing audio files; do not claim a mix was made. When source tracks are available, the connected offline stereo mixer decodes them, applies the settings, renders a PCM WAV and saves it back to the same project. Do not issue edit_audio or master_audio as completed jobs. Do not describe procedural effects as recordings of real-world events.",
     "- For Animation operations, use create_animation, create_storyboard or create_document. The built-in renderer can create short 2D canvas WebM clips from supported motion presets. When the creator asks to animate a character and an approved identityReference image exists in the shared project asset manifest, set parameters.useCharacterReference=true, include its exact parameters.characterAssetId and characterName, and choose a supported character motion preset (character-bounce, character-slide, character-orbit or character-wave). Never invent an asset ID or substitute an unrelated image. The current character renderer moves the approved full image as a 2D sprite; it does not articulate limbs, change facial expressions, lip-sync or provide skeletal/3D acting. If no approved image exists, request Character Studio to create it first in the same plan, then hand its exact asset ID to Animation; do not claim an animation completed before the image has loaded and the WebM has been saved. Do not issue animate_character as a completed media operation: rigged acting, identity-preserving expression changes, 3D animation and long-form rendering need further engines.",
     "- Cross-studio execution: when a supporting studio has a concrete task, add its own executable operation to the same executionPlan with that studio's exact ID and structured parameters. NYX mounts that studio's production engine inside the active shared project and passes the same approved brief and assets. Do not merely list a collaborator in supportingStudios; give it an operation that can actually execute. If no connected engine supports the work, return a saved written deliverable or state the specific missing capability honestly.",
     "- Research is shared across all twelve studios. Interpret the complete request and project context semantically; do not rely on trigger words. When the creator actually asks for investigation/discovery, set researchRequired true and add a Research & Discovery operation with the active studio context in its parameters. Set parameters.importMedia=true only when the creator explicitly asks NYX to download, import, retrieve or save found assets; otherwise leave it false. Research results and import jobs must be delivered to the requesting studio in the same execution. Pass source links, dates, attribution and reuse status to dependent studios. A source page is not a downloaded file; import only a direct downloadable file exposed by an allowed source, and never bypass platform restrictions.",
@@ -5442,37 +5442,53 @@ function applyAudioCreativeIntent(
   parsed: NYXStructuredOutput
 ): NYXStructuredOutput {
   if (context.studio.id !== "audio") return parsed;
-
   const recentUserText = context.history
     .filter(message => message.role === "user")
     .slice(-8)
     .map(message => message.content)
     .concat(context.message)
     .join("\n");
-
+  const lower = recentUserText.toLowerCase();
   const explicitlyNoTone = /\b(?:no|without|remove|exclude|don't include|do not include)\b[\s\S]{0,45}\b(?:music|musical tone|melody|musical layer|tone)\b/i.test(recentUserText);
-  const explicitlyWantsTone = /\b(?:include|add|with|use|have|subtle|soft|gentle)\b[\s\S]{0,55}\b(?:musical tone|music|melody|musical layer|musical bed|tonal layer)\b/i.test(recentUserText) ||
-    /\b(?:musical tone|subtle melody|soft melody|gentle melody|musical layer|music bed)\b/i.test(recentUserText);
-
-  if (!explicitlyWantsTone || explicitlyNoTone) return parsed;
-
-  let changed = false;
+  const explicitlyWantsTone = /\b(?:include|add|with|use|have|subtle|soft|gentle|warm)\b[\s\S]{0,55}\b(?:musical tone|music|melody|musical layer|musical bed|tonal layer|musical progression)\b/i.test(recentUserText) ||
+    /\b(?:musical tone|subtle melody|soft melody|gentle melody|musical layer|music bed|warm musical)\b/i.test(recentUserText);
+  const durationMatch = recentUserText.match(/\b(\d{1,2}(?:\.\d+)?)\s*[- ]?(?:seconds?|secs?|s)\b/i);
+  const requestedDuration = durationMatch ? Math.max(0.5, Math.min(30, Number(durationMatch[1]))) : null;
+  let requestedType: string | null = null;
+  let requestedLayers: string[] = [];
+  if (/\b(sunrise|sunrise over|morning birds|dawn|quiet african landscape|savanna|nature soundscape)\b/.test(lower)) {
+    requestedType = "sunrise"; requestedLayers = ["birds", "wind"];
+  } else if (/\b(birdsong|bird calls?|birds chirping)\b/.test(lower)) requestedType = "birds";
+  else if (/\b(rain|rainfall|drizzle|downpour)\b/.test(lower)) requestedType = "rain";
+  else if (/\b(thunder|thunderstorm)\b/.test(lower)) requestedType = "thunder";
+  else if (/\b(ocean|sea waves?|waves crashing)\b/.test(lower)) requestedType = "ocean";
+  else if (/\b(river|stream|flowing water|waterfall)\b/.test(lower)) requestedType = "water";
+  else if (/\b(fire|flames|crackling)\b/.test(lower)) requestedType = "fire";
+  else if (/\b(footsteps|walking|running steps)\b/.test(lower)) requestedType = "footsteps";
+  else if (/\b(heartbeat|heart beat)\b/.test(lower)) requestedType = "heartbeat";
+  else if (/\b(wind|breeze)\b/.test(lower)) requestedType = "wind";
+  else if (/\b(explosion|blast)\b/.test(lower)) requestedType = "explosion";
+  else if (/\b(laser|sci-fi|science fiction)\b/.test(lower)) requestedType = "laser";
+  else if (/\b(whoosh|swoosh|transition)\b/.test(lower)) requestedType = "whoosh";
+  else if (/\b(engine|motor|vehicle)\b/.test(lower)) requestedType = "engine";
+  else if (/\b(door|latch|creak)\b/.test(lower)) requestedType = "door";
+  else if (/\b(soft piano|piano tone)\b/.test(lower)) requestedType = "piano";
   const operations = parsed.executionPlan.operations.map(operation => {
     if (operation.studioId !== "audio" || operation.operation !== "create_sound_effect") return operation;
-    changed = true;
-    return {
-      ...operation,
-      parameters: {
-        ...operation.parameters,
-        musicalTone: true,
-        tone: "subtle-musical"
-      }
-    };
+    const parameters = { ...operation.parameters };
+    if (requestedType) parameters.type = requestedType;
+    if (requestedDuration !== null) {
+      parameters.duration = requestedDuration;
+      parameters.durationSeconds = requestedDuration;
+    }
+    if (requestedLayers.length) parameters.layers = requestedLayers;
+    if (explicitlyWantsTone && !explicitlyNoTone) {
+      parameters.musicalTone = true;
+      parameters.tone = "subtle-musical";
+    }
+    return { ...operation, parameters };
   });
-
-  return changed
-    ? { ...parsed, executionPlan: { ...parsed.executionPlan, operations } }
-    : parsed;
+  return { ...parsed, executionPlan: { ...parsed.executionPlan, operations } };
 }
 
 /* -------------------------
