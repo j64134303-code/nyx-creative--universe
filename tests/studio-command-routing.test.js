@@ -70,6 +70,9 @@ test("document-only operations have an owning studio route and a real Project Fi
  assert.match(workspace,/operation\.studioId !== "film" &&\s*!\(operation\.studioId === "characters" && operation\.operation === "generate_character"\)/);
  assert.match(workspace,/operation\.studioId === "characters" && operation\.operation === "generate_character"/);
  assert.match(workspace,/!activeDocumentOperation && Array\.isArray\(output\.deliverables\)/);
+ assert.match(workspace,/studioId === "film" && !activeDocumentOperation && Array\.isArray\(output\.deliverables\)/);
+ assert.match(core,/const requestedStudioId = getSafeText\(value\.studioId/);
+ assert.match(core,/studioId: "exact owning studio id"/);
 });
 test("all studios persist creator uploads into their own project",()=>{
  assert.match(workspace,/if \(projectForRequest\) \{/);
