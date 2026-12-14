@@ -29,6 +29,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Parse NYX CORE Edge Function
+        run: npx esbuild supabase/functions/nyx-core/index.ts --bundle --format=esm --platform=neutral --external:https://* --external:jsr:* --outfile=/tmp/nyx-core-check.js
+
       - name: Test studio registry and collaboration graph
         run: npm test
 
