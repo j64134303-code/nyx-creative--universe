@@ -23,6 +23,9 @@ test("research handoffs are semantic and execute inside the requesting studio pr
  assert.match(research,/operation\.parameters\?\.importMedia === true/);
  assert.doesNotMatch(research,/explicitlyRequestsImport=.*test\(nextQuery\)/);
  assert.match(research,/studioId:requestingStudioId/);
+ assert.match(research,/onProjectSaved\?\.\(verifiedAsset,sourceExecutionId\)/);
+ assert.match(research,/onOperationCompleted\?\.\(\{studioId:"research",operation:operation\.operation,executionId:execution\.id\}\)/);
+ assert.match(workspace,/operation\.studioId === "research" && operation\.parameters\?\.importMedia === true/);
 });
 test("studio chat hands each structured operation to the workspace registered for its engine",()=>{
  assert.match(workspace,/setStudioExecution\(\{/);
