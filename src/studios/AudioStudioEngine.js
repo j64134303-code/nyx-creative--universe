@@ -1,28 +1,62 @@
 export const SOUND_EFFECTS=[
- {id:"impact",label:"Cinematic impact"},{id:"riser",label:"Riser"},{id:"wind",label:"Wind"},{id:"rain",label:"Rain"},{id:"footsteps",label:"Footsteps"},{id:"laser",label:"Sci-fi laser"},{id:"drone",label:"Atmospheric drone"},{id:"heartbeat",label:"Heartbeat"}
+ {id:"impact",label:"Cinematic impact"},{id:"riser",label:"Riser"},{id:"whoosh",label:"Whoosh / transition"},{id:"wind",label:"Wind / breeze"},{id:"rain",label:"Rainfall"},{id:"thunder",label:"Thunder"},{id:"ocean",label:"Ocean waves"},{id:"water",label:"River / flowing water"},{id:"birds",label:"Bird calls"},{id:"sunrise",label:"Nature sunrise soundscape"},{id:"insects",label:"Night insects"},{id:"fire",label:"Fire / crackling"},{id:"footsteps",label:"Footsteps"},{id:"horse",label:"Horse movement"},{id:"heartbeat",label:"Heartbeat"},{id:"breathing",label:"Breathing"},{id:"crowd",label:"Crowd ambience"},{id:"traffic",label:"Traffic ambience"},{id:"engine",label:"Vehicle engine"},{id:"machine",label:"Machinery"},{id:"door",label:"Door / latch"},{id:"glass",label:"Glass / ceramic"},{id:"metal",label:"Metal impacts"},{id:"clock",label:"Clock ticking"},{id:"alarm",label:"Alarm / notification"},{id:"laser",label:"Sci-fi laser"},{id:"sci-fi",label:"Sci-fi ambience"},{id:"drone",label:"Atmospheric drone"},{id:"explosion",label:"Cinematic explosion"},{id:"magic",label:"Magical shimmer"},{id:"wind-chimes",label:"Wind chimes"},{id:"piano",label:"Soft piano tone"},{id:"custom",label:"Custom layered soundscape"}
 ];
 function clamp(v,a,b){return Math.max(a,Math.min(b,Number(v)||a));}
 function noise(seed){seed.x=(1664525*seed.x+1013904223)>>>0;return seed.x/4294967295*2-1;}
 function wav(samples,sr){const b=new Uint8Array(44+samples.length*2),v=new DataView(b.buffer),s=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i);};s(0,"RIFF");v.setUint32(4,b.length-8,true);s(8,"WAVE");s(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,"data");v.setUint32(40,samples.length*2,true);for(let i=0;i<samples.length;i++)v.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,samples[i]))*32767),true);return new Blob([b],{type:"audio/wav"});}
-export function generateSoundEffect({type="impact",duration=3,intensity=0.7,musicalTone=false,sampleRate=44100}={}){
- const sr=clamp(sampleRate,22050,48000),seconds=clamp(duration,0.5,12),gain=clamp(intensity,0,1),out=new Float32Array(Math.floor(sr*seconds)),seed={x:0x1234abcd};
- for(let i=0;i<out.length;i++){
-  const t=i/sr,p=t/seconds,n=noise(seed),env=Math.max(0,1-p);
-  let x=0;
-  if(type==="impact"){const transient=Math.exp(-t*22);x=(Math.sin(2*Math.PI*(85+30*Math.exp(-t*18))*t)*0.75+n*0.4)*transient;}
-  else if(type==="riser"){x=(Math.sin(2*Math.PI*(80+1200*p*p)*t)*0.45+n*0.35*p)*Math.pow(p,1.7);}
-  else if(type==="wind"){x=(n*0.65+Math.sin(2*Math.PI*(70+20*Math.sin(t*1.2))*t)*0.25)*(.3+.7*env);}
-  else if(type==="rain"){x=(n*0.55+Math.sin(2*Math.PI*1800*t)*0.04)*(.5+.5*env);}
-  else if(type==="footsteps"){const beat=(t%0.52),pulse=Math.exp(-beat*30);x=(n*.5+Math.sin(2*Math.PI*90*t)*.45)*pulse;}
-  else if(type==="laser"){const freq=900-720*p;x=Math.sin(2*Math.PI*freq*t)*Math.exp(-t*2.8);}
-  else if(type==="drone"){x=(Math.sin(2*Math.PI*55*t)+Math.sin(2*Math.PI*82.4*t)*.55+Math.sin(2*Math.PI*110.1*t)*.25)*.25*(.7+.3*Math.sin(t*1.3));}
-  else if(type==="heartbeat"){const phase=t%0.86,pulse=Math.exp(-Math.pow((phase-.08)*22,2))+Math.exp(-Math.pow((phase-.22)*18,2))*.6;x=(Math.sin(2*Math.PI*58*t)*pulse+n*.1*pulse);}
-  if(musicalTone){const toneEnv=Math.min(1,p*12)*Math.min(1,(1-p)*8);const chord=(Math.sin(2*Math.PI*220*t)+Math.sin(2*Math.PI*277.18*t)*0.72+Math.sin(2*Math.PI*329.63*t)*0.52)/2.24;x+=chord*0.16*toneEnv;}
-  out[i]=Math.tanh(x*gain);
- }
- return {blob:wav(out,sr),durationSeconds:seconds,type,sampleRate:sr};
-}
 
+const SOUND_ALIASES={"nature":"sunrise","ambience":"sunrise","african-landscape":"sunrise","savanna":"sunrise","bird":"birds","birdsong":"birds","waves":"ocean","sea":"ocean","river":"water","stream":"water","fire-crackle":"fire","vehicle":"engine","car":"engine","motor":"engine","soundscape":"custom","notification":"alarm"};
+function normalizedSoundType(value){const key=String(value||"impact").toLowerCase().trim().replace(/[_ ]+/g,"-");return SOUND_ALIASES[key]||key;}
+export function generateSoundEffect({type="impact",duration=3,intensity=0.7,musicalTone=false,sampleRate=44100,layers=[]}={}){
+ const sr=clamp(sampleRate,22050,48000),seconds=clamp(duration,0.5,30),gain=clamp(intensity,0,1),kind=normalizedSoundType(type);
+ const layerSet=new Set(Array.isArray(layers)?layers.map(item=>String(item).toLowerCase()):[]);
+ if(kind==="sunrise"){layerSet.add("birds");layerSet.add("wind");}
+ if(kind==="custom"&&!layerSet.size){layerSet.add("wind");layerSet.add("drone");}
+ const out=new Float32Array(Math.floor(sr*seconds)),seed={x:0x1234abcd};let low=0,slow=0;
+ for(let i=0;i<out.length;i++){
+  const t=i/sr,p=t/seconds,n=noise(seed),fade=Math.min(1,t/.22)*Math.min(1,(seconds-t)/Math.min(.75,seconds*.22));
+  low+=.012*(n-low);slow+=.0018*(low-slow);const air=low*1.7+slow*1.2;
+  const phase=t%1.9,active=(phase>.12&&phase<.52)||(phase>.94&&phase<1.16),local=phase>.94?phase-.94:phase-.12,len=phase>.94?.22:.4;
+  const chirp=active?Math.sin(Math.PI*Math.max(0,Math.min(1,local/len)))**1.5:0;
+  const birds=Math.sin(2*Math.PI*(1850+1050*Math.sin(Math.PI*Math.max(0,local/len))+260*Math.sin(t*2.1))*t)*chirp*.42;
+  const breeze=air*(.25+.75*(.5+.5*Math.sin(t*.43)));let x=0;
+  if(kind==="impact"||kind==="explosion"){const decay=Math.exp(-t*(kind==="impact"?22:5.5));x=(Math.sin(2*Math.PI*(kind==="impact"?90:48)*t)*.75+n*.45)*decay;}
+  else if(kind==="riser")x=(Math.sin(2*Math.PI*(80+1200*p*p)*t)*.45+n*.35*p)*Math.pow(p,1.7);
+  else if(kind==="whoosh")x=(air*1.5+Math.sin(2*Math.PI*(180+900*p)*t)*.2)*Math.sin(Math.PI*p);
+  else if(kind==="wind")x=breeze*1.8;
+  else if(kind==="rain")x=(n*.75+Math.sin(2*Math.PI*1800*t)*.06)*(.55+.45*Math.sin(t*.7));
+  else if(kind==="thunder")x=(air*.9+Math.sin(2*Math.PI*(38+18*Math.sin(t*.8))*t)*.65)*(.4+.6*Math.exp(-Math.max(0,t-seconds*.22)*1.3));
+  else if(kind==="ocean")x=(air*1.4+n*.12)*(.35+.65*(.5+.5*Math.sin(2*Math.PI*t/6)));
+  else if(kind==="water")x=(air*.8+n*.12)*(.65+.2*Math.sin(t*3)+.15*Math.sin(t*7));
+  else if(kind==="birds")x=birds+air*.08;
+  else if(kind==="sunrise")x=birds+breeze*.95;
+  else if(kind==="insects")x=Math.sin(2*Math.PI*(4300+150*Math.sin(t*8))*t)*(.12+.1*Math.sin(t*17))+n*.035;
+  else if(kind==="fire")x=air*.25+(n>.94?Math.pow((n-.94)/.06,2):0)*.85+n*.04;
+  else if(kind==="footsteps"||kind==="horse"){const beat=t%(kind==="horse"?.72:.52),pulse=Math.exp(-beat*(kind==="horse"?18:25));x=(n*.5+Math.sin(2*Math.PI*(kind==="horse"?72:90)*t)*.45)*pulse;}
+  else if(kind==="heartbeat"){const q=t%.86,pulse=Math.exp(-Math.pow((q-.08)*22,2))+Math.exp(-Math.pow((q-.22)*18,2))*.6;x=(Math.sin(2*Math.PI*58*t)+n*.1)*pulse;}
+  else if(kind==="breathing")x=air*(.3+.7*(.5+.5*Math.sin(2*Math.PI*t/3.6)));
+  else if(kind==="crowd")x=air*.55+n*.08+Math.sin(2*Math.PI*(170+9*Math.sin(t*2))*t)*.035;
+  else if(kind==="traffic"||kind==="engine")x=air*.65+Math.sin(2*Math.PI*(kind==="engine"?55:65)*t)*(.24+.15*Math.sin(t));
+  else if(kind==="machine")x=Math.sin(2*Math.PI*92*t)*.35+Math.sin(2*Math.PI*184*t)*.16+n*.12;
+  else if(kind==="door"||kind==="glass"||kind==="metal"){const f=kind==="glass"?1250:kind==="metal"?420:115,decay=Math.exp(-t*(kind==="door"?18:8));x=(Math.sin(2*Math.PI*f*t)+Math.sin(2*Math.PI*f*1.4*t)*.45)*decay*.45;}
+  else if(kind==="clock"){const q=t%1;x=(Math.sin(2*Math.PI*1300*t)*Math.exp(-q*85)+Math.sin(2*Math.PI*90*t)*Math.exp(-q*30))*.55;}
+  else if(kind==="alarm")x=(Math.sin(2*Math.PI*880*t)+Math.sin(2*Math.PI*1046.5*t)*.4)*(.35+.2*Math.sin(t*13));
+  else if(kind==="laser")x=Math.sin(2*Math.PI*(1250-950*p)*t)*Math.exp(-t*2.1);
+  else if(kind==="sci-fi")x=Math.sin(2*Math.PI*(70+320*p)*t)*.28+Math.sin(2*Math.PI*(440+70*Math.sin(t*2))*t)*.12+n*.04;
+  else if(kind==="drone")x=(Math.sin(2*Math.PI*55*t)+Math.sin(2*Math.PI*82.4*t)*.55+Math.sin(2*Math.PI*110.1*t)*.25)*.25*(.7+.3*Math.sin(t*1.3));
+  else if(kind==="magic"||kind==="wind-chimes"||kind==="piano"){const f=kind==="piano"?261.63:kind==="magic"?660:880,decay=kind==="piano"?Math.exp(-t*1.7):.4+.6*Math.sin(Math.PI*p)**2;x=(Math.sin(2*Math.PI*f*t)+Math.sin(2*Math.PI*f*1.25*t)*.5)*.22*decay;}
+  else if(kind==="custom")x=birds*.6+breeze*.8+Math.sin(2*Math.PI*(90+18*Math.sin(t*.8))*t)*.12;
+  else x=(Math.sin(2*Math.PI*85*t)*.45+n*.15)*Math.exp(-t*4);
+  if(layerSet.has("birds")&&kind!=="birds"&&kind!=="sunrise")x+=birds*.7;
+  if(layerSet.has("wind")&&kind!=="wind"&&kind!=="sunrise")x+=breeze*.65;
+  if(layerSet.has("water"))x+=air*.35*Math.sin(t*3.1);
+  if(musicalTone||layerSet.has("music")||layerSet.has("musicaltone")){const e=Math.min(1,p*5)*Math.min(1,(1-p)*5),chord=(Math.sin(2*Math.PI*220*t)+Math.sin(2*Math.PI*277.18*t)*.72+Math.sin(2*Math.PI*329.63*t)*.52)/2.24;x+=chord*.2*e*(.72+.28*Math.sin(Math.PI*p));}
+  out[i]=Math.tanh(x*gain)*fade;
+ }
+ let peak=0;for(let i=0;i<out.length;i++)peak=Math.max(peak,Math.abs(out[i]));
+ if(peak>0)for(let i=0;i<out.length;i++)out[i]=out[i]/peak*.72;
+ return {blob:wav(out,sr),durationSeconds:seconds,type:kind,sampleRate:sr,layers:[...layerSet,...(musicalTone?["musicalTone"]:[])],peak};
+}
 
 function encodeStereoWav(left,right,sampleRate){
  const frames=Math.min(left.length,right.length),bytes=new Uint8Array(44+frames*4),view=new DataView(bytes.buffer);
