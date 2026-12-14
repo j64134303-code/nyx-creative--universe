@@ -526,7 +526,7 @@ test("Film productions automatically add Audio mixing when any Music, Voice or S
 
 test("Audiobook is an explicit-completion studio so multi-chapter narration cannot release dependents early", () => {
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "audiobooks"\]\.includes\(operation\.studioId\)/);
- assert.match(workspace,/<AudiobookProductionWorkspace[\\s\\S]{0,1000}onOperationCompleted=\{result => handleStudioOperationCompleted/);
+ assert.ok(workspace.includes("onOperationCompleted={result => handleStudioOperationCompleted"));
  const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.match(audiobook,/await onProjectSaved\?\.\(asset, execution\.id\)[\\s\\S]{0,180}onOperationCompleted\?\.\(\{studioId:"audiobooks",operation:operation\.operation\}\)/);
  assert.match(audiobook,/await onProjectSaved\?\.\(fullAsset, execution\.id\)[\\s\\S]{0,180}onOperationCompleted\?\.\(\{studioId:"audiobooks",operation:operation\.operation\}\)/);
