@@ -114,6 +114,7 @@ type Orchestration = {
 
 type Deliverable = {
   id?: string;
+  studioId?: string;
   title: string;
   type?: string;
   description: string;
@@ -5192,7 +5193,7 @@ function buildStructuredOutputInstructions(
     "{",
     '  "response": "Your complete natural response to the creator",',
     '  "summary": "A short summary",',
-    '  "deliverables": [{ "title": "Output title", "type": "artifact type", "description": "What it contains", "content": "Complete usable artifact content", "status": "draft" }],',
+    '  "deliverables": [{ "studioId": "exact owning studio id", "title": "Output title", "type": "artifact type", "description": "What it contains", "content": "Complete usable artifact content", "status": "draft" }],',
     '  "sources": [],',
     '  "followUpQuestion": null,',
     '  "productionStatus": "planning",',
@@ -5207,6 +5208,7 @@ function buildStructuredOutputInstructions(
     "- The executionPlan is the authoritative machine-readable work order consumed by the studio, not decorative prose.",
     "- Use only the 12 canonical NYX studios and their exact IDs: film, music, books, voice, games, marketing, characters, audio, animation, comedy, audiobooks, research. Never invent alternate studio names or departments.",
     "- Never invent workspace:// addresses, output workspace paths, task IDs, saved files, media renders or completed work. The only confirmed file location is the actual NYX Project Files asset returned by a successful save.",
+    "- Every deliverable in a multi-studio work order must include studioId using one of the twelve exact canonical studio IDs so the correct production workspace can save it."
     "- A planned operation is not a completed studio result. Use planning/preparing until an actual executor confirms its output; do not mark media ready or completed merely because a prompt, script or handoff exists.",
     "- Interpret the creator's intended action and outcome, not isolated words. A studio name, tool name, media type, quoted phrase, example, explanation, or discussion is not by itself an instruction to execute that capability.",
     "- Treat prohibitions, exclusions, and preservation constraints as hard limits. Text such as 'do not search', 'without research', 'don't download', or quoted instructions being discussed must never authorize the prohibited operation.",
@@ -5231,6 +5233,7 @@ function buildStructuredOutputInstructions(
     
     "- For Comedy operations, use write_sketch, write_standup, write_comedy_scene, revise_comedy or create_document. Preserve the requested comedy form, target audience, voice, tone and boundaries; provide complete usable scripts rather than only premises.",
     "- For Research & Discovery operations, use research_web, search_images, search_videos, search_audio, search_documents, verify_facts or create_research_report. Include source links and publication dates when returned; never invent sources or reuse rights.",
+    "- For document-only operations assigned to Music, Books, Voice, Characters, Animation, Marketing or Research, return a complete deliverables[] item with studioId set to the exact owning studio ID, plus title, type, description, content and status. The shared document executor saves that content into the owning studio Project Files. Never omit studioId on multi-studio deliverables or place one studio's content under another studio.",
     "- Every operation must name the studio that owns the work. Add supporting studios only when they have concrete dependent tasks, and pass approved shared project assets/canon between them.",
     "- For an end-to-end Film & Video production request (a finished film/video, not a plan), use mode create and issue an executable Film lead operation for the actual editor pipeline even when supporting studios are also selected. Include create_timeline and render_video when final assembly/export is requested; include prepare_audio when narration/music/effects are requested; include develop_script and create_storyboard when a script/storyboard is part of the requested production. Research operations must remain separate and must only be included when the creator requested research.",
     "- Never answer an execution request with a JSON roster, studio assignments, 'preparing' labels, or a list of services. Those are internal routing details. The response must state what the app is actually doing or identify the exact unavailable executor; the executionPlan must carry the real work order.",
@@ -5326,8 +5329,11 @@ function normalizeNYXDeliverables(
         : "draft";
 
     const id = getSafeText(value.id, "", 120);
+    const requestedStudioId = getSafeText(value.studioId, "", 80);
+    const studioId = STUDIOS.some(studio => studio.id === requestedStudioId) ? requestedStudioId : "";
     output.push({
       ...(id ? { id } : {}),
+      ...(studioId ? { studioId } : {}),
       title,
       type,
       description,
