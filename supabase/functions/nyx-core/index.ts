@@ -5935,7 +5935,7 @@ async function generateNYXStructuredResponse(
             "Return exactly one valid JSON object using the required NYX response schema.",
             "Keep the same executionPlan operations and dependencies. Do not place the work order in the response field.",
             "Populate deliverables[].content with the complete usable text required by the assigned studios:",
-            needsBook ? "- A real Books & Writing deliverable: at least one complete, original, publication-ready chapter of 400–600 words with a clear chapter title, coherent beginning, development and ending. Use type book-chapter or manuscript-chapter. It must be book prose, not a screenplay, outline, summary, or voice-over." : "",
+            needsBook ? "- A real Books & Writing deliverable: a complete, original chapter or requested manuscript section at the length specified by the creator. Do not impose an arbitrary word-count minimum. Give it a clear title and coherent structure. Use type book-chapter or manuscript-chapter. It must be book prose, not a screenplay, outline, summary, or voice-over." : "",
             needsScript ? "- A complete timed 30-second Film screenplay titled A Small Beginning, with scene headings, visual beats, dialogue or voice-over, on-screen subtitle text and transitions. Use type film-script or screenplay." : "",
             needsMarketing ? "- Complete ready-to-use marketing ad copy for the A Small Beginning short video, including hook, caption, CTA and platform variants." : "",
             needsComedy ? "- One complete short comedy moment/sketch that fits A Small Beginning, with dialogue and timing." : "",
