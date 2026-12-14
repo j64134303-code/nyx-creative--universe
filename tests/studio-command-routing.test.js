@@ -564,3 +564,14 @@ test("Voice waits for its saved Project Files handoff and explicitly completes i
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks"\]\.includes\(operation\.studioId\)/);
  assert.match(workspace,/<VoiceProductionWorkspace[\s\S]*?onOperationCompleted=\{result => handleStudioOperationCompleted/);
 });
+
+
+test("Audio Production starts after a creator selects an offered tone and renders the tone in its saved WAV",()=>{
+ const audio=readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
+ const engine=readFileSync(new URL("../src/studios/AudioStudioEngine.js",import.meta.url),"utf8");
+ assert.match(audio,/p\.musicalTone===true\|\|p\.includeMusicalTone===true/);
+ assert.match(audio,/musicalTone:includeMusicalTone/);
+ assert.match(engine,/musicalTone=false/);
+ assert.match(engine,/if\(musicalTone\)/);
+ assert.match(core,/A creator reply that selects an offered option/);
+});
