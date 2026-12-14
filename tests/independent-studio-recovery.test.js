@@ -8,7 +8,7 @@ test("Audio sound-effect jobs complete the queue only after the saved asset is r
   const audio = await read("../src/studios/AudioProductionWorkspace.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(audio, /onOperationCompleted\?\.\(\{studioId:"audio",operation:op\.operation\}\)/);
-  assert.match(audio, /await onProjectSaved\?\.\(asset\)/);
+  assert.match(audio, /await onProjectSaved\?\.\(asset,execution\.id\)/);
   assert.match(audio, /onOperationCompleted\]\);/);
   assert.match(workspace, /<AudioProductionWorkspace[\s\S]*?onOperationCompleted=\{handleStudioOperationCompleted\}/);
 });
