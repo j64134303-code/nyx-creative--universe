@@ -5431,6 +5431,51 @@ function prepareAuthorizedNYXMemoryAction(
 }
 
 /* -------------------------
+   AUDIO CREATIVE-INTENT NORMALIZATION
+------------------------- */
+
+// Resolve explicit audio direction from the current request and recent user
+// turns. This is deterministic execution data, not a prompt-only suggestion:
+// short confirmations such as "Ok do it" retain the creator's latest choice.
+function applyAudioCreativeIntent(
+  context: RequestContext,
+  parsed: NYXStructuredOutput
+): NYXStructuredOutput {
+  if (context.studio.id !== "audio") return parsed;
+
+  const recentUserText = context.history
+    .filter(message => message.role === "user")
+    .slice(-8)
+    .map(message => message.content)
+    .concat(context.message)
+    .join("\n");
+
+  const explicitlyNoTone = /\b(?:no|without|remove|exclude|don't include|do not include)\b[\s\S]{0,45}\b(?:music|musical tone|melody|musical layer|tone)\b/i.test(recentUserText);
+  const explicitlyWantsTone = /\b(?:include|add|with|use|have|subtle|soft|gentle)\b[\s\S]{0,55}\b(?:musical tone|music|melody|musical layer|musical bed|tonal layer)\b/i.test(recentUserText) ||
+    /\b(?:musical tone|subtle melody|soft melody|gentle melody|musical layer|music bed)\b/i.test(recentUserText);
+
+  if (!explicitlyWantsTone || explicitlyNoTone) return parsed;
+
+  let changed = false;
+  const operations = parsed.executionPlan.operations.map(operation => {
+    if (operation.studioId !== "audio" || operation.operation !== "create_sound_effect") return operation;
+    changed = true;
+    return {
+      ...operation,
+      parameters: {
+        ...operation.parameters,
+        musicalTone: true,
+        tone: "subtle-musical"
+      }
+    };
+  });
+
+  return changed
+    ? { ...parsed, executionPlan: { ...parsed.executionPlan, operations } }
+    : parsed;
+}
+
+/* -------------------------
    18. RUN THE COMPLETE AI RESPONSE
 ------------------------- */
 
@@ -5891,6 +5936,9 @@ async function generateNYXStructuredResponse(
     if (deterministicPlan) parsed = deterministicPlan;
   }
   parsed = completeExplicitAllStudioExecutionPlan(context, parsed);
+  // The selected tone must reach the registered audio engine as a concrete
+  // parameter even when the planner omits it or the latest turn is a brief confirmation.
+  parsed = applyAudioCreativeIntent(context, parsed);
 
   const hasContentDeliverable = (pattern: RegExp, minimumCharacters = 41) => parsed.deliverables.some(item =>
     isPlainObject(item) &&
