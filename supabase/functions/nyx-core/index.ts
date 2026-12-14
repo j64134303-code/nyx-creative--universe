@@ -5651,18 +5651,33 @@ function completeExplicitAllStudioExecutionPlan(
     "comedy-script": /comedy|sketch|stand.?up/i,
     "marketing-ad-copy": /marketing|ad.?copy|campaign/i
   };
-  const missingDeliverables = fallbackDeliverables.filter(fallbackItem => {
+  const fallbackOperationAllowlist: Record<string, string[]> = {
+    books: ["write_book", "write_chapter", "revise_manuscript", "edit_manuscript"],
+    film: ["develop_script", "create_timeline", "create_storyboard"],
+    audiobooks: ["create_document", "narrate_chapter"],
+    comedy: ["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy"],
+    marketing: ["create_campaign", "create_content_calendar", "write_ad_copy"]
+  };
+  const missingDeliverables = fallbackDeliverables.flatMap(fallbackItem => {
     const group = String(fallbackItem.type || "");
     const matcher = deliverableGroups[group];
-    if (!matcher) return false;
-    return !existingDeliverables.some(existingItem => {
+    if (!matcher) return [];
+    const assignedOperation = operations.find(operation =>
+      operation.studioId === fallbackItem.studioId &&
+      fallbackOperationAllowlist[fallbackItem.studioId]?.includes(operation.operation)
+    );
+    if (!assignedOperation) return [];
+    const assignedFallback = { ...fallbackItem, operation: assignedOperation.operation };
+    const minimumContentLength = group === "book-chapter" ? 400 : 120;
+    const alreadySupplied = existingDeliverables.some(existingItem => {
       const label = String(existingItem?.type || "") + " " + String(existingItem?.title || "");
-      if (existingItem?.studioId !== fallbackItem.studioId || existingItem?.operation !== fallbackItem.operation) return false;
+      if (existingItem?.studioId !== assignedFallback.studioId || existingItem?.operation !== assignedFallback.operation) return false;
       if (!matcher.test(label)) return false;
       if (group === "book-chapter" && /screenplay|film.?script|voice.?over|audiobook/i.test(label)) return false;
       if (group === "film-script" && /audiobook/i.test(label)) return false;
-      return typeof existingItem?.content === "string" && existingItem.content.trim().length >= 120;
+      return typeof existingItem?.content === "string" && existingItem.content.trim().length >= minimumContentLength;
     });
+    return alreadySupplied ? [] : [assignedFallback];
   });
   const deliverables = [...existingDeliverables, ...missingDeliverables].slice(0, MAX_DELIVERABLES);
 
