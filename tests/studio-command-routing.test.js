@@ -46,6 +46,8 @@ test("document-only operations have an owning studio route and a real Project Fi
   for(const operation of operations){
    const job={studioId,operation};
    assert.ok(getStudioExecutionRoute(job),studioId+"/"+operation+" has no execution route");
+   assert.equal(getStudioExecutionRoute(job).component,"StudioDocumentWorkspace");
+   assert.equal(getStudioExecutionRoute(job).executionMode,"verified-document-save");
    assert.equal(isStudioDocumentOperation(job),true);
   }
  }
