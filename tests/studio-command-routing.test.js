@@ -572,7 +572,7 @@ test("Audio Production starts after a creator selects an offered tone and render
  assert.match(audio,/p\.musicalTone===true\|\|p\.includeMusicalTone===true/);
  assert.match(audio,/musicalTone:includeMusicalTone/);
  assert.match(engine,/musicalTone=false/);
- assert.match(engine,/if\(musicalTone\)/);
+ assert.match(engine,/if\(musicalTone\|\|layerSet\.has\("music"\)/);
  assert.match(core,/A creator reply that selects an offered option/);
  assert.ok(core.includes("function applyAudioCreativeIntent("));
  assert.ok(core.includes("context.history"));
