@@ -99,11 +99,8 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       continue;
     }
     if (row.status === "failed" || row.status === "skipped") {
-      failedOperations.push({
-        studioId: operation.studioId,
-        operation: operation.operation,
-        reason: row.error_code || row.status
-      });
+      // This row is being retried now, so its historical failure must not be
+      // treated as a live failed dependency during this recovery attempt.
       if (row.status === "skipped") skippedOperations.push({
         studioId: operation.studioId,
         operation: operation.operation,
