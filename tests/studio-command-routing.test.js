@@ -429,7 +429,7 @@ test("engine diagnostics distinguish connected local renderers from missing exte
 test("multi-artifact Music and Books operations wait for every saved file before releasing downstream studios",()=>{
  const music=readFileSync(new URL("../src/studios/BeatMakerWorkspace.jsx",import.meta.url),"utf8");
  const books=readFileSync(new URL("../src/studios/BookProductionWorkspace.jsx",import.meta.url),"utf8");
- assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "audiobooks"\]\.includes\(operation\.studioId\)/);
+ assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks"\]\.includes\(operation\.studioId\)/);
  assert.match(workspace,/if \(activeOperation\.requiresExplicitCompletion\) return/);
  assert.match(workspace,/onOperationCompleted=\{result => handleStudioOperationCompleted\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
  assert.match(music,/await onProjectSaved\?\.\(asset,execution\.id\)/);
@@ -534,7 +534,7 @@ test("Film productions automatically add Audio mixing when any Music, Voice or S
 
 
 test("Audiobook is an explicit-completion studio so multi-chapter narration cannot release dependents early", () => {
- assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "audiobooks"\]\.includes\(operation\.studioId\)/);
+ assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks"\]\.includes\(operation\.studioId\)/);
  assert.ok(workspace.includes("onOperationCompleted={result => handleStudioOperationCompleted"));
  const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.ok(audiobook.includes("await onProjectSaved?.(asset, execution.id)"));
