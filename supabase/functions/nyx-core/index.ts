@@ -5635,12 +5635,12 @@ function completeExplicitAllStudioExecutionPlan(
     books: ["write_book", "write_chapter"],
     voice: ["generate_voice", "direct_performance"],
     games: ["create_game"],
-    marketing: ["create_campaign", "create_content_calendar", "write_ad_copy"],
+    marketing: ["create_campaign"],
     characters: ["generate_character"],
-    audio: ["create_sound_effect", "mix_audio"],
+    audio: ["create_sound_effect"],
     animation: ["create_animation"],
-    comedy: ["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy"],
-    audiobooks: ["narrate_chapter", "assemble_audiobook"],
+    comedy: ["write_sketch", "write_standup", "write_comedy_scene"],
+    audiobooks: ["narrate_chapter"],
     research: ["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts"]
   };
   const missingEngineOperations = completePlan.executionPlan.operations.filter(fallbackOperation => {
