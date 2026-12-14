@@ -582,3 +582,19 @@ test("Audio Production starts after a creator selects an offered tone and render
  assert.ok(audio.includes("await onProjectSaved?.(asset,execution.id)"));
  assert.ok(audio.includes('onOperationCompleted?.({studioId:"audio",operation:op.operation})'));
 });
+
+
+test("Audio Studio covers broad sound families and preserves layered soundscape duration",()=>{
+ const engine=readFileSync(new URL("../src/studios/AudioStudioEngine.js",import.meta.url),"utf8");
+ const coreSource=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
+ for(const type of ["sunrise","birds","wind","rain","thunder","ocean","water","fire","insects","horse","breathing","crowd","traffic","engine","machine","door","glass","metal","clock","alarm","laser","sci-fi","explosion","magic","wind-chimes","piano","custom"]){
+  assert.ok(engine.includes('kind==="'+type+'"')||engine.includes('"'+type+'":'),"missing sound family "+type);
+ }
+ assert.match(engine,/clamp\(duration,0\.5,30\)/);
+ assert.match(engine,/if\(kind==="sunrise"\)\{layerSet\.add\("birds"\);layerSet\.add\("wind"\);\}/);
+ assert.match(engine,/if\(musicalTone\|\|layerSet\.has\("music"\)/);
+ assert.match(coreSource,/requestedDuration/);
+ assert.match(coreSource,/parameters\.durationSeconds = requestedDuration/);
+ assert.match(coreSource,/requestedType = "sunrise"/);
+ assert.match(coreSource,/parameters\.layers = requestedLayers/);
+});
