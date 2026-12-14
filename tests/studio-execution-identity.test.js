@@ -24,9 +24,14 @@ test("late completion callbacks from an earlier operation are ignored", () => {
   }), false);
 });
 
-test("completion callbacks without an execution id remain compatible when studio and operation match", () => {
+test("completion callbacks without an execution id cannot complete an active run", () => {
   const active = { executionId: "run-new-operation-1", studioId: "books", operation: "write_book" };
-  assert.equal(isStudioExecutionCallbackCurrent(active, { studioId: "books", operation: "write_book" }), true);
+  assert.equal(isStudioExecutionCallbackCurrent(active, { studioId: "books", operation: "write_book" }), false);
+});
+
+test("an asset without a source or saved execution identity cannot be claimed by the active run", () => {
+  const active = { executionId: "run-new-operation-1", studioId: "music" };
+  assert.equal(isStudioExecutionOwner(active, null, null), false);
 });
 
 test("the studio workspace binds callbacks to their mounting execution and preserves explicit asset identity", async () => {
