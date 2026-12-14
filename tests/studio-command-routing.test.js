@@ -53,6 +53,19 @@ test("document-only operations have an owning studio route and a real Project Fi
  assert.match(documentWorkspace,/item\.studioId === studioId/);
  assert.match(documentWorkspace,/studioExecutionId: execution\.id/);
  assert.match(documentWorkspace,/onProjectSaved\?\.\(asset, execution\.id\)/);
+ assert.match(documentWorkspace,/handoffAccepted === false/);
+ assert.match(documentWorkspace,/onOperationCompleted/);
+ assert.match(workspace,/if \(activeOperation\.requiresExplicitCompletion\) return true/);
+ for(const [path,pattern] of [
+  ["BookProductionWorkspace.jsx",/item\.studioId === "books"/],
+  ["GameProductionWorkspace.jsx",/item\.studioId==="games"/],
+  ["MarketingProductionWorkspace.jsx",/item\.studioId==="marketing"/],
+  ["ComedyProductionWorkspace.jsx",/item\.studioId === "comedy"/],
+  ["AudiobookProductionWorkspace.jsx",/item\.studioId === "audiobooks"/]
+ ]){
+  const source=readFileSync(new URL("../src/studios/"+path,import.meta.url),"utf8");
+  assert.match(source,pattern,path+" ignores explicit deliverable ownership");
+ }
  assert.match(contracts,/animation: \{ name: "Animation", deliverables: \["video", "image", "document", "project"\]/);
  assert.match(workspace,/operation\.studioId !== "film" &&\s*!\(operation\.studioId === "characters" && operation\.operation === "generate_character"\)/);
  assert.match(workspace,/operation\.studioId === "characters" && operation\.operation === "generate_character"/);
