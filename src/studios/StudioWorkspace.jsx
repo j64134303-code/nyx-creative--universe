@@ -2417,6 +2417,8 @@ export default function StudioWorkspace({
             if (item.studioId && item.studioId !== "film") return false;
             const label = String(item.type || "") + " " + String(item.title || "");
             const ownershipPattern = /storyboard|shot.?list|scene.?breakdown|director.?bible|continuity|film.?brief/i;
+            const filmOperationIds = plannedOperations.filter(operation => operation.studioId === "film").map(operation => operation.operation);
+            if (plannedOperations.length > 1) return item.studioId === "film" && filmOperationIds.includes(item.operation);
             return item.studioId === "film" || ownershipPattern.test(label);
           })
         : [];
