@@ -7897,7 +7897,7 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function splitNarrationText(value: string, maxLength = 155): string[] {
+function splitNarrationText(value: string, maxLength = 160): string[] {
   const words = value.replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
   const chunks: string[] = [];
   let current = "";
@@ -8067,6 +8067,9 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
       // Allow two bounded recovery attempts after the first malformed response.
       // Only retry this segment; never repeat already completed narration chunks.
       for (let retryAttempt = 2; retryAttempt <= 3; retryAttempt += 1) {
+        // Give the speech provider time to finish/flush its previous response
+        // before requesting the same short segment again.
+        await new Promise(resolve => setTimeout(resolve, retryAttempt * 650));
         const retryResponse = await speechRequest();
         if (!retryResponse.ok) {
           const retryDetail = await retryResponse.text().catch(() => "");
