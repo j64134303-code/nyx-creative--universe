@@ -72,14 +72,16 @@ export default function StudioDocumentWorkspace({ execution, projectId, onProjec
     }
 
     const deliverables = Array.isArray(execution.output?.deliverables) ? execution.output.deliverables : [];
-    const documentOperationCount = (execution.allOperations || execution.plan?.operations || []).filter(item => item?.studioId === studioId && isStudioDocumentOperation(item)).length;
-    const content = documentText(deliverables, operation.parameters || {}, studioId, operation.operation, documentOperationCount > 1);
+    const allPlannedOperations = execution.allOperations || execution.plan?.operations || [];
+    const documentOperationCount = allPlannedOperations.filter(item => item?.studioId === studioId && isStudioDocumentOperation(item)).length;
+    const requireOperationTag = documentOperationCount > 1 || allPlannedOperations.length > 1;
+    const content = documentText(deliverables, operation.parameters || {}, studioId, operation.operation, requireOperationTag);
     if (!content || content.trim().length < 80) {
       fail("NYX did not return a complete document assigned to " + studioId + ". No placeholder file was saved.");
       return;
     }
 
-    const matching = deliverables.filter(item => item?.studioId === studioId && (item.operation === operation.operation || (documentOperationCount <= 1 && !item.operation)) && typeof item.content === "string" && item.content.trim());
+    const matching = deliverables.filter(item => item?.studioId === studioId && (item.operation === operation.operation || (!requireOperationTag && !item.operation)) && typeof item.content === "string" && item.content.trim());
     const title = String(operation.parameters?.title || matching[0]?.title || studioId + " deliverable").trim().slice(0, 180);
     const file = new File([content], safeFileName(title) + ".md", { type: "text/markdown;charset=utf-8" });
     setError("");
