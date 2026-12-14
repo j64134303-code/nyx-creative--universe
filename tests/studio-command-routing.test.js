@@ -607,8 +607,9 @@ test("Audio Studio covers broad sound families and preserves layered soundscape 
 test("Audio chat delivery shows only recordings saved after the latest user request",()=>{
  const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
  const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
- assert.match(workspace,/latestRequest\?\.created_at/);
- assert.match(workspace,/new Date\(asset\.created_at \|\| 0\)\.getTime\(\) >= new Date\(latestRequest\.created_at\)\.getTime\(\)/);
+ assert.match(workspace,/latestRequest\?\.createdAt \|\| latestRequest\?\.created_at/);
+ assert.match(workspace,/new Date\(asset\.created_at \|\| 0\)\.getTime\(\) >= new Date\(requestCreatedAt\)\.getTime\(\)/);
+ assert.match(core,/ordinary local creative media[\s\S]{0,260}do not ask “shall I proceed\?”/);
  assert.match(workspace,/\.slice\(0, 1\)\.map\(asset/);
  assert.match(core,/Never put HTML, JSX, Markdown code blocks, <audio> tags, project:\/\/ paths/);
 });
