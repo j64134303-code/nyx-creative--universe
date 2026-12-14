@@ -39,7 +39,8 @@ export default function ComedyProductionWorkspace({ execution, projectId, onProj
     const requireOperationTag = (execution.allOperations || execution.plan?.operations || []).length > 1;
     const deliverable = (execution.output?.deliverables || []).find(item =>
       typeof item.content === "string" && item.content.trim() &&
-      (item.studioId === "comedy" || /comedy|sketch|stand.?up/i.test(String(item.type || "") + " " + String(item.title || ""))) && (!item.operation || item.operation === operation.operation)
+      (item.studioId === "comedy" || /comedy|sketch|stand.?up/i.test(String(item.type || "") + " " + String(item.title || ""))) && (!requireOperationTag || (item.studioId === "comedy" && item.operation === operation.operation))
+      && (!item.operation || item.operation === operation.operation)
     );
     const params = operation.parameters || {};
     const parameterScript = [params.script, params.comedyScript, params.sceneText, params.content, params.text]
