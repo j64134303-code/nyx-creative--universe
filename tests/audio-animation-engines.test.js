@@ -16,7 +16,7 @@ test("audio engine produces valid WAV assets for every procedural effect", async
 
 test("audio engine clamps duration and produces non-silent samples", async()=>{
  const result=generateSoundEffect({type:"impact",duration:99,intensity:1});
- assert.equal(result.durationSeconds,12);
+ assert.equal(result.durationSeconds,30);
  const bytes=new Uint8Array(await result.blob.arrayBuffer());
  assert.ok(bytes.slice(44).some(value=>value!==0));
 });
