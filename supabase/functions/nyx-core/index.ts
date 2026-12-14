@@ -8098,7 +8098,7 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
         const scriptForCaptions = dialogueMode
           ? "Interviewer: Why don't you support the existing government?\\nCitizen: Because of this.\\nNarrator: " + script
           : script;
-        return filmJsonResponse({ success: true, script: scriptForCaptions, voice, direction, dialogueMode, chunks: [], partial: true, warning: speechWarning, completedSegments: 0, totalSegments: speechUnits.length }, request);
+        return filmJsonResponse({ success: false, error: speechWarning, script: scriptForCaptions, voice, direction, dialogueMode, chunks: [], partial: true, warning: speechWarning, completedSegments: 0, totalSegments: speechUnits.length }, request);
       }
       break;
     }
@@ -8163,7 +8163,9 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
     ? "Interviewer: Why don't you support the existing government?\nCitizen: Because of this.\nNarrator: " + script
     : script;
   return filmJsonResponse({
-    success: true, script: fullScript, voice, direction, dialogueMode, chunks: audioChunks,
+    success: audioChunks.length > 0,
+    ...(audioChunks.length ? {} : { error: speechWarning || "Orpheus returned no usable audio." }),
+    script: fullScript, voice, direction, dialogueMode, chunks: audioChunks,
     partial: Boolean(speechWarning), warning: speechWarning,
     completedSegments: audioChunks.length, totalSegments: speechUnits.length
   }, request);
