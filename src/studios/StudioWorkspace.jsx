@@ -4185,7 +4185,7 @@ export default function StudioWorkspace({
           {["voice", "audio", "audiobooks"].includes(studioId) && projectAssets.some(asset => asset.asset_type === "audio" && asset.studio_id === studioId && asset.signedUrl) && (
             <div className="nyx-chat-audio-delivery" style={{ margin: "4px auto 18px", maxWidth: 760, padding: 12, border: "1px solid #49365f", borderRadius: 12, background: "#120d1a" }}>
               <strong style={{ display: "block", marginBottom: 8, color: "#eee6f7", fontSize: 13 }}>Recorded audio</strong>
-              {projectAssets.filter(asset => asset.asset_type === "audio" && asset.studio_id === studioId && asset.signedUrl && (() => { const latestRequest = [...messages].reverse().find(message => message.role === "user"); return latestRequest?.created_at ? new Date(asset.created_at || 0).getTime() >= new Date(latestRequest.created_at).getTime() : false; })()).slice(0, 1).map(asset => (
+              {projectAssets.filter(asset => asset.asset_type === "audio" && asset.studio_id === studioId && asset.signedUrl && (() => { const latestRequest = [...messages].reverse().find(message => message.role === "user"); const requestCreatedAt = latestRequest?.createdAt || latestRequest?.created_at; return requestCreatedAt ? new Date(asset.created_at || 0).getTime() >= new Date(requestCreatedAt).getTime() : false; })()).slice(0, 1).map(asset => (
                 <div key={asset.id} style={{ marginBottom: 10 }}>
                   <div style={{ marginBottom: 5, color: "#cbb9db", fontSize: 11 }}>{asset.file_name || "NYX audio recording"}</div>
                   <audio controls preload="metadata" src={asset.signedUrl} style={{ width: "100%" }} aria-label={"Play " + (asset.file_name || "NYX audio recording")} />
