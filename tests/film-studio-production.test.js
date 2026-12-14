@@ -1956,12 +1956,12 @@ test("Studio deliverables are filtered by their responsible workspace", async ()
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(books, /!\/audiobook\/i.test/);
   assert.match(books, /book\|chapter\|manuscript\|novel\|short\.\?story/i);
-  assert.match(books, /String\(item\.content\)\.trim\(\)\.length >= 400/);
+  assert.match(books, /String\(item\.content\)\.trim\(\)\.length > 0/);
   assert.match(books, /!\/screenplay\|film\.\?script\|voice\.\?over\|audiobook/i);
   assert.match(core, /const needsBook = operations\.some/);
   assert.match(core, /format_ebook/);
   assert.match(core, /repairedHasBook/);
-  assert.match(core, /400–600 words/);
+  assert.match(core, /Do not impose an arbitrary word-count minimum/);
   assert.match(core, /Never use one studio's script as another studio's manuscript/);
   assert.match(marketing, /marketing\|ad\.\?copy\|campaign/i);
   assert.match(comedy, /comedy\|sketch\|stand\.\?up/i);
