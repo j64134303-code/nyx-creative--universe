@@ -54,6 +54,9 @@ test("document-only operations have an owning studio route and a real Project Fi
  assert.match(documentWorkspace,/studioExecutionId: execution\.id/);
  assert.match(documentWorkspace,/onProjectSaved\?\.\(asset, execution\.id\)/);
  assert.match(contracts,/animation: \{ name: "Animation", deliverables: \["video", "image", "document", "project"\]/);
+ assert.match(workspace,/operation\.studioId !== "film" &&\s*!\(operation\.studioId === "characters" && operation\.operation === "generate_character"\)/);
+ assert.match(workspace,/operation\.studioId === "characters" && operation\.operation === "generate_character"/);
+ assert.match(workspace,/!activeDocumentOperation && Array\.isArray\(output\.deliverables\)/);
 });
 test("all studios persist creator uploads into their own project",()=>{
  assert.match(workspace,/if \(projectForRequest\) \{/);
