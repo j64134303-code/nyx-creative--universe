@@ -101,7 +101,8 @@ export default function StudioDocumentWorkspace({ execution, projectId, onProjec
             createdFromChat: true
           }
         });
-        await onProjectSaved?.(asset, execution.id);
+        const handoffAccepted = await onProjectSaved?.(asset, execution.id);
+        if (handoffAccepted === false) throw new Error("The document was uploaded, but NYX rejected its verified project handoff.");
         if (studioId === "music" || studioId === "books") {
           await onOperationCompleted?.({ studioId, operation: operation.operation, executionId: execution.id });
         }
