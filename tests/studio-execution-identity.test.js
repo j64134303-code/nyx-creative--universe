@@ -161,6 +161,7 @@ test("a plain Film chat confirmation resumes an unfinished saved run instead of 
   assert.match(workspace, /\["sending", "failed"\]\.includes\(item\.metadata\?\.deliveryStatus\)/);
 });
 
+// Regression coverage for production brief intent classification.
 test("a full production brief mentioning continue and unfinished production starts a new run, not recovery", async () => {
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
