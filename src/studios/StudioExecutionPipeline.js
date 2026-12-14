@@ -236,19 +236,19 @@ export const STUDIO_EXECUTION_ROUTES = Object.freeze({
     component: "BeatMakerWorkspace",
     engineModule: "BeatMakerEngine.js",
     executionMode: "local-audio-render",
-    operations: ["create_beat"]
+    operations: ["create_beat", "write_song", "create_lyrics", "create_document"]
   },
   books: {
     component: "BookProductionWorkspace",
     engineModule: "BookStudioEngine.js + NYX CORE specialist writing",
     executionMode: "specialist-content-and-export",
-    operations: ["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript"]
+    operations: ["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript", "create_cover_brief", "create_document"]
   },
   voice: {
     component: "VoiceProductionWorkspace",
     engineModule: "NYX CORE film_narration / Groq Orpheus",
     executionMode: "speech-render",
-    operations: ["generate_voice", "direct_performance"]
+    operations: ["generate_voice", "direct_performance", "create_document"]
   },
   games: {
     component: "GameProductionWorkspace",
@@ -260,13 +260,13 @@ export const STUDIO_EXECUTION_ROUTES = Object.freeze({
     component: "MarketingProductionWorkspace",
     engineModule: "NYX CORE specialist executor create_campaign + MarketingProductionWorkspace campaign export",
     executionMode: "specialist-content-and-export",
-    operations: ["create_campaign", "create_content_calendar", "write_ad_copy"]
+    operations: ["create_campaign", "create_content_calendar", "write_ad_copy", "create_brand_asset_brief", "create_document"]
   },
   characters: {
     component: "CharacterCreationEngine",
     engineModule: "CharacterCreationEngine.js -> NYX CORE character_generate_image / Cloudflare Workers AI",
     executionMode: "image-render",
-    operations: ["generate_character"]
+    operations: ["generate_character", "create_character_bible", "create_document"]
   },
   audio: {
     component: "AudioProductionWorkspace",
@@ -278,7 +278,7 @@ export const STUDIO_EXECUTION_ROUTES = Object.freeze({
     component: "AnimationProductionWorkspace",
     engineModule: "AnimationStudioEngine.js + Animation3DEngine.js (WebGL)",
     executionMode: "2d-3d-canvas-animation-record",
-    operations: ["create_animation"]
+    operations: ["create_animation", "create_storyboard", "create_document"]
   },
   comedy: {
     component: "ComedyProductionWorkspace",
@@ -296,9 +296,25 @@ export const STUDIO_EXECUTION_ROUTES = Object.freeze({
     component: "ResearchProductionWorkspace",
     engineModule: "NYX CORE research_web actions + ProjectAssets.js",
     executionMode: "live-research-and-verified-import",
-    operations: ["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts"]
+    operations: ["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts", "create_research_report", "create_document"]
   }
 });
+
+
+export const STUDIO_DOCUMENT_OPERATIONS = Object.freeze({
+  music: ["write_song", "create_lyrics", "create_document"],
+  books: ["create_cover_brief", "create_document"],
+  voice: ["create_document"],
+  marketing: ["create_brand_asset_brief", "create_document"],
+  characters: ["create_character_bible", "create_document"],
+  animation: ["create_storyboard", "create_document"],
+  research: ["create_research_report", "create_document"]
+});
+
+export function isStudioDocumentOperation(operation) {
+  if (!operation || typeof operation.studioId !== "string" || typeof operation.operation !== "string") return false;
+  return Boolean(STUDIO_DOCUMENT_OPERATIONS[operation.studioId]?.includes(operation.operation));
+}
 
 export function getStudioExecutionRoute(operation) {
   if (!operation || typeof operation.studioId !== "string" || typeof operation.operation !== "string") return null;
