@@ -18,7 +18,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   const p=op.parameters||{};
   if(op.operation==="create_document"){
    const concept=(execution.output?.deliverables||[]).find(item=>
-    typeof item.content==="string"&&item.content.trim()&&/game|concept|mechanic|level/i.test(String(item.type||"")+" "+String(item.title||""))
+    typeof item.content==="string"&&item.content.trim()&&(item.studioId==="games"||/game|concept|mechanic|level/i.test(String(item.type||"")+" "+String(item.title||"")))
    );
    if(!concept){const reason="Games Studio did not receive a complete game concept. No placeholder document was saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason,message:"Games Studio could not create a verified concept deliverable. Independent studios will continue."});return;}
    if(!projectId){const reason="Open a NYX project before saving the game concept.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});return;}
