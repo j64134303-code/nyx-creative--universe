@@ -81,6 +81,41 @@ function drawProceduralScene(ctx, width, height, palette, spec = {}) {
   ctx.fillRect(0, 0, width, height);
 
   const sceneType = String(spec.sceneType || "abstract").toLowerCase();
+  const sceneDescription = String(spec.sceneDescription || spec.title || spec.action || "").toLowerCase();
+  if (sceneType === "rooftop-garden") {
+    const skylineBase = height * 0.72;
+    for (let index = 0; index < 9; index += 1) {
+      const buildingWidth = width * (0.07 + (index % 3) * 0.025);
+      const x = index * width * 0.112;
+      const buildingHeight = height * (0.16 + ((index * 17) % 24) / 100);
+      ctx.fillStyle = index % 2 ? "#29283b" : "#39344b";
+      ctx.fillRect(x, skylineBase - buildingHeight, buildingWidth, buildingHeight);
+      ctx.fillStyle = "rgba(255,220,160,0.48)";
+      for (let row = 0; row < 4; row += 1) for (let col = 0; col < 2; col += 1) {
+        ctx.fillRect(x + buildingWidth * (0.2 + col * 0.42), skylineBase - buildingHeight + height * (0.035 + row * 0.045), Math.max(2, buildingWidth * 0.12), height * 0.018);
+      }
+    }
+    ctx.fillStyle = "#514455";
+    ctx.fillRect(0, skylineBase, width, height * 0.28);
+    ctx.fillStyle = "#8a6b51";
+    ctx.fillRect(width * 0.12, height * 0.82, width * 0.76, height * 0.1);
+    const matureTree = /tree|canopy|leaves|growth|grown|erupts|towering/.test(sceneDescription);
+    const sprout = /sprout|shoot|seed|plant|soil|dig/.test(sceneDescription);
+    if (matureTree) {
+      ctx.fillStyle = "#684a35";
+      ctx.beginPath(); ctx.moveTo(width * 0.49, height * 0.84); ctx.lineTo(width * 0.46, height * 0.43); ctx.lineTo(width * 0.54, height * 0.43); ctx.lineTo(width * 0.52, height * 0.84); ctx.fill();
+      ctx.fillStyle = "#315d43";
+      [[0.5,0.34,0.16],[0.39,0.43,0.12],[0.61,0.43,0.13],[0.5,0.49,0.18],[0.5,0.25,0.1]].forEach(([x,y,r]) => { ctx.beginPath(); ctx.arc(width*x,height*y,width*r,height*r,0,Math.PI*2); ctx.fill(); });
+      ctx.fillStyle = "rgba(192,255,185,0.55)";
+      for (let i=0;i<22;i+=1) { const x=width*(0.34+((i*29)%33)/100), y=height*(0.23+((i*17)%31)/100); ctx.beginPath(); ctx.arc(x,y,Math.max(2,width*0.006),0,Math.PI*2); ctx.fill(); }
+    } else if (sprout) {
+      ctx.strokeStyle = "#6eaa62"; ctx.lineWidth = Math.max(4,width*0.012); ctx.beginPath(); ctx.moveTo(width*0.5,height*0.84); ctx.quadraticCurveTo(width*0.48,height*0.72,width*0.51,height*0.65); ctx.stroke();
+      ctx.fillStyle = "#83c96f"; ctx.beginPath(); ctx.ellipse(width*0.47,height*0.68,width*0.045,height*0.018,-0.45,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.ellipse(width*0.53,height*0.65,width*0.045,height*0.018,0.45,0,Math.PI*2); ctx.fill();
+    } else {
+      ctx.fillStyle = "#b18a62"; ctx.beginPath(); ctx.ellipse(width*0.5,height*0.83,width*0.035,height*0.018,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#e9d58a"; ctx.beginPath(); ctx.arc(width*0.5,height*0.8,width*0.009,0,Math.PI*2); ctx.fill();
+    }
+  }
   ctx.save();
   ctx.globalAlpha = 0.18;
   ctx.strokeStyle = spec.lineColor || "#ffffff";
@@ -151,7 +186,13 @@ export async function createProceduralFilmVisual({ prompt = "", visualSpec = {},
   const context = canvas.getContext("2d");
   if (!context) throw new Error("NYX could not create a native visual canvas.");
   const palette = normalizePalette(visualSpec.palette);
-  drawProceduralScene(context, width, height, palette, visualSpec);
+  const sceneText = [visualSpec.title, visualSpec.sceneDescription, visualSpec.action, visualSpec.lighting].filter(Boolean).join(" ").toLowerCase();
+  const resolvedVisualSpec = {
+    ...visualSpec,
+    sceneType: /rooftop|garden|city skyline|urban garden|magical seed|planting/.test(sceneText) ? "rooftop-garden" : visualSpec.sceneType,
+    sceneDescription: sceneText
+  };
+  drawProceduralScene(context, width, height, palette, resolvedVisualSpec);
   const grain = context.createImageData(width, height);
   for (let index = 0; index < grain.data.length; index += 4) {
     const value = Math.floor(Math.random() * 18);
