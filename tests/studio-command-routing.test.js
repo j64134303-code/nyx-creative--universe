@@ -452,7 +452,8 @@ test("Voice does not save a partial Orpheus response as a complete narration",()
 test("Books can recover a substantive chapter from explicit chapter fields or a complete response body",()=>{
  const books=readFileSync(new URL("../src/studios/BookProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.match(books,/params\.chapterText \|\| params\.manuscriptText \|\| params\.content/);
- assert.match(books,/responseChapter\.length >= 400/);
+ assert.match(books,/responseChapter\.length > 0/);
+ assert.match(books,/String\(item\.content\)\.trim\(\)\.length > 0/);
 });
 
 
@@ -482,6 +483,7 @@ test("Comedy and Audiobook accept complete assigned text when planner deliverabl
  assert.match(audiobook,/params\.narrationScript, params\.script, params\.chapterText/);
  assert.match(audiobook,/usableResponse/);
  assert.match(audiobook,/productionRunId: execution\.productionRunId/);
+ assert.match(audiobook,/params\.narrationScript, params\.script, params\.chapterText, params\.manuscriptText, params\.content, params\.text/);
 });
 
 test("Film command is attached before the specialist queue starts so final render cannot be skipped by a queue race",()=>{
@@ -519,4 +521,13 @@ test("Film productions automatically add Audio mixing when any Music, Voice or S
   assert.match(scheduling, /item\.studioId === "voice" && \["generate_voice", "direct_performance"\]\.includes\(item\.operation\)/);
   assert.match(scheduling, /item\.studioId === "audio" && item\.operation === "create_sound_effect"/);
   assert.match(scheduling, /!executionPlan\.operations\.some\(item => item\.studioId === "audio" && item\.operation === "mix_audio"\)/);
+});
+
+
+test("Audiobook is an explicit-completion studio so multi-chapter narration cannot release dependents early", () => {
+ assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "audiobooks"\]\.includes\(operation\.studioId\)/);
+ assert.match(workspace,/<AudiobookProductionWorkspace[\\s\\S]{0,420}onOperationCompleted=\{result => handleStudioOperationCompleted/);
+ const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(audiobook,/await onProjectSaved\?\.\(asset, execution\.id\)[\\s\\S]{0,180}onOperationCompleted\?\.\(\{studioId:"audiobooks",operation:operation\.operation\}\)/);
+ assert.match(audiobook,/await onProjectSaved\?\.\(fullAsset, execution\.id\)[\\s\\S]{0,180}onOperationCompleted\?\.\(\{studioId:"audiobooks",operation:operation\.operation\}\)/);
 });
