@@ -90,7 +90,7 @@ test("recovery rebuilds the queue, keeps completed work, retries interrupted wor
   const queue = buildStudioRecoveryQueue({ rows: [books, music, voice, film], assets, projectId: "project-1", conversationId: "conversation-1" });
   assert.equal(queue.id, "run-1");
   assert.equal(queue.completedOperations.some(item => item.studioId === "music"), true);
-  assert.equal(queue.failedOperations.some(item => item.studioId === "books"), true);
+  assert.equal(queue.failedOperations.length, 0, "requeued work must not be blocked by its previous failure");
   assert.deepEqual(queue.operations.map(item => item.studioId), ["books", "voice"]);
   assert.equal(queue.filmCommand.id, "film-command-1");
   assert.equal(queue.savedAssets[0].id, "beat");
@@ -104,6 +104,7 @@ test("failed and skipped stages are queued for explicit recovery without marking
   assert.deepEqual(queue.operations.map(item => item.studioId), ["books", "voice"]);
   assert.equal(queue.completedOperations.length, 0);
   assert.equal(queue.operations.every(item => item.ledgerState.status === "planned"), true);
+  assert.equal(queue.failedOperations.length, 0, "previous failed/skipped rows must be retried before they can block dependencies");
 });
 
 test("legacy or incomplete ledger rows are not guessed into a recoverable run", () => {
