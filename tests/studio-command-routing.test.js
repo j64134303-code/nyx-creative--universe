@@ -531,3 +531,9 @@ test("Audiobook is an explicit-completion studio so multi-chapter narration cann
  assert.match(audiobook,/await onProjectSaved\?\.\(asset, execution\.id\)[\\s\\S]{0,180}onOperationCompleted\?\.\(\{studioId:"audiobooks",operation:operation\.operation\}\)/);
  assert.match(audiobook,/await onProjectSaved\?\.\(fullAsset, execution\.id\)[\\s\\S]{0,180}onOperationCompleted\?\.\(\{studioId:"audiobooks",operation:operation\.operation\}\)/);
 });
+
+
+test("long-form Audiobook operations receive a long timeout and mobile recovery uses the same threshold", () => {
+ assert.match(workspace,/operationTimeoutMs = operation\.studioId === "film" \? 240000 : operation\.studioId === "audiobooks" \? 900000/);
+ assert.match(workspace,/staleAfterMs = active\?\.studioId === "film" \? 240000 : active\?\.studioId === "audiobooks" \? 900000/);
+});
