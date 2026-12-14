@@ -1558,6 +1558,7 @@ test("full productions save script and storyboard deliverables even when footage
   assert.match(workspace, /studioId === "film" && !activeDocumentOperation && Array\.isArray\(output\.deliverables\)/);
   assert.match(workspace, /const shouldSaveStudioDocuments = Boolean\(projectForRequest\) && studioDocumentDeliverables\.length > 0/);
   assert.match(workspace, /ownershipPattern = \/storyboard\|shot/);
+  assert.match(workspace, /plannedOperations\.length > 1\) return item\.studioId === "film" && filmOperationIds\.includes\(item\.operation\)/);
   assert.match(workspace, /createdBy: "nyx-studio-deliverable", studioId/);
 });
 
