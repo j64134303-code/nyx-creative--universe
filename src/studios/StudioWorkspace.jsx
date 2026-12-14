@@ -756,7 +756,7 @@ export default function StudioWorkspace({
   }
 
   async function handleStudioProjectAssetSaved(asset, sourceExecutionId = null) {
-    if (!asset?.id) return;
+    if (!asset?.id) return false;
     const queue = studioExecutionQueueRef.current;
     const activeProjectId = queue?.projectId || asset.project_id || projectId;
     // Never attach an asset saved under the currently selected project to a
@@ -764,7 +764,7 @@ export default function StudioWorkspace({
     if (queue?.projectId && asset.project_id && asset.project_id !== queue.projectId) {
       setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)]);
       setError("A studio file was saved to a different project than its active production run. It was kept in Project Files but was not handed to the wrong project.");
-      return;
+      return false;
     }
     const currentActive = activeStudioOperationRef.current;
     // A late save from an earlier workspace must never inherit the identity of
@@ -831,7 +831,7 @@ export default function StudioWorkspace({
         } else {
           setError("The studio created a file, but NYX could not register its shared handoff record.");
         }
-        return;
+        return false;
       }
       contractAsset = updatedAsset;
     }
@@ -871,7 +871,7 @@ export default function StudioWorkspace({
         } else {
           setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)]);
         }
-        return;
+        return false;
       }
     } else {
       setProjectAssets(items => [asset, ...items.filter(item => item.id !== asset.id)]);
@@ -895,7 +895,7 @@ export default function StudioWorkspace({
         setError("The " + activeOperation.studioId + " studio saved a file, but it did not pass NYX's shared artifact checks. It was kept in Project Files and was not handed to dependent studios.");
         dispatchNextStudioOperation();
       }
-      return;
+      return false;
     }
     const failedBookOperation = savedOwnerStudioId === "books"
       ? [...(currentQueue?.failedOperations || [])].reverse().find(item => item.studioId === "books")
@@ -910,15 +910,15 @@ export default function StudioWorkspace({
         currentQueue.errors = [...(currentQueue.errors || []), "books: a saved fallback manuscript was retained for review but did not satisfy the failed write operation"];
       }
       setError("A Books fallback file was saved and kept in Project Files for review. It did not count as successful completion of the failed Books operation or as a dependency handoff.");
-      return;
+      return false;
     }
     const savedExecutionId = contractAsset.metadata?.studioExecutionId || asset.metadata?.studioExecutionId || null;
-    if (!activeOperation || savedOwnerStudioId !== activeOperation.studioId) return;
+    if (!activeOperation || savedOwnerStudioId !== activeOperation.studioId) return false;
     // Every explicitly identified asset must belong to this exact operation.
     // This protects the ledger and dependency graph from delayed/cross-run saves.
-    if (savedExecutionId && savedExecutionId !== activeOperation.executionId) return;
-    if (sourceExecutionId && sourceExecutionId !== activeOperation.executionId) return;
-    if (!currentQueue) return;
+    if (savedExecutionId && savedExecutionId !== activeOperation.executionId) return false;
+    if (sourceExecutionId && sourceExecutionId !== activeOperation.executionId) return false;
+    if (!currentQueue) return false;
     const refreshedAsset = refreshedAssetRecord || contractAsset;
     currentQueue.savedAssets.push(refreshedAsset);
     const ledgerOperation = currentQueue.operations.find(item => item.ledgerExecutionId === activeOperation.ledgerExecutionId);
@@ -930,10 +930,11 @@ export default function StudioWorkspace({
     });
     // Music and Books can save several deliverables per operation. Wait for
     // their workspace to confirm the complete output set before releasing dependencies.
-    if (activeOperation.requiresExplicitCompletion) return;
+    if (activeOperation.requiresExplicitCompletion) return false;
     activeStudioOperationRef.current = null;
     clearStudioExecutionTimeout();
     dispatchNextStudioOperation();
+    return true;
   }
 
   // Mobile browsers may suspend timers while NYX is backgrounded. On return,
