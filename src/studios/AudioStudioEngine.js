@@ -50,6 +50,16 @@ export function generateSoundEffect({type="impact",duration=3,intensity=0.7,musi
   if(layerSet.has("birds")&&kind!=="birds"&&kind!=="sunrise")x+=birds*.7;
   if(layerSet.has("wind")&&kind!=="wind"&&kind!=="sunrise")x+=breeze*.65;
   if(layerSet.has("water"))x+=air*.35*Math.sin(t*3.1);
+  if(layerSet.has("rain")&&kind!=="rain")x+=(n*.65+Math.sin(2*Math.PI*1800*t)*.05)*.22;
+  if(layerSet.has("thunder")&&kind!=="thunder")x+=(Math.sin(2*Math.PI*42*t)*.45+n*.18)*(.25+.35*Math.exp(-Math.max(0,t-seconds*.2)));
+  if(layerSet.has("ocean")&&kind!=="ocean")x+=(air+n*.08)*(.18+.2*(.5+.5*Math.sin(2*Math.PI*t/6)));
+  if(layerSet.has("fire")&&kind!=="fire")x+=(n>.94?Math.pow((n-.94)/.06,2):0)*.22;
+  if(layerSet.has("insects")&&kind!=="insects")x+=Math.sin(2*Math.PI*(4300+120*Math.sin(t*8))*t)*.07;
+  if(layerSet.has("crowd")&&kind!=="crowd")x+=(air*.2+Math.sin(2*Math.PI*(165+8*Math.sin(t*2))*t)*.03);
+  if(layerSet.has("traffic")&&kind!=="traffic")x+=Math.sin(2*Math.PI*(65+15*Math.sin(t*.4))*t)*.12;
+  if(layerSet.has("engine")&&kind!=="engine")x+=Math.sin(2*Math.PI*(58+6*Math.sin(t*2))*t)*.13;
+  if(layerSet.has("machine")&&kind!=="machine")x+=(Math.sin(2*Math.PI*92*t)+Math.sin(2*Math.PI*184*t)*.5)*.09;
+  if(layerSet.has("drone")&&kind!=="drone")x+=(Math.sin(2*Math.PI*55*t)+Math.sin(2*Math.PI*82.4*t)*.5)*.09;
   if(musicalTone||layerSet.has("music")||layerSet.has("musicaltone")){const e=Math.min(1,p*5)*Math.min(1,(1-p)*5),chord=(Math.sin(2*Math.PI*220*t)+Math.sin(2*Math.PI*277.18*t)*.72+Math.sin(2*Math.PI*329.63*t)*.52)/2.24;x+=chord*.2*e*(.72+.28*Math.sin(Math.PI*p));}
   out[i]=Math.tanh(x*gain)*fade;
  }
