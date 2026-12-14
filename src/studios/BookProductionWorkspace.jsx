@@ -70,6 +70,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
       item.studioId === "books" && ["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript"].includes(item.operation)
     );
     if (!operation) return;
+    const requireOperationTag = (execution.allOperations || execution.plan?.operations || []).length > 1;
     const plannedBookText = (execution.output?.deliverables || []).filter(item =>
       typeof item?.content === "string" && String(item.content).trim().length >= 400 &&
       !/audiobook/i.test(String(item.type || "") + " " + String(item.title || "")) &&
