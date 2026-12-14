@@ -5205,6 +5205,7 @@ function buildStructuredOutputInstructions(
     "",
     "DELIVERABLE RULES",
     "- The response field MUST contain natural, creator-facing prose. Prefer a short answer over headings, tables or long explanations.",
+    "- Never put HTML, JSX, Markdown code blocks, <audio> tags, project:// paths, or invented player markup in response prose. The NYX chat interface renders playable controls from the exact audio asset saved by the current production run; report only that a recording was saved and let the interface display it.",
     "- CONCISENESS IS REQUIRED: default to 1–3 short sentences. Use bullets only when they make actions clearer. Do not restate the user request, repeat analysis already given, or narrate internal studio coordination.",
     "- The executionPlan is the authoritative machine-readable work order consumed by the studio, not decorative prose.",
     "- Use only the 12 canonical NYX studios and their exact IDs: film, music, books, voice, games, marketing, characters, audio, animation, comedy, audiobooks, research. Never invent alternate studio names or departments.",
