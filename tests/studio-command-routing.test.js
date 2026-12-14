@@ -294,7 +294,7 @@ test("explicit all-twelve production requests receive a deterministic registered
  assert.match(core,/parsed\.executionPlan\.operations\.length === 0/);
  assert.match(core,/maxTokens: 900/);
  assert.match(core,/no more than 700 tokens/);
- assert.match(core,/make\("audiobooks", "create_document"/);
+ assert.match(core,/make\("audiobooks", "narrate_chapter"/);
 });
 
 
