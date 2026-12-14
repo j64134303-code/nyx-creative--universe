@@ -67,7 +67,7 @@ test("document-only operations have an owning studio route and a real Project Fi
  assert.match(core,/audiobooks: \["narrate_chapter"/);
  assert.match(core,/const missingEngineOperations = completePlan\.executionPlan\.operations\.filter/);
  assert.match(core,/const minimumContentLength = group === "book-chapter" \? 400 : 120/);
- assert.match(core,/existingItem\?\.studioId !== fallbackItem\.studioId \|\| existingItem\?\.operation !== fallbackItem\.operation/);
+ assert.match(core,/existingItem\?\.studioId !== assignedFallback\.studioId \|\| existingItem\?\.operation !== assignedFallback\.operation/);
  for(const [path,pattern] of [
   ["BookProductionWorkspace.jsx",/requireOperationTag = \(execution\.allOperations/],
   ["GameProductionWorkspace.jsx",/requireOperationTag=\(execution\.allOperations/],
