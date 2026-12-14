@@ -40,7 +40,7 @@ function documentText(deliverables, parameters, studioId) {
   return sections.map(item => "# " + item.title + "\n\n**Type:** " + item.type + "\n\n" + item.content).join("\n\n---\n\n");
 }
 
-export default function StudioDocumentWorkspace({ execution, projectId, onProjectSaved, onOperationFailed }) {
+export default function StudioDocumentWorkspace({ execution, projectId, onProjectSaved, onOperationCompleted, onOperationFailed }) {
   const handledExecution = useRef("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -102,6 +102,9 @@ export default function StudioDocumentWorkspace({ execution, projectId, onProjec
           }
         });
         await onProjectSaved?.(asset, execution.id);
+        if (studioId === "music" || studioId === "books") {
+          await onOperationCompleted?.({ studioId, operation: operation.operation, executionId: execution.id });
+        }
         setStatus(title + " saved to NYX Project Files.");
       } catch (saveError) {
         fail(saveError?.message || "The studio document could not be saved.");
