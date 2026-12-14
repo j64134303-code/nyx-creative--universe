@@ -2065,7 +2065,7 @@ test("explicit all-12-studio film requests try AI planning before deterministic 
   assert.ok(providerCall >= 0, "all-studio requests must attempt the configured AI planner");
   assert.ok(localPlan > providerCall, "deterministic work order must remain a last-resort recovery");
   assert.match(planner, /deterministic, registry-backed plan/);
-  assert.match(core, /make\("audiobooks", "create_document"/);
+  assert.match(core, /make\("audiobooks", "narrate_chapter"/);
   assert.match(core, /make\("research", "research_web"/);
 });
 
