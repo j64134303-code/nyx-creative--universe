@@ -2588,7 +2588,8 @@ export default function StudioWorkspace({
       };
       baseExecution.productionManifest = { ...baseExecution.productionManifest, productionRunId: baseExecution.id };
       const specialistOperations = (executionPlan?.operations || []).filter(operation =>
-        operation.studioId !== "film" && operation.studioId !== "characters"
+        operation.studioId !== "film" &&
+        !(operation.studioId === "characters" && operation.operation === "generate_character")
       );
       if (specialistOperations.length) {
         const studioOrder = ["characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing", "research"];
@@ -2601,7 +2602,10 @@ export default function StudioWorkspace({
         executionPlan = { ...executionPlan, operations: ledgerOperations };
         baseExecution.plan = executionPlan;
         const orderedOperations = orderStudioOperations(
-          ledgerOperations.filter(operation => operation.studioId !== "film" && operation.studioId !== "characters"),
+          ledgerOperations.filter(operation =>
+            operation.studioId !== "film" &&
+            !(operation.studioId === "characters" && operation.operation === "generate_character")
+          ),
           studioOrder
         );
         const ledgerQueue = {
@@ -2629,7 +2633,9 @@ export default function StudioWorkspace({
         await Promise.all(ledgerOperations.map(operation =>
           persistStudioLedger(ledgerQueue, operation, { status: "planned" })
         ));
-        const characterLedgerOperation = ledgerOperations.find(operation => operation.studioId === "characters");
+        const characterLedgerOperation = ledgerOperations.find(operation =>
+          operation.studioId === "characters" && operation.operation === "generate_character"
+        );
         if (characterLedgerOperation) {
           await persistStudioLedger(ledgerQueue, characterLedgerOperation, output.characterCreated === true
             ? { status: "succeeded", asset_ids: output.characterAssetId ? [output.characterAssetId] : [], handoff_ready: Boolean(output.characterAssetId), finished_at: new Date().toISOString() }
