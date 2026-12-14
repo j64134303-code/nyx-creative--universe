@@ -597,4 +597,8 @@ test("Audio Studio covers broad sound families and preserves layered soundscape 
  assert.match(coreSource,/parameters\.durationSeconds = requestedDuration/);
  assert.match(coreSource,/requestedType = "sunrise"/);
  assert.match(coreSource,/parameters\.layers = requestedLayers/);
+ assert.match(coreSource,/const layerRules: Array/);
+ assert.match(coreSource,/"thunder"/);
+ assert.match(engine,/layerSet\.has\("rain"\)/);
+ assert.match(engine,/layerSet\.has\("thunder"\)/);
 });
