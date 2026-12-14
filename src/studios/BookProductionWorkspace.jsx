@@ -107,11 +107,11 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
       try {
         const manuscript = new File([buildBookMarkdown(nextBook)], safeName(nextBook.title) + "-manuscript.md", { type: "text/markdown;charset=utf-8" });
         const manuscriptAsset = await saveProjectAsset({ projectId, studioId: "books", file: manuscript, assetType: "document", metadata: { deliverableType: "editable-book-manuscript", title: nextBook.title, author: nextBook.author, chapterCount: nextBook.chapters.length, createdFromChat: true, studioExecutionId: execution.id, studioOperation: operation.operation, productionRunId: execution.productionRunId || null } });
-        await onProjectSaved?.(manuscriptAsset);
+        await onProjectSaved?.(manuscriptAsset, execution.id);
         if (validateBook(nextBook).valid) {
           const epub = new File([buildBookEpub(nextBook)], safeName(nextBook.title) + ".epub", { type: "application/epub+zip" });
           const epubAsset = await saveProjectAsset({ projectId, studioId: "books", file: epub, assetType: "document", metadata: { deliverableType: "ebook-epub", title: nextBook.title, author: nextBook.author, language: nextBook.language, chapterCount: nextBook.chapters.length, createdFromChat: true, studioExecutionId: execution.id, studioOperation: operation.operation, productionRunId: execution.productionRunId || null } });
-          await onProjectSaved?.(epubAsset);
+          await onProjectSaved?.(epubAsset, execution.id);
           setStatus("Book manuscript and EPUB generated from chat and saved to NYX Project Files.");
         } else setStatus("Book manuscript saved. Add any missing book details to export the EPUB.");
         onOperationCompleted?.({studioId:"books",operation:operation.operation});
