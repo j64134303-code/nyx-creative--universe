@@ -5535,7 +5535,7 @@ function buildDeterministicAllStudioFallback(
   const deterministicDeliverables: Deliverable[] = [
     { studioId: "books", operation: "write_chapter", title: title + " — Original Story", type: "book-chapter", description: storyText.slice(0, 500), content: storyText, status: "draft" },
     { studioId: "film", operation: "create_timeline", title: title + " — Film Script and Storyboard", type: "film-script", description: screenplayText.slice(0, 500), content: screenplayText, status: "draft" },
-    { studioId: "audiobooks", operation: "create_document", title: title + " — Audiobook Script", type: "audiobook-script", description: audiobookText.slice(0, 500), content: audiobookText, status: "draft" },
+    { studioId: "audiobooks", operation: "narrate_chapter", title: title + " — Audiobook Script", type: "audiobook-script", description: audiobookText.slice(0, 500), content: audiobookText, status: "draft" },
     { studioId: "comedy", operation: "write_comedy_scene", title: title + " — Comedy Beat", type: "comedy-script", description: comedyText.slice(0, 500), content: comedyText, status: "draft" },
     { studioId: "marketing", operation: "create_campaign", title: title + " — Marketing Launch Copy", type: "marketing-ad-copy", description: marketingText.slice(0, 500), content: marketingText, status: "draft" }
   ];
@@ -5577,7 +5577,7 @@ function buildDeterministicAllStudioFallback(
     make("audio", "create_sound_effect", { type: soundEffectType, durationSeconds: 3, intensity: 0.55 }, ["music"], ["voice", "research"]),
     make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "character-slide", useCharacterReference: true, characterName: leadCharacterName, title: title + " — Character Motion" }, ["characters"], ["research"]),
     make("comedy", "write_comedy_scene", { comedyScript: comedyText, brief: "Review the actual story and add one brief, character-consistent moment of levity only if it fits " + storyTone + ". If it does not fit, return a pacing/performance note and do not insert a joke. Creator brief: " + brief }, ["books", "characters"]),
-    make("audiobooks", "create_document", { documentType: "audiobook-ready-script", narrationScript: audiobookText, brief: "Adapt the actual story and narration from this production into a narration-ready short audiobook script with character names, pronunciation notes and scene breaks. Do not write a studio-tour script. Creator brief: " + brief }, ["books"], ["voice"]),
+    make("audiobooks", "narrate_chapter", { documentType: "audiobook-ready-script", narrationScript: audiobookText, brief: "Adapt the actual story and narration from this production into a narration-ready short audiobook script with character names, pronunciation notes and scene breaks. Do not write a studio-tour script. Creator brief: " + brief }, ["books"], ["voice"]),
     make("research", "research_web", { query: title + " " + place + " " + brief.slice(0, 400), purpose: "Find only relevant, attributable creative or factual references for the actual story requested." })
   ];
 
@@ -5630,7 +5630,30 @@ function completeExplicitAllStudioExecutionPlan(
         operation.studioId === "film" &&
         ["create_timeline", "render_video", "generate_video"].includes(operation.operation)
       ).slice(0, 1);
-  const operations = [...existingOperations, ...missingOperations, ...missingFilmRender];
+  const requiredEngineOperations: Record<string, string[]> = {
+    music: ["create_beat"],
+    books: ["write_book", "write_chapter"],
+    voice: ["generate_voice", "direct_performance"],
+    games: ["create_game"],
+    marketing: ["create_campaign", "create_content_calendar", "write_ad_copy"],
+    characters: ["generate_character"],
+    audio: ["create_sound_effect", "mix_audio"],
+    animation: ["create_animation"],
+    comedy: ["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy"],
+    audiobooks: ["narrate_chapter", "assemble_audiobook"],
+    research: ["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts"]
+  };
+  const missingEngineOperations = completePlan.executionPlan.operations.filter(fallbackOperation => {
+    const required = requiredEngineOperations[fallbackOperation.studioId] || [];
+    return required.includes(fallbackOperation.operation) &&
+      !existingOperations.some(operation =>
+        operation.studioId === fallbackOperation.studioId && required.includes(operation.operation)
+      );
+  });
+  const operations = [...existingOperations, ...missingOperations, ...missingFilmRender, ...missingEngineOperations]
+    .filter((operation, index, all) => all.findIndex(candidate =>
+      candidate.studioId === operation.studioId && candidate.operation === operation.operation
+    ) === index);
   const leadStudio = "film";
   const supportingStudios = [...new Set([
     ...(Array.isArray(existingPlan.supportingStudios) ? existingPlan.supportingStudios : []),
@@ -5654,7 +5677,7 @@ function completeExplicitAllStudioExecutionPlan(
   const fallbackOperationAllowlist: Record<string, string[]> = {
     books: ["write_book", "write_chapter", "revise_manuscript", "edit_manuscript"],
     film: ["develop_script", "create_timeline", "create_storyboard"],
-    audiobooks: ["create_document", "narrate_chapter"],
+    audiobooks: ["narrate_chapter", "assemble_audiobook", "create_document"],
     comedy: ["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy"],
     marketing: ["create_campaign", "create_content_calendar", "write_ad_copy"]
   };
@@ -5663,6 +5686,8 @@ function completeExplicitAllStudioExecutionPlan(
     const matcher = deliverableGroups[group];
     if (!matcher) return [];
     const assignedOperation = operations.find(operation =>
+      operation.studioId === fallbackItem.studioId && operation.operation === fallbackItem.operation
+    ) || operations.find(operation =>
       operation.studioId === fallbackItem.studioId &&
       fallbackOperationAllowlist[fallbackItem.studioId]?.includes(operation.operation)
     );
