@@ -5308,12 +5308,15 @@ function normalizeNYXDeliverables(
     const rawDeliverableText = [
       value.content,
       value.description
-    ].filter((item): item is string => typeof item === "string").join("\\n");
+    ].filter((item): item is string => typeof item === "string").join("\n");
     // Audio players are rendered from the exact saved storage asset by the
     // client. Model-authored HTML and pseudo-URLs are never valid audio assets.
+    const lowerDeliverableText = rawDeliverableText.toLowerCase();
     if (
       requestedStudioId === "audio" &&
-      /<\\s*audio\\b|(?:project|workspace):\\/\\//i.test(rawDeliverableText)
+      (lowerDeliverableText.includes("<audio") ||
+        lowerDeliverableText.includes("project://") ||
+        lowerDeliverableText.includes("workspace://"))
     ) continue;
 
     const content = getSafeText(value.content, "", 120000);
