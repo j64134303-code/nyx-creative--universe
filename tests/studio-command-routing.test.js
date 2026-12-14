@@ -574,4 +574,10 @@ test("Audio Production starts after a creator selects an offered tone and render
  assert.match(engine,/musicalTone=false/);
  assert.match(engine,/if\(musicalTone\)/);
  assert.match(core,/A creator reply that selects an offered option/);
+ assert.match(core,/function applyAudioCreativeIntent\\(/);
+ assert.match(core,/context\\.history[\\s\\S]*?slice\\(-8\\)/);
+ assert.match(core,/musicalTone: true/);
+ assert.match(core,/parsed = applyAudioCreativeIntent\\(context, parsed\\)/);
+ assert.match(audio,/await onProjectSaved\\?\\.\\(asset,execution\\.id\\)/);
+ assert.match(audio,/onOperationCompleted\\?\\.\\(\\{studioId:"audio",operation:op\\.operation\\}\\)/);
 });
