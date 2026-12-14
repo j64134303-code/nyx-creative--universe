@@ -51,7 +51,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
     verifiedAsset=await verifyResearchMediaPlayback(asset);
    }
    const handoffAccepted=await onProjectSaved?.(verifiedAsset,sourceExecutionId);
-    if(handoffAccepted===false)throw new Error("The imported file was saved but its production handoff was rejected.");
+    if(sourceExecutionId&&handoffAccepted===false)throw new Error("The imported file was saved but its production handoff was rejected.");
    setImports(current=>({...current,[key]:{state:"saved",asset:verifiedAsset,message:kind==="video"?"Imported, saved and playback verified.":"Imported and saved to NYX Project Files."}}));
    return verifiedAsset;
   }catch(err){
