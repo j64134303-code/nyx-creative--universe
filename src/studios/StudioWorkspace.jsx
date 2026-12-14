@@ -2406,7 +2406,10 @@ export default function StudioWorkspace({
       // Save only deliverables owned by the active lead studio. Supporting
       // studios persist their own outputs through their real workspace callbacks;
       // copying every shared deliverable into Film would create false ownership.
-      const studioDocumentDeliverables = Array.isArray(output.deliverables)
+      const activeDocumentOperation = plannedOperations.some(operation =>
+        operation?.studioId === studioId && isStudioDocumentOperation(operation)
+      );
+      const studioDocumentDeliverables = !activeDocumentOperation && Array.isArray(output.deliverables)
         ? output.deliverables.filter(item => {
             if (typeof item?.content !== "string" || !item.content.trim()) return false;
             const label = String(item.type || "") + " " + String(item.title || "");
