@@ -5473,6 +5473,27 @@ function applyAudioCreativeIntent(
   else if (/\b(engine|motor|vehicle)\b/.test(lower)) requestedType = "engine";
   else if (/\b(door|latch|creak)\b/.test(lower)) requestedType = "door";
   else if (/\b(soft piano|piano tone)\b/.test(lower)) requestedType = "piano";
+  const layerRules: Array<[RegExp, string]> = [
+    [/\\b(?:birdsong|bird calls?|birds chirping|morning birds)\\b/i, "birds"],
+    [/\\b(?:wind|breeze)\\b/i, "wind"],
+    [/\\b(?:rain|rainfall|drizzle|downpour)\\b/i, "rain"],
+    [/\\b(?:thunder|thunderstorm)\\b/i, "thunder"],
+    [/\\b(?:ocean|sea waves?|waves crashing)\\b/i, "ocean"],
+    [/\\b(?:river|stream|flowing water|waterfall)\\b/i, "water"],
+    [/\\b(?:fire|flames|crackling)\\b/i, "fire"],
+    [/\\b(?:insects|crickets|cicadas)\\b/i, "insects"],
+    [/\\b(?:crowd|people talking|crowd ambience)\\b/i, "crowd"],
+    [/\\b(?:traffic|cars passing)\\b/i, "traffic"],
+    [/\\b(?:engine|motor)\\b/i, "engine"],
+    [/\\b(?:machinery|machine)\\b/i, "machine"],
+    [/\\b(?:atmospheric drone|low drone)\\b/i, "drone"]
+  ];
+  for (const [pattern, layer] of layerRules) {
+    if (pattern.test(recentUserText) && !requestedLayers.includes(layer)) requestedLayers.push(layer);
+  }
+  if (requestedType && requestedLayers.includes(requestedType)) {
+    requestedLayers = requestedLayers.filter(layer => layer !== requestedType);
+  }
   const operations = parsed.executionPlan.operations.map(operation => {
     if (operation.studioId !== "audio" || operation.operation !== "create_sound_effect") return operation;
     const parameters = { ...operation.parameters };
