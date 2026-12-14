@@ -59,6 +59,19 @@ test("document-only operations have an owning studio route and a real Project Fi
  assert.match(documentWorkspace,/item\.operation === operationId/);
  assert.match(workspace,/allOperations: queue\.operations/);
  assert.match(core,/"operation": "exact operation id"/);
+ assert.match(core,/studioId: "books", operation: "write_chapter"/);
+ assert.match(core,/studioId: "film", operation: "create_timeline"/);
+ assert.match(core,/existingItem\?\.studioId !== fallbackItem\.studioId \|\| existingItem\?\.operation !== fallbackItem\.operation/);
+ for(const [path,pattern] of [
+  ["BookProductionWorkspace.jsx",/requireOperationTag = \(execution\.allOperations/],
+  ["GameProductionWorkspace.jsx",/requireOperationTag=\(execution\.allOperations/],
+  ["MarketingProductionWorkspace.jsx",/requireOperationTag=\(execution\.allOperations/],
+  ["ComedyProductionWorkspace.jsx",/requireOperationTag = \(execution\.allOperations/],
+  ["AudiobookProductionWorkspace.jsx",/requireOperationTag = \(execution\.allOperations/]
+ ]){
+  const source=readFileSync(new URL("../src/studios/"+path,import.meta.url),"utf8");
+  assert.match(source,pattern,path+" does not enforce operation-level ownership");
+ }
  assert.match(documentWorkspace,/studioExecutionId: execution\.id/);
  assert.match(documentWorkspace,/onProjectSaved\?\.\(asset, execution\.id\)/);
  assert.match(documentWorkspace,/handoffAccepted === false/);
