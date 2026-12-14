@@ -4,7 +4,7 @@ export const SOUND_EFFECTS=[
 function clamp(v,a,b){return Math.max(a,Math.min(b,Number(v)||a));}
 function noise(seed){seed.x=(1664525*seed.x+1013904223)>>>0;return seed.x/4294967295*2-1;}
 function wav(samples,sr){const b=new Uint8Array(44+samples.length*2),v=new DataView(b.buffer),s=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i);};s(0,"RIFF");v.setUint32(4,b.length-8,true);s(8,"WAVE");s(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,"data");v.setUint32(40,samples.length*2,true);for(let i=0;i<samples.length;i++)v.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,samples[i]))*32767),true);return new Blob([b],{type:"audio/wav"});}
-export function generateSoundEffect({type="impact",duration=3,intensity=0.7,sampleRate=44100}={}){
+export function generateSoundEffect({type="impact",duration=3,intensity=0.7,musicalTone=false,sampleRate=44100}={}){
  const sr=clamp(sampleRate,22050,48000),seconds=clamp(duration,0.5,12),gain=clamp(intensity,0,1),out=new Float32Array(Math.floor(sr*seconds)),seed={x:0x1234abcd};
  for(let i=0;i<out.length;i++){
   const t=i/sr,p=t/seconds,n=noise(seed),env=Math.max(0,1-p);
@@ -17,6 +17,7 @@ export function generateSoundEffect({type="impact",duration=3,intensity=0.7,samp
   else if(type==="laser"){const freq=900-720*p;x=Math.sin(2*Math.PI*freq*t)*Math.exp(-t*2.8);}
   else if(type==="drone"){x=(Math.sin(2*Math.PI*55*t)+Math.sin(2*Math.PI*82.4*t)*.55+Math.sin(2*Math.PI*110.1*t)*.25)*.25*(.7+.3*Math.sin(t*1.3));}
   else if(type==="heartbeat"){const phase=t%0.86,pulse=Math.exp(-Math.pow((phase-.08)*22,2))+Math.exp(-Math.pow((phase-.22)*18,2))*.6;x=(Math.sin(2*Math.PI*58*t)*pulse+n*.1*pulse);}
+  if(musicalTone){const toneEnv=Math.min(1,p*12)*Math.min(1,(1-p)*8);const chord=(Math.sin(2*Math.PI*220*t)+Math.sin(2*Math.PI*277.18*t)*0.72+Math.sin(2*Math.PI*329.63*t)*0.52)/2.24;x+=chord*0.16*toneEnv;}
   out[i]=Math.tanh(x*gain);
  }
  return {blob:wav(out,sr),durationSeconds:seconds,type,sampleRate:sr};
