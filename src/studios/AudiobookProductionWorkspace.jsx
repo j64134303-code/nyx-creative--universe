@@ -142,10 +142,12 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
     const allTextDeliverables = (execution.output?.deliverables || []).filter(item =>
       typeof item.content === "string" && item.content.trim() &&
       (item.studioId === "audiobooks" || /audiobook|narration|script|chapter|voice.?over/i.test(String(item.type || "") + " " + String(item.title || ""))) &&
+      (!requireOperationTag || (item.studioId === "audiobooks" && (item.operation === operation.operation || (operation.operation === "narrate_chapter" && item.operation === "create_document")))) &&
       (!item.operation || item.operation === operation.operation || (operation.operation === "narrate_chapter" && item.operation === "create_document"))
     );
     const audiobookTextDeliverables = allTextDeliverables.filter(item =>
       (item.studioId === "audiobooks" || /audiobook|narration/i.test(String(item.type || "") + " " + String(item.title || ""))) &&
+      (!requireOperationTag || (item.studioId === "audiobooks" && (item.operation === operation.operation || (operation.operation === "narrate_chapter" && item.operation === "create_document")))) &&
       (!item.operation || item.operation === operation.operation || (operation.operation === "narrate_chapter" && item.operation === "create_document"))
     );
     const deliverables = audiobookTextDeliverables.length
