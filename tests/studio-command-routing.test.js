@@ -577,7 +577,7 @@ test("Audio Production starts after a creator selects an offered tone and render
  assert.ok(core.includes("function applyAudioCreativeIntent("));
  assert.ok(core.includes("context.history"));
  assert.ok(core.includes("slice(-8)"));
- assert.ok(core.includes("musicalTone: true"));
+ assert.ok(core.includes("parameters.musicalTone = true"));
  assert.ok(core.includes("parsed = applyAudioCreativeIntent(context, parsed)"));
  assert.ok(audio.includes("await onProjectSaved?.(asset,execution.id)"));
  assert.ok(audio.includes('onOperationCompleted?.({studioId:"audio",operation:op.operation})'));
