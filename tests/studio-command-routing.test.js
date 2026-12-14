@@ -610,6 +610,8 @@ test("Audio chat delivery shows only recordings saved after the latest user requ
  assert.match(workspace,/latestRequest\?\.createdAt \|\| latestRequest\?\.created_at/);
  assert.match(workspace,/new Date\(asset\.created_at \|\| 0\)\.getTime\(\) >= new Date\(requestCreatedAt\)\.getTime\(\)/);
  assert.match(core,/ordinary local creative media[\s\S]{0,260}do not ask “shall I proceed\?”/);
+ assert.match(core,/hasExplicitAudioGeneration[\s\S]{0,420}parsed\.followUpQuestion/);
+ assert.match(core,/NYX is generating and saving your audio now/);
  assert.match(workspace,/\.slice\(0, 1\)\.map\(asset/);
  assert.match(core,/Never put HTML, JSX, Markdown code blocks, <audio> tags, project:\/\/ paths/);
 });
