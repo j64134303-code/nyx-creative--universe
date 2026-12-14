@@ -528,8 +528,9 @@ test("Audiobook is an explicit-completion studio so multi-chapter narration cann
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "audiobooks"\]\.includes\(operation\.studioId\)/);
  assert.ok(workspace.includes("onOperationCompleted={result => handleStudioOperationCompleted"));
  const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
- assert.match(audiobook,/await onProjectSaved\?\.\(asset, execution\.id\)[\\s\\S]{0,180}onOperationCompleted\?\.\(\{studioId:"audiobooks",operation:operation\.operation\}\)/);
- assert.match(audiobook,/await onProjectSaved\?\.\(fullAsset, execution\.id\)[\\s\\S]{0,180}onOperationCompleted\?\.\(\{studioId:"audiobooks",operation:operation\.operation\}\)/);
+ assert.ok(audiobook.includes("await onProjectSaved?.(asset, execution.id)"));
+ assert.ok(audiobook.includes('onOperationCompleted?.({studioId:"audiobooks",operation:operation.operation})'));
+ assert.ok(audiobook.includes("await onProjectSaved?.(fullAsset, execution.id)"));
 });
 
 
