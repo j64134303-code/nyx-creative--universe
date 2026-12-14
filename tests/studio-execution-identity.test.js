@@ -37,8 +37,13 @@ test("an asset without a source or saved execution identity cannot be claimed by
 test("the studio workspace binds callbacks to their mounting execution and preserves explicit asset identity", async () => {
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /onProjectSaved=\{asset => handleStudioProjectAssetSaved\(asset, studioExecution\?\.id \|\| null\)\}/);
+  const books = await readFile(new URL("../src/studios/BookProductionWorkspace.jsx", import.meta.url), "utf8");
+  const music = await readFile(new URL("../src/studios/BeatMakerWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /onProjectSaved=\{handleStudioProjectAssetSaved\}/);
+  assert.match(books, /onProjectSaved\?\.\(manuscriptAsset, execution\.id\)/);
+  assert.match(music, /onProjectSaved\?\.\(asset,execution\.id\)/);
   assert.match(workspace, /onOperationCompleted=\{result => handleStudioOperationCompleted\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
+  assert.match(workspace, /onOperationFailed=\{result => handleStudioOperationFailed\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
   assert.match(workspace, /studioExecutionId: existingMetadata\.studioExecutionId \|\| active\?\.executionId/);
   assert.match(workspace, /if \(savedExecutionId && savedExecutionId !== activeOperation\.executionId\) return/);
 });
