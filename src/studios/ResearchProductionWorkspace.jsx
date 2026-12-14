@@ -37,7 +37,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
  const handledExecution=useRef(""),handledReport=useRef(""),handledAutoImport=useRef("");
  const [query,setQuery]=useState(""),[type,setType]=useState("all"),[results,setResults]=useState(null),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[imports,setImports]=useState({});
  const sourceList=results?.sources||[];
- const importOne=async(source)=>{
+ const importOne=async(source,sourceExecutionId=null)=>{
   const kind=mediaKind(source);
   if(!projectId)throw new Error("Select a saved NYX project before importing media.");
   if(!kind||!source?.downloadUrl||!source?.url)throw new Error("This result is a reference page, not a direct downloadable media file.");
@@ -50,7 +50,8 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
     setImports(current=>({...current,[key]:{state:"verifying",asset,message:"Saved. Checking that the video actually plays…"}}));
     verifiedAsset=await verifyResearchMediaPlayback(asset);
    }
-   onProjectSaved?.(verifiedAsset,sourceExecutionId);
+   const handoffAccepted=await onProjectSaved?.(verifiedAsset,sourceExecutionId);
+    if(handoffAccepted===false)throw new Error("The imported file was saved but its production handoff was rejected.");
    setImports(current=>({...current,[key]:{state:"saved",asset:verifiedAsset,message:kind==="video"?"Imported, saved and playback verified.":"Imported and saved to NYX Project Files."}}));
    return verifiedAsset;
   }catch(err){
@@ -94,7 +95,8 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
     let saved=0,failed=0;
     for(const source of candidates.slice(0,8)){try{await importOne(source,execution.id);saved++;}catch{failed++;}}
     setStatus(saved+" media file(s) imported to "+studioId+" Project Files"+(failed?", "+failed+" failed.":"."));
-    if(saved===0)onOperationFailed?.({studioId:"research",operation:operation.operation,error:"No verified media file could be imported. "+failed+" import(s) failed."});
+    if(saved===0)onOperationFailed?.({studioId:"research",operation:operation.operation,executionId:execution.id,error:"No verified media file could be imported. "+failed+" import(s) failed."});
+     else onOperationCompleted?.({studioId:"research",operation:operation.operation,executionId:execution.id});
    })();
   }
  },[execution,studioId,projectId,onProjectSaved,onOperationCompleted,onOperationFailed]);
