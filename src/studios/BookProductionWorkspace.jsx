@@ -72,7 +72,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
     if (!operation) return;
     const requireOperationTag = (execution.allOperations || execution.plan?.operations || []).length > 1;
     const plannedBookText = (execution.output?.deliverables || []).filter(item =>
-      typeof item?.content === "string" && String(item.content).trim().length >= 400 &&
+      typeof item?.content === "string" && String(item.content).trim().length > 0 &&
       !/audiobook/i.test(String(item.type || "") + " " + String(item.title || "")) &&
       (item.studioId === "books" || /book|chapter|manuscript|novel|short.?story/i.test(String(item.type || "") + " " + String(item.title || ""))) && (!requireOperationTag || (item.studioId === "books" && item.operation === operation.operation)) && (!item.operation || item.operation === operation.operation) &&
       !/screenplay|film.?script|voice.?over|audiobook/i.test(String(item.type || "") + " " + String(item.title || "")) &&
@@ -81,8 +81,8 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
     const params = operation.parameters || {};
     const parameterChapter = String(params.chapterText || params.manuscriptText || params.content || "").trim();
     const responseChapter = String(execution.output?.response || "").trim();
-    const fallbackChapter = parameterChapter.length >= 400 ? parameterChapter :
-      responseChapter.length >= 400 && !/prepared the production work order|deliverable.*pending|playback verified|project:\/\//i.test(responseChapter)
+    const fallbackChapter = parameterChapter.length > 0 ? parameterChapter :
+      responseChapter.length > 0 && !/prepared the production work order|deliverable.*pending|playback verified|project:\/\//i.test(responseChapter)
         ? responseChapter : "";
     const deliverables = plannedBookText.length ? plannedBookText :
       fallbackChapter ? [{ title: params.chapterTitle || params.title || "Chapter 1", type: "book-chapter", content: fallbackChapter }] : [];
