@@ -76,6 +76,10 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
 
   const rowByExecutionId = new Map(runRows.map(row => [row.execution_id, row]));
   const completedOperations = [];
+  // Failed and skipped rows are deliberately requeued below. They must not remain
+  // in failedOperations, because dispatch uses that list to block dependents.
+  // A retry must get a clean dependency state; only a new failure in this run
+  // should block downstream work.
   const failedOperations = [];
   const pendingOperations = [];
   const skippedOperations = [];
