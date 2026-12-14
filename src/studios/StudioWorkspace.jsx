@@ -2495,7 +2495,7 @@ export default function StudioWorkspace({
             if (operation.studioId === "voice" && ["generate_voice", "direct_performance"].includes(normalizedOperation)) {
               const suppliedScript = String(parameters.script || parameters.text || parameters.narrationScript || "").trim();
               if ((!suppliedScript || /^asset:\/\//i.test(suppliedScript)) && completeScriptText) {
-                parameters.script = completeScriptText.slice(0, 12000);
+                parameters.script = completeScriptText.slice(0, 3000);
               }
             }
             if (operation.studioId === "audio" && normalizedOperation === "mix_audio") {
