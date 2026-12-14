@@ -645,7 +645,7 @@ export default function StudioWorkspace({
       id: executionId,
       productionRunId: queue.id,
       studioId: operation.studioId,
-      allOperations: queue.operations,
+      allOperations: queue.baseExecution.plan?.operations || queue.operations,
       engineRoute: { component: engineRoute.component, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode },
       plan: { ...queue.baseExecution.plan, operations: [operation] },
       productionManifest: queue.productionManifest || null,
