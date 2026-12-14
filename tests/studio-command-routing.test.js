@@ -41,7 +41,7 @@ test("Voice narration handoffs respect the endpoint limit and retry incomplete W
  assert.ok(voiceWorkspace.includes('screenplayFallback?.content||"").trim().slice(0,3000)'));
  assert.match(core,/function splitNarrationText\(value: string, maxLength = 160\)/);
  assert.match(core,/setTimeout\(resolve, retryAttempt \* 900\)/);
- assert.match(core,/isCompleteWavPayload\(retryBytes\)/);
+ assert.match(core,/normalizeOrpheusWavPayload\(retryBytes\)/);
 });
 
 test("planner defines natural-language operations for every non-Film production studio",()=>{
