@@ -5694,7 +5694,7 @@ function completeExplicitAllStudioExecutionPlan(
     );
     if (!assignedOperation) return [];
     const assignedFallback = { ...fallbackItem, operation: assignedOperation.operation };
-    const minimumContentLength = group === "book-chapter" ? 400 : 120;
+    const minimumContentLength = group === "book-chapter" ? 1 : 120;
     const alreadySupplied = existingDeliverables.some(existingItem => {
       const label = String(existingItem?.type || "") + " " + String(existingItem?.title || "");
       if (existingItem?.studioId !== assignedFallback.studioId || existingItem?.operation !== assignedFallback.operation) return false;
@@ -5914,7 +5914,7 @@ async function generateNYXStructuredResponse(
   const needsGameConcept = operations.some(operation =>
     operation.studioId === "games" && operation.operation === "create_document"
   );
-  const missingWrittenAssets = (needsBook && !hasContentDeliverable(/book|chapter|manuscript|novel|short.?story/i, 400)) ||
+  const missingWrittenAssets = (needsBook && !hasContentDeliverable(/book|chapter|manuscript|novel|short.?story/i, 1)) ||
     (needsScript && !hasContentDeliverable(/film.?script|screenplay|shooting.?script/i)) ||
     (needsMarketing && !hasContentDeliverable(/marketing|ad.?copy|campaign/i)) ||
     (needsComedy && !hasContentDeliverable(/comedy|sketch|stand.?up/i)) ||
