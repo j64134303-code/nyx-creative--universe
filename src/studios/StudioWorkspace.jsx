@@ -4019,6 +4019,7 @@ export default function StudioWorkspace({
             requestingStudioId={studioExecution?.studioId === "research" ? "research" : studioId}
             projectId={studioExecution?.projectId || projectId}
             onProjectSaved={handleStudioProjectAssetSaved}
+            onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.studioId === "research" ? studioExecution.id : null })}
             onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.studioId === "research" ? studioExecution.id : null })}
           />
         </details>
