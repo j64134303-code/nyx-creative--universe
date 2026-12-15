@@ -1887,7 +1887,7 @@ test("Every studio saves structured written deliverables into its own Project Fi
   assert.match(documentWorkspace, /studioId,/);
   assert.match(documentWorkspace, /deliverableType: "studio-document"/);
   assert.match(documentWorkspace, /studioExecutionId: execution\.id/);
-  assert.match(documentWorkspace, /onProjectSaved\?\.\(asset, execution\.id\)/);
+  assert.match(documentWorkspace, /confirmStudioAssetHandoff\(onProjectSaved, asset, execution\.id\)/);
   assert.match(workspace, /handleStudioProjectAssetSaved\(asset, sourceExecutionId/);
 });
 
