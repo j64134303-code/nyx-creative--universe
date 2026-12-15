@@ -108,7 +108,7 @@ export function normalizeStudioOperationName(studioId, operation) {
   const compact = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
   const alias = STUDIO_OPERATION_ALIASES[String(studioId || "").toLowerCase()]?.[compact];
   if (alias) return alias;
-  return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
+  return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\s-]+/g, "_").toLowerCase();
 }
 
 /** Canonicalize planner aliases before dependency ordering and engine lookup. */
