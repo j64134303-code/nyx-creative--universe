@@ -95,7 +95,7 @@ export function generateSoundEffect({type="impact",duration=3,intensity=0.7,musi
   if(layerSet.has("bass"))x+=(Math.sin(2*Math.PI*55*t)+.35*Math.sin(2*Math.PI*110*t))*((.7+.3*Math.sin(t*2))*.16);
   if(layerSet.has("strings"))x+=(Math.sin(2*Math.PI*220*t)+.55*Math.sin(2*Math.PI*277.18*t)+.35*Math.sin(2*Math.PI*329.63*t))*.075*(.75+.25*Math.sin(t*1.7));
   if(layerSet.has("flute"))x+=(Math.sin(2*Math.PI*(523.25+3*Math.sin(t*2))*t)+.12*Math.sin(2*Math.PI*1046.5*t))*.11;
-  if(layerSet.has("brass")){const phase=(t*220)%1;saw=undefined;}
+  if(layerSet.has("brass")){const f=233.08;x+=(Math.sin(2*Math.PI*f*t)+.52*Math.sin(2*Math.PI*f*2*t)+.24*Math.sin(2*Math.PI*f*3*t))*.11;}
   if(layerSet.has("synth"))x+=(Math.sin(2*Math.PI*110*t)+Math.sin(2*Math.PI*164.81*t)*.55)*.12;
   if(layerSet.has("drums")){
    const kick=Math.exp(-((t%0.62)*25))*Math.sin(2*Math.PI*(48+30*Math.exp(-((t%0.62)*18)))*t);
