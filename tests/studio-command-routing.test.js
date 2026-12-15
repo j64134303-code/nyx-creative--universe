@@ -14,6 +14,11 @@ const components=[
  ["comedy","ComedyProductionWorkspace"],["research","ResearchProductionWorkspace"]
 ];
 
+test("explicit Continue can recover one saved run from the active project after reopening it",()=>{
+ assert.match(workspace,/eligibleRunGroups = \[\.\.\.groupedRuns\.values\(\)\]\.filter\(runRows => hasRecoverableStudioRun\(runRows\)\)/);
+ assert.match(workspace,/eligibleRunGroups\.length === 1/);
+ assert.match(workspace,/allowConversationMismatch: true/);
+});
 test("planner aliases normalize to real registered engines before dispatch",()=>{
  const cases=[
   ["research","search","research_web"],
