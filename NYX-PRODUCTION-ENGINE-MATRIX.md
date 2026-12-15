@@ -1,5 +1,50 @@
 # NYX production engine and readiness matrix
 
+
+
+## Current completion audit — 2026-12-15
+
+This audit supersedes older status statements below where they conflict. It distinguishes code paths and automated checks from real creator-device acceptance tests.
+
+### Shared architecture verified in source
+
+- All 12 studios have registered execution routes and specialist workspaces.
+- Studio operation dependencies are normalized so optional research/context and optional mix inputs do not block independent work. Required dependencies remain reserved for genuine prerequisites.
+- Collaboration is conditional: a focused request is owned by its responsible studio; collaborators must have a concrete task in the active work order.
+- New regression coverage checks all 12 studios can be ordered as standalone operations, that standalone Audio stays Audio-only, and that explicitly requested multi-studio work can share source outputs without failure-coupling.
+- Voice, Audio Production and Character projects now have distinct production manifest types and deliverable lists; they no longer inherit Music/Audiobook/Film project types by default.
+- Audio registry metadata now describes the licensed-recording import and mix path rather than the retired procedural sound generator.
+
+### Studio readiness — code present, not blanket approval
+
+| Studio | Current supported path | Remaining completion gate |
+|---|---|---|
+| Film & Video | Browser multi-track editor, project timeline, compositing, captions, audio tracks, procedural visuals and export path | Fresh Android export, decode/playback, audio sync, long-render stability and actual real-footage/AI-generation availability; advanced AI video generation remains dependent on a connected and approved provider |
+| Music | Local four-stem procedural beat/arrangement renderer with WAV and stem exports; songwriting and lyrics | Not a full sampled-instrument DAW; sampled/live instrument realism, vocals, advanced arrangement, mixing/mastering and mobile quality remain incomplete |
+| Books & Writing | Specialist writing, chapter/manuscript editing, EPUB/TXT/Markdown export and project storage | Full-book editorial quality, robust export/reopen validation and long-manuscript recovery |
+| Storytelling & Voice | Groq Orpheus speech generation, WAV saving and voice direction workflows | Fresh multi-segment live playback/QC, provider quota recovery, pronunciation and long-form reliability |
+| Game Creation | Playable 2D HTML5 Canvas templates, touch/keyboard input and standalone HTML export | Broader gameplay/tooling, asset pipeline, automated play tests, 3D engine and native/store builds |
+| Marketing | Campaign copy, brand/campaign planning, content calendars and exports | Real image/video creative generation, authorized publishing integrations, analytics and live campaign tests |
+| Character Studio | Character bibles, canon metadata and connected image-generation execution path | Cloudflare image provider credentials/permissions, fresh PNG decode, repeatable identity consistency and visual editing controls |
+| Audio Production | Searches reusable licensed recordings, imports and verifies source files, preserves attribution, mixes saved tracks into WAV; no silent synthetic substitute | Live end-to-end source search/import/decode/mix/playback on the creator app, catalogue coverage and final sound-quality review |
+| Animation | 2D Canvas animation preview and short WebM capture; 3D engine module present | Rigged character animation, reliable 3D scene production, longer renders, export decode and mobile performance |
+| Comedy & Entertainment | Specialist comedy writing, sketches, scenes and script export | Recorded performance workflows, voice/video capture and final playable skit production |
+| Audiobook Production | Chapter narration, WAV chapter storage and assembly/export path | Fresh full-length audiobook assembly, playback, chapter continuity, mastering and quota recovery |
+| Research & Discovery | Live research actions, source evaluation and rights-aware document/media import workflows | Provider health, independent source verification, direct-download/playback checks and rights validation for each asset |
+
+### Shared platform release gates
+
+- **Automated quality:** latest quality workflow for commit `b25eadc89ff690bf2dfe6cc048c5aed9cbe7bc4a` completed successfully, including Node tests, Edge Function parse and Vite production build.
+- **NYX CORE:** Supabase reports `nyx-core` ACTIVE at version 491 with JWT verification enabled after the latest code changes.
+- **Cloudflare Pages:** automatic Git integration is configured, but the custom production domain and latest frontend commit have not been independently verified in this audit. A successful Vite build is not proof of a live Pages deployment.
+- **Account security:** Supabase reports leaked-password protection disabled. Enable it in Supabase Auth settings before public launch. The two TikTok token/state tables intentionally have no client-facing RLS policies; their migration revokes anon/authenticated access and grants service-role access only.
+- **External providers:** a secret being present is not proof of a valid credential, quota, permission or successful media generation. Verify each provider with read-only health checks before depending on it. Do not start paid media generation without creator approval.
+- **Creator-device acceptance:** real Android tests are still required for uploads, storage, audio/video decode, playback, export, project reopen, slow-network recovery and memory use.
+
+### Completion rule
+
+NYX is not complete merely because all studios appear in the directory, every route is registered, tests pass or the backend deploys. Each studio must independently complete and save its own supported deliverable; multi-studio projects must exchange verified saved assets; and the creator must be able to reopen, play or export the actual result on the target device. Unsupported premium, 3D, publishing or social features must remain clearly marked unavailable until their engines and permissions are connected.
+
 ## Shared twelve-studio engine binding audit — 2026-12-10
 
 This section describes source-level connections, not a claim that every external credential is live or every output has passed a fresh end-to-end test.
