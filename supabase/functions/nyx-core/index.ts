@@ -5312,11 +5312,17 @@ function normalizeNYXDeliverables(
     // Audio players are rendered from the exact saved storage asset by the
     // client. Model-authored HTML and pseudo-URLs are never valid audio assets.
     const lowerDeliverableText = rawDeliverableText.toLowerCase();
+    // Reject fabricated media-player markup from every studio. The model
+    // may omit or mislabel studioId, and the client renders real players only
+    // from verified saved assets. Also catch HTML-escaped tags and code-like
+    // copies so they cannot leak into creator-facing deliverable cards.
     if (
-      requestedStudioId === "audio" &&
-      (lowerDeliverableText.includes("<audio") ||
-        lowerDeliverableText.includes("project://") ||
-        lowerDeliverableText.includes("workspace://"))
+      lowerDeliverableText.includes("<audio") ||
+      lowerDeliverableText.includes("&lt;audio") ||
+      lowerDeliverableText.includes("&amp;lt;audio") ||
+      lowerDeliverableText.includes("audio controls src=") ||
+      lowerDeliverableText.includes("project://") ||
+      lowerDeliverableText.includes("workspace://")
     ) continue;
 
     const content = getSafeText(value.content, "", 120000);
