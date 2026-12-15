@@ -22,10 +22,24 @@ test("beat engine clamps unsafe tempo and length values to supported bounds", ()
   assert.equal(low.bpm,50);
   assert.equal(low.bars,1);
   assert.equal(high.bpm,200);
-  assert.equal(high.bars,16);
+  assert.equal(high.bars,64);
 });
 
 test("beat duration follows BPM and bar count", () => {
   const result=generateBeat({bpm:120,bars:4});
   assert.equal(result.durationSeconds,8);
+});
+
+test("instrumental arrangements support longer song structures within the render safety limit", () => {
+  const result=generateArrangement({genre:"afrobeat",bpm:100,bars:32});
+  assert.equal(result.bars,32);
+  assert.ok(result.durationSeconds>70);
+  assert.equal(result.blob.type,"audio/wav");
+  assert.equal(result.stems.length,4);
+});
+
+test("instrumental arrangements cap very slow tempos to the three-minute render limit", () => {
+  const result=generateArrangement({bpm:50,bars:64});
+  assert.ok(result.durationSeconds<=180);
+  assert.ok(result.bars<64);
 });
