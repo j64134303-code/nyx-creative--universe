@@ -3,7 +3,7 @@ import{listProjectAssets,saveProjectAsset}from"./ProjectAssets";
 import{generateSoundEffect,mixAudioTracks,SOUND_EFFECTS}from"./AudioStudioEngine";
 import{renderSoundDesign,SOUND_DESIGN_LAYERS}from"./AudioSoundDesignEngine";
 const AUDIO_CHOICES=[...SOUND_EFFECTS,...SOUND_DESIGN_LAYERS.filter(item=>!SOUND_EFFECTS.some(existing=>existing.id===item.id))];
-function renderAudioRequest(options){const type=String(options.type||"impact");const known=SOUND_DESIGN_LAYERS.some(item=>item.id===type);const layers=Array.isArray(options.layers)?options.layers:[];if(known||layers.length||options.mood&&options.mood!=="neutral")return renderSoundDesign(options);return generateSoundEffect(options);}
+function renderAudioRequest(options){const type=String(options.type||"impact");const knownIds=new Set(SOUND_DESIGN_LAYERS.map(item=>item.id));const layers=(Array.isArray(options.layers)?options.layers:[]).filter(item=>knownIds.has(String(item)));const known=knownIds.has(type);if(known||layers.length||(options.mood&&options.mood!=="neutral"))return renderSoundDesign({...options,type:known?type:"custom",layers:known?[...layers,type]:layers});return generateSoundEffect(options);}
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(u),1500);}
 export default function AudioProductionWorkspace({projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
  const handledExecution=useRef("");
