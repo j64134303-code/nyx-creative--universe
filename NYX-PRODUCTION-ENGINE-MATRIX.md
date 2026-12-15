@@ -128,9 +128,9 @@ NYX is not production-approved until:
 
 ## Audio Production sound-design expansion — 2026-12-15
 
-- Added a composable AudioSoundDesignEngine renderer for multiple independent sound layers, including environmental ambience, stylized animal/creature calls, foley-like cues, short instrument phrases and emotional sound beds.
-- Supported emotional directions include suspense, fear, sadness, joy, excitement, confusion, regret, memory, mystery, wonder, triumph, loneliness and relief.
-- Added procedural species profiles for birds, dogs, cats, horses, lions, elephants, monkeys, frogs, owls, wolves, hyenas, cattle, goats, sheep, snakes, eagles, chickens, pigs, hippos and zebras.
+- The earlier procedural AudioSoundDesignEngine was removed from the production path because oscillator/noise approximations sounded artificial and could be mistaken for real recordings.
+- AudioProductionWorkspace now searches licensed source recordings, imports the original assets, and mixes only those saved recordings. If a matching source is unavailable, production fails clearly rather than falling back to synthetic audio.
+- The sound catalogue remains broad and is used for source discovery labels, not for synthesizing animals, people, ambience or instruments.
 - Audio Production remains separate from Music Studio: Music owns full songs, beats and complete arrangements; Audio owns sound effects, scene ambience, emotional sound design, foley-style cues and short musical sound elements. Film and other studios can request these Audio layers through normal project orchestration.
 - The renderer emits actual PCM WAV data and records its render mode and source kind in asset metadata. Unknown requested layers fail explicitly instead of silently becoming a generic impact.
 - Important limitation: creature profiles and instrument cues in this local renderer are procedural synthesis, not authentic animal field recordings or sampled/live performances. This is a usable first sound-design engine, not yet the final realism standard. Real wildlife and acoustic Foley should be sourced through a verified reusable recording workflow, with licence and attribution retained. Do not claim realistic field-recorded sound until that path is connected and verified.
