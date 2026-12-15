@@ -14,11 +14,11 @@ import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
 import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
 import StudioDocumentWorkspace from "./StudioDocumentWorkspace";
 import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "./FilmProceduralVisuals.js";
-import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, isStudioDocumentOperation } from "./StudioExecutionPipeline.js";
+import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, isStudioDocumentOperation } from "./StudioExecutionPipeline.js";
 import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioProductionContract.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
-import { buildStudioRecoveryQueue } from "./StudioExecutionRecovery.js";
+import { buildStudioRecoveryQueue, hasRecoverableStudioRun } from "./StudioExecutionRecovery.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -1013,7 +1013,7 @@ export default function StudioWorkspace({
       let recoveredQueue = null;
       let runRows = [];
       for (const candidateRows of groupedRuns.values()) {
-        if (!candidateRows.some(row => ["planned", "dispatched"].includes(row.status))) continue;
+        if (!hasRecoverableStudioRun(candidateRows)) continue;
         const candidate = buildStudioRecoveryQueue({
           rows: candidateRows, assets, projectId, conversationId: activeConversationId
         });
@@ -2498,7 +2498,7 @@ export default function StudioWorkspace({
         executionPlan = {
           ...executionPlan,
           operations: executionPlan.operations.map(operation => {
-            let normalizedOperation = operation.operation;
+            let normalizedOperation = normalizeStudioOperationName(operation.studioId, operation.operation);
             const parameters = { ...(operation.parameters || {}) };
 
             if (operation.studioId === "audiobooks" && normalizedOperation === "assemble_audiobook") {
@@ -2517,6 +2517,29 @@ export default function StudioWorkspace({
               if ((!suppliedScript || /^asset:\/\//i.test(suppliedScript)) && completeScriptText) {
                 parameters.script = completeScriptText.slice(0, 3000);
               }
+            }
+            if (operation.studioId === "audio" && normalizedOperation === "create_sound_effect") {
+              const requestedLayers = Array.isArray(parameters.layers) ? parameters.layers
+                : Array.isArray(parameters.effects) ? parameters.effects
+                : Array.isArray(parameters.effectsList) ? parameters.effectsList : [];
+              if (requestedLayers.length) parameters.layers = requestedLayers
+                .map(item => typeof item === "string" ? item : item?.name || item?.type || "")
+                .filter(Boolean);
+              if (parameters.durationSeconds == null && Number.isFinite(Number(parameters.duration))) {
+                parameters.durationSeconds = Number(parameters.duration);
+              }
+            }
+            if (operation.studioId === "music" && normalizedOperation === "create_beat") {
+              const requestedSeconds = Number(parameters.durationSeconds || parameters.duration);
+              const tempo = Math.max(40, Math.min(240, Number(parameters.bpm || parameters.tempoBpm) || 84));
+              if (parameters.arrangement === true && Number.isFinite(requestedSeconds) && requestedSeconds > 0 && parameters.bars == null) {
+                parameters.bars = Math.max(4, Math.min(64, Math.ceil(requestedSeconds * tempo / 240)));
+              }
+              if (parameters.bpm == null && Number.isFinite(Number(parameters.tempoBpm))) parameters.bpm = Number(parameters.tempoBpm);
+            }
+            if (operation.studioId === "animation" && normalizedOperation === "create_animation") {
+              if (parameters.durationSeconds == null && Number.isFinite(Number(parameters.duration))) parameters.durationSeconds = Number(parameters.duration);
+              if (parameters.storyboard == null && parameters.storyboardSource != null) parameters.storyboard = parameters.storyboardSource;
             }
             if (operation.studioId === "audio" && normalizedOperation === "mix_audio") {
               const requestedIds = Array.isArray(parameters.assetIds) ? parameters.assetIds : [];
