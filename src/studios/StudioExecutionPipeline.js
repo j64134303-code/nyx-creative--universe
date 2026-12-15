@@ -364,9 +364,15 @@ export function isStudioDocumentOperation(operation) {
 
 export function getStudioExecutionRoute(operation) {
   if (!operation || typeof operation.studioId !== "string" || typeof operation.operation !== "string") return null;
-  const route = STUDIO_EXECUTION_ROUTES[operation.studioId];
-  if (!route || !route.operations.includes(operation.operation)) return null;
-  if (isStudioDocumentOperation(operation)) {
+  // Resolve aliases at the final engine boundary as well as at plan creation.
+  // This prevents a valid planner spelling (search, generateSoundEffects,
+  // animateStoryboard, etc.) from being misreported as a disconnected engine
+  // if an upstream caller bypasses plan normalization.
+  const canonicalOperation = normalizeStudioOperationName(operation.studioId, operation.operation);
+  const canonical = { ...operation, operation: canonicalOperation };
+  const route = STUDIO_EXECUTION_ROUTES[canonical.studioId];
+  if (!route || !route.operations.includes(canonical.operation)) return null;
+  if (isStudioDocumentOperation(canonical)) {
     return {
       ...route,
       component: "StudioDocumentWorkspace",
@@ -377,10 +383,11 @@ export function getStudioExecutionRoute(operation) {
   return route;
 }
 
-/** Use the same registry to decide which production workspace receives a job. */
+/** Use the same alias-aware registry to decide which production workspace receives a job. */
 export function hasStudioExecutionOperation(execution, studioId) {
   const route = STUDIO_EXECUTION_ROUTES[studioId];
   if (!route) return false;
   return (Array.isArray(execution?.plan?.operations) ? execution.plan.operations : [])
-    .some(operation => operation?.studioId === studioId && route.operations.includes(operation.operation));
+    .some(operation => operation?.studioId === studioId &&
+      route.operations.includes(normalizeStudioOperationName(studioId, operation.operation)));
 }
