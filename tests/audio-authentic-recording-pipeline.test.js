@@ -63,7 +63,7 @@ test("Audio search retries bounded transient failures and source imports fall th
  assert.match(workspace,/return results\.slice\(0,4\)/);
  assert.match(workspace,/for\(const item of candidates\)/);
  assert.match(workspace,/Saved source readback failed/);
- assert.match(workspace,/if\(!accepted\)throw new Error/);
+ assert.match(workspace,/throw new Error\("No playable licensed recording for/);
  assert.match(workspace,/sourceRecords:imported\.map/);
  assert.match(workspace,/sourceKind:"authentic-licensed-recordings"/);
 });
