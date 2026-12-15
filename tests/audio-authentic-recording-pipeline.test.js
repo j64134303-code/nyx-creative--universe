@@ -37,16 +37,17 @@ test("Audio source search rejects unsupported licences and requires saved projec
 });
 
 
-test("Audio Production accepts planner search_audio stages through its real-recording executor",()=>{
- const pipeline=readFileSync(new URL("../src/studios/StudioExecutionPipeline.js",import.meta.url),"utf8");
- assert.match(pipeline,/operations: \["create_sound_effect", "search_audio", "mix_audio"\]/);
- assert.match(workspace,/\["create_sound_effect","search_audio","mix_audio"\]\.includes\(item\.operation\)/);
+test("Audio Production receives only connected creation and mixing operations",()=>{
+ assert.match(pipeline,/operations: \["create_sound_effect", "mix_audio"\]/);
+ assert.match(workspace,/\["create_sound_effect","mix_audio"\]\.includes\(item\.operation\)/);
  assert.match(workspace,/const queryLayers=\["birds","wind","leaves","laughter","crystal","guitar","lion","owl","elephant","insects","water","ocean","rain","thunder","piano","strings","flute","brass","fire","traffic","engine","crowd","footsteps","percussion"\]/);
- assert.match(workspace,/operation:op\.operation==="search_audio"\?"create_sound_effect":op\.operation/);
+ assert.match(core,/operation\.studioId === "audio" && operation\.operation === "search_audio"[\s\S]*?operation: "create_sound_effect"/);
+ assert.doesNotMatch(core,/audio: \["create_sound_effect", "search_audio"\]/);
 });
 
 
-test("Audio mix waits for and accepts saved authentic-recording search-stage outputs",()=>{
- assert.match(pipeline,/hasOperation\("audio", \["create_sound_effect", "search_audio"\]\)/);
+test("Audio mix waits for authentic recording creation and never treats Research search as an Audio operation",()=>{
+ assert.match(pipeline,/hasOperation\("audio", \["create_sound_effect"\]\)/);
+ assert.doesNotMatch(pipeline,/hasOperation\("audio", \["create_sound_effect", "search_audio"\]\)/);
  assert.match(pipeline,/authentic-recording-sound-design-mix/);
 });
