@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { STUDIO_EXECUTION_ROUTES, STUDIO_DOCUMENT_OPERATIONS, getStudioExecutionRoute, hasStudioExecutionOperation, isStudioDocumentOperation, normalizeStudioOperationDependencies } from "../src/studios/StudioExecutionPipeline.js";
+import { STUDIO_EXECUTION_ROUTES, STUDIO_DOCUMENT_OPERATIONS, getStudioExecutionRoute, hasStudioExecutionOperation, isStudioDocumentOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, normalizeStudioOperations } from "../src/studios/StudioExecutionPipeline.js";
 
 const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
 const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
@@ -14,6 +14,52 @@ const components=[
  ["comedy","ComedyProductionWorkspace"],["research","ResearchProductionWorkspace"]
 ];
 
+test("planner aliases normalize to real registered engines before dispatch",()=>{
+ const cases=[
+  ["research","search","research_web"],
+  ["books","writeStory","write_book"],
+  ["film","writeScreenplay","develop_script"],
+  ["film","createStoryboard","create_storyboard"],
+  ["voice","synthesizeSpeech","generate_voice"],
+  ["music","composeMusic","create_beat"],
+  ["audio","generateSoundEffects","create_sound_effect"],
+  ["audio","mixAudio","mix_audio"],
+  ["animation","animateStoryboard","create_animation"],
+  ["film","renderVideo","render_video"],
+  ["marketing","createCampaign","create_campaign"]
+ ];
+ for(const [studio,plannerName,engineName] of cases){
+  assert.equal(normalizeStudioOperationName(studio,plannerName),engineName,studio+"/"+plannerName);
+ }
+ const normalized=normalizeStudioOperationDependencies(cases.map(([studio,,plannerName])=>({studioId:studio,operation:plannerName,parameters:{},dependsOn:[]})));
+ assert.deepEqual(normalized.map(item=>item.operation),cases.map(item=>item[2]));
+});
+test("film qualityCheck is folded into the real render verification instead of dispatched to a missing engine",()=>{
+ const jobs=normalizeStudioOperations([
+  {studioId:"film",operation:"renderVideo",parameters:{outputFormat:"mp4"}},
+  {studioId:"film",operation:"qualityCheck",parameters:{},dependsOn:["film"]}
+ ]);
+ assert.equal(jobs.length,1);
+ assert.equal(jobs[0].operation,"render_video");
+ assert.equal(jobs[0].parameters.qualityCheckRequested,true);
+});
+test("server planner validation canonicalizes the same legacy operation aliases",()=>{
+ for(const name of ["normalizeNYXPlannerOperationName","writeStory","synthesizeSpeech","composeMusic","generateSoundEffects","animateStoryboard","quality_check"]){
+  assert.ok(core.includes(name),"server validator missing "+name);
+ }
+ assert.match(core,/const qualityCheckRequested = normalizedOperations\.some/);
+ assert.match(core,/parameters\.layers = effects/);
+});
+test("Animation refreshes owner-verified character image URLs instead of requiring a stale signed URL",()=>{
+ const assets=readFileSync(new URL("../src/studios/ProjectAssets.js",import.meta.url),"utf8");
+ const animation=readFileSync(new URL("../src/studios/AnimationProductionWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(assets,/export async function refreshProjectAssetSignedUrl/);
+ assert.match(assets,/\.eq\("user_id", user\.id\)/);
+ assert.match(assets,/createSignedUrl\(record\.storage_path, 60 \* 10\)/);
+ assert.match(animation,/refreshProjectAssetSignedUrl\(asset\)/);
+ assert.match(animation,/asset\.metadata\?\.identityReference===true\)/);
+ assert.doesNotMatch(animation,/asset\.metadata\?\.identityReference===true&&asset\.signedUrl/);
+});
 test("explicit Audio requests recover an executable operation when the planner returns a roster",()=>{
  assert.match(core,/function buildDeterministicAudioFallback\(context: RequestContext\)/);
  assert.match(core,/context\.studio\.id === "audio" && parsed\.executionPlan\.operations\.length === 0/);
