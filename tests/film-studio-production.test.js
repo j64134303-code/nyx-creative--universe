@@ -898,7 +898,7 @@ test("Automatic edits recover from AI limits but exclude videos that fail playba
 test("Film assistant knows the built-in editor, Openverse audio import and real-actor limits", async () => {
   const engine = await read("../src/studios/StudioEngine.js");
   assert.match(engine, /built-in browser editor/);
-  assert.match(engine, /Openverse audio search\\/import is connected/);
+  assert.ok(engine.includes("Openverse audio search/import is connected"));
   assert.match(engine, /No connected service currently contacts, casts, books, schedules, films or pays real actors/);
 });
 
