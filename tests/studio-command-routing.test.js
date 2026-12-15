@@ -604,11 +604,13 @@ test("Audio Studio covers broad sound families and preserves layered soundscape 
 });
 
 
-test("Audio chat delivery shows only recordings saved after the latest user request",()=>{
+test("Audio chat delivery shows the latest saved recording despite small chat/storage timestamp skew",()=>{
  const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
  const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
+ assert.ok(workspace.includes("function getChatAudioDeliveries(projectAssets, messages, studioId)"));
  assert.match(workspace,/latestRequest\?\.createdAt \|\| latestRequest\?\.created_at/);
- assert.match(workspace,/new Date\(asset\.created_at \|\| 0\)\.getTime\(\) >= new Date\(requestCreatedAt\)\.getTime\(\)/);
+ assert.match(workspace,/assetTime >= requestTime - 5 \* 60 \* 1000/);
+ assert.match(workspace,/getChatAudioDeliveries\(projectAssets, messages, studioId\)\.map\(asset/);
  assert.match(core,/ordinary local creative media[\s\S]{0,260}do not ask “shall I proceed\?”/);
  assert.match(core,/hasExplicitAudioGeneration[\s\S]{0,420}parsed\.followUpQuestion/);
  assert.match(core,/NYX is generating and saving your audio now/);
