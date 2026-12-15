@@ -48,7 +48,7 @@ test("sound design rejects unknown layers rather than silently substituting a ge
 test("Audio intent is routed for supporting Audio operations in Film-led projects",()=>{
  const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
  const start=core.indexOf("function applyAudioCreativeIntent(");
- const end=core.indexOf("/* -------------------------\\n   18. RUN THE COMPLETE AI RESPONSE",start);
+ const end=core.indexOf("/* -------------------------\n   18. RUN THE COMPLETE AI RESPONSE",start);
  const resolver=core.slice(start,end);
  assert.match(resolver,/hasAudioSoundOperation/);
  assert.match(resolver,/requestedMood/);
