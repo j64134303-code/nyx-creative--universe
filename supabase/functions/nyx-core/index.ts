@@ -5065,7 +5065,7 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
     marketing: { createcampaign: "create_campaign" }
   };
   return aliases[String(studioId || "").toLowerCase()]?.[compact] ||
-    raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
+    raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\s-]+/g, "_").toLowerCase();
 }
 
 function validateNYXStructuredOutput(
