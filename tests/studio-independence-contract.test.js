@@ -73,7 +73,7 @@ test("planner aliases resolve to the registered Research, Audio and Animation en
     { studioId: "research", operation: "search", component: "ResearchProductionWorkspace" },
     { studioId: "audio", operation: "generateSoundEffects", component: "AudioProductionWorkspace" },
     { studioId: "audio", operation: "searchAudio", component: "AudioProductionWorkspace" },
-    { studioId: "audio", operation: "mixAudio", component: "AudioProductionWorkspace" },
+    { studioId: "audio", operation: "mixAudio", component: "AudioProductionWorkspace" },\n    { studioId: "audio", operation: "mix_tracks", component: "AudioProductionWorkspace" },\n    { studioId: "voice", operation: "generate_narration", component: "VoiceProductionWorkspace" },\n    { studioId: "film", operation: "edit_video", component: "FilmTimelineEditor" },
     { studioId: "voice", operation: "synthesizeVoice", component: "VoiceProductionWorkspace" },
     { studioId: "animation", operation: "animateStoryboard", component: "AnimationProductionWorkspace" }
   ];
