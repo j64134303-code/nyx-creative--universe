@@ -607,6 +607,8 @@ test("Film productions automatically add Audio mixing when any Music, Voice or S
   const start = workspace.indexOf("}).concat(");
   const end = workspace.indexOf(").map(item => {", start);
   const scheduling = workspace.slice(start, end);
+  const film = readFileSync(new URL("../src/studios/FilmTimelineEditor.jsx", import.meta.url), "utf8");
+  assert.match(film, /requiredSoundDesignTypes[\s\S]{0,160}wantsSoundEffects \? \["sfx"\] : \[\]/);
   assert.match(scheduling, /executionPlan\.operations\.some\(item => item\.studioId === "film" && \["create_timeline", "render_video", "generate_video"\]\.includes\(item\.operation\)\)/);
   assert.match(scheduling, /item\.studioId === "music" && item\.operation === "create_beat"/);
   assert.match(scheduling, /item\.studioId === "voice" && \["generate_voice", "direct_performance"\]\.includes\(item\.operation\)/);
