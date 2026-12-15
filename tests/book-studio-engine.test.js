@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
   normalizeBook, validateBook, bookToMarkdown, bookToEpubEntries,
   buildBookEpub, buildBookText
@@ -60,4 +61,11 @@ test("EPUB output is a ZIP archive with the EPUB MIME type", async () => {
 
 test("invalid books cannot be exported as EPUB", () => {
   assert.throws(() => buildBookEpub({ title: "No chapters", author: "A", chapters: [] }), /Add at least one chapter/);
+});
+
+
+test("book save actions wait for NYX project asset refresh before showing success", async () => {
+  const workspace = await readFile(new URL("../src/studios/BookProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /await onProjectSaved\?\.\(asset\);[\\s\\S]{0,120}setStatus\("Saved /);
+  assert.match(workspace, /await onProjectSaved\?\.\(asset\);[\\s\\S]{0,120}setStatus\("Manuscript saved/);
 });
