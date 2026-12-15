@@ -541,6 +541,13 @@ test("Audio mix infers missing planner IDs only from the active production run",
   assert.match(audio, /requestedIds\.size\?\s*inventory\.filter/);
 });
 
+test("Audio Production accepts legacy planner effectsList and natural-language brief layers", () => {
+  const audio = readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(audio, /Array\.isArray\(p\.effectsList\)/);
+  assert.match(audio, /p\.originalRequest/);
+  assert.match(audio, /layer==="rustle"\?"leaves"/);
+});
+
 
 test("Games reports every invalid or unsaved assigned operation as failed instead of leaving the queue dispatched", async () => {
   const games = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
