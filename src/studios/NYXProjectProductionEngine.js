@@ -13,7 +13,10 @@ export const NYX_PROJECT_TYPES = Object.freeze({
   audiobook: { family: "publishing_audio", continuity: true, deliverables: ["narration_scripts", "chapter_audio", "assembled_audiobook"] },
   game: { family: "interactive", continuity: true, deliverables: ["game_design", "playable_build", "test_report"] },
   marketing_campaign: { family: "marketing", continuity: true, deliverables: ["campaign_strategy", "creative_assets", "content_calendar", "measurement_plan"] },
-  music: { family: "audio", continuity: true, deliverables: ["composition", "mix", "stems"] },
+  music: { family: "music", continuity: true, deliverables: ["composition", "arrangement", "mix", "stems"] },
+  voice: { family: "voice", continuity: true, deliverables: ["voice_direction", "narration_script", "voice_performance"] },
+  audio_production: { family: "sound_design", continuity: true, deliverables: ["sound_design_brief", "source_recordings", "sound_mix", "source_attribution"] },
+  character: { family: "character_design", continuity: true, deliverables: ["character_bible", "identity_reference", "canon_manifest"] },
   animation: { family: "motion", continuity: true, deliverables: ["storyboard", "animation_render", "audio_mix"] },
   comedy: { family: "performance", continuity: true, deliverables: ["script", "performance_asset"] },
   research: { family: "research", continuity: true, deliverables: ["source_register", "verified_findings", "research_report"] }
@@ -32,10 +35,11 @@ export function resolveNYXProjectType(plan = {}, leadStudio = "") {
   if (requested === "books") return "book";
   if (requested === "audiobooks") return "audiobook";
   if (requested === "marketing") return "marketing_campaign";
-  if (requested === "voice" || requested === "audio") return "music";
+  if (requested === "voice" || requested === "voice_production" || requested === "narration") return "voice";
+  if (requested === "audio" || requested === "soundscape" || requested === "sound_design") return "audio_production";
   if (requested === "campaign") return "marketing_campaign";
-  if (requested === "audio_production" || requested === "song") return "music";
-  const studioProjectTypes = { games: "game", books: "book", audiobooks: "audiobook", marketing: "marketing_campaign", characters: "film", voice: "audiobook", audio: "music" };
+  if (requested === "song") return "music";
+  const studioProjectTypes = { film: "film", music: "music", books: "book", voice: "voice", games: "game", marketing: "marketing_campaign", characters: "character", audio: "audio_production", animation: "animation", comedy: "comedy", audiobooks: "audiobook", research: "research" };
   const mappedLeadStudio = studioProjectTypes[leadStudio] || leadStudio;
   if (NYX_PROJECT_TYPES[mappedLeadStudio]) return mappedLeadStudio;
   return "film";
