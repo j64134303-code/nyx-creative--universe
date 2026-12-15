@@ -5473,58 +5473,78 @@ function applyAudioCreativeIntent(
   parsed: NYXStructuredOutput
 ): NYXStructuredOutput {
   if (context.studio.id !== "audio") return parsed;
-  const recentUserText = context.history
-    .filter(message => message.role === "user")
-    .slice(-8)
-    .map(message => message.content)
-    .concat(context.message)
-    .join("\n");
-  const lower = recentUserText.toLowerCase();
-  const explicitlyNoTone = /\b(?:no|without|remove|exclude|don't include|do not include)\b[\s\S]{0,45}\b(?:music|musical tone|melody|musical layer|tone)\b/i.test(recentUserText);
-  const explicitlyWantsTone = /\b(?:include|add|with|use|have|subtle|soft|gentle|warm)\b[\s\S]{0,55}\b(?:musical tone|music|melody|musical layer|musical bed|tonal layer|musical progression)\b/i.test(recentUserText) ||
-    /\b(?:musical tone|subtle melody|soft melody|gentle melody|musical layer|music bed|warm musical)\b/i.test(recentUserText);
-  const durationMatch = recentUserText.match(/\b(\d{1,2}(?:\.\d+)?)\s*[- ]?(?:seconds?|secs?|s)\b/i);
+
+  // A new creator brief is authoritative. Do not scan older user turns:
+  // doing so can resurrect a previous soundscape and overwrite this request.
+  const brief = context.message;
+  const explicitlyNoTone = /\b(?:no|without|remove|exclude|don't include|do not include)\b[\s\S]{0,65}\b(?:background\s+)?(?:music|musical tone|melody|musical layer|tone|backing track)\b/i.test(brief);
+  const explicitlyWantsTone = !explicitlyNoTone && /\b(?:include|add|with|use|have|subtle|soft|gentle|warm|play|feature)\b[\s\S]{0,65}\b(?:musical tone|music|melody|musical layer|musical bed|tonal layer|musical progression|guitar|piano|strings|flute|brass|bass|drums)\b/i.test(brief);
+  const durationMatch = brief.match(/\b(\d{1,3}(?:\.\d+)?)\s*[- ]?(?:seconds?|secs?|s)\b/i);
   const requestedDuration = durationMatch ? Math.max(0.5, Math.min(30, Number(durationMatch[1]))) : null;
-  let requestedType: string | null = null;
-  let requestedLayers: string[] = [];
-  if (/\b(sunrise|sunrise over|morning birds|dawn|quiet african landscape|savanna|nature soundscape)\b/.test(lower)) {
-    requestedType = "sunrise"; requestedLayers = ["birds", "wind"];
-  } else if (/\b(birdsong|bird calls?|birds chirping)\b/.test(lower)) requestedType = "birds";
-  else if (/\b(rain|rainfall|drizzle|downpour)\b/.test(lower)) requestedType = "rain";
-  else if (/\b(thunder|thunderstorm)\b/.test(lower)) requestedType = "thunder";
-  else if (/\b(ocean|sea waves?|waves crashing)\b/.test(lower)) requestedType = "ocean";
-  else if (/\b(river|stream|flowing water|waterfall)\b/.test(lower)) requestedType = "water";
-  else if (/\b(fire|flames|crackling)\b/.test(lower)) requestedType = "fire";
-  else if (/\b(footsteps|walking|running steps)\b/.test(lower)) requestedType = "footsteps";
-  else if (/\b(heartbeat|heart beat)\b/.test(lower)) requestedType = "heartbeat";
-  else if (/\b(wind|breeze)\b/.test(lower)) requestedType = "wind";
-  else if (/\b(explosion|blast)\b/.test(lower)) requestedType = "explosion";
-  else if (/\b(laser|sci-fi|science fiction)\b/.test(lower)) requestedType = "laser";
-  else if (/\b(whoosh|swoosh|transition)\b/.test(lower)) requestedType = "whoosh";
-  else if (/\b(engine|motor|vehicle)\b/.test(lower)) requestedType = "engine";
-  else if (/\b(door|latch|creak)\b/.test(lower)) requestedType = "door";
-  else if (/\b(soft piano|piano tone)\b/.test(lower)) requestedType = "piano";
+
   const layerRules: Array<[RegExp, string]> = [
-    [/\\b(?:birdsong|bird calls?|birds chirping|morning birds)\\b/i, "birds"],
-    [/\\b(?:wind|breeze)\\b/i, "wind"],
-    [/\\b(?:rain|rainfall|drizzle|downpour)\\b/i, "rain"],
-    [/\\b(?:thunder|thunderstorm)\\b/i, "thunder"],
-    [/\\b(?:ocean|sea waves?|waves crashing)\\b/i, "ocean"],
-    [/\\b(?:river|stream|flowing water|waterfall)\\b/i, "water"],
-    [/\\b(?:fire|flames|crackling)\\b/i, "fire"],
-    [/\\b(?:insects|crickets|cicadas)\\b/i, "insects"],
-    [/\\b(?:crowd|people talking|crowd ambience)\\b/i, "crowd"],
-    [/\\b(?:traffic|cars passing)\\b/i, "traffic"],
-    [/\\b(?:engine|motor)\\b/i, "engine"],
-    [/\\b(?:machinery|machine)\\b/i, "machine"],
-    [/\\b(?:atmospheric drone|low drone)\\b/i, "drone"]
+    [/\b(?:birdsong|bird calls?|birds chirping|morning birds)\b/i, "birds"],
+    [/\b(?:wind|breeze)\b/i, "wind"],
+    [/\b(?:rain|rainfall|drizzle|downpour)\b/i, "rain"],
+    [/\b(?:thunder|thunderstorm)\b/i, "thunder"],
+    [/\b(?:ocean|sea waves?|waves crashing)\b/i, "ocean"],
+    [/\b(?:river|stream|flowing water|waterfall)\b/i, "water"],
+    [/\b(?:fire|flames|crackling)\b/i, "fire"],
+    [/\b(?:insects|crickets|cicadas)\b/i, "insects"],
+    [/\b(?:crowd|people talking|crowd ambience)\b/i, "crowd"],
+    [/\b(?:traffic|cars passing)\b/i, "traffic"],
+    [/\b(?:engine|motor|vehicle)\b/i, "engine"],
+    [/\b(?:machinery|machine)\b/i, "machine"],
+    [/\b(?:atmospheric drone|low drone)\b/i, "drone"],
+    [/\b(?:warm\s+)?laughter|laughing|giggles?\b/i, "laughter"],
+    [/\b(?:crystal|glass chimes?|sparkling chimes?|bell shimmer)\b/i, "crystal"],
+    [/\b(?:tropical guitar|acoustic guitar|guitar riff|guitar)\b/i, "guitar"],
+    [/\b(?:piano|keyboard)\b/i, "piano"],
+    [/\b(?:bass guitar|bassline|bass)\b/i, "bass"],
+    [/\b(?:drum kit|drums|percussion)\b/i, "drums"],
+    [/\b(?:strings|violin|cello|orchestral strings)\b/i, "strings"],
+    [/\b(?:flute|woodwind)\b/i, "flute"],
+    [/\b(?:trumpet|trombone|brass)\b/i, "brass"],
+    [/\b(?:synthesizer|synth)\b/i, "synth"],
+    [/\b(?:applause|clapping)\b/i, "applause"],
+    [/\b(?:dog barking|barking)\b/i, "dog"],
+    [/\b(?:cat meowing|meowing)\b/i, "cat"],
+    [/\b(?:horse neigh|neighing|horse movement)\b/i, "horse"],
+    [/\b(?:footsteps|walking|running steps)\b/i, "footsteps"],
+    [/\b(?:heartbeat|heart beat)\b/i, "heartbeat"],
+    [/\b(?:breathing|breath)\b/i, "breathing"],
+    [/\b(?:glass breaking|shattering)\b/i, "glass"],
+    [/\b(?:metal clang|metal impact)\b/i, "metal"],
+    [/\b(?:door|latch|creak)\b/i, "door"],
+    [/\b(?:alarm|notification beep)\b/i, "alarm"],
+    [/\b(?:laser|sci-fi|science fiction)\b/i, "laser"],
+    [/\b(?:whoosh|swoosh|transition)\b/i, "whoosh"],
+    [/\b(?:explosion|blast)\b/i, "explosion"]
   ];
+
+  const requestedLayers: string[] = [];
   for (const [pattern, layer] of layerRules) {
-    if (pattern.test(recentUserText) && !requestedLayers.includes(layer)) requestedLayers.push(layer);
+    if (pattern.test(brief) && !requestedLayers.includes(layer)) requestedLayers.push(layer);
   }
-  if (requestedType && requestedLayers.includes(requestedType)) {
-    requestedLayers = requestedLayers.filter(layer => layer !== requestedType);
-  }
+
+  let requestedType: string | null = null;
+  if (/\b(sunrise|dawn|savanna|nature soundscape)\b/i.test(brief)) requestedType = "sunrise";
+  else if (/\b(?:rain|rainfall|drizzle|downpour)\b/i.test(brief)) requestedType = "rain";
+  else if (/\b(?:thunder|thunderstorm)\b/i.test(brief)) requestedType = "thunder";
+  else if (/\b(?:ocean|sea waves?|waves crashing)\b/i.test(brief)) requestedType = "ocean";
+  else if (/\b(?:river|stream|flowing water|waterfall)\b/i.test(brief)) requestedType = "water";
+  else if (/\b(?:fire|flames|crackling)\b/i.test(brief)) requestedType = "fire";
+  else if (/\b(?:footsteps|walking|running steps)\b/i.test(brief)) requestedType = "footsteps";
+  else if (/\b(?:heartbeat|heart beat)\b/i.test(brief)) requestedType = "heartbeat";
+  else if (/\b(?:wind|breeze)\b/i.test(brief)) requestedType = "wind";
+  else if (/\b(?:explosion|blast)\b/i.test(brief)) requestedType = "explosion";
+  else if (/\b(?:laser|sci-fi|science fiction)\b/i.test(brief)) requestedType = "laser";
+  else if (/\b(?:whoosh|swoosh|transition)\b/i.test(brief)) requestedType = "whoosh";
+  else if (/\b(?:engine|motor|vehicle)\b/i.test(brief)) requestedType = "engine";
+  else if (/\b(?:door|latch|creak)\b/i.test(brief)) requestedType = "door";
+  else if (/\b(?:piano)\b/i.test(brief)) requestedType = "piano";
+  else if (requestedLayers.length > 1) requestedType = "custom";
+
   const operations = parsed.executionPlan.operations.map(operation => {
     if (operation.studioId !== "audio" || operation.operation !== "create_sound_effect") return operation;
     const parameters = { ...operation.parameters };
@@ -5534,9 +5554,12 @@ function applyAudioCreativeIntent(
       parameters.durationSeconds = requestedDuration;
     }
     if (requestedLayers.length) parameters.layers = requestedLayers;
-    if (explicitlyWantsTone && !explicitlyNoTone) {
+    if (explicitlyNoTone) {
+      parameters.musicalTone = false;
+      parameters.noBackgroundMusic = true;
+    } else if (explicitlyWantsTone) {
       parameters.musicalTone = true;
-      parameters.tone = "subtle-musical";
+      parameters.tone = "creator-directed musical layer";
     }
     return { ...operation, parameters };
   });
