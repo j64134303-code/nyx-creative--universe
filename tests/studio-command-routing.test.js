@@ -41,6 +41,9 @@ test("planner aliases normalize to real registered engines before dispatch",()=>
  }
  const normalized=normalizeStudioOperationDependencies(cases.map(([studio,plannerName])=>({studioId:studio,operation:plannerName,parameters:{},dependsOn:[]})));
  assert.deepEqual(normalized.map(item=>item.operation),cases.map(item=>item[2]));
+ const audioSearch = normalizeStudioOperations([{ studioId: "audio", operation: "searchAudio", parameters: { query: "African sunrise ambience" } }]);
+ assert.deepEqual(audioSearch.map(item => [item.studioId, item.operation]), [["research", "search_audio"]]);
+ assert.deepEqual(normalizeStudioOperations([{ studioId: "film", operation: "saveProject" }]), []);
 });
 test("film qualityCheck is folded into the real render verification instead of dispatched to a missing engine",()=>{
  const jobs=normalizeStudioOperations([
