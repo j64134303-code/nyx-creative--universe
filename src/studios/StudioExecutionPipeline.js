@@ -91,6 +91,48 @@ export function orderStudioOperations(operations, preferredOrder = DEFAULT_STUDI
 
 
 
+const STUDIO_OPERATION_ALIASES = Object.freeze({
+  research: { search: "research_web" },
+  books: { writestory: "write_book" },
+  film: { writescreenplay: "develop_script", qualitycheck: "quality_check" },
+  voice: { synthesizespeech: "generate_voice" },
+  music: { composemusic: "create_beat" },
+  audio: { generatesoundeffects: "create_sound_effect", mixaudio: "mix_audio" },
+  animation: { animatestoryboard: "create_animation" },
+  marketing: { createcampaign: "create_campaign" }
+});
+
+export function normalizeStudioOperationName(studioId, operation) {
+  const raw = String(operation || "").trim();
+  if (!raw) return "";
+  const compact = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const alias = STUDIO_OPERATION_ALIASES[String(studioId || "").toLowerCase()]?.[compact];
+  if (alias) return alias;
+  return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
+}
+
+/** Canonicalize planner aliases before dependency ordering and engine lookup. */
+export function normalizeStudioOperations(operations) {
+  const normalized = (Array.isArray(operations) ? operations : []).map(operation => ({
+    ...operation,
+    operation: normalizeStudioOperationName(operation?.studioId, operation?.operation)
+  }));
+  const hasRender = normalized.some(operation =>
+    operation?.studioId === "film" && ["render_video", "generate_video"].includes(operation.operation)
+  );
+  const qualityCheckRequested = normalized.some(operation =>
+    operation?.studioId === "film" && operation.operation === "quality_check"
+  );
+  const executable = normalized.filter(operation =>
+    !(hasRender && operation?.studioId === "film" && operation.operation === "quality_check")
+  );
+  return qualityCheckRequested && hasRender
+    ? executable.map(operation => operation?.studioId === "film" && ["render_video", "generate_video"].includes(operation.operation)
+      ? { ...operation, parameters: { ...(operation.parameters || {}), qualityCheckRequested: true } }
+      : operation)
+    : executable;
+}
+
 /**
  * A failed Books deliverable must not cancel unrelated production studios.
  * Audiobook Production is the only studio whose core output strictly requires
@@ -99,7 +141,7 @@ export function orderStudioOperations(operations, preferredOrder = DEFAULT_STUDI
  * instead of being mistaken for a studio ID.
  */
 export function normalizeStudioOperationDependencies(operations) {
-  const source = Array.isArray(operations) ? operations : [];
+  const source = normalizeStudioOperations(operations);
   const knownStudios = new Set([
     "film", "music", "books", "voice", "games", "marketing",
     "characters", "audio", "animation", "comedy", "audiobooks", "research"
