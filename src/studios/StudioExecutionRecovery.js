@@ -59,7 +59,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
   if (!allowConversationMismatch && (!snapshot?.conversationId || snapshot.conversationId !== conversationId)) return null;
   if (!snapshot?.baseExecution?.plan?.operations?.length) return null;
 
-  const ledgerOperations = runRows.map(row => {
+  const rawLedgerOperations = runRows.map(row => {
     const saved = row.details?.operationSnapshot;
     if (!saved?.studioId || !saved?.operation) return null;
     return {
@@ -79,6 +79,29 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       }
     };
   }).filter(Boolean);
+
+  // Legacy plans may record both a camelCase alias and its canonical engine
+  // operation. Collapse them by normalized identity so a successful equivalent
+  // is preserved and never generated again during recovery.
+  const operationGroups = new Map();
+  for (const operation of rawLedgerOperations) {
+    const key = operation.studioId + ":" + operation.operation;
+    if (!operationGroups.has(key)) operationGroups.set(key, []);
+    operationGroups.get(key).push(operation);
+  }
+  const recoveryStatusRank = status => ({
+    succeeded: 5,
+    planned: 4,
+    dispatched: 3,
+    failed: 2,
+    skipped: 1
+  }[status] || 0);
+  const ledgerOperations = [...operationGroups.values()].map(group =>
+    group.sort((a, b) =>
+      recoveryStatusRank(b.ledgerState.status) - recoveryStatusRank(a.ledgerState.status) ||
+      String(b.ledgerExecutionId).localeCompare(String(a.ledgerExecutionId))
+    )[0]
+  );
   if (!ledgerOperations.length) return null;
 
   const rowByExecutionId = new Map(runRows.map(row => [row.execution_id, row]));
