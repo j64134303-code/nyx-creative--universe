@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState}from"react";
 import{listProjectAssets,saveProjectAsset,importResearchMedia}from"./ProjectAssets";
 import{mixAudioTracks,SOUND_EFFECTS}from"./AudioStudioEngine";
-import{SOUND_DESIGN_LAYERS}from"./AudioSoundDesignEngine";
+import{SOUND_DESIGN_LAYERS}from"./AudioSoundCatalog";
 const AUDIO_CHOICES=[...SOUND_EFFECTS.filter(item=>item.id!=="custom"),...SOUND_DESIGN_LAYERS.filter(item=>!SOUND_EFFECTS.some(existing=>existing.id===item.id))];
 const REAL_AUDIO_LICENSES=new Set(["cc0","pdm","by","by-sa"]);
 function audioLayerQuery(layer){
