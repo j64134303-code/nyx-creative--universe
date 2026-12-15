@@ -5,6 +5,12 @@ const DEFAULT_STUDIO_ORDER = [
   "animation", "comedy", "film", "games", "audiobooks", "marketing"
 ];
 
+export function hasRecoverableStudioRun(rows) {
+  return (Array.isArray(rows) ? rows : []).some(row =>
+    ["planned", "dispatched", "failed", "skipped"].includes(String(row?.status || ""))
+  );
+}
+
 function rowAssets(row, assets) {
   const ids = new Set(Array.isArray(row?.asset_ids) ? row.asset_ids : []);
   return (Array.isArray(assets) ? assets : []).filter(asset =>
