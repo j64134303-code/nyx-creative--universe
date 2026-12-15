@@ -5630,6 +5630,26 @@ function buildCompactStudioExecutorContract(): string {
   ].join("\n");
 }
 
+function buildDeterministicAudioFallback(context: RequestContext): NYXStructuredOutput | null {
+  if (context.studio.id !== "audio") return null;
+  const message = String(context.message || "");
+  const requestsAudio = /\b(?:create|make|produce|generate|record|build|mix|compose)\b/i.test(message) &&
+    /\b(?:audio|sound|soundscape|ambience|ambiance|recording|wav|roar|birdsong|birds|wind|thunder|percussion|insects|leaves|guitar)\b/i.test(message);
+  if (!requestsAudio) return null;
+  const durationMatch = message.match(/\b(\d{1,3})\s*[- ]?\s*(?:seconds?|secs?)\b/i);
+  const durationSeconds = Math.max(1, Math.min(180, Number(durationMatch?.[1]) || 30));
+  const vocabulary = ["birds", "birdsong", "insects", "wind", "thunder", "lion roar", "lion", "rustling grass", "leaves", "cinematic percussion", "percussion", "guitar", "rain", "water", "ocean", "owl", "elephant", "fire", "footsteps", "crowd", "laughter", "crystal chimes", "piano", "strings", "flute", "brass"];
+  const layers = [...new Set(vocabulary.filter(layer => new RegExp("\\b" + layer + "\\b", "i").test(message)))].slice(0, 8);
+  if (!layers.length) layers.push("ambience");
+  return {
+    response: "NYX is generating and saving your audio now.",
+    summary: "Create and save an authentic licensed-recording soundscape.",
+    deliverables: [], sources: [], followUpQuestion: null, productionStatus: "preparing",
+    memoryUpdate: null, projectCanon: null,
+    executionPlan: { mode: "create", leadStudio: "audio", supportingStudios: [], preserveExistingAssets: false, researchRequired: false,
+      operations: [{ studioId: "audio", operation: "create_sound_effect", parameters: { title: "NYX Audio Soundscape", query: message, layers, durationSeconds, preserveAttribution: true, sourceRequirement: "genuine licensed recordings only", noSyntheticSubstitution: true }, dependsOn: [] }], clarification: null }
+  };
+}
 function buildDeterministicAllStudioFallback(
   context: RequestContext
 ): NYXStructuredOutput | null {
@@ -6054,6 +6074,16 @@ async function generateNYXStructuredResponse(
     }
   }
 
+  // Never strand an explicit Audio Production request because the AI returned
+  // a roster/prose answer instead of the executable work-order JSON.
+  if (context.studio.id === "audio" && parsed.executionPlan.operations.length === 0) {
+    const fallback = buildDeterministicAudioFallback(context);
+    if (fallback) {
+      parsed = fallback;
+      result = { ...result, content: JSON.stringify(fallback) };
+      console.warn("NYX planner returned no Audio operation; deterministic Audio work-order recovery applied.");
+    }
+  }
   // A creator who explicitly requests all twelve studios should never fall
   // back to a Film-only timeline merely because both AI planning attempts
   // failed. Use a deterministic, registry-backed plan; normal executor/save
