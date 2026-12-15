@@ -14,6 +14,13 @@ const components=[
  ["comedy","ComedyProductionWorkspace"],["research","ResearchProductionWorkspace"]
 ];
 
+test("explicit Audio requests recover an executable operation when the planner returns a roster",()=>{
+ assert.match(core,/function buildDeterministicAudioFallback\(context: RequestContext\)/);
+ assert.match(core,/context\.studio\.id === "audio" && parsed\.executionPlan\.operations\.length === 0/);
+ assert.match(core,/operation: "create_sound_effect"/);
+ assert.match(core,/sourceRequirement: "genuine licensed recordings only"/);
+});
+
 test("research handoffs are semantic and execute inside the requesting studio project",()=>{
  const research=readFileSync(new URL("../src/studios/ResearchProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.doesNotMatch(core,/const RESEARCH_KEYWORDS/);
