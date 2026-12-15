@@ -51,3 +51,19 @@ test("Audio mix waits for authentic recording creation and never treats Research
  assert.doesNotMatch(pipeline,/hasOperation\("audio", \["create_sound_effect", "search_audio"\]\)/);
  assert.match(pipeline,/authentic-recording-sound-design-mix/);
 });
+
+test("Openverse Jamendo recordings are accepted only through the HTTPS host allowlist",()=>{
+ assert.match(core,/host === "jamendo\\.com" \|\| host\.endsWith\("\\.jamendo\\.com"\)/);
+ assert.match(core,/value\.protocol === "https:" && !value\.username && !value\.password/);
+});
+
+test("Audio search retries bounded transient failures and source imports fall through candidates",()=>{
+ assert.match(workspace,/for\(let attempt=0;attempt<3;attempt\+\+\)/);
+ assert.match(workspace,/response\.headers\.get\("retry-after"\)/);
+ assert.match(workspace,/return results\.slice\(0,8\)/);
+ assert.match(workspace,/for\(const source of candidates\)/);
+ assert.match(workspace,/The saved source could not be read back/);
+ assert.match(workspace,/if\(!accepted\)throw new Error/);
+ assert.match(workspace,/sourceRecords:imported\.map/);
+ assert.match(workspace,/sourceKind:"authentic-licensed-recordings"/);
+});
