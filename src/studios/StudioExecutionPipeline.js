@@ -134,7 +134,11 @@ export function normalizeStudioOperationDependencies(operations) {
           if (hasOperation("voice", [name])) optional.push("voice:" + name);
         }
       }
-      if (hasOperation("audio", ["create_sound_effect"])) optional.push("audio:create_sound_effect");
+      if (hasOperation("audio", ["create_sound_effect", "search_audio"])) {
+        for (const name of ["create_sound_effect", "search_audio"]) {
+          if (hasOperation("audio", [name])) optional.push("audio:" + name);
+        }
+      }
     }
 
     return {
@@ -184,7 +188,7 @@ export function selectAudioMixSourceAssets(assets) {
   );
   const effects = unique.filter(asset =>
     asset.studio_id === "audio" &&
-    asset.metadata?.deliverableType === "generated-sound-effect"
+    ["generated-sound-effect", "authentic-recording-sound-design-mix"].includes(asset.metadata?.deliverableType)
   );
   return [...selectedMusic, ...voice, ...effects].slice(0, 12);
 }
