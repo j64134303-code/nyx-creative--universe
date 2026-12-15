@@ -73,7 +73,7 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
  const make=async()=>{setError("");setStatus("");setBusy(true);try{const created=await createAuthenticRecording({layers:[type],durationSeconds:duration,brief:type});setStatus("Real licensed recording sourced, mixed and saved to NYX Project Files.");}catch(e){setError(e.message||"NYX could not source authentic audio.");}finally{setBusy(false);}};
  useEffect(()=>{
   if(!execution?.id||execution.studioId!=="audio"||handledExecution.current===execution.id)return;
-  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="audio"&&["create_sound_effect","search_audio","mix_audio"].includes(item.operation));
+  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="audio"&&["create_sound_effect","mix_audio"].includes(item.operation));
   if(!op)return;
   const p=op.parameters||{};
   if(op.operation==="mix_audio"&&!projectId){const reason="Audio mixing needs a saved NYX project with source audio files.";setMixError(reason);handledExecution.current=execution.id;onOperationFailed?.({studioId:"audio",operation:op.operation,error:reason});return;}
@@ -106,7 +106,7 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
      setTracks(loaded);setMixResult(mixed);setMixUrl(URL.createObjectURL(mixed.blob));
      const file=new File([mixed.blob],"nyx-audio-mix.wav",{type:"audio/wav"});
      const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"multitrack-stereo-mix-wav",trackCount:mixed.trackCount,durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,peak:mixed.peakAfter,sourceAssetIds:loaded.map(track=>track.sourceAssetId),engine:"NYX offline multitrack mixer",createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}});
-     await onProjectSaved?.(asset,execution.id);setStatus("Audio Studio mixed "+loaded.length+" assigned project track(s), rendered stereo WAV and saved the result to Project Files.");onOperationCompleted?.({studioId:"audio",operation:op.operation==="search_audio"?"create_sound_effect":op.operation});
+     await onProjectSaved?.(asset,execution.id);setStatus("Audio Studio mixed "+loaded.length+" assigned project track(s), rendered stereo WAV and saved the result to Project Files.");onOperationCompleted?.({studioId:"audio",operation:op.operation});
     }catch(err){setMixError(err.message||"NYX could not complete the requested audio mix.");setStatus("");onOperationFailed?.({studioId:"audio",operation:op.operation,error:err.message||"Audio mix failed."});}
     finally{setMixBusy(false);}
    })();
