@@ -106,7 +106,7 @@ export function generateSoundEffect({type="impact",duration=3,intensity=0.7,musi
   if(layerSet.has("applause")){const pulse=.5+.5*Math.sin(t*17+Math.sin(t*2)*2);x+=(n>.35?n*.18:0)*pulse;}
   if(layerSet.has("dog")){const q=t%1.7;if(q<.16|| (q>.38&&q<.54))x+=(Math.sin(2*Math.PI*115*t)+n*.18)*Math.exp(-(q%0.3)*12)*.24;}
   if(layerSet.has("cat")){const q=t%2.2;if(q<.9)x+=Math.sin(2*Math.PI*(520+90*Math.sin(q*3))*t)*Math.sin(Math.PI*q/.9)*.12;}
-  if(!noBackgroundMusic&&(musicalTone||layerSet.has("music")||layerSet.has("musicaltone")){const e=Math.min(1,p*5)*Math.min(1,(1-p)*5),chord=(Math.sin(2*Math.PI*220*t)+Math.sin(2*Math.PI*277.18*t)*.72+Math.sin(2*Math.PI*329.63*t)*.52)/2.24;x+=chord*.2*e*(.72+.28*Math.sin(Math.PI*p));}
+  if(!noBackgroundMusic&&(musicalTone||layerSet.has("music")||layerSet.has("musicaltone"))){const e=Math.min(1,p*5)*Math.min(1,(1-p)*5),chord=(Math.sin(2*Math.PI*220*t)+Math.sin(2*Math.PI*277.18*t)*.72+Math.sin(2*Math.PI*329.63*t)*.52)/2.24;x+=chord*.2*e*(.72+.28*Math.sin(Math.PI*p));}
   out[i]=Math.tanh(x*gain)*fade;
  }
  let peak=0;for(let i=0;i<out.length;i++)peak=Math.max(peak,Math.abs(out[i]));
