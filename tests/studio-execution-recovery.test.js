@@ -96,6 +96,18 @@ test("cross-project resume can select a unique recoverable run without a title",
   assert.equal(result.status, "selected");
   assert.equal(result.candidate.projectId, "audio-project");
 });
+
+test("untitled resume refuses to guess when a project has multiple unfinished runs", () => {
+  const first = ledgerRow("audio", "create_sound_effect", "failed", {
+    project_id: "one-project", production_run_id: "run-a", created_at: "2026-12-15T14:00:00.000Z"
+  });
+  const second = ledgerRow("voice", "generate_voice", "planned", {
+    project_id: "one-project", production_run_id: "run-b", created_at: "2026-12-15T13:00:00.000Z"
+  });
+  const result = resolveRecoverableProjectRun([[first], [second]], "");
+  assert.equal(result.status, "ambiguous");
+  assert.equal(result.candidate, null);
+});
 test("Books completion is recovered only when both the manuscript and EPUB are saved and handoff-ready", () => {
   const row = ledgerRow("books", "write_book", "dispatched", {
     handoff_ready: true,
