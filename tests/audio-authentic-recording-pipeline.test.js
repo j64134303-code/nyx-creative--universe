@@ -61,7 +61,7 @@ test("Audio search retries bounded transient failures and source imports fall th
  assert.match(workspace,/for\(let attempt=0;attempt<2;attempt\+\+\)/);
  assert.match(workspace,/response\.headers\.get\("retry-after"\)/);
  assert.match(workspace,/return results\.slice\(0,4\)/);
- assert.match(workspace,/for\(const source of candidates\)/);
+ assert.match(workspace,/for\(const item of candidates\)/);
  assert.match(workspace,/The saved source could not be read back/);
  assert.match(workspace,/if\(!accepted\)throw new Error/);
  assert.match(workspace,/sourceRecords:imported\.map/);
