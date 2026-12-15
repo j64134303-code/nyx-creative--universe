@@ -5472,6 +5472,19 @@ function applyAudioCreativeIntent(
   context: RequestContext,
   parsed: NYXStructuredOutput
 ): NYXStructuredOutput {
+  // Older planners may still emit audio:search_audio. Research owns search_audio;
+  // normalize that legacy assignment to Audio's connected recording workflow.
+  parsed = {
+    ...parsed,
+    executionPlan: {
+      ...parsed.executionPlan,
+      operations: parsed.executionPlan.operations.map(operation =>
+        operation.studioId === "audio" && operation.operation === "search_audio"
+          ? { ...operation, operation: "create_sound_effect" }
+          : operation
+      )
+    }
+  };
   const hasAudioSoundOperation = parsed.executionPlan.operations.some(operation => operation.studioId === "audio" && operation.operation === "create_sound_effect");
   if (context.studio.id !== "audio" && !hasAudioSoundOperation) return parsed;
 
@@ -5829,7 +5842,7 @@ function completeExplicitAllStudioExecutionPlan(
     games: ["create_game"],
     marketing: ["create_campaign"],
     characters: ["generate_character"],
-    audio: ["create_sound_effect", "search_audio"],
+    audio: ["create_sound_effect"],
     animation: ["create_animation"],
     comedy: ["write_sketch", "write_standup", "write_comedy_scene"],
     audiobooks: ["narrate_chapter"],
