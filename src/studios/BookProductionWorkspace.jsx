@@ -59,7 +59,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
         projectId, studioId: "books", file, assetType: "document",
         metadata: { deliverableType: "ebook-epub", title: book.title, author: book.author, language: book.language, chapterCount: book.chapters.length, exportVersion: 1 }
       });
-      onProjectSaved?.(asset);
+      await onProjectSaved?.(asset);
       setStatus("Saved " + file.name + " to this NYX project's Files.");
     } catch (err) { setError(err.message || "NYX could not save the book."); }
     finally { setBusy(""); }
@@ -133,7 +133,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
         projectId, studioId: "books", file, assetType: "document",
         metadata: { deliverableType: "editable-book-manuscript", title: book.title, author: book.author, chapterCount: book.chapters.length }
       });
-      onProjectSaved?.(asset);
+      await onProjectSaved?.(asset);
       setStatus("Manuscript saved to NYX Project Files.");
     } catch (err) { setError(err.message || "NYX could not save the manuscript."); }
     finally { setBusy(""); }
