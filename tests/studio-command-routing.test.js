@@ -543,9 +543,9 @@ test("Audiobook is an explicit-completion studio so multi-chapter narration cann
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks"\]\.includes\(operation\.studioId\)/);
  assert.ok(workspace.includes("onOperationCompleted={result => handleStudioOperationCompleted"));
  const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
- assert.ok(audiobook.includes("await onProjectSaved?.(asset, execution.id)"));
+ assert.ok(audiobook.includes("await confirmStudioAssetHandoff(onProjectSaved, asset, execution.id)"));
  assert.ok(audiobook.includes('onOperationCompleted?.({studioId:"audiobooks",operation:operation.operation})'));
- assert.ok(audiobook.includes("await onProjectSaved?.(fullAsset, execution.id)"));
+ assert.ok(audiobook.includes("await confirmStudioAssetHandoff(onProjectSaved, fullAsset, execution.id)"));
 });
 
 
@@ -589,7 +589,7 @@ test("Audio Production sources real instrumental recordings for requested musica
  assert.ok(core.includes("parameters.musicalTone = true"));
  assert.ok(core.includes("parameters.noBackgroundMusic = true"));
  assert.ok(core.includes("parsed = applyAudioCreativeIntent(context, parsed)"));
- assert.ok(audio.includes("await onProjectSaved?.(asset,execution.id)"));
+ assert.ok(audio.includes("await confirmStudioAssetHandoff(onProjectSaved, asset,execution.id)"));
  assert.ok(audio.includes('onOperationCompleted?.({studioId:"audio",operation:op.operation})'));
 });
 
