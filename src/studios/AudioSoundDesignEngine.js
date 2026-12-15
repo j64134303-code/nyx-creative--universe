@@ -101,7 +101,7 @@ export function renderSoundDesign({duration=8,intensity=.7,sampleRate=22050,laye
  const count=Math.floor(sr*seconds);
  if(count>sr*30)throw new Error("Audio render exceeds the 30-second safety limit.");
  const out=new Float32Array(count),seed={x:0x6d2b79f5};let peak=0;
- for(let i=0;i<count;i++){const t=i/sr;let x=0;for(let j=0;j<chosen.length;j++)x+=layerSample(chosen[j],t,seconds,seed)/(Math.sqrt(chosen.length)*1.3);if(!noBackgroundMusic&&moodKey!=="neutral")x+=moodSample(moodKey,t,seconds)*.65;else if(moodKey!=="neutral")x+=moodSample(moodKey,t,seconds)*.48;const fade=Math.min(1,t/.12)*Math.min(1,(seconds-t)/Math.min(.8,seconds*.18));out[i]=Math.tanh(x*gain*1.7)*fade;peak=Math.max(peak,Math.abs(out[i]));}
+ for(let i=0;i<count;i++){const t=i/sr;let x=0;for(let j=0;j<chosen.length;j++)x+=layerSample(chosen[j],t,seconds,seed)/(Math.sqrt(chosen.length)*1.3);if(moodKey!=="neutral"){const emotional=moodSample(moodKey,t,seconds);if(noBackgroundMusic){const profile=MOODS[moodKey];const curve=profile.curve==="rise"?t/seconds:profile.curve==="fall"?1-t/seconds:profile.curve==="fade"?1-t/seconds:.65;x+=hashNoise(seed)*profile.air*Math.max(0,curve)*.55;}else{x+=emotional*.65;}}const fade=Math.min(1,t/.12)*Math.min(1,(seconds-t)/Math.min(.8,seconds*.18));out[i]=Math.tanh(x*gain*1.7)*fade;peak=Math.max(peak,Math.abs(out[i]));}
  if(peak>0)for(let i=0;i<count;i++)out[i]=out[i]/peak*.78;
  return {blob:encodeWav(out,sr),durationSeconds:seconds,sampleRate:sr,type,mood:moodKey,layers:chosen,noBackgroundMusic,renderMode:"procedural-sound-design",sourceKind:"synthesized-not-field-recording",peak};
 }
