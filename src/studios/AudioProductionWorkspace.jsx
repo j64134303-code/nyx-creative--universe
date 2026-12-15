@@ -89,9 +89,11 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
    throw new Error("No playable licensed recording for "+layer+" after "+candidates.length+" candidates. "+failures.slice(0,3).join(" | "));
   }));
   for(const item of layerResults){loaded.push(item.track);imported.push(item.record);}
-  const mixed=mixAudioTracks(loaded,{sampleRate:22050,normalize:true,peakLimit:Math.max(.2,Math.min(.98,Number(intensity)||.7)),maxDurationSeconds:Math.max(1,Math.min(180,Number(durationSeconds)||30))});
+  const targetDuration=Math.max(1,Math.min(180,Number(durationSeconds)||30));
+  loaded.push({id:"duration-anchor",name:"Timeline duration",channels:[new Float32Array(Math.ceil(targetDuration*16000))],sampleRate:16000,memoryBytes:Math.ceil(targetDuration*16000)*4,gain:0,pan:0,startSeconds:0,muted:false});
+  const mixed=mixAudioTracks(loaded,{sampleRate:22050,normalize:true,peakLimit:Math.max(.2,Math.min(.98,Number(intensity)||.7)),maxDurationSeconds:targetDuration});
   const file=new File([mixed.blob],"nyx-authentic-sound-design.wav",{type:"audio/wav"});
-  const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"authentic-recording-sound-design-mix",durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,sourceAssetIds:loaded.map(track=>track.sourceAssetId),sourceRecords:imported.map(({layer,sourceTitle,creator,license,licenseUrl,attribution})=>({layer,sourceTitle,creator,license,licenseUrl,attribution})),sourceKind:"authentic-licensed-recordings",renderMode:"recorded-source-mix",createdFromChat:Boolean(executionId),productionRunId,studioExecutionId:executionId,studioOperation:operation}});
+  const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"authentic-recording-sound-design-mix",durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,sourceAssetIds:loaded.map(track=>track.sourceAssetId).filter(Boolean),sourceRecords:imported.map(({layer,sourceTitle,creator,license,licenseUrl,attribution})=>({layer,sourceTitle,creator,license,licenseUrl,attribution})),sourceKind:"authentic-licensed-recordings",renderMode:"recorded-source-mix",createdFromChat:Boolean(executionId),productionRunId,studioExecutionId:executionId,studioOperation:operation}});
   const handoffAccepted=await onProjectSaved?.(asset,executionId);
   if(executionId&&handoffAccepted===false)throw new Error("The authentic recording was saved, but NYX rejected the production handoff.");
   const next={blob:mixed.blob,durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,layers:uniqueLayers,sourceKind:"authentic-licensed-recordings"};
