@@ -1694,7 +1694,16 @@ export default function StudioWorkspace({
         let recoveredQueue = null;
         let recoveredAssets = [];
         const eligibleRunGroups = [...groupedRuns.values()].filter(runRows => hasRecoverableStudioRun(runRows));
-        for (const runRows of eligibleRunGroups) {
+        const requestedProjectRunTitle = finalCreatorMessage.match(/[“"']([^”"']{2,100})[”"']/)?.[1]?.trim() || "";
+        const projectRunResolution = resolveRecoverableProjectRun(eligibleRunGroups, requestedProjectRunTitle);
+        if (projectRunResolution.status === "ambiguous") {
+          setError("This project has multiple unfinished production runs. Specify the production title to resume; no new run was created.");
+          return;
+        }
+        const selectedRunRows = projectRunResolution.status === "selected"
+          ? projectRunResolution.candidate.rows
+          : null;
+        for (const runRows of selectedRunRows ? [selectedRunRows] : []) {
           const candidate = buildStudioRecoveryQueue({
             rows: runRows, assets: [], projectId: projectForRequest, conversationId: activeConversationId
           });
@@ -1708,15 +1717,12 @@ export default function StudioWorkspace({
             break;
           }
         }
-        // Explicit Continue is scoped to the currently open project. If that
-        // project has exactly one recoverable versioned run, allow its original
-        // chat ID to differ (for example, after reopening the project from
-        // Projects). Never guess when multiple unfinished runs exist.
-        if (!recoveredQueue && eligibleRunGroups.length === 1) {
-          const onlyRunRows = eligibleRunGroups[0];
+        // If the selected versioned run belongs to this project but its
+        // original chat ID differs, explicit Continue may still recover it.
+        if (!recoveredQueue && selectedRunRows) {
           recoveredAssets = await listProjectAssets({ projectId: projectForRequest });
           const projectScopedQueue = buildStudioRecoveryQueue({
-            rows: onlyRunRows, assets: recoveredAssets, projectId: projectForRequest,
+            rows: selectedRunRows, assets: recoveredAssets, projectId: projectForRequest,
             conversationId: activeConversationId, allowConversationMismatch: true
           });
           if (projectScopedQueue && (projectScopedQueue.operations.length || projectScopedQueue.filmCommand)) {
