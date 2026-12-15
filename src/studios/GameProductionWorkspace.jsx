@@ -28,7 +28,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    setBusy(true);setError("");setStatus("Saving the complete game concept to NYX Project Files…");
    const file=new File([concept.content],fileName(conceptTitle)+".md",{type:"text/markdown;charset=utf-8"});
    saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"game-concept",title:conceptTitle,engine:"NYX Games Studio",createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}})
-    .then(asset=>{onProjectSaved?.(asset,execution.id);setStatus("Game concept saved to NYX Project Files.");})
+    .then(async asset=>{await onProjectSaved?.(asset,execution.id);setStatus("Game concept saved to NYX Project Files.");})
     .catch(err=>{const reason=err.message||"Game concept could not be saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .finally(()=>setBusy(false));
    return;
@@ -63,12 +63,12 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   const generated=buildGameFile(next);setPreviewHtml(generated);setPreview(true);setStatus("Playable game generated from your chat instruction. Saving it to NYX…");
   if(projectId){setBusy(true);const file=new File([generated],fileName(next.title)+".html",{type:"text/html;charset=utf-8"});
    saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"playable-html5-game",gameMode:next.mode,difficulty:next.difficulty,engine:"NYX Canvas 2D",standalone:true,createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}})
-    .then(asset=>{onProjectSaved?.(asset,execution.id);setStatus("Playable game generated from chat and saved to NYX Project Files.");})
+    .then(async asset=>{await onProjectSaved?.(asset,execution.id);setStatus("Playable game generated from chat and saved to NYX Project Files.");})
     .catch(err=>{const reason=err.message||"Game generated but could not be saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .finally(()=>setBusy(false));
   }else {const reason="No project is available to save the generated game.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});}
  },[execution,projectId,onProjectSaved]);
- const save=async()=>{setError("");setStatus("");if(!projectId){setError("Send a message in this studio first so NYX can create your project.");return;}setBusy(true);try{const file=new File([buildGameFile(options)],name+".html",{type:"text/html;charset=utf-8"});const asset=await saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"playable-html5-game",gameMode:mode,difficulty,engine:"NYX Canvas 2D",standalone:true}});onProjectSaved?.(asset);setStatus("Playable game saved to NYX Project Files.");}catch(err){setError(err.message||"NYX could not save the game.");}finally{setBusy(false);}};
+ const save=async()=>{setError("");setStatus("");if(!projectId){setError("Send a message in this studio first so NYX can create your project.");return;}setBusy(true);try{const file=new File([buildGameFile(options)],name+".html",{type:"text/html;charset=utf-8"});const asset=await saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"playable-html5-game",gameMode:mode,difficulty,engine:"NYX Canvas 2D",standalone:true}});await onProjectSaved?.(asset);setStatus("Playable game saved to NYX Project Files.");}catch(err){setError(err.message||"NYX could not save the game.");}finally{setBusy(false);}};
  return <section className="nyx-game-workspace" aria-label="Game production workspace">
  <style>{`
  .nyx-game-workspace{margin:10px 12px 12px;padding:13px;border:1px solid #49365f;border-radius:13px;background:#120d1a;color:#eee6f7}
