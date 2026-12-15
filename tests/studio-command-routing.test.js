@@ -682,3 +682,14 @@ test("Studio execution surfaces the actual engine error instead of hiding it beh
  assert.match(workspace,/setError\(result\?\.error \|\| result\?\.message/);
  assert.match(workspace,/error_message: String\(result\.error \|\| result\.message/);
 });
+
+test("Film fallback allowlist retains every supported operation without duplicate keys",()=>{
+ const start=core.indexOf("const fallbackOperationAllowlist:");
+ const end=core.indexOf("\n  };",start);
+ assert.ok(start>=0&&end>start,"Film fallback allowlist is missing");
+ const allowlist=core.slice(start,end);
+ assert.equal((allowlist.match(/^\s*film:/gm)||[]).length,1,"Film fallback key must be unique");
+ for(const operation of ["develop_script","create_timeline","render_video","generate_video","edit_timeline","create_storyboard"]){
+  assert.ok(allowlist.includes(operation),"Film fallback lost "+operation);
+ }
+});
