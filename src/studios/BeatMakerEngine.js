@@ -70,7 +70,7 @@ function wavBlob(samples,sampleRate){
 
 export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,sampleRate=44100}={}){
   const groove=GROOVES[genre]||GROOVES["hip-hop"];
-  const tempo=clamp(bpm,50,200),barCount=clamp(bars,1,16),swingAmount=clamp(swing,0,0.6);
+  const tempo=clamp(bpm,50,200),barCount=clamp(bars,1,64),swingAmount=clamp(swing,0,0.6);
   const sr=clamp(sampleRate,22050,48000);
   const beatSeconds=60/tempo,stepSeconds=beatSeconds/4;
   const duration=barCount*4*beatSeconds;
@@ -110,7 +110,7 @@ function addSustain(buffer,start,duration,sampleRate,frequency,volume,wave="sine
  * This is a procedural instrumental draft, not a vocal performance or mastered commercial song.
  */
 export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key="C",scale="minor",sampleRate=44100}={}){
- const tempo=clamp(bpm,50,200),barCount=clamp(bars,4,16),sr=clamp(sampleRate,22050,48000);
+ const tempo=clamp(bpm,50,200),barSeconds=240/tempo,maxBars=Math.max(4,Math.floor(180/barSeconds)),barCount=clamp(bars,4,Math.min(64,maxBars)),sr=clamp(sampleRate,22050,48000);
  const keyName=KEY_MIDI[key]!==undefined?key:"C",scaleName=SCALE_INTERVALS[scale]?scale:"minor",intervals=SCALE_INTERVALS[scaleName];
  const rhythm=generateBeat({genre,bpm:tempo,bars:barCount,swing,master:.68,sampleRate:sr});
  const bass=new Float32Array(rhythm.samples.length),chords=new Float32Array(rhythm.samples.length),melody=new Float32Array(rhythm.samples.length);
