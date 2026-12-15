@@ -326,9 +326,7 @@ test("Audiobook and Game plans use only operations with connected executors",()=
 
 test("orchestration preserves all studios with concrete operations up to the twelve-studio cap",()=>{
  const start=core.indexOf("function buildOrchestrationFromExecutionPlan(");
- const end=core.indexOf("
-
-/* -------------------------",start);
+ const end=core.indexOf("\n\n/* -------------------------",start);
  const orchestration=core.slice(start,end);
  assert.match(orchestration,/\.slice\(0, MAX_SELECTED_STUDIOS - 1\)/);
  assert.match(orchestration,/leadStudioId,\s*\.\.\.supporting,\s*\.\.\.input\.selectedStudios/);
@@ -481,8 +479,7 @@ test("unregistered studio operations are rejected before they can hang the stage
 });
 test("engine diagnostics distinguish connected local renderers from missing external credentials",()=>{
  const start=core.indexOf("async function handleEngineStatusRequest");
- const end=core.indexOf("
-async function handleNYXRequest",start);
+ const end=core.indexOf("\nasync function handleNYXRequest",start);
  const handler=core.slice(start,end);
  assert.match(handler,/id: "music-generation"[\s\S]*status: "built_in_unverified"/);
  assert.match(handler,/id: "audio-production"[\s\S]*status: "built_in_unverified"/);
@@ -767,8 +764,7 @@ test("Studio execution surfaces the actual engine error instead of hiding it beh
 
 test("Film fallback allowlist retains every supported operation without duplicate keys",()=>{
  const start=core.indexOf("const fallbackOperationAllowlist:");
- const end=core.indexOf("
-  };",start);
+ const end=core.indexOf("\n  };",start);
  assert.ok(start>=0&&end>start,"Film fallback allowlist is missing");
  const allowlist=core.slice(start,end);
  assert.equal((allowlist.match(/^\s*film:/gm)||[]).length,1,"Film fallback key must be unique");
