@@ -1,38 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateSoundEffect, mixAudioTracks, SOUND_EFFECTS } from "../src/studios/AudioStudioEngine.js";
+import { generateSoundEffect, mixAudioTracks } from "../src/studios/AudioStudioEngine.js";
 import { renderAnimationFrame, ANIMATION_PRESETS } from "../src/studios/AnimationStudioEngine.js";
 
-test("audio engine produces valid WAV assets for every procedural effect", async()=>{
- for(const effect of SOUND_EFFECTS){
-  const result=generateSoundEffect({type:effect.id,duration:1.5,intensity:.6});
-  assert.equal(result.blob.type,"audio/wav");
-  const bytes=new Uint8Array(await result.blob.arrayBuffer());
-  assert.equal(String.fromCharCode(...bytes.slice(0,4)),"RIFF");
-  assert.equal(String.fromCharCode(...bytes.slice(8,12)),"WAVE");
-  assert.ok(bytes.length>44);
- }
-});
-
-test("audio engine renders multiple requested layers and honors no-background-music",async()=>{
- const result=generateSoundEffect({type:"custom",duration:2,intensity:.7,layers:["laughter","crystal","guitar"],noBackgroundMusic:true,musicalTone:true});
- assert.equal(result.durationSeconds,2);
- assert.equal(result.blob.type,"audio/wav");
- assert.equal(result.noBackgroundMusic,true);
- assert.equal(result.renderMode,"procedural-synthesis");
- assert.deepEqual(result.layers,["laughter","crystal","guitar"]);
- const suppressed=generateSoundEffect({type:"custom",duration:2,intensity:.7,layers:["laughter","crystal","guitar"],noBackgroundMusic:true,musicalTone:false});
- const [a,b]=await Promise.all([result.blob.arrayBuffer(),suppressed.blob.arrayBuffer()]);
- assert.deepEqual(new Uint8Array(a),new Uint8Array(b));
- assert.throws(()=>generateSoundEffect({type:"unrecognized-sound-family",duration:1}),/No generic impact sound was substituted/);
- assert.throws(()=>generateSoundEffect({type:"custom",duration:1,layers:["unimplemented-layer"]}),/No layer was silently omitted/);
-});
-
-test("audio engine clamps duration and produces non-silent samples", async()=>{
- const result=generateSoundEffect({type:"impact",duration:99,intensity:1});
- assert.equal(result.durationSeconds,30);
- const bytes=new Uint8Array(await result.blob.arrayBuffer());
- assert.ok(bytes.slice(44).some(value=>value!==0));
+test("procedural audio generation is disabled and cannot masquerade as a real recording",()=>{
+ assert.throws(()=>generateSoundEffect({type:"birds",duration:2}),/disabled for production/);
+ assert.throws(()=>generateSoundEffect({type:"guitar",duration:2}),/disabled for production/);
 });
 
 test("animation renderer supports every preset and draws into a canvas context",()=>{
