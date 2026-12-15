@@ -110,7 +110,7 @@ function addSustain(buffer,start,duration,sampleRate,frequency,volume,wave="sine
  * This is a procedural instrumental draft, not a vocal performance or mastered commercial song.
  */
 export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key="C",scale="minor",sampleRate=44100}={}){
- const tempo=clamp(bpm,50,200),barSeconds=240/tempo,maxBars=Math.max(4,Math.floor(180/barSeconds)),barCount=clamp(bars,4,Math.min(64,maxBars)),sr=clamp(sampleRate,22050,48000);
+ const tempo=clamp(bpm,50,200),maxBarDuration=240/tempo,maxBars=Math.max(4,Math.floor(180/maxBarDuration)),barCount=clamp(bars,4,Math.min(64,maxBars)),sr=clamp(sampleRate,22050,48000);
  const keyName=KEY_MIDI[key]!==undefined?key:"C",scaleName=SCALE_INTERVALS[scale]?scale:"minor",intervals=SCALE_INTERVALS[scaleName];
  const rhythm=generateBeat({genre,bpm:tempo,bars:barCount,swing,master:.68,sampleRate:sr});
  const bass=new Float32Array(rhythm.samples.length),chords=new Float32Array(rhythm.samples.length),melody=new Float32Array(rhythm.samples.length);
