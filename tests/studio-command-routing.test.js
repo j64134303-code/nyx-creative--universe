@@ -588,30 +588,33 @@ test("Audio Production sources real instrumental recordings for requested musica
 });
 
 
-test("Audio Studio routes the current brief and supports broad sound and instrument layers",()=>{
+test("Audio Studio routes broad sound categories to authentic source search and has no synthetic production fallback",()=>{
  const engine=readFileSync(new URL("../src/studios/AudioStudioEngine.js",import.meta.url),"utf8");
+ const audio=readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
+ const catalog=readFileSync(new URL("../src/studios/AudioSoundCatalog.js",import.meta.url),"utf8");
  const coreSource=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
  for(const type of ["sunrise","birds","wind","rain","thunder","ocean","water","fire","insects","horse","breathing","crowd","traffic","engine","machine","door","glass","metal","clock","alarm","laser","sci-fi","explosion","magic","wind-chimes","piano","laughter","crystal","guitar","bass","drums","strings","flute","brass","synth","applause","dog","cat","custom"]){
-  assert.ok(engine.includes('kind==="'+type+'"')||engine.includes('"'+type+'":')||engine.includes('layerSet.has("'+type+'")'),"missing sound family "+type);
+  assert.ok(engine.includes('id:"'+type+'"'),"missing sound family "+type);
  }
- assert.match(engine,/clamp\(duration,0\.5,30\)/);
- assert.match(engine,/if\(kind==="sunrise"\)\{layerSet\.add\("birds"\);layerSet\.add\("wind"\);\}/);
- assert.match(engine,/layerSet\.has\("guitar"\)/);
- assert.match(engine,/layerSet\.has\("crystal"\)/);
- assert.match(engine,/layerSet\.has\("laughter"\)/);
- assert.match(engine,/noBackgroundMusic/);
- assert.match(engine,/if\(!noBackgroundMusic&&\(musicalTone\|\|layerSet\.has\("music"\)/);
+ for(const type of ["lion","elephant","owl","wolf","hyena","cow","goat","sheep","snake","eagle","chicken","pig","hippo","zebra","guitar","piano","crystal","laughter","wind","leaves","birds"]){
+  assert.ok(catalog.includes('"'+type+'"'),"missing source category "+type);
+ }
+ assert.match(audio,/https:\/\/api\.openverse\.org\/v1\/audio\//);
+ assert.match(audio,/importResearchMedia\(/);
+ assert.match(audio,/sourceKind:"authentic-licensed-recordings"/);
+ assert.doesNotMatch(audio,/renderSoundDesign\(/);
+ assert.doesNotMatch(audio,/generateSoundEffect\(/);
+ assert.match(engine,/Procedural audio generation is disabled for production/);
  const resolver=coreSource.slice(coreSource.indexOf("function applyAudioCreativeIntent"),coreSource.indexOf("/* -------------------------\n   18. RUN THE COMPLETE AI RESPONSE"));
  assert.match(resolver,/const brief = context\.message/);
  assert.doesNotMatch(resolver,/context\.history/);
  assert.match(resolver,/requestedDuration/);
  assert.match(resolver,/parameters\.durationSeconds = requestedDuration/);
  assert.match(resolver,/const layerRules: Array/);
- assert.match(resolver,/\\b\(\?:crystal/);
- assert.match(resolver,/\\b\(\?:tropical guitar/);
+ assert.match(resolver,/\b\(\?:crystal/);
+ assert.match(resolver,/\b\(\?:tropical guitar/);
  assert.match(resolver,/parameters\.noBackgroundMusic = true/);
 });
-
 
 test("Audio chat delivery never substitutes a previous recording for the current request",()=>{
  const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
