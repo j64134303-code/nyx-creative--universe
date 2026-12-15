@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { saveProjectAsset } from "./ProjectAssets";
 import { isStudioDocumentOperation } from "./StudioExecutionPipeline.js";
 
@@ -104,7 +105,7 @@ export default function StudioDocumentWorkspace({ execution, projectId, onProjec
             createdFromChat: true
           }
         });
-        const handoffAccepted = await onProjectSaved?.(asset, execution.id);
+        const handoffAccepted = await confirmStudioAssetHandoff(onProjectSaved, asset, execution.id);
         if (handoffAccepted === false) throw new Error("The document was uploaded, but NYX rejected its verified project handoff.");
         if (studioId === "music" || studioId === "books") {
           await onOperationCompleted?.({ studioId, operation: operation.operation, executionId: execution.id });
