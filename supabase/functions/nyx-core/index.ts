@@ -8714,6 +8714,8 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
     return value.protocol === "https:" && !value.username && !value.password && (
       host === "upload.wikimedia.org" || host === "commons.wikimedia.org" || host === "archive.org" || host.endsWith(".archive.org") ||
       host === "freesound.org" || host.endsWith(".freesound.org") ||
+      // Openverse's Jamendo provider serves direct audio from mp3d.jamendo.com.
+      host === "jamendo.com" || host.endsWith(".jamendo.com") ||
       host === "pexels.com" || host.endsWith(".pexels.com") || host === "pixabay.com" || host.endsWith(".pixabay.com") ||
       host === "coverr.co" || host.endsWith(".coverr.co") || host === "mixkit.co" || host.endsWith(".mixkit.co") ||
       host === "videvo.net" || host.endsWith(".videvo.net")
