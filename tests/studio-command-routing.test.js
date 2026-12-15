@@ -572,12 +572,14 @@ test("Audio Production starts after a creator selects an offered tone and render
  assert.match(audio,/p\.musicalTone===true\|\|p\.includeMusicalTone===true/);
  assert.match(audio,/musicalTone:includeMusicalTone/);
  assert.match(engine,/musicalTone=false/);
- assert.match(engine,/if\(musicalTone\|\|layerSet\.has\("music"\)/);
+ assert.match(engine,/if\(!noBackgroundMusic&&\(musicalTone\|\|layerSet\.has\("music"\)/);
  assert.match(core,/A creator reply that selects an offered option/);
  assert.ok(core.includes("function applyAudioCreativeIntent("));
- assert.ok(core.includes("context.history"));
- assert.ok(core.includes("slice(-8)"));
+ const audioResolver=core.slice(core.indexOf("function applyAudioCreativeIntent"),core.indexOf("/* -------------------------\n   18. RUN THE COMPLETE AI RESPONSE"));
+ assert.match(audioResolver,/const brief = context\.message/);
+ assert.doesNotMatch(audioResolver,/context\.history/);
  assert.ok(core.includes("parameters.musicalTone = true"));
+ assert.ok(core.includes("parameters.noBackgroundMusic = true"));
  assert.ok(core.includes("parsed = applyAudioCreativeIntent(context, parsed)"));
  assert.ok(audio.includes("await onProjectSaved?.(asset,execution.id)"));
  assert.ok(audio.includes('onOperationCompleted?.({studioId:"audio",operation:op.operation})'));
