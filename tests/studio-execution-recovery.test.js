@@ -135,7 +135,8 @@ test("explicit project recovery can resume one versioned run after its original 
   rows:[row],assets:[],projectId:"project-1",conversationId:"new-conversation",allowConversationMismatch:true
  });
  assert.equal(recovered.id,"run-1");
- assert.deepEqual(recovered.operations.map(item=>item.operation),["render_video"]);
+ assert.equal(recovered.operations.length,0);
+ assert.equal(recovered.filmCommand.id,"film-command-1");
 });
 test("explicit project recovery still requires a versioned run snapshot",()=>{
  const row=ledgerRow("film","render_video","failed");
