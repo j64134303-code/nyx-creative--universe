@@ -14,6 +14,20 @@ test("audio engine produces valid WAV assets for every procedural effect", async
  }
 });
 
+test("audio engine renders multiple requested layers and honors no-background-music",async()=>{
+ const result=generateSoundEffect({type:"custom",duration:2,intensity:.7,layers:["laughter","crystal","guitar"],noBackgroundMusic:true,musicalTone:true});
+ assert.equal(result.durationSeconds,2);
+ assert.equal(result.blob.type,"audio/wav");
+ assert.equal(result.noBackgroundMusic,true);
+ assert.equal(result.renderMode,"procedural-synthesis");
+ assert.deepEqual(result.layers,["laughter","crystal","guitar"]);
+ const suppressed=generateSoundEffect({type:"custom",duration:2,intensity:.7,layers:["laughter","crystal","guitar"],noBackgroundMusic:true,musicalTone:false});
+ const [a,b]=await Promise.all([result.blob.arrayBuffer(),suppressed.blob.arrayBuffer()]);
+ assert.deepEqual(new Uint8Array(a),new Uint8Array(b));
+ assert.throws(()=>generateSoundEffect({type:"unrecognized-sound-family",duration:1}),/No generic impact sound was substituted/);
+ assert.throws(()=>generateSoundEffect({type:"custom",duration:1,layers:["unimplemented-layer"]}),/No layer was silently omitted/);
+});
+
 test("audio engine clamps duration and produces non-silent samples", async()=>{
  const result=generateSoundEffect({type:"impact",duration:99,intensity:1});
  assert.equal(result.durationSeconds,30);
