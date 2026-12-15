@@ -744,3 +744,13 @@ test("Film fallback allowlist retains every supported operation without duplicat
   assert.ok(allowlist.includes(operation),"Film fallback lost "+operation);
  }
 });
+
+
+test("explicit resume without an active project searches saved runs before creating a project",()=>{
+ assert.match(workspace,/if \\(!projectForRequest && !explicitResumeRequest\\)/);
+ assert.match(workspace,/if \\(explicitResumeRequest\\)/);
+ assert.match(workspace,/listUserProjects\\(\\)/);
+ assert.match(workspace,/\\.in\\(\"project_id\", projectIds\\)/);
+ assert.match(workspace,/snapshot\\?\\.filmCommand\\?\\.title/);
+ assert.match(workspace,/No new project or production run was created/);
+});
