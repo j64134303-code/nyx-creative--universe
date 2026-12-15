@@ -22,7 +22,7 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperation
   handledExecution.current=execution.id;
   const p=op.parameters||{};
   const wantsArrangement=p.arrangement===true||p.mode==="instrumental_arrangement";
-  const next={genre:BEAT_GENRES.includes(String(p.genre||"").toLowerCase())?String(p.genre).toLowerCase():"hip-hop",bpm:Number(p.bpm)||100,bars:Number(p.bars)||(wantsArrangement?16:4),swing:Number(p.swing)||0,key:["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"].includes(p.key)?p.key:"C",scale:["major","minor","pentatonic"].includes(p.scale)?p.scale:"minor"};
+  const next={genre:BEAT_GENRES.includes(String(p.genre||"").toLowerCase())?String(p.genre).toLowerCase():"hip-hop",bpm:Number(p.bpm)||100,bars:Number(p.bars)||(wantsArrangement?32:4),swing:Number(p.swing)||0,key:["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"].includes(p.key)?p.key:"C",scale:["major","minor","pentatonic"].includes(p.scale)?p.scale:"minor"};
   setGenre(next.genre);setBpm(next.bpm);setBars(next.bars);setSwing(next.swing);setKey(next.key);setScale(next.scale);
   try{
    const result=wantsArrangement?generateArrangement(next):generateBeat(next);setBeat(result);setAudioUrl(URL.createObjectURL(result.blob));setStatus(result.arrangement?"Your chat instruction generated an instrumental arrangement. Saving its mix and stems to NYX…":"Your chat instruction generated a beat. Saving it to NYX…");
@@ -66,7 +66,7 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperation
   <div className="nyx-beat-grid">
    <div><label htmlFor="nyx-beat-genre">Style</label><select id="nyx-beat-genre" value={genre} onChange={e=>setGenre(e.target.value)}>{BEAT_GENRES.map(item=><option key={item} value={item}>{item}</option>)}</select></div>
    <div><label htmlFor="nyx-beat-bpm">Tempo · BPM</label><input id="nyx-beat-bpm" type="number" min="50" max="200" value={bpm} onChange={e=>setBpm(Number(e.target.value))}/></div>
-   <div><label htmlFor="nyx-beat-bars">Length · bars</label><input id="nyx-beat-bars" type="number" min="1" max="16" value={bars} onChange={e=>setBars(Number(e.target.value))}/></div>
+   <div><label htmlFor="nyx-beat-bars">Length · bars</label><input id="nyx-beat-bars" type="number" min="1" max="64" value={bars} onChange={e=>setBars(Number(e.target.value))}/></div>
    <div><label htmlFor="nyx-beat-swing">Swing · {Math.round(swing*100)}%</label><input id="nyx-beat-swing" type="range" min="0" max="0.6" step="0.05" value={swing} onChange={e=>setSwing(Number(e.target.value))}/></div>
    <div><label htmlFor="nyx-music-key">Key</label><select id="nyx-music-key" value={key} onChange={e=>setKey(e.target.value)}>{["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"].map(item=><option key={item}>{item}</option>)}</select></div>
    <div><label htmlFor="nyx-music-scale">Scale</label><select id="nyx-music-scale" value={scale} onChange={e=>setScale(e.target.value)}><option value="minor">Minor</option><option value="major">Major</option><option value="pentatonic">Pentatonic</option></select></div>
