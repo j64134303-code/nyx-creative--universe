@@ -12,12 +12,13 @@ test("cross-studio handoffs resolve voice scripts from complete written delivera
   assert.match(workspace, /savedAssetInventory/);
 });
 
-test("Audio Studio refuses to mix guessed or unrelated project audio", async () => {
+test("Audio Studio uses explicit IDs or same-run audio only, never unrelated project recordings", async () => {
   const audio = await read("../src/studios/AudioProductionWorkspace.jsx");
-  assert.match(audio, /const requestedIds=new Set\(Array\.isArray\(p\.assetIds\)/);
-  assert.match(audio, /did not provide exact saved source-audio IDs/);
+  assert.match(audio, /const rawRequestedIds=Array\.isArray\(p\.assetIds\)/);
+  assert.match(audio, /selectAudioMixSourceAssets\(sameRunAssets\)/);
+  assert.match(audio, /sameRunAssets=execution\.productionRunId/);
   assert.match(audio, /requestedIds\.has\(asset\.id\)/);
-  assert.doesNotMatch(audio, /!requestedIds\|\|requestedIds\.has/);
+  assert.doesNotMatch(audio, /selectAudioMixSourceAssets\(inventory\)/);
 });
 
 test("chat-generated Comedy scripts are saved as project assets", async () => {
