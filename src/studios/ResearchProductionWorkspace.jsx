@@ -76,8 +76,9 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
    handledReport.current=execution.id;
    const report=new File([reportMarkdown(nextQuery,studioId,nextResults)],safeName(nextQuery)+"-research.md",{type:"text/markdown;charset=utf-8"});
    saveProjectAsset({projectId,studioId:requestingStudioId,file:report,assetType:"document",metadata:{deliverableType:"research-report",query:nextQuery,sourceCount:count,verifiedSourceCount:0,inspectedSourceCount:inspectedCount,searchType:"chat-request",createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:operation.operation,researchStatus:inspectedCount>0?"page-inspected-reference-only":"reference-only"}})
-    .then(asset=>{
-      if(inspectedCount>0){onProjectSaved?.(asset,execution.id);setStatus(inspectedCount+" publisher page(s) inspected and saved. Claims remain unverified until independently corroborated.");}
+    .then(async asset=>{
+      await onProjectSaved?.(asset,execution.id);
+      if(inspectedCount>0){setStatus(inspectedCount+" publisher page(s) inspected and saved. Claims remain unverified until independently corroborated.");}
       else{setStatus(count+" candidate result(s) returned, but none contained enough publisher page text to verify. Diagnostic report saved; no research handoff was declared complete.");if(operation.parameters?.importMedia!==true)onOperationFailed?.({studioId:"research",operation:operation.operation,error:"No candidate exposed sufficient publisher page text for verification. The diagnostic report is saved as reference-only.",message:"Research found candidate references but no verifiable publisher sources. Independent studios will continue."});}
     })
     .catch(err=>{setStatus("Research report could not be saved: "+(err.message||"save failed"));if(operation.parameters?.importMedia!==true)onOperationFailed?.({studioId:"research",operation:operation.operation,error:err.message||"Research report save failed",message:"Research output could not be saved. Independent studios will continue."});});
@@ -119,7 +120,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
   try{
    const file=new File([reportMarkdown(query,studioId,results)],safeName(query)+".md",{type:"text/markdown;charset=utf-8"});
    const asset=await saveProjectAsset({projectId,studioId,file,assetType:"document",metadata:{deliverableType:"research-report",query,sourceCount:sourceList.length,verifiedSourceCount:0,inspectedSourceCount:inspectedPublisherSources(sourceList).length,searchType:type,researchStatus:inspectedPublisherSources(sourceList).length>0?"page-inspected-reference-only":"reference-only"}});
-   onProjectSaved?.(asset);setStatus("Research report saved to NYX Project Files.");
+   await onProjectSaved?.(asset);setStatus("Research report saved to NYX Project Files.");
   }catch(err){setError(err.message||"Could not save the research report.");}
   finally{setSaving(false);}
  };
