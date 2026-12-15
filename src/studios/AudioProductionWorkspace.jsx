@@ -61,7 +61,7 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
    const frames=Math.min(decoded.channels[0].length,Math.ceil(limit*decoded.sampleRate));
    loaded.push({...decoded,channels:decoded.channels.map(channel=>channel.slice(0,frames)),memoryBytes:decoded.channels.reduce((sum,channel)=>sum+Math.min(channel.length,frames)*4,0),sourceAssetId:item.assetId,gain:Math.max(0.05,Math.min(1,Number(intensity)||.7))/Math.sqrt(uniqueLayers.length),pan:0,startSeconds:0,sourceLayer:item.layer});
   }
-  const mixed=mixAudioTracks(loaded,{sampleRate:44100,normalize:false,maxDurationSeconds:Math.max(1,Math.min(180,Number(durationSeconds)||30))});
+  const mixed=mixAudioTracks(loaded,{sampleRate:44100,normalize:true,peakLimit:Math.max(.2,Math.min(.98,Number(intensity)||.7)),maxDurationSeconds:Math.max(1,Math.min(180,Number(durationSeconds)||30))});
   const file=new File([mixed.blob],"nyx-authentic-sound-design.wav",{type:"audio/wav"});
   const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"authentic-recording-sound-design-mix",durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,sourceAssetIds:loaded.map(track=>track.sourceAssetId),sourceRecords:imported.map(({layer,sourceTitle,creator,license,licenseUrl,attribution})=>({layer,sourceTitle,creator,license,licenseUrl,attribution})),sourceKind:"authentic-licensed-recordings",renderMode:"recorded-source-mix",createdFromChat:Boolean(executionId),productionRunId,studioExecutionId:executionId,studioOperation:operation}});
   const handoffAccepted=await onProjectSaved?.(asset,executionId);
