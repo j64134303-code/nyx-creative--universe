@@ -1,13 +1,13 @@
 export const SOUND_EFFECTS=[
- {id:"impact",label:"Cinematic impact"},{id:"riser",label:"Riser"},{id:"whoosh",label:"Whoosh / transition"},{id:"wind",label:"Wind / breeze"},{id:"rain",label:"Rainfall"},{id:"thunder",label:"Thunder"},{id:"ocean",label:"Ocean waves"},{id:"water",label:"River / flowing water"},{id:"birds",label:"Bird calls"},{id:"sunrise",label:"Nature sunrise soundscape"},{id:"insects",label:"Night insects"},{id:"fire",label:"Fire / crackling"},{id:"footsteps",label:"Footsteps"},{id:"horse",label:"Horse movement"},{id:"heartbeat",label:"Heartbeat"},{id:"breathing",label:"Breathing"},{id:"crowd",label:"Crowd ambience"},{id:"traffic",label:"Traffic ambience"},{id:"engine",label:"Vehicle engine"},{id:"machine",label:"Machinery"},{id:"door",label:"Door / latch"},{id:"glass",label:"Glass / ceramic"},{id:"metal",label:"Metal impacts"},{id:"clock",label:"Clock ticking"},{id:"alarm",label:"Alarm / notification"},{id:"laser",label:"Sci-fi laser"},{id:"sci-fi",label:"Sci-fi ambience"},{id:"drone",label:"Atmospheric drone"},{id:"explosion",label:"Cinematic explosion"},{id:"magic",label:"Magical shimmer"},{id:"wind-chimes",label:"Wind chimes"},{id:"piano",label:"Soft piano tone"},{id:"custom",label:"Custom layered soundscape"}
+ {id:"impact",label:"Cinematic impact"},{id:"riser",label:"Riser"},{id:"whoosh",label:"Whoosh / transition"},{id:"wind",label:"Wind / breeze"},{id:"rain",label:"Rainfall"},{id:"thunder",label:"Thunder"},{id:"ocean",label:"Ocean waves"},{id:"water",label:"River / flowing water"},{id:"birds",label:"Bird calls"},{id:"sunrise",label:"Nature sunrise soundscape"},{id:"insects",label:"Night insects"},{id:"fire",label:"Fire / crackling"},{id:"footsteps",label:"Footsteps"},{id:"horse",label:"Horse movement"},{id:"heartbeat",label:"Heartbeat"},{id:"breathing",label:"Breathing"},{id:"crowd",label:"Crowd ambience"},{id:"traffic",label:"Traffic ambience"},{id:"engine",label:"Vehicle engine"},{id:"machine",label:"Machinery"},{id:"door",label:"Door / latch"},{id:"glass",label:"Glass / ceramic"},{id:"metal",label:"Metal impacts"},{id:"clock",label:"Clock ticking"},{id:"alarm",label:"Alarm / notification"},{id:"laser",label:"Sci-fi laser"},{id:"sci-fi",label:"Sci-fi ambience"},{id:"drone",label:"Atmospheric drone"},{id:"explosion",label:"Cinematic explosion"},{id:"magic",label:"Magical shimmer"},{id:"wind-chimes",label:"Wind chimes"},{id:"piano",label:"Soft piano tone"},{id:"laughter",label:"Human laughter (synthetic)"},{id:"crystal",label:"Crystal chimes"},{id:"guitar",label:"Tropical guitar riff"},{id:"bass",label:"Bass instrument"},{id:"drums",label:"Percussion and drums"},{id:"strings",label:"Orchestral strings"},{id:"flute",label:"Flute"},{id:"brass",label:"Brass"},{id:"synth",label:"Synthesizer"},{id:"applause",label:"Applause"},{id:"dog",label:"Dog bark"},{id:"cat",label:"Cat meow"},{id:"custom",label:"Custom layered soundscape"}
 ];
 function clamp(v,a,b){return Math.max(a,Math.min(b,Number(v)||a));}
 function noise(seed){seed.x=(1664525*seed.x+1013904223)>>>0;return seed.x/4294967295*2-1;}
 function wav(samples,sr){const b=new Uint8Array(44+samples.length*2),v=new DataView(b.buffer),s=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i);};s(0,"RIFF");v.setUint32(4,b.length-8,true);s(8,"WAVE");s(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,"data");v.setUint32(40,samples.length*2,true);for(let i=0;i<samples.length;i++)v.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,samples[i]))*32767),true);return new Blob([b],{type:"audio/wav"});}
 
-const SOUND_ALIASES={"nature":"sunrise","ambience":"sunrise","african-landscape":"sunrise","savanna":"sunrise","bird":"birds","birdsong":"birds","waves":"ocean","sea":"ocean","river":"water","stream":"water","fire-crackle":"fire","vehicle":"engine","car":"engine","motor":"engine","soundscape":"custom","notification":"alarm"};
+const SOUND_ALIASES={"nature":"sunrise","ambience":"sunrise","african-landscape":"sunrise","savanna":"sunrise","bird":"birds","birdsong":"birds","waves":"ocean","sea":"ocean","river":"water","stream":"water","fire-crackle":"fire","vehicle":"engine","car":"engine","motor":"engine","soundscape":"custom","notification":"alarm","laugh":"laughter","laughing":"laughter","bells":"crystal","chimes":"crystal","tropical-guitar":"guitar","acoustic-guitar":"guitar","percussion":"drums","violin":"strings","cello":"strings","woodwind":"flute","trumpet":"brass"};
 function normalizedSoundType(value){const key=String(value||"impact").toLowerCase().trim().replace(/[_ ]+/g,"-");return SOUND_ALIASES[key]||key;}
-export function generateSoundEffect({type="impact",duration=3,intensity=0.7,musicalTone=false,sampleRate=44100,layers=[]}={}){
+export function generateSoundEffect({type="impact",duration=3,intensity=0.7,musicalTone=false,noBackgroundMusic=false,sampleRate=44100,layers=[]}={}){
  const sr=clamp(sampleRate,22050,48000),seconds=clamp(duration,0.5,30),gain=clamp(intensity,0,1),kind=normalizedSoundType(type);
  const layerSet=new Set(Array.isArray(layers)?layers.map(item=>String(item).toLowerCase()):[]);
  if(kind==="sunrise"){layerSet.add("birds");layerSet.add("wind");}
@@ -60,7 +60,53 @@ export function generateSoundEffect({type="impact",duration=3,intensity=0.7,musi
   if(layerSet.has("engine")&&kind!=="engine")x+=Math.sin(2*Math.PI*(58+6*Math.sin(t*2))*t)*.13;
   if(layerSet.has("machine")&&kind!=="machine")x+=(Math.sin(2*Math.PI*92*t)+Math.sin(2*Math.PI*184*t)*.5)*.09;
   if(layerSet.has("drone")&&kind!=="drone")x+=(Math.sin(2*Math.PI*55*t)+Math.sin(2*Math.PI*82.4*t)*.5)*.09;
-  if(musicalTone||layerSet.has("music")||layerSet.has("musicaltone")){const e=Math.min(1,p*5)*Math.min(1,(1-p)*5),chord=(Math.sin(2*Math.PI*220*t)+Math.sin(2*Math.PI*277.18*t)*.72+Math.sin(2*Math.PI*329.63*t)*.52)/2.24;x+=chord*.2*e*(.72+.28*Math.sin(Math.PI*p));}
+  // Additional original procedural layers. These are synthesis approximations,
+  // not claims of sampled human/animal recordings or acoustic instrument performances.
+  if(layerSet.has("guitar")){
+   const step=.315,beat=Math.floor(t/step),local=t-beat*step;
+   const notes=[196,220,246.94,293.66,329.63,293.66,246.94,220];
+   const freq=notes[beat%notes.length]*(beat%4===2?1.125:1);
+   const env=Math.exp(-local*7.8);
+   x+=(Math.sin(2*Math.PI*freq*t)+.48*Math.sin(2*Math.PI*freq*2.01*t)+.19*Math.sin(2*Math.PI*freq*3.97*t))*env*.22;
+   if(local<.012)x+=n*.07*(1-local/.012);
+  }
+  if(layerSet.has("crystal")){
+   const step=.74,beat=Math.floor(t/step),local=t-beat*step;
+   const notes=[1046.5,1318.5,1568,2093,1760,1568];
+   const f=notes[beat%notes.length];
+   const env=Math.exp(-local*5.8);
+   x+=(Math.sin(2*Math.PI*f*t)+.42*Math.sin(2*Math.PI*f*2.76*t)+.18*Math.sin(2*Math.PI*f*4.1*t))*env*.13;
+  }
+  if(layerSet.has("laughter")){
+   const q=t%1.42;
+   const burst=(q>.04&&q<.24)||(q>.34&&q<.54)||(q>.69&&q<.91);
+   if(burst){
+    const local=q<.24?q-.04:q<.54?q-.34:q-.69;
+    const env=Math.sin(Math.PI*Math.min(1,local/.25))**.7;
+    const f0=145+34*Math.sin(local*19)+18*Math.sin(t*5.1);
+    let voice=0;
+    for(let h=1;h<=8;h++){
+     const hz=f0*h,formant=Math.exp(-Math.pow((hz-720)/430,2))+.65*Math.exp(-Math.pow((hz-1450)/620,2));
+     voice+=Math.sin(2*Math.PI*hz*t)*formant/h;
+    }
+    x+=voice*env*.075+n*.025*env;
+   }
+  }
+  if(layerSet.has("bass"))x+=(Math.sin(2*Math.PI*55*t)+.35*Math.sin(2*Math.PI*110*t))*((.7+.3*Math.sin(t*2))*.16);
+  if(layerSet.has("strings"))x+=(Math.sin(2*Math.PI*220*t)+.55*Math.sin(2*Math.PI*277.18*t)+.35*Math.sin(2*Math.PI*329.63*t))*.075*(.75+.25*Math.sin(t*1.7));
+  if(layerSet.has("flute"))x+=(Math.sin(2*Math.PI*(523.25+3*Math.sin(t*2))*t)+.12*Math.sin(2*Math.PI*1046.5*t))*.11;
+  if(layerSet.has("brass")){const phase=(t*220)%1;saw=undefined;}
+  if(layerSet.has("synth"))x+=(Math.sin(2*Math.PI*110*t)+Math.sin(2*Math.PI*164.81*t)*.55)*.12;
+  if(layerSet.has("drums")){
+   const kick=Math.exp(-((t%0.62)*25))*Math.sin(2*Math.PI*(48+30*Math.exp(-((t%0.62)*18)))*t);
+   const snarePhase=t%1.24,snare=(snarePhase>.60&&snarePhase<.78)?n*.35*Math.exp(-(snarePhase-.60)*22):0;
+   const hatPhase=t%0.31,hat=(hatPhase<.025)?n*.08*(1-hatPhase/.025):0;
+   x+=kick*.2+snare+hat;
+  }
+  if(layerSet.has("applause")){const pulse=.5+.5*Math.sin(t*17+Math.sin(t*2)*2);x+=(n>.35?n*.18:0)*pulse;}
+  if(layerSet.has("dog")){const q=t%1.7;if(q<.16|| (q>.38&&q<.54))x+=(Math.sin(2*Math.PI*115*t)+n*.18)*Math.exp(-(q%0.3)*12)*.24;}
+  if(layerSet.has("cat")){const q=t%2.2;if(q<.9)x+=Math.sin(2*Math.PI*(520+90*Math.sin(q*3))*t)*Math.sin(Math.PI*q/.9)*.12;}
+  if(!noBackgroundMusic&&(musicalTone||layerSet.has("music")||layerSet.has("musicaltone")){const e=Math.min(1,p*5)*Math.min(1,(1-p)*5),chord=(Math.sin(2*Math.PI*220*t)+Math.sin(2*Math.PI*277.18*t)*.72+Math.sin(2*Math.PI*329.63*t)*.52)/2.24;x+=chord*.2*e*(.72+.28*Math.sin(Math.PI*p));}
   out[i]=Math.tanh(x*gain)*fade;
  }
  let peak=0;for(let i=0;i<out.length;i++)peak=Math.max(peak,Math.abs(out[i]));
