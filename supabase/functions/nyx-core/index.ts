@@ -5883,7 +5883,6 @@ function completeExplicitAllStudioExecutionPlan(
   const fallbackOperationAllowlist: Record<string, string[]> = {
     film: ["develop_script", "create_timeline", "render_video", "generate_video", "edit_timeline", "create_storyboard"],
     books: ["write_book", "write_chapter", "revise_manuscript", "edit_manuscript"],
-    film: ["develop_script", "create_timeline", "create_storyboard"],
     audiobooks: ["narrate_chapter", "assemble_audiobook", "create_document"],
     comedy: ["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy"],
     marketing: ["create_campaign", "create_content_calendar", "write_ad_copy"]
