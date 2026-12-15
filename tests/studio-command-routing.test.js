@@ -659,7 +659,7 @@ test("Audio Production sources real instrumental recordings for requested musica
  assert.doesNotMatch(audio,/generateSoundEffect\(/);
  assert.match(core,/A creator reply that selects an offered option/);
  assert.ok(core.includes("function applyAudioCreativeIntent("));
-  const audioResolver=core.slice(core.indexOf("function applyAudioCreativeIntent"),core.indexOf("/* -------------------------\\n   18. RUN THE COMPLETE AI RESPONSE"));
+  const audioResolver=core.slice(core.indexOf("function applyAudioCreativeIntent"),core.indexOf("/* -------------------------\n   18. RUN THE COMPLETE AI RESPONSE"));
  assert.match(audioResolver,/const brief = context\.message/);
  assert.doesNotMatch(audioResolver,/context\.history/);
  assert.ok(core.includes("parameters.musicalTone = true"));
@@ -687,7 +687,7 @@ test("Audio Studio routes broad sound categories to authentic source search and 
  assert.doesNotMatch(audio,/renderSoundDesign\(/);
  assert.doesNotMatch(audio,/generateSoundEffect\(/);
  assert.match(engine,/Procedural audio generation is disabled for production/);
-  const resolver=coreSource.slice(coreSource.indexOf("function applyAudioCreativeIntent"),coreSource.indexOf("/* -------------------------\\n   18. RUN THE COMPLETE AI RESPONSE"));
+  const resolver=coreSource.slice(coreSource.indexOf("function applyAudioCreativeIntent"),coreSource.indexOf("/* -------------------------\n   18. RUN THE COMPLETE AI RESPONSE"));
  assert.match(resolver,/const brief = context\.message/);
  assert.doesNotMatch(resolver,/context\.history/);
  assert.match(resolver,/requestedDuration/);
