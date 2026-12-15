@@ -5526,7 +5526,7 @@ function applyAudioCreativeIntent(
     [/\b(?:pig|piglet|oinking)\b/i, "pig"],
     [/\b(?:hippo|hippopotamus)\b/i, "hippo"],
     [/\b(?:zebra|zebras)\b/i, "zebra"],
-    [/\b(?:leaves rustling|rustling leaves|foliage)\b/i, "leaves"]
+    [/\b(?:leaves rustling|rustling leaves|foliage)\b/i, "leaves"],
     [/\b(?:footsteps|walking|running steps)\b/i, "footsteps"],
     [/\b(?:heartbeat|heart beat)\b/i, "heartbeat"],
     [/\b(?:breathing|breath)\b/i, "breathing"],
