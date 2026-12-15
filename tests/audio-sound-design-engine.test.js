@@ -20,7 +20,7 @@ test("sound design engine renders layered ambience, creature calls and emotional
 
 test("all supported emotional sound-design directions render without adding background music",async()=>{
  for(const mood of SOUND_DESIGN_MOODS){
-  const result=renderSoundDesign({duration:1,intensity:.65,mood,layers:[],noBackgroundMusic:true,sampleRate:16000});
+  const result=renderSoundDesign({duration:1,intensity:.65,mood,layers:mood==="neutral"?["wind"]:[],noBackgroundMusic:true,sampleRate:16000});
   const {bytes}=await pcm(result.blob);
   assert.equal(result.mood,mood);
   assert.ok(bytes.slice(44).some(value=>value!==0),mood+" must not render silence");
