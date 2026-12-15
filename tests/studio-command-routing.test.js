@@ -31,7 +31,7 @@ test("research handoffs are semantic and execute inside the requesting studio pr
  assert.match(research,/operation\.parameters\?\.importMedia === true/);
  assert.doesNotMatch(research,/explicitlyRequestsImport=.*test\(nextQuery\)/);
  assert.match(research,/studioId:requestingStudioId/);
- assert.match(research,/onProjectSaved\?\.\(verifiedAsset,sourceExecutionId\)/);
+ assert.match(research,/confirmStudioAssetHandoff\(onProjectSaved, verifiedAsset,sourceExecutionId\)/);
  assert.match(research,/onOperationCompleted\?\.\(\{studioId:"research",operation:operation\.operation,executionId:execution\.id\}\)/);
  assert.match(workspace,/operation\.studioId === "research" && operation\.parameters\?\.importMedia === true/);
 });
@@ -95,7 +95,7 @@ test("document-only operations have an owning studio route and a real Project Fi
   assert.match(source,pattern,path+" does not enforce operation-level ownership");
  }
  assert.match(documentWorkspace,/studioExecutionId: execution\.id/);
- assert.match(documentWorkspace,/onProjectSaved\?\.\(asset, execution\.id\)/);
+ assert.match(documentWorkspace,/confirmStudioAssetHandoff\(onProjectSaved, asset, execution\.id\)/);
  assert.match(documentWorkspace,/handoffAccepted === false/);
  assert.match(documentWorkspace,/onOperationCompleted/);
  assert.match(workspace,/if \(activeOperation\.requiresExplicitCompletion\) return true/);
@@ -438,11 +438,11 @@ test("multi-artifact Music and Books operations wait for every saved file before
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks"\]\.includes\(operation\.studioId\)/);
  assert.match(workspace,/if \(activeOperation\.requiresExplicitCompletion\) return/);
  assert.match(workspace,/onOperationCompleted=\{result => handleStudioOperationCompleted\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
- assert.match(music,/await onProjectSaved\?\.\(asset,execution\.id\)/);
- assert.match(music,/for\(const stemAsset of stemAssets\)await onProjectSaved\?\.\(stemAsset,execution\.id\)/);
+ assert.match(music,/await confirmStudioAssetHandoff\(onProjectSaved, asset,execution\.id\)/);
+ assert.match(music,/for\(const stemAsset of stemAssets\)await confirmStudioAssetHandoff\(onProjectSaved, stemAsset,execution\.id\)/);
  assert.match(music,/onOperationCompleted\?\.\(\{studioId:"music",operation:op\.operation\}\)/);
- assert.match(books,/await onProjectSaved\?\.\(manuscriptAsset, execution\.id\)/);
- assert.match(books,/await onProjectSaved\?\.\(epubAsset, execution\.id\)/);
+ assert.match(books,/await confirmStudioAssetHandoff\(onProjectSaved, manuscriptAsset, execution\.id\)/);
+ assert.match(books,/await confirmStudioAssetHandoff\(onProjectSaved, epubAsset, execution\.id\)/);
  assert.match(books,/onOperationCompleted\?\.\(\{studioId:"books",operation:operation\.operation\}\)/);
 });
 
@@ -564,7 +564,7 @@ test("Voice can recover its script from the saved Film screenplay when no Voice-
 
 test("Voice waits for its saved Project Files handoff and explicitly completes its queue operation", async () => {
  const voice=readFileSync(new URL("../src/studios/VoiceProductionWorkspace.jsx",import.meta.url),"utf8");
- assert.match(voice,/await onProjectSaved\?\.\(asset,execution\.id\)/);
+ assert.match(voice,/await confirmStudioAssetHandoff\(onProjectSaved, asset,execution\.id\)/);
  assert.match(voice,/onOperationCompleted\?\.\(\{studioId:"voice",operation:op\.operation\}\)/);
  const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks"\]\.includes\(operation\.studioId\)/);
