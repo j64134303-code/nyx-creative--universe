@@ -31,7 +31,7 @@ export function mixAudioTracks(tracks,{sampleRate=44100,normalize=true,peakLimit
   const channels=track.channels.slice(0,2),inputRate=clamp(track.sampleRate,8000,192000);
   const speed=clamp(track.playbackRate,0.25,4),gain=clamp(track.gain,0,2),pan=clamp(track.pan,-1,1),start=Math.max(0,Number(track.startSeconds)||0);
   const length=Math.max(...channels.map(channel=>channel.length));
-  return {channels,inputRate,speed,gain,pan,start,length};
+  return {channels,inputRate,speed,gain,pan,start,length,fadeIn:clamp(track.fadeInSeconds,0,10),fadeOut:clamp(track.fadeOutSeconds,0,10)};
  });
  const duration=Math.min(limit,Math.max(...prepared.map(t=>t.start+t.length/t.inputRate/t.speed)));
  if(!Number.isFinite(duration)||duration<=0)throw new Error("The selected tracks have no usable duration.");
@@ -43,11 +43,13 @@ export function mixAudioTracks(tracks,{sampleRate=44100,normalize=true,peakLimit
    if(index>=track.length)continue;
    const sample=(channel)=>{const a=channel[index]||0,b=channel[Math.min(index+1,channel.length-1)]||0;return a+(b-a)*fraction;};
    const l=sample(track.channels[0]),r=track.channels[1]?sample(track.channels[1]):l;
+   const elapsed=(frame-startFrame)/sr,remaining=(endFrame-frame)/sr;
+   const envelope=Math.min(1,track.fadeIn>0?elapsed/track.fadeIn:1,track.fadeOut>0?remaining/track.fadeOut:1);
    const mono=(l+r)*0.5;
    // Balance stereo content without collapsing its width.
    const balanceL=track.pan>0?1-track.pan:1,balanceR=track.pan<0?1+track.pan:1;
-   left[frame]+= (track.channels[1]?l:mono)*track.gain*balanceL;
-   right[frame]+= (track.channels[1]?r:mono)*track.gain*balanceR;
+   left[frame]+= (track.channels[1]?l:mono)*track.gain*balanceL*envelope;
+   right[frame]+= (track.channels[1]?r:mono)*track.gain*balanceR*envelope;
   }
  }
  let peak=0,sumSquares=0;
