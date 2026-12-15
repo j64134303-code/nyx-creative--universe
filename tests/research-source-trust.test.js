@@ -19,3 +19,9 @@ test("Research exposes raw publisher page text while keeping factual verificatio
   assert.match(workspace, /inspectedSourceCount/);
   assert.match(workspace, /Facts and claims still require independent corroboration/);
 });
+
+test("Research media import allows the documented Openverse Jamendo direct-file and landing-page hosts",()=>{
+ assert.match(core,/host === "jamendo\\.com" \|\| host\.endsWith\("\\.jamendo\\.com"\)/);
+ assert.match(core,/if \(!allowedHost\(fileUrl\)\)/);
+ assert.match(core,/if \(!allowedHost\(pageUrl\)\)/);
+});
