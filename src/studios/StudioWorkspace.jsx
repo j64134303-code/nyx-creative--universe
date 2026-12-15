@@ -771,7 +771,7 @@ export default function StudioWorkspace({
       });
     }
     setStudioExecution(null);
-    setError(result?.message || ("NYX could not complete " + result.studioId + " " + result.operation + ". Independent stages will continue; dependent stages will be skipped."));
+    setError(result?.error || result?.message || ("NYX could not complete " + result.studioId + " " + result.operation + ". Independent stages will continue; dependent stages will be skipped."));
     dispatchNextStudioOperation();
   }
 
