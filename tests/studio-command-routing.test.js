@@ -613,8 +613,12 @@ test("Audio chat delivery shows only recordings saved after the latest user requ
  assert.match(core,/hasExplicitAudioGeneration[\s\S]{0,420}parsed\.followUpQuestion/);
  assert.match(core,/NYX is generating and saving your audio now/);
  assert.match(core,/lowerDeliverableText\.includes\("<audio"\)/);
- assert.match(core,/lowerDeliverableText\.includes\("project:\/\/"\)/);
- assert.match(core,/lowerDeliverableText\.includes\("workspace:\/\/"\)/);
+ assert.match(core,/lowerDeliverableText\.includes\("&lt;audio"\)/);
+ assert.match(core,/lowerDeliverableText\.includes\("&amp;lt;audio"\)/);
+ assert.match(core,/lowerDeliverableText\.includes\("audio controls src="\)/);
+ assert.match(core,/lowerDeliverableText\.includes\("project:\\/\\/"\)/);
+ assert.match(core,/lowerDeliverableText\.includes\("workspace:\\/\\/"\)/);
+ assert.doesNotMatch(core,/requestedStudioId === "audio"[\\s\\S]{0,180}lowerDeliverableText/);
  assert.match(workspace,/\.slice\(0, 1\)\.map\(asset/);
  assert.match(core,/Never put HTML, JSX, Markdown code blocks, <audio> tags, project:\/\/ paths/);
 });
