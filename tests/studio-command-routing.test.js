@@ -30,7 +30,7 @@ test("planner aliases normalize to real registered engines before dispatch",()=>
   ["voice","synthesizeVoice","generate_voice"],
   ["music","composeMusic","create_beat"],
   ["audio","generateSoundEffects","create_sound_effect"],
-  ["audio","searchAudio","create_sound_effect"],
+  ["research","searchAudio","search_audio"],
   ["audio","mixAudio","mix_audio"],
   ["animation","animateStoryboard","create_animation"],
   ["film","renderVideo","render_video"],
