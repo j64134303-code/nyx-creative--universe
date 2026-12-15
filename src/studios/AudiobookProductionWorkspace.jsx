@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { supabase } from "../lib/supabase";
 import { listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import { combineWavFiles, decodeBase64Audio, splitNarrationText } from "./AudiobookStudioEngine";
@@ -77,7 +78,7 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
         try {
           const file = new File([text], fileBase(nextTitle) + "-narration.md", { type: "text/markdown;charset=utf-8" });
           const asset = await saveProjectAsset({ projectId, studioId: "audiobooks", file, assetType: "document", metadata: { deliverableType: "audiobook-ready-script", title: nextTitle, createdFromChat: true, productionRunId: execution.productionRunId || null, studioExecutionId: execution.id, studioOperation: operation.operation } });
-          await onProjectSaved?.(asset, execution.id);
+          await confirmStudioAssetHandoff(onProjectSaved, asset, execution.id);
           setStatus("Audiobook-ready narration saved to NYX Project Files.");
           onOperationCompleted?.({studioId:"audiobooks",operation:operation.operation});
         } catch (err) { setError(err.message || "Audiobook narration text could not be saved."); setStatus(""); onOperationFailed?.({studioId:"audiobooks",operation:operation.operation,error:err.message||"Audiobook narration save failed."}); }
@@ -129,7 +130,7 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
               assembledFromSavedChapters: true, createdFromChat: true, productionRunId: execution.productionRunId || null, studioExecutionId: execution.id, studioOperation: operation.operation
             }
           });
-          await onProjectSaved?.(fullAsset, execution.id);
+          await confirmStudioAssetHandoff(onProjectSaved, fullAsset, execution.id);
           setStatus("Assembled " + chapterAssets.length + " saved chapters into a complete audiobook and saved it to NYX Project Files.");
           onOperationCompleted?.({studioId:"audiobooks",operation:operation.operation});
         } catch (err) {
@@ -191,7 +192,7 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
         const full = combineWavFiles(chapterBlobs);
         const fullFile = new File([full], safeName(nextTitle) + ".wav", { type: "audio/wav" });
         const fullAsset = await saveProjectAsset({ projectId, studioId: "audiobooks", file: fullFile, assetType: "audio", metadata: { deliverableType: "complete-audiobook-wav", bookTitle: nextTitle, chapterCount: chapterBlobs.length, voice: nextVoice, direction: nextDirection, chapterAssets: chapterAssets.map(asset => asset.id), createdFromChat: true, productionRunId: execution.productionRunId || null, studioExecutionId: execution.id, studioOperation: operation.operation } });
-        await onProjectSaved?.(fullAsset, execution.id);
+        await confirmStudioAssetHandoff(onProjectSaved, fullAsset, execution.id);
         setStatus("Audiobook chapters narrated, assembled and saved to NYX Project Files.");
         onOperationCompleted?.({studioId:"audiobooks",operation:operation.operation});
       } catch (err) { setError(err.message || "Audiobook production failed."); onOperationFailed?.({studioId:"audiobooks",operation:operation.operation,error:err.message||"Audiobook production failed."}); }
@@ -220,7 +221,7 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
         chapterIndex:active,voice,direction,completedSegments:responses.reduce((sum,data)=>sum+Number(data.completedSegments||0),0),totalSegments:responses.reduce((sum,data)=>sum+Number(data.totalSegments||0),0),
         partial,provider:"Groq Orpheus"
       }});
-      await onProjectSaved?.(saved);
+      await confirmStudioAssetHandoff(onProjectSaved, saved);
       setAudioByChapter(items=>({...items,[active]:{blob:wav,fileName:file.name,asset:saved,partial,warning}}));
       setStatus("Generated and saved this chapter's narration to NYX Project Files."+(warning?" Some speech segments were not generated: "+warning:""));
     }catch(err){setError(err.message||"Audiobook narration failed.");}
@@ -242,7 +243,7 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
           deliverableType:"complete-audiobook-wav",bookTitle:title,chapterCount:ordered.length,voice,direction,
           chapterAssets:chapters.map((chapter,index)=>audioByChapter[index]?.asset?.id).filter(Boolean)
         }});
-        await onProjectSaved?.(asset);
+        await confirmStudioAssetHandoff(onProjectSaved, asset);
         setStatus("Complete audiobook assembled and saved to NYX Project Files.");
       }else{
         downloadAudio(full,file.name);
