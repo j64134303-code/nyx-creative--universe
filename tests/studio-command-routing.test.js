@@ -44,7 +44,7 @@ test("film qualityCheck is folded into the real render verification instead of d
  assert.equal(jobs[0].parameters.qualityCheckRequested,true);
 });
 test("server planner validation canonicalizes the same legacy operation aliases",()=>{
- for(const name of ["normalizeNYXPlannerOperationName","writeStory","synthesizeSpeech","composeMusic","generateSoundEffects","animateStoryboard","quality_check"]){
+ for(const name of ["normalizeNYXPlannerOperationName","writestory","synthesizespeech","composemusic","generatesoundeffects","animatestoryboard","quality_check"]){
   assert.ok(core.includes(name),"server validator missing "+name);
  }
  assert.match(core,/const qualityCheckRequested = normalizedOperations\.some/);
