@@ -1346,8 +1346,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         (!soundtrackRequired || track.autoCommandId === autoCommand?.id) &&
         assets.some(asset => asset.id === track.assetId && asset.asset_type === "audio" && asset.signedUrl);
       const hasActiveSavedAudioTrack = effectiveAudioTracks.some(hasUsableAudioTrack);
+      // Every automatic film needs a soundtrack. Separate effects are mandatory
+      // only when the creator's brief actually requests sound effects; a saved
+      // multitrack mix can legitimately carry music and narration on its own.
       const requiredSoundDesignTypes = autoCommand?.autoDirector || autoCommand?.autoAudioWithEdit
-        ? ["music", "sfx"]
+        ? ["music", ...(wantsSoundEffects ? ["sfx"] : [])]
         : [];
       const missingRequiredSoundDesignTypes = requiredSoundDesignTypes.filter(type =>
         !effectiveAudioTracks.some(track => track.type === type && track.autoCommandId === autoCommand?.id && hasUsableAudioTrack(track))
