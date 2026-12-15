@@ -40,6 +40,6 @@ test("instrumental arrangements support longer song structures within the render
 
 test("instrumental arrangements cap very slow tempos to the three-minute render limit", () => {
   const result=generateArrangement({bpm:50,bars:64});
-  assert.ok(result.durationSeconds<=180);
+  assert.ok(result.durationSeconds<=80);
   assert.ok(result.bars<64);
 });
