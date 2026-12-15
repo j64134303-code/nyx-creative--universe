@@ -5577,7 +5577,7 @@ function applyAudioCreativeIntent(
   else if (/\b(?:engine|motor|vehicle)\b/i.test(brief)) requestedType = "engine";
   else if (/\b(?:door|latch|creak)\b/i.test(brief)) requestedType = "door";
   else if (/\b(?:piano)\b/i.test(brief)) requestedType = "piano";
-  else if (requestedLayers.length > 1 || requestedMood) requestedType = "custom";
+  else if (requestedLayers.length || requestedMood) requestedType = "custom";
 
   const operations = parsed.executionPlan.operations.map(operation => {
     if (operation.studioId !== "audio" || operation.operation !== "create_sound_effect") return operation;
