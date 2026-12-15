@@ -53,7 +53,7 @@ test("Audio mix waits for authentic recording creation and never treats Research
 });
 
 test("Openverse Jamendo recordings are accepted only through the HTTPS host allowlist",()=>{
- assert.match(core,/host === "jamendo\\.com" \|\| host\.endsWith\("\\.jamendo\\.com"\)/);
+ assert.ok(core.includes('host === "jamendo.com" || host.endsWith(".jamendo.com")'));
  assert.match(core,/value\.protocol === "https:" && !value\.username && !value\.password/);
 });
 
