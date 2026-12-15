@@ -620,7 +620,7 @@ test("Audio chat delivery falls back to the newest saved studio recording when t
  assert.match(core,/lowerDeliverableText\.includes\("<audio"\)/);
  assert.match(core,/lowerDeliverableText\.includes\("&lt;audio"\)/);
  assert.match(core,/lowerDeliverableText\.includes\("&amp;lt;audio"\)/);
- assert.match(core,/lowerDeliverableText\.includes\("audio controls src="/\)/);
+ assert.ok(core.includes('lowerDeliverableText.includes("audio controls src=")'));
  assert.match(core,/lowerDeliverableText\.includes\("project:\/\/"\)/);
  assert.match(core,/lowerDeliverableText\.includes\("workspace:\/\/"\)/);
  assert.doesNotMatch(core,/requestedStudioId === "audio"[\s\S]{0,180}lowerDeliverableText/);
