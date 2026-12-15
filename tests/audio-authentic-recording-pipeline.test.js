@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const workspace=readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
+const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
+const engine=readFileSync(new URL("../src/studios/StudioEngine.js",import.meta.url),"utf8");
+const matrix=readFileSync(new URL("../NYX-PRODUCTION-ENGINE-MATRIX.md",import.meta.url),"utf8");
+
+test("Audio Production sources authentic licensed recordings instead of synthesizing real-world sounds",()=>{
+ assert.match(workspace,/https:\/\/api\.openverse\.org\/v1\/audio\//);
+ assert.match(workspace,/license_type:"commercial,modification"/);
+ assert.match(workspace,/new Set\(\["cc0","pdm","by","by-sa"\]\)/);
+ assert.match(workspace,/importResearchMedia\(/);
+ assert.match(workspace,/sourceKind:"authentic-licensed-recordings"/);
+ assert.match(workspace,/renderMode:"recorded-source-mix"/);
+ assert.match(workspace,/sourceRecords:/);
+ assert.doesNotMatch(workspace,/generateSoundEffect\(/);
+ assert.doesNotMatch(workspace,/renderSoundDesign\(/);
+ assert.match(workspace,/No matching recording with an approved reusable licence/);
+});
+
+test("NYX planner makes authentic recordings the default for all Audio Studio requests",()=>{
+ assert.match(core,/Default to authentic recordings for all real-world sources/);
+ assert.match(core,/Never use oscillator\/noise synthesis as a substitute/);
+ assert.match(engine,/default source path for Audio Production/);
+ assert.match(matrix,/authentic recordings for each requested layer/);
+});
+
+test("Audio source search rejects unsupported licences and requires saved project assets before mixing",()=>{
+ const search=workspace.slice(workspace.indexOf("async function searchRealAudio"),workspace.indexOf("function download"));
+ assert.match(search,/REAL_AUDIO_LICENSES\.has/);
+ assert.match(workspace,/if\(!saved\?\.id\)/);
+ assert.match(workspace,/if\(!asset\?\.signedUrl\)/);
+ assert.match(workspace,/sourceAssetIds:loaded\.map/);
+});
