@@ -5057,10 +5057,10 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
   const aliases: Record<string, Record<string, string>> = {
     research: { search: "research_web" },
     books: { writestory: "write_book" },
-    film: { writescreenplay: "develop_script", qualitycheck: "quality_check", assembletimeline: "create_timeline" },
-    voice: { synthesizespeech: "generate_voice", synthesizevoice: "generate_voice" },
+    film: { writescreenplay: "develop_script", qualitycheck: "quality_check", assembletimeline: "create_timeline", editvideo: "render_video" },
+    voice: { synthesizespeech: "generate_voice", synthesizevoice: "generate_voice", generatenarration: "generate_voice" },
     music: { composemusic: "create_beat" },
-    audio: { generatesoundeffects: "create_sound_effect", searchaudio: "create_sound_effect", mixaudio: "mix_audio" },
+    audio: { generatesoundeffects: "create_sound_effect", searchaudio: "create_sound_effect", mixaudio: "mix_audio", mixtracks: "mix_audio" },
     animation: { animatestoryboard: "create_animation" },
     marketing: { createcampaign: "create_campaign" }
   };
