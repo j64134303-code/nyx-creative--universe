@@ -19,17 +19,17 @@ function audioLayerQuery(layer){
 async function searchRealAudio(query){
  const params=new URLSearchParams({q:query,license_type:"commercial,modification",filter_dead:"true",page_size:"20",mature:"false"});
  let response=null,lastStatus=0;
- for(let attempt=0;attempt<3;attempt++){
+ for(let attempt=0;attempt<2;attempt++){
   try{
-   response=await fetch("https://api.openverse.org/v1/audio/?"+params.toString(),{headers:{Accept:"application/json"},signal:AbortSignal.timeout(30000)});
+   response=await fetch("https://api.openverse.org/v1/audio/?"+params.toString(),{headers:{Accept:"application/json"},signal:AbortSignal.timeout(15000)});
   }catch(error){
-   if(attempt===2)throw new Error("The licensed audio search could not connect after 3 attempts: "+String(error?.message||error).slice(0,180));
+   if(attempt===1)throw new Error("The licensed audio search could not connect after 2 attempts: "+String(error?.message||error).slice(0,180));
    await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
    continue;
   }
   if(response.ok)break;
   lastStatus=response.status;
-  if(![429,500,502,503,504].includes(response.status)||attempt===2){
+  if(![429,500,502,503,504].includes(response.status)||attempt===1){
    throw new Error(response.status===429?"The licensed audio library is rate-limited. Try again shortly.":"The licensed audio library search failed (HTTP "+response.status+").");
   }
   const retryAfter=Number(response.headers.get("retry-after"));
@@ -40,7 +40,7 @@ async function searchRealAudio(query){
  const data=await response.json();
  const results=Array.isArray(data.results)?data.results.filter(item=>item?.url&&/^https:\/\//i.test(item.url)&&item?.foreign_landing_url&&/^https:\/\//i.test(item.foreign_landing_url)&&item?.license_url&&REAL_AUDIO_LICENSES.has(String(item.license||"").toLowerCase())&&(!item.mimetype||String(item.mimetype).toLowerCase().startsWith("audio/"))):[];
  if(!results.length)throw new Error("No matching recording with an approved reusable licence was found for: "+query);
- return results.slice(0,8);
+ return results.slice(0,4);
 }
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(u),1500);}
 export default function AudioProductionWorkspace({projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
@@ -58,36 +58,38 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
   if(!uniqueLayers.length)throw new Error("NYX needs at least one specific sound element to source.");
   const imported=[];
   const loaded=[];
-  for(const layer of uniqueLayers){
-   const query=audioLayerQuery(layer,brief);
-   const candidates=await searchRealAudio(query);
+  const searches=await Promise.all(uniqueLayers.map(async layer=>({layer,candidates:await searchRealAudio(audioLayerQuery(layer))})));
+  const segments=[...String(brief||"").matchAll(/(\d{1,3})\s*[-–]\s*(\d{1,3})\s*(?:seconds?|secs?|s)\s*[:—-]\s*([^\n]+)/gi)];
+  const layerResults=await Promise.all(searches.map(async ({layer,candidates})=>{
    const failures=[];
-   let accepted=false;
-   for(const source of candidates){
+   for(const item of candidates){
     try{
-     const saved=await importResearchMedia({projectId,studioId:"audio",mediaType:"audio",source:{url:source.foreign_landing_url,downloadUrl:source.url,title:source.title||layer,platform:source.provider||"Openverse",creator:source.creator||"Unknown creator",license:source.license,licenseUrl:source.license_url,attribution:source.attribution||source.title||layer,reuseStatus:"reuse-cleared"}});
-     if(!saved?.id)throw new Error("The source import was not confirmed as saved.");
+     const saved=await importResearchMedia({projectId,studioId:"audio",mediaType:"audio",source:{url:item.foreign_landing_url,downloadUrl:item.url,title:item.title||layer,platform:item.provider||"Openverse",creator:item.creator||"Unknown creator",license:item.license,licenseUrl:item.license_url,attribution:item.attribution||item.title||layer,reuseStatus:"reuse-cleared"}});
+     if(!saved?.id)throw new Error("Source import was not confirmed as saved.");
      const inventory=await listProjectAssets({projectId});
      const asset=inventory.find(entry=>entry.id===saved.id);
-     if(!asset?.signedUrl)throw new Error("The saved source has no playable project URL.");
-     const response=await fetch(asset.signedUrl,{signal:AbortSignal.timeout(60000)});
-     if(!response.ok)throw new Error("The saved source could not be read back (HTTP "+response.status+").");
+     if(!asset?.signedUrl)throw new Error("Saved source has no playable project URL.");
+     const response=await fetch(asset.signedUrl,{signal:AbortSignal.timeout(30000)});
+     if(!response.ok)throw new Error("Saved source readback failed (HTTP "+response.status+").");
      const blob=await response.blob();
      const file=new File([blob],asset.file_name||("nyx-"+layer+".audio"),{type:asset.mime_type||blob.type||"audio/mpeg"});
      const decoded=await decodeTrack(file);
-     const limit=Math.max(1,Math.min(180,Number(durationSeconds)||decoded.channels[0].length/decoded.sampleRate));
-     const frames=Math.min(decoded.channels[0].length,Math.ceil(limit*decoded.sampleRate));
-     loaded.push({...decoded,channels:decoded.channels.map(channel=>channel.slice(0,frames)),memoryBytes:decoded.channels.reduce((sum,channel)=>sum+Math.min(channel.length,frames)*4,0),sourceAssetId:saved.id,gain:Math.max(0.05,Math.min(1,Number(intensity)||.7))/Math.sqrt(uniqueLayers.length),pan:0,startSeconds:0,sourceLayer:layer});
-     imported.push({layer,assetId:saved.id,sourceTitle:source.title||layer,creator:source.creator||"",license:source.license,licenseUrl:source.license_url,attribution:source.attribution||""});
-     accepted=true;
-     break;
-    }catch(error){
-     failures.push(String(error?.message||error).slice(0,180));
-    }
+     const targetRate=16000,source=decoded.channels[0],ratio=decoded.sampleRate/targetRate;
+     const maxSeconds=Math.max(1,Math.min(180,Number(durationSeconds)||source.length/decoded.sampleRate));
+     const segment=segments.find(match=>match[3].toLowerCase().includes(layer.toLowerCase()));
+     const startSeconds=segment?Math.max(0,Number(segment[1])||0):0;
+     const clipSeconds=segment?Math.max(1,(Number(segment[2])||maxSeconds)-startSeconds):maxSeconds;
+     const outputFrames=Math.max(1,Math.min(Math.ceil(clipSeconds*targetRate),Math.floor(source.length/ratio)));
+     const mono=new Float32Array(outputFrames);
+     for(let i=0;i<outputFrames;i++){const pos=i*ratio,index=Math.floor(pos),fraction=pos-index;mono[i]=(source[index]||0)+((source[Math.min(index+1,source.length-1)]||0)-(source[index]||0))*fraction;}
+     const track={...decoded,channels:[mono],sampleRate:targetRate,memoryBytes:mono.byteLength,sourceAssetId:saved.id,gain:Math.max(.05,Math.min(1,Number(intensity)||.7))/Math.sqrt(uniqueLayers.length),pan:0,startSeconds,sourceLayer:layer,fadeInSeconds:.45,fadeOutSeconds:.65};
+     return {track,record:{layer,assetId:saved.id,sourceTitle:item.title||layer,creator:item.creator||"",license:item.license,licenseUrl:item.license_url,attribution:item.attribution||""}};
+    }catch(error){failures.push(String(error?.message||error).slice(0,180));}
    }
-   if(!accepted)throw new Error("NYX could not obtain a playable licensed recording for "+layer+" after "+candidates.length+" source candidates. "+failures.slice(0,3).join(" | "));
-  }
-  const mixed=mixAudioTracks(loaded,{sampleRate:44100,normalize:true,peakLimit:Math.max(.2,Math.min(.98,Number(intensity)||.7)),maxDurationSeconds:Math.max(1,Math.min(180,Number(durationSeconds)||30))});
+   throw new Error("No playable licensed recording for "+layer+" after "+candidates.length+" candidates. "+failures.slice(0,3).join(" | "));
+  }));
+  for(const item of layerResults){loaded.push(item.track);imported.push(item.record);}
+  const mixed=mixAudioTracks(loaded,{sampleRate:22050,normalize:true,peakLimit:Math.max(.2,Math.min(.98,Number(intensity)||.7)),maxDurationSeconds:Math.max(1,Math.min(180,Number(durationSeconds)||30))});
   const file=new File([mixed.blob],"nyx-authentic-sound-design.wav",{type:"audio/wav"});
   const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"authentic-recording-sound-design-mix",durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,sourceAssetIds:loaded.map(track=>track.sourceAssetId),sourceRecords:imported.map(({layer,sourceTitle,creator,license,licenseUrl,attribution})=>({layer,sourceTitle,creator,license,licenseUrl,attribution})),sourceKind:"authentic-licensed-recordings",renderMode:"recorded-source-mix",createdFromChat:Boolean(executionId),productionRunId,studioExecutionId:executionId,studioOperation:operation}});
   const handoffAccepted=await onProjectSaved?.(asset,executionId);
