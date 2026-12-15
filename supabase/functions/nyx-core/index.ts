@@ -5510,6 +5510,23 @@ function applyAudioCreativeIntent(
     [/\b(?:dog barking|barking)\b/i, "dog"],
     [/\b(?:cat meowing|meowing)\b/i, "cat"],
     [/\b(?:horse neigh|neighing|horse movement)\b/i, "horse"],
+    [/\b(?:lion|roar|roaring|big cat growl)\b/i, "lion"],
+    [/\b(?:elephant|trumpeting elephant)\b/i, "elephant"],
+    [/\b(?:monkey|chimpanzee|baboon)\b/i, "monkey"],
+    [/\b(?:frog|frogs|croaking)\b/i, "frog"],
+    [/\b(?:owl|hooting owl)\b/i, "owl"],
+    [/\b(?:wolf|howling wolf|wolf howl)\b/i, "wolf"],
+    [/\b(?:hyena|hyenas)\b/i, "hyena"],
+    [/\b(?:cow|cattle|mooing)\b/i, "cow"],
+    [/\b(?:goat|bleating goat)\b/i, "goat"],
+    [/\b(?:sheep|lamb|bleating sheep)\b/i, "sheep"],
+    [/\b(?:snake|hissing snake)\b/i, "snake"],
+    [/\b(?:eagle|raptor call)\b/i, "eagle"],
+    [/\b(?:chicken|rooster|clucking)\b/i, "chicken"],
+    [/\b(?:pig|piglet|oinking)\b/i, "pig"],
+    [/\b(?:hippo|hippopotamus)\b/i, "hippo"],
+    [/\b(?:zebra|zebras)\b/i, "zebra"],
+    [/\b(?:leaves rustling|rustling leaves|foliage)\b/i, "leaves"]
     [/\b(?:footsteps|walking|running steps)\b/i, "footsteps"],
     [/\b(?:heartbeat|heart beat)\b/i, "heartbeat"],
     [/\b(?:breathing|breath)\b/i, "breathing"],
@@ -5521,6 +5538,23 @@ function applyAudioCreativeIntent(
     [/\b(?:whoosh|swoosh|transition)\b/i, "whoosh"],
     [/\b(?:explosion|blast)\b/i, "explosion"]
   ];
+
+  const moodRules: Array<[RegExp, string]> = [
+    [/\b(?:suspense|suspenseful|tension|tense|anticipation)\b/i, "suspense"],
+    [/\b(?:terrifying|terror|frightening|fear|scary|horror)\b/i, "fear"],
+    [/\b(?:sad|sadness|heartbreaking|grief|sorrow|melancholy)\b/i, "sadness"],
+    [/\b(?:happy|happiness|joyful|joy|cheerful|playful)\b/i, "joy"],
+    [/\b(?:exciting|excitement|energetic|thrilling|adrenaline)\b/i, "excitement"],
+    [/\b(?:confused|confusion|disoriented|uncertain)\b/i, "confusion"],
+    [/\b(?:regret|remorse|guilt)\b/i, "regret"],
+    [/\b(?:memory|remembering|flashback|nostalgic|distant memory)\b/i, "memory"],
+    [/\b(?:mysterious|mystery|ominous|unsettling)\b/i, "mystery"],
+    [/\b(?:wonder|awe|magical|majestic)\b/i, "wonder"],
+    [/\b(?:triumphant|triumph|victory|heroic)\b/i, "triumph"],
+    [/\b(?:lonely|loneliness|isolation)\b/i, "loneliness"],
+    [/\b(?:relief|peaceful|calm|reassuring)\b/i, "relief"]
+  ];
+  const requestedMood = moodRules.find(([pattern]) => pattern.test(brief))?.[1] || null;
 
   const requestedLayers: string[] = [];
   for (const [pattern, layer] of layerRules) {
@@ -5543,7 +5577,7 @@ function applyAudioCreativeIntent(
   else if (/\b(?:engine|motor|vehicle)\b/i.test(brief)) requestedType = "engine";
   else if (/\b(?:door|latch|creak)\b/i.test(brief)) requestedType = "door";
   else if (/\b(?:piano)\b/i.test(brief)) requestedType = "piano";
-  else if (requestedLayers.length > 1) requestedType = "custom";
+  else if (requestedLayers.length > 1 || requestedMood) requestedType = "custom";
 
   const operations = parsed.executionPlan.operations.map(operation => {
     if (operation.studioId !== "audio" || operation.operation !== "create_sound_effect") return operation;
@@ -5554,6 +5588,7 @@ function applyAudioCreativeIntent(
       parameters.durationSeconds = requestedDuration;
     }
     if (requestedLayers.length) parameters.layers = requestedLayers;
+    if (requestedMood) parameters.mood = requestedMood;
     if (explicitlyNoTone) {
       parameters.musicalTone = false;
       parameters.noBackgroundMusic = true;
@@ -5582,7 +5617,7 @@ function buildCompactStudioExecutorContract(): string {
     "games: create_game, create_level, implement_mechanics, test_game, create_document. The HTML5 engine creates a playable HTML file; testing is creator-led preview, not automated gameplay assertions.",
     "marketing: create_campaign, create_content_calendar, write_ad_copy, create_document.",
     "characters: generate_character, create_character_bible. generate_character creates a real image reference through the connected image service.",
-    "audio: create_sound_effect, mix_audio. The local engine creates procedural WAV effects and mixes saved project audio.",
+    "audio: create_sound_effect, mix_audio. Audio Production is the shared cinematic sound-design department: compose multiple independent ambience, animal/creature, foley, emotional texture and short musical-cue layers from the creator brief. Preserve requested species, scene mood, timing, intensity, instrument and exclusions as structured parameters (layers, mood, duration, noBackgroundMusic). Use mood values suspense, fear, sadness, joy, excitement, confusion, regret, memory, mystery, wonder, triumph, loneliness or relief when relevant. Use mix_audio only with exact saved source asset IDs. Local synthesis outputs are procedural approximations, not authentic wildlife field recordings or sampled/live instrument performances; for realistic species audio, request verified reusable recordings through Research and keep source/licence attribution with the asset. Never claim a real recording if only synthesis was rendered.",
     "animation: create_animation. The local browser engine renders a 2D WebM clip; do not describe it as 3D or cinematic live action.",
     "comedy: write_sketch, write_standup, write_comedy_scene, revise_comedy, create_document.",
     "audiobooks: create_document for a saved audiobook-ready script, narrate_chapter for speech-provider narration, assemble_audiobook for saved chapter WAVs. Do not call narration when a written script is requested.",
