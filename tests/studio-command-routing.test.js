@@ -626,3 +626,17 @@ test("Audio chat delivery falls back to the newest saved studio recording when t
  assert.doesNotMatch(core,/requestedStudioId === "audio"[\s\S]{0,180}lowerDeliverableText/);
  assert.match(core,/Never put HTML, JSX, Markdown code blocks, <audio> tags, project:\/\/ paths/);
 });
+
+
+test("NYX integrated routing answers questions directly and isolates unrelated past projects",()=>{
+ const coreSource=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
+ const workspaceSource=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
+ const prompt=coreSource.slice(coreSource.indexOf("REQUEST SCOPE AND PROJECT ISOLATION"),coreSource.indexOf("CENTRAL INTELLIGENCE"));
+ assert.match(prompt,/direct question[\s\S]*must be answered directly/);
+ assert.match(prompt,/not a production command[\s\S]*must not create a work order/);
+ assert.match(prompt,/Never merge assets, scripts, characters, research, audio/);
+ assert.match(prompt,/explicitly opens\/returns to it[\s\S]*current request clearly depends/);
+ assert.match(prompt,/read-only[\s\S]*executionPlan\.operations and production deliverables empty/);
+ assert.match(workspaceSource,/a new chat starts with an isolated project instead of inheriting the last active project|createNewProject|newProject/);
+ assert.match(workspaceSource,/activeProjectId/);
+});
