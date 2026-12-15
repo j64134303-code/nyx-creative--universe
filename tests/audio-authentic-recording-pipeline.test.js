@@ -43,3 +43,9 @@ test("Audio Production accepts planner search_audio stages through its real-reco
  assert.match(workspace,/const queryLayers=\["birds","wind","leaves","laughter","crystal","guitar","lion","owl","elephant","insects","water","ocean","rain","thunder","piano","strings","flute","brass","fire","traffic","engine","crowd","footsteps","percussion"\]/);
  assert.match(workspace,/operation:op\.operation==="search_audio"\?"create_sound_effect":op\.operation/);
 });
+
+
+test("Audio mix waits for and accepts saved authentic-recording search-stage outputs",()=>{
+ assert.match(pipeline,/hasOperation\("audio", \["create_sound_effect", "search_audio"\]\)/);
+ assert.match(pipeline,/authentic-recording-sound-design-mix/);
+});
