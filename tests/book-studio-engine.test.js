@@ -69,7 +69,7 @@ test("book save actions wait for NYX project asset refresh before showing succes
   const epubRefresh = workspace.indexOf("await confirmStudioAssetHandoff(onProjectSaved, asset);");
   const epubSuccess = workspace.indexOf('setStatus("Saved ');
   assert.ok(epubRefresh >= 0 && epubSuccess > epubRefresh, "EPUB success must follow awaited project refresh");
-  const manuscriptRefresh = workspace.indexOf("await onProjectSaved?.(asset);", epubRefresh + 1);
+  const manuscriptRefresh = workspace.indexOf("await confirmStudioAssetHandoff(onProjectSaved, asset);", epubRefresh + 1);
   const manuscriptSuccess = workspace.indexOf('setStatus("Manuscript saved');
   assert.ok(manuscriptRefresh > epubRefresh && manuscriptSuccess > manuscriptRefresh, "manuscript success must follow awaited project refresh");
 });
