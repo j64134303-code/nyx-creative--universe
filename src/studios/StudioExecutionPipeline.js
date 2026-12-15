@@ -47,7 +47,7 @@ export function orderStudioOperations(operations, preferredOrder = DEFAULT_STUDI
   // of the tracks that did succeed.
   const operationRank = operation => {
     if (operation?.studioId !== "audio") return 0;
-    if (operation.operation === "create_sound_effect") return 0;
+    if (["create_sound_effect", "search_audio"].includes(operation.operation)) return 0;
     if (operation.operation === "mix_audio") return 1;
     return 0;
   };
@@ -272,7 +272,7 @@ export const STUDIO_EXECUTION_ROUTES = Object.freeze({
     component: "AudioProductionWorkspace",
     engineModule: "AudioStudioEngine.js",
     executionMode: "local-audio-render-and-mix",
-    operations: ["create_sound_effect", "mix_audio"]
+    operations: ["create_sound_effect", "search_audio", "mix_audio"]
   },
   animation: {
     component: "AnimationProductionWorkspace",
