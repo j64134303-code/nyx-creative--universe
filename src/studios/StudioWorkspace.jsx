@@ -18,7 +18,7 @@ import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceA
 import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioProductionContract.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
-import { buildStudioRecoveryQueue, hasRecoverableStudioRun } from "./StudioExecutionRecovery.js";
+import { buildStudioRecoveryQueue, hasRecoverableStudioRun, resolveRecoverableProjectRun } from "./StudioExecutionRecovery.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -1608,11 +1608,10 @@ export default function StudioWorkspace({
       // Continue request must locate the saved project/run, never create an
       // empty project and then incorrectly report that no run exists.
       const shortContinuationAcknowledgement = /^(?:ok(?:ay)?[.!…\s]*|(?:ok(?:ay)?[\s,]*)?(?:continue|resume|go\s+on|carry\s+on)[.!…\s]*)$/i.test(finalCreatorMessage);
-      const explicitResumeRequest = studioId === "film" && (
-        shortContinuationAcknowledgement ||
-        (/^\s*(?:please\s+)?(?:continue|resume|pick\s+up|carry\s+on)\b/i.test(finalCreatorMessage) &&
-          /\b(?:existing|saved|previous|interrupted|unfinished|last\s+run|where\s+we\s+left\s+off)\b/i.test(finalCreatorMessage))
-      );
+      const explicitResumeRequest = (
+        /^\s*(?:please\s+)?(?:continue|resume|pick\s+up|carry\s+on)\b/i.test(finalCreatorMessage) &&
+        /\b(?:existing|saved|previous|interrupted|unfinished|last\s+run|where\s+we\s+left\s+off)\b/i.test(finalCreatorMessage)
+      ) || (studioId === "film" && shortContinuationAcknowledgement);
       let projectForRequest = projectId;
       let createdProjectForRequest = false;
       if (!projectForRequest && !explicitResumeRequest) {
@@ -1628,11 +1627,13 @@ export default function StudioWorkspace({
         try { localStorage.setItem("nyx-active-project-id", quickProject.id); } catch {}
       }
       if (explicitResumeRequest) {
-        // A fresh chat may have no active project. Search the authenticated
-        // user's saved projects and match the requested title to a versioned
-        // run snapshot. Never create a blank project or guess from recency.
+        // A fresh chat may have no active project. Search all of the
+        // authenticated user's saved projects and resolve a versioned run.
+        // Exact title matches are normalized for punctuation/case. If several
+        // projects reused the title, the clearly newest matching run is chosen;
+        // near-ties remain safely ambiguous and never create a duplicate.
         if (!projectForRequest) {
-          const requestedTitle = finalCreatorMessage.match(/[“"']([^”"']{2,100})[”"']/)?.[1]?.trim().toLowerCase();
+          const requestedTitle = finalCreatorMessage.match(/[“"']([^”"']{2,100})[”"']/)?.[1]?.trim() || "";
           const userProjects = await listUserProjects();
           const projectIds = userProjects.map(item => item.id).filter(Boolean);
           if (projectIds.length) {
@@ -1650,21 +1651,17 @@ export default function StudioWorkspace({
               if (!grouped.has(key)) grouped.set(key, []);
               grouped.get(key).push(row);
             }
-            const matches = [...grouped.values()].filter(runRows => {
-              if (!hasRecoverableStudioRun(runRows)) return false;
-              const snapshot = runRows.find(row => row.details?.runSnapshot)?.details?.runSnapshot;
-              const title = String(snapshot?.filmCommand?.title || "").trim().toLowerCase();
-              const prompt = String(snapshot?.filmCommand?.prompt || "").toLowerCase();
-              return requestedTitle ? title === requestedTitle || prompt.includes(requestedTitle) :
-                /\b(?:existing|saved|previous|interrupted|unfinished|last\s+run|where\s+we\s+left\s+off)\b/i.test(finalCreatorMessage);
-            });
-            if (matches.length === 1) {
-              projectForRequest = matches[0][0].project_id;
+            const resolution = resolveRecoverableProjectRun([...grouped.values()], requestedTitle);
+            if (resolution.status === "selected") {
+              projectForRequest = resolution.candidate.projectId;
               pendingProjectId = projectForRequest;
               setProjectId(projectForRequest);
               try { localStorage.setItem("nyx-active-project-id", projectForRequest); } catch {}
-            } else if (matches.length > 1) {
-              setError("NYX found more than one unfinished production with that title. Open the intended project from Projects before continuing; no new run was created.");
+            } else if (resolution.status === "ambiguous") {
+              const labels = resolution.candidates.slice(0, 3).map(candidate =>
+                userProjects.find(item => item.id === candidate.projectId)?.title || "Saved project"
+              );
+              setError("NYX found multiple equally recent unfinished matches: " + labels.join(" / ") + ". Open the correct project from Projects; no new run was created.");
               return;
             }
           }
