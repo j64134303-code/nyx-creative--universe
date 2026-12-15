@@ -1,4 +1,4 @@
-import { orderStudioOperations } from "./StudioExecutionPipeline.js";
+import { orderStudioOperations, normalizeStudioOperationName } from "./StudioExecutionPipeline.js";
 
 const DEFAULT_STUDIO_ORDER = [
   "research", "characters", "books", "voice", "music", "audio",
@@ -64,6 +64,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
     if (!saved?.studioId || !saved?.operation) return null;
     return {
       ...saved,
+      operation: normalizeStudioOperationName(saved.studioId, saved.operation),
       ledgerExecutionId: row.execution_id,
       ledgerState: {
         status: row.status,
