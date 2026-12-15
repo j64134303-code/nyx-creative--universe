@@ -665,3 +665,12 @@ test("Audio Production receives a ten-minute execution and mobile recovery windo
  assert.match(workspace,/operation\.studioId === "audio" \? 600000/);
  assert.match(workspace,/active\?\.studioId === "audio" \? 600000/);
 });
+
+
+test("Manual studio selection never invents a collaborator for a single-studio task",()=>{
+ const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
+ const merge=core.slice(core.indexOf("function mergeStudioSelections"),core.indexOf("BUILD STUDIO RESPONSIBILITIES"));
+ assert.match(merge,/if \(mode === "manual"\)[\s\S]*?for \(const studioId of creatorSelections\)/);
+ assert.doesNotMatch(merge,/if \(mode === "manual"\)[\s\S]*?for \(const studioId of recommendations\)/);
+ assert.match(core,/Collaboration is conditional on the actual work, never mandatory by default/);
+});
