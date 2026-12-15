@@ -658,3 +658,10 @@ test("NYX integrated routing answers questions directly and isolates unrelated p
  assert.match(workspaceSource,/a new chat starts with an isolated project instead of inheriting the last active project|createNewProject|newProject/);
  assert.match(workspaceSource,/activeProjectId/);
 });
+
+
+test("Audio Production receives a ten-minute execution and mobile recovery window for multi-source recording imports and mixing",()=>{
+ const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(workspace,/operation\.studioId === "audio" \? 600000/);
+ assert.match(workspace,/active\?\.studioId === "audio" \? 600000/);
+});
