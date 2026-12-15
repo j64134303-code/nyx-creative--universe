@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const cases = [
-  ["Game", "../src/studios/GameProductionWorkspace.jsx", /\.then\(async asset=>\{await onProjectSaved\?\.\(asset,execution\.id\);/],
-  ["Audio", "../src/studios/AudioProductionWorkspace.jsx", /await onProjectSaved\?\.\(asset\);setStatus\("Stereo mix saved/],
-  ["Voice", "../src/studios/VoiceProductionWorkspace.jsx", /await onProjectSaved\?\.\(asset\);setStatus\("Voice performance saved/],
-  ["Music", "../src/studios/BeatMakerWorkspace.jsx", /await onProjectSaved\?\.\(asset\);/],
-  ["Audiobook", "../src/studios/AudiobookProductionWorkspace.jsx", /await onProjectSaved\?\.\(saved\);/]
+  ["Game", "../src/studios/GameProductionWorkspace.jsx", /\.then\(async asset=>\{await confirmStudioAssetHandoff\(onProjectSaved, asset,execution\.id\);/],
+  ["Audio", "../src/studios/AudioProductionWorkspace.jsx", /await confirmStudioAssetHandoff\(onProjectSaved, asset\);setStatus\("Stereo mix saved/],
+  ["Voice", "../src/studios/VoiceProductionWorkspace.jsx", /await confirmStudioAssetHandoff\(onProjectSaved, asset\);setStatus\("Voice performance saved/],
+  ["Music", "../src/studios/BeatMakerWorkspace.jsx", /await confirmStudioAssetHandoff\(onProjectSaved, asset\);/],
+  ["Audiobook", "../src/studios/AudiobookProductionWorkspace.jsx", /await confirmStudioAssetHandoff\(onProjectSaved, saved\);/]
 ];
 
 for (const [studio, path, pattern] of cases) {
