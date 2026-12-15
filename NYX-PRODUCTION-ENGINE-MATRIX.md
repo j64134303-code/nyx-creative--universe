@@ -13,7 +13,7 @@ This section describes source-level connections, not a claim that every external
 | Game Creation | GameProductionWorkspace + GameStudioEngine | Playable HTML5 Canvas starter game, preview and standalone HTML export | This is a 2D starter engine, not a 3D or console build pipeline |
 | Marketing | MarketingProductionWorkspace + NYX CORE specialist writing | Campaign/ad-copy/content-calendar outputs, editable and exportable | Publishing and live analytics require authorized platform integrations |
 | Character Studio | CharacterCreationEngine + NYX CORE character_generate_image / Cloudflare Workers AI | Generates and saves an identity-reference PNG with canon metadata | Requires configured Cloudflare account/token and fresh visual consistency test |
-| Audio Production | AudioProductionWorkspace + AudioStudioEngine | Procedural sound-effect WAV generation and assigned-source multitrack mixing | Realistic Foley, spectral repair and mastering are not provided |
+| Audio Production | AudioProductionWorkspace + AudioSoundDesignEngine + AudioStudioEngine | Layered procedural ambience, stylized animal/creature calls, emotional cinematic textures, short instrument cues, WAV preview/save, and assigned-source multitrack mixing | Synthesized calls are not authentic wildlife recordings; verified field-recording acquisition, realistic Foley library, spectral repair and professional mastering still need connected source/processing engines |
 | Animation | AnimationProductionWorkspace + AnimationStudioEngine | 2D Canvas preview and short WebM recording, with optional saved character reference | Rigged 2D/3D and long-form animation require a larger renderer |
 | Comedy & Entertainment | ComedyProductionWorkspace + NYX CORE specialist writing | Specialist-authored sketches/scenes/stand-up saved and exported as scripts | Recorded performance/audio-video production requires connected capture/render tools |
 | Audiobook Production | AudiobookProductionWorkspace + AudiobookStudioEngine + NYX CORE film_narration | Chapter text, TTS WAV chapters and audiobook assembly/export | Full-length fresh audiobook playback and quota recovery still need end-to-end proof |
@@ -124,3 +124,13 @@ NYX is not production-approved until:
 5. Media engines produce actual playable/exportable files where the studio promises them.
 6. Social actions are backed by database writes, RLS and two-account isolation tests.
 7. Mobile performance, security, backup and deletion/recovery are tested.
+
+
+## Audio Production sound-design expansion — 2026-12-15
+
+- Added a composable AudioSoundDesignEngine renderer for multiple independent sound layers, including environmental ambience, stylized animal/creature calls, foley-like cues, short instrument phrases and emotional sound beds.
+- Supported emotional directions include suspense, fear, sadness, joy, excitement, confusion, regret, memory, mystery, wonder, triumph, loneliness and relief.
+- Added procedural species profiles for birds, dogs, cats, horses, lions, elephants, monkeys, frogs, owls, wolves, hyenas, cattle, goats, sheep, snakes, eagles, chickens, pigs, hippos and zebras.
+- Audio Production remains separate from Music Studio: Music owns full songs, beats and complete arrangements; Audio owns sound effects, scene ambience, emotional sound design, foley-style cues and short musical sound elements. Film and other studios can request these Audio layers through normal project orchestration.
+- The renderer emits actual PCM WAV data and records its render mode and source kind in asset metadata. Unknown requested layers fail explicitly instead of silently becoming a generic impact.
+- Important limitation: creature profiles and instrument cues in this local renderer are procedural synthesis, not authentic animal field recordings or sampled/live performances. This is a usable first sound-design engine, not yet the final realism standard. Real wildlife and acoustic Foley should be sourced through a verified reusable recording workflow, with licence and attribution retained. Do not claim realistic field-recorded sound until that path is connected and verified.
