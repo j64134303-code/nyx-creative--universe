@@ -20,6 +20,20 @@ import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue } from "./StudioExecutionRecovery.js";
 
+function getChatAudioDeliveries(projectAssets, messages, studioId) {
+  if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
+  const latestRequest = [...(messages || [])].reverse().find(message => message.role === "user");
+  const requestCreatedAt = latestRequest?.createdAt || latestRequest?.created_at;
+  const requestTime = requestCreatedAt ? new Date(requestCreatedAt).getTime() : NaN;
+  return (projectAssets || []).filter(asset => {
+    if (asset.asset_type !== "audio" || asset.studio_id !== studioId || !asset.signedUrl) return false;
+    if (!Number.isFinite(requestTime)) return false;
+    const assetTime = new Date(asset.created_at || asset.createdAt || 0).getTime();
+    // Storage and chat timestamps can differ slightly across mobile/network requests.
+    return !Number.isFinite(assetTime) || assetTime >= requestTime - 5 * 60 * 1000;
+  }).slice(0, 1);
+}
+
 function isUsableNarrationScript(value) {
   const script = String(value || "").trim();
   if (script.length < 80) return false;
@@ -4182,10 +4196,10 @@ export default function StudioWorkspace({
             </article>
           ))}
 
-          {["voice", "audio", "audiobooks"].includes(studioId) && projectAssets.some(asset => asset.asset_type === "audio" && asset.studio_id === studioId && asset.signedUrl) && (
+          {getChatAudioDeliveries(projectAssets, messages, studioId).length > 0 && (
             <div className="nyx-chat-audio-delivery" style={{ margin: "4px auto 18px", maxWidth: 760, padding: 12, border: "1px solid #49365f", borderRadius: 12, background: "#120d1a" }}>
               <strong style={{ display: "block", marginBottom: 8, color: "#eee6f7", fontSize: 13 }}>Recorded audio</strong>
-              {projectAssets.filter(asset => asset.asset_type === "audio" && asset.studio_id === studioId && asset.signedUrl && (() => { const latestRequest = [...messages].reverse().find(message => message.role === "user"); const requestCreatedAt = latestRequest?.createdAt || latestRequest?.created_at; return requestCreatedAt ? new Date(asset.created_at || 0).getTime() >= new Date(requestCreatedAt).getTime() : false; })()).slice(0, 1).map(asset => (
+              {getChatAudioDeliveries(projectAssets, messages, studioId).map(asset => (
                 <div key={asset.id} style={{ marginBottom: 10 }}>
                   <div style={{ marginBottom: 5, color: "#cbb9db", fontSize: 11 }}>{asset.file_name || "NYX audio recording"}</div>
                   <audio controls preload="metadata" src={asset.signedUrl} style={{ width: "100%" }} aria-label={"Play " + (asset.file_name || "NYX audio recording")} />
