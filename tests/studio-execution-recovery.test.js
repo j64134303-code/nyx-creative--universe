@@ -127,7 +127,7 @@ test("a run from another conversation in the same project is never recovered", (
 });
 
 test("explicit project recovery can resume one versioned run after its original chat thread changes",()=>{
- const row=ledgerRow("film","render_video","failed");
+ const row=ledgerRow("audio","create_sound_effect","failed");
  assert.equal(buildStudioRecoveryQueue({
   rows:[row],assets:[],projectId:"project-1",conversationId:"new-conversation"
  }),null);
@@ -135,7 +135,7 @@ test("explicit project recovery can resume one versioned run after its original 
   rows:[row],assets:[],projectId:"project-1",conversationId:"new-conversation",allowConversationMismatch:true
  });
  assert.equal(recovered.id,"run-1");
- assert.equal(recovered.operations.length,0);
+ assert.deepEqual(recovered.operations.map(item=>item.operation),["create_sound_effect"]);
  assert.equal(recovered.filmCommand.id,"film-command-1");
 });
 test("explicit project recovery still requires a versioned run snapshot",()=>{
