@@ -152,7 +152,7 @@ test("a plain Film chat confirmation resumes an unfinished saved run instead of 
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /shortContinuationAcknowledgement = \/\^\(\?:ok\(\?:ay\)\?/);
-  assert.match(workspace, /explicitResumeRequest = studioId === "film" && \(\s*shortContinuationAcknowledgement/);
+  assert.match(workspace, /explicitResumeRequest = \([\s\S]*?\) \|\| \(studioId === "film" && shortContinuationAcknowledgement\)/);
   assert.ok(workspace.includes(String.raw`^\s*(?:please\s+)?(?:continue|resume|pick\s+up|carry\s+on)\b`));
  assert.match(workspace,/if \(explicitResumeRequest\)/);
   assert.match(workspace, /NYX did not create a new run/);
@@ -165,7 +165,7 @@ test("a plain Film chat confirmation resumes an unfinished saved run instead of 
 test("a full production brief mentioning continue and unfinished production starts a new run, not recovery", async () => {
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
-  const condition = workspace.match(/const explicitResumeRequest = studioId === "film" && \(([\s\S]*?)\n      \);/);
+  const condition = workspace.match(/const explicitResumeRequest = \(([\s\S]*?)\n      \) \|\| \(studioId === "film" && shortContinuationAcknowledgement\);/);
   assert.ok(condition, "resume intent condition exists");
   const directive = /^\s*(?:please\s+)?(?:continue|resume|pick\s+up|carry\s+on)\b/i;
   const priorWork = /\b(?:existing|saved|previous|interrupted|unfinished|last\s+run|where\s+we\s+left\s+off)\b/i;
