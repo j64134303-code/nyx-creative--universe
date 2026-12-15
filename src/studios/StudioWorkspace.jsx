@@ -1654,8 +1654,8 @@ export default function StudioWorkspace({
         }
         let recoveredQueue = null;
         let recoveredAssets = [];
-        for (const runRows of groupedRuns.values()) {
-          if (!runRows.some(row => ["planned", "dispatched", "failed", "skipped"].includes(row.status))) continue;
+        const eligibleRunGroups = [...groupedRuns.values()].filter(runRows => hasRecoverableStudioRun(runRows));
+        for (const runRows of eligibleRunGroups) {
           const candidate = buildStudioRecoveryQueue({
             rows: runRows, assets: [], projectId: projectForRequest, conversationId: activeConversationId
           });
@@ -1667,6 +1667,21 @@ export default function StudioWorkspace({
           if (withAssets && (withAssets.operations.length || withAssets.filmCommand)) {
             recoveredQueue = withAssets;
             break;
+          }
+        }
+        // Explicit Continue is scoped to the currently open project. If that
+        // project has exactly one recoverable versioned run, allow its original
+        // chat ID to differ (for example, after reopening the project from
+        // Projects). Never guess when multiple unfinished runs exist.
+        if (!recoveredQueue && eligibleRunGroups.length === 1) {
+          const onlyRunRows = eligibleRunGroups[0];
+          recoveredAssets = await listProjectAssets({ projectId: projectForRequest });
+          const projectScopedQueue = buildStudioRecoveryQueue({
+            rows: onlyRunRows, assets: recoveredAssets, projectId: projectForRequest,
+            conversationId: activeConversationId, allowConversationMismatch: true
+          });
+          if (projectScopedQueue && (projectScopedQueue.operations.length || projectScopedQueue.filmCommand)) {
+            recoveredQueue = projectScopedQueue;
           }
         }
         if (!recoveredQueue) {
