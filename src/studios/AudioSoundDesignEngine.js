@@ -41,7 +41,8 @@ function animal(id,t,seed){
  const period=({bird:.9,birds:.9,dog:1.65,cat:2.4,horse:3.1,lion:4.6,elephant:5.2,monkey:1.8,frog:1.25,owl:3.8,wolf:5.8,hyena:2.9,cow:4.2,goat:2.1,sheep:2.3,snake:3.5,eagle:4.4,chicken:1.1,pig:1.7,hippo:3.7,zebra:2.8})[id]||2;
  const q=t%period,noise=hashNoise(seed);
  if(id==="birds"||id==="bird"||id==="eagle"){const on=q<.22||q>.42&&q<.58;if(!on)return 0;const u=q<.22?q/.22:(q-.42)/.16;return osc(1750+1150*Math.sin(Math.PI*u)+260*Math.sin(t*2.2),t)*Math.sin(Math.PI*u)**1.5*.22;}
- if(id==="laughter"){const a=env(q,.04,.22,.025,.1)+env(q,.34,.2,.02,.09)+env(q,.72,.25,.03,.12);const f0=145+34*Math.sin(t*5)+16*Math.sin(t*13);let voice=0;for(let h=1;h<=7;h++){const hz=f0*h,formant=Math.exp(-((hz-720)/430)**2)+.65*Math.exp(-((hz-1450)/620)**2);voice+=osc(hz,t)*formant/h;}return voice*a*.3+noise*a*.035;}\n if(id==="dog"){const a=env(q,0,.19,.015,.09),b=env(q,.34,.17,.01,.08);return (osc(118+18*Math.sin(t*21),t)+noise*.35)*(a+b)*.32;}
+ if(id==="laughter"){const a=env(q,.04,.22,.025,.1)+env(q,.34,.2,.02,.09)+env(q,.72,.25,.03,.12);const f0=145+34*Math.sin(t*5)+16*Math.sin(t*13);let voice=0;for(let h=1;h<=7;h++){const hz=f0*h,formant=Math.exp(-((hz-720)/430)**2)+.65*Math.exp(-((hz-1450)/620)**2);voice+=osc(hz,t)*formant/h;}return voice*a*.3+noise*a*.035;}
+ if(id==="dog"){const a=env(q,0,.19,.015,.09),b=env(q,.34,.17,.01,.08);return (osc(118+18*Math.sin(t*21),t)+noise*.35)*(a+b)*.32;}
  if(id==="cat"){const a=env(q,.08,1.05,.16,.3),f=420+150*Math.sin(q*2.4)+35*Math.sin(t*7);return (osc(f,t)+.35*osc(f*2.03,t)) *a*.2;}
  if(id==="horse"){const a=env(q,.05,1.1,.12,.3);return (osc(360+220*Math.sin(q*8),t)+noise*.28)*a*.2;}
  if(id==="lion"||id==="hippo"){const a=env(q,.12,1.65,.22,.55),growl=osc(48+13*Math.sin(t*3.2),t)+.45*osc(96+21*Math.sin(t*3.2),t);return (growl*.55+noise*.45)*a*(id==="lion"?.34:.25);}
