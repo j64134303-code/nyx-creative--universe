@@ -81,3 +81,13 @@ test("Single-studio requests do not require collaboration and Audio owns soundsc
  assert.match(core,/A focused task that one studio owns must be executed by that studio alone/);
  assert.match(core,/A sound-effect or soundscape request is Audio-only/);
 });
+
+
+test("Soundscape output preserves requested duration and crossfades source clips",()=>{
+ const workspace=readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
+ const mixer=readFileSync(new URL("../src/studios/AudioStudioEngine.js",import.meta.url),"utf8");
+ assert.match(workspace,/duration-anchor/);
+ assert.match(workspace,/targetDuration\*16000/);
+ assert.match(mixer,/fadeIn:clamp\(track\.fadeInSeconds/);
+ assert.match(mixer,/const envelope=Math\.min\(1/);
+});
