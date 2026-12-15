@@ -55,12 +55,13 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
    const decoded=await decodeTrack(file);
    const limit=Math.max(1,Math.min(180,Number(durationSeconds)||decoded.channels[0].length/decoded.sampleRate));
    const frames=Math.min(decoded.channels[0].length,Math.ceil(limit*decoded.sampleRate));
-   loaded.push({...decoded,channels:decoded.channels.map(channel=>channel.slice(0,frames)),memoryBytes:decoded.channels.reduce((sum,channel)=>sum+Math.min(channel.length,frames)*4,0),sourceAssetId:item.assetId,gain:1/Math.sqrt(uniqueLayers.length),pan:0,startSeconds:0,sourceLayer:item.layer});
+   loaded.push({...decoded,channels:decoded.channels.map(channel=>channel.slice(0,frames)),memoryBytes:decoded.channels.reduce((sum,channel)=>sum+Math.min(channel.length,frames)*4,0),sourceAssetId:item.assetId,gain:Math.max(0.05,Math.min(1,Number(intensity)||.7))/Math.sqrt(uniqueLayers.length),pan:0,startSeconds:0,sourceLayer:item.layer});
   }
-  const mixed=mixAudioTracks(loaded,{sampleRate:44100,normalize:true,maxDurationSeconds:Math.max(1,Math.min(180,Number(durationSeconds)||30))});
+  const mixed=mixAudioTracks(loaded,{sampleRate:44100,normalize:false,maxDurationSeconds:Math.max(1,Math.min(180,Number(durationSeconds)||30))});
   const file=new File([mixed.blob],"nyx-authentic-sound-design.wav",{type:"audio/wav"});
   const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"authentic-recording-sound-design-mix",durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,sourceAssetIds:loaded.map(track=>track.sourceAssetId),sourceRecords:imported.map(({layer,sourceTitle,creator,license,licenseUrl,attribution})=>({layer,sourceTitle,creator,license,licenseUrl,attribution})),sourceKind:"authentic-licensed-recordings",renderMode:"recorded-source-mix",createdFromChat:Boolean(executionId),productionRunId,studioExecutionId:executionId,studioOperation:operation}});
-  await onProjectSaved?.(asset,executionId);
+  const handoffAccepted=await onProjectSaved?.(asset,executionId);
+  if(executionId&&handoffAccepted===false)throw new Error("The authentic recording was saved, but NYX rejected the production handoff.");
   const next={blob:mixed.blob,durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,layers:uniqueLayers,sourceKind:"authentic-licensed-recordings"};
   setResult(next);setUrl(URL.createObjectURL(mixed.blob));setTracks(loaded);setMixResult(mixed);setMixUrl(URL.createObjectURL(mixed.blob));
   return {asset,mixed,layers:uniqueLayers};
@@ -113,6 +114,8 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
    try{
     const requestedLayers=Array.isArray(p.layers)?p.layers.map(item=>typeof item==="string"?item:item?.name||item?.id).filter(Boolean):[];
     const layers=requestedLayers.length?requestedLayers:[nextType];
+    if(p.musicalTone===true&&!layers.some(layer=>/^(guitar|piano|strings|brass|flute|bass|drums)$/i.test(layer)))layers.push("piano");
+    if(!layers.length&&p.mood&&p.mood!=="neutral")layers.push(String(p.mood)+" ambience");
     const created=await createAuthenticRecording({layers,durationSeconds:nextDuration,brief:execution.message||"",executionId:execution.id,productionRunId:execution.productionRunId||null,operation:op.operation});
     setStatus("Audio Studio saved a playable WAV mixed from "+created.layers.length+" authentic licensed recording(s).");
     onOperationCompleted?.({studioId:"audio",operation:op.operation});
