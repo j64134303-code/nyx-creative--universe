@@ -25,13 +25,16 @@ test("planner aliases normalize to real registered engines before dispatch",()=>
   ["research","search","research_web"],
   ["books","writeStory","write_book"],
   ["film","writeScreenplay","develop_script"],
-  ["film","createStoryboard","create_storyboard"],\n  ["film","edit_video","render_video"],
+  ["film","createStoryboard","create_storyboard"],
+  ["film","edit_video","render_video"],
   ["voice","synthesizeSpeech","generate_voice"],
-  ["voice","synthesizeVoice","generate_voice"],\n  ["voice","generate_narration","generate_voice"],
+  ["voice","synthesizeVoice","generate_voice"],
+  ["voice","generate_narration","generate_voice"],
   ["music","composeMusic","create_beat"],
   ["audio","generateSoundEffects","create_sound_effect"],
   ["audio","searchAudio","create_sound_effect"],
-  ["audio","mixAudio","mix_audio"],\n  ["audio","mix_tracks","mix_audio"],
+  ["audio","mixAudio","mix_audio"],
+  ["audio","mix_tracks","mix_audio"],
   ["animation","animateStoryboard","create_animation"],
   ["film","renderVideo","render_video"],
   ["marketing","createCampaign","create_campaign"]
@@ -222,7 +225,9 @@ test("supporting studio jobs are mounted inside the active studio project",()=>{
 
 test("research media import uses owner-scoped RLS for asset records and service role only for private storage",()=>{
  const start=core.indexOf("async function handleResearchMediaImportRequest");
- const end=core.indexOf("\n\nexport const STUDIO_REGISTRY",start);
+ const end=core.indexOf("
+
+export const STUDIO_REGISTRY",start);
  const handler=core.slice(start,end);
  assert.match(handler,/await client\.from\("nyx_project_assets"\)[\s\S]{0,250}\.eq\("user_id", context\.user\.id\)/);
  assert.match(handler,/await client\.from\("nyx_project_assets"\)\.insert/);
@@ -323,7 +328,9 @@ test("Audiobook and Game plans use only operations with connected executors",()=
 
 test("orchestration preserves all studios with concrete operations up to the twelve-studio cap",()=>{
  const start=core.indexOf("function buildOrchestrationFromExecutionPlan(");
- const end=core.indexOf("\n\n/* -------------------------",start);
+ const end=core.indexOf("
+
+/* -------------------------",start);
  const orchestration=core.slice(start,end);
  assert.match(orchestration,/\.slice\(0, MAX_SELECTED_STUDIOS - 1\)/);
  assert.match(orchestration,/leadStudioId,\s*\.\.\.supporting,\s*\.\.\.input\.selectedStudios/);
@@ -476,7 +483,8 @@ test("unregistered studio operations are rejected before they can hang the stage
 });
 test("engine diagnostics distinguish connected local renderers from missing external credentials",()=>{
  const start=core.indexOf("async function handleEngineStatusRequest");
- const end=core.indexOf("\nasync function handleNYXRequest",start);
+ const end=core.indexOf("
+async function handleNYXRequest",start);
  const handler=core.slice(start,end);
  assert.match(handler,/id: "music-generation"[\s\S]*status: "built_in_unverified"/);
  assert.match(handler,/id: "audio-production"[\s\S]*status: "built_in_unverified"/);
@@ -484,7 +492,8 @@ test("engine diagnostics distinguish connected local renderers from missing exte
  assert.match(handler,/id: "game-build"[\s\S]*status: "built_in_unverified"/);
   assert.match(handler,/id: "character-image-generation"[\s\S]*cloudflareAIStatus/);
  assert.match(handler,/id: "book-production"[\s\S]*aiSpecialistConfigured/);
- assert.doesNotMatch(handler,/id: "music-generation"[^\n]*status: "not_implemented"/);
+ assert.doesNotMatch(handler,/id: "music-generation"[^
+]*status: "not_implemented"/);
 });
 
 
@@ -656,7 +665,8 @@ test("Audio Production sources real instrumental recordings for requested musica
  assert.doesNotMatch(audio,/generateSoundEffect\(/);
  assert.match(core,/A creator reply that selects an offered option/);
  assert.ok(core.includes("function applyAudioCreativeIntent("));
- const audioResolver=core.slice(core.indexOf("function applyAudioCreativeIntent"),core.indexOf("/* -------------------------\n   18. RUN THE COMPLETE AI RESPONSE"));
+ const audioResolver=core.slice(core.indexOf("function applyAudioCreativeIntent"),core.indexOf("/* -------------------------
+   18. RUN THE COMPLETE AI RESPONSE"));
  assert.match(audioResolver,/const brief = context\.message/);
  assert.doesNotMatch(audioResolver,/context\.history/);
  assert.ok(core.includes("parameters.musicalTone = true"));
@@ -684,7 +694,8 @@ test("Audio Studio routes broad sound categories to authentic source search and 
  assert.doesNotMatch(audio,/renderSoundDesign\(/);
  assert.doesNotMatch(audio,/generateSoundEffect\(/);
  assert.match(engine,/Procedural audio generation is disabled for production/);
- const resolver=coreSource.slice(coreSource.indexOf("function applyAudioCreativeIntent"),coreSource.indexOf("/* -------------------------\n   18. RUN THE COMPLETE AI RESPONSE"));
+ const resolver=coreSource.slice(coreSource.indexOf("function applyAudioCreativeIntent"),coreSource.indexOf("/* -------------------------
+   18. RUN THE COMPLETE AI RESPONSE"));
  assert.match(resolver,/const brief = context\.message/);
  assert.doesNotMatch(resolver,/context\.history/);
  assert.match(resolver,/requestedDuration/);
@@ -758,7 +769,8 @@ test("Studio execution surfaces the actual engine error instead of hiding it beh
 
 test("Film fallback allowlist retains every supported operation without duplicate keys",()=>{
  const start=core.indexOf("const fallbackOperationAllowlist:");
- const end=core.indexOf("\n  };",start);
+ const end=core.indexOf("
+  };",start);
  assert.ok(start>=0&&end>start,"Film fallback allowlist is missing");
  const allowlist=core.slice(start,end);
  assert.equal((allowlist.match(/^\s*film:/gm)||[]).length,1,"Film fallback key must be unique");
