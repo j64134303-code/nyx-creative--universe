@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildStudioRecoveryQueue, hasCompleteExplicitStudioOutputSet } from "../src/studios/StudioExecutionRecovery.js";
+import { buildStudioRecoveryQueue, hasCompleteExplicitStudioOutputSet, hasRecoverableStudioRun } from "../src/studios/StudioExecutionRecovery.js";
 
 function ledgerRow(studioId, operation, status, extra = {}) {
   const executionId = "run-1-operation-" + studioId;
@@ -48,6 +48,12 @@ function ledgerRow(studioId, operation, status, extra = {}) {
   };
 }
 
+test("explicit Continue recognizes a run whose operations all failed or were skipped",()=>{
+ assert.equal(hasRecoverableStudioRun([ledgerRow("audio","create_sound_effect","failed")]),true);
+ assert.equal(hasRecoverableStudioRun([ledgerRow("animation","create_animation","skipped")]),true);
+ assert.equal(hasRecoverableStudioRun([ledgerRow("film","render_video","succeeded")]),false);
+ assert.equal(hasRecoverableStudioRun([]),false);
+});
 test("Books completion is recovered only when both the manuscript and EPUB are saved and handoff-ready", () => {
   const row = ledgerRow("books", "write_book", "dispatched", {
     handoff_ready: true,
