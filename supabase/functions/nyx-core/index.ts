@@ -5051,6 +5051,23 @@ function parseNestedResponsePayload(value: unknown): Record<string, unknown> | n
   }
 }
 
+function normalizeNYXPlannerOperationName(studioId: string, operation: string): string {
+  const raw = String(operation || "").trim();
+  const compact = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const aliases: Record<string, Record<string, string>> = {
+    research: { search: "research_web" },
+    books: { writestory: "write_book" },
+    film: { writescreenplay: "develop_script", qualitycheck: "quality_check" },
+    voice: { synthesizespeech: "generate_voice" },
+    music: { composemusic: "create_beat" },
+    audio: { generatesoundeffects: "create_sound_effect", mixaudio: "mix_audio" },
+    animation: { animatestoryboard: "create_animation" },
+    marketing: { createcampaign: "create_campaign" }
+  };
+  return aliases[String(studioId || "").toLowerCase()]?.[compact] ||
+    raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
+}
+
 function validateNYXStructuredOutput(
   value: unknown,
   fallbackResponse: string
@@ -5073,17 +5090,50 @@ function validateNYXStructuredOutput(
   const nestedOperations = nestedPlan && Array.isArray(nestedPlan.operations) ? nestedPlan.operations : [];
   const rawPlan = topOperations.length ? topPlan! : (nestedPlan || topPlan || {});
   const rawOperations = Array.isArray(rawPlan.operations) ? rawPlan.operations : [];
-  const operations = rawOperations
+  const normalizedOperations = rawOperations
     .slice(0, 24)
     .filter(isPlainObject)
-    .map((operation) => ({
-      studioId: getSafeText(operation.studioId, "unknown", 80),
-      operation: getSafeText(operation.operation, "complete_requested_work", 120),
-      parameters: isPlainObject(operation.parameters) ? operation.parameters : {},
-      dependsOn: getSafeArray(operation.dependsOn, 8)
-        .filter((item): item is string => typeof item === "string")
-        .map(item => item.slice(0, 80))
-    }));
+    .map((operation) => {
+      const studioId = getSafeText(operation.studioId, "unknown", 80);
+      const parameters = isPlainObject(operation.parameters) ? { ...operation.parameters } : {};
+      const operationName = normalizeNYXPlannerOperationName(studioId, getSafeText(operation.operation, "complete_requested_work", 120));
+      if (studioId === "audio" && operationName === "create_sound_effect") {
+        const effects = Array.isArray(parameters.effects) ? parameters.effects
+          : Array.isArray(parameters.effectsList) ? parameters.effectsList : [];
+        if (!Array.isArray(parameters.layers) && effects.length) parameters.layers = effects;
+        if (parameters.durationSeconds == null && parameters.duration != null) parameters.durationSeconds = parameters.duration;
+      }
+      if (studioId === "music" && operationName === "create_beat") {
+        if (parameters.bpm == null && parameters.tempoBpm != null) parameters.bpm = parameters.tempoBpm;
+      }
+      if (studioId === "animation" && operationName === "create_animation") {
+        if (parameters.durationSeconds == null && parameters.duration != null) parameters.durationSeconds = parameters.duration;
+        if (parameters.storyboard == null && parameters.storyboardSource != null) parameters.storyboard = parameters.storyboardSource;
+      }
+      return {
+        studioId,
+        operation: operationName,
+        parameters,
+        dependsOn: getSafeArray(operation.dependsOn, 8)
+          .filter((item): item is string => typeof item === "string")
+          .map(item => item.slice(0, 80))
+      };
+    });
+  // A final qualityCheck is a verification requirement on the render itself,
+  // not a separate studio engine. Fold it into the supported render operation.
+  const qualityCheckRequested = normalizedOperations.some(operation =>
+    operation.studioId === "film" && operation.operation === "quality_check"
+  );
+  const hasFilmRender = normalizedOperations.some(operation =>
+    operation.studioId === "film" && ["render_video", "generate_video"].includes(operation.operation)
+  );
+  const operations = normalizedOperations
+    .filter(operation => !(qualityCheckRequested && hasFilmRender &&
+      operation.studioId === "film" && operation.operation === "quality_check"))
+    .map(operation => qualityCheckRequested && operation.studioId === "film" &&
+      ["render_video", "generate_video"].includes(operation.operation)
+      ? { ...operation, parameters: { ...operation.parameters, qualityCheckRequested: true } }
+      : operation);
 
   const nestedHasWorkOrder = nestedOperations.length > 0 && topOperations.length === 0;
   const response = nestedHasWorkOrder
