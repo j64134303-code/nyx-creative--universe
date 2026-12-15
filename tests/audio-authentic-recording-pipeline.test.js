@@ -58,9 +58,9 @@ test("Openverse Jamendo recordings are accepted only through the HTTPS host allo
 });
 
 test("Audio search retries bounded transient failures and source imports fall through candidates",()=>{
- assert.match(workspace,/for\(let attempt=0;attempt<3;attempt\+\+\)/);
+ assert.match(workspace,/for\(let attempt=0;attempt<2;attempt\+\+\)/);
  assert.match(workspace,/response\.headers\.get\("retry-after"\)/);
- assert.match(workspace,/return results\.slice\(0,8\)/);
+ assert.match(workspace,/return results\.slice\(0,4\)/);
  assert.match(workspace,/for\(const source of candidates\)/);
  assert.match(workspace,/The saved source could not be read back/);
  assert.match(workspace,/if\(!accepted\)throw new Error/);
