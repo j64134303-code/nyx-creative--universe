@@ -116,7 +116,7 @@ export function generateSoundEffect({type="impact",duration=3,intensity=0.7,musi
  }
  let peak=0;for(let i=0;i<out.length;i++)peak=Math.max(peak,Math.abs(out[i]));
  if(peak>0)for(let i=0;i<out.length;i++)out[i]=out[i]/peak*.72;
- return {blob:wav(out,sr),durationSeconds:seconds,type:kind,sampleRate:sr,layers:[...layerSet,...(musicalTone?["musicalTone"]:[])],noBackgroundMusic,renderMode:"procedural-synthesis",peak};
+ return {blob:wav(out,sr),durationSeconds:seconds,type:kind,sampleRate:sr,layers:[...layerSet,...(!noBackgroundMusic&&musicalTone?["musicalTone"]:[])],noBackgroundMusic,renderMode:"procedural-synthesis",peak};
 }
 
 function encodeStereoWav(left,right,sampleRate){
