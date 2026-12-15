@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { renderSoundDesign, SOUND_DESIGN_LAYERS, SOUND_DESIGN_MOODS } from "../src/studios/AudioSoundDesignEngine.js";
 
 async function pcm(blob){const bytes=new Uint8Array(await blob.arrayBuffer());return{bytes,view:new DataView(bytes.buffer)};}
@@ -42,4 +43,15 @@ test("sound design rejects unknown layers rather than silently substituting a ge
  assert.throws(()=>renderSoundDesign({duration:1,layers:["unlisted-creature"]}),/No requested sound was silently replaced/);
  assert.ok(SOUND_DESIGN_LAYERS.some(layer=>layer.id==="elephant"));
  assert.ok(SOUND_DESIGN_LAYERS.some(layer=>layer.id==="guitar"));
+});
+
+test("Audio intent is routed for supporting Audio operations in Film-led projects",()=>{
+ const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
+ const start=core.indexOf("function applyAudioCreativeIntent(");
+ const end=core.indexOf("/* -------------------------\\n   18. RUN THE COMPLETE AI RESPONSE",start);
+ const resolver=core.slice(start,end);
+ assert.match(resolver,/hasAudioSoundOperation/);
+ assert.match(resolver,/requestedMood/);
+ assert.match(resolver,/parameters\.mood = requestedMood/);
+ assert.match(resolver,/parameters\.layers = requestedLayers/);
 });
