@@ -66,7 +66,7 @@ test("invalid books cannot be exported as EPUB", () => {
 
 test("book save actions wait for NYX project asset refresh before showing success", async () => {
   const workspace = await readFile(new URL("../src/studios/BookProductionWorkspace.jsx", import.meta.url), "utf8");
-  const epubRefresh = workspace.indexOf("await onProjectSaved?.(asset);");
+  const epubRefresh = workspace.indexOf("await confirmStudioAssetHandoff(onProjectSaved, asset);");
   const epubSuccess = workspace.indexOf('setStatus("Saved ');
   assert.ok(epubRefresh >= 0 && epubSuccess > epubRefresh, "EPUB success must follow awaited project refresh");
   const manuscriptRefresh = workspace.indexOf("await onProjectSaved?.(asset);", epubRefresh + 1);
