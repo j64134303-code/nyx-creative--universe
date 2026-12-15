@@ -25,25 +25,19 @@ function getChatAudioDeliveries(projectAssets, messages, studioId) {
   const latestRequest = [...(messages || [])].reverse().find(message => message.role === "user");
   const requestCreatedAt = latestRequest?.createdAt || latestRequest?.created_at;
   const requestTime = requestCreatedAt ? new Date(requestCreatedAt).getTime() : NaN;
-  const savedAudio = (projectAssets || [])
-    .filter(asset => asset.asset_type === "audio" && asset.studio_id === studioId && asset.signedUrl)
-    .sort((a, b) => {
-      const aTime = new Date(a.created_at || a.createdAt || 0).getTime();
-      const bTime = new Date(b.created_at || b.createdAt || 0).getTime();
-      if (Number.isFinite(aTime) && Number.isFinite(bTime)) return bTime - aTime;
-      return 0;
-    });
-  if (!savedAudio.length) return [];
-  if (!Number.isFinite(requestTime)) return savedAudio.slice(0, 1);
-
-  // Prefer a file saved for the latest request. If mobile/server clocks or
-  // message timestamps are missing or skewed, show the newest saved recording
-  // for this studio instead of silently hiding a real deliverable.
-  const requestMatches = savedAudio.filter(asset => {
-    const assetTime = new Date(asset.created_at || asset.createdAt || 0).getTime();
-    return !Number.isFinite(assetTime) || assetTime >= requestTime - 5 * 60 * 1000;
-  });
-  return (requestMatches.length ? requestMatches : savedAudio).slice(0, 1);
+  // Never substitute a previous recording when the current request cannot be
+  // matched. A missing timestamp means "no verified chat delivery", not "show
+  // whichever old file happens to be newest".
+  if (!Number.isFinite(requestTime)) return [];
+  return (projectAssets || [])
+    .filter(asset => {
+      if (asset.asset_type !== "audio" || asset.studio_id !== studioId || !asset.signedUrl) return false;
+      if (asset.metadata?.createdFromChat !== true) return false;
+      const assetTime = new Date(asset.created_at || asset.createdAt || 0).getTime();
+      return Number.isFinite(assetTime) && assetTime >= requestTime;
+    })
+    .sort((a, b) => new Date(b.created_at || b.createdAt || 0).getTime() - new Date(a.created_at || a.createdAt || 0).getTime())
+    .slice(0, 1);
 }
 
 function isUsableNarrationScript(value) {
