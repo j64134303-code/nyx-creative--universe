@@ -126,6 +126,24 @@ test("a run from another conversation in the same project is never recovered", (
   }), null);
 });
 
+test("explicit project recovery can resume one versioned run after its original chat thread changes",()=>{
+ const row=ledgerRow("film","render_video","failed");
+ assert.equal(buildStudioRecoveryQueue({
+  rows:[row],assets:[],projectId:"project-1",conversationId:"new-conversation"
+ }),null);
+ const recovered=buildStudioRecoveryQueue({
+  rows:[row],assets:[],projectId:"project-1",conversationId:"new-conversation",allowConversationMismatch:true
+ });
+ assert.equal(recovered.id,"run-1");
+ assert.deepEqual(recovered.operations.map(item=>item.operation),["render_video"]);
+});
+test("explicit project recovery still requires a versioned run snapshot",()=>{
+ const row=ledgerRow("film","render_video","failed");
+ row.details={schemaVersion:1,operationSnapshot:row.details.operationSnapshot};
+ assert.equal(buildStudioRecoveryQueue({
+  rows:[row],assets:[],projectId:"project-1",conversationId:"new-conversation",allowConversationMismatch:true
+ }),null);
+});
 test("recovery requires an explicit active conversation identity", () => {
   const row = ledgerRow("film", "render_video", "planned");
   assert.equal(buildStudioRecoveryQueue({
