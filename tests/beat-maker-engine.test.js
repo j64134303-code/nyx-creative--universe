@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BEAT_GENRES, generateBeat } from "../src/studios/BeatMakerEngine.js";
+import { BEAT_GENRES, generateArrangement, generateBeat } from "../src/studios/BeatMakerEngine.js";
 
 test("beat engine creates downloadable PCM WAV for all included genre grooves", async () => {
   assert.ok(BEAT_GENRES.length >= 10);
