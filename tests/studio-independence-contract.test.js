@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   STUDIO_EXECUTION_ROUTES,
   normalizeStudioOperationDependencies,
+  getStudioExecutionRoute,
+  hasStudioExecutionOperation,
   orderStudioOperations
 } from "../src/studios/StudioExecutionPipeline.js";
 
@@ -63,4 +65,21 @@ test("collaboration is limited to studios explicitly present in the creator's wo
   assert.deepEqual(mix.dependsOn, []);
   assert.ok(mix.optionalDependsOn.includes("music:create_beat"));
   assert.ok(mix.optionalDependsOn.includes("voice:generate_voice"));
+});
+
+
+test("planner aliases resolve to the registered Research, Audio and Animation engines", () => {
+  const aliases = [
+    { studioId: "research", operation: "search", component: "ResearchProductionWorkspace" },
+    { studioId: "audio", operation: "generateSoundEffects", component: "AudioProductionWorkspace" },
+    { studioId: "audio", operation: "mixAudio", component: "AudioProductionWorkspace" },
+    { studioId: "animation", operation: "animateStoryboard", component: "AnimationProductionWorkspace" }
+  ];
+
+  for (const job of aliases) {
+    const route = getStudioExecutionRoute(job);
+    assert.ok(route, job.studioId + "." + job.operation + " must resolve to a real registered route");
+    assert.equal(route.component, job.component);
+    assert.equal(hasStudioExecutionOperation({ plan: { operations: [job] } }, job.studioId), true);
+  }
 });
