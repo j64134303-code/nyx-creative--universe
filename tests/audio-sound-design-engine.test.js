@@ -29,10 +29,11 @@ test("all supported emotional sound-design directions render without adding back
 });
 
 test("sound design supports instrument cues and preserves creator exclusions",async()=>{
- const result=renderSoundDesign({duration:2,intensity:.7,layers:["guitar","crystal","applause"],mood:"excitement",noBackgroundMusic:true,sampleRate:16000});
+ const result=renderSoundDesign({duration:2,intensity:.7,layers:["guitar","crystal","applause"],mood:"excitement",noBackgroundMusic:true,musicalTone:true,sampleRate:16000});
  const {bytes}=await pcm(result.blob);
  assert.ok(bytes.slice(44).some(value=>value!==0));
  assert.equal(result.noBackgroundMusic,true);
+ assert.equal(result.musicalTone,false,"no-background-music must suppress the optional tonal bed but retain the guitar layer");
  assert.deepEqual(result.layers,["guitar","crystal","applause"]);
  assert.equal(result.renderMode,"procedural-sound-design");
 });
