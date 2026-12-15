@@ -687,8 +687,7 @@ test("Audio Studio routes broad sound categories to authentic source search and 
  assert.doesNotMatch(audio,/renderSoundDesign\(/);
  assert.doesNotMatch(audio,/generateSoundEffect\(/);
  assert.match(engine,/Procedural audio generation is disabled for production/);
- const resolver=coreSource.slice(coreSource.indexOf("function applyAudioCreativeIntent"),coreSource.indexOf("/* -------------------------
-   18. RUN THE COMPLETE AI RESPONSE"));
+  const resolver=coreSource.slice(coreSource.indexOf("function applyAudioCreativeIntent"),coreSource.indexOf("/* -------------------------\\n   18. RUN THE COMPLETE AI RESPONSE"));
  assert.match(resolver,/const brief = context\.message/);
  assert.doesNotMatch(resolver,/context\.history/);
  assert.match(resolver,/requestedDuration/);
