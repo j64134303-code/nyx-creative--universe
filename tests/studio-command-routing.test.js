@@ -566,13 +566,15 @@ test("Voice waits for its saved Project Files handoff and explicitly completes i
 });
 
 
-test("Audio Production starts after a creator selects an offered tone and renders the tone in its saved WAV",()=>{
+test("Audio Production sources real instrumental recordings for requested musical tones",()=>{
  const audio=readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
- const engine=readFileSync(new URL("../src/studios/AudioStudioEngine.js",import.meta.url),"utf8");
  assert.match(audio,/p\.musicalTone===true\|\|p\.includeMusicalTone===true/);
- assert.match(audio,/musicalTone:includeMusicalTone/);
- assert.match(engine,/musicalTone=false/);
- assert.match(engine,/if\(!noBackgroundMusic&&\(musicalTone\|\|layerSet\.has\("music"\)/);
+ assert.match(audio,/layers\.push\("piano"\)/);
+ assert.match(audio,/searchRealAudio\(/);
+ assert.match(audio,/importResearchMedia\(/);
+ assert.match(audio,/sourceKind:"authentic-licensed-recordings"/);
+ assert.doesNotMatch(audio,/renderSoundDesign\(/);
+ assert.doesNotMatch(audio,/generateSoundEffect\(/);
  assert.match(core,/A creator reply that selects an offered option/);
  assert.ok(core.includes("function applyAudioCreativeIntent("));
  const audioResolver=core.slice(core.indexOf("function applyAudioCreativeIntent"),core.indexOf("/* -------------------------\n   18. RUN THE COMPLETE AI RESPONSE"));
