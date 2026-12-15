@@ -1359,13 +1359,9 @@ function mergeStudioSelections(
   }
 
   if (mode === "manual") {
-    // Preserve creator choices, then add only the minimum specialist
-    // handoff required by NYX's collaboration policy.
+    // Manual means exactly the creator's selected team. Never add a
+    // collaborator merely to satisfy a blanket collaboration rule.
     for (const studioId of creatorSelections) {
-      addStudio(studioId);
-    }
-    for (const studioId of recommendations) {
-      if (selected.length >= 2) break;
       addStudio(studioId);
     }
   }
