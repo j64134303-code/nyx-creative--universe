@@ -503,7 +503,7 @@ test("explicit continuation resumes a saved run instead of invoking a new planne
  assert.match(workspace,/shortContinuationAcknowledgement/);
  assert.match(workspace,/conversationId: activeConversationId/);
  assert.match(workspace,/NYX did not create a new run/);
- assert.match(workspace,/if \(explicitResumeRequest && projectForRequest\)/);
+ assert.match(workspace,/if \(explicitResumeRequest\)/);
 });
 test("unverified MP4 completion text cannot become a narration script",()=>{
  assert.match(workspace,/function isUsableNarrationScript\(value\)/);
@@ -747,10 +747,10 @@ test("Film fallback allowlist retains every supported operation without duplicat
 
 
 test("explicit resume without an active project searches saved runs before creating a project",()=>{
- assert.match(workspace,/if \\(!projectForRequest && !explicitResumeRequest\\)/);
- assert.match(workspace,/if \\(explicitResumeRequest\\)/);
- assert.match(workspace,/listUserProjects\\(\\)/);
- assert.match(workspace,/\\.in\\(\"project_id\", projectIds\\)/);
- assert.match(workspace,/snapshot\\?\\.filmCommand\\?\\.title/);
+ assert.match(workspace,/if \(!projectForRequest && !explicitResumeRequest\)/);
+ assert.match(workspace,/if \(explicitResumeRequest\)/);
+ assert.match(workspace,/listUserProjects\(\)/);
+ assert.match(workspace,/.in\("project_id", projectIds\)/);
+ assert.match(workspace,/snapshot\?\.filmCommand\?\.title/);
  assert.match(workspace,/No new project or production run was created/);
 });
