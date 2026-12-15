@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState}from"react";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
-import{saveProjectAsset}from"./ProjectAssets";
+import{saveProjectAsset,refreshProjectAssetSignedUrl}from"./ProjectAssets";
 import{ANIMATION_PRESETS,renderAnimationFrame}from"./AnimationStudioEngine";
 import{create3DAnimationRenderer}from"./Animation3DEngine";
 import Animation3DSceneControls from "./Animation3DSceneControls";
@@ -10,16 +10,28 @@ export default function AnimationProductionWorkspace({projectId,onProjectSaved,o
  const canvasRef=useRef(null),canvas3DRef=useRef(null),renderer3DRef=useRef(null),[dimension,setDimension]=useState("2d"),[preset,setPreset]=useState("bounce"),[title,setTitle]=useState("NYX Animation"),[duration,setDuration]=useState(5),[colour,setColour]=useState("#b68ae8"),[recording,setRecording]=useState(false),[clip,setClip]=useState(null),[url,setUrl]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[characterAssetId,setCharacterAssetId]=useState(""),[characterImage,setCharacterImage]=useState(null),[loadedCharacterAssetId,setLoadedCharacterAssetId]=useState(""),[characterImageError,setCharacterImageError]=useState("");
  useEffect(()=>{let raf=0,start=performance.now(),alive=true;const canvas=dimension==="3d"?canvas3DRef.current:canvasRef.current;if(dimension==="3d"){try{renderer3DRef.current?.dispose();renderer3DRef.current=create3DAnimationRenderer(canvas,{colour});const draw=now=>{if(!alive)return;renderer3DRef.current?.draw(animationRecordingStartRef.current===null?(now-start)/1000:(now-animationRecordingStartRef.current)/1000);raf=requestAnimationFrame(draw);};raf=requestAnimationFrame(draw);}catch(error){setError(error.message||"3D renderer could not start.");return()=>{alive=false;cancelAnimationFrame(raf);renderer3DRef.current?.dispose();renderer3DRef.current=null;};}}else{const ctx=canvas?.getContext("2d");if(!ctx)return;const draw=now=>{if(!alive)return;renderAnimationFrame(ctx,{preset,time:animationRecordingStartRef.current===null?(now-start)/1000:(now-animationRecordingStartRef.current)/1000,width:canvas.width,height:canvas.height,title,colour,characterImage});raf=requestAnimationFrame(draw);};raf=requestAnimationFrame(draw);}return()=>{alive=false;cancelAnimationFrame(raf);if(dimension==="3d"){renderer3DRef.current?.dispose();renderer3DRef.current=null;}};},[dimension,preset,title,colour,characterImage]);
  useEffect(()=>{
+  let cancelled=false;let image=null;
   characterImageRef.current=null;setCharacterImage(null);setLoadedCharacterAssetId("");setCharacterImageError("");
   if(!characterAssetId)return;
-  const asset=projectAssets.find(item=>item.id===characterAssetId);
-  if(!asset?.signedUrl){setCharacterImageError("The selected character reference has no current secure image URL. Refresh Project Files and try again.");return;}
-  const image=new Image();image.crossOrigin="anonymous";
-  image.onload=()=>{characterImageRef.current=image;setCharacterImage(image);setLoadedCharacterAssetId(characterAssetId);setCharacterImageError("");};
-  image.onerror=()=>setCharacterImageError("NYX could not load this private character reference for animation. Refresh the project assets and try again.");
-  image.src=asset.signedUrl;
-  return()=>{image.onload=null;image.onerror=null;};
- },[characterAssetId,projectAssets]);
+  const asset=projectAssets.find(item=>item.id===characterAssetId)||
+    (execution?.handoffAssetRecords||[]).find(item=>item.id===characterAssetId);
+  if(!asset){setCharacterImageError("The approved character image is not available in this project's saved assets.");return;}
+  (async()=>{
+   try{
+    // Always refresh the private URL from the owner-scoped asset record. The
+    // URL attached to an earlier Project Files listing may already have expired.
+    const refreshed=await refreshProjectAssetSignedUrl(asset);
+    if(cancelled)return;
+    image=new Image();image.crossOrigin="anonymous";
+    image.onload=()=>{if(cancelled)return;characterImageRef.current=image;setCharacterImage(image);setLoadedCharacterAssetId(characterAssetId);setCharacterImageError("");};
+    image.onerror=()=>{if(!cancelled)setCharacterImageError("NYX could not decode the refreshed private character image.");};
+    image.src=refreshed.signedUrl;
+   }catch(error){
+    if(!cancelled)setCharacterImageError(error?.message||"NYX could not refresh the private character image.");
+   }
+  })();
+  return()=>{cancelled=true;if(image){image.onload=null;image.onerror=null;}};
+ },[characterAssetId,projectAssets,execution?.handoffAssetRecords]);
  useEffect(()=>{
   if(pendingRenderDuration.current===null)return;
   if(characterAssetId&&(!characterImage||loadedCharacterAssetId!==characterAssetId)){if(characterImageError){setError(characterImageError);pendingRenderDuration.current=null;onOperationFailed?.({studioId:"animation",operation:execution?.plan?.operations?.[0]?.operation||"create_animation",error:characterImageError});}return;}
@@ -33,7 +45,7 @@ export default function AnimationProductionWorkspace({projectId,onProjectSaved,o
   if(!op)return;handledExecution.current=execution.id;const p=op.parameters||{};
   const characterRequested=p.useCharacterReference===true||Boolean(p.characterAssetId||p.characterName||p.characterReference);
   const availableAssets=[...new Map([...(projectAssets||[]),...(execution?.handoffAssetRecords||[])].filter(asset=>asset?.id).map(asset=>[asset.id,asset])).values()];
-  const identityAssets=availableAssets.filter(asset=>asset.asset_type==="image"&&asset.metadata?.identityReference===true&&asset.signedUrl);
+  const identityAssets=availableAssets.filter(asset=>asset.asset_type==="image"&&asset.metadata?.identityReference===true);
   const requestedAsset=String(p.characterAssetId||p.referenceAssetId||"");
   const matchedAsset=identityAssets.find(asset=>asset.id===requestedAsset)||identityAssets.find(asset=>p.characterName&&String(asset.metadata?.characterName||"").toLowerCase()===String(p.characterName).toLowerCase())||identityAssets[0];
   const nextPreset=ANIMATION_PRESETS.some(item=>item.id===p.preset)?p.preset:(characterRequested?"character-bounce":"bounce");
@@ -68,7 +80,7 @@ export default function AnimationProductionWorkspace({projectId,onProjectSaved,o
  `}</style><h2>Animation production</h2><p>Create 2D motion or a perspective 3D character with an 18-bone articulated skeleton. Edit joints, use idle, walk, run and wave poses, set keyframes, import OBJ props and export an editable scene. Render a 1–30 second WebM and save it to NYX. A 2D character image is not automatically converted into a 3D model.</p>
  <label htmlFor="nyx-animation-dimension">Animation dimension</label><select id="nyx-animation-dimension" value={dimension} onChange={e=>setDimension(e.target.value)}><option value="2d">2D motion</option><option value="3d">3D scene · WebGL</option></select>\n <label htmlFor="nyx-animation-title">Animation title</label><input id="nyx-animation-title" value={title} onChange={e=>setTitle(e.target.value)}/>
  <label htmlFor="nyx-animation-duration">Duration · {duration}s</label><input id="nyx-animation-duration" type="range" min="1" max="30" step="1" value={duration} onChange={e=>setDuration(Number(e.target.value))}/>
- <label htmlFor="nyx-animation-character">Approved character reference</label><select id="nyx-animation-character" value={characterAssetId} onChange={e=>setCharacterAssetId(e.target.value)}><option value="">No character image</option>{projectAssets.filter(asset=>asset.asset_type==="image"&&asset.metadata?.identityReference===true&&asset.signedUrl).map(asset=><option key={asset.id} value={asset.id}>{asset.metadata?.characterName||asset.file_name||"Character reference"}</option>)}</select>{characterImageError&&<div className="nyx-animation-error" role="alert">{characterImageError}</div>}\n <label htmlFor="nyx-animation-preset">Motion</label><select id="nyx-animation-preset" value={preset} onChange={e=>setPreset(e.target.value)}>{ANIMATION_PRESETS.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select>
+ <label htmlFor="nyx-animation-character">Approved character reference</label><select id="nyx-animation-character" value={characterAssetId} onChange={e=>setCharacterAssetId(e.target.value)}><option value="">No character image</option>{projectAssets.filter(asset=>asset.asset_type==="image"&&asset.metadata?.identityReference===true).map(asset=><option key={asset.id} value={asset.id}>{asset.metadata?.characterName||asset.file_name||"Character reference"}</option>)}</select>{characterImageError&&<div className="nyx-animation-error" role="alert">{characterImageError}</div>}\n <label htmlFor="nyx-animation-preset">Motion</label><select id="nyx-animation-preset" value={preset} onChange={e=>setPreset(e.target.value)}>{ANIMATION_PRESETS.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select>
  <label htmlFor="nyx-animation-colour">Main colour</label><input id="nyx-animation-colour" type="color" value={colour} onChange={e=>setColour(e.target.value)}/>
  {dimension==="3d"?<><canvas ref={canvas3DRef} width="960" height="540" aria-label="Live WebGL 3D animation preview"/><Animation3DSceneControls rendererRef={renderer3DRef} duration={duration}/></>:<canvas ref={canvasRef} width="960" height="540" aria-label="Live 2D animation preview"/>}
  <button type="button" className="primary" disabled={recording} onClick={()=>{if(characterAssetId&&(!characterImage||loadedCharacterAssetId!==characterAssetId)){setError(characterImageError||"Wait for the character reference to finish loading.");return;}record(duration);}}>{recording?"Rendering…":"Render WebM"}</button>

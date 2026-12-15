@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildStudioRecoveryQueue, hasCompleteExplicitStudioOutputSet } from "../src/studios/StudioExecutionRecovery.js";
+import { buildStudioRecoveryQueue, hasCompleteExplicitStudioOutputSet, hasRecoverableStudioRun } from "../src/studios/StudioExecutionRecovery.js";
 
 function ledgerRow(studioId, operation, status, extra = {}) {
   const executionId = "run-1-operation-" + studioId;
@@ -48,6 +48,12 @@ function ledgerRow(studioId, operation, status, extra = {}) {
   };
 }
 
+test("explicit Continue recognizes a run whose operations all failed or were skipped",()=>{
+ assert.equal(hasRecoverableStudioRun([ledgerRow("audio","create_sound_effect","failed")]),true);
+ assert.equal(hasRecoverableStudioRun([ledgerRow("animation","create_animation","skipped")]),true);
+ assert.equal(hasRecoverableStudioRun([ledgerRow("film","render_video","succeeded")]),false);
+ assert.equal(hasRecoverableStudioRun([]),false);
+});
 test("Books completion is recovered only when both the manuscript and EPUB are saved and handoff-ready", () => {
   const row = ledgerRow("books", "write_book", "dispatched", {
     handoff_ready: true,
@@ -120,6 +126,25 @@ test("a run from another conversation in the same project is never recovered", (
   }), null);
 });
 
+test("explicit project recovery can resume one versioned run after its original chat thread changes",()=>{
+ const row=ledgerRow("audio","create_sound_effect","failed");
+ assert.equal(buildStudioRecoveryQueue({
+  rows:[row],assets:[],projectId:"project-1",conversationId:"new-conversation"
+ }),null);
+ const recovered=buildStudioRecoveryQueue({
+  rows:[row],assets:[],projectId:"project-1",conversationId:"new-conversation",allowConversationMismatch:true
+ });
+ assert.equal(recovered.id,"run-1");
+ assert.deepEqual(recovered.operations.map(item=>item.operation),["create_sound_effect"]);
+ assert.equal(recovered.filmCommand.id,"film-command-1");
+});
+test("explicit project recovery still requires a versioned run snapshot",()=>{
+ const row=ledgerRow("film","render_video","failed");
+ row.details={schemaVersion:1,operationSnapshot:row.details.operationSnapshot};
+ assert.equal(buildStudioRecoveryQueue({
+  rows:[row],assets:[],projectId:"project-1",conversationId:"new-conversation",allowConversationMismatch:true
+ }),null);
+});
 test("recovery requires an explicit active conversation identity", () => {
   const row = ledgerRow("film", "render_video", "planned");
   assert.equal(buildStudioRecoveryQueue({
