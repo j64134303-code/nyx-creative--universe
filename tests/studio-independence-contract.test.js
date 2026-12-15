@@ -72,7 +72,9 @@ test("planner aliases resolve to the registered Research, Audio and Animation en
   const aliases = [
     { studioId: "research", operation: "search", component: "ResearchProductionWorkspace" },
     { studioId: "audio", operation: "generateSoundEffects", component: "AudioProductionWorkspace" },
+    { studioId: "audio", operation: "searchAudio", component: "AudioProductionWorkspace" },
     { studioId: "audio", operation: "mixAudio", component: "AudioProductionWorkspace" },
+    { studioId: "voice", operation: "synthesizeVoice", component: "VoiceProductionWorkspace" },
     { studioId: "animation", operation: "animateStoryboard", component: "AnimationProductionWorkspace" }
   ];
 
