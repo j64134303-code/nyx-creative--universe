@@ -16,7 +16,8 @@ const components=[
 
 test("explicit Continue can recover one saved run from the active project after reopening it",()=>{
  assert.match(workspace,/eligibleRunGroups = \[\.\.\.groupedRuns\.values\(\)\]\.filter\(runRows => hasRecoverableStudioRun\(runRows\)\)/);
- assert.match(workspace,/eligibleRunGroups\.length === 1/);
+ assert.match(workspace,/projectRunResolution = resolveRecoverableProjectRun\(eligibleRunGroups, requestedProjectRunTitle\)/);
+ assert.match(workspace,/const selectedRunRows = projectRunResolution\.status === "selected"/);
  assert.match(workspace,/allowConversationMismatch: true/);
 });
 test("planner aliases normalize to real registered engines before dispatch",()=>{
