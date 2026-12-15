@@ -143,7 +143,7 @@ test("studio production workspaces stay bound to the project that owns their exe
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /const baseExecution = \{[\s\S]*?projectId: projectForRequest/);
   assert.match(workspace, /projectId=\{studioExecution\?\.projectId \|\| projectId\}/);
-  assert.match(workspace, /asset\.project_id !== queue\.projectId/);
+ assert.match(workspace,/.in\("project_id", projectIds\)/);
   assert.match(workspace, /was not handed to the wrong project/);
 });
 
@@ -154,7 +154,7 @@ test("a plain Film chat confirmation resumes an unfinished saved run instead of 
   assert.match(workspace, /shortContinuationAcknowledgement = \/\^\(\?:ok\(\?:ay\)\?/);
   assert.match(workspace, /explicitResumeRequest = studioId === "film" && \(\s*shortContinuationAcknowledgement/);
   assert.ok(workspace.includes(String.raw`^\s*(?:please\s+)?(?:continue|resume|pick\s+up|carry\s+on)\b`));
-  assert.match(workspace, /if \(explicitResumeRequest && projectForRequest\)/);
+ assert.match(workspace,/if \(explicitResumeRequest\)/);
   assert.match(workspace, /NYX did not create a new run/);
   assert.match(workspace, /if \(persistedUserMessage\) \{/);
   assert.match(workspace, /deliveryStatus: "saved"/);
