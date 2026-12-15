@@ -220,7 +220,7 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
         chapterIndex:active,voice,direction,completedSegments:responses.reduce((sum,data)=>sum+Number(data.completedSegments||0),0),totalSegments:responses.reduce((sum,data)=>sum+Number(data.totalSegments||0),0),
         partial,provider:"Groq Orpheus"
       }});
-      onProjectSaved?.(saved);
+      await onProjectSaved?.(saved);
       setAudioByChapter(items=>({...items,[active]:{blob:wav,fileName:file.name,asset:saved,partial,warning}}));
       setStatus("Generated and saved this chapter's narration to NYX Project Files."+(warning?" Some speech segments were not generated: "+warning:""));
     }catch(err){setError(err.message||"Audiobook narration failed.");}
@@ -242,7 +242,7 @@ export default function AudiobookProductionWorkspace({ projectId, onProjectSaved
           deliverableType:"complete-audiobook-wav",bookTitle:title,chapterCount:ordered.length,voice,direction,
           chapterAssets:chapters.map((chapter,index)=>audioByChapter[index]?.asset?.id).filter(Boolean)
         }});
-        onProjectSaved?.(asset);
+        await onProjectSaved?.(asset);
         setStatus("Complete audiobook assembled and saved to NYX Project Files.");
       }else{
         downloadAudio(full,file.name);
