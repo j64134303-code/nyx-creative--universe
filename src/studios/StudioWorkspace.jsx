@@ -672,7 +672,7 @@ export default function StudioWorkspace({
       handoffAssetRecords: handoffAssets
     });
 
-    const operationTimeoutMs = operation.studioId === "film" ? 240000 : operation.studioId === "audiobooks" ? 900000 : operation.studioId === "books" ? 240000 : operation.studioId === "research" && operation.parameters?.importMedia === true ? 180000 : operation.studioId === "voice" ? 140000 : 90000;
+    const operationTimeoutMs = operation.studioId === "film" ? 240000 : operation.studioId === "audiobooks" ? 900000 : operation.studioId === "books" ? 240000 : operation.studioId === "research" && operation.parameters?.importMedia === true ? 180000 : operation.studioId === "voice" ? 140000 : operation.studioId === "audio" ? 600000 : 90000;
     studioExecutionTimeoutRef.current = window.setTimeout(async () => {
       if (activeStudioOperationRef.current?.executionId !== executionId) return;
       const failed = activeStudioOperationRef.current;
@@ -965,7 +965,7 @@ export default function StudioWorkspace({
       if (document.visibilityState !== "visible") return;
       const active = activeStudioOperationRef.current;
       const startedAt = Number(active?.startedAt || 0);
-      const staleAfterMs = active?.studioId === "film" ? 240000 : active?.studioId === "audiobooks" ? 900000 : active?.studioId === "books" ? 240000 : active?.studioId === "research" && active?.requiresExplicitCompletion ? 180000 : active?.studioId === "voice" ? 140000 : 90000;
+      const staleAfterMs = active?.studioId === "film" ? 240000 : active?.studioId === "audiobooks" ? 900000 : active?.studioId === "books" ? 240000 : active?.studioId === "research" && active?.requiresExplicitCompletion ? 180000 : active?.studioId === "voice" ? 140000 : active?.studioId === "audio" ? 600000 : 90000;
       const stale = Boolean(active && startedAt > 0 && Date.now() - startedAt >= staleAfterMs);
       if (stale) {
         clearStudioExecutionTimeout();
