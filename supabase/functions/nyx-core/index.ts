@@ -5060,7 +5060,7 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
     film: { writescreenplay: "develop_script", qualitycheck: "quality_check", assembletimeline: "create_timeline" },
     voice: { synthesizespeech: "generate_voice", synthesizevoice: "generate_voice" },
     music: { composemusic: "create_beat" },
-    audio: { generatesoundeffects: "create_sound_effect", mixaudio: "mix_audio" },
+    audio: { generatesoundeffects: "create_sound_effect", searchaudio: "create_sound_effect", mixaudio: "mix_audio" },
     animation: { animatestoryboard: "create_animation" },
     marketing: { createcampaign: "create_campaign" }
   };
@@ -5094,14 +5094,9 @@ function validateNYXStructuredOutput(
     .slice(0, 24)
     .filter(isPlainObject)
     .map((operation) => {
-      let studioId = getSafeText(operation.studioId, "unknown", 80);
-      const rawOperation = getSafeText(operation.operation, "", 120).toLowerCase().replace(/[^a-z0-9]/g, "");
+      const studioId = getSafeText(operation.studioId, "unknown", 80);
       const parameters = isPlainObject(operation.parameters) ? { ...operation.parameters } : {};
-      // Source discovery belongs to Research, never to the sound-effect renderer.
-      if (studioId.toLowerCase() === "audio" && rawOperation === "searchaudio") studioId = "research";
-      const operationName = studioId === "research" && rawOperation === "searchaudio"
-        ? "search_audio"
-        : normalizeNYXPlannerOperationName(studioId, getSafeText(operation.operation, "complete_requested_work", 120));
+      const operationName = normalizeNYXPlannerOperationName(studioId, getSafeText(operation.operation, "complete_requested_work", 120));
       if (studioId === "audio" && operationName === "create_sound_effect") {
         const effects = Array.isArray(parameters.effects) ? parameters.effects
           : Array.isArray(parameters.effectsList) ? parameters.effectsList : [];
