@@ -179,3 +179,12 @@ NYX is not production-approved until:
 - Audio Production remains separate from Music Studio: Music owns full songs, beats and complete arrangements; Audio owns sound effects, scene ambience, emotional sound design, foley-style cues and short musical sound elements. Film and other studios can request these Audio layers through normal project orchestration.
 - The renderer emits actual PCM WAV data and records its render mode and source kind in asset metadata. Unknown requested layers fail explicitly instead of silently becoming a generic impact.
 - Important limitation: creature profiles and instrument cues in this local renderer are procedural synthesis, not authentic animal field recordings or sampled/live performances. This is a usable first sound-design engine, not yet the final realism standard. Real wildlife and acoustic Foley should be sourced through a verified reusable recording workflow, with licence and attribution retained. Do not claim realistic field-recorded sound until that path is connected and verified.
+
+## 2026-12-15 recovery and live-configuration audit
+
+- Explicit saved-run continuation is shared across studio workspaces, not Film-only.
+- Cross-project recovery matches normalized brief titles, preserves completed canonical operations, and selects the clearly newest matching unfinished run. If matching runs are effectively concurrent, NYX refuses to guess and asks the creator to choose the project.
+- Recovery never creates a replacement project or production run when the requested saved run cannot be identified.
+- Supabase health advisor: no health lints reported.
+- Character image generation: the latest logged HTTP 401 was from an older deployed Core version. The current client has a local, clearly labelled non-AI character-reference fallback; a valid Cloudflare Workers AI token is still required for provider-generated character imagery.
+- Historical Core timeouts and one auth refresh EOF were observed in the prior 24-hour log window. These require monitoring; they are not evidence of a persistent outage.
