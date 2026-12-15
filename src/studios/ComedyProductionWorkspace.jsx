@@ -71,7 +71,7 @@ export default function ComedyProductionWorkspace({ execution, projectId, onProj
             assetType: "document",
             metadata: { deliverableType: "comedy-script", title: nextTitle, createdFromChat: true, productionRunId: execution.productionRunId || null, studioExecutionId: execution.id, studioOperation: operation.operation }
           });
-          onProjectSaved?.(asset, execution.id);
+          await onProjectSaved?.(asset, execution.id);
           setStatus("Comedy script generated from chat and saved to NYX Project Files.");
         } catch (err) {
           setError(err.message || "Comedy script was generated but could not be saved to Project Files.");
