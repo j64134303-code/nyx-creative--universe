@@ -9,7 +9,12 @@ const SOUND_ALIASES={"nature":"sunrise","ambience":"sunrise","african-landscape"
 function normalizedSoundType(value){const key=String(value||"impact").toLowerCase().trim().replace(/[_ ]+/g,"-");return SOUND_ALIASES[key]||key;}
 export function generateSoundEffect({type="impact",duration=3,intensity=0.7,musicalTone=false,noBackgroundMusic=false,sampleRate=44100,layers=[]}={}){
  const sr=clamp(sampleRate,22050,48000),seconds=clamp(duration,0.5,30),gain=clamp(intensity,0,1),kind=normalizedSoundType(type);
+ const supportedTypes=new Set(SOUND_EFFECTS.map(item=>item.id));
+ if(!supportedTypes.has(kind))throw new Error("NYX has no verified synthesis profile for the requested sound type: "+kind+". No generic impact sound was substituted.");
  const layerSet=new Set(Array.isArray(layers)?layers.map(item=>String(item).toLowerCase()):[]);
+ const supportedLayers=new Set(["birds","wind","water","rain","thunder","ocean","fire","insects","crowd","traffic","engine","machine","drone","laughter","crystal","guitar","bass","drums","strings","flute","brass","synth","applause","dog","cat","horse","footsteps","heartbeat","breathing","music","musicaltone"]);
+ const unknownLayers=[...layerSet].filter(layer=>!supportedLayers.has(layer));
+ if(unknownLayers.length)throw new Error("NYX cannot render these requested audio layers yet: "+unknownLayers.join(", ")+". No layer was silently omitted.");
  if(kind==="sunrise"){layerSet.add("birds");layerSet.add("wind");}
  if(kind==="custom"&&!layerSet.size){layerSet.add("wind");layerSet.add("drone");}
  const out=new Float32Array(Math.floor(sr*seconds)),seed={x:0x1234abcd};let low=0,slow=0;
