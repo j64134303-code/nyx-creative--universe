@@ -40,8 +40,8 @@ test("the studio workspace binds callbacks to their mounting execution and prese
   const books = await readFile(new URL("../src/studios/BookProductionWorkspace.jsx", import.meta.url), "utf8");
   const music = await readFile(new URL("../src/studios/BeatMakerWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /onProjectSaved=\{handleStudioProjectAssetSaved\}/);
-  assert.match(books, /onProjectSaved\?\.\(manuscriptAsset, execution\.id\)/);
-  assert.match(music, /onProjectSaved\?\.\(asset,execution\.id\)/);
+  assert.match(books, /confirmStudioAssetHandoff\(onProjectSaved, manuscriptAsset, execution\.id\)/);
+  assert.match(music, /confirmStudioAssetHandoff\(onProjectSaved, asset,execution\.id\)/);
   assert.match(workspace, /onOperationCompleted=\{result => handleStudioOperationCompleted\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
   assert.match(workspace, /onOperationFailed=\{result => handleStudioOperationFailed\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
   assert.match(workspace, /studioExecutionId: existingMetadata\.studioExecutionId \|\| active\?\.executionId/);
