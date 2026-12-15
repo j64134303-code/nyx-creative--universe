@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildStudioRecoveryQueue, hasCompleteExplicitStudioOutputSet, hasRecoverableStudioRun } from "../src/studios/StudioExecutionRecovery.js";
+import { buildStudioRecoveryQueue, hasCompleteExplicitStudioOutputSet, hasRecoverableStudioRun, resolveRecoverableProjectRun } from "../src/studios/StudioExecutionRecovery.js";
 
 function ledgerRow(studioId, operation, status, extra = {}) {
   const executionId = "run-1-operation-" + studioId;
@@ -53,6 +53,48 @@ test("explicit Continue recognizes a run whose operations all failed or were ski
  assert.equal(hasRecoverableStudioRun([ledgerRow("animation","create_animation","skipped")]),true);
  assert.equal(hasRecoverableStudioRun([ledgerRow("film","render_video","succeeded")]),false);
  assert.equal(hasRecoverableStudioRun([]),false);
+});
+
+test("cross-project resume selects the clearly newest matching titled run", () => {
+  const older = ledgerRow("film", "render_video", "failed", {
+    project_id: "older-project",
+    production_run_id: "older-run",
+    created_at: "2026-12-12T12:00:00.000Z"
+  });
+  older.details.runSnapshot.filmCommand = { title: "A Small Beginning", prompt: "Create A Small Beginning" };
+  const newer = ledgerRow("film", "render_video", "planned", {
+    project_id: "newer-project",
+    production_run_id: "newer-run",
+    created_at: "2026-12-15T14:00:00.000Z"
+  });
+  newer.details.runSnapshot.filmCommand = { title: "A Small Beginning.", prompt: "Create A Small Beginning." };
+  const result = resolveRecoverableProjectRun([[older], [newer]], "A Small Beginning");
+  assert.equal(result.status, "selected");
+  assert.equal(result.candidate.projectId, "newer-project");
+  assert.equal(result.candidate.productionRunId, "newer-run");
+});
+
+test("cross-project resume refuses to guess between near-simultaneous matching runs", () => {
+  const first = ledgerRow("film", "render_video", "failed", {
+    project_id: "project-a", production_run_id: "run-a", created_at: "2026-12-15T14:00:00.000Z"
+  });
+  const second = ledgerRow("film", "render_video", "planned", {
+    project_id: "project-b", production_run_id: "run-b", created_at: "2026-12-15T14:00:30.000Z"
+  });
+  first.details.runSnapshot.filmCommand = { title: "Same Title", prompt: "Same Title" };
+  second.details.runSnapshot.filmCommand = { title: "Same Title", prompt: "Same Title" };
+  const result = resolveRecoverableProjectRun([[first], [second]], "Same Title");
+  assert.equal(result.status, "ambiguous");
+  assert.equal(result.candidate, null);
+});
+
+test("cross-project resume can select a unique recoverable run without a title", () => {
+  const only = ledgerRow("audio", "create_sound_effect", "failed", {
+    project_id: "audio-project", production_run_id: "audio-run", created_at: "2026-12-15T14:00:00.000Z"
+  });
+  const result = resolveRecoverableProjectRun([[only]], "");
+  assert.equal(result.status, "selected");
+  assert.equal(result.candidate.projectId, "audio-project");
 });
 test("Books completion is recovered only when both the manuscript and EPUB are saved and handoff-ready", () => {
   const row = ledgerRow("books", "write_book", "dispatched", {
