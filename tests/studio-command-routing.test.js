@@ -584,23 +584,28 @@ test("Audio Production starts after a creator selects an offered tone and render
 });
 
 
-test("Audio Studio covers broad sound families and preserves layered soundscape duration",()=>{
+test("Audio Studio routes the current brief and supports broad sound and instrument layers",()=>{
  const engine=readFileSync(new URL("../src/studios/AudioStudioEngine.js",import.meta.url),"utf8");
  const coreSource=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
- for(const type of ["sunrise","birds","wind","rain","thunder","ocean","water","fire","insects","horse","breathing","crowd","traffic","engine","machine","door","glass","metal","clock","alarm","laser","sci-fi","explosion","magic","wind-chimes","piano","custom"]){
-  assert.ok(engine.includes('kind==="'+type+'"')||engine.includes('"'+type+'":'),"missing sound family "+type);
+ for(const type of ["sunrise","birds","wind","rain","thunder","ocean","water","fire","insects","horse","breathing","crowd","traffic","engine","machine","door","glass","metal","clock","alarm","laser","sci-fi","explosion","magic","wind-chimes","piano","laughter","crystal","guitar","bass","drums","strings","flute","brass","synth","applause","dog","cat","custom"]){
+  assert.ok(engine.includes('kind==="'+type+'"')||engine.includes('"'+type+'":')||engine.includes('layerSet.has("'+type+'")'),"missing sound family "+type);
  }
  assert.match(engine,/clamp\(duration,0\.5,30\)/);
  assert.match(engine,/if\(kind==="sunrise"\)\{layerSet\.add\("birds"\);layerSet\.add\("wind"\);\}/);
- assert.match(engine,/if\(musicalTone\|\|layerSet\.has\("music"\)/);
- assert.match(coreSource,/requestedDuration/);
- assert.match(coreSource,/parameters\.durationSeconds = requestedDuration/);
- assert.match(coreSource,/requestedType = "sunrise"/);
- assert.match(coreSource,/parameters\.layers = requestedLayers/);
- assert.match(coreSource,/const layerRules: Array/);
- assert.match(coreSource,/"thunder"/);
- assert.match(engine,/layerSet\.has\("rain"\)/);
- assert.match(engine,/layerSet\.has\("thunder"\)/);
+ assert.match(engine,/layerSet\.has\("guitar"\)/);
+ assert.match(engine,/layerSet\.has\("crystal"\)/);
+ assert.match(engine,/layerSet\.has\("laughter"\)/);
+ assert.match(engine,/noBackgroundMusic/);
+ assert.match(engine,/if\(!noBackgroundMusic&&\(musicalTone\|\|layerSet\.has\("music"\)/);
+ const resolver=coreSource.slice(coreSource.indexOf("function applyAudioCreativeIntent"),coreSource.indexOf("/* -------------------------\\n   18. RUN THE COMPLETE AI RESPONSE"));
+ assert.match(resolver,/const brief = context\.message/);
+ assert.doesNotMatch(resolver,/context\.history/);
+ assert.match(resolver,/requestedDuration/);
+ assert.match(resolver,/parameters\.durationSeconds = requestedDuration/);
+ assert.match(resolver,/const layerRules: Array/);
+ assert.match(resolver,/\\b\(\?:crystal/);
+ assert.match(resolver,/\\b\(\?:tropical guitar/);
+ assert.match(resolver,/parameters\.noBackgroundMusic = true/);
 });
 
 
