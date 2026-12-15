@@ -11,6 +11,55 @@ export function hasRecoverableStudioRun(rows) {
   );
 }
 
+function normalizeRunTitle(value) {
+  return String(value || "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[’‘“”"'\`]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * Resolve an explicit resume request across the user's saved projects.
+ * A clearly newer matching run wins (the common case when a creator repeats
+ * a project title in a later project). Near-tied candidates remain ambiguous:
+ * NYX must never silently resume an arbitrary project.
+ */
+export function resolveRecoverableProjectRun(runGroups, requestedTitle = "") {
+  const requested = normalizeRunTitle(requestedTitle);
+  const candidates = (Array.isArray(runGroups) ? runGroups : [])
+    .filter(rows => Array.isArray(rows) && rows.length && hasRecoverableStudioRun(rows))
+    .map(rows => {
+      const snapshot = rows.find(row => row.details?.runSnapshot)?.details?.runSnapshot;
+      if (!snapshot?.baseExecution?.plan?.operations?.length) return null;
+      const title = snapshot?.filmCommand?.title || snapshot?.baseExecution?.title || "";
+      const prompt = snapshot?.filmCommand?.prompt || snapshot?.baseExecution?.message || snapshot?.brief || "";
+      const normalizedTitle = normalizeRunTitle(title);
+      const normalizedPrompt = normalizeRunTitle(prompt);
+      if (requested && normalizedTitle !== requested && !normalizedPrompt.includes(requested)) return null;
+      const latestAt = Math.max(...rows.map(row => new Date(row.created_at || 0).getTime()).filter(Number.isFinite));
+      return {
+        projectId: rows[0].project_id,
+        productionRunId: rows[0].production_run_id,
+        rows,
+        title: String(title || "").trim(),
+        latestAt: Number.isFinite(latestAt) ? latestAt : 0
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.latestAt - a.latestAt);
+  if (!candidates.length) return { status: "none", candidate: null, candidates: [] };
+  if (candidates.length === 1) return { status: "selected", candidate: candidates[0], candidates };
+  // Only auto-select when the newest matching run is clearly later than the
+  // next candidate. A one-minute guard avoids arbitrary choices for concurrent runs.
+  if (candidates[0].latestAt - candidates[1].latestAt >= 60_000) {
+    return { status: "selected", candidate: candidates[0], candidates };
+  }
+  return { status: "ambiguous", candidate: null, candidates };
+}
+
 function rowAssets(row, assets) {
   const ids = new Set(Array.isArray(row?.asset_ids) ? row.asset_ids : []);
   return (Array.isArray(assets) ? assets : []).filter(asset =>
