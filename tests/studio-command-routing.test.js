@@ -751,6 +751,6 @@ test("explicit resume without an active project searches saved runs before creat
  assert.match(workspace,/if \(explicitResumeRequest\)/);
  assert.match(workspace,/listUserProjects\(\)/);
  assert.match(workspace,/.in\("project_id", projectIds\)/);
- assert.match(workspace,/snapshot\?\.filmCommand\?\.title/);
+ assert.match(workspace,/resolveRecoverableProjectRun/);
  assert.match(workspace,/No new project or production run was created/);
 });
