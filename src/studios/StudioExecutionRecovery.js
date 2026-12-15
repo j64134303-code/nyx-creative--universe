@@ -52,6 +52,9 @@ export function resolveRecoverableProjectRun(runGroups, requestedTitle = "") {
     .sort((a, b) => b.latestAt - a.latestAt);
   if (!candidates.length) return { status: "none", candidate: null, candidates: [] };
   if (candidates.length === 1) return { status: "selected", candidate: candidates[0], candidates };
+  // Without a quoted title, multiple unfinished projects are not comparable:
+  // keep the choice explicit instead of treating "continue" as "latest".
+  if (!requested) return { status: "ambiguous", candidate: null, candidates };
   // Only auto-select when the newest matching run is clearly later than the
   // next candidate. A one-minute guard avoids arbitrary choices for concurrent runs.
   if (candidates[0].latestAt - candidates[1].latestAt >= 60_000) {
