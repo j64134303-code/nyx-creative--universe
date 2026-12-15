@@ -5472,7 +5472,8 @@ function applyAudioCreativeIntent(
   context: RequestContext,
   parsed: NYXStructuredOutput
 ): NYXStructuredOutput {
-  if (context.studio.id !== "audio") return parsed;
+  const hasAudioSoundOperation = parsed.executionPlan.operations.some(operation => operation.studioId === "audio" && operation.operation === "create_sound_effect");
+  if (context.studio.id !== "audio" && !hasAudioSoundOperation) return parsed;
 
   // A new creator brief is authoritative. Do not scan older user turns:
   // doing so can resurrect a previous soundscape and overwrite this request.
