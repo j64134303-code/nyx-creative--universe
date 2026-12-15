@@ -159,10 +159,11 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
   setType(nextType);setDuration(nextDuration);setBusy(true);setError("");setStatus("Audio Studio is searching for genuine recordings with reusable licences…");
   (async()=>{
    try{
-    const requestedLayers=Array.isArray(p.layers)?p.layers.map(item=>typeof item==="string"?item:item?.name||item?.id).filter(Boolean):[];
-    const queryText=String(p.query||"");
-    const queryLayers=["birds","wind","leaves","laughter","crystal","guitar","lion","owl","elephant","insects","water","ocean","rain","thunder","piano","strings","flute","brass","fire","traffic","engine","crowd","footsteps","percussion"].filter(layer=>new RegExp("\\b"+layer+"\\b","i").test(queryText));
-    const layers=requestedLayers.length?requestedLayers:queryLayers.length?queryLayers:[nextType];
+    const layerInput=Array.isArray(p.layers)?p.layers:Array.isArray(p.effectsList)?p.effectsList:Array.isArray(p.effects)?p.effects:[];
+    const requestedLayers=layerInput.map(item=>typeof item==="string"?item:item?.name||item?.id).filter(Boolean);
+    const queryText=[p.query,p.brief,p.prompt,p.originalRequest].filter(value=>typeof value==="string").join(" ");
+    const queryLayers=["birds","wind","leaves","rustle","laughter","crystal","guitar","lion","owl","elephant","insects","water","ocean","rain","thunder","piano","strings","flute","brass","fire","traffic","engine","crowd","footsteps","percussion"].filter(layer=>new RegExp("\\b"+layer+"\\b","i").test(queryText)).map(layer=>layer==="rustle"?"leaves":layer);
+    const layers=requestedLayers.length?requestedLayers:[...new Set(queryLayers)].length?[...new Set(queryLayers)]:[nextType];
     if((p.musicalTone===true||p.includeMusicalTone===true)&&!layers.some(layer=>/^(guitar|piano|strings|brass|flute|bass|drums)$/i.test(layer)))layers.push("piano");
     if(!layers.length&&p.mood&&p.mood!=="neutral")layers.push(String(p.mood)+" ambience");
     const created=await createAuthenticRecording({layers,durationSeconds:nextDuration,brief:execution.message||"",executionId:execution.id,productionRunId:execution.productionRunId||null,operation:op.operation});
