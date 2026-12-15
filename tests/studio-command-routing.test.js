@@ -141,7 +141,7 @@ test("Marketing executes ad-copy requests as ad copy rather than creating an unr
  assert.doesNotMatch(chatExecution,/templates\.map/);
  assert.match(core,/Do not issue arrange_music, create_melody or master_audio as completed Music jobs/);
  assert.match(core,/parameters\.arrangement=true/);
- assert.match(core,/Use mix_audio when the creator asks to combine or edit existing audio/);
+ assert.match(core,/If the creator asks to mix existing project audio, assign the concrete mix_audio operation to Audio Production/);
  assert.match(core,/Do not issue edit_audio or master_audio as completed jobs/);
 });
 test("Character Studio image jobs execute when another studio leads the shared project",()=>{
@@ -220,7 +220,7 @@ test("Music chat can request a real instrumental mix and separate saved stems",(
 
 test("shared project manifest gives the planner exact asset IDs for production handoffs",()=>{
  assert.match(workspace,/assetId: \$\{asset\.id\}/);
- assert.match(core,/include their exact assetIds/);
+ assert.match(core,/exact saved audio assetIds/);
 });
 
 
