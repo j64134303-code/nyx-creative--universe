@@ -564,7 +564,7 @@ test("Voice can recover its script from the saved Film screenplay when no Voice-
 
 test("Voice waits for its saved Project Files handoff and explicitly completes its queue operation", async () => {
  const voice=readFileSync(new URL("../src/studios/VoiceProductionWorkspace.jsx",import.meta.url),"utf8");
- assert.match(voice,/await confirmStudioAssetHandoff\(onProjectSaved, asset,execution\.id\)/);
+ assert.match(voice,/handoffAccepted=await onProjectSaved\?\.\(asset,execution\.id\)/);
  assert.match(voice,/onOperationCompleted\?\.\(\{studioId:"voice",operation:op\.operation\}\)/);
  const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks"\]\.includes\(operation\.studioId\)/);
