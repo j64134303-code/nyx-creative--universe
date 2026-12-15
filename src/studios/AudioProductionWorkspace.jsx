@@ -4,20 +4,24 @@ import{mixAudioTracks,SOUND_EFFECTS}from"./AudioStudioEngine";
 import{SOUND_DESIGN_LAYERS}from"./AudioSoundDesignEngine";
 const AUDIO_CHOICES=[...SOUND_EFFECTS.filter(item=>item.id!=="custom"),...SOUND_DESIGN_LAYERS.filter(item=>!SOUND_EFFECTS.some(existing=>existing.id===item.id))];
 const REAL_AUDIO_LICENSES=new Set(["cc0","pdm","by","by-sa"]);
-function audioLayerQuery(layer,brief=""){
- const name=String(layer||"").replace(/[_-]+/g," ").trim();
- const extra=String(brief||"").replace(/https?:\/\/\S+/g," ").replace(/\b\d+\s*(?:seconds?|secs?)\b/gi," ").slice(0,100);
- const kind=/^(birds?|lion|elephant|owl|wolf|hyena|dog|cat|horse|frog|monkey|eagle|zebra|hippo|cow|goat|sheep|chicken|pig|insects?)$/i.test(name)?"animal field recording":
-  /^(guitar|piano|strings|brass|flute|bass|drums|crystal|bells)$/i.test(name)?"isolated instrument recording":
-  /^(wind|leaves|rain|thunder|water|river|ocean|fire|traffic|crowd|footsteps|heartbeat|breathing)$/i.test(name)?"natural ambience field recording":"sound effect recording";
- return [name,kind,extra].filter(Boolean).join(" ");
+function audioLayerQuery(layer){
+ const name=String(layer||"").replace(/[_-]+/g," ").trim().toLowerCase();
+ const aliases={
+  birds:"birdsong birds chirping field recording",wind:"wind blowing outdoor field recording",leaves:"rustling dry leaves field recording",
+  laughter:"natural human laughter recording",crystal:"glass crystal chimes recording",guitar:"acoustic guitar solo performance recording",
+  lion:"lion growl roar wildlife field recording",owl:"owl hooting wildlife field recording",elephant:"elephant trumpet wildlife field recording",
+  insects:"crickets cicadas insect night ambience recording",water:"flowing water stream field recording",ocean:"ocean waves field recording",
+  rain:"rainfall field recording",thunder:"distant thunderstorm field recording",piano:"solo piano note performance recording",
+  strings:"solo violin cello string performance recording",flute:"solo flute performance recording",brass:"solo brass instrument recording"
+ };
+ return aliases[name]||[name,"original sound recording"].join(" ");
 }
 async function searchRealAudio(query){
  const params=new URLSearchParams({q:query,license_type:"commercial,modification",filter_dead:"true",page_size:"20",mature:"false"});
  const response=await fetch("https://api.openverse.org/v1/audio/?"+params.toString(),{headers:{Accept:"application/json"},signal:AbortSignal.timeout(30000)});
  if(!response.ok)throw new Error(response.status===429?"The licensed audio library is temporarily rate-limited.":"The licensed audio library search failed (HTTP "+response.status+").");
  const data=await response.json();
- const results=Array.isArray(data.results)?data.results.filter(item=>item?.url&&item?.foreign_landing_url&&item?.license_url&&REAL_AUDIO_LICENSES.has(String(item.license||"").toLowerCase())):[];
+ const results=Array.isArray(data.results)?data.results.filter(item=>item?.url&&/^https:\/\//i.test(item.url)&&item?.foreign_landing_url&&/^https:\/\//i.test(item.foreign_landing_url)&&item?.license_url&&REAL_AUDIO_LICENSES.has(String(item.license||"").toLowerCase())&&(!item.mimetype||String(item.mimetype).toLowerCase().startsWith("audio/"))):[];
  if(!results.length)throw new Error("No matching recording with an approved reusable licence was found for: "+query);
  return results[0];
 }
