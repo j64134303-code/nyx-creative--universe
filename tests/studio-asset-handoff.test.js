@@ -55,3 +55,25 @@ test("dependent Audio and Animation operations receive saved upstream asset IDs"
   assert.match(workspace, /characterAsset\.id/);
   assert.match(workspace, /asset\.metadata\?\.identityReference === true/);
 });
+
+import { confirmStudioAssetHandoff } from "../src/studios/StudioAssetHandoff.js";
+
+test("verified studio asset handoff preserves asset and execution identity", async () => {
+  const asset = { id: "asset-1" };
+  let received;
+  const result = await confirmStudioAssetHandoff(async (...args) => { received = args; return true; }, asset, "run-1");
+  assert.equal(result, asset);
+  assert.deepEqual(received, [asset, "run-1"]);
+});
+
+test("rejected Project Files handoff cannot be reported as studio completion", async () => {
+  await assert.rejects(
+    () => confirmStudioAssetHandoff(async () => false, { id: "asset-2" }, "run-2"),
+    /could not register it in Project Files/
+  );
+});
+
+test("missing optional handoff callback does not break standalone file export", async () => {
+  const asset = { id: "asset-3" };
+  assert.equal(await confirmStudioAssetHandoff(undefined, asset), asset);
+});
