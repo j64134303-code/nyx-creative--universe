@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { generateSoundEffect, mixAudioTracks } from "../src/studios/AudioStudioEngine.js";
 import { renderAnimationFrame, ANIMATION_PRESETS } from "../src/studios/AnimationStudioEngine.js";
 
-test("procedural audio generation is disabled and cannot masquerade as a real recording",()=>{
+test("legacy procedural audio generation is disabled and cannot masquerade as a real recording",()=>{
  assert.throws(()=>generateSoundEffect({type:"birds",duration:2}),/disabled for production/);
  assert.throws(()=>generateSoundEffect({type:"guitar",duration:2}),/disabled for production/);
 });
