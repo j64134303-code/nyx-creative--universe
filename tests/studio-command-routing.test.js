@@ -659,8 +659,7 @@ test("Audio Production sources real instrumental recordings for requested musica
  assert.doesNotMatch(audio,/generateSoundEffect\(/);
  assert.match(core,/A creator reply that selects an offered option/);
  assert.ok(core.includes("function applyAudioCreativeIntent("));
- const audioResolver=core.slice(core.indexOf("function applyAudioCreativeIntent"),core.indexOf("/* -------------------------
-   18. RUN THE COMPLETE AI RESPONSE"));
+  const audioResolver=core.slice(core.indexOf("function applyAudioCreativeIntent"),core.indexOf("/* -------------------------\\n   18. RUN THE COMPLETE AI RESPONSE"));
  assert.match(audioResolver,/const brief = context\.message/);
  assert.doesNotMatch(audioResolver,/context\.history/);
  assert.ok(core.includes("parameters.musicalTone = true"));
