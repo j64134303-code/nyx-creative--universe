@@ -114,6 +114,28 @@ export async function saveProjectAsset({
   return data;
 }
 
+/** Create a fresh short-lived URL for a private project asset by its saved record ID. */
+export async function refreshProjectAssetSignedUrl(asset) {
+  if (!asset?.id) throw new Error("A saved project asset is required to refresh its secure URL.");
+  const user = await getOwner();
+  const { data: record, error: lookupError } = await supabase
+    .from("nyx_project_assets")
+    .select("id, project_id, storage_bucket, storage_path, asset_type, studio_id, metadata, file_name, mime_type, created_at")
+    .eq("id", asset.id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (lookupError || !record) throw new Error("NYX could not verify the saved character reference in Project Files.");
+  await assertProjectOwner(record.project_id, user.id);
+  if (record.asset_type !== "image") throw new Error("The selected character reference is not a saved image.");
+  const { data: signed, error: signedError } = await supabase.storage
+    .from(record.storage_bucket || BUCKET)
+    .createSignedUrl(record.storage_path, 60 * 10);
+  if (signedError || !signed?.signedUrl) {
+    throw new Error("NYX could not create a fresh secure URL for the saved character image: " + (signedError?.message || "signed URL unavailable"));
+  }
+  return { ...record, signedUrl: signed.signedUrl };
+}
+
 export async function listProjectAssets({ projectId, studioId } = {}) {
   const user = await getOwner();
   await assertProjectOwner(projectId, user.id);
