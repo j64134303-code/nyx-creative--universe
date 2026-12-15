@@ -611,15 +611,15 @@ test("Audio Studio routes the current brief and supports broad sound and instrum
 });
 
 
-test("Audio chat delivery falls back to the newest saved studio recording when timestamps are unavailable or skewed",()=>{
+test("Audio chat delivery never substitutes a previous recording for the current request",()=>{
  const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
  const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
  assert.ok(workspace.includes("function getChatAudioDeliveries(projectAssets, messages, studioId)"));
  assert.match(workspace,/latestRequest\?\.createdAt \|\| latestRequest\?\.created_at/);
- assert.match(workspace,/\.filter\(asset => asset\.asset_type === "audio" && asset\.studio_id === studioId && asset\.signedUrl\)/);
- assert.match(workspace,/\.sort\(\(a, b\) =>/);
- assert.match(workspace,/if \(!Number\.isFinite\(requestTime\)\) return savedAudio\.slice\(0, 1\)/);
- assert.match(workspace,/requestMatches\.length \? requestMatches : savedAudio/);
+ assert.match(workspace,/if \(!Number\.isFinite\(requestTime\)\) return \[\]/);
+ assert.match(workspace,/asset\.metadata\?\.createdFromChat !== true/);
+ assert.match(workspace,/assetTime >= requestTime/);
+ assert.doesNotMatch(workspace,/requestMatches\.length \? requestMatches : savedAudio/);
  assert.match(workspace,/getChatAudioDeliveries\(projectAssets, messages, studioId\)\.map\(asset/);
  assert.match(core,/ordinary local creative media[\s\S]{0,260}do not ask “shall I proceed\?”/);
  assert.match(core,/hasExplicitAudioGeneration[\s\S]{0,420}parsed\.followUpQuestion/);
@@ -631,7 +631,7 @@ test("Audio chat delivery falls back to the newest saved studio recording when t
  assert.match(core,/lowerDeliverableText\.includes\("project:\/\/"\)/);
  assert.match(core,/lowerDeliverableText\.includes\("workspace:\/\/"\)/);
  assert.doesNotMatch(core,/requestedStudioId === "audio"[\s\S]{0,180}lowerDeliverableText/);
- assert.match(core,/Never put HTML, JSX, Markdown code blocks, <audio> tags, project:\/\/ paths/);
+ assert.match(core,/Never put HTML, JSX, Markdown code blocks, <audio> tags, project:\/\//);
 });
 
 
