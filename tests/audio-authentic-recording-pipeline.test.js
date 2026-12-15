@@ -40,7 +40,7 @@ test("Audio source search rejects unsupported licences and requires saved projec
 test("Audio Production receives only connected creation and mixing operations",()=>{
  assert.match(pipeline,/operations: \["create_sound_effect", "mix_audio"\]/);
  assert.match(workspace,/\["create_sound_effect","mix_audio"\]\.includes\(item\.operation\)/);
- assert.match(workspace,/const queryLayers=\["birds","wind","leaves","laughter","crystal","guitar","lion","owl","elephant","insects","water","ocean","rain","thunder","piano","strings","flute","brass","fire","traffic","engine","crowd","footsteps","percussion"\]/);
+ assert.match(workspace,/const queryLayers=\["birds","wind","leaves","rustle","laughter","crystal","guitar","lion","owl","elephant","insects","water","ocean","rain","thunder","piano","strings","flute","brass","fire","traffic","engine","crowd","footsteps","percussion"\]/);
  assert.match(core,/operation\.studioId === "audio" && operation\.operation === "search_audio"[\s\S]*?operation: "create_sound_effect"/);
  assert.doesNotMatch(core,/audio: \["create_sound_effect", "search_audio"\]/);
 });
