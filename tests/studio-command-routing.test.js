@@ -621,6 +621,6 @@ test("Audio chat delivery shows the latest saved recording despite small chat/st
  assert.match(core,/lowerDeliverableText\.includes\("project:\/\/"\)/);
  assert.match(core,/lowerDeliverableText\.includes\("workspace:\/\/"\)/);
  assert.doesNotMatch(core,/requestedStudioId === "audio"[\s\S]{0,180}lowerDeliverableText/);
- assert.match(workspace,/\.slice\(0, 1\)\.map\(asset/);
+ assert.match(workspace,/\}\)\.slice\(0, 1\)/);
  assert.match(core,/Never put HTML, JSX, Markdown code blocks, <audio> tags, project:\/\/ paths/);
 });
