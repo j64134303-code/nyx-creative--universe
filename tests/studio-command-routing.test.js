@@ -27,8 +27,10 @@ test("planner aliases normalize to real registered engines before dispatch",()=>
   ["film","writeScreenplay","develop_script"],
   ["film","createStoryboard","create_storyboard"],
   ["voice","synthesizeSpeech","generate_voice"],
+  ["voice","synthesizeVoice","generate_voice"],
   ["music","composeMusic","create_beat"],
   ["audio","generateSoundEffects","create_sound_effect"],
+  ["audio","searchAudio","create_sound_effect"],
   ["audio","mixAudio","mix_audio"],
   ["animation","animateStoryboard","create_animation"],
   ["film","renderVideo","render_video"],
@@ -50,7 +52,7 @@ test("film qualityCheck is folded into the real render verification instead of d
  assert.equal(jobs[0].parameters.qualityCheckRequested,true);
 });
 test("server planner validation canonicalizes the same legacy operation aliases",()=>{
- for(const name of ["normalizeNYXPlannerOperationName","writestory","synthesizespeech","composemusic","generatesoundeffects","animatestoryboard","quality_check"]){
+ for(const name of ["normalizeNYXPlannerOperationName","writestory","synthesizespeech","synthesizevoice","composemusic","generatesoundeffects","searchaudio","animatestoryboard","quality_check"]){
   assert.ok(core.includes(name),"server validator missing "+name);
  }
  assert.match(core,/const qualityCheckRequested = normalizedOperations\.some/);
