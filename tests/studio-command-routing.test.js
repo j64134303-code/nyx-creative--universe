@@ -597,7 +597,7 @@ test("Audio Studio routes the current brief and supports broad sound and instrum
  assert.match(engine,/layerSet\.has\("laughter"\)/);
  assert.match(engine,/noBackgroundMusic/);
  assert.match(engine,/if\(!noBackgroundMusic&&\(musicalTone\|\|layerSet\.has\("music"\)/);
- const resolver=coreSource.slice(coreSource.indexOf("function applyAudioCreativeIntent"),coreSource.indexOf("/* -------------------------\\n   18. RUN THE COMPLETE AI RESPONSE"));
+ const resolver=coreSource.slice(coreSource.indexOf("function applyAudioCreativeIntent"),coreSource.indexOf("/* -------------------------\n   18. RUN THE COMPLETE AI RESPONSE"));
  assert.match(resolver,/const brief = context\.message/);
  assert.doesNotMatch(resolver,/context\.history/);
  assert.match(resolver,/requestedDuration/);
