@@ -188,7 +188,7 @@ export const STUDIO_REGISTRY = [
       "Production methods"
     ],
     collaborators: ["film", "music", "voice", "animation", "audiobooks"],
-    production: "Includes procedural original sound-effect generation and an offline stereo multitrack mixer with per-track gain, pan, mute, playback speed, WAV export and project storage. Live recording, spectral editing, noise reduction and professional mastering are not yet supported."
+    production: "Creates standalone sound effects and soundscapes from genuine reusable licensed recordings, imports and verifies source assets, preserves creator/licence attribution, and mixes saved tracks into WAV with per-track gain, pan, mute, fades, timing and playback controls. It never silently substitutes synthetic audio for requested real-world recordings. Live recording, spectral editing, advanced noise reduction and professional mastering are not yet supported."
   },
   {
     id: "animation",
