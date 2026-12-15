@@ -67,3 +67,17 @@ test("Audio search retries bounded transient failures and source imports fall th
  assert.match(workspace,/sourceRecords:imported\.map/);
  assert.match(workspace,/sourceKind:"authentic-licensed-recordings"/);
 });
+
+
+test("Audio sources are searched concurrently and decoded to mobile-safe mono before mixing",()=>{
+ assert.match(workspace,/Promise\.all\(uniqueLayers\.map/);
+ assert.match(workspace,/AbortSignal\.timeout\(15000\)/);
+ assert.match(workspace,/const targetRate=16000/);
+ assert.match(workspace,/sampleRate:22050/);
+});
+
+test("Single-studio requests do not require collaboration and Audio owns soundscapes",()=>{
+ assert.match(core,/Collaboration is conditional on the actual work, never mandatory by default/);
+ assert.match(core,/A focused task that one studio owns must be executed by that studio alone/);
+ assert.match(core,/A sound-effect or soundscape request is Audio-only/);
+});
