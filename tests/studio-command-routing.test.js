@@ -538,7 +538,7 @@ test("Audio mix infers missing planner IDs only from the active production run",
   assert.match(audio, /asset\.metadata\?\.productionRunId===execution\.productionRunId/);
   assert.match(audio, /Explicit IDs remain authoritative/);
   assert.match(audio, /unrelated older recording from the wider project library/);
-  assert.match(audio, /requestedIds\.size\?\s*inventory\.filter/);
+  assert.match(audio, /requestedIds\.size\s*\?\s*inventory\.filter/);
 });
 
 test("Audio Production accepts legacy planner effectsList and natural-language brief layers", () => {
