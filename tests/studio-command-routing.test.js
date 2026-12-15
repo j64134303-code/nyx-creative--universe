@@ -31,7 +31,7 @@ test("planner aliases normalize to real registered engines before dispatch",()=>
  for(const [studio,plannerName,engineName] of cases){
   assert.equal(normalizeStudioOperationName(studio,plannerName),engineName,studio+"/"+plannerName);
  }
- const normalized=normalizeStudioOperationDependencies(cases.map(([studio,,plannerName])=>({studioId:studio,operation:plannerName,parameters:{},dependsOn:[]})));
+ const normalized=normalizeStudioOperationDependencies(cases.map(([studio,plannerName])=>({studioId:studio,operation:plannerName,parameters:{},dependsOn:[]})));
  assert.deepEqual(normalized.map(item=>item.operation),cases.map(item=>item[2]));
 });
 test("film qualityCheck is folded into the real render verification instead of dispatched to a missing engine",()=>{
