@@ -73,7 +73,7 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
  const make=async()=>{setError("");setStatus("");setBusy(true);try{const created=await createAuthenticRecording({layers:[type],durationSeconds:duration,brief:type});setStatus("Real licensed recording sourced, mixed and saved to NYX Project Files.");}catch(e){setError(e.message||"NYX could not source authentic audio.");}finally{setBusy(false);}};
  useEffect(()=>{
   if(!execution?.id||execution.studioId!=="audio"||handledExecution.current===execution.id)return;
-  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="audio"&&["create_sound_effect","mix_audio"].includes(item.operation));
+  const op=(execution.plan?.operations||[]).find(item=>item.studioId==="audio"&&["create_sound_effect","search_audio","mix_audio"].includes(item.operation));
   if(!op)return;
   const p=op.parameters||{};
   if(op.operation==="mix_audio"&&!projectId){const reason="Audio mixing needs a saved NYX project with source audio files.";setMixError(reason);handledExecution.current=execution.id;onOperationFailed?.({studioId:"audio",operation:op.operation,error:reason});return;}
@@ -106,18 +106,20 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
      setTracks(loaded);setMixResult(mixed);setMixUrl(URL.createObjectURL(mixed.blob));
      const file=new File([mixed.blob],"nyx-audio-mix.wav",{type:"audio/wav"});
      const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"multitrack-stereo-mix-wav",trackCount:mixed.trackCount,durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,peak:mixed.peakAfter,sourceAssetIds:loaded.map(track=>track.sourceAssetId),engine:"NYX offline multitrack mixer",createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}});
-     await onProjectSaved?.(asset,execution.id);setStatus("Audio Studio mixed "+loaded.length+" assigned project track(s), rendered stereo WAV and saved the result to Project Files.");onOperationCompleted?.({studioId:"audio",operation:op.operation});
+     await onProjectSaved?.(asset,execution.id);setStatus("Audio Studio mixed "+loaded.length+" assigned project track(s), rendered stereo WAV and saved the result to Project Files.");onOperationCompleted?.({studioId:"audio",operation:op.operation==="search_audio"?"create_sound_effect":op.operation});
     }catch(err){setMixError(err.message||"NYX could not complete the requested audio mix.");setStatus("");onOperationFailed?.({studioId:"audio",operation:op.operation,error:err.message||"Audio mix failed."});}
     finally{setMixBusy(false);}
    })();
    return;
   }
-  const nextType=AUDIO_CHOICES.some(item=>item.id===p.type)?p.type:"impact",nextDuration=Number(p.durationSeconds??p.duration)||3;
+  const nextType=AUDIO_CHOICES.some(item=>item.id===p.type)?p.type:"impact",nextDuration=Number(p.durationSeconds??p.duration??p.duration_sec)||3;
   setType(nextType);setDuration(nextDuration);setBusy(true);setError("");setStatus("Audio Studio is searching for genuine recordings with reusable licences…");
   (async()=>{
    try{
     const requestedLayers=Array.isArray(p.layers)?p.layers.map(item=>typeof item==="string"?item:item?.name||item?.id).filter(Boolean):[];
-    const layers=requestedLayers.length?requestedLayers:[nextType];
+    const queryText=String(p.query||"");
+    const queryLayers=["birds","wind","leaves","laughter","crystal","guitar","lion","owl","elephant","insects","water","ocean","rain","thunder","piano","strings","flute","brass","fire","traffic","engine","crowd","footsteps","percussion"].filter(layer=>new RegExp("\\b"+layer+"\\b","i").test(queryText));
+    const layers=requestedLayers.length?requestedLayers:queryLayers.length?queryLayers:[nextType];
     if((p.musicalTone===true||p.includeMusicalTone===true)&&!layers.some(layer=>/^(guitar|piano|strings|brass|flute|bass|drums)$/i.test(layer)))layers.push("piano");
     if(!layers.length&&p.mood&&p.mood!=="neutral")layers.push(String(p.mood)+" ambience");
     const created=await createAuthenticRecording({layers,durationSeconds:nextDuration,brief:execution.message||"",executionId:execution.id,productionRunId:execution.productionRunId||null,operation:op.operation});
