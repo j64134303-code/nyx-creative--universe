@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState}from"react";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import{listProjectAssets,saveProjectAsset,importResearchMedia}from"./ProjectAssets";
 import{mixAudioTracks,SOUND_EFFECTS}from"./AudioStudioEngine";
+import { selectAudioMixSourceAssets } from "./StudioExecutionPipeline.js";
 import{SOUND_DESIGN_LAYERS}from"./AudioSoundCatalog";
 const AUDIO_CHOICES=[...SOUND_EFFECTS.filter(item=>item.id!=="custom"),...SOUND_DESIGN_LAYERS.filter(item=>!SOUND_EFFECTS.some(existing=>existing.id===item.id))];
 const REAL_AUDIO_LICENSES=new Set(["cc0","pdm","by","by-sa"]);
@@ -114,11 +115,22 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
     setMixBusy(true);setMixError("");setStatus("Audio Studio is loading the assigned project tracks…");
     try{
      const inventory=await listProjectAssets({projectId});
-     const requestedIds=new Set(Array.isArray(p.assetIds)?p.assetIds.filter(id=>typeof id==="string"&&inventory.some(asset=>asset.id===id)):[]);
-     if(!requestedIds.size)throw new Error("Audio mix was not started: NYX did not provide exact saved source-audio IDs. No unrelated project audio was selected.");
-     const sourceAssets=inventory.filter(asset=>asset.asset_type==="audio"&&asset.signedUrl&&requestedIds.has(asset.id)&&asset.metadata?.deliverableType!=="multitrack-stereo-mix-wav").slice(0,12);
-     if(sourceAssets.length!==requestedIds.size)throw new Error("One or more assigned source-audio files are missing or unavailable. Audio Studio stopped rather than substituting unrelated files.");
-     if(!sourceAssets.length)throw new Error("No usable saved audio tracks were assigned to this mix. Save or import the source audio into this project first.");
+     const rawRequestedIds=Array.isArray(p.assetIds)?p.assetIds.filter(id=>typeof id==="string"&&id.trim()):[];
+     const requestedIds=new Set(rawRequestedIds);
+     const sameRunAssets=execution.productionRunId
+      ? inventory.filter(asset=>asset.metadata?.productionRunId===execution.productionRunId)
+      : [];
+     // Explicit IDs remain authoritative. If the planner omitted them, infer
+     // only handoff-ready audio created by this exact production run; never
+     // pull an unrelated older recording from the wider project library.
+     const assignedAssets=requestedIds.size
+      ? inventory.filter(asset=>requestedIds.has(asset.id))
+      : selectAudioMixSourceAssets(sameRunAssets);
+     if(rawRequestedIds.length&&!requestedIds.size)throw new Error("Audio mix contains invalid source-audio IDs. No unrelated project audio was selected.");
+     if(requestedIds.size&&assignedAssets.length!==requestedIds.size)throw new Error("One or more explicitly assigned source-audio files are missing from this project. Audio Studio stopped rather than substituting unrelated files.");
+     const sourceAssets=assignedAssets.filter(asset=>asset.asset_type==="audio"&&asset.signedUrl&&asset.metadata?.deliverableType!=="multitrack-stereo-mix-wav").slice(0,12);
+     if(!sourceAssets.length)throw new Error("No usable source-audio files were found for this mix. Save or import audio into this project, or generate audio in the current production run first.");
+     if(requestedIds.size&&sourceAssets.length!==requestedIds.size)throw new Error("One or more assigned source-audio files are missing or unavailable. Audio Studio stopped rather than substituting unrelated files.");
      const settings=Array.isArray(p.trackSettings)?p.trackSettings:[];
      const loaded=[];
      for(const asset of sourceAssets){
