@@ -114,7 +114,7 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
    try{
     const requestedLayers=Array.isArray(p.layers)?p.layers.map(item=>typeof item==="string"?item:item?.name||item?.id).filter(Boolean):[];
     const layers=requestedLayers.length?requestedLayers:[nextType];
-    if(p.musicalTone===true&&!layers.some(layer=>/^(guitar|piano|strings|brass|flute|bass|drums)$/i.test(layer)))layers.push("piano");
+    if((p.musicalTone===true||p.includeMusicalTone===true)&&!layers.some(layer=>/^(guitar|piano|strings|brass|flute|bass|drums)$/i.test(layer)))layers.push("piano");
     if(!layers.length&&p.mood&&p.mood!=="neutral")layers.push(String(p.mood)+" ambience");
     const created=await createAuthenticRecording({layers,durationSeconds:nextDuration,brief:execution.message||"",executionId:execution.id,productionRunId:execution.productionRunId||null,operation:op.operation});
     setStatus("Audio Studio saved a playable WAV mixed from "+created.layers.length+" authentic licensed recording(s).");
