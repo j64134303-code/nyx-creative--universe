@@ -151,3 +151,28 @@ test("recovery requires an explicit active conversation identity", () => {
     rows: [row], assets: [], projectId: "project-1"
   }), null);
 });
+
+
+test("recovery collapses legacy aliases and preserves a successful equivalent operation", () => {
+  const failedAlias = ledgerRow("voice", "synthesizeSpeech", "failed", {
+    execution_id: "run-1-operation-voice-alias"
+  });
+  const completedCanonical = ledgerRow("voice", "generate_voice", "succeeded", {
+    execution_id: "run-1-operation-voice-canonical"
+  });
+  const queue = buildStudioRecoveryQueue({
+    rows: [failedAlias, completedCanonical],
+    assets: [],
+    projectId: "project-1",
+    conversationId: "conversation-1"
+  });
+  assert.equal(queue.ledgerOperations.filter(item =>
+    item.studioId === "voice" && item.operation === "generate_voice"
+  ).length, 1);
+  assert.equal(queue.completedOperations.some(item =>
+    item.studioId === "voice" && item.operation === "generate_voice"
+  ), true);
+  assert.equal(queue.operations.some(item =>
+    item.studioId === "voice" && item.operation === "generate_voice"
+  ), false);
+});
