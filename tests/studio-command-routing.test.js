@@ -532,6 +532,15 @@ test("Audio mixing treats every source studio as optional so any successfully ge
   assert.deepEqual(operations[0].optionalDependsOn, ["music", "voice", "audio"]);
 });
 
+test("Audio mix infers missing planner IDs only from the active production run", () => {
+  const audio = readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(audio, /selectAudioMixSourceAssets\(sameRunAssets\)/);
+  assert.match(audio, /asset\.metadata\?\.productionRunId===execution\.productionRunId/);
+  assert.match(audio, /Explicit IDs remain authoritative/);
+  assert.match(audio, /never pull an unrelated older recording/);
+  assert.match(audio, /requestedIds\.size\?\s*inventory\.filter/);
+});
+
 
 test("Games reports every invalid or unsaved assigned operation as failed instead of leaving the queue dispatched", async () => {
   const games = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
