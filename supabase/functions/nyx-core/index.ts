@@ -5545,7 +5545,7 @@ function applyAudioCreativeIntent(
     [/\b(?:sad|sadness|heartbreaking|grief|sorrow|melancholy)\b/i, "sadness"],
     [/\b(?:happy|happiness|joyful|joy|cheerful|playful)\b/i, "joy"],
     [/\b(?:exciting|excitement|energetic|thrilling|adrenaline)\b/i, "excitement"],
-    [/\b(?:confused|confusion|disoriented|uncertain)\b/i, "confusion"],
+    [/\b(?:confused|confusion|disoriented|uncertain|tricked|deceived|bewildered)\b/i, "confusion"],
     [/\b(?:regret|remorse|guilt)\b/i, "regret"],
     [/\b(?:memory|remembering|flashback|nostalgic|distant memory)\b/i, "memory"],
     [/\b(?:mysterious|mystery|ominous|unsettling)\b/i, "mystery"],
