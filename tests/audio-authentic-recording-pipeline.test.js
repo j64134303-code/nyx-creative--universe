@@ -6,6 +6,7 @@ const workspace=readFileSync(new URL("../src/studios/AudioProductionWorkspace.js
 const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
 const engine=readFileSync(new URL("../src/studios/StudioEngine.js",import.meta.url),"utf8");
 const matrix=readFileSync(new URL("../NYX-PRODUCTION-ENGINE-MATRIX.md",import.meta.url),"utf8");
+const pipeline=readFileSync(new URL("../src/studios/StudioExecutionPipeline.js",import.meta.url),"utf8");
 
 test("Audio Production sources authentic licensed recordings instead of synthesizing real-world sounds",()=>{
  assert.match(workspace,/https:\/\/api\.openverse\.org\/v1\/audio\//);
