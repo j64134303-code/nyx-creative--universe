@@ -19,6 +19,9 @@ const { STUDIO_IDS, listCapabilities, STUDIO_CATALOG } = await import(pathToFile
 // These fixtures model adapters already verified by their own tests; production stays planned until registration.
 for (const capabilities of Object.values(STUDIO_CATALOG)) for (const capability of capabilities) capability.availability = "implemented";
 
+const { findCapability } = await import(pathToFileURL(join(temp, "catalog.mjs")).href).catch(async () => { const catalogBundle=join(temp,"catalog.mjs"); execFileSync("npx",["esbuild","supabase/functions/nyx-brain/studio-catalog.ts","--bundle","--format=esm","--platform=node","--outfile="+catalogBundle],{stdio:"pipe"}); return import(pathToFileURL(catalogBundle).href); });
+const testCapabilityLookup = id => { const cap=findCapability(id); return cap ? {...cap,availability:"implemented"} : undefined; };
+
 const intent = {
   goal: "Create the requested deliverable",
   intent: "create_new",
@@ -52,7 +55,7 @@ test("the new capability catalogue covers all twelve specialist studios", () => 
 
 test("a studio can own and complete a standalone plan without collaborators", () => {
   const op = operation("books-1", "books", "books.manuscript", "draft");
-  const compiled = compileWorkPlan(plan([op], [{ studioId: "books", purpose: "Write the manuscript", ownedOutputs: ["manuscript"], operationIds: ["books-1"], requiredInputs: [], optionalInputs: [], reason: "The request is a writing task." }]));
+  const compiled = compileWorkPlan(plan([op], [{ studioId: "books", purpose: "Write the manuscript", ownedOutputs: ["manuscript"], operationIds: ["books-1"], requiredInputs: [], optionalInputs: [], reason: "The request is a writing task." }]), testCapabilityLookup);
   assert.deepEqual(compiled.executionWaves, [["books-1"]]);
   assert.equal(compiled.collaborationRequired, false);
 });
@@ -64,7 +67,7 @@ test("genuine cross-studio work orders dependent handoffs in waves", () => {
     { studioId: "books", purpose: "Write the book", ownedOutputs: ["manuscript"], operationIds: ["book-1"], requiredInputs: [], optionalInputs: [], reason: "A manuscript is required." },
     { studioId: "audiobooks", purpose: "Prepare audio", ownedOutputs: ["audiobook"], operationIds: ["audio-1"], requiredInputs: ["book-1"], optionalInputs: [], reason: "The user requested an audiobook." }
   ];
-  const compiled = compileWorkPlan(plan([a,b], assignments, true, "The audiobook requires the completed manuscript."));
+  const compiled = compileWorkPlan(plan([a,b], assignments, true, "The audiobook requires the completed manuscript."), testCapabilityLookup);
   assert.deepEqual(compiled.executionWaves, [["book-1"], ["audio-1"]]);
 });
 
@@ -74,7 +77,7 @@ test("decorative collaborators without concrete operations are rejected", () => 
     { studioId: "music", purpose: "Compose music", ownedOutputs: ["music"], operationIds: ["music-1"], requiredInputs: [], optionalInputs: [], reason: "Music was requested." },
     { studioId: "film", purpose: "Unneeded collaborator", ownedOutputs: [], operationIds: [], requiredInputs: [], optionalInputs: [], reason: "Film was mentioned." }
   ];
-  assert.throws(() => compileWorkPlan(plan([op], assignments, true, "No concrete film work.")), WorkPlanError);
+  assert.throws(() => compileWorkPlan(plan([op], assignments, true, "No concrete film work."), testCapabilityLookup), WorkPlanError);
 });
 
 test("required dependency cycles are rejected before execution", () => {
@@ -92,7 +95,7 @@ test("optional handoffs never block otherwise independent studio work", () => {
 test("capability actions cannot be invented outside a studio's charter", () => {
   const op = operation("book-1", "books", "books.manuscript", "publish_to_social");
   const assignment = [{ studioId: "books", purpose: "Write", ownedOutputs: ["book"], operationIds: ["book-1"], requiredInputs: [], optionalInputs: [], reason: "Writing request." }];
-  assert.throws(() => compileWorkPlan(plan([op], assignment)), error => error.code === "UNSUPPORTED_CAPABILITY_ACTION");
+  assert.throws(() => compileWorkPlan(plan([op], assignment), testCapabilityLookup), error => error.code === "UNSUPPORTED_CAPABILITY_ACTION");
 });
 
 rmSync(temp, { recursive: true, force: true });
