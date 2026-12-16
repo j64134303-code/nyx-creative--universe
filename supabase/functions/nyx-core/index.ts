@@ -2789,7 +2789,7 @@ async function createResearchResult(
         const path = parsedUrl.pathname.toLowerCase();
         const hostIsMemeSource = /(^|\.)(giphy\.com|tenor\.com|imgflip\.com|knowyourmeme\.com|memedroid\.com|9gag\.com)$/.test(host);
         const resourceType: ResearchSource["resourceType"] =
-          memeSearch && (hostIsMemeSource || /\.(gif)(?:$|[?#])/i.test(rawUrl)) ? "image" :
+          memeSearch && /\.(gif)(?:$|[?#])/i.test(rawUrl) ? "image" :
           directFile || /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(rawUrl) || (mediaDiscoverySearch && videoLibraryPage) ? "video" :
           /\.(jpe?g|png|gif|webp|svg)(?:$|[?#])/i.test(rawUrl) ? "image" :
           /\.(mp3|wav|m4a|ogg|flac)(?:$|[?#])/i.test(rawUrl) ? "audio" :
