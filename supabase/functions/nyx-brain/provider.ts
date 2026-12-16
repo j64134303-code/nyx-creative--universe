@@ -167,7 +167,6 @@ export class NYXReasoningModel implements PlannerModel {
     if(review.unnecessaryStudios.some(studioId=>!STUDIO_IDS.includes(studioId))) throw new Error("NYX plan auditor referenced an unknown studio.");
     return review;
   }
-}
   async synthesizeResearch(input:{question:string;sources:ResearchSourceEvidence[]}):Promise<ResearchSynthesis>{
     const user=JSON.stringify({researchQuestion:input.question,inspectedIndependentSources:input.sources});
     const result=parseObject<ResearchSynthesis>(await requestJson(RESEARCH_SYNTHESIS_SYSTEM,user,5000),"evidence synthesis");
@@ -182,4 +181,4 @@ export class NYXReasoningModel implements PlannerModel {
     }
     return result;
   }
-
+}
