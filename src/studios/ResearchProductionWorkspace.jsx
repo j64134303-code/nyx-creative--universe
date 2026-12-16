@@ -3,10 +3,11 @@ import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { supabase } from "../lib/supabase";
 import { saveProjectAsset, importResearchMedia, verifyResearchMediaPlayback } from "./ProjectAssets";
 
-const TYPES=[["all","Everything"],["images","Images"],["videos","Videos"],["news","News"],["documents","Documents"],["audio","Audio"]];
+const TYPES=[["all","Everything"],["images","Images"],["videos","Videos"],["memes","Memes & GIFs"],["news","News"],["documents","Documents"],["audio","Audio"]];
 function safeName(value){return String(value||"research").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").slice(0,60)||"research";}
 function mediaKind(source){
  const type=String(source?.resourceType||"").toLowerCase();
+ if(source?.isMeme===true)return "image";
  if(type==="video"||type==="image"||type==="audio")return type;
  if(type==="document"||type==="dataset")return "document";
  const url=String(source?.downloadUrl||source?.url||"").toLowerCase().split("?")[0];
@@ -16,7 +17,7 @@ function mediaKind(source){
  if(/\.(pdf|docx?|xlsx?|pptx?|epub|csv|json|txt)$/.test(url))return "document";
  return "";
 }
-function inspectedPublisherSources(sources){
+function directVideoPreview(source){return /\\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(String(source?.previewUrl||source?.downloadUrl||""));}\nfunction inspectedPublisherSources(sources){
  return (sources||[]).filter(source=>{
   const pageText=String(source?.publisherPageText||"").trim();
   return source?.pageInspected===true && /^https?:\/\//i.test(String(source?.url||"")) && Boolean(String(source?.title||"").trim()) && pageText.length>=240;
@@ -129,14 +130,14 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
  .nyx-research-workspace{margin:10px 12px 12px;padding:13px;border:1px solid #49365f;border-radius:13px;background:#120d1a;color:#eee6f7}.nyx-research-workspace h2{margin:0 0 5px;font-size:15px}.nyx-research-workspace p{margin:0 0 11px;color:#aa9ab9;font-size:11px;line-height:1.5}
  .nyx-research-workspace label{display:block;margin:9px 0 5px;color:#cbb9db;font-size:10px}.nyx-research-workspace input,.nyx-research-workspace select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #49365f;border-radius:8px;background:#0b0712;color:white;font:inherit;font-size:12px}
  .nyx-research-workspace button{margin:9px 7px 0 0;border:1px solid #60447a;border-radius:8px;padding:9px 11px;background:#241832;color:#eee1ff;font-size:11px}.nyx-research-workspace button.primary{background:#7137a5;border-color:#9b63c8}.nyx-research-workspace button:disabled{opacity:.5}
- .nyx-research-result{padding:10px 0;border-top:1px solid #382a47}.nyx-research-result a{color:#c9a7ff;overflow-wrap:anywhere}.nyx-research-result p{margin:5px 0}.nyx-research-meta{font-size:10px;color:#9988a8}.nyx-research-status{margin-top:9px;color:#b9edc9;font-size:11px}.nyx-research-error{margin-top:9px;color:#ffb4c5;font-size:11px}
+ .nyx-research-result{padding:10px 0;border-top:1px solid #382a47}.nyx-research-result a{color:#c9a7ff;overflow-wrap:anywhere}.nyx-research-result p{margin:5px 0}.nyx-research-preview{display:block;width:100%;max-width:340px;max-height:240px;object-fit:contain;object-position:left center;margin:8px 0;border-radius:9px;background:#09060e}.nyx-research-video{display:block;width:100%;max-width:420px;max-height:260px;margin:8px 0;border-radius:9px;background:#09060e}.nyx-research-meta{font-size:10px;color:#9988a8}.nyx-research-status{margin-top:9px;color:#b9edc9;font-size:11px}.nyx-research-error{margin-top:9px;color:#ffb4c5;font-size:11px}
  `}</style><h2>Research & Discovery</h2><p>Search current sources, images, video, documents and audio for {studioId}. Import is available only when NYX finds a direct file and the source passes its checks.</p>
  <label htmlFor={"nyx-research-query-"+studioId}>What should NYX research?</label><input id={"nyx-research-query-"+studioId} value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")search();}} placeholder="Describe the topic in your own words…"/>
  <label htmlFor={"nyx-research-type-"+studioId}>Research material</label><select id={"nyx-research-type-"+studioId} value={type} onChange={e=>setType(e.target.value)}>{TYPES.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
  <button type="button" className="primary" disabled={busy} onClick={search}>{busy?"Researching…":"Research now"}</button>
  {results&&<><div className="nyx-research-status">{status}</div>{sourceList.map((source,index)=>{
   const kind=mediaKind(source),item=imports[source.url]||{};
-  return <div className="nyx-research-result" key={source.url||index}><strong>{source.title||"Untitled source"}</strong><p>{source.description||source.snippet||""}</p><div className="nyx-research-meta">{[source.platform,source.creator,source.publishedDate,source.license,source.resourceType,source.reuseStatus].filter(Boolean).join(" · ")}</div>{source.url&&<a href={source.url} target="_blank" rel="noreferrer">Open original source</a>}{source.downloadUrl&&kind&&<div><button type="button" disabled={!projectId||["downloading","verifying","saved"].includes(item.state)} onClick={()=>importOne(source).catch(err=>setError(err.message||"Media import failed."))}>{item.state==="downloading"?"Downloading…":item.state==="verifying"?"Checking playback…":item.state==="saved"?"Saved in NYX": "Import "+kind+" into NYX"}</button></div>}{item.message&&<div className={item.state==="error"?"nyx-research-error":"nyx-research-meta"}>{item.message}</div>}</div>;
+  return <div className="nyx-research-result" key={source.url||index}><strong>{source.title||"Untitled source"}</strong>{(kind==="image"||source.isMeme===true)&&source.previewUrl&&<a href={source.url} target="_blank" rel="noreferrer"><img className="nyx-research-preview" src={source.previewUrl} alt={source.title||"Research image"} loading="lazy" referrerPolicy="no-referrer"/></a>}{kind==="video"&&directVideoPreview(source)&&<video className="nyx-research-video" controls preload="metadata" playsInline src={source.previewUrl||source.downloadUrl}/>}<p>{source.description||source.snippet||""}</p><div className="nyx-research-meta">{[source.platform,source.creator,source.publishedDate,source.license,source.isMeme?"Meme / GIF":source.resourceType,source.reuseStatus].filter(Boolean).join(" · ")}</div>{source.url&&<a href={source.url} target="_blank" rel="noreferrer">Open original source</a>}{source.downloadUrl&&kind&&<div><button type="button" disabled={!projectId||["downloading","verifying","saved"].includes(item.state)} onClick={()=>importOne(source).catch(err=>setError(err.message||"Media import failed."))}>{item.state==="downloading"?"Downloading…":item.state==="verifying"?"Checking playback…":item.state==="saved"?"Saved in NYX": "Import "+kind+" into NYX"}</button></div>}{item.message&&<div className={item.state==="error"?"nyx-research-error":"nyx-research-meta"}>{item.message}</div>}</div>;
  })}{!sourceList.length&&<p>No sources were returned. Try a narrower or differently worded query.</p>}<button type="button" disabled={saving||!projectId} onClick={save}>{saving?"Saving…":"Save research report in NYX"}</button></>}
  {error&&<div className="nyx-research-error" role="alert">{error}</div>}{status&&!results&&<div className="nyx-research-status">{status}</div>}
  </section>;
