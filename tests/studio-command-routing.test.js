@@ -370,35 +370,21 @@ test("planner recovery accepts canonical supporting studios beyond the initial l
  assert.match(core,/recoveredOperations\.every\(operation =>\s*Boolean\(getStudio\(operation\.studioId\)\)\s*\)/);
 });
 
-test("explicit all-twelve production requests receive a deterministic registered-operation fallback",()=>{
- assert.match(core,/function buildDeterministicAllStudioFallback\(/);
- assert.match(core,/asksForAllStudios/);
- assert.match(core,/asksToCreate/);
- for(const id of ["film","music","books","voice","games","marketing","characters","audio","animation","comedy","audiobooks","research"]){
-  assert.ok(core.includes('make("'+id+'"'),"missing deterministic fallback assignment for "+id);
- }
- assert.match(core,/parsed\.executionPlan\.operations\.length === 0/);
- assert.match(core,/maxTokens: 900/);
- assert.match(core,/no more than 700 tokens/);
- assert.match(core,/make\("audiobooks", "narrate_chapter"/);
+test("all-studio coverage comes from semantic planning, never a keyword-built creative fallback",()=>{
+ assert.match(core,/function completeExplicitAllStudioExecutionPlan\(/);
+ assert.match(core,/parsed = completeExplicitAllStudioExecutionPlan\(context, parsed\)/);
+ const start=core.indexOf("function completeExplicitAllStudioExecutionPlan");
+ const end=core.indexOf("async function generateNYXStructuredResponse",start);
+ const helper=core.slice(start,end);
+ assert.match(helper,/return parsed/);
+ assert.doesNotMatch(helper,/scenePlan|create_timeline|Lead Character|asksForAllStudios|asksToCreate/);
+ assert.doesNotMatch(core,/function buildDeterministicAllStudioFallback/);
 });
 
-
-test("deterministic fallback keeps planner notes internal and supplies real creative drafts to studio executors",()=>{
+test("planner recovery never invents creative drafts absent from the creator request",()=>{
  assert.match(core,/generated = planningResult/);
- assert.match(core,/operations: parsed\.executionPlan\.operations\.filter\(operation =>/);
- assert.match(core,/normalizeNYXDeliverables\(\s*parsed\.deliverables/);
- const fallback=core.slice(core.indexOf("function buildDeterministicAllStudioFallback"),core.indexOf("async function generateNYXStructuredResponse"));
- assert.match(fallback,/parsed\.deliverables = deterministicDeliverables/);
- assert.match(fallback,/type: "book-chapter"/);
- assert.match(fallback,/type: "film-script"/);
- assert.match(fallback,/\.\.\.\(!useRelevantStudiosOnly \? \[/);
- assert.match(fallback,/type: "audiobook-script"/);
- assert.match(fallback,/type: "comedy-script"/);
- assert.match(fallback,/type: "marketing-ad-copy"/);
- assert.match(fallback,/useRelevantStudiosOnly \? "Film-relevant specialist work order/);
- assert.match(fallback,/no companion game, campaign, comedy or audiobook is invented/);
- assert.doesNotMatch(fallback,/marketing-campaign|comedy-scene|audiobook-narration/);
+ assert.match(core,/normalizeNYXDeliverables\(/);
+ assert.doesNotMatch(core,/deterministicDeliverables|NYX — Twelve Studios at Work|Lead Character/);
 });
 
 test("Audiobook Studio saves an audiobook-ready text artifact without requiring paid narration",()=>{
@@ -422,25 +408,13 @@ test("Film and Character engines are invoked by their dedicated execution paths"
  assert.ok(core.includes("handleCharacterImageGenerationRequest"));
 });
 
-test("explicit all-twelve collaboration requests schedule only film-relevant specialist operations", () => {
- assert.match(core, /function completeExplicitAllStudioExecutionPlan\(/);
- assert.match(core, /parsed = completeExplicitAllStudioExecutionPlan\(context, parsed\)/);
- const start = core.indexOf("function completeExplicitAllStudioExecutionPlan");
- const end = core.indexOf("async function generateNYXStructuredResponse", start);
- const helper = core.slice(start, end);
- const fallbackStart = core.indexOf("function buildDeterministicAllStudioFallback");
- const fallback = core.slice(fallbackStart, start);
- for (const studio of ["research","characters","books","voice","music","audio","film"]) {
-  assert.ok(fallback.includes('make("'+studio+'"'), "film work order must include relevant specialist "+studio);
- }
- assert.match(fallback, /\.\.\.\(!useRelevantStudiosOnly \? \[/);
- assert.match(fallback, /useRelevantStudiosOnly \? \["books"\]/);
- assert.match(fallback, /no companion game, campaign, comedy or audiobook is invented/);
- assert.match(helper, /completePlan\.executionPlan\.operations\.filter/);
- assert.match(helper, /!assignedStudios\.has\(operation\.studioId\)/);
- assert.match(helper, /missingOperations/);
- assert.match(helper, /supportingStudios/);
- assert.match(helper, /hasFilmRenderOperation/);
+test("multi-studio collaboration is determined by semantic planning without injecting unrelated studios",()=>{
+ assert.match(core,/function completeExplicitAllStudioExecutionPlan\(/);
+ const start=core.indexOf("function completeExplicitAllStudioExecutionPlan");
+ const end=core.indexOf("async function generateNYXStructuredResponse",start);
+ const helper=core.slice(start,end);
+ assert.match(helper,/return parsed/);
+ assert.doesNotMatch(helper,/missingOperations|supportingStudios|fallbackDeliverables|hasFilmRenderOperation/);
 });
 
 test("saving a handoff signs only the new asset instead of re-signing the entire project on mobile", () => {
