@@ -81,7 +81,7 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
       verifiedAt
     };
     const manifest = await client.from("nyx_brain_deliverables").insert({
-      run_id:input.runId,project_asset_id:projectAssetId,user_id:input.userId,
+      run_id:input.runId,operation_id:input.operationId,project_asset_id:projectAssetId,user_id:input.userId,
       studio_id:input.studioId,deliverable_kind:input.kind,title:input.title,
       mime_type:input.mimeType,storage_bucket:BUCKET,storage_path:storagePath,
       byte_size:input.bytes.byteLength,provenance:input.provenance,verification,
