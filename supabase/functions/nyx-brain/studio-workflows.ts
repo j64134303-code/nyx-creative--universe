@@ -15,6 +15,8 @@ export interface StudioWorkflowStage {
   outputs: string[];
   qualityGate: string[];
   conditional?: "if_research_needed" | "if_existing_material" | "if_editing" | "if_external_delivery" | "if_publish_requested";
+  maxAttempts: number;
+  timeoutMs: number;
 }
 
 export interface StudioWorkflowDefinition {
@@ -29,7 +31,7 @@ const s = (
   id: string, name: string, kind: WorkflowStageKind, purpose: string,
   outputs: string[], qualityGate: string[], dependsOn: string[] = [],
   conditional?: StudioWorkflowStage["conditional"], required = true
-): StudioWorkflowStage => ({ id, name, kind, purpose, outputs, qualityGate, dependsOn, conditional, required });
+): StudioWorkflowStage => ({ id, name, kind, purpose, outputs, qualityGate, dependsOn, conditional, required, maxAttempts:2, timeoutMs:kind==="render"||kind==="export"?900000:kind==="create"?300000:120000 });
 
 const delivery = (prefix: string, input: string) => [
   s(prefix+"_review","Specialist review","review","Review the actual result against the creator's brief, constraints and studio standards.",["review_report"],["brief_alignment","completeness"],[input]),
