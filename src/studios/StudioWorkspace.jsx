@@ -4225,7 +4225,7 @@ export default function StudioWorkspace({
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
         <details className="nyx-universal-research" open={researchPanelOpen || studioId === "research" || Boolean(studioExecution && hasStudioExecutionOperation(studioExecution, "research"))} onToggle={event => setResearchPanelOpen(event.currentTarget.open)}>
-          <summary>Research & Discovery · {studio.name}</summary>
+          <summary>{studio.name} Research & Production Intelligence</summary>
           <ResearchProductionWorkspace
             execution={studioExecution && hasStudioExecutionOperation(studioExecution, "research") ? { ...studioExecution, studioId: "research" } : null}
             studioId="research"
