@@ -7,6 +7,7 @@ import { compileWorkPlan } from "./plan-graph.ts";
 import { runNYXRequest } from "./orchestrator.ts";
 import { createResearchDiscoveryService } from "./research-discovery.ts";
 import { createTavilyResearchProvider } from "./tavily-research-provider.ts";
+import { createCommonsArchiveMediaProvider } from "./media-discovery-provider.ts";
 import { createResearchAdapter } from "./research-adapter.ts";
 
 // Only the standalone Research studio is registered until each other specialist engine passes its adapter tests.
@@ -120,10 +121,10 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
   try {
     const model = new NYXReasoningModel();
     const researchService = Deno.env.get("TAVILY_API_KEY")
-      ? createResearchDiscoveryService(createTavilyResearchProvider({
+      ? createResearchDiscoveryService(createCommonsArchiveMediaProvider(createTavilyResearchProvider({
           synthesize: (question, sources) => model.synthesizeResearch({question,sources}),
           planQueries: request => model.planResearchQueries({task:request.task,domain:request.domain,studioId:request.studioId,purpose:request.purpose,constraints:request.constraints})
-        }))
+        })))
       : undefined;
     const capabilities = listRuntimeCapabilities();
     if (Deno.env.get("NYX_BRAIN_EXECUTION_ENABLED") === "true") {
