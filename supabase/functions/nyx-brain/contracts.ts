@@ -39,6 +39,7 @@ export interface AcceptanceCriterion {
 export interface IntentFrame {
   goal: string;
   intent: UserIntent;
+  entryStudioId?: StudioId;
   requestedDeliverables: Array<{ kind: DeliverableKind; description: string; quantity?: number }>;
   constraints: CreatorConstraint[];
   acceptanceCriteria: AcceptanceCriterion[];
