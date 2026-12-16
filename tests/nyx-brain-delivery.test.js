@@ -29,14 +29,20 @@ function mockClient({manifestFails=false}={}){
    createSignedUrl:async(_path,_ttl,options)=>({data:{signedUrl:options?.download?"https://signed.test/download":"https://signed.test/preview"},error:null}),
    remove:async()=>{calls.removed=true;return {error:null};}
   })},
-  from:table=>({
-   insert:value=>{
-    if(table==="nyx_project_assets") return {select:()=>({single:async()=>({data:{id:value.id},error:null})})};
-    calls.manifestInserted=true;
-    return Promise.resolve({error:manifestFails?{message:"manifest insert failed"}:null});
-   },
-   delete:()=>({eq:()=>({eq:async()=>{calls.assetDeleted=true;return {error:null};}})})
-  })
+  from:table=>{
+   if(table==="nyx_brain_operations"){
+    const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{id:"44444444-4444-4444-8444-444444444444"},error:null})};
+    return q;
+   }
+   return {
+    insert:value=>{
+     if(table==="nyx_project_assets") return {select:()=>({single:async()=>({data:{id:value.id},error:null})})};
+     calls.manifestInserted=true;
+     return Promise.resolve({error:manifestFails?{message:"manifest insert failed"}:null});
+    },
+    delete:()=>({eq:()=>({eq:async()=>{calls.assetDeleted=true;return {error:null};}})})
+   };
+  }
  };
 }
 
