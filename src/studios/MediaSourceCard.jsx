@@ -31,6 +31,11 @@ function mediaEmbed(value) {
     return id ? { type: "iframe", url: "https://player.vimeo.com/video/" + id, aspect: "16 / 9" } : null;
   }
   if (host.endsWith("facebook.com")) return { type: "iframe", url: "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(safe) + "&show_text=0", aspect: "16 / 9" };
+  if (host === "archive.org") {
+    const parts = path.split("/").filter(Boolean);
+    const identifier = parts[0] === "details" ? parts[1] : "";
+    return identifier ? { type: "iframe", url: "https://archive.org/embed/" + encodeURIComponent(identifier), aspect: "16 / 9" } : null;
+  }
   return null;
 }
 
