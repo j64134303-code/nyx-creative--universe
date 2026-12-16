@@ -2607,6 +2607,15 @@ async function createResearchResult(
   }
 
   const memeSearch = /\b(meme|memes|reaction\s*(?:image|gif)|gif|gifs)\b/i.test(context.message);
+  const broadUniversalResearch = context.message.includes("Research this subject across credible independent sources.");
+  const requestedMediaKinds = [
+    /\b(images?|pictures?|photos?)\b/i,
+    /\b(videos?|clips?|footage)\b/i,
+    /\b(memes?|gifs?|reaction images?)\b/i,
+    /\b(audio|music|recordings?|soundtracks?|sound effects)\b/i,
+    /\b(documents?|reports?|papers?|pdfs?|datasets?)\b/i
+  ].filter(pattern => pattern.test(context.message)).length;
+  const mixedMediaRequest = broadUniversalResearch || requestedMediaKinds > 1;
   const soundVideoSearch = /\b(find|search|locate|show|discover)\b[\s\S]{0,100}\b(videos?|posts?|reels?)\b[\s\S]{0,100}\b(using|with|under|to)\b[\s\S]{0,100}\b(sound|song|audio|track)\b/i.test(context.message) ||
     /\b(sound|song|audio|track)\b[\s\S]{0,100}\b(tiktok|instagram|reels?)\b[\s\S]{0,100}\b(videos?|posts?)\b/i.test(context.message);
   // Plain-language video discovery bypasses broad mixed-media research.
@@ -2630,10 +2639,16 @@ async function createResearchResult(
         searchInternetArchiveVideos(context.message)
       ])
     : [[], []];
-  const commonsImageSources = mediaDiscoverySearch && !videoOnlySearch && !memeSearch
+  const commonsImageSources = mediaDiscoverySearch && !videoOnlySearch && (!memeSearch || mixedMediaRequest)
     ? await searchCommonsImages(context.message)
     : [];
-  const openMediaSources = [...commonsImageSources, ...commonsSources, ...archiveSources]
+  const [archiveTextSources, archiveAudioSources] = mixedMediaRequest
+    ? await Promise.all([
+        searchInternetArchiveMedia(context.message, "texts"),
+        searchInternetArchiveMedia(context.message, "audio")
+      ])
+    : [[], []];
+  const openMediaSources = [...commonsImageSources, ...commonsSources, ...archiveSources, ...archiveTextSources, ...archiveAudioSources]
     .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
     .slice(0, 30);
   // Search broadly by default. Restrict to a single platform only when the
@@ -2736,7 +2751,7 @@ async function createResearchResult(
     // Broad research gets a second, source-diversity pass. These targeted
     // searches seek primary records and independent scholarship rather than
     // repeating the same general-web query. Media-only requests stay focused.
-    if (forceAdvanced && !mediaOnlySearch && !memeSearch && !imageOnlySearch && !videoOnlySearch && !soundVideoSearch) {
+    if (forceAdvanced && !mediaOnlySearch && (!memeSearch || mixedMediaRequest) && !imageOnlySearch && !videoOnlySearch && !soundVideoSearch) {
       const followUpQueries = [
         safeString(context.message, 850) + " official primary sources institutional records original documents",
         safeString(context.message, 850) + " academic research independent studies historical context reputable reporting"
@@ -2941,7 +2956,7 @@ async function createResearchResult(
     const sources = [...commonsImageSources, ...commonsSources, ...archiveSources, ...tavilySources, ...tavilyImages]
       .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
       .filter(source => !videoOnlySearch || source.resourceType === "video")
-      .filter(source => !memeSearch || source.isMeme === true || (/\b(?:and|plus|also)\b[\s\S]{0,30}\b(?:videos?|clips?)\b|\b(?:videos?|clips?)\b[\s\S]{0,30}\b(?:and|plus|also)\b/i.test(context.message) && source.resourceType === "video"))
+      .filter(source => !memeSearch || mixedMediaRequest || source.isMeme === true || (/\b(?:and|plus|also)\b[\s\S]{0,30}\b(?:videos?|clips?)\b|\b(?:videos?|clips?)\b[\s\S]{0,30}\b(?:and|plus|also)\b/i.test(context.message) && source.resourceType === "video"))
       .slice(0, videoOnlySearch ? requestedVideoCount : 40);
 
     if (sources.length === 0) return unavailable;
