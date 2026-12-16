@@ -1,12 +1,16 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { NYXReasoningModel } from "./provider.ts";
-import { listRuntimeCapabilities, getRuntimeCapability } from "./adapter-registry.ts";
+import { listRuntimeCapabilities, getRuntimeCapability, registerStudioAdapter } from "./adapter-registry.ts";
 import { STUDIO_IDS } from "./studio-catalog.ts";
 import type { StudioId, WorkPlan } from "./contracts.ts";
 import { compileWorkPlan } from "./plan-graph.ts";
 import { runNYXRequest } from "./orchestrator.ts";
 import { createResearchDiscoveryService } from "./research-discovery.ts";
 import { createTavilyResearchProvider } from "./tavily-research-provider.ts";
+import { createResearchAdapter } from "./research-adapter.ts";
+
+// Only the standalone Research studio is registered until each other specialist engine passes its adapter tests.
+registerStudioAdapter(createResearchAdapter());
 
 const ALLOWED_ORIGINS = new Set([
   "https://nyx-creative-universe.pages.dev",
