@@ -2032,9 +2032,9 @@ export default function StudioWorkspace({
       // Workers AI renderer even when the planner returns a prose-only roster.
       // This is a deterministic executor fallback, not a fake generated result.
       const explicitImageRequest =
-        /\b(create|generate|make|draw|render)\\b/i.test(finalCreatorMessage) &&
-        /\b(image|picture|photo|photograph|illustration|artwork)\\b/i.test(finalCreatorMessage) &&
-        !/\b(video|movie|film)\\b/i.test(finalCreatorMessage);
+        /\b(create|generate|make|draw|render)\b/i.test(finalCreatorMessage) &&
+        /\b(image|picture|photo|photograph|illustration|artwork)\b/i.test(finalCreatorMessage) &&
+        !/\b(video|movie|film)\b/i.test(finalCreatorMessage);
       const hasCharacterImageOperation = plannedOperations.some(operation =>
         operation?.studioId === "characters" && operation?.operation === "generate_character"
       );
