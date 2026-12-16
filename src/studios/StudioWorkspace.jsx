@@ -2028,6 +2028,46 @@ export default function StudioWorkspace({
       let executionPlan = coreFilmResponse?.executionPlan || null;
 
       let plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+      // A direct natural-language image request must reach Character Studio's real
+      // Workers AI renderer even when the planner returns a prose-only roster.
+      // This is a deterministic executor fallback, not a fake generated result.
+      const explicitImageRequest =
+        /\\b(create|generate|make|draw|render)\\b/i.test(finalCreatorMessage) &&
+        /\\b(image|picture|photo|photograph|illustration|artwork)\\b/i.test(finalCreatorMessage) &&
+        !/\\b(video|movie|film)\\b/i.test(finalCreatorMessage);
+      const hasCharacterImageOperation = plannedOperations.some(operation =>
+        operation?.studioId === "characters" && operation?.operation === "generate_character"
+      );
+      if (explicitImageRequest && !hasCharacterImageOperation && !plannedOperations.length &&
+          ["film", "characters", "animation"].includes(studioId)) {
+        const imageOperation = {
+          studioId: "characters",
+          operation: "generate_character",
+          parameters: {
+            characterName: "NYX visual",
+            prompt: finalCreatorMessage,
+            visualPrompt: finalCreatorMessage,
+            imageMode: "creative",
+            width: 1024,
+            height: 576,
+            characterBible: { title: "Creator-requested visual", imageMode: "creative" }
+          },
+          dependsOn: []
+        };
+        plannedOperations = [imageOperation];
+        executionPlan = {
+          mode: "create",
+          leadStudio: studioId,
+          supportingStudios: ["characters"],
+          preserveExistingAssets: true,
+          researchRequired: false,
+          operations: plannedOperations
+        };
+        output = {
+          ...(output || {}),
+          response: "NYX has routed your image request to Character Studio's image renderer. It will save the actual image to this project's files; no paid video service will be used."
+        };
+      }
       // Generic AI-video work orders use NYX's local Film pipeline; no paid service is started.
       const originalFilmBrief = buildOriginalVideoPrompt(projectHistoryMessages, creatorMessage);
       const durationBriefs = [
@@ -2128,15 +2168,23 @@ export default function StudioWorkspace({
             .slice(0, 4).map(asset => asset.id);
           try {
             const generatedCharacter = await generateCharacterReference({
-              projectId: projectForRequest, characterName, prompt: characterPrompt, characterBible, referenceAssetIds: priorCharacterReferences
+              projectId: projectForRequest,
+              characterName,
+              prompt: characterPrompt,
+              characterBible,
+              referenceAssetIds: priorCharacterReferences,
+              imageMode: parameters.imageMode === "creative" ? "creative" : "character-reference",
+              width: Number(parameters.width) || 1024,
+              height: Number(parameters.height) || 576
             });
             requestAssets = await listProjectAssets({ projectId: projectForRequest });
             setProjectAssets(requestAssets);
             output = {
               ...(output || {}),
-              response: String(output?.response || "Film production is underway.") +
-                " Character Studio generated and saved the visual reference for " + characterName +
-                ". Its identity reference and canon are now available in shared Project Files for the assigned studios.",
+              response: String(output?.response || "Image production is underway.") +
+                (parameters.imageMode === "creative"
+                  ? " The actual image was generated and saved to this project's Project Files."
+                  : " Character Studio generated and saved the visual reference for " + characterName + ". Its identity reference and canon are now available in shared Project Files for the assigned studios."),
               characterCreated: true, characterAssetId: generatedCharacter.id
             };
           } catch (characterError) {
