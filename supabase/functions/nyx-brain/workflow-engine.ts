@@ -7,6 +7,7 @@ export interface WorkflowConditions {
   editingExisting: boolean;
   externalDeliveryRequested: boolean;
   publishingRequested: boolean;
+  evidenceResearchRequested: boolean;
 }
 
 export interface StageResult {
@@ -37,6 +38,7 @@ function enabled(stage: StudioWorkflowStage, conditions: WorkflowConditions): bo
     case "if_editing": return conditions.editingExisting;
     case "if_external_delivery": return conditions.externalDeliveryRequested;
     case "if_publish_requested": return conditions.publishingRequested;
+    case "if_evidence_research": return conditions.evidenceResearchRequested;
     default: return true;
   }
 }
