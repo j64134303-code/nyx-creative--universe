@@ -21,6 +21,7 @@ for (const capabilities of Object.values(STUDIO_CATALOG)) for (const capability 
 
 const { findCapability } = await import(pathToFileURL(join(temp, "catalog.mjs")).href).catch(async () => { const catalogBundle=join(temp,"catalog.mjs"); execFileSync("npx",["esbuild","supabase/functions/nyx-brain/studio-catalog.ts","--bundle","--format=esm","--platform=node","--outfile="+catalogBundle],{stdio:"pipe"}); return import(pathToFileURL(catalogBundle).href); });
 const testCapabilityLookup = id => { const cap=findCapability(id); return cap ? {...cap,availability:"implemented"} : undefined; };
+const plannedCapabilityLookup = id => { const cap=findCapability(id); return cap ? {...cap,availability:"planned"} : undefined; };
 
 const intent = {
   goal: "Create the requested deliverable",
@@ -96,7 +97,7 @@ test("optional handoffs never block otherwise independent studio work", () => {
 test("production plans cannot execute capabilities until a verified adapter is registered", () => {
   const op = operation("book-unavailable", "books", "books.manuscript", "draft");
   const assignment = [{ studioId: "books", purpose: "Write", ownedOutputs: ["book"], operationIds: ["book-unavailable"], requiredInputs: [], optionalInputs: [], reason: "Writing request." }];
-  assert.throws(() => compileWorkPlan(plan([op], assignment), findCapability), error => error.code === "CAPABILITY_NOT_EXECUTABLE");
+  assert.throws(() => compileWorkPlan(plan([op], assignment), plannedCapabilityLookup), error => error.code === "CAPABILITY_NOT_EXECUTABLE");
 });
 
 test("capability actions cannot be invented outside a studio's charter", () => {
