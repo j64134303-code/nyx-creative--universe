@@ -79,6 +79,11 @@ export default function MediaSourceCard({ source, sourceNumber, onImport, import
         {[source?.platform, source?.creator, source?.publishedDate, source?.isMeme ? "Meme / GIF" : kind].filter(Boolean).join(" · ")}
       </div>
       {source?.description && <p style={{ margin: "0 0 9px", color: "#b9abc7", fontSize: 11, lineHeight: 1.5 }}>{source.description}</p>}
+      {(source?.contentEvidence || source?.filmingLocationStatus === "unverified") && <div style={{ margin: "0 0 8px", color: "#d7c5e7", fontSize: 10, lineHeight: 1.45 }}>
+        <strong>{source?.verified ? "Subject match supported" : "Candidate — not fully verified"}</strong>
+        {source?.contentEvidence ? " · " + source.contentEvidence : ""}
+        {source?.filmingLocationStatus === "unverified" ? " · Recording location not confirmed." : ""}
+      </div>}
       {source?.publisherPageText && <details style={{ margin: "8px 0" }}>
         <summary style={{ color: "#d8b4fe", fontSize: 11, cursor: "pointer" }}>Read inspected source extract</summary>
         <p style={{ marginTop: 8, color: "#cbb9db", fontSize: 11, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{source.publisherPageText}</p>
