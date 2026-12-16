@@ -23,8 +23,17 @@ function safeHttps(value: string): boolean {
 }
 
 function durationSeconds(value: unknown): number | undefined {
-  const n = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(n) && n > 0 && n < 86400 ? n : undefined;
+  if(typeof value==="number")return Number.isFinite(value)&&value>0&&value<86400?value:undefined;
+  if(typeof value!=="string")return undefined;
+  const raw=value.trim();
+  const parts=raw.split(":").map(Number);
+  if(parts.length===2&&parts.every(Number.isFinite)){
+    const n=parts[0]*60+parts[1];return n>0&&n<86400?n:undefined;
+  }
+  if(parts.length===3&&parts.every(Number.isFinite)){
+    const n=parts[0]*3600+parts[1]*60+parts[2];return n>0&&n<86400?n:undefined;
+  }
+  const n=Number(raw);return Number.isFinite(n)&&n>0&&n<86400?n:undefined;
 }
 
 function rights(name: string, url: string): InspectedSource["rights"] {
