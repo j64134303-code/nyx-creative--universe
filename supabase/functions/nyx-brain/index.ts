@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { NYXReasoningModel } from "./provider.ts";
 import { listRuntimeCapabilities, getRuntimeCapability } from "./adapter-registry.ts";
 import { STUDIO_IDS } from "./studio-catalog.ts";
-import type { StudioId } from "./contracts.ts";
+import type { StudioId, WorkPlan } from "./contracts.ts";
 import { compileWorkPlan } from "./plan-graph.ts";
 import { runNYXRequest } from "./orchestrator.ts";
 
@@ -150,7 +150,7 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
       }
     }
 
-    let plan;
+    let plan: WorkPlan;
     try {
       plan = compileWorkPlan({
         ...proposed,
