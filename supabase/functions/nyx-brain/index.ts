@@ -120,10 +120,23 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
       availableStudios: capabilities,
       relevantProjectContext: relevantProjectContext || undefined
     });
-    const proposed = await model.plan({ intent, capabilities });
+    let proposed = await model.plan({ intent, capabilities });
     if (!Array.isArray(proposed.operations) || proposed.operations.length === 0) {
       return json({brainVersion:"2.0.0",status:"capability_gap",executionStarted:false,intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[],note:"The requested work cannot be dispatched until its required studio capabilities have verified adapters. No studio work was started."},200,headers);
     }
+    let planReview = await model.reviewPlan({intent,proposedPlan:proposed,capabilities});
+    if (!planReview.approved || !planReview.collaborationValid) {
+      const feedback = [...planReview.issues,...planReview.missingRequirements.map(item=>"Missing requirement: "+item),...planReview.unnecessaryStudios.map(item=>"Remove unnecessary studio: "+item)].join("\n");
+      proposed = await model.plan({intent,capabilities,reviewFeedback:feedback});
+      if (!Array.isArray(proposed.operations) || proposed.operations.length === 0) {
+        return json({brainVersion:"2.0.0",status:"capability_gap",executionStarted:false,intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[],planReview},200,headers);
+      }
+      planReview = await model.reviewPlan({intent,proposedPlan:proposed,capabilities});
+      if (!planReview.approved || !planReview.collaborationValid) {
+        return json({brainVersion:"2.0.0",status:"planning_review_failed",executionStarted:false,intent,planReview,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[]},200,headers);
+      }
+    }
+
     const plan = compileWorkPlan({
       ...proposed,
       runId: crypto.randomUUID(),
@@ -141,6 +154,7 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
       runId: plan.runId,
       intent: plan.intent,
       plan,
+      planReview,
       note: "The new reasoning and planning core validated this work order. Studio execution will only be enabled after all required adapters, persistence and verification gates are connected."
     }, 200, headers);
   } catch (error) {
