@@ -48,7 +48,19 @@ export async function executeWorkPlan(
     }
 
     const waveResults = await Promise.all(runnable.map(async op => {
-      const adapter = assertAdapterCanRun(op.studioId, op.capabilityId);
+      let adapter;
+      try { adapter = assertAdapterCanRun(op.studioId, op.capabilityId); }
+      catch (error) {
+        const result: StudioOperationResult = {
+          operationId: op.id, studioId: op.studioId, status: "failed",
+          summary: "This capability has not yet been connected to a verified studio adapter.",
+          assets: [], quality: { passed: false, checks: [] },
+          error: { code: "STUDIO_ADAPTER_UNAVAILABLE", message: error instanceof Error ? error.message : "Studio adapter unavailable.", retryable: false },
+          startedAt: now(), finishedAt: now()
+        };
+        await hooks.persistResult(result);
+        return result;
+      }
       const validation = adapter.validate(op);
       if (!validation.valid) {
         const result: StudioOperationResult = {
