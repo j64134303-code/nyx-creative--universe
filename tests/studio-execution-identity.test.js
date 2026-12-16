@@ -63,7 +63,7 @@ test("studio ledger persists versioned operation and run snapshots for browser r
   assert.match(workspace, /run_snapshot:details->runSnapshot/);
   assert.match(workspace, /buildStudioRecoveryQueue/);
   assert.match(workspace, /resumed_after_interruption/);
-  assert.match(workspace, /NYX resumed the unfinished stages of your saved production run/);
+  assert.match(workspace, /Saved production runs are never dispatched just because a project opens/);
 });
 
 test("mobile foreground and reconnect events retry interrupted-run recovery", async () => {
@@ -74,7 +74,7 @@ test("mobile foreground and reconnect events retry interrupted-run recovery", as
   assert.match(workspace, /document\.addEventListener\("visibilitychange", resumeInterruptedRun\)/);
   assert.match(workspace, /const staleAfterMs = active\?\.studioId === "film" \? 240000 : active\?\.studioId === "audiobooks" \? 900000 : active\?\.studioId === "books" \? 240000/);
   assert.match(workspace, /Date\.now\(\) - startedAt >= staleAfterMs/);
-  assert.match(workspace, /studioRecoveryPulse\]/);
+  assert.doesNotMatch(workspace, /studioRecoveryPulse/);
 });
 
 test("the completed Film command is persisted after its final parameters are assembled", async () => {
