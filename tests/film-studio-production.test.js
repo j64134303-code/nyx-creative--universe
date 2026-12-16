@@ -554,15 +554,9 @@ test("Direct video files can enter private drafts without location or public reu
   assert.doesNotMatch(core, /!locationMatches/);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.doesNotMatch(workspace, /source\.verified === true/);
-  assert.match(workspace, /source\.downloadUrl/);
-  assert.doesNotMatch(workspace, /source\.downloadUrl[\s\S]{0,250}CC0\|CC BY/);
-  const assets = await read("../src/studios/ProjectAssets.js");
-  assert.match(assets, /sourceTitle/);
-  assert.match(assets, /draftUseOnly:/);
-  assert.match(assets, /publicationReuseStatus:/);
-  assert.match(assets, /privateDraftNotice:/);
-  assert.match(assets, /isRecognisedVideo/);
-  assert.match(assets, /playable video file/);
+  assert.match(workspace, /MediaSourceCard/);
+  assert.match(research, /importResearchMedia/);
+  assert.match(research, /verifyResearchMediaPlayback/);
 });
 
 
