@@ -173,3 +173,8 @@ test("studio research is natural-language first and no longer asks for a media t
   assert.match(workspace, /Describe the topic in your own words/);
   assert.doesNotMatch(workspace, /Research material/);
 });
+
+test("studio research adapter context also shapes discovery queries", () => {
+  assert.match(core, /Studio-specific research requirements: " \+ safeString\(body\.studioContext, 1800\)/);
+  assert.match(core, /studioContext: safeString\(body\.studioContext, 1800\)/);
+});
