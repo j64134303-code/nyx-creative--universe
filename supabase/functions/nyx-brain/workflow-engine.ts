@@ -83,11 +83,12 @@ export async function executeStudioWorkflow(
         const abort=()=>controller.abort(signal.reason);
         signal.addEventListener("abort",abort,{once:true});
         let timeout: ReturnType<typeof setTimeout> | undefined;
+        const abortError=new Promise<never>((_,reject)=>controller.signal.addEventListener("abort",()=>reject(controller.signal.reason||new Error("Studio workflow stage cancelled.")),{once:true}));
         const timeoutError=new Promise<never>((_,reject)=>{
           timeout=setTimeout(()=>{const error=new Error("Studio workflow stage timed out.");controller.abort(error);reject(error);},stage.timeoutMs);
         });
         try{
-          const result=await Promise.race([hooks.executeStage(stage,outputs,controller.signal),timeoutError]);
+          const result=await Promise.race([hooks.executeStage(stage,outputs,controller.signal),timeoutError,abortError]);
           if(result.status==="completed"&&!result.quality.passed){
             result.status="failed";
             result.error={code:"STAGE_QUALITY_GATE_FAILED",message:"This workflow stage did not pass its quality gate.",retryable:false};
