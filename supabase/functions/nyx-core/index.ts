@@ -9338,7 +9338,7 @@ async function handleStudioResearchRequest(request: Request, body: Record<string
     studioId: requestedStudio.id,
     studioName: requestedStudio.name,
     studioContext: safeString(body.studioContext, 1800),
-    message: (directive ? safeString(body.message, MAX_MESSAGE_LENGTH) + " " + directive : safeString(body.message, MAX_MESSAGE_LENGTH))
+    message: (directive ? safeString(body.message, MAX_MESSAGE_LENGTH) + " " + directive : safeString(body.message, MAX_MESSAGE_LENGTH)) + (body.studioContext ? " Studio-specific research requirements: " + safeString(body.studioContext, 1800) : "")
   };
   const { client, context } = await buildRequestContext(request, researchBody);
   const research = await createResearchResult(true, context, client, false, true);
