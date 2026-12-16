@@ -41,11 +41,11 @@ function reportMarkdown(query,studioId,research){
  const lines=["# NYX Research Report","","**Studio:** "+studioId,"**Research request:** "+query,"**Generated:** "+new Date().toISOString(),"**Publisher pages inspected:** "+inspected.size,"**Unverified candidate references:** "+(sources.length-inspected.size),""];
   if(research.summary)lines.push("## NYX analysis","",research.summary,"");
  if(!sources.length)lines.push("No matching sources were returned. This report records the search result; no source was independently verified.","");
- for(const source of sources){
+ sources.forEach((source,index)=>{
   const isInspected=inspected.has(source.url);
   const pageText=String(source.publisherPageText||"").trim();
-  lines.push("## "+(source.title||"Untitled source"),"",isInspected?"Page inspection: publisher text was retrieved. Facts and claims still require independent corroboration.":"Reference only: publisher page text was unavailable or insufficient.",pageText||source.description||source.snippet||"", "",source.url||"",source.platform?"Platform: "+source.platform:"",source.creator?"Creator: "+source.creator:"",source.publishedDate?"Published: "+source.publishedDate:"",source.license?"Licence: "+source.license:"",source.reuseStatus?"Reuse status: "+source.reuseStatus:"","---","");
- }
+  lines.push("## [S"+(index+1)+"] "+(source.title||"Untitled source"),"",isInspected?"Page inspection: publisher text was retrieved. Facts and claims still require independent corroboration.":"Reference only: publisher page text was unavailable or insufficient.",pageText||source.description||source.snippet||"", "",source.url||"",source.platform?"Platform: "+source.platform:"",source.creator?"Creator: "+source.creator:"",source.publishedDate?"Published: "+source.publishedDate:"",source.license?"Licence: "+source.license:"",source.reuseStatus?"Reuse status: "+source.reuseStatus:"","---","");
+ });
  return lines.join("\n");
 }
 export default function ResearchProductionWorkspace({studioId,requestingStudioId=studioId,projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
