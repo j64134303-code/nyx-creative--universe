@@ -2075,7 +2075,7 @@ export default function StudioWorkspace({
         { role: "user", content: creatorMessage }
       ].filter(item => item?.role === "user" && typeof item.content === "string").map(item => item.content);
       const explicitDurationBrief = [...durationBriefs].reverse().find(brief =>
-        /\b\\d+(?:\\.\\d+)?\\s*[- ]?\\s*(?:seconds?|secs?|s|minutes?|mins?)\\b/i.test(brief)
+        /\\b\\d+(?:\\.\\d+)?\\s*[- ]?\\s*(?:seconds?|secs?|s|minutes?|mins?)\\b/i.test(brief)
       ) || originalFilmBrief;
       const requestedBriefDurationMatch = explicitDurationBrief.match(/\\b(\\d+(?:\\.\\d+)?)\\s*[- ]?\\s*(?:seconds?|secs?|s)\\b/i);
       const requestedBriefMinuteMatch = explicitDurationBrief.match(/\\b(\\d+(?:\\.\\d+)?)\\s*[- ]?\\s*(?:minutes?|mins?)\\b/i);
