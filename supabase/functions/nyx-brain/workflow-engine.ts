@@ -50,7 +50,19 @@ export async function executeStudioWorkflow(
   hooks: WorkflowHooks
 ): Promise<StudioWorkflowResult> {
   const workflow = getStudioWorkflow(studioId);
-  const pending = new Map(workflow.stages.map(stage => [stage.id, stage]));
+  const stagesToRun=[...workflow.stages];
+  // Shared research is injected into the active studio workflow only when its task needs it.
+  // It is infrastructure, not an extra studio assignment or a thirteenth destination.
+  if(conditions.researchNeeded&&!stagesToRun.some(stage=>stage.kind==="research")){
+    const first=stagesToRun.find(stage=>stage.kind==="understand");
+    stagesToRun.splice(first?stagesToRun.indexOf(first)+1:0,0,{
+      id:"shared_research",name:"Shared research and discovery",kind:"research",
+      purpose:"Use NYX-wide research and discovery to gather the facts, references, examples, technical information or source evidence this studio needs for its specific task.",
+      required:true,dependsOn:first?[first.id]:[],outputs:["research_evidence"],
+      qualityGate:["source_inspection","evidence_relevance","uncertainty_disclosed"],maxAttempts:2,timeoutMs:300000
+    });
+  }
+  const pending = new Map(stagesToRun.map(stage => [stage.id, stage]));
   const completed = new Set<string>();
   const skipped = new Set<string>();
   const outputs: Record<string, unknown> = { ...initialInputs };
