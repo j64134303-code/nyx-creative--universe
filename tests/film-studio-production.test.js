@@ -940,7 +940,7 @@ test("Research discovery includes subject-focused memes, GIFs and playable media
   assert.match(core, /memes: "Find actual memes/);
   assert.match(core, /all: "Research this subject across credible independent sources/);
   assert.match(core, /Compare independent sources, capture publication dates and authors/);
-  assert.ok(research.includes("getNYXResearchAdapter(requestingStudioId)"));
+  assert.ok(research.includes("getNYXResearchAdapter(effectiveRequestingStudioId)"));
   assert.ok(research.includes("NYX Research Intelligence"));
   assert.ok(!research.includes("Research material"));
   assert.ok(research.includes("<MediaSourceCard source={source}"));
@@ -2003,7 +2003,7 @@ test("Film render uses only this production's saved animation and exact speciali
 test("Research completes its handoff with an honest saved report even when no sources match", async () => {
   const research = await read("../src/studios/ResearchProductionWorkspace.jsx");
   assert.match(research, /No matching sources were returned/);
-  assert.match(research, /if\(projectId&&handledReport\.current!==execution\.id\)/);
+  assert.match(research, /if\(handledReport\.current!==execution\.id\)/);
 });
 
 test("Studio deliverables are filtered by their responsible workspace", async () => {
@@ -2191,7 +2191,7 @@ test("Research passes inspected publisher text but never labels page inspection 
   assert.match(research, /verifiedSourceCount:0/);
   assert.match(research, /inspectedSourceCount:inspectedCount/);
   assert.match(research, /Facts and claims still require independent corroboration/);
-  assert.match(research, /const candidates=\(nextResults\.sources\|\|\[\]\)\.filter\(source=>source\.downloadUrl&&source\.url&&mediaKind\(source\)\)/);
+  assert.match(research, /const mediaCandidates=operation\.parameters\?\.importMedia===true\?candidates\.filter\(source=>source\.downloadUrl&&source\.url&&mediaKind\(source\)\)/);
   assert.match(core, /publisherPageText: pageInspected \? pageText : undefined/);
 });
 
