@@ -945,11 +945,18 @@ test("Research discovery includes subject-focused memes, GIFs and playable media
 
 test("Chat research source cards show discovered memes, images and video previews", async () => {
   const card = await read("../src/studios/MediaSourceCard.jsx");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const research = await read("../src/studios/ResearchProductionWorkspace.jsx");
   assert.match(card, /source\?\.resourceType === "image"/);
   assert.match(card, /source\?\.isMeme === true/);
   assert.match(card, /<img src=\{source\.previewUrl \|\| source\.downloadUrl \|\| source\.url\}/);
   assert.match(card, /<video controls playsInline/);
   assert.match(card, /youtube-nocookie\.com\/embed/);
+  assert.match(card, /imageImportAllowed/);
+  assert.match(research, /function canImportResearchSource/);
+  assert.match(workspace, /source\.resourceType === "image"/);
+  assert.match(workspace, /importResearchMedia\(\{ projectId, studioId, mediaType: "image", source \}\)/);
+  assert.match(workspace, /importDirectVideoUrl\(\{/);
 });
 
 test("Universal studio research retrieves multimodal results and shares them with every studio", async () => {
