@@ -5486,10 +5486,16 @@ function buildStructuredOutputInstructions(
     "- Never invent workspace:// addresses, output workspace paths, task IDs, saved files, media renders or completed work. The only confirmed file location is the actual NYX Project Files asset returned by a successful save.",
     "- Every deliverable in a multi-studio work order must include studioId using one of the twelve exact canonical studio IDs and operation using the exact assigned operation ID so the correct production workspace can save it without duplicating another operation's content.",
     "- A planned operation is not a completed studio result. Use planning/preparing until an actual executor confirms its output; do not mark media ready or completed merely because a prompt, script or handoff exists.",
-    "- Interpret the creator's intended action and outcome, not isolated words. A studio name, tool name, media type, quoted phrase, example, explanation, or discussion is not by itself an instruction to execute that capability.",
-    "- Treat prohibitions, exclusions, and preservation constraints as hard limits. Text such as 'do not search', 'without research', 'don't download', or quoted instructions being discussed must never authorize the prohibited operation.",
-    "- Use mode edit for changes to existing project assets, create for new authored production, research only when the creator positively requests investigation or discovery, handoff only when another studio has a concrete dependency, clarification only when execution is blocked, otherwise conversation.",
-    "- researchRequired is true only for an explicit research request. Editing, creating, changing speed, captions, sound or framing does not itself authorize research.",
+    "- Understand the meaning of the complete utterance, not a bag of trigger words. Interpret ordinary conversation, paraphrases, synonyms, indirect requests, fragments, typos, speech-to-text errors, colloquial language, and mixed-language phrasing. Never require the creator to know NYX operation names or studio vocabulary.",
+    "- Infer the intended outcome from the whole sentence and nearby conversational context. Resolve references such as 'that', 'the second one', 'make it warmer', 'use the same person', and omitted subjects when the referent is clear. Do not import unrelated older project context into a new request.",
+    "- Distinguish asking about a capability from asking NYX to use it; distinguish quoted examples, hypothetical scenarios, explanations, jokes and discussion from instructions. A noun or verb appearing in a sentence is not sufficient evidence of intent.",
+    "- Parse scope and constraints together: what should change or be created, what must remain untouched, quantity, duration, format, audience, style, destination, source requirements, budget and prohibited actions. Preserve all explicit constraints in operation parameters.",
+    "- Understand negation and its scope before planning. 'Don't make a video; just explain the research' means no video operation. 'Find footage but don't download it' permits discovery and previews, not importing. A prohibition must override a positive-looking word elsewhere in the request.",
+    "- Recognize equivalent ways of expressing the same goal and map the understood goal to the supported studio operation internally. Operation identifiers are implementation details and must never be exposed as words the creator must say.",
+    "- Research is a capability available inside every studio. Set researchRequired when the creator asks to investigate, verify, compare evidence or find source material, even if they use different wording; also use it when reliable factual or current evidence is materially necessary for the requested outcome. Do not add research to purely imaginative work unless asked or genuinely needed. Respect 'no research' and equivalent exclusions.",
+    "- Use mode edit for changes to existing project assets, create for new authored production, research for an investigation-only task, handoff only when another studio has a concrete dependency, clarification only when a genuinely essential detail blocks safe execution, otherwise conversation.",
+    "- Ask at most one focused clarification when an essential choice cannot be inferred. Use sensible reversible defaults for optional details and proceed; do not ask the creator to restate information already present.",
+    "- Treat prohibitions, exclusions, privacy boundaries, licensing and preservation constraints as hard limits. Never interpret a quoted phrase, example, explanation or hypothetical as permission to perform the action it describes.",
     "- Assign the active studio as leadStudio. supportingStudios contains only studios with concrete required work; never assign studios for optional ideas.",
     "- Each operation must be executable by its named studio and include structured parameters. Do not invent unsupported operations. If no concrete operation can be specified, return no operations and explain the limitation.",
     "- Except for Film, whose editor aggregates all assigned Film stages, assign at most one executable operation per studio in a plan. Other production workspaces dispatch one operation per studio; combine that studio’s requested sub-tasks and dependencies into the chosen operation’s structured parameters rather than emitting extra operations that the workspace would not execute. Do not drop requested work: if one connected operation cannot complete the combined request, state the missing capability clearly.",
@@ -6309,11 +6315,14 @@ async function generateNYXStructuredResponse(
   // Recover planner-format failures before returning an empty work order.
   // A roster or prose-only answer is not executable: ask the same provider
   // pipeline to convert its own answer into the exact executor contract.
-  const explicitlyRequestsExecution =
-    /\b(create|make|produce|generate|build|edit|revise|render|export|prepare|assemble|write|design|add|remove|split|trim|reorder|animate|mix)\b/i.test(context.message) &&
-    !/\b(don't|do not|never|without)\s+(?:create|make|produce|generate|build|edit|render|export|prepare|write|design)\b/i.test(context.message);
+  // Recovery is triggered by the planner's semantic classification, not
+  // by scanning the creator's words for action verbs. This keeps paraphrases,
+  // negation, quoted examples and conversational requests consistent.
+  const plannerIdentifiesExecutableIntent =
+    ["create", "edit", "research", "handoff"].includes(parsed.executionPlan.mode) ||
+    parsed.deliverables.length > 0;
   if (
-    explicitlyRequestsExecution &&
+    plannerIdentifiesExecutableIntent &&
     orchestration.selectedStudios.includes(context.studio.id) &&
     parsed.executionPlan.operations.length === 0
   ) {
