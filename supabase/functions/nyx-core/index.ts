@@ -9173,7 +9173,7 @@ async function synthesizeResearchFindings(query: string, research: ResearchResul
   const seenDomains = new Set<string>();
   for (const candidate of candidates) {
     let domain = "";
-    try { domain = new URL(candidate.source.url).hostname.toLowerCase().replace(/^www\\./, ""); } catch {}
+    try { domain = new URL(candidate.source.url).hostname.toLowerCase().replace(/^www\./, ""); } catch {}
     if (domain && seenDomains.has(domain)) continue;
     if (domain) seenDomains.add(domain);
     sources.push(candidate);
