@@ -64,7 +64,10 @@ export async function runNYXRequest(input:{
     },{
       emit:async(event:RunEvent)=>appendRunEvent(input.client,input.userId,event,persisted.operationIds),
       persistResult:async(result:StudioOperationResult)=>{
-        await updateOperationStatus(input.client,input.userId,runId,result.operationId,result.status,result,result.error);
+        // Signed URLs are short-lived access tokens: return them to the caller,
+        // but persist only stable asset IDs and private storage paths.
+        const {deliveries:ephemeralDeliveryLinks,...stableResult}=result;
+        await updateOperationStatus(input.client,input.userId,runId,result.operationId,result.status,stableResult,result.error);
       },
       resolveInputs:input.hooks?.resolveInputs||(async(operation,completed)=>({
         ...operation.inputs,
