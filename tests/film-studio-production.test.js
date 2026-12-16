@@ -933,7 +933,7 @@ test("Research discovery includes subject-focused memes, GIFs and playable media
   const research = await read("../src/studios/ResearchProductionWorkspace.jsx");
   assert.match(core, /const memeSearch =/);
   assert.match(core, /const imageOnlySearch =/);
-  assert.match(core, /const commonsImageSources = mediaDiscoverySearch && !videoOnlySearch && !memeSearch/);
+  assert.match(core, /const commonsImageSources = mediaDiscoverySearch && !videoOnlySearch && \(!memeSearch \|\| mixedMediaRequest\)/);
   assert.match(core, /Find relevant actual photographs, images and visual references/);
   assert.match(core, /Find actual memes, reaction images and reaction GIFs/);
   assert.match(core, /isMeme: memeSearch/);
