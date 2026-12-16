@@ -651,7 +651,10 @@ export default function App() {
 
   const sendMessage = async (message, stagedAttachments = []) => {
     if (!activeStudio || generating) return;
-    const creatorMessage = String(message || "").trim() || "Please review the attached file(s) and tell me what you can identify.";
+    const useNYXBrain=import.meta.env.VITE_NYX_BRAIN_ENABLED==="true";
+    const typedMessage=String(message||"").trim();
+    const hasVoiceNote=stagedAttachments.some(item=>String(item.file?.type||"").toLowerCase().startsWith("audio/"));
+    const creatorMessage=typedMessage||(useNYXBrain&&hasVoiceNote?"":"Please review the attached file(s) and tell me what you can identify.");
 
     let conversationId = activeConversation;
 
@@ -807,7 +810,6 @@ export default function App() {
           content: item.text
         }));
 
-      const useNYXBrain=import.meta.env.VITE_NYX_BRAIN_ENABLED==="true";
       const { data, error } = await supabase.functions.invoke(
         useNYXBrain ? "nyx-brain" : "nyx-core",
         {
