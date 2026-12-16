@@ -9160,10 +9160,32 @@ async function handleFilmResearchRequest(request: Request, body: Record<string, 
 
 
 async function synthesizeResearchFindings(query: string, research: ResearchResult): Promise<{ summary: string; provider?: string }> {
-  const sources = (research.sources || []).slice(0, 8);
+  const allSources = research.sources || [];
+  const candidates = allSources.map((source, originalIndex) => ({ source, sourceNumber: originalIndex + 1 }))
+    .sort((a, b) => {
+      const aInspected = a.source.pageInspected === true && String(a.source.publisherPageText || "").trim().length >= 240 ? 1 : 0;
+      const bInspected = b.source.pageInspected === true && String(b.source.publisherPageText || "").trim().length >= 240 ? 1 : 0;
+      const aText = ["article", "document", "dataset", "webpage"].includes(String(a.source.resourceType || "").toLowerCase()) ? 1 : 0;
+      const bText = ["article", "document", "dataset", "webpage"].includes(String(b.source.resourceType || "").toLowerCase()) ? 1 : 0;
+      return (bInspected - aInspected) || (bText - aText);
+    });
+  const sources: Array<{ source: ResearchSource; sourceNumber: number }> = [];
+  const seenDomains = new Set<string>();
+  for (const candidate of candidates) {
+    let domain = "";
+    try { domain = new URL(candidate.source.url).hostname.toLowerCase().replace(/^www\\./, ""); } catch {}
+    if (domain && seenDomains.has(domain)) continue;
+    if (domain) seenDomains.add(domain);
+    sources.push(candidate);
+    if (sources.length >= 8) break;
+  }
+  for (const candidate of candidates) {
+    if (sources.length >= 8) break;
+    if (!sources.some(item => item.sourceNumber === candidate.sourceNumber)) sources.push(candidate);
+  }
   if (!sources.length) return { summary: "NYX found no sources it could use to prepare a grounded summary. Try a narrower query." };
-  const evidence = sources.map((source, index) => [
-    "[S" + (index + 1) + "] " + safeString(source.title, 240),
+  const evidence = sources.map(({ source, sourceNumber }) => [
+    "[S" + sourceNumber + "] " + safeString(source.title, 240),
     "URL: " + safeString(source.url, 1000),
     "Publisher text inspected: " + (source.pageInspected === true ? "yes" : "no"),
     "Date: " + safeString(source.publishedDate || "not supplied", 80),
