@@ -45,15 +45,16 @@ function canPreview(mime: string): boolean {
  */
 export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Promise<AssetDelivery> {
   if (!input.projectId) throw new Error("A project is required before NYX can save a deliverable.");
-  const operationRecord=await client.from("nyx_brain_operations").select("id")
-    .eq("run_id",input.runId).eq("operation_key",input.operationId).eq("user_id",input.userId).maybeSingle();
-  if(operationRecord.error||!operationRecord.data?.id)throw new Error("NYX could not link this deliverable to its persisted Brain operation.");
-  const persistedOperationId=operationRecord.data.id;
   if (!input.bytes?.byteLength || input.bytes.byteLength > MAX_BYTES) throw new Error("Deliverable is empty or exceeds the current 50 MB project asset limit.");
   if (!input.mimeType?.trim()) throw new Error("A real MIME type is required for asset delivery.");
   if (!input.verificationChecks.length || input.verificationChecks.some(check=>!check.passed)) {
     throw new Error("NYX cannot mark an asset complete while required verification checks are missing or failing.");
   }
+
+  const operationRecord=await client.from("nyx_brain_operations").select("id")
+    .eq("run_id",input.runId).eq("operation_key",input.operationId).eq("user_id",input.userId).maybeSingle();
+  if(operationRecord.error||!operationRecord.data?.id)throw new Error("NYX could not link this deliverable to its persisted Brain operation.");
+  const persistedOperationId=operationRecord.data.id;
 
   const assetId = crypto.randomUUID();
   const fileName = safeFileName(input.fileName);
