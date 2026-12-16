@@ -2801,7 +2801,7 @@ async function createResearchResult(
           title, url: parsedUrl.toString(), description, platform: host, creator,
           publishedDate: safeString(item.published_date, 40) || undefined,
           downloadUrl: directFile ? directDownloadUrl : directResearchFile,
-          previewUrl: directFile ? directDownloadUrl : undefined,
+          previewUrl: directFile ? directDownloadUrl : (/\\.(?:jpe?g|png|gif|webp)(?:$|[?#])/i.test(rawUrl) ? directResearchFile : undefined),
           verified: false,
           pageInspected,
           publisherPageText: pageInspected ? pageText : undefined,
