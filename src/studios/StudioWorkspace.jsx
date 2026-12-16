@@ -2354,7 +2354,7 @@ export default function StudioWorkspace({
          output = coreFilmResponse;
        } else if (executionPlan?.mode === "clarification" || isVagueFilmFeedback) {
          output = coreFilmResponse;
-      } else if (executionPlan?.researchRequired && asksForRealMedia) {
+      } else if (executionPlan?.researchRequired && asksForRealMedia && !directVideoSearch) {
         // Reuse the single research result already produced by NYX CORE.
         // Do not launch a second independent research request from the browser.
         const filmResearch = {
