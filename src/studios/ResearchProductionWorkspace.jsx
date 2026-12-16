@@ -3,6 +3,7 @@ import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { supabase } from "../lib/supabase";
 import { saveProjectAsset, importResearchMedia, verifyResearchMediaPlayback } from "./ProjectAssets";
 import MediaSourceCard from "./MediaSourceCard";
+import { getNYXResearchAdapter } from "./NYXResearchIntelligence";
 
 const TYPES=[["all","Everything"],["images","Images"],["videos","Videos"],["memes","Memes & GIFs"],["news","News"],["documents","Documents"],["audio","Audio"]];
 function safeName(value){return String(value||"research").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").slice(0,60)||"research";}
@@ -52,6 +53,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
  const handledExecution=useRef(""),handledReport=useRef(""),handledAutoImport=useRef("");
  const [query,setQuery]=useState(""),[type,setType]=useState("all"),[results,setResults]=useState(null),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[imports,setImports]=useState({});
  const sourceList=results?.sources||[];
+ const researchAdapter=getNYXResearchAdapter(requestingStudioId);
  const importOne=async(source,sourceExecutionId=null)=>{
   const kind=mediaKind(source);
   if(!projectId)throw new Error("Select a saved NYX project before importing media.");
@@ -89,7 +91,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
   setStatus(inspectedCount+" publisher page(s) inspected; "+count+" candidate result(s) returned. Factual claims are not yet independently verified.");
   if(projectId&&handledReport.current!==execution.id){
    handledReport.current=execution.id;
-   const report=new File([reportMarkdown(nextQuery,studioId,nextResults)],safeName(nextQuery)+"-research.md",{type:"text/markdown;charset=utf-8"});
+   const report=new File([reportMarkdown(nextQuery,requestingStudioId,nextResults)],safeName(nextQuery)+"-research.md",{type:"text/markdown;charset=utf-8"});
    saveProjectAsset({projectId,studioId:requestingStudioId,file:report,assetType:"document",metadata:{deliverableType:"research-report",query:nextQuery,sourceCount:count,verifiedSourceCount:0,inspectedSourceCount:inspectedCount,searchType:"chat-request",createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:operation.operation,researchStatus:inspectedCount>0?"page-inspected-reference-only":"reference-only"}})
     .then(async asset=>{
       await confirmStudioAssetHandoff(onProjectSaved, asset,execution.id);
@@ -138,7 +140,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
      if(index>=passes.length)return;
      const pass=passes[index];
      try{
-      const {data,error:invokeError}=await supabase.functions.invoke("nyx-core",{body:{action:"studio_research",studioId,projectId,message:topic,searchType:pass.type}});
+      const {data,error:invokeError}=await supabase.functions.invoke("nyx-core",{body:{action:"studio_research",studioId:requestingStudioId,requestingStudioId,researchStudioId:"research",studioContext:"Research focus for "+researchAdapter.name+": "+researchAdapter.focus,projectId,message:topic,searchType:pass.type}});
       if(invokeError)throw new Error(invokeError.message||"Research request failed.");
       if(!data?.success)throw new Error(data?.error||"Research pass failed.");
       outcomes[index]={key:pass.key,research:data.research||{sources:data.sources||[],saveMessage:data.response||""}};
@@ -174,7 +176,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
   if(!projectId||!results){setError("Run research in a saved NYX project before saving the report.");return;}
   setSaving(true);setError("");
   try{
-   const file=new File([reportMarkdown(query,studioId,results)],safeName(query)+".md",{type:"text/markdown;charset=utf-8"});
+   const file=new File([reportMarkdown(query,requestingStudioId,results)],safeName(query)+".md",{type:"text/markdown;charset=utf-8"});
    const asset=await saveProjectAsset({projectId,studioId,file,assetType:"document",metadata:{deliverableType:"research-report",query,sourceCount:sourceList.length,verifiedSourceCount:0,inspectedSourceCount:inspectedPublisherSources(sourceList).length,searchType:type,researchStatus:inspectedPublisherSources(sourceList).length>0?"page-inspected-reference-only":"reference-only"}});
    await confirmStudioAssetHandoff(onProjectSaved, asset);setStatus("Research report saved to NYX Project Files.");
   }catch(err){setError(err.message||"Could not save the research report.");}
