@@ -84,3 +84,12 @@ test("broad research adds an independent counter-evidence pass and retries trans
   assert.match(core, /signal: AbortSignal\.timeout\(9000\)/);
   assert.match(core, /retrying a lighter request/);
 });
+
+test("media discovery retains subject-search candidates when metadata or location evidence is incomplete", () => {
+  assert.match(core, /Returned by a subject-focused Commons image search/);
+  assert.match(core, /Commons search candidate; metadata contains related terms/);
+  assert.match(core, /Returned by a subject-focused Commons video search/);
+  assert.match(core, /Filming location not established by catalogue metadata/);
+  assert.match(core, /verified: Boolean\(contentEvidence && kenyaRelevant && actionMatches\)/);
+  assert.doesNotMatch(core, /if \(!contentEvidence \|\| !kenyaRelevant \|\| !actionMatches \|\| !descriptionUrl/);
+});
