@@ -5793,10 +5793,7 @@ function buildDeterministicAllStudioFallback(
   const audiobookText = storyText + "\n\nPERFORMANCE NOTES\nNarrate with clear character distinction, natural pauses between scenes and a restrained emotional build. Pronounce character names consistently. Keep the final line warm and unhurried.";
   const deterministicDeliverables: Deliverable[] = [
     { studioId: "books", operation: "write_chapter", title: title + " — Original Story", type: "book-chapter", description: storyText.slice(0, 500), content: storyText, status: "draft" },
-    { studioId: "film", operation: "create_timeline", title: title + " — Film Script and Storyboard", type: "film-script", description: screenplayText.slice(0, 500), content: screenplayText, status: "draft" },
-    { studioId: "audiobooks", operation: "narrate_chapter", title: title + " — Audiobook Script", type: "audiobook-script", description: audiobookText.slice(0, 500), content: audiobookText, status: "draft" },
-    { studioId: "comedy", operation: "write_comedy_scene", title: title + " — Comedy Beat", type: "comedy-script", description: comedyText.slice(0, 500), content: comedyText, status: "draft" },
-    { studioId: "marketing", operation: "create_campaign", title: title + " — Marketing Launch Copy", type: "marketing-ad-copy", description: marketingText.slice(0, 500), content: marketingText, status: "draft" }
+    { studioId: "film", operation: "create_timeline", title: title + " — Film Script and Storyboard", type: "film-script", description: screenplayText.slice(0, 500), content: screenplayText, status: "draft" }
   ];
   const soundEffectType = /\b(?:rain|storm|thunder)\b/i.test(brief)
     ? "rain"
