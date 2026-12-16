@@ -12,7 +12,8 @@ execFileSync("npx",["esbuild","tests/fixtures/nyx-brain-scheduler-entry.ts","--b
 const {executeWorkPlan,registerStudioAdapter,listCapabilities}=await import(pathToFileURL(bundle).href);
 const all=listCapabilities();
 const capability=id=>({...all.find(item=>item.id===id),availability:"implemented"});
-const calls={books:0,audiobooks:0,audio:0};\nlet retryAttempts=0;
+const calls={books:0,audiobooks:0,audio:0};
+let retryAttempts=0;
 const adapter=(studioId,capabilities,execute)=>({
   studioId,version:"test-1",capabilities,
   validate:()=>({valid:true,errors:[]}),
@@ -26,9 +27,19 @@ const success=(op,studioId)=>({
   quality:{passed:true,checks:[{name:"test",passed:true,detail:"ok"}]},
   startedAt:new Date().toISOString(),finishedAt:new Date().toISOString()
 });
-registerStudioAdapter(adapter("books",[capability("books.manuscript")],async ctx=>{calls.books++;if(ctx.operation.id==="optional-book")return {...success(ctx.operation,"books"),status:"failed",quality:{passed:false,checks:[]}};return success(ctx.operation,"books");}));
-registerStudioAdapter(adapter("audiobooks",[capability("audiobooks.produce")],async ctx=>{calls.audiobooks++;return success(ctx.operation,"audiobooks");}));
-registerStudioAdapter(adapter("audio",[capability("audio.design_mix")],async ctx=>{calls.audio++;if(ctx.operation.id==="retry-audio"&&retryAttempts++===0)throw new Error("temporary network error");return success(ctx.operation,"audio");}));
+registerStudioAdapter(adapter("books",[capability("books.manuscript")],async ctx=>{
+  calls.books++;
+  if(ctx.operation.id==="optional-book") return {...success(ctx.operation,"books"),status:"failed",quality:{passed:false,checks:[]}};
+  return success(ctx.operation,"books");
+}));
+registerStudioAdapter(adapter("audiobooks",[capability("audiobooks.produce")],async ctx=>{
+  calls.audiobooks++;return success(ctx.operation,"audiobooks");
+}));
+registerStudioAdapter(adapter("audio",[capability("audio.design_mix")],async ctx=>{
+  calls.audio++;
+  if(ctx.operation.id==="retry-audio"&&retryAttempts++===0) throw new Error("temporary network error");
+  return success(ctx.operation,"audio");
+}));
 
 const intent={goal:"Produce requested output",intent:"create_new",requestedDeliverables:[{kind:"document",description:"output"}],constraints:[],acceptanceCriteria:[],ambiguity:[],confidence:1,preserveVerbatim:"produce output"};
 function op(id,studioId,capabilityId,action,dependsOn=[],optionalDependencyIds=[],approvalRequired=false){
@@ -43,11 +54,11 @@ function work(operations,collaborationRequired=false){
  }));
  return {runId:crypto.randomUUID(),intent,assignments,operations,executionWaves:[],collaborationRequired,collaborationReason:collaborationRequired?"Required cross-studio handoff.":null,unresolvedCapabilityGaps:[],planVersion:1};
 }
+let events=[];
 const hooks=(extra={})=>({
  emit:async event=>{events.push(event);},persistResult:async()=>{},
  resolveInputs:async()=>({}),...extra
 });
-let events=[];
 
 test("one studio completes its work independently without collaboration",async()=>{
  events=[];
@@ -75,8 +86,20 @@ test("optional handoff failure does not block independent audio work",async()=>{
  const b=op("audio-independent","audio","audio.design_mix","mix_audio",[],["optional-book"]);
  const plan=work([a,b],true);plan.executionWaves=[["optional-book","audio-independent"]];
  const result=await executeWorkPlan(plan,{userId:"user",intent,signal:new AbortController().signal},hooks());
- assert.equal(result.status,"completed");
+ assert.equal(result.status,"partially_completed");
  assert.equal(calls.audio,1);
+ assert.deepEqual(result.failedOperationIds,["optional-book"]);
+});
+
+test("retryable provider failures are retried within the operation budget",async()=>{
+ events=[];retryAttempts=0;
+ const item=op("retry-audio","audio","audio.design_mix","mix_audio");
+ const plan=work([item]);plan.executionWaves=[["retry-audio"]];
+ const before=calls.audio;
+ const result=await executeWorkPlan(plan,{userId:"user",intent,signal:new AbortController().signal},hooks());
+ assert.equal(result.status,"completed");
+ assert.equal(calls.audio-before,2);
+ assert.ok(events.some(event=>event.type==="operation_retrying"));
 });
 
 test("external approval gates stop work until the creator explicitly approves",async()=>{
