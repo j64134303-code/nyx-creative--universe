@@ -14,6 +14,7 @@ export function validateWorkPlan(plan: Omit<WorkPlan, "executionWaves">): void {
     ids.add(op.id);
     const cap = findCapability(op.capabilityId);
     if (!cap || cap.studioId !== op.studioId) throw new WorkPlanError(`Capability ownership mismatch for ${op.id}.`, "CAPABILITY_OWNERSHIP");
+    if (cap.availability !== "implemented") throw new WorkPlanError(`Capability ${cap.id} is not connected to a verified executable adapter.`, "CAPABILITY_NOT_EXECUTABLE");
     if (!Array.isArray(op.dependsOn) || !Array.isArray(op.optionalDependencyIds) || !op.inputs || typeof op.inputs !== "object") throw new WorkPlanError(`Operation ${op.id} has malformed inputs or dependencies.`, "INVALID_OPERATION_SHAPE");
     if (!cap.operationKinds.includes(op.action)) throw new WorkPlanError(`Action ${op.action} is not supported by capability ${cap.id}.`, "UNSUPPORTED_CAPABILITY_ACTION");
     if (!op.outputContract?.kind || !op.outputContract.description) throw new WorkPlanError(`Operation ${op.id} has no output contract.`, "MISSING_OUTPUT_CONTRACT");
@@ -23,6 +24,11 @@ export function validateWorkPlan(plan: Omit<WorkPlan, "executionWaves">): void {
   for (const op of plan.operations) for (const dep of [...op.dependsOn, ...op.optionalDependencyIds]) {
     if (!ids.has(dep)) throw new WorkPlanError(`Operation ${op.id} refers to missing dependency ${dep}.`, "MISSING_DEPENDENCY");
     if (dep === op.id) throw new WorkPlanError(`Operation ${op.id} cannot depend on itself.`, "SELF_DEPENDENCY");
+  }
+  for (const assignment of plan.assignments) {
+    const owned = plan.operations.filter(op => op.studioId === assignment.studioId).map(op => op.id).sort();
+    const declared = [...assignment.operationIds].sort();
+    if (owned.length !== declared.length || owned.some((id,index) => id !== declared[index])) throw new WorkPlanError(`Assignment for ${assignment.studioId} does not exactly match its owned operations.`, "ASSIGNMENT_OPERATION_MISMATCH");
   }
   const assignmentStudios = new Set(plan.assignments.map(a => a.studioId));
   for (const op of plan.operations) if (!assignmentStudios.has(op.studioId)) throw new WorkPlanError(`Studio ${op.studioId} owns an operation but has no assignment.`, "MISSING_ASSIGNMENT");
