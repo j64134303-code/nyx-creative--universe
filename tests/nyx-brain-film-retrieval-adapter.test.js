@@ -18,7 +18,7 @@ function bytes(kind){
 function client(){
  let uploaded;
  const storage={upload:async(_p,b)=>{uploaded=b;return {error:null};},download:async()=>({data:new Blob([uploaded]),error:null}),createSignedUrl:async(p,_t,o)=>({data:{signedUrl:"https://signed.example/"+p+(o?.download?"?download=1":"")},error:null}),remove:async()=>({error:null})};
- return {storage:{from:()=>storage},from:()=>({insert:row=>{const q={select:()=>q,single:async()=>({data:{id:row.id},error:null}),then:(resolve,reject)=>Promise.resolve({error:null}).then(resolve,reject)};return q;}})};
+ return {storage:{from:()=>storage},from:()=>{const q={insert:row=>q,select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{id:"db-operation-1"},error:null}),single:async()=>({data:{id:"db-asset-1"},error:null}),then:(resolve,reject)=>Promise.resolve({error:null}).then(resolve,reject)};return q;}};
 }
 function source(kind){
  return {id:"commons-1",title:kind==="video"?"Scenic mountain.mp4":"Mountain scenery.png",url:"https://commons.wikimedia.org/wiki/File:Mountain",
