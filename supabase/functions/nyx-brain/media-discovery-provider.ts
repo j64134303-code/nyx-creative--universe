@@ -34,6 +34,7 @@ function rights(name: string, url: string): InspectedSource["rights"] {
   return {
     status: reusable ? "verified" : "restricted",
     license: name || undefined,
+    licenseUrl: url || undefined,
     notes: reusable
       ? "Catalogue metadata identifies an open licence. Check attribution and licence conditions before publication."
       : "Reuse permission is not established. This item may be used as a reference, but do not republish it without permission."
@@ -154,7 +155,7 @@ export function createCommonsArchiveMediaProvider(fallback: ResearchDiscoveryPro
         const id = "ia-media-" + identifier;
         const source: DiscoveredSource = {
           id, title, url: ARCHIVE_API + "/details/" + encodeURIComponent(identifier),
-          domain: "archive.org", publisher: "Internet Archive", sourceType: "platform",
+          domain: "archive.org", publisher: "Internet Archive", author: text(meta.metadata?.creator,200) || undefined, sourceType: "platform",
           mediaType: "video", snippet: description, candidateRelevance: 0.7
         };
         const inspected: InspectedSource = {
