@@ -2714,21 +2714,23 @@ async function createResearchResult(
     // Retry once with the documented minimal search contract before declaring
     // Research unavailable. This preserves the original subject and never
     // fabricates results.
-    if (!response.ok && response.status === 400) {
+    if (!response.ok && (response.status === 400 || response.status === 429 || response.status >= 500)) {
       const firstError = await response.clone().text().catch(() => "");
-      console.warn("Tavily advanced request rejected; retrying minimal search:", firstError.slice(0, 300));
+      console.warn("Tavily search temporarily unavailable or rejected; retrying a lighter request:", response.status, firstError.slice(0, 240));
+      // Use a fresh timeout for the retry. The first request's controller may
+      // already be aborted, so reusing its signal would make recovery fail.
       response = await fetch("https://api.tavily.com/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
+        signal: AbortSignal.timeout(9000),
         body: JSON.stringify({
           api_key: TAVILY_API_KEY,
-          query: safeString(context.message, 700),
+          query: safeString(context.message, 1000),
           topic: "general",
           search_depth: "basic",
           max_results: 8,
           include_answer: false,
-          include_raw_content: false
+          include_raw_content: true
         })
       });
     }
@@ -2754,7 +2756,8 @@ async function createResearchResult(
     if (forceAdvanced && !mediaOnlySearch && (!memeSearch || mixedMediaRequest) && !imageOnlySearch && !videoOnlySearch && !soundVideoSearch) {
       const followUpQueries = [
         safeString(context.message, 850) + " official primary sources institutional records original documents",
-        safeString(context.message, 850) + " academic research independent studies historical context reputable reporting"
+        safeString(context.message, 850) + " academic research independent studies historical context reputable reporting",
+        safeString(context.message, 850) + " independent fact checking conflicting evidence limitations counterarguments and recent developments"
       ];
       const followUpResults = await Promise.all(followUpQueries.map(async (query) => {
         try {
