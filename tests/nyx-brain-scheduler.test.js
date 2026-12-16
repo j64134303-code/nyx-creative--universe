@@ -12,7 +12,7 @@ execFileSync("npx",["esbuild","tests/fixtures/nyx-brain-scheduler-entry.ts","--b
 const {executeWorkPlan,registerStudioAdapter,listCapabilities}=await import(pathToFileURL(bundle).href);
 const all=listCapabilities();
 const capability=id=>({...all.find(item=>item.id===id),availability:"implemented"});
-const calls={books:0,audiobooks:0,audio:0};
+const calls={books:0,audiobooks:0,audio:0};\nlet retryAttempts=0;
 const adapter=(studioId,capabilities,execute)=>({
   studioId,version:"test-1",capabilities,
   validate:()=>({valid:true,errors:[]}),
@@ -26,9 +26,9 @@ const success=(op,studioId)=>({
   quality:{passed:true,checks:[{name:"test",passed:true,detail:"ok"}]},
   startedAt:new Date().toISOString(),finishedAt:new Date().toISOString()
 });
-registerStudioAdapter(adapter("books",[capability("books.manuscript")],async ctx=>{calls.books++;return success(ctx.operation,"books");}));
+registerStudioAdapter(adapter("books",[capability("books.manuscript")],async ctx=>{calls.books++;if(ctx.operation.id==="optional-book")return {...success(ctx.operation,"books"),status:"failed",quality:{passed:false,checks:[]}};return success(ctx.operation,"books");}));
 registerStudioAdapter(adapter("audiobooks",[capability("audiobooks.produce")],async ctx=>{calls.audiobooks++;return success(ctx.operation,"audiobooks");}));
-registerStudioAdapter(adapter("audio",[capability("audio.design_mix")],async ctx=>{calls.audio++;return success(ctx.operation,"audio");}));
+registerStudioAdapter(adapter("audio",[capability("audio.design_mix")],async ctx=>{calls.audio++;if(ctx.operation.id==="retry-audio"&&retryAttempts++===0)throw new Error("temporary network error");return success(ctx.operation,"audio");}));
 
 const intent={goal:"Produce requested output",intent:"create_new",requestedDeliverables:[{kind:"document",description:"output"}],constraints:[],acceptanceCriteria:[],ambiguity:[],confidence:1,preserveVerbatim:"produce output"};
 function op(id,studioId,capabilityId,action,dependsOn=[],optionalDependencyIds=[],approvalRequired=false){
