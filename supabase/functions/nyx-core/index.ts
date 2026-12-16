@@ -2619,7 +2619,7 @@ async function createResearchResult(
     /\b(video|videos|footage|clips?|images?|pictures?|photos?|visuals?|media|illustrations?|diagrams?|charts?|maps?|soundtracks?|audio|music|songs?)\b/i.test(context.message);
   const filmFootageSearch = context.studio.id === "film" && mediaDiscoverySearch;
   const targetedMediaSearch = soundVideoSearch || publicVideoSearch || mediaDiscoverySearch || videoOnlySearch;
-  const [commonsSources, archiveSources] = targetedMediaSearch
+  const [commonsSources, archiveSources] = targetedMediaSearch && !videoOnlySearch
     ? await Promise.all([
         searchCommonsVideos(context.message),
         searchInternetArchiveVideos(context.message)
@@ -2749,7 +2749,7 @@ async function createResearchResult(
         // file, or a dedicated video-library item. News articles, explainers,
         // research papers and generic publisher pages are not footage and must
         // never be presented as playable video results.
-        if ((publicVideoSearch || soundVideoSearch) && !directFile && !playablePost && !videoLibraryPage) return null;
+        if ((publicVideoSearch || soundVideoSearch || videoOnlySearch) && !directFile && !playablePost && !videoLibraryPage) return null;
         if (soundVideoSearch && !playablePost && !videoLibraryPage && !directFile) return null;
 
         const host = parsedUrl.hostname.replace(/^www\./i, "").toLowerCase();
