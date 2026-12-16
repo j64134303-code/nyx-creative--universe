@@ -14,6 +14,7 @@ import {
   LoaderCircle
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
+import MediaSourceCard from "./studios/MediaSourceCard";
 
 const STORAGE_KEY = "nyx-research-conversations-v2";
 
@@ -301,6 +302,7 @@ const RESEARCH_MODES = [
   { id: "all", label: "All" },
   { id: "images", label: "Images" },
   { id: "videos", label: "Videos" },
+  { id: "memes", label: "Memes & GIFs" },
   { id: "news", label: "News" },
   { id: "documents", label: "Documents" },
   { id: "audio", label: "Audio" }
@@ -311,12 +313,13 @@ function filterResearchSources(sources = [], mode = "all") {
   const typeByMode = {
     images: ["image"],
     videos: ["video"],
+    memes: ["image"],
     news: ["article"],
     documents: ["document", "dataset"],
     audio: ["audio"]
   };
   const allowed = typeByMode[mode] || [];
-  return sources.filter(source => allowed.includes(source.resourceType));
+  return sources.filter(source => mode === "memes" ? source.isMeme === true : allowed.includes(source.resourceType));
 }
 
 function renderMessageContent(content = "") {
@@ -984,50 +987,8 @@ export default function ResearchHub({ studio, projectId = null, onBack, onAttach
                           </div>
 
                           {filterResearchSources(item.sources, item.searchType || "all").map((source, index) => (
-                            <div
-                              key={`${item.id}-source-${index}`}
-                              style={{ display: "flex", flexDirection: "column", gap: "5px", marginTop: "10px" }}
-                            >
-                            {source.resourceType === "image" && (source.previewUrl || source.url) ? (
-                              <a href={source.url} target="_blank" rel="noopener noreferrer" style={{ display: "block", maxWidth: "240px" }}>
-                                <img src={source.previewUrl || source.url} alt={source.title || "Research image"} loading="lazy" referrerPolicy="no-referrer" style={{ display: "block", width: "100%", maxHeight: "180px", objectFit: "cover", borderRadius: "10px", border: "1px solid #393044" }} />
-                              </a>
-                            ) : null}
-                            <a
-                              key={`${item.id}-source-link-${index}`}
-                              href={source.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              style={{
-                                display: "flex",
-                                alignItems: "flex-start",
-                                gap: "7px",
-                                color: "#d0a7ff",
-                                textDecoration: "none",
-                                fontSize: "13px",
-                                marginTop: "9px",
-                                overflowWrap: "anywhere"
-                              }}
-                            >
-                              <ExternalLink
-                                size={14}
-                                style={{
-                                  flexShrink: 0,
-                                  marginTop: "2px"
-                                }}
-                              />
-                              <span>
-                                {source.title || getDomainName(source.url)}
-                              </span>
-                            </a>
-                            <small style={{ color: "#a9a2b5", fontSize: "11px" }}>
-                              {source.resourceType || "webpage"} · {source.reuseStatus || "reference-only"}
-                            </small>
-                            {source.downloadUrl && (
-                              <a href={source.downloadUrl} target="_blank" rel="noopener noreferrer" style={{ color: "#d0a7ff", fontSize: "12px", textDecoration: "underline", overflowWrap: "anywhere" }}>
-                                Download original {source.resourceType === "image" ? "image" : source.resourceType === "video" ? "video" : source.resourceType === "audio" ? "audio" : "file"}
-                              </a>
-                            )}
+                            <div key={source.url || index} style={{ marginTop: "10px" }}>
+                              <MediaSourceCard source={source} />
                             </div>
                           ))}
                         </div>
