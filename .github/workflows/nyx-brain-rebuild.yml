@@ -26,6 +26,6 @@ jobs:
           npx esbuild supabase/functions/nyx-brain/studio-catalog.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-catalog-check.js
           npx esbuild supabase/functions/nyx-brain/scheduler.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-scheduler-check.js
       - name: Test the new NYX Brain planning contracts
-        run: node --test tests/nyx-brain-graph.test.js
+        run: node --test tests/nyx-brain-graph.test.js tests/nyx-brain-workflows.test.js
       - name: Build existing app without deployment
         run: npm run build
