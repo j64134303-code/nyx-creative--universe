@@ -3,7 +3,7 @@ import { supabase } from "../lib/supabase";
 
 const LABELS = {
   configured_unverified: "Key present · not verified",
-  connected: "Live search verified",
+  connected: "Live provider check verified",
   rate_limited: "Provider rate limited",
   provider_error: "Provider check failed",
   timeout: "Provider timed out",
@@ -49,11 +49,11 @@ export default function EngineConnectionsPanel({ user }) {
       </div>
       {!user ? <p>Sign in to check private provider configuration.</p> : null}
       {error ? <p className="nyx-chat-error">{error}</p> : null}
-      {checkedAt ? <small>Last checked: {new Date(checkedAt).toLocaleString()} · Tavily and Cloudflare are checked with read-only provider requests. Other provider statuses may report secret presence only. No paid media generation is started.</small> : null}
+      {checkedAt ? <small>Last checked: {new Date(checkedAt).toLocaleString()} · Cloudflare, Groq, OpenRouter and Tavily use read-only provider requests with HTTP status codes. No media generation is started.</small> : null}
       {engines.length ? <div className="nyx-engine-connection-list">{engines.map(engine => (
         <div className="nyx-engine-connection" key={engine.id}>
           <div><strong>{engine.name}</strong><small>{engine.category}</small><p>{engine.note}</p></div>
-          <span data-status={engine.status}>{LABELS[engine.status] || engine.status}</span>
+          <span data-status={engine.status}>{LABELS[engine.status] || engine.status}{engine.httpStatus != null ? ` · HTTP ${engine.httpStatus}` : ""}</span>
         </div>
       ))}</div> : <p>Run a check to see the current connection status.</p>}
     </section>
