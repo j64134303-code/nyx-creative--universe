@@ -75,9 +75,14 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
     if(downloadBlob.data.size !== input.bytes.byteLength) throw new Error("Saved deliverable size does not match the original output.");
 
     const verifiedAt = new Date().toISOString();
+    const pendingChecks = input.metadata?.playbackVerificationStatus==="pending_browser_decode"
+      ? [{name:"browser_playback",passed:false,detail:"The saved video still requires browser decode and seek verification."}]
+      : [];
     const verification = {
       passed:true,
+      complete:pendingChecks.length===0,
       checks:[...input.verificationChecks,{name:"storage_readback",passed:true,detail:"Saved object was reopened and its byte size matched."}],
+      pendingChecks,
       verifiedAt
     };
     const manifest = await client.from("nyx_brain_deliverables").insert({
