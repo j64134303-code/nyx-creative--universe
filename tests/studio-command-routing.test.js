@@ -381,10 +381,11 @@ test("deterministic fallback keeps planner notes internal and supplies real crea
  assert.match(fallback,/parsed\.deliverables = deterministicDeliverables/);
  assert.match(fallback,/type: "book-chapter"/);
  assert.match(fallback,/type: "film-script"/);
- assert.doesNotMatch(fallback,/type: "audiobook-script"/);
- assert.doesNotMatch(fallback,/type: "comedy-script"/);
- assert.doesNotMatch(fallback,/type: "marketing-ad-copy"/);
- assert.match(fallback,/Film-relevant specialist work order/);
+ assert.match(fallback,/\.\.\.\(!useRelevantStudiosOnly \? \[/);
+ assert.match(fallback,/type: "audiobook-script"/);
+ assert.match(fallback,/type: "comedy-script"/);
+ assert.match(fallback,/type: "marketing-ad-copy"/);
+ assert.match(fallback,/useRelevantStudiosOnly \? "Film-relevant specialist work order/);
  assert.match(fallback,/no companion game, campaign, comedy or audiobook is invented/);
  assert.doesNotMatch(fallback,/marketing-campaign|comedy-scene|audiobook-narration/);
 });
