@@ -144,12 +144,21 @@ export interface VerifiedAsset {
   };
 }
 
+export interface AssetDeliveryReference {
+  assetId: string;
+  previewUrl: string | null;
+  downloadUrl: string;
+  expiresAt: string;
+  import: { storageBucket: string; storagePath: string; mimeType: string; byteSize: number };
+}
+
 export interface StudioOperationResult {
   operationId: string;
   studioId: StudioId;
   status: OperationStatus;
   summary: string;
   assets: VerifiedAsset[];
+  deliveries?: AssetDeliveryReference[];
   structuredData?: Record<string, unknown>;
   quality: { passed: boolean; checks: Array<{ name: string; passed: boolean; detail: string }> };
   error?: { code: string; message: string; retryable: boolean };
