@@ -8975,7 +8975,7 @@ async function handleResearchMediaImportRequest(request: Request, body: Record<s
   let reuseStatus = safeString(body.reuseStatus, 40) || "unverified";
   const audioLicense = safeString(body.license, 80).toLowerCase().replace(/[^a-z0-9+.-]/g, "");
   if (!downloadUrl || !sourceUrl) throw new Error("The original source and direct media-file URL are both required.");
-  const audioReuseAllowed = ["cc0", "cc0-1.0", "pdm", "pdm-1.0", "by", "ccby", "ccby3.0", "ccby4.0", "by-sa", "by-sa3.0", "by-sa4.0", "ccbysa", "ccbysa3.0", "ccbysa4.0", "publicdomain"].includes(audioLicense);
+  const audioReuseAllowed = ["cc0", "cc0-1.0", "pdm", "pdm-1.0", "by", "ccby", "ccby3.0", "ccby4.0", "by-sa", "by-sa3.0", "by-sa4.0", "ccby-sa3.0", "ccby-sa4.0", "ccbysa", "ccbysa3.0", "ccbysa4.0", "publicdomain"].includes(audioLicense);
   if (mediaType === "audio" && !audioReuseAllowed) {
     throw new Error("This audio source does not have a verified licence that permits adaptation and commercial use. NYX will not import it into an editable film.");
   }
