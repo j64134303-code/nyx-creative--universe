@@ -726,7 +726,7 @@ test("matching Kenya footage is not rejected or deleted because filming location
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.ok(core.includes("return /finance\\s*bill|anti.?finance|tax.?hike|tax.?bill|finance.?bill.?2024|proposed.?tax/i.test(searchable);"));
-  assert.match(core, /verified: Boolean\(contentEvidence\)/);
+  assert.match(core, /verified: Boolean\(contentEvidence && kenyaRelevant && actionMatches\)/);
   assert.match(workspace, /NYX CORE already evaluated subject and named-place relevance/);
   const eligibilityStart = workspace.indexOf("const researchSources = allResearchSources.filter");
   const eligibilityEnd = workspace.indexOf("// Player-only previews remain reference leads", eligibilityStart);
