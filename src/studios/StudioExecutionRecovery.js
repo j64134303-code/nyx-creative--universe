@@ -32,10 +32,16 @@ export function resolveRecoverableProjectRun(runGroups, requestedTitle = "") {
   const candidates = (Array.isArray(runGroups) ? runGroups : [])
     .filter(rows => Array.isArray(rows) && rows.length && hasRecoverableStudioRun(rows))
     .map(rows => {
-      const snapshot = rows.find(row => row.details?.runSnapshot)?.details?.runSnapshot;
-      if (!snapshot?.baseExecution?.plan?.operations?.length) return null;
-      const title = snapshot?.filmCommand?.title || snapshot?.baseExecution?.title || "";
-      const prompt = snapshot?.filmCommand?.prompt || snapshot?.baseExecution?.message || snapshot?.brief || "";
+      const snapshotRow = rows.find(row =>
+        row.details?.runSnapshot || Array.isArray(row.run_plan_operations)
+      );
+      const snapshot = snapshotRow?.details?.runSnapshot;
+      const operations = snapshot?.baseExecution?.plan?.operations || snapshotRow?.run_plan_operations;
+      if (!Array.isArray(operations) || !operations.length) return null;
+      const title = snapshot?.filmCommand?.title || snapshotRow?.run_title ||
+        snapshot?.baseExecution?.title || snapshotRow?.base_title || "";
+      const prompt = snapshot?.filmCommand?.prompt || snapshotRow?.run_prompt ||
+        snapshot?.baseExecution?.message || snapshotRow?.base_message || snapshot?.brief || "";
       const normalizedTitle = normalizeRunTitle(title);
       const normalizedPrompt = normalizeRunTitle(prompt);
       if (requested && normalizedTitle !== requested && !normalizedPrompt.includes(requested)) return null;
