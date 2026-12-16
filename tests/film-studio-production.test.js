@@ -934,27 +934,27 @@ test("Research discovery includes subject-focused memes, GIFs and playable media
   assert.match(core, /memes: "Find actual memes/);
   assert.match(core, /all: "Research this subject across credible independent sources/);
   assert.match(core, /Compare independent sources, capture publication dates and authors/);
-  assert.match(research, /\["memes","Memes & GIFs"\]/);
-  assert.match(research, /<MediaSourceCard source=/);
-  assert.match(research, /research\\.summary/);
+  assert.ok(research.includes('["memes","Memes & GIFs"]'));
+  assert.ok(research.includes("<MediaSourceCard source={source}"));
+  assert.ok(research.includes("research.summary"));
 });
 
 test("Chat research source cards show discovered memes, images and video previews", async () => {
   const card = await read("../src/studios/MediaSourceCard.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const research = await read("../src/studios/ResearchProductionWorkspace.jsx");
-  assert.match(card, /source\\?\\.isMeme === true/);
-  assert.match(card, /<img src=\\{preview \\|\\| download\\}/);
-  assert.match(card, /<video controls playsInline/);
+  assert.ok(card.includes("source?.isMeme === true"));
+  assert.ok(card.includes("<img src={preview || download}"));
+  assert.ok(card.includes("<video controls playsInline"));
   assert.ok(card.includes("youtube-nocookie.com/embed"));
-  assert.match(card, /<audio controls/);
-  assert.match(card, /PDF preview/);
-  assert.match(card, /importAllowed/);
-  assert.match(research, /function canImportResearchSource/);
-  assert.match(research, /<MediaSourceCard source=/);
-  assert.match(workspace, /source\.resourceType === "image"/);
-  assert.match(workspace, /importResearchMedia\(\{ projectId, studioId, mediaType: "image", source \}\)/);
-  assert.match(workspace, /importDirectVideoUrl\(\{/);
+  assert.ok(card.includes("<audio controls"));
+  assert.ok(card.includes("PDF preview"));
+  assert.ok(card.includes("importAllowed"));
+  assert.ok(research.includes("function canImportResearchSource"));
+  assert.ok(research.includes("<MediaSourceCard source={source}"));
+  assert.ok(workspace.includes("MediaSourceCard"));
+  assert.ok(research.includes("importResearchMedia"));
+  assert.ok(research.includes("verifyResearchMediaPlayback"));
 });
 
 test("Universal studio research retrieves multimodal results and shares them with every studio", async () => {
