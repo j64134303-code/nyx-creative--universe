@@ -124,3 +124,15 @@ test("saved research reports preserve the same source labels used by AI citation
   assert.match(workspace, /sources\.forEach\(\(source,index\)=>/);
   assert.match(workspace, /\[S"\+\(index\+1\)\+"\]/);
 });
+
+test("full Research workspace runs focused discovery passes for every requested media family", async () => {
+  const workspace = await readFile(new URL("../src/studios/ResearchProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /\{key:"research",type:""\}/);
+  for (const category of ["images","videos","memes","documents","audio"]) {
+    assert.match(workspace, new RegExp('key:"' + category + '",type:"' + category + '"'));
+  }
+  assert.match(workspace, /const worker=async\(\)=>/);
+  assert.match(workspace, /Math\.min\(2,passes\.length\)/);
+  assert.match(workspace, /const merged=\[\],seen=new Set\(\),categoryCounts=\{\}/);
+  assert.match(workspace, /Completed \"\+successful\.length\+\"\/\"\+passes\.length/);
+});
