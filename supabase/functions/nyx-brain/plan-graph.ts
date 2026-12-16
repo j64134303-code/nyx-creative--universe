@@ -5,14 +5,14 @@ export class WorkPlanError extends Error {
   constructor(message: string, readonly code: string) { super(message); this.name = "WorkPlanError"; }
 }
 
-export function validateWorkPlan(plan: Omit<WorkPlan, "executionWaves">): void {
+export function validateWorkPlan(plan: Omit<WorkPlan, "executionWaves">, capabilityLookup = findCapability): void {
   if (!plan.runId || !plan.intent?.goal?.trim()) throw new WorkPlanError("A run needs a goal and stable run ID.", "INVALID_GOAL");
   if (!Array.isArray(plan.assignments) || !Array.isArray(plan.operations) || plan.operations.length === 0) throw new WorkPlanError("The planner produced no executable operations.", "EMPTY_PLAN");
   const ids = new Set<string>();
   for (const op of plan.operations) {
     if (!op.id || ids.has(op.id)) throw new WorkPlanError("Operation IDs must be present and unique.", "DUPLICATE_OPERATION");
     ids.add(op.id);
-    const cap = findCapability(op.capabilityId);
+    const cap = capabilityLookup(op.capabilityId);
     if (!cap || cap.studioId !== op.studioId) throw new WorkPlanError(`Capability ownership mismatch for ${op.id}.`, "CAPABILITY_OWNERSHIP");
     if (cap.availability !== "implemented") throw new WorkPlanError(`Capability ${cap.id} is not connected to a verified executable adapter.`, "CAPABILITY_NOT_EXECUTABLE");
     if (!Array.isArray(op.dependsOn) || !Array.isArray(op.optionalDependencyIds) || !op.inputs || typeof op.inputs !== "object") throw new WorkPlanError(`Operation ${op.id} has malformed inputs or dependencies.`, "INVALID_OPERATION_SHAPE");
@@ -53,7 +53,7 @@ export function buildExecutionWaves(operations: PlannedOperation[]): string[][] 
   return waves;
 }
 
-export function compileWorkPlan(plan: Omit<WorkPlan, "executionWaves">): WorkPlan {
-  validateWorkPlan(plan);
+export function compileWorkPlan(plan: Omit<WorkPlan, "executionWaves">, capabilityLookup = findCapability): WorkPlan {
+  validateWorkPlan(plan, capabilityLookup);
   return { ...plan, executionWaves: buildExecutionWaves(plan.operations) };
 }
