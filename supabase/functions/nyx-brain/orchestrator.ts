@@ -68,7 +68,12 @@ export async function runNYXRequest(input:{
   }
 
   const runId=crypto.randomUUID();
-  const plan=compileWorkPlan({...proposed,runId,intent,planVersion:2},getRuntimeCapability);
+  let plan:WorkPlan;
+  try {
+    plan=compileWorkPlan({...proposed,runId,intent,planVersion:2},getRuntimeCapability);
+  } catch(error) {
+    return {status:"planning_review_failed",intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[],planReview:{...planReview,approved:false,issues:[...planReview.issues,error instanceof Error?error.message:"The work plan failed capability validation."],collaborationValid:planReview.collaborationValid}};
+  }
   const projectId=await ensureProjectForRun(input.client,input.userId,input.projectId,intent.goal);
   const persisted=await persistRunPlan(input.client,{userId:input.userId,projectId,requestText:input.message,plan});
   await updateRunStatus(input.client,input.userId,runId,"running");
