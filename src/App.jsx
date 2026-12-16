@@ -1641,7 +1641,6 @@ export default function App() {
           </div>
 
           <TikTokAccountPanel user={user} />
-          <EngineConnectionsPanel user={user} />
 
           {!user && (
             <>
@@ -1721,6 +1720,8 @@ export default function App() {
               </small>
             </span>
           </div>
+
+          <EngineConnectionsPanel user={user} />
 
           {user && (
             <button className="nyx-action-button" onClick={handleSignOut}>
