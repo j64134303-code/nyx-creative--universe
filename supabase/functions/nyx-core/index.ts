@@ -5852,7 +5852,7 @@ function buildDeterministicAllStudioFallback(
     }, ["music"], ["voice", "research"]),
     make("film", "create_timeline", {
       targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4",
-      createVisuals: true, autoDirector: true, storyTone, scenePlan,
+      createVisuals: true, autoDirector: true, useCharacterReference: true, storyTone, scenePlan,
       narrationScript,
       visualSpec: { name: title, sceneType: "cinematic", palette: ["#0b0712", "#241342", "#7c3aed", "#e9d5ff"] }
     }, useRelevantStudiosOnly ? ["books"] : ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"], useRelevantStudiosOnly ? ["research", "characters", "voice", "music", "audio"] : [])
