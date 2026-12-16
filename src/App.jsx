@@ -1075,7 +1075,7 @@ export default function App() {
     }
   };
 
-  const filteredStudios = STUDIOS.filter((studio) =>
+  const filteredStudios = STUDIOS.filter((studio) => studio.id !== "research").filter((studio) =>
     `${studio.name} ${studio.description}`
       .toLowerCase()
       .includes(search.toLowerCase())
