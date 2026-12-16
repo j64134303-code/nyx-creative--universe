@@ -6030,24 +6030,76 @@ async function generateNYXStructuredResponse(
       messages,
       { maxInputChars: 14_000, maxTokens: 8_192, jsonMode: true }
     );
-    parsed = parseNYXOutput(result.content);
-  } catch (plannerError) {
-    const rawFailure = plannerError instanceof Error ? plannerError.message : String(plannerError || "Unknown planner failure");
+  } catch (providerError) {
+    const rawFailure = providerError instanceof Error ? providerError.message : String(providerError || "Unknown provider failure");
     const safeFailure = rawFailure
       .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
       .replace(/(?:sk|gsk|or)-[A-Za-z0-9_-]{12,}/g, "[redacted]")
       .slice(0, 300);
-    console.error("NYX could not produce a valid semantic execution plan", {
+    console.error("NYX semantic planner provider request failed", {
       leadStudio: context.studio.id,
       providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY),
       failure: safeFailure
     });
-    // A missing or invalid plan is not permission to invent a different task.
     throw new Error(
-      "NYX could not build a valid execution plan. " +
-      (safeFailure || "The AI planner returned an invalid response.") +
+      "NYX could not reach a working AI planner. " +
+      (safeFailure || "The configured providers did not return a response.") +
       " No studio work was started."
     );
+  }
+
+  try {
+    parsed = parseNYXOutput(result.content);
+  } catch (initialParseError) {
+    // A provider may answer successfully but return malformed or incomplete
+    // structured output. Give the same semantic planner one focused repair
+    // attempt using the original brief and its own response; never replace it
+    // with a guessed studio, default story, or keyword-driven plan.
+    const parseFailure = initialParseError instanceof Error
+      ? initialParseError.message
+      : String(initialParseError || "Invalid structured output");
+    console.warn("NYX planner response needs structured-output repair", {
+      leadStudio: context.studio.id,
+      failure: parseFailure.slice(0, 180)
+    });
+    try {
+      const repairMessages = [
+        ...messages,
+        { role: "assistant" as const, content: result.content.slice(0, 12_000) },
+        {
+          role: "user" as const,
+          content: [
+            "STRUCTURED OUTPUT REPAIR — your previous response could not be parsed into the NYX execution schema.",
+            "Return one valid JSON object matching the complete schema in the system instructions. JSON only.",
+            "Understand and preserve the creator's original request exactly. Do not change the task, invent a project, add an unrelated studio, or replace a search request with a creative production.",
+            "Select only the specialist studios and executable operations genuinely required by the task. Use ordinary human meaning, not trigger words or keyword lists.",
+            "Use safe, reversible defaults for nonessential details. Ask a question only if a missing detail makes execution impossible or unsafe.",
+            "Do not claim that research, media, files, or studio work has completed unless the supplied result proves it.",
+            "The original creator request is in CURRENT EXECUTION INPUT above. The malformed response is only material to repair."
+          ].join("\n")
+        }
+      ];
+      result = await runNYXIntelligence(
+        repairMessages,
+        { maxInputChars: 14_000, maxTokens: 6_144, jsonMode: true }
+      );
+      parsed = parseNYXOutput(result.content);
+    } catch (repairError) {
+      const rawFailure = repairError instanceof Error ? repairError.message : String(repairError || "Unknown structured-output repair failure");
+      const safeFailure = rawFailure
+        .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+        .replace(/(?:sk|gsk|or)-[A-Za-z0-9_-]{12,}/g, "[redacted]")
+        .slice(0, 300);
+      console.error("NYX structured-output repair failed", {
+        leadStudio: context.studio.id,
+        failure: safeFailure
+      });
+      throw new Error(
+        "NYX's AI planner responded, but its execution plan was invalid and automatic repair failed. " +
+        (safeFailure || "No valid structured plan was returned.") +
+        " No studio work was started."
+      );
+    }
   }
 
   // Recover planner-format failures before returning an empty work order.
@@ -9353,7 +9405,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return new Response(
       JSON.stringify({
         success: false,
-        error: isVideoAction
+        error: isVideoAction || safeVideoError.startsWith("NYX could not reach a working AI planner.") || safeVideoError.startsWith("NYX's AI planner responded, but its execution plan was invalid")
           ? safeVideoError
           : "NYX could not process this request."
       }),
