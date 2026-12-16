@@ -120,12 +120,13 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
 
   try {
     const model = new NYXReasoningModel();
-    const researchService = Deno.env.get("TAVILY_API_KEY")
-      ? createResearchDiscoveryService(createCommonsArchiveMediaProvider(createTavilyResearchProvider({
-          synthesize: (question, sources) => model.synthesizeResearch({question,sources}),
-          planQueries: request => model.planResearchQueries({task:request.task,domain:request.domain,studioId:request.studioId,purpose:request.purpose,constraints:request.constraints})
-        })))
-      : undefined;
+    // Media catalogue discovery is available independently of the Tavily
+    // factual-research key. Factual page research reports a provider gap
+    // when Tavily is not configured; it never fabricates evidence.
+    const researchService = createResearchDiscoveryService(createCommonsArchiveMediaProvider(createTavilyResearchProvider({
+      synthesize: (question, sources) => model.synthesizeResearch({question,sources}),
+      planQueries: request => model.planResearchQueries({task:request.task,domain:request.domain,studioId:request.studioId,purpose:request.purpose,constraints:request.constraints})
+    })));
     const capabilities = listRuntimeCapabilities();
     if (Deno.env.get("NYX_BRAIN_EXECUTION_ENABLED") === "true") {
       const result = await runNYXRequest({
