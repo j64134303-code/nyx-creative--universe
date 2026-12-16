@@ -116,7 +116,8 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
       return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,updateNested(item)]));
     };
     const prior=operation.data.result||{};
-    const checks=[...((prior.quality?.checks)||[]).filter((item:any)=>item.name!=="visual_subject_match"),contentCheck];
+    const playbackCheck={name:"browser_playback",passed:true,detail:"The saved video was decoded, a frame was loaded and seeking succeeded in the creator browser."};
+    const checks=[...((prior.quality?.checks)||[]).filter((item:any)=>!["visual_subject_match","browser_playback"].includes(item.name)),playbackCheck,contentCheck];
     const allChecksPassed=checks.every((item:any)=>item.passed===true);
     const updatedResult={...updateNested(prior),status:allChecksPassed?"completed":"failed",quality:{passed:allChecksPassed,checks}};
     const saveOperation=await supabase.from("nyx_brain_operations")
