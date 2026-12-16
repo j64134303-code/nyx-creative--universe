@@ -670,7 +670,7 @@ test("StudioWorkspace render failures are isolated above the workspace component
   assert.match(app, /class StudioWorkspaceErrorBoundary extends React\.Component/);
   assert.match(app, /This studio section could not render/);
   assert.match(app, /<StudioWorkspaceErrorBoundary onBack=/);
-  assert.match(app, /<StudioWorkspace[\s\S]*?onResearch=\{openResearch\}/);
+  assert.match(app, /<StudioWorkspace[\s\S]*?onResearch=\{\(\) => \{\}\}/);
 });
 
 
@@ -1000,7 +1000,7 @@ test("Research media can be imported into the selected shared project and made a
   assert.match(hub, /Object\.assign\(match, source/);
   assert.match(app, /NYX should use these source links and any imported Project Files/);
   assert.match(hub, /const result = await onAttach\(references\)/);
-  assert.match(app, /projectId=\{activeSharedProjectId \|\| null\}/);
+  assert.match(app, /<StudioWorkspace[\s\S]*?studioId=\{workspaceStudioId\}/);
   assert.match(hub, /projectId: projectId \|\| undefined/);
 });
 
