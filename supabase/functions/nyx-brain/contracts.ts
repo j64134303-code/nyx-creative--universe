@@ -196,7 +196,7 @@ export interface RunEvent {
   runId: string;
   operationId?: string;
   type: "run_created" | "plan_approved" | "operation_started" | "operation_completed"
-    | "operation_failed" | "handoff_created" | "verification_passed"
+    | "operation_failed" | "operation_retrying" | "approval_requested" | "approval_granted" | "handoff_created" | "verification_passed"
     | "verification_failed" | "run_completed" | "run_blocked";
   timestamp: string;
   payload: Record<string, unknown>;
