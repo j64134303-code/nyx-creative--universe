@@ -43,11 +43,11 @@ export default function MediaSourceCard({ source, onImport, importing = false })
     try {
       const file = new URL(source?.downloadUrl || "");
       const page = new URL(source?.url || "");
-      const allowed = value => /(^|\\.)(upload\\.wikimedia\\.org|commons\\.wikimedia\\.org|archive\\.org|freesound\\.org|jamendo\\.com|pexels\\.com|pixabay\\.com|coverr\\.co|mixkit\\.co|videvo\\.net)$/i.test(value);
+      const allowed = value => /(^|\.)(upload\.wikimedia\.org|commons\.wikimedia\.org|archive\.org|freesound\.org|jamendo\.com|pexels\.com|pixabay\.com|coverr\.co|mixkit\.co|videvo\.net)$/i.test(value);
       return file.protocol === "https:" && page.protocol === "https:" && allowed(file.hostname) && allowed(page.hostname);
     } catch { return false; }
   })();
-  const videoImportAllowed = /\\.(mp4|webm|mov)(?:$|[?#])/i.test(String(source?.downloadUrl || "")) || /(^|\\.)(tiktokcdn\\.com|tiktokv\\.com|byteoversea\\.com|ibytedtos\\.com)$/i.test((() => { try { return new URL(source?.downloadUrl || "").hostname; } catch { return ""; } })());
+  const videoImportAllowed = /\.(mp4|webm|mov)(?:$|[?#])/i.test(String(source?.downloadUrl || "")) || /(^|\.)(tiktokcdn\.com|tiktokv\.com|byteoversea\.com|ibytedtos\.com)$/i.test((() => { try { return new URL(source?.downloadUrl || "").hostname; } catch { return ""; } })());
   const canImport = Boolean(source?.downloadUrl && contentAllowed && (isImage ? imageImportAllowed : videoImportAllowed));
   return (
     <article style={{ margin: "10px 0", padding: 10, border: "1px solid #49315e", borderRadius: 12, background: "#17121f" }}>
