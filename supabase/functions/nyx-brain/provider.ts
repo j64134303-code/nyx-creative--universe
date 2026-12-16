@@ -1,0 +1,117 @@
+import type { PlannerModel, IntentFrame, StudioCapability, StudioOperationResult } from "./contracts.ts";
+
+const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const TIMEOUT_MS = 45_000;
+
+type ChatCompletion = { choices?: Array<{ message?: { content?: string | Array<{type?:string;text?:string}> } }> };
+
+function readContent(result: ChatCompletion): string {
+  const content = result?.choices?.[0]?.message?.content;
+  if (typeof content === "string") return content.trim();
+  if (Array.isArray(content)) return content.map(part => part?.text || "").join("\n").trim();
+  return "";
+}
+
+async function requestJson(system: string, user: string, maxTokens: number): Promise<string> {
+  const groqKey = Deno.env.get("GROQ_API_KEY") || "";
+  const routerKey = Deno.env.get("OPENROUTER_API_KEY") || "";
+  const providers = [
+    groqKey ? { name: "Groq", url: GROQ_URL, key: groqKey, model: Deno.env.get("GROQ_MODEL") || "openai/gpt-oss-120b" } : null,
+    routerKey ? { name: "OpenRouter", url: OPENROUTER_URL, key: routerKey, model: Deno.env.get("OPENROUTER_MODEL") || "openrouter/free" } : null
+  ].filter(Boolean) as Array<{name:string;url:string;key:string;model:string}>;
+  if (!providers.length) throw new Error("No approved NYX reasoning provider is configured.");
+
+  const failures: string[] = [];
+  for (const provider of providers) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    try {
+      const response = await fetch(provider.url, {
+        method: "POST",
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${provider.key}` },
+        body: JSON.stringify({
+          model: provider.model,
+          messages: [{ role: "system", content: system }, { role: "user", content: user }],
+          temperature: 0.15,
+          max_completion_tokens: maxTokens,
+          response_format: { type: "json_object" }
+        })
+      });
+      const raw = await response.text();
+      let data: ChatCompletion & { error?: { message?: string } };
+      try { data = JSON.parse(raw); } catch { throw new Error(`${provider.name} returned malformed JSON (HTTP ${response.status}).`); }
+      if (!response.ok) throw new Error(`${provider.name} request failed (HTTP ${response.status}): ${String(data.error?.message || "provider error").slice(0,180)}`);
+      const content = readContent(data);
+      if (!content) throw new Error(`${provider.name} returned an empty reasoning result.`);
+      return content;
+    } catch (error) {
+      failures.push(error instanceof Error ? error.message : `${provider.name} failed`);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  throw new Error(`NYX reasoning providers are unavailable: ${failures.join(" | ")}`);
+}
+
+function parseObject<T>(raw: string, label: string): T {
+  const cleaned = raw.replace(/^\uFEFF/, "").trim().replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
+  try { return JSON.parse(cleaned) as T; }
+  catch { throw new Error(`NYX could not validate the ${label}; no studio work was started.`); }
+}
+
+const INTERPRET_SYSTEM = `You are the intent-understanding and reasoning layer of NYX, a creative universe with twelve specialist studios.
+Understand the whole request semantically. Do not route by keywords, phrase triggers, or lists of familiar words.
+Determine the user's actual requested outcome, whether they want to find existing material, create, edit, research, explain, diagnose, manage a project, or combine these.
+Distinguish a topic mention from an action request. "Find a one-minute video of ice skating" means retrieve and inspect an existing video, not generate a screenplay or a new video.
+Preserve explicit constraints, implied output expectations and the user's wording. Use project context only when clearly relevant.
+Research is a specialist activity and must not be inserted merely because a subject is mentioned.
+Select no studios here; this stage only interprets intent and acceptance criteria.
+Return only a JSON object matching: {goal, intent, requestedDeliverables:[{kind,description,quantity?}], constraints:[{kind,statement,source}], acceptanceCriteria:[{id,description,verification,required}], ambiguity:[{question,whyEssential}], confidence, preserveVerbatim}.
+intent enum: find_existing, create_new, edit_existing, research, explain, diagnose, manage_project, mixed.
+verification enum: metadata, content, source, rights, decode, playback, reopen, human_review.
+Never invent a deliverable type. If unclear, use other.`;
+
+const PLAN_SYSTEM = `You are NYX's adaptive work planner. Convert the creator's goal into an executable, minimal, complete work order using only the supplied studio capabilities.
+Reason from the requested outcome, not keywords. Choose the smallest sufficient set of studios. A single-studio task must stay with that studio. Add collaborators only when they own a necessary concrete output or dependency. Every assigned studio must own at least one operation. Never add a studio just because its subject is mentioned.
+Differentiate retrieval from creation, research from writing, music from audio recording, voice from audiobook production, and film from animation.
+Preserve all constraints and acceptance criteria. Do not claim unavailable capabilities are executable. Use only exact capability IDs supplied.
+Each operation must contain: id, studioId, capabilityId, objective, inputs, dependsOn, optionalDependencyIds, outputContract:{kind,description,requiredMetadata,requiredVerification}, approvalRequired, idempotencyKey, timeoutMs, retry:{maxAttempts,retryableErrors}.
+Each assignment must contain: studioId,purpose,ownedOutputs,operationIds,requiredInputs,optionalInputs,reason.
+Return JSON only: {runId,intent,assignments,operations,collaborationRequired,collaborationReason,unresolvedCapabilityGaps,planVersion}.
+If the supplied capabilities cannot complete a requirement, report it as a capability gap and propose a supported alternative; never pretend.`;
+
+export class NYXReasoningModel implements PlannerModel {
+  async interpret(input: {
+    message: string;
+    history: Array<{role:"user"|"assistant";content:string}>;
+    availableStudios: StudioCapability[];
+    relevantProjectContext?: string;
+  }): Promise<IntentFrame> {
+    const user = JSON.stringify({
+      currentRequest: input.message,
+      recentConversation: input.history.slice(-10),
+      projectContext: input.relevantProjectContext || null,
+      studioCapabilities: input.availableStudios.map(c => ({ id:c.id, studioId:c.studioId, description:c.description }))
+    });
+    const result = parseObject<IntentFrame>(await requestJson(INTERPRET_SYSTEM,user,3500),"intent frame");
+    if (!result.goal?.trim() || !result.preserveVerbatim || !Array.isArray(result.requestedDeliverables) || !Array.isArray(result.constraints) || !Array.isArray(result.acceptanceCriteria)) {
+      throw new Error("NYX received an incomplete intent frame; no studio work was started.");
+    }
+    return result;
+  }
+
+  async plan(input: {
+    intent: IntentFrame;
+    capabilities: StudioCapability[];
+    priorResults?: StudioOperationResult[];
+  }): Promise<any> {
+    const user = JSON.stringify({
+      creatorIntent: input.intent,
+      availableCapabilities: input.capabilities,
+      verifiedPriorResults: input.priorResults || []
+    });
+    return parseObject(await requestJson(PLAN_SYSTEM,user,6500),"work plan");
+  }
+}
