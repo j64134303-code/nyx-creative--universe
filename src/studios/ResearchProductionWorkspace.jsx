@@ -103,8 +103,8 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
     const candidates=nextResults.sources||[];
     const inspectedSources=inspectedPublisherSources(candidates);
     const inspectedCount=inspectedSources.length;
-    const independentDomains=new Set(inspectedSources.map(source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\\./,"");}catch{return "";}}).filter(Boolean));
-    const requiredIndependentSources=/\\bthree independent sources\\b/i.test(nextQuery)?3:1;
+    const independentDomains=new Set(inspectedSources.map(source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\./,"");}catch{return "";}}).filter(Boolean));
+    const requiredIndependentSources=/\bthree independent sources\b/i.test(nextQuery)?3:1;
     const count=candidates.length;
     if(!projectId)throw new Error("No saved NYX project is open, so the research report cannot be handed to the studio.");
     if(handledReport.current!==execution.id){
@@ -166,7 +166,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
      if(index>=passes.length)return;
      const pass=passes[index];
      try{
-      const {data,error:invokeError}=await supabase.functions.invoke("nyx-core",{body:{action:"studio_research",studioId:effectiveRequestingStudioId,requestingStudioId,researchStudioId:"research",studioContext:"Research focus for "+researchAdapter.name+": "+researchAdapter.focus,projectId,message:topic,searchType:pass.type}});
+      const {data,error:invokeError}=await supabase.functions.invoke("nyx-core",{body:{action:"studio_research",studioId:effectiveRequestingStudioId,requestingStudioId:effectiveRequestingStudioId,researchStudioId:"research",studioContext:"Research focus for "+researchAdapter.name+": "+researchAdapter.focus,projectId,message:topic,searchType:pass.type}});
       if(invokeError)throw new Error(invokeError.message||"Research request failed.");
       if(!data?.success)throw new Error(data?.error||"Research pass failed.");
       outcomes[index]={key:pass.key,research:data.research||{sources:data.sources||[],saveMessage:data.response||""}};
@@ -203,7 +203,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
   setSaving(true);setError("");
   try{
    const file=new File([reportMarkdown(query,effectiveRequestingStudioId,results)],safeName(query)+".md",{type:"text/markdown;charset=utf-8"});
-   const asset=await saveProjectAsset({projectId,studioId,file,assetType:"document",metadata:{deliverableType:"research-report",query,sourceCount:sourceList.length,verifiedSourceCount:0,inspectedSourceCount:inspectedPublisherSources(sourceList).length,searchType:type,researchStatus:inspectedPublisherSources(sourceList).length>0?"page-inspected-reference-only":"reference-only"}});
+   const asset=await saveProjectAsset({projectId,studioId:effectiveRequestingStudioId,file,assetType:"document",metadata:{deliverableType:"research-report",query,sourceCount:sourceList.length,verifiedSourceCount:0,inspectedSourceCount:inspectedPublisherSources(sourceList).length,searchType:type,researchStatus:inspectedPublisherSources(sourceList).length>0?"page-inspected-reference-only":"reference-only"}});
    await confirmStudioAssetHandoff(onProjectSaved, asset);setStatus("Research report saved to NYX Project Files.");
   }catch(err){setError(err.message||"Could not save the research report.");}
   finally{setSaving(false);}
