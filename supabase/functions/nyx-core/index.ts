@@ -8739,7 +8739,7 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
 
   const extension = isPng ? "png" : isJpeg ? "jpg" : isWebp ? "webp" : "gif";
   const safeBaseName = (imageMode ? "nyx-image-" : "character-") + characterName;
-  const fileName = safeBaseName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 78) + (imageMode ? ".png" : "-reference.png");
+  const fileName = safeBaseName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 78) + (imageMode ? "." + extension : "-reference." + extension);
   const storagePath = user.id + "/" + projectId + "/" + crypto.randomUUID() + "-" + fileName;
   const { error: uploadError } = await admin.storage.from("nyx-project-assets").upload(storagePath, bytes, { contentType: mimeType, upsert: false });
   if (uploadError) throw new Error("The image was generated, but NYX could not save it to Project Files: " + uploadError.message);
