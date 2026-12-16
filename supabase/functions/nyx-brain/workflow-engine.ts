@@ -138,7 +138,7 @@ export async function executeStudioWorkflow(
     }
   }
 
-  const requiredStages = workflow.stages.filter(stage=>stage.required && enabled(stage,conditions));
+  const requiredStages = stagesToRun.filter(stage=>stage.required && enabled(stage,conditions));
   const requiredFailed = requiredStages.some(stage=>failed.has(stage.id));
   const completedAny = stages.some(item=>item.result.status==="completed");
   const missingRequiredOutputs = workflow.finalDeliverableRequirements.filter(key=>!(key in outputs));
