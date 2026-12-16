@@ -1,0 +1,31 @@
+name: NYX Brain Rebuild Quality
+on:
+  push:
+    branches:
+      - rebuild/nyx-intelligence-core
+  pull_request:
+    branches:
+      - rebuild/nyx-intelligence-core
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-new-brain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Parse new NYX Brain
+        run: npx esbuild supabase/functions/nyx-brain/index.ts --bundle --format=esm --platform=neutral --external:npm:* --outfile=/tmp/nyx-brain-check.js
+      - name: Parse studio contracts and scheduler
+        run: |
+          npx esbuild supabase/functions/nyx-brain/studio-catalog.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-catalog-check.js
+          npx esbuild supabase/functions/nyx-brain/scheduler.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-scheduler-check.js
+      - name: Run existing regression tests
+        run: npm test
+      - name: Build existing app without deployment
+        run: npm run build
