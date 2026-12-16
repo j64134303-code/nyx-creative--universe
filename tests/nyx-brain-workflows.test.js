@@ -17,7 +17,7 @@ test("all twelve studios have a specialist workflow",()=>{
  validateAllStudioWorkflows();
 });
 
-test("every studio workflow contains review, verification, save and delivery stages",()=>{
+test("every studio workflow contains review, verification, save, import and delivery stages",()=>{
  for(const studioId of expected){
   const stages=STUDIO_WORKFLOWS[studioId].stages;
   const kinds=new Set(stages.map(stage=>stage.kind));
@@ -52,24 +52,27 @@ test("all stage dependencies point to a real stage and graph has no cycles",()=>
  for(const workflow of Object.values(STUDIO_WORKFLOWS)) assert.doesNotThrow(()=>validateStudioWorkflow(workflow));
 });
 
-test("a standalone Books workflow executes save and delivery without unnecessary research",async()=>{
+test("a standalone Books workflow executes save and delivery without unnecessary research and retries transient failures",async()=>{
  const engineBundle=join(temp,"workflow-engine.mjs");
  execFileSync("npx",["esbuild","supabase/functions/nyx-brain/workflow-engine.ts","--bundle","--format=esm","--platform=node","--outfile="+engineBundle],{stdio:"pipe"});
  const {executeStudioWorkflow}=await import(pathToFileURL(engineBundle).href);
- let briefAttempts=0;\n const workflowEvents=[];\n const result=await executeStudioWorkflow("books",{
+ let briefAttempts=0;
+ const workflowEvents=[];
+ const result=await executeStudioWorkflow("books",{
   researchNeeded:false,existingMaterialRequested:false,editingExisting:false,
   externalDeliveryRequested:true,publishingRequested:false
  },{brief:"Write a short guide"},new AbortController().signal,{
-  executeStage:async stage=>({
-   status:"completed",
-   outputs:Object.fromEntries(stage.outputs.map(key=>[key,{stage:stage.id}])),
-   quality:{passed:true,checks:[{name:"test",passed:true,detail:"ok"}]}
-  }),
-  persistStage:async()=>{},emit:async()=>{}
+  executeStage:async stage=>{
+   if(stage.id==="brief"&&briefAttempts++===0) return {status:"failed",outputs:{},quality:{passed:false,checks:[]},error:{code:"TEMPORARY",message:"temporary",retryable:true}};
+   return {status:"completed",outputs:Object.fromEntries(stage.outputs.map(key=>[key,{stage:stage.id}])),quality:{passed:true,checks:[{name:"test",passed:true,detail:"ok"}]}};
+  },
+  persistStage:async()=>{},
+  emit:async event=>workflowEvents.push(event)
  });
  assert.equal(result.status,"completed");
  assert.deepEqual(result.missingRequiredOutputs,[]);
- assert.ok(result.stages.some(item=>item.stageId==="research"&&item.result.status==="skipped"));\n assert.ok(workflowEvents.some(event=>event.type==="stage_retrying"));
+ assert.ok(result.stages.some(item=>item.stageId==="research"&&item.result.status==="skipped"));
+ assert.ok(workflowEvents.some(event=>event.type==="stage_retrying"));
 });
 
 rmSync(temp,{recursive:true,force:true});
