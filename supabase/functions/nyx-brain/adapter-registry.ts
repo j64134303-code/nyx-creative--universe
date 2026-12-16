@@ -6,10 +6,12 @@ const adapters = new Map<StudioId, StudioAdapter>();
 export function registerStudioAdapter(adapter: StudioAdapter): void {
   if (!STUDIO_IDS.includes(adapter.studioId)) throw new Error(`Unknown NYX studio: ${adapter.studioId}`);
   if (!adapter.version?.trim()) throw new Error(`Adapter ${adapter.studioId} must declare a version.`);
+  if (typeof adapter.validate!=="function" || typeof adapter.execute!=="function" || typeof adapter.verify!=="function" || typeof adapter.classifyFailure!=="function" || typeof adapter.plan!=="function") throw new Error(`Adapter ${adapter.studioId} is missing a required execution contract.`);
   if (adapters.has(adapter.studioId)) throw new Error(`Adapter ${adapter.studioId} is already registered.`);
   const capabilityIds = new Set<string>();
   for (const capability of adapter.capabilities) {
     if (capability.studioId !== adapter.studioId) throw new Error(`Capability ${capability.id} belongs to another studio.`);
+    if (capability.availability !== "implemented") throw new Error(`Capability ${capability.id} cannot be registered as executable until its adapter has been verified.`);
     const charter=findCapability(capability.id);
     if (!charter || charter.studioId !== adapter.studioId) throw new Error(`Capability ${capability.id} is not in the authoritative NYX studio catalogue.`);
     if (capability.operationKinds.some(action=>!charter.operationKinds.includes(action))) throw new Error(`Adapter ${adapter.studioId} claims an operation outside the approved capability charter.`);
