@@ -87,7 +87,7 @@ function independentCount(sources:InspectedSource[]):number{
 function qualityChecks(sources:InspectedSource[]){
   return [
     {name:"actual_source_inspection",passed:sources.length>0&&sources.every(source=>source.inspected&&source.inspectedText.trim().length>0),detail:"Every retained source must have inspected content, not just a search snippet."},
-    {name:"source_identity",passed:sources.every(source=>Boolean(source.publisher||source.author||source.sourceType!=="unknown"),detail:"Source identity is recorded where available."},
+    {name:"source_identity",passed:sources.every(source=>Boolean(source.publisher||source.author||source.sourceType!=="unknown")),detail:"Source identity is recorded where available."},
     {name:"source_rights_disclosed",passed:sources.every(source=>source.rights.status!=="unknown"),detail:"Unknown reuse rights must remain explicit and must not be treated as permission."}
   ];
 }
