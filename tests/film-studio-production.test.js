@@ -1021,6 +1021,8 @@ test("Research Hub exposes Google-style result modes and requests advanced unive
   assert.match(hub, /searchType: searchMode/);
   assert.match(hub, /filterResearchSources\(item\.sources, item\.searchType/);
   assert.ok(hub.includes("<MediaSourceCard source={source}"));
+  assert.match(hub, /async function importResearchSource/);
+  assert.match(hub, /verifyResearchMediaPlayback/);
   assert.match(core, /searchDirectives: Record<string, string>/);
   assert.match(core, /createResearchResult\(true, context, client, false, true\)/);
   assert.match(core, /forceAdvanced \? "advanced"/);
