@@ -35,7 +35,7 @@ function mediaEmbed(url) {
 
 export default function MediaSourceCard({ source, onImport, importing = false }) {
   const media = mediaEmbed(source?.previewUrl || source?.downloadUrl || source?.url || "");
-  const isImage = source?.mediaType === "image" || source?.resourceType === "image" || source?.isMeme === true || /\.(jpe?g|png|gif|webp|svg)(?:$|[?#])/i.test(String(source?.previewUrl || source?.downloadUrl || source?.url || ""));
+  const isImage = source?.mediaType === "image" || source?.resourceType === "image" || (source?.isMeme === true && Boolean(source?.previewUrl || source?.downloadUrl)) || /\.(jpe?g|png|gif|webp|svg)(?:$|[?#])/i.test(String(source?.previewUrl || source?.downloadUrl || source?.url || ""));
   const contentAllowed = source?.contentMatchStatus !== false;
   // A direct file may be stored in a private working draft even when its
   // publication licence or filming location is not established.
