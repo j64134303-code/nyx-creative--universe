@@ -3112,28 +3112,18 @@ export default function StudioWorkspace({
     if (!projectId || assetBusy || !source?.downloadUrl) return;
     setAssetBusy(true); setAssetError(""); setAssetNotice("");
     try {
-      if (source.mediaType === "image") {
-        await importFilmImageReference({ projectId, source });
-        const refreshed = await listProjectAssets({ projectId });
-        setProjectAssets(refreshed);
-        setAssetNotice("Image imported to Project Files with its source and creator details.");
-        return;
+      const mediaType = source.isMeme === true || source.resourceType === "image" || source.mediaType === "image" ? "image" : "video";
+      const asset = await importResearchMedia({ projectId, studioId, mediaType, source });
+      if (mediaType === "video") {
+        await verifyResearchMediaPlayback(asset);
       }
-      await importDirectVideoUrl({
-        projectId,
-        studioId: "film",
-        url: source.downloadUrl,
-        sourceUrl: source.url || "",
-        creator: source.creator || "",
-        license: source.license || "",
-        licenseUrl: source.licenseUrl || "",
-        attribution: source.attribution || ""
-      });
       const refreshed = await listProjectAssets({ projectId });
       setProjectAssets(refreshed);
-      setAssetNotice("Video imported to Project Files with its source and creator details.");
+      setAssetNotice(mediaType === "image"
+        ? "Image or meme imported to Project Files with its original source details."
+        : "Video imported to Project Files and browser playback verified.");
     } catch (err) {
-      setAssetError(err.message || "This source did not expose a downloadable video file.");
+      setAssetError(err.message || "This source did not expose a verifiable media file.");
     } finally {
       setAssetBusy(false);
     }
