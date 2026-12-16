@@ -232,6 +232,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
   return {
     id: runId,
     baseExecution: snapshot.baseExecution,
+    snapshotLedgerExecutionId: snapshotRow?.execution_id || null,
     ledgerOperations,
     requireAllStudioOutputs: new Set(ledgerOperations.map(operation => operation.studioId)).size === 12,
     operations: queueOperations,
