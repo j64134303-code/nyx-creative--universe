@@ -1,16 +1,20 @@
 import type {
   AcceptanceCriterion, IntentFrame, PlannedOperation, StudioAdapter,
-  StudioCapability, StudioExecutionContext, StudioId, StudioOperationResult
+  StudioCapability, StudioExecutionContext, StudioId, StudioOperationResult, VerifiedAsset
 } from "./contracts.ts";
-
-export type StudioToolHandler = (context:StudioExecutionContext)=>Promise<StudioOperationResult>;
+import {
+  executeStudioWorkflow, type WorkflowConditions, type StageResult
+} from "./workflow-engine.ts";
+import type { StudioWorkflowStage } from "./studio-workflows.ts";
 
 export interface StudioAdapterKitConfig {
   studioId:StudioId;
   version:string;
   capabilities:StudioCapability[];
-  tools:Record<string,StudioToolHandler>;
-  planOperations?:(intent:IntentFrame,requestedCapabilityIds:string[])=>Promise<PlannedOperation[]>;
+  executeStage:(stage:StudioWorkflowStage,context:StudioExecutionContext,inputs:Record<string,unknown>,signal:AbortSignal)=>Promise<StageResult>;
+  workflowConditions?:(context:StudioExecutionContext)=>WorkflowConditions;
+  persistStage?:(stage:StudioWorkflowStage,result:StageResult,context:StudioExecutionContext)=>Promise<void>;
+  emitWorkflowEvent?:(event:{type:"stage_started"|"stage_retrying"|"stage_completed"|"stage_failed"|"stage_skipped";stageId:string;payload:Record<string,unknown>},context:StudioExecutionContext)=>Promise<void>;
   verifyOutput?:(result:StudioOperationResult,criteria:AcceptanceCriterion[])=>Promise<StudioOperationResult>;
   classifyFailure?:(error:unknown)=>{code:string;retryable:boolean;recoveryHint?:string};
 }
@@ -34,13 +38,29 @@ function verifyDefault(result:StudioOperationResult,criteria:AcceptanceCriterion
     !checks.some(check=>check.name===criterion.id&&check.passed));
   if(failedAssets.length) checks.push({name:"asset_verification",passed:false,detail:failedAssets.length+" asset(s) failed their own verification."});
   if(missingRequired.length) checks.push({name:"acceptance_criteria",passed:false,detail:"Missing verified required criteria: "+missingRequired.map(item=>item.id).join(", ")});
-  const passed=Boolean(result.quality?.passed)&&failedAssets.length===0&&missingRequired.length===0;
-  return {...result,quality:{passed,checks}};
+  return {...result,quality:{passed:Boolean(result.quality?.passed)&&failedAssets.length===0&&missingRequired.length===0,checks}};
+}
+
+function defaultConditions(context:StudioExecutionContext):WorkflowConditions{
+  return {
+    researchNeeded:context.intent.intent==="research"||context.operation.inputs.researchNeeded===true,
+    existingMaterialRequested:context.intent.intent==="find_existing"||context.intent.intent==="edit_existing",
+    editingExisting:context.intent.intent==="edit_existing",
+    externalDeliveryRequested:true,
+    publishingRequested:context.operation.action==="publish_campaign"||context.operation.inputs.publishingRequested===true
+  };
+}
+
+function isVerifiedAsset(value:unknown):value is VerifiedAsset{
+  if(!value||typeof value!=="object") return false;
+  const asset=value as Partial<VerifiedAsset>;
+  return Boolean(asset.id&&asset.ownerUserId&&asset.storagePath&&asset.mimeType&&asset.verification?.passed);
 }
 
 /**
- * Standard adapter factory. Studio modules supply real specialist tools;
- * the kit enforces one shared validation, execution and verification contract.
+ * Adapter SDK: every specialist operation runs through that studio's complete
+ * internal workflow. Studio modules implement stage handlers using their
+ * actual engines; the Brain remains responsible for routing and collaboration.
  */
 export function createStudioAdapter(config:StudioAdapterKitConfig):StudioAdapter{
   const capabilityMap=new Map(config.capabilities.map(capability=>[capability.id,capability]));
@@ -58,21 +78,45 @@ export function createStudioAdapter(config:StudioAdapterKitConfig):StudioAdapter
         if(!capability.operationKinds.includes(operation.action)) errors.push("Action is outside this capability's supported operations.");
         if(!capability.outputKinds.includes(operation.outputContract.kind)) errors.push("Output kind is outside this capability's supported outputs.");
       }
-      if(typeof config.tools[operation.action]!=="function") errors.push("No real engine tool is connected for action "+operation.action+".");
+      if(typeof config.executeStage!=="function") errors.push("This studio has no internal workflow stage executor.");
       if(!operation.inputs||typeof operation.inputs!=="object") errors.push("Operation inputs are missing.");
       return {valid:errors.length===0,errors};
     },
-    async plan(intent,requestedCapabilityIds){
-      if(config.planOperations) return config.planOperations(intent,requestedCapabilityIds);
-      throw new Error("This studio adapter requires the central Brain planner to provide its concrete operations.");
+    async plan(_intent:IntentFrame,_requestedCapabilityIds:string[]):Promise<PlannedOperation[]>{
+      throw new Error("NYX Brain owns semantic planning; studio adapters execute specialist workflows, not keyword-based plans.");
     },
     async execute(context){
-      const capability=capabilityMap.get(context.operation.capabilityId);
-      if(!capability||capability.availability!=="implemented") throw Object.assign(new Error("Studio capability is not executable."),{code:"CAPABILITY_NOT_EXECUTABLE"});
-      if(!capability.operationKinds.includes(context.operation.action)) throw Object.assign(new Error("Studio action is not supported."),{code:"UNSUPPORTED_STUDIO_ACTION"});
-      const tool=config.tools[context.operation.action];
-      if(!tool) throw Object.assign(new Error("The studio engine for this operation is not connected."),{code:"STUDIO_TOOL_UNAVAILABLE"});
-      return tool(context);
+      const startedAt=new Date().toISOString();
+      const workflow=await executeStudioWorkflow(
+        config.studioId,
+        config.workflowConditions?.(context)||defaultConditions(context),
+        {creatorBrief:context.intent.goal,operation:context.operation,inputs:context.inputs},
+        context.signal,
+        {
+          executeStage:(stage,inputs,signal)=>config.executeStage(stage,context,inputs,signal),
+          persistStage:(stage,result)=>config.persistStage?.(stage,result,context)||Promise.resolve(),
+          emit:event=>config.emitWorkflowEvent?.(event,context)||Promise.resolve()
+        }
+      );
+      const checks=workflow.stages.flatMap(item=>item.result.quality.checks);
+      checks.push({
+        name:"studio_workflow_complete",
+        passed:workflow.status==="completed"&&workflow.missingRequiredOutputs.length===0,
+        detail:workflow.status==="completed"?"All required specialist workflow outputs were produced.":"Workflow status: "+workflow.status+"; missing: "+workflow.missingRequiredOutputs.join(", ")
+      });
+      const assets=Array.isArray(workflow.outputs.assets)?workflow.outputs.assets.filter(isVerifiedAsset):[];
+      const saved=workflow.outputs.saved_asset;
+      if(isVerifiedAsset(saved)&&!assets.some(asset=>asset.id===saved.id)) assets.push(saved);
+      const deliveries=Array.isArray(workflow.outputs.deliveries)?workflow.outputs.deliveries:[];
+      const status=workflow.status==="completed"?"completed":workflow.status==="blocked"?"blocked":"failed";
+      return {
+        operationId:context.operation.id,studioId:config.studioId,status,
+        summary:status==="completed"?"The studio completed its internal workflow and required delivery stages.":"The studio workflow did not reach a verified complete deliverable.",
+        assets,deliveries,
+        structuredData:workflow.outputs,
+        quality:{passed:status==="completed"&&checks.every(check=>check.passed),checks},
+        startedAt,finishedAt:new Date().toISOString()
+      };
     },
     async verify(result,criteria){
       const verified=config.verifyOutput?await config.verifyOutput(result,criteria):verifyDefault(result,criteria);
