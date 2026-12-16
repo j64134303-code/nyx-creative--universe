@@ -345,11 +345,9 @@ export default function StudioWorkspace({
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
   const [studioExecution, setStudioExecution] = useState(null);
-  const [studioRecoveryPulse, setStudioRecoveryPulse] = useState(0);
   const studioExecutionQueueRef = useRef(null);
   const activeStudioOperationRef = useRef(null);
   const studioExecutionTimeoutRef = useRef(null);
-  const studioRecoveryProjectRef = useRef("");
 
   const bottomRef = useRef(null);
   const productionChecklistRef = useRef(null);
@@ -984,7 +982,6 @@ export default function StudioWorkspace({
         studioExecutionQueueRef.current = null;
         setStudioExecution(null);
       }
-      studioRecoveryProjectRef.current = "";
       setStudioRecoveryPulse(value => value + 1);
     };
     window.addEventListener("pageshow", resumeInterruptedRun);
@@ -997,73 +994,10 @@ export default function StudioWorkspace({
     };
   }, []);
 
-  // Resume the newest interrupted production run when its project is reopened.
-  // Only versioned snapshots are resumed; legacy ledger rows are never guessed.
-  useEffect(() => {
-    if (!projectId || !activeConversationId || newProjectOnStart || loading ||
-        studioExecutionQueueRef.current || studioRecoveryProjectRef.current === projectId + ":" + activeConversationId) return;
-    const recoveryKey = projectId + ":" + activeConversationId;
-    studioRecoveryProjectRef.current = recoveryKey;
-    let cancelled = false;
-    (async () => {
-      const { data: ledgerRows, error: ledgerReadError } = await supabase
-        .from("nyx_studio_execution_ledger")
-        .select("*")
-        .eq("project_id", projectId)
-        .order("created_at", { ascending: false })
-        .limit(120);
-      if (ledgerReadError || !Array.isArray(ledgerRows) || !ledgerRows.length) return;
-      const groupedRuns = new Map();
-      for (const row of ledgerRows) {
-        if (!row?.production_run_id) continue;
-        if (!groupedRuns.has(row.production_run_id)) groupedRuns.set(row.production_run_id, []);
-        groupedRuns.get(row.production_run_id).push(row);
-      }
-      const assets = await listProjectAssets({ projectId });
-      if (cancelled) return;
-      let recoveredQueue = null;
-      let runRows = [];
-      for (const candidateRows of groupedRuns.values()) {
-        if (!hasRecoverableStudioRun(candidateRows)) continue;
-        const candidate = buildStudioRecoveryQueue({
-          rows: candidateRows, assets, projectId, conversationId: activeConversationId
-        });
-        if (candidate && (candidate.operations.length || candidate.filmCommand)) {
-          recoveredQueue = candidate;
-          runRows = candidateRows;
-          break;
-        }
-      }
-      if (!recoveredQueue || (!recoveredQueue.operations.length && !recoveredQueue.filmCommand)) return;
-      setProjectAssets(assets);
-      studioExecutionQueueRef.current = recoveredQueue;
-      setError("NYX resumed the unfinished stages of your saved production run.");
-      const rowsByExecutionId = new Map(runRows.map(row => [row.execution_id, row]));
-      for (const operation of recoveredQueue.ledgerOperations) {
-        const previousRow = rowsByExecutionId.get(operation.ledgerExecutionId);
-        if (previousRow?.status === "dispatched" && operation.ledgerState?.status === "succeeded") {
-          await persistStudioLedger(recoveredQueue, operation, {
-            status: "succeeded",
-            asset_ids: previousRow.asset_ids || [],
-            handoff_ready: true,
-            finished_at: new Date().toISOString()
-          });
-        } else if (previousRow?.status === "dispatched" && operation.ledgerState?.status === "planned") {
-          await persistStudioLedger(recoveredQueue, operation, {
-            status: "planned",
-            error_code: "resumed_after_interruption",
-            error_message: "The browser session ended before completion was confirmed. NYX resumed this operation from its saved work order.",
-            started_at: null,
-            finished_at: null
-          });
-        }
-      }
-      if (!cancelled) dispatchNextStudioOperation();
-    })().catch(recoveryError => {
-      if (!cancelled) setError("NYX found a saved production run but could not resume it: " + String(recoveryError?.message || "recovery failed").slice(0, 220));
-    });
-    return () => { cancelled = true; };
-  }, [projectId, activeConversationId, loading, newProjectOnStart, studioRecoveryPulse]);
+  // Saved production runs are never dispatched just because a project opens.
+  // The creator's next natural-language message decides whether to resume the
+  // saved run or start a different task. Explicit continuation is handled in
+  // handleSubmit, so unrelated searches and questions cannot be hijacked.
 
   // Keep a pending production command across refreshes. The command is scoped
   // to its project and is removed only when the editor completes or clears it.
