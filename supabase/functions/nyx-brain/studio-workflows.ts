@@ -35,8 +35,9 @@ const delivery = (prefix: string, input: string) => [
   s(prefix+"_review","Specialist review","review","Review the actual result against the creator's brief, constraints and studio standards.",["review_report"],["brief_alignment","completeness"],[input]),
   s(prefix+"_verify","Technical and content verification","verify","Run the relevant content, file-integrity, rights, decode or playback checks. A status message is not proof.",["verification_report"],["required_checks_passed"],[prefix+"_review"]),
   s(prefix+"_save","Save the finished result","save","Persist the real deliverable and its metadata in the creator's project or studio workspace.",["saved_asset"],["asset_exists","owner_matches","storage_path_valid"],[prefix+"_verify"]),
-  s(prefix+"_preview","Prepare preview and playback","preview","Create a usable preview or playback entry when the asset format supports it.",["preview_reference"],["preview_opens","playback_when_applicable"],[prefix+"_save"]),
-  s(prefix+"_export","Prepare import and download","export","Expose the original file, supported interchange formats and a verified download route.",["download_reference","import_metadata"],["download_resolves","mime_matches","file_size_matches"],[prefix+"_save"])
+  s(prefix+"_import","Prepare project import","import","Register the saved asset with the project workspace and prepare its supported import metadata for other studios or editing tools.",["import_reference","import_metadata"],["asset_registered","mime_matches","import_compatibility"],[prefix+"_save"]),
+  s(prefix+"_preview","Prepare preview and playback","preview","Create a usable preview or playback entry when the asset format supports it.",["preview_reference"],["preview_opens","playback_when_applicable"],[prefix+"_import"]),
+  s(prefix+"_export","Prepare download and interchange","export","Expose the original file, supported interchange formats and a verified download route.",["download_reference"],["download_resolves","mime_matches","file_size_matches"],[prefix+"_import"])
 ];
 
 export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
@@ -52,7 +53,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
       s("render","Render final video","assemble","Render the requested format, resolution, aspect ratio and duration.",["video_master"],["render_complete","duration","resolution"],["edit"]),
       ...delivery("film","render")
     ],
-    finalDeliverableRequirements:["video_master","saved_asset","verification_report","preview_reference","download_reference"]
+    finalDeliverableRequirements:["video_master","saved_asset","import_reference","verification_report","preview_reference","download_reference"]
   },
   music: {
     studioId:"music",version:1,capabilities:["music.compose","music.mix_master"],
@@ -64,7 +65,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
       s("mix","Mix and master","edit","Balance tracks, apply processing and prepare the requested master.",["master_audio"],["peak","clipping","loudness"],["arrangement"]),
       ...delivery("music","mix")
     ],
-    finalDeliverableRequirements:["master_audio","saved_asset","verification_report","preview_reference","download_reference"]
+    finalDeliverableRequirements:["master_audio","saved_asset","import_reference","verification_report","preview_reference","download_reference"]
   },
   books: {
     studioId:"books",version:1,capabilities:["books.manuscript"],
@@ -77,7 +78,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
       s("format","Format publication files","assemble","Prepare clean document layouts and supported publishing formats.",["formatted_manuscript"],["format_integrity"],["edit"]),
       ...delivery("books","format")
     ],
-    finalDeliverableRequirements:["formatted_manuscript","saved_asset","verification_report","preview_reference","download_reference"]
+    finalDeliverableRequirements:["formatted_manuscript","saved_asset","import_reference","verification_report","preview_reference","download_reference"]
   },
   voice: {
     studioId:"voice",version:1,capabilities:["voice.narrative"],
@@ -89,7 +90,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
       s("edit","Edit and assemble narration","edit","Clean, pace, sequence and assemble the spoken performance.",["narration_master"],["silence","clipping","audio_decode"],["record"]),
       ...delivery("voice","edit")
     ],
-    finalDeliverableRequirements:["narration_master","saved_asset","verification_report","preview_reference","download_reference"]
+    finalDeliverableRequirements:["narration_master","saved_asset","import_reference","verification_report","preview_reference","download_reference"]
   },
   games: {
     studioId:"games",version:1,capabilities:["games.build_playable"],
@@ -102,7 +103,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
       s("package","Package game","assemble","Prepare a runnable project and supported export.",["game_package"],["package_integrity"],["testing"]),
       ...delivery("games","package")
     ],
-    finalDeliverableRequirements:["game_package","saved_asset","verification_report","preview_reference","download_reference"]
+    finalDeliverableRequirements:["game_package","saved_asset","import_reference","verification_report","preview_reference","download_reference"]
   },
   marketing: {
     studioId:"marketing",version:1,capabilities:["marketing.campaign","marketing.publish"],
@@ -115,7 +116,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
       s("publish","Publish approved campaign","publish","Publish only through an authorized connected account after explicit approval.",["published_campaign"],["account_authorization","live_url"],["approval"],"if_publish_requested",false),
       ...delivery("marketing","assets")
     ],
-    finalDeliverableRequirements:["campaign_assets","saved_asset","verification_report","download_reference"]
+    finalDeliverableRequirements:["campaign_assets","saved_asset","import_reference","verification_report","download_reference"]
   },
   characters: {
     studioId:"characters",version:1,capabilities:["characters.design","characters.render_reference"],
@@ -126,7 +127,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
       s("review","Check character consistency","review","Compare all generated references with the canonical character specification.",["character_review"],["canon_match"],["visuals"]),
       ...delivery("characters","review")
     ],
-    finalDeliverableRequirements:["character_bible","saved_asset","verification_report","preview_reference","download_reference"]
+    finalDeliverableRequirements:["character_bible","saved_asset","import_reference","verification_report","preview_reference","download_reference"]
   },
   audio: {
     studioId:"audio",version:1,capabilities:["audio.discover_recordings","audio.design_mix"],
@@ -139,7 +140,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
       s("mix","Edit and mix audio","edit","Clean, arrange, layer, balance and master the sound.",["audio_master"],["peak","clipping","loudness","mix_integrity"],["production"]),
       ...delivery("audio","mix")
     ],
-    finalDeliverableRequirements:["audio_master","saved_asset","verification_report","preview_reference","download_reference"]
+    finalDeliverableRequirements:["audio_master","saved_asset","import_reference","verification_report","preview_reference","download_reference"]
   },
   animation: {
     studioId:"animation",version:1,capabilities:["animation.create"],
@@ -151,7 +152,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
       s("render","Render animation","assemble","Render the requested sequence and format.",["animation_master"],["render_complete","frame_integrity"],["animation"]),
       ...delivery("animation","render")
     ],
-    finalDeliverableRequirements:["animation_master","saved_asset","verification_report","preview_reference","download_reference"]
+    finalDeliverableRequirements:["animation_master","saved_asset","import_reference","verification_report","preview_reference","download_reference"]
   },
   comedy: {
     studioId:"comedy",version:1,capabilities:["comedy.write_perform"],
@@ -163,7 +164,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
       s("performance","Prepare performance","prepare","Add timing, delivery, staging and performance notes where relevant.",["performance_notes"],["performability"],["writing"]),
       ...delivery("comedy","performance")
     ],
-    finalDeliverableRequirements:["comedy_script","saved_asset","verification_report","preview_reference","download_reference"]
+    finalDeliverableRequirements:["comedy_script","saved_asset","import_reference","verification_report","preview_reference","download_reference"]
   },
   audiobooks: {
     studioId:"audiobooks",version:1,capabilities:["audiobooks.produce"],
@@ -175,7 +176,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
       s("assemble","Assemble and master audiobook","assemble","Sequence chapters, master audio and create supported chapter and complete-book formats.",["audiobook_master"],["chapter_order","loudness","full_decode"],["narrate"]),
       ...delivery("audiobooks","assemble")
     ],
-    finalDeliverableRequirements:["audiobook_master","saved_asset","verification_report","preview_reference","download_reference"]
+    finalDeliverableRequirements:["audiobook_master","saved_asset","import_reference","verification_report","preview_reference","download_reference"]
   },
   research: {
     studioId:"research",version:1,capabilities:["research.investigate","research.media_discovery"],
@@ -188,7 +189,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
       s("synthesis","Synthesize findings","create","Produce a structured, cited report or curated media collection that answers the original question.",["research_deliverable"],["citation_integrity","uncertainty_disclosed"],["verification"]),
       ...delivery("research","synthesis")
     ],
-    finalDeliverableRequirements:["research_deliverable","saved_asset","verification_report","preview_reference","download_reference"]
+    finalDeliverableRequirements:["research_deliverable","saved_asset","import_reference","verification_report","preview_reference","download_reference"]
   }
 };
 
