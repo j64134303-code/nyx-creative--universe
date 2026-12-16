@@ -143,6 +143,7 @@ type ResearchSource = {
   contentEvidence?: string;
   reuseStatus?: "reuse-cleared" | "permission-required" | "reference-only" | "unverified";
   filmingLocationStatus?: "verified" | "unverified" | "not-applicable";
+  isMeme?: boolean;
   resourceType?: "video" | "image" | "audio" | "document" | "article" | "dataset" | "webpage";
 };
 
@@ -2603,10 +2604,11 @@ async function createResearchResult(
     };
   }
 
+  const memeSearch = /\b(meme|memes|reaction\s*(?:image|gif)|gif|gifs)\b/i.test(context.message);
   const soundVideoSearch = /\b(find|search|locate|show|discover)\b[\s\S]{0,100}\b(videos?|posts?|reels?)\b[\s\S]{0,100}\b(using|with|under|to)\b[\s\S]{0,100}\b(sound|song|audio|track)\b/i.test(context.message) ||
     /\b(sound|song|audio|track)\b[\s\S]{0,100}\b(tiktok|instagram|reels?)\b[\s\S]{0,100}\b(videos?|posts?)\b/i.test(context.message);
   // Plain-language video discovery bypasses broad mixed-media research.
-  const videoOnlySearch = /\b(?:find|search|locate|show|get|look for)\b[\s\S]{0,100}\b(?:videos?|clips?)\b/i.test(context.message) &&
+  const videoOnlySearch = !memeSearch && /\b(?:find|search|locate|show|get|look for)\b[\s\S]{0,100}\b(?:videos?|clips?)\b/i.test(context.message) &&
     !/\b(?:create|make|produce|edit|assemble|render|export)\b/i.test(context.message);
   const requestedVideoCount = Math.min(10, Math.max(1, Number(context.message.match(/\b(\d{1,2})\s+(?:videos?|clips?)\b/i)?.[1] || 5)));
   // Broad film research must retain broadcaster/news pages as reference leads.
@@ -2615,10 +2617,10 @@ async function createResearchResult(
     /\b(tiktok|instagram|youtube|facebook|vimeo|pinterest|threads|x\.com|twitter)\b/i.test(context.message) &&
     /\b(find|search|research|locate|discover|show|collect|retrieve|download|fetch|source|obtain)\b/i.test(context.message) &&
     /\b(videos?|clips?|posts?|reels?|shorts?)\b/i.test(context.message);
-  const mediaDiscoverySearch = mediaOnlySearch ||
+  const mediaDiscoverySearch = mediaOnlySearch || memeSearch ||
     /\b(video|videos|footage|clips?|images?|pictures?|photos?|visuals?|media|illustrations?|diagrams?|charts?|maps?|soundtracks?|audio|music|songs?)\b/i.test(context.message);
   const filmFootageSearch = context.studio.id === "film" && mediaDiscoverySearch;
-  const targetedMediaSearch = soundVideoSearch || publicVideoSearch || mediaDiscoverySearch || videoOnlySearch;
+  const targetedMediaSearch = soundVideoSearch || publicVideoSearch || mediaDiscoverySearch || videoOnlySearch || memeSearch;
   const [commonsSources, archiveSources] = targetedMediaSearch && !videoOnlySearch
     ? await Promise.all([
         searchCommonsVideos(context.message),
@@ -2662,6 +2664,8 @@ async function createResearchResult(
             ? safeString(context.message, 1400) + " exact sound audio uses public videos posts creator links"
             : publicVideoSearch
               ? safeString(context.message, 1200) + " public video posts original video links creator profile platform plus downloadable footage from public video libraries and archives; include creator-enabled downloads and permissive reuse sources"
+              : memeSearch
+                ? safeString(context.message, 1000) + " Find actual memes, reaction images and reaction GIFs about the exact requested subject. Prioritise original meme/image/GIF results from meme communities and image libraries; include original source pages where available. Exclude unrelated photos, articles, tutorials and keyword-only matches."
               : videoOnlySearch
                 ? safeString(context.message, 1100) + " Find actual videos about this exact subject. Prioritise video pages and direct video files. Exclude unrelated topics, articles, images, generic publisher pages and tutorials."
                 : filmFootageSearch
@@ -2783,7 +2787,9 @@ async function createResearchResult(
           ? findKenyaRecordingLocationEvidence([footageContext], false)
           : "";
         const path = parsedUrl.pathname.toLowerCase();
+        const hostIsMemeSource = /(^|\.)(giphy\.com|tenor\.com|imgflip\.com|knowyourmeme\.com|memedroid\.com|9gag\.com)$/.test(host);
         const resourceType: ResearchSource["resourceType"] =
+          memeSearch && (hostIsMemeSource || /\.(gif)(?:$|[?#])/i.test(rawUrl)) ? "image" :
           directFile || /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(rawUrl) || (mediaDiscoverySearch && videoLibraryPage) ? "video" :
           /\.(jpe?g|png|gif|webp|svg)(?:$|[?#])/i.test(rawUrl) ? "image" :
           /\.(mp3|wav|m4a|ogg|flac)(?:$|[?#])/i.test(rawUrl) ? "audio" :
@@ -2802,6 +2808,7 @@ async function createResearchResult(
           locationEvidence: publisherLocation || undefined,
           filmingLocationStatus: kenyaRequest ? (publisherLocation ? "verified" : "unverified") : "not-applicable",
           reuseStatus: "reference-only",
+          isMeme: memeSearch && (hostIsMemeSource || /\.(gif|jpe?g|png|webp)(?:$|[?#])/i.test(rawUrl)),
           resourceType
         };
       })
@@ -2825,7 +2832,7 @@ async function createResearchResult(
           platform: imageUrl.hostname.replace(/^www\./i, ""),
           verified: false,
           reuseStatus: "reference-only",
-          resourceType: "image"
+          resourceType: "image", isMeme: memeSearch
         } as ResearchSource;
       })
       .filter((item: ResearchSource | null): item is ResearchSource => Boolean(item))
@@ -2833,6 +2840,7 @@ async function createResearchResult(
     const sources = [...commonsSources, ...archiveSources, ...tavilySources, ...tavilyImages]
       .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
       .filter(source => !videoOnlySearch || source.resourceType === "video")
+      .filter(source => !memeSearch || source.isMeme === true || (context.message.toLowerCase().includes("and videos") && source.resourceType === "video"));
       .slice(0, videoOnlySearch ? requestedVideoCount : 40);
 
     if (sources.length === 0) return unavailable;
