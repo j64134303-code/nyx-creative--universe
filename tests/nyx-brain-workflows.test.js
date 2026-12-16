@@ -24,6 +24,7 @@ test("every studio workflow contains review, verification, save and delivery sta
   assert.ok(kinds.has("review"),studioId+" review");
   assert.ok(kinds.has("verify"),studioId+" verification");
   assert.ok(kinds.has("save"),studioId+" save");
+  assert.ok(kinds.has("import"),studioId+" import");
   assert.ok(kinds.has("export")||kinds.has("publish"),studioId+" export/delivery");
  }
 });
@@ -55,7 +56,7 @@ test("a standalone Books workflow executes save and delivery without unnecessary
  const engineBundle=join(temp,"workflow-engine.mjs");
  execFileSync("npx",["esbuild","supabase/functions/nyx-brain/workflow-engine.ts","--bundle","--format=esm","--platform=node","--outfile="+engineBundle],{stdio:"pipe"});
  const {executeStudioWorkflow}=await import(pathToFileURL(engineBundle).href);
- const result=await executeStudioWorkflow("books",{
+ let briefAttempts=0;\n const workflowEvents=[];\n const result=await executeStudioWorkflow("books",{
   researchNeeded:false,existingMaterialRequested:false,editingExisting:false,
   externalDeliveryRequested:true,publishingRequested:false
  },{brief:"Write a short guide"},new AbortController().signal,{
@@ -68,7 +69,7 @@ test("a standalone Books workflow executes save and delivery without unnecessary
  });
  assert.equal(result.status,"completed");
  assert.deepEqual(result.missingRequiredOutputs,[]);
- assert.ok(result.stages.some(item=>item.stageId==="research"&&item.result.status==="skipped"));
+ assert.ok(result.stages.some(item=>item.stageId==="research"&&item.result.status==="skipped"));\n assert.ok(workflowEvents.some(event=>event.type==="stage_retrying"));
 });
 
 rmSync(temp,{recursive:true,force:true});
