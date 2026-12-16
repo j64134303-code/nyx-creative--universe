@@ -93,3 +93,28 @@ test("media discovery retains subject-search candidates when metadata or locatio
   assert.match(core, /verified: Boolean\(contentEvidence && kenyaRelevant && actionMatches\)/);
   assert.doesNotMatch(core, /if \(!contentEvidence \|\| !kenyaRelevant \|\| !actionMatches \|\| !descriptionUrl/);
 });
+
+test("research synthesis source labels stay aligned with visible result order", () => {
+  assert.match(core, /sources\.sort\(\(a, b\) => a\.sourceNumber - b\.sourceNumber\)/);
+  assert.match(core, /Keep citation numbers aligned with the source cards shown in the workspace/);
+});
+
+test("single-family document and audio requests reach their archive searches", () => {
+  assert.match(core, /const documentSearch = \/\\b\(documents\?/);
+  assert.match(core, /const audioSearch = \/\\b\(audio/);
+  assert.match(core, /documentSearch \|\| mixedMediaRequest \? searchInternetArchiveMedia\(context\.message, "texts"\)/);
+  assert.match(core, /audioSearch \|\| mixedMediaRequest \? searchInternetArchiveMedia\(context\.message, "audio"\)/);
+});
+
+test("archive video discovery retains uncertain catalogue candidates without marking them verified", () => {
+  assert.match(core, /Keep subject-query candidates visible when catalogue metadata omits/);
+  assert.match(core, /candidateWarnings/);
+  assert.match(core, /verified: Boolean\(contentEvidence && kenyaRelevant && actionMatches\)/);
+  assert.doesNotMatch(core, /if \(!contentEvidence \|\| !kenyaRelevant \|\| !actionMatches\) return null/);
+});
+
+test("explicit media imports do not require publisher article text", async () => {
+  const workspace = await readFile(new URL("../src/studios/ResearchProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /const candidates=\(nextResults\.sources\|\|\[\]\)\.filter\(source=>source\.downloadUrl&&source\.url&&mediaKind\(source\)\)/);
+  assert.match(workspace, /file import separately/);
+});
