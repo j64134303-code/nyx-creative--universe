@@ -5950,293 +5950,14 @@ function buildDeterministicAudioFallback(
       operations: [{ studioId: "audio", operation: "create_sound_effect", parameters: { title: "NYX Audio Soundscape", query: message, layers, durationSeconds, preserveAttribution: true, sourceRequirement: "genuine licensed recordings only", noSyntheticSubstitution: true }, dependsOn: [] }], clarification: null }
   };
 }
-function buildDeterministicAllStudioFallback(
-  context: RequestContext
-): NYXStructuredOutput | null {
-  const asksForAllStudios = /\b(?:(?:all|every|each)\s+(?:of\s+)?(?:the\s+)?(?:12|twelve)?\s*(?:nyx\s+)?studio(?:s)?|(?:12|twelve)\s+(?:nyx\s+)?studios)\b/i.test(context.message);
-  const asksToCreate = /\b(show|see|demonstrat(?:e|ion)|demo|showcase|present|create|make|produce|generate|build|write|design|assemble|render|export)\b/i.test(context.message);
-  const namesDemonstration = /\b(demo|demonstration|showcase|doing\s+their\s+jobs?|at\s+work)\b/i.test(context.message);
-  const useRelevantStudiosOnly = /\bwherever\b|\bonly when\b|\bwhen their expertise\b|\bwhen genuinely needed\b/i.test(context.message);
-  if (!asksForAllStudios || !(asksToCreate || namesDemonstration) || context.studio.id !== "film") return null;
-
-  const titleMatch = context.message.match(/(?:titled|called)\s+[“"']([^”"']{2,120})[”"']/i);
-  const title = titleMatch?.[1]?.trim() || "NYX — Twelve Studios at Work";
-  const durationMatch = context.message.match(/\b(\d{1,3})[- ]second\b/i);
-  const targetDuration = Math.max(30, Math.min(180, Number(durationMatch?.[1]) || 90));
-  const projectContext = String(context.studioContext || "").slice(0, 2_000);
-  const brief = [context.message, projectContext].filter(Boolean).join("\n\n").slice(0, 4_000);
-  const place = /\b(?:kenya|kenyan)\b/i.test(brief)
-    ? "a Kenyan village"
-    : /\b(?:city|urban|town)\b/i.test(brief)
-      ? "a close-knit town"
-      : /\b(?:forest|woods|jungle)\b/i.test(brief)
-        ? "a forest settlement"
-        : "a quiet community";
-  const characterNameMatch = brief.match(/\b(?:protagonist|main character|lead character|character)\s+(?:named|called)\s+([A-Z][A-Za-z'-]+(?:\s+[A-Z][A-Za-z'-]+)?)/i);
-  const leadCharacterName = characterNameMatch?.[1]?.trim() || "Lead Character";
-  const storyTone = /\b(?:horror|thriller|suspense)\b/i.test(brief)
-    ? "suspenseful"
-    : /\b(?:comedy|funny|humorous)\b/i.test(brief)
-      ? "light-hearted"
-      : /\b(?:historical|medieval|ancient)\b/i.test(brief)
-        ? "historical cinematic"
-        : "hopeful cinematic";
-  const sceneDuration = Number((targetDuration / 5).toFixed(3));
-  const scenePlan = [
-    { id: "opening", title: "Establishing", description: "Introduce " + place + " and the lead character before the central event.", visualPrompt: "Opening establishing shot for " + title + " in " + place + ". Match the creator's exact genre, setting and story brief: " + brief.slice(0, 650), shotType: "wide", cameraMovement: "slow push-in", sceneType: "landscape", lighting: "atmospheric opening light", action: "observe the setting and notice the first story-relevant detail", emotion: "curiosity", durationSeconds: sceneDuration, characters: [{ name: leadCharacterName, action: "observe the setting and notice the first story-relevant detail", emotion: "curiosity", blocking: "foreground" }] },
-    { id: "inciting-event", title: "The Turning Point", description: "A specific event from the creator's brief interrupts the ordinary.", visualPrompt: "Show the actual inciting event from the creator's brief for " + title + " in " + place + ". Preserve its requested subject, genre, time period and tone: " + brief.slice(0, 800), shotType: "medium-wide", cameraMovement: "tracking move", sceneType: "cinematic", lighting: "motivated side light", action: "react to the event and move toward its source", emotion: "surprise", durationSeconds: sceneDuration, characters: [{ name: leadCharacterName, action: "react to the event and move toward its source", emotion: "surprise", blocking: "midground" }] },
-    { id: "decision", title: "The Choice", description: "The lead character makes a consequential choice grounded in the creator's story.", visualPrompt: "A decisive character moment for " + title + ". Use the exact action and context in the creator's brief; do not substitute unrelated story elements: " + brief.slice(0, 800), shotType: "medium close-up", cameraMovement: "restrained push-in", sceneType: "cinematic", lighting: "dramatic key light", action: "make a clear decision and commit to the next action", emotion: "determination", durationSeconds: sceneDuration, characters: [{ name: leadCharacterName, action: "make a clear decision and commit to the next action", emotion: "determination", blocking: "center foreground" }] },
-    { id: "conflict", title: "The Test", description: "The central obstacle from the brief tests the decision and raises the stakes.", visualPrompt: "Show the main challenge from the creator's brief for " + title + ". Keep character identity and scene continuity consistent: " + brief.slice(0, 800), shotType: "medium", cameraMovement: "lateral move", sceneType: "cinematic", lighting: "contrasting light", action: "face the central obstacle and respond with a purposeful action", emotion: "tension turning to resolve", durationSeconds: sceneDuration, characters: [{ name: leadCharacterName, action: "face the central obstacle and respond with a purposeful action", emotion: "resolve", blocking: "foreground" }] },
-    { id: "resolution", title: "Resolution", description: "Resolve the short story with a visible consequence and a final image that reflects the title.", visualPrompt: "Closing image for " + title + " in " + place + ". Show the actual consequence of the lead character's choice and preserve the creator's requested ending and tone: " + brief.slice(0, 800), shotType: "wide", cameraMovement: "slow pull-back", sceneType: "landscape", lighting: "earned cinematic afterglow", action: "complete the story's central action and react to its consequence", emotion: storyTone, durationSeconds: sceneDuration, characters: [{ name: leadCharacterName, action: "complete the story's central action and react to its consequence", emotion: storyTone, blocking: "foreground" }] }
-  ];
-  const narrationScript = "In " + place + ", " + leadCharacterName + " faces a moment that changes the ordinary. A choice must be made. The first step brings a challenge, and the stakes become clear. " + leadCharacterName + " responds, the consequences unfold, and the final image reveals what has changed. This is " + title + ".";
-  const storyText = [
-    "# " + title,
-    "SETTING AND PREMISE",
-    "The story takes place in " + place + " and follows " + leadCharacterName + ". The creator's brief establishes the subject, genre, setting, tone and intended outcome: " + brief.slice(0, 650),
-    "THE OPENING",
-    "Before the central event, " + leadCharacterName + " moves through a world with its own rhythm. The opening establishes the location, the character's immediate goal and the detail that will matter later. The camera observes before it explains, allowing the audience to understand the world through action.",
-    "THE TURNING POINT",
-    "A specific event from the creator's brief interrupts the ordinary. " + leadCharacterName + " recognizes what is at stake and must decide whether to act. The choice is visible and concrete; it changes what happens next rather than existing only in dialogue.",
-    "THE TEST",
-    "The first attempt meets resistance. The obstacle must come from the actual story brief, not an unrelated complication. " + leadCharacterName + " adjusts, takes responsibility and continues. Performance builds through behaviour, eyelines and purposeful movement, keeping the character consistent from scene to scene.",
-    "THE RESOLUTION",
-    "The central action reaches a consequence. The ending does not claim that every problem has vanished; it shows what has genuinely changed because of the character's decision. The final image echoes the opening while giving the audience a new understanding of the title.",
-    "PRODUCTION CONTINUITY",
-    "Keep the same lead character identity, wardrobe, proportions and emotional progression across all five scenes. Preserve the creator's named characters, locations, historical details and requested tone. Do not add unrelated characters, promotional studio content or invented factual claims.",
-    "CREATOR'S ORIGINAL BRIEF",
-    brief
-  ].join("\n\n");
-  const screenplayText = [
-    "TITLE: " + title,
-    "FORMAT: " + targetDuration + "-second vertical short film · 9:16",
-    "SCENE 1 (0–" + Math.round(targetDuration * 0.2) + "s) — ESTABLISHING",
-    "Wide dawn view of " + place + ". " + leadCharacterName + " discovers the story's central detail. Slow push-in. Natural ambience.",
-    "SCENE 2 (" + Math.round(targetDuration * 0.2) + "–" + Math.round(targetDuration * 0.4) + "s) — THE CHOICE",
-    "Medium shot. " + leadCharacterName + " takes the first small action. Close detail on hands and the object that carries the story.",
-    "SCENE 3 (" + Math.round(targetDuration * 0.4) + "–" + Math.round(targetDuration * 0.6) + "s) — THE TEST",
-    "The central challenge arrives. Hold on the character's reaction, then move with the action. Performance: concern turning to resolve.",
-    "SCENE 4 (" + Math.round(targetDuration * 0.6) + "–" + Math.round(targetDuration * 0.8) + "s) — COLLABORATION",
-    "A second character joins the action. Use a two-shot, clear eyelines and a visible exchange. Dialogue: \"One small step is still a step.\"",
-    "SCENE 5 (" + Math.round(targetDuration * 0.8) + "–" + targetDuration + "s) — RESOLUTION",
-    "Reveal the result in a wider frame. Let the final image breathe. Voice-over: " + narrationScript,
-    "END CARD: " + title
-  ].join("\n\n");
-  const comedyText = "COMEDY & ENTERTAINMENT REVIEW\nReview the actual story in the creator's brief and identify one character-led moment of levity only if it fits " + storyTone + ". Keep timing, reaction and performance consistent with the established characters. If humour conflicts with the genre or stakes, do not insert a joke; provide a pacing and performance note instead. Creator brief: " + brief.slice(0, 500);
-  const marketingText = "HOOK: " + title + " — a small choice can change what happens next.\n\nCAPTION: " + title + " follows " + leadCharacterName + " through a story of " + storyTone + " choices, real challenges and a result worth sharing.\n\nCTA: Watch the film, share the moment that stayed with you, and pass the story on.\n\nFORMAT: Vertical short-film launch · teaser caption · story post.";
-  const audiobookText = storyText + "\n\nPERFORMANCE NOTES\nNarrate with clear character distinction, natural pauses between scenes and a restrained emotional build. Pronounce character names consistently. Keep the final line warm and unhurried.";
-  const deterministicDeliverables: Deliverable[] = [
-    { studioId: "books", operation: "write_chapter", title: title + " — Original Story", type: "book-chapter", description: storyText.slice(0, 500), content: storyText, status: "draft" },
-    { studioId: "film", operation: "create_timeline", title: title + " — Film Script and Storyboard", type: "film-script", description: screenplayText.slice(0, 500), content: screenplayText, status: "draft" },
-    ...(!useRelevantStudiosOnly ? [
-      { studioId: "audiobooks", operation: "narrate_chapter", title: title + " — Audiobook Script", type: "audiobook-script", description: audiobookText.slice(0, 500), content: audiobookText, status: "draft" },
-      { studioId: "comedy", operation: "write_comedy_scene", title: title + " — Comedy Beat", type: "comedy-script", description: comedyText.slice(0, 500), content: comedyText, status: "draft" },
-      { studioId: "marketing", operation: "create_campaign", title: title + " — Marketing Launch Copy", type: "marketing-ad-copy", description: marketingText.slice(0, 500), content: marketingText, status: "draft" }
-    ] : [])
-  ];
-  const soundEffectType = /\b(?:rain|storm|thunder)\b/i.test(brief)
-    ? "rain"
-    : /\b(?:footsteps|running|walking|journey)\b/i.test(brief)
-      ? "footsteps"
-      : /\b(?:wind|village|outdoor|forest)\b/i.test(brief)
-        ? "wind"
-        : "drone";
-  const make = (
-    studioId: string,
-    operation: string,
-    parameters: Record<string, unknown>,
-    dependsOn: string[] = [],
-    optionalDependsOn: string[] = []
-  ) => ({
-    studioId, operation, parameters: { title, originalRequest: brief, ...parameters }, dependsOn,
-    ...(optionalDependsOn.length ? { optionalDependsOn } : {})
-  });
-
-  // Every specialist receives the same story brief, but contributes its own
-  // actual deliverable. Film receives directed story scenes, not a 12-studio
-  // promotional montage or static cards describing the departments.
-  // Collaboration is proportional to the actual film. The twelve studios remain
-  // available, but only specialists whose work contributes to this deliverable
-  // receive operations; no companion game, campaign, comedy or audiobook is invented.
-  const operations = [
-    make("research", "research_web", {
-      query: title + " " + place + " " + brief.slice(0, 400),
-      purpose: "Find attributable factual and visual references directly relevant to the film. Separate verified facts from visual inspiration."
-    }),
-    make("characters", "generate_character", {
-      characterName: leadCharacterName,
-      visualPrompt: "Create one consistent lead character for " + title + ". Preserve the creator's setting, age, wardrobe and story details across all scenes. " + brief.slice(0, 700),
-      characterBible: "Lead character: " + leadCharacterName + ". Keep face, age presentation, proportions, wardrobe and distinguishing features consistent. Story tone: " + storyTone + ". Creator brief: " + brief.slice(0, 700)
-    }, [], ["research"]),
-    make("books", "write_chapter", {
-      chapterTitle: title + " — Original Story",
-      brief: "Develop the actual original story and screenplay for the creator's film. Preserve the exact premise, setting, characters and runtime. Do not add unrelated characters or studio-tour content. Creator brief: " + brief
-    }, [], ["research", "characters"]),
-    make("voice", "generate_voice", {
-      voice: "Daniel", delivery: storyTone + " cinematic narration", script: narrationScript
-    }, ["books", "characters"], ["research"]),
-    make("music", "create_beat", {
-      arrangement: true, bpm: 84, bars: 8, key: "A", scale: "minor",
-      genre: "cinematic", mood: storyTone, brief
-    }, [], ["research"]),
-    make("audio", "create_sound_effect", {
-      type: soundEffectType, durationSeconds: 3, intensity: 0.55,
-      brief: "Create only scene-matched environmental sound for " + title + "."
-    }, ["music"], ["voice", "research"]),
-    make("film", "create_timeline", {
-      targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4",
-      createVisuals: true, autoDirector: true, useCharacterReference: true, storyTone, scenePlan,
-      narrationScript,
-      visualSpec: { name: title, sceneType: "cinematic", palette: ["#0b0712", "#241342", "#7c3aed", "#e9d5ff"] }
-    }, useRelevantStudiosOnly ? ["books"] : ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"], useRelevantStudiosOnly ? ["research", "characters", "voice", "music", "audio"] : []),
-    ...(!useRelevantStudiosOnly ? [
-      make("games", "create_game", { mode: "collect", instructions: "Create a playable companion experience based on the actual story in this brief. Story brief: " + brief, difficulty: "normal" }, ["books", "characters"], ["research", "voice", "music", "audio", "animation"]),
-      make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the actual film described by the creator", audience: "The audience most relevant to the story and genre", tone: storyTone, copy: marketingText, cta: "Watch the film", brief }, ["books", "characters"], ["research", "voice"]),
-      make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "character-slide", useCharacterReference: true, characterName: leadCharacterName, title: title + " — Character Motion" }, ["characters"], ["research"]),
-      make("comedy", "write_comedy_scene", { comedyScript: comedyText, brief: "Review the actual story and add levity only if it fits " + storyTone + ". Creator brief: " + brief }, ["books", "characters"]),
-      make("audiobooks", "narrate_chapter", { documentType: "audiobook-ready-script", narrationScript: audiobookText, brief: "Adapt the actual story into a narration-ready short audiobook script. Creator brief: " + brief }, ["books"], ["voice"])
-    ] : []),
-  ];
-
-  const parsed = createEmptyStructuredOutput(
-    useRelevantStudiosOnly ? "The AI planner was unavailable. NYX prepared a limited local recovery plan for the film-relevant specialist studios; no media deliverable is complete until its own engine saves and verifies the output." : "The AI planner was unavailable. NYX prepared an internal 12-studio work order; no studio deliverable is complete until its own engine saves and verifies the output."
-  );
-  parsed.summary = useRelevantStudiosOnly ? "Film-relevant specialist work order; production outputs are pending." : "Internal fallback work order for all 12 studios; production outputs are pending.";
-  parsed.productionStatus = "preparing";
-  // These are real deterministic creative drafts, not completion claims.
-  // Each owning workspace must still save its own artifact and confirm handoff.
-  parsed.deliverables = deterministicDeliverables;
-  parsed.executionPlan = {
-    mode: "create",
-    leadStudio: "film",
-    supportingStudios: operations.map(operation => operation.studioId).filter(studioId => studioId !== "film"),
-    preserveExistingAssets: false,
-    researchRequired: true,
-    operations,
-    clarification: null
-  };
-  return parsed;
-}
-
 function completeExplicitAllStudioExecutionPlan(
-  context: RequestContext,
+  _context: RequestContext,
   parsed: NYXStructuredOutput
 ): NYXStructuredOutput {
-  // An explicit request to use all twelve studios is a hard coverage
-  // requirement, not a suggestion to the AI planner. Preserve its useful
-  // assignments, then fill only studios it omitted with registered fallback
-  // operations so a partial non-empty plan cannot silently bypass studios.
-  const completePlan = buildDeterministicAllStudioFallback(context);
-  if (!completePlan) return parsed;
-
-  const existingPlan = parsed.executionPlan || completePlan.executionPlan;
-  const existingOperations = Array.isArray(existingPlan.operations)
-    ? existingPlan.operations
-    : [];
-  const assignedStudios = new Set(existingOperations.map(operation => operation.studioId));
-  const missingOperations = completePlan.executionPlan.operations.filter(operation =>
-    operation.studioId !== "film" && !assignedStudios.has(operation.studioId)
-  );
-  const hasFilmRenderOperation = existingOperations.some(operation =>
-    operation.studioId === "film" &&
-    ["create_timeline", "render_video", "generate_video"].includes(operation.operation)
-  );
-  const missingFilmRender = hasFilmRenderOperation
-    ? []
-    : completePlan.executionPlan.operations.filter(operation =>
-        operation.studioId === "film" &&
-        ["create_timeline", "render_video", "generate_video"].includes(operation.operation)
-      ).slice(0, 1);
-  const requiredEngineOperations: Record<string, string[]> = {
-    music: ["create_beat"],
-    books: ["write_book", "write_chapter"],
-    voice: ["generate_voice", "direct_performance"],
-    games: ["create_game"],
-    marketing: ["create_campaign"],
-    characters: ["generate_character"],
-    audio: ["create_sound_effect"],
-    animation: ["create_animation"],
-    comedy: ["write_sketch", "write_standup", "write_comedy_scene"],
-    audiobooks: ["narrate_chapter"],
-    research: ["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts"]
-  };
-  const missingEngineOperations = completePlan.executionPlan.operations.filter(fallbackOperation => {
-    const required = requiredEngineOperations[fallbackOperation.studioId] || [];
-    return required.includes(fallbackOperation.operation) &&
-      !existingOperations.some(operation =>
-        operation.studioId === fallbackOperation.studioId && required.includes(operation.operation)
-      );
-  });
-  const operations = [...existingOperations, ...missingOperations, ...missingFilmRender, ...missingEngineOperations]
-    .filter((operation, index, all) => all.findIndex(candidate =>
-      candidate.studioId === operation.studioId && candidate.operation === operation.operation
-    ) === index);
-  const leadStudio = "film";
-  const supportingStudios = [...new Set([
-    ...(Array.isArray(existingPlan.supportingStudios) ? existingPlan.supportingStudios : []),
-    ...completePlan.executionPlan.supportingStudios,
-    ...operations.map(operation => operation.studioId)
-  ])].filter(studioId => studioId !== leadStudio);
-
-  // A partial AI plan can contain all twelve operations but omit the actual
-  // writing assets. Fill only missing deliverable categories from the same
-  // brief-aware deterministic draft so Books, Voice, Comedy, Audiobooks and
-  // Marketing receive real text to save instead of failing on an empty plan.
-  const existingDeliverables = Array.isArray(parsed.deliverables) ? parsed.deliverables : [];
-  const fallbackDeliverables = Array.isArray(completePlan.deliverables) ? completePlan.deliverables : [];
-  const deliverableGroups: Record<string, RegExp> = {
-    "book-chapter": /book|chapter|manuscript|novel|short.?story/i,
-    "film-script": /script|narration|voice.?over/i,
-    "audiobook-script": /audiobook|narration/i,
-    "comedy-script": /comedy|sketch|stand.?up/i,
-    "marketing-ad-copy": /marketing|ad.?copy|campaign/i
-  };
-  const fallbackOperationAllowlist: Record<string, string[]> = {
-    film: ["develop_script", "create_timeline", "render_video", "generate_video", "edit_timeline", "create_storyboard"],
-    books: ["write_book", "write_chapter", "revise_manuscript", "edit_manuscript"],
-    audiobooks: ["narrate_chapter", "assemble_audiobook", "create_document"],
-    comedy: ["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy"],
-    marketing: ["create_campaign", "create_content_calendar", "write_ad_copy"]
-  };
-  const missingDeliverables = fallbackDeliverables.flatMap(fallbackItem => {
-    const group = String(fallbackItem.type || "");
-    const matcher = deliverableGroups[group];
-    if (!matcher) return [];
-    const assignedOperation = operations.find(operation =>
-      operation.studioId === fallbackItem.studioId && operation.operation === fallbackItem.operation
-    ) || operations.find(operation =>
-      operation.studioId === fallbackItem.studioId &&
-      fallbackOperationAllowlist[fallbackItem.studioId]?.includes(operation.operation)
-    );
-    if (!assignedOperation) return [];
-    const assignedFallback = { ...fallbackItem, operation: assignedOperation.operation };
-    const minimumContentLength = group === "book-chapter" ? 1 : 120;
-    const alreadySupplied = existingDeliverables.some(existingItem => {
-      const label = String(existingItem?.type || "") + " " + String(existingItem?.title || "");
-      if (existingItem?.studioId !== assignedFallback.studioId || existingItem?.operation !== assignedFallback.operation) return false;
-      if (!matcher.test(label)) return false;
-      if (group === "book-chapter" && /screenplay|film.?script|voice.?over|audiobook/i.test(label)) return false;
-      if (group === "film-script" && /audiobook/i.test(label)) return false;
-      return typeof existingItem?.content === "string" && existingItem.content.trim().length >= minimumContentLength;
-    });
-    return alreadySupplied ? [] : [assignedFallback];
-  });
-  const deliverables = [...existingDeliverables, ...missingDeliverables].slice(0, MAX_DELIVERABLES);
-
-  return {
-    ...parsed,
-    deliverables,
-    productionStatus: "preparing",
-    executionPlan: {
-      ...existingPlan,
-      mode: "create",
-      leadStudio,
-      supportingStudios,
-      preserveExistingAssets: false,
-      researchRequired: operations.some(operation => operation.studioId === "research"),
-      operations
-    }
-  };
+  // Studio coverage must come from semantic planning of the creator's task.
+  // Never synthesize a Film/storyboard work order when planning fails or when
+  // a request mentions multiple studios for diagnostic or explanatory reasons.
+  return parsed;
 }
 
 async function generateNYXStructuredResponse(
@@ -6310,23 +6031,23 @@ async function generateNYXStructuredResponse(
       { maxInputChars: 14_000, maxTokens: 8_192, jsonMode: true }
     );
     parsed = parseNYXOutput(result.content);
-  } catch (providerError) {
-    // A provider outage must not strand an explicit all-studio production.
-    // Use the validated local work-order builder only after Groq/OpenRouter
-    // have actually been attempted; the client-side studio executors still
-    // have to save and verify every real artifact before it counts complete.
-    const deterministicPlan = buildDeterministicAllStudioFallback(context);
-    if (!deterministicPlan) throw providerError;
-    console.warn("NYX AI planner unavailable; using deterministic execution recovery", {
+  } catch (plannerError) {
+    const rawFailure = plannerError instanceof Error ? plannerError.message : String(plannerError || "Unknown planner failure");
+    const safeFailure = rawFailure
+      .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+      .replace(/(?:sk|gsk|or)-[A-Za-z0-9_-]{12,}/g, "[redacted]")
+      .slice(0, 300);
+    console.error("NYX could not produce a valid semantic execution plan", {
       leadStudio: context.studio.id,
-      operationCount: deterministicPlan.executionPlan.operations.length,
-      error: providerError instanceof Error ? providerError.message.slice(0, 240) : "Unknown provider error"
+      providerConfigured: Boolean(GROQ_API_KEY || OPENROUTER_API_KEY),
+      failure: safeFailure
     });
-    return {
-      parsed: deterministicPlan,
-      provider: "local",
-      model: "nyx-deterministic-work-order-v1"
-    };
+    // A missing or invalid plan is not permission to invent a different task.
+    throw new Error(
+      "NYX could not build a valid execution plan. " +
+      (safeFailure || "The AI planner returned an invalid response.") +
+      " No studio work was started."
+    );
   }
 
   // Recover planner-format failures before returning an empty work order.
@@ -6411,14 +6132,8 @@ async function generateNYXStructuredResponse(
       console.warn("NYX planner returned no Audio operation; deterministic Audio work-order recovery applied.");
     }
   }
-  // A creator who explicitly requests all twelve studios should never fall
-  // back to a Film-only timeline merely because both AI planning attempts
-  // failed. Use a deterministic, registry-backed plan; normal executor/save
-  // checks still decide which studio contributions actually complete.
-  if (parsed.executionPlan.operations.length === 0) {
-    const deterministicPlan = buildDeterministicAllStudioFallback(context);
-    if (deterministicPlan) parsed = deterministicPlan;
-  }
+  // Keep the planner's actual semantic assignments. Do not substitute a
+  // deterministic creative task when the original request is ambiguous or invalid.
   parsed = completeExplicitAllStudioExecutionPlan(context, parsed);
   // The selected tone must reach the registered audio engine as a concrete
   // parameter even when the planner omits it or the latest turn is a brief confirmation.
