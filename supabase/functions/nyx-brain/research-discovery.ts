@@ -43,6 +43,7 @@ export interface InspectedSource extends DiscoveredSource {
   contentSummary:string;
   claims:Array<{claim:string;supportingText:string;location?:string}>;
   mediaMetadata?:{durationSeconds?:number;width?:number;height?:number;mimeType?:string;playable?:boolean};
+  mediaFileUrl?:string;
   rights:{status:"verified"|"restricted"|"unknown";license?:string;attribution?:string;notes:string};
   inspectionChecks:Array<{name:string;passed:boolean;detail:string}>;
 }
@@ -125,7 +126,11 @@ export function createResearchDiscoveryService(provider:ResearchDiscoveryProvide
       const expected=request.media.kind;
       return sources.filter(source=>{
         if(source.mediaType!==expected)return false;
-        if(request.media.durationSeconds&&source.mediaMetadata?.durationSeconds!==request.media.durationSeconds)return false;
+        if(request.media.durationSeconds){
+          const actual=source.mediaMetadata?.durationSeconds;
+          const target=request.media.durationSeconds;
+          if(!actual||Math.abs(actual-target)>Math.max(3,Math.round(target*0.1)))return false;
+        }
         return source.inspectionChecks.every(check=>check.passed);
       });
     }
