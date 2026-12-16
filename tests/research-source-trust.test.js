@@ -150,3 +150,26 @@ test("publisher URL canonicalization removes www and trailing slashes", () => {
   assert.ok(core.includes('url.hostname.toLowerCase().replace(/^www\\./, "")'));
   assert.ok(core.includes('url.pathname = url.pathname.replace(/\\/+$/, "")'));
 });
+
+test("shared research intelligence defines adapters for all twelve NYX studios", async () => {
+  const adapters = await readFile(new URL("../src/studios/NYXResearchIntelligence.js", import.meta.url), "utf8");
+  for (const studio of ["film","music","books","voice","games","marketing","characters","audio","animation","comedy","audiobooks","research"]) {
+    assert.match(adapters, new RegExp(studio + ":\\{name:"));
+  }
+  assert.match(adapters, /export function getNYXResearchAdapter/);
+});
+
+test("research runs in the requesting studio context and synthesizes for that studio", async () => {
+  assert.match(core, /body\.requestingStudioId \|\| body\.studioId/);
+  assert.match(core, /studioId: requestedStudio\.id/);
+  assert.match(core, /synthesizeResearchFindings\(context\.message, research, context\.studio, context\.studioContext\)/);
+  assert.match(core, /Prioritise the evidence, formats, technical details, creators, places, publications and media that this studio needs/);
+});
+
+test("studio research is natural-language first and no longer asks for a media trigger category", async () => {
+  const workspace = await readFile(new URL("../src/studios/ResearchProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /getNYXResearchAdapter\(requestingStudioId\)/);
+  assert.match(workspace, /studioId:requestingStudioId,requestingStudioId/);
+  assert.match(workspace, /Describe the topic in your own words/);
+  assert.doesNotMatch(workspace, /Research material/);
+});
