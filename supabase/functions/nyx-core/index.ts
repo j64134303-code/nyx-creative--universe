@@ -8756,7 +8756,7 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
       referenceAssetIds: referenceIds,
       attachedReferenceCount: attachedReferences,
       generatedAt: new Date().toISOString(),
-      identityReference: !imageMode,
+      ...(imageMode ? { identityReference: false } : { identityReference: true }),
       deliverableType: imageMode ? "generated-image-png" : "character-reference-png"
     }
   }).select("id, project_id, studio_id, asset_type, storage_bucket, storage_path, file_name, mime_type, size_bytes, created_at, metadata").single();
