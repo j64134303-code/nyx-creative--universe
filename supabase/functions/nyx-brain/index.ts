@@ -257,9 +257,9 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
       return json({brainVersion:"2.0.0",status:"planning_review_failed",executionStarted:false,intent,planReview:{...planReview,approved:false,issues:[...planReview.issues,error instanceof Error?error.message:"The work plan failed capability validation."]}},200,headers);
     }
 
-    // Deliberate safety boundary: this endpoint is not connected to studio
-    // adapters or live execution yet. It returns a validated internal work
-    // order only and is not deployed or wired into production at this stage.
+    // Execution remains disabled unless the runtime owner explicitly enables
+    // it after applying the matching migrations and validating the deployment.
+    // The default path returns a validated plan and starts no studio work.
     return json({
       brainVersion: "2.0.0",
       voiceInput:{transcribed:voiceTranscription.files.length>0,noteCount:voiceTranscription.files.length},
