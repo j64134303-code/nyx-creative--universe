@@ -189,6 +189,7 @@ test("all studios persist creator uploads into their own project",()=>{
 });
 
 test("every studio exposes the same live research panel and import workflow",()=>{
+ const research=readFileSync(new URL("../src/studios/ResearchProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.match(workspace,/<ResearchProductionWorkspace/);
  assert.match(workspace,/onResearchAnswer=\{async \(\{executionId,research,targetStudioId\}\) =>/);
  assert.match(workspace,/researchExecutionId: executionId/);
@@ -196,7 +197,6 @@ test("every studio exposes the same live research panel and import workflow",()=
  assert.match(workspace,/<summary>\{studio\.name\} Research & Production Intelligence<\/summary>/);
  assert.match(workspace,/if \(operation\.studioId === "research"\) setResearchPanelOpen\(true\)/);
  assert.match(workspace,/<details className="nyx-universal-research" open=\{researchPanelOpen \|\| studioId === "research" \|\| Boolean\(studioExecution && hasStudioExecutionOperation\(studioExecution, "research"\)\)\}/);
- const research=readFileSync(new URL("../src/studios/ResearchProductionWorkspace.jsx",import.meta.url),"utf8");
  const assets=readFileSync(new URL("../src/studios/ProjectAssets.js",import.meta.url),"utf8");
  assert.match(research,/importResearchMedia/);
  assert.match(research,/verifyResearchMediaPlayback/);
