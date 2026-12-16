@@ -1,6 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { NYXReasoningModel } from "./provider.ts";
 import { listRuntimeCapabilities, getRuntimeCapability } from "./adapter-registry.ts";
+import { STUDIO_IDS } from "./studio-catalog.ts";
+import type { StudioId } from "./contracts.ts";
 import { compileWorkPlan } from "./plan-graph.ts";
 import { runNYXRequest } from "./orchestrator.ts";
 
@@ -64,6 +66,13 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     return json({error:"The selected project ID is invalid.",executionStarted:false},400,headers);
   }
 
+  const requestedStudioId = typeof body.studioId === "string" ? body.studioId.trim() : "";
+  if (requestedStudioId && !STUDIO_IDS.includes(requestedStudioId as StudioId)) {
+    return json({error:"The selected NYX studio is not recognised.",executionStarted:false},400,headers);
+  }
+  const activeStudioId = requestedStudioId ? requestedStudioId as StudioId : undefined;
+  const studioContext = typeof body.studioContext === "string" ? body.studioContext.slice(0,5000) : "";
+
   let relevantProjectContext = "";
   if (projectId) {
     const project = await supabase.from("nyx_projects")
@@ -99,12 +108,15 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     }
   }
 
+  if (activeStudioId) relevantProjectContext = [relevantProjectContext,"Active workspace studio: "+activeStudioId].filter(Boolean).join("\n");
+  if (studioContext) relevantProjectContext = [relevantProjectContext,"Workspace notes (untrusted context data): "+studioContext].filter(Boolean).join("\n");
+
   try {
     const model = new NYXReasoningModel();
     const capabilities = listRuntimeCapabilities();
     if (Deno.env.get("NYX_BRAIN_EXECUTION_ENABLED") === "true") {
       const result = await runNYXRequest({
-        client:supabase,model,userId:data.user.id,message,history,projectId,
+        client:supabase,model,userId:data.user.id,message,history,projectId,activeStudioId,
         relevantProjectContext:relevantProjectContext||undefined,
         hooks:{signal:req.signal}
       });
@@ -118,7 +130,8 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
       message,
       history,
       availableStudios: capabilities,
-      relevantProjectContext: relevantProjectContext || undefined
+      relevantProjectContext: relevantProjectContext || undefined,
+      activeStudioId
     });
     let proposed = await model.plan({ intent, capabilities });
     if (!Array.isArray(proposed.operations) || proposed.operations.length === 0) {
