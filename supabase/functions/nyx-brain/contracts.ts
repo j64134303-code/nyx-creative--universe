@@ -57,6 +57,8 @@ export interface CapabilityInput {
 
 export interface StudioCapability {
   id: string;
+  availability: "implemented" | "partial" | "planned";
+  availabilityEvidence: string;
   studioId: StudioId;
   name: string;
   description: string;
