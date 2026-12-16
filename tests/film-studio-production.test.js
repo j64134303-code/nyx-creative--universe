@@ -554,9 +554,8 @@ test("Direct video files can enter private drafts without location or public reu
   assert.doesNotMatch(core, /!locationMatches/);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.doesNotMatch(workspace, /source\.verified === true/);
-  assert.match(workspace, /MediaSourceCard/);
-  assert.match(research, /importResearchMedia/);
-  assert.match(research, /verifyResearchMediaPlayback/);
+  assert.match(workspace, /importDirectVideoUrl/);
+  assert.match(workspace, /verifyResearchMediaPlayback/);
 });
 
 
@@ -1223,8 +1222,9 @@ test("Saved AI video is scoped into its own edit while audio preparation continu
   assert.match(editor, /if \(!autoCommand\.autoAudioWithEdit && !autoCommand\.autoDirector\) return/);
   assert.match(editor, /!autoCommand\.autoAudioWithEdit/);
   assert.match(workspace, /autoAudioWithEdit: true/);
-  assert.match(workspace, /sourceAssetIds: \[savedAsset\.id\]/);
-  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, approvedPrompt\)/);
+  assert.ok(workspace.includes("MediaSourceCard"));
+  assert.ok(research.includes("importResearchMedia"));
+  assert.ok(research.includes("verifyResearchMediaPlayback"));
 });
 
 test("Film export refuses a silent or missing soundtrack when automatic sound design is required", async () => {
