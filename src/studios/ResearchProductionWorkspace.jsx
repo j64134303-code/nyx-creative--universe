@@ -48,8 +48,8 @@ function reportMarkdown(query,studioId,research){
  });
  return lines.join("\n");
 }
-export default function ResearchProductionWorkspace({studioId,requestingStudioId=studioId,projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
- const handledExecution=useRef(""),handledReport=useRef(""),handledAutoImport=useRef("");
+export default function ResearchProductionWorkspace({studioId,requestingStudioId=studioId,projectId,onProjectSaved,onResearchAnswer,onOperationCompleted,onOperationFailed,execution}){
+ const handledExecution=useRef(""),handledReport=useRef(""),handledAutoImport=useRef(""),handledChatAnswer=useRef("");
  const [query,setQuery]=useState(""),[results,setResults]=useState(null),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[imports,setImports]=useState({});
  const type="all";
  const sourceList=results?.sources||[];
@@ -98,6 +98,11 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
     if(!data?.success)throw new Error(data?.error||"NYX Research did not return a completed investigation.");
     const nextResults=data.research||{sources:data.sources||[],summary:data.response||"",saveMessage:data.response||""};
     setResults(nextResults);
+    if(handledChatAnswer.current!==execution.id){
+     handledChatAnswer.current=execution.id;
+     try{await onResearchAnswer?.({executionId:execution.id,research:nextResults,targetStudioId});}
+     catch(answerError){console.warn("NYX could not add the research synthesis to studio chat:",answerError);}
+    }
     const candidates=nextResults.sources||[];
     const inspectedSources=inspectedPublisherSources(candidates);
     const inspectedCount=inspectedSources.length;
