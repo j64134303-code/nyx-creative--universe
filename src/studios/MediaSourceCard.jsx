@@ -36,6 +36,14 @@ function mediaEmbed(value) {
     const identifier = parts[0] === "details" ? parts[1] : "";
     return identifier ? { type: "iframe", url: "https://archive.org/embed/" + encodeURIComponent(identifier), aspect: "16 / 9" } : null;
   }
+  if (host === "giphy.com" || host === "tenor.com") {
+    const last = path.split("/").filter(Boolean).pop() || "";
+    const identifier = last.split("-").pop() || "";
+    if (!identifier) return null;
+    return host === "giphy.com"
+      ? { type: "iframe", url: "https://giphy.com/embed/" + encodeURIComponent(identifier), aspect: "1 / 1" }
+      : { type: "iframe", url: "https://tenor.com/embed/" + encodeURIComponent(identifier), aspect: "1 / 1" };
+  }
   return null;
 }
 
@@ -47,7 +55,7 @@ export default function MediaSourceCard({ source, sourceNumber, onImport, import
   const download = safeMediaUrl(source?.downloadUrl || "");
   const original = safeMediaUrl(source?.url || "");
   const media = mediaEmbed(preview || download || original);
-  const isImage = kind === "image" || source?.isMeme === true || /\.(jpe?g|png|gif|webp|svg)(?:$|[?#])/i.test(preview || download);
+  const isImage = kind === "image" || /\.(jpe?g|png|gif|webp|svg)(?:$|[?#])/i.test(preview || download || original);
   const isAudio = kind === "audio" || /\.(mp3|wav|m4a|ogg|flac|aac)(?:$|[?#])/i.test(download || preview);
   const isDocument = kind === "document" || kind === "dataset" || /\.(pdf|docx?|pptx?|xlsx?|epub|csv|json|txt)(?:$|[?#])/i.test(download || original);
   const isPdf = /\.pdf(?:$|[?#])/i.test(download || preview || original);
@@ -75,8 +83,8 @@ export default function MediaSourceCard({ source, sourceNumber, onImport, import
         <summary style={{ color: "#d8b4fe", fontSize: 11, cursor: "pointer" }}>Read inspected source extract</summary>
         <p style={{ marginTop: 8, color: "#cbb9db", fontSize: 11, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{source.publisherPageText}</p>
       </details>}
-      {isImage && (preview || download) && (
-        <img src={preview || download} alt={source?.title || "Research image"} loading="lazy" referrerPolicy="no-referrer"
+      {isImage && (preview || download || original) && (
+        <img src={preview || download || original} alt={source?.title || "Research image"} loading="lazy" referrerPolicy="no-referrer"
           style={{ display: "block", width: "100%", maxHeight: 360, objectFit: "contain", borderRadius: 8, background: "#08080d" }} />
       )}
       {!isImage && media?.type === "video" && (
