@@ -20,7 +20,8 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Parse new NYX Brain
-        run: npx esbuild supabase/functions/nyx-brain/index.ts --bundle --format=esm --platform=neutral --external:npm:* --outfile=/tmp/nyx-brain-check.js
+        run: |
+          npx esbuild supabase/functions/nyx-brain/index.ts --bundle --format=esm --platform=neutral --external:npm:* --outfile=/tmp/nyx-brain-check.js
           npx esbuild supabase/functions/nyx-brain/media-discovery-provider.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-media-check.js
       - name: Parse studio contracts and scheduler
         run: |
