@@ -90,8 +90,12 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
     });
     if(manifest.error) throw new Error("Deliverable manifest could not be saved: "+manifest.error.message);
 
-    const signed = await client.storage.from(BUCKET).createSignedUrl(storagePath,SIGNED_URL_TTL_SECONDS,{download:fileName});
-    if(signed.error || !signed.data?.signedUrl) throw new Error("The saved file has no working download link.");
+    const preview = canPreview(input.mimeType)
+      ? await client.storage.from(BUCKET).createSignedUrl(storagePath,SIGNED_URL_TTL_SECONDS)
+      : null;
+    const download = await client.storage.from(BUCKET).createSignedUrl(storagePath,SIGNED_URL_TTL_SECONDS,{download:fileName});
+    if(download.error || !download.data?.signedUrl) throw new Error("The saved file has no working download link.");
+    if(preview && (preview.error || !preview.data?.signedUrl)) throw new Error("The saved file has no working preview link.");
     const asset:VerifiedAsset={
       id:projectAssetId,ownerUserId:input.userId,projectId:input.projectId,kind:input.kind,
       title:input.title,mimeType:input.mimeType,storagePath,byteSize:input.bytes.byteLength,
@@ -99,8 +103,8 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
       verification
     };
     return {
-      asset,previewUrl:canPreview(input.mimeType)?signed.data.signedUrl:null,
-      downloadUrl:signed.data.signedUrl,
+      asset,previewUrl:preview?.data?.signedUrl || null,
+      downloadUrl:download.data.signedUrl,
       expiresAt:new Date(Date.now()+SIGNED_URL_TTL_SECONDS*1000).toISOString(),
       import:{storageBucket:BUCKET,storagePath,mimeType:input.mimeType,byteSize:input.bytes.byteLength}
     };
