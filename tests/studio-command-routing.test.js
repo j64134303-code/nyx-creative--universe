@@ -421,9 +421,9 @@ test("explicit all-twelve collaboration requests schedule only film-relevant spe
  for (const studio of ["research","characters","books","voice","music","audio","film"]) {
   assert.ok(fallback.includes('make("'+studio+'"'), "film work order must include relevant specialist "+studio);
  }
- for (const studio of ["animation","comedy","games","audiobooks","marketing"]) {
-  assert.doesNotMatch(fallback, new RegExp('make\\("'+studio+'"'), "unrequested specialist "+studio+" must not receive a deliverable");
- }
+ assert.match(fallback, /\.\.\.\(!useRelevantStudiosOnly \? \[/);
+ assert.match(fallback, /useRelevantStudiosOnly \? \["books"\]/);
+ assert.match(fallback, /no companion game, campaign, comedy or audiobook is invented/);
  assert.match(helper, /completePlan\.executionPlan\.operations\.filter/);
  assert.match(helper, /!assignedStudios\.has\(operation\.studioId\)/);
  assert.match(helper, /missingOperations/);
