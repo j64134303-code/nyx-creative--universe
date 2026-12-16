@@ -2061,18 +2061,55 @@ export default function StudioWorkspace({
       // NYX CORE is the sole planner for every Film chat command. The local
       // workspace consumes its structured execution plan; it does not decide
       // independently whether this request is an edit, research task or creation.
-      const coreFilmResponse = await runStudioRequest({
-        studioId,
-        message: finalCreatorMessage,
-        attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
-        history: projectHistoryMessages,
-        projectId: projectForRequest || null,
-        workspaceContext
-      });
-      if (coreFilmResponse) output = coreFilmResponse;
-      let executionPlan = coreFilmResponse?.executionPlan || null;
-
-      let plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+      const directVideoSearch = /\b(?:find|search|locate|show|get|look for)\b[\s\S]{0,100}\b(?:videos?|clips?)\b/i.test(finalCreatorMessage) &&
+        !/\b(?:create|make|produce|edit|assemble|render|export)\b/i.test(finalCreatorMessage);
+      let coreFilmResponse = null;
+      let executionPlan = null;
+      let plannedOperations = [];
+      if (directVideoSearch) {
+        // Search requests go straight to the live research service, not the AI
+        // production planner. Only returned video sources are shown to the user.
+        const { data: searchData, error: searchError } = await supabase.functions.invoke("nyx-core", {
+          body: { action: "studio_research", studioId, projectId: projectForRequest || null, message: finalCreatorMessage, searchType: "videos" }
+        });
+        if (searchError) throw await getFilmFunctionError(searchError, "NYX video search could not connect.");
+        if (!searchData?.success) throw new Error(searchData?.error || "NYX video search did not return results.");
+        const allSources = Array.isArray(searchData.sources) ? searchData.sources :
+          Array.isArray(searchData.research?.sources) ? searchData.research.sources : [];
+        const requestedCount = Math.min(10, Math.max(1, Number(finalCreatorMessage.match(/\b(\d{1,2})\s+(?:videos?|clips?)\b/i)?.[1] || 5)));
+        const videoSources = allSources.filter(source => source?.resourceType === "video").slice(0, requestedCount);
+        const sourceLines = videoSources.map((source, index) => {
+          const title = String(source.title || "Untitled video").replace(/[\r\n]+/g, " ").slice(0, 180);
+          const description = String(source.description || "").replace(/[\r\n]+/g, " ").slice(0, 220);
+          const publisher = [source.platform, source.creator].filter(Boolean).join(" · ");
+          return (index + 1) + ". **[" + title + "](" + source.url + ")**" +
+            (publisher ? " — " + publisher : "") +
+            (description ? "\n   " + description : "");
+        });
+        output = {
+          response: videoSources.length
+            ? "Found " + videoSources.length + " relevant video result(s):\n\n" + sourceLines.join("\n\n")
+            : "I couldn't find a relevant video result for that request. I won't fill the list with unrelated links. Try a more specific subject or region.",
+          sources: videoSources,
+          deliverables: [],
+          research: searchData.research || null,
+          provider: "NYX Live Search",
+          model: "Tavily + open video archives"
+        };
+        executionPlan = { mode: "research", leadStudio: studioId, supportingStudios: ["research"], preserveExistingAssets: true, researchRequired: true, operations: [] };
+      } else {
+        coreFilmResponse = await runStudioRequest({
+          studioId,
+          message: finalCreatorMessage,
+          attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
+          history: projectHistoryMessages,
+          projectId: projectForRequest || null,
+          workspaceContext
+        });
+        if (coreFilmResponse) output = coreFilmResponse;
+        executionPlan = coreFilmResponse?.executionPlan || null;
+        plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+      }
       // A direct natural-language image request must reach Character Studio's real
       // Workers AI renderer even when the planner returns a prose-only roster.
       // This is a deterministic executor fallback, not a fake generated result.
