@@ -33,7 +33,7 @@ import TikTokAccountPanel from "./components/TikTokAccountPanel";
 import EngineConnectionsPanel from "./components/EngineConnectionsPanel";
 import AttachmentPicker from "./components/AttachmentPicker";
 import { uploadMessageAttachments, attachmentDisplay } from "./lib/MessageAttachments";
-import { saveProjectAsset, importDirectVideoUrl } from "./studios/ProjectAssets";
+import { saveProjectAsset, importDirectVideoUrl, verifyBrainMediaPlayback } from "./studios/ProjectAssets";
 
 class StudioWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -807,10 +807,16 @@ export default function App() {
           content: item.text
         }));
 
+      const useNYXBrain=import.meta.env.VITE_NYX_BRAIN_ENABLED==="true";
       const { data, error } = await supabase.functions.invoke(
-        "nyx-core",
+        useNYXBrain ? "nyx-brain" : "nyx-core",
         {
-          body: {
+          body: useNYXBrain ? {
+            message:creatorMessage,
+            attachments:uploadedAttachments.map(file=>({name:file.name,mimeType:file.mimeType,kind:file.kind,bucket:file.bucket,path:file.path,frames:file.frames||[]})),
+            projectId:cloudProjectId,
+            history
+          } : {
             message: creatorMessage,
             attachments: uploadedAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [] })),
             studioId: activeStudio.id,
@@ -818,21 +824,53 @@ export default function App() {
             projectId: cloudProjectId,
             history
           },
-          headers: {
-            Authorization: `Bearer ${accessToken}`
-          }
+          headers: { Authorization: `Bearer ${accessToken}` }
         }
       );
 
       if (error) throw new Error(await getServerError(error));
 
-      const result = data?.data && typeof data.data === "object"
-        ? data.data
-        : data;
+      const result = data?.data && typeof data.data === "object" ? data.data : data;
+      let responseText=result?.response;
 
-      if (typeof result?.response !== "string" || !result.response.trim()) {
-        throw new Error(data?.error || "NYX did not return a response.");
+      if(useNYXBrain){
+        if(result?.status==="validated_plan_only"){
+          responseText="NYX Brain understood your request and prepared a validated work plan, but execution is not enabled in this runtime. No studio work was started.";
+        }else if(result?.status==="capability_gap"){
+          const gaps=(result.unresolvedCapabilityGaps||[]).map(item=>"- "+(item.requirement||"Required capability")+": "+(item.reason||"Not yet implemented."));
+          responseText="NYX understood the request, but the required specialist engine is not yet available. No work was started."+(gaps.length?"\n"+gaps.join("\n"):"");
+        }else if(result?.status==="planning_review_failed"){
+          responseText="NYX stopped before execution because its independent plan review did not approve the work order. No studio work was started.";
+        }else{
+          const operations=result.execution?.operations||[];
+          for(const operation of operations){
+            const videoAsset=(operation.assets||[]).find(asset=>asset.kind==="video"&&asset.metadata?.playbackVerified!==true);
+            if(videoAsset&&result.runId){
+              try{
+                const verified=await verifyBrainMediaPlayback(videoAsset,{runId:result.runId,operationKey:operation.operationId});
+                if(verified.brainVerification?.runCompleted){operation.status="completed";operation.quality={...(operation.quality||{}),passed:true};result.status="completed";}
+              }catch(playbackError){
+                operation.playbackError=String(playbackError?.message||"Video playback verification is still pending.");
+              }
+            }
+          }
+          const lines=[];
+          lines.push(result.status==="completed"?"NYX completed the request.":result.status==="partially_completed"?"NYX completed part of the request.":"NYX could not complete every required step.");
+          for(const operation of operations){
+            lines.push("\n"+(operation.summary||("Studio: "+operation.studioId+" — "+operation.status)));
+            for(const asset of operation.assets||[]){
+              const delivery=(operation.deliveries||[]).find(item=>item.assetId===asset.id);
+              lines.push("- "+(asset.title||asset.kind||"Saved asset")+(delivery?.previewUrl?" — Preview: "+delivery.previewUrl:"")+(delivery?.downloadUrl?" — Download: "+delivery.downloadUrl:""));
+            }
+            if(operation.playbackError)lines.push("- Playback check: "+operation.playbackError);
+            if(operation.error?.message)lines.push("- "+operation.error.message);
+          }
+          if(result.unresolvedCapabilityGaps?.length)lines.push("\nNot yet supported: "+result.unresolvedCapabilityGaps.map(item=>item.requirement).join(", "));
+          responseText=lines.join("\n");
+        }
       }
+
+      if(typeof responseText!=="string"||!responseText.trim())throw new Error(data?.error||"NYX did not return a response.");
 
       const { error: assistantMessageError } = await supabase
         .from("nyx_messages")
@@ -840,16 +878,17 @@ export default function App() {
           conversation_id: cloudConversationId,
           user_id: sessionData.session.user.id,
           role: "assistant",
-          content: result.response,
+          content: responseText,
           metadata: {
-            provider: result.provider || null,
-            model: result.model || null,
-            productionStatus: result.productionStatus || null
+            provider: useNYXBrain?"NYX Brain":result.provider||null,
+            model: useNYXBrain?result.brainVersion||"2.0.0":result.model||null,
+            productionStatus: result.productionStatus||result.status||null,
+            runId:result.runId||null
           }
         });
 
       if (assistantMessageError) throw assistantMessageError;
-      addAssistantMessage(conversationId, result.response);
+      addAssistantMessage(conversationId,responseText);
     } catch (error) {
       console.error("NYX CORE error:", error);
       setConversations(previous => previous.map(conversation => conversation.id === conversationId
