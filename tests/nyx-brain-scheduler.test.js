@@ -37,6 +37,7 @@ registerStudioAdapter(adapter("audiobooks",[capability("audiobooks.produce")],as
 }));
 registerStudioAdapter(adapter("audio",[capability("audio.design_mix")],async ctx=>{
   calls.audio++;
+  if(ctx.operation.id==="timeout-audio") return new Promise(()=>{});
   if(ctx.operation.id==="retry-audio"&&retryAttempts++===0) throw new Error("temporary network error");
   return success(ctx.operation,"audio");
 }));
@@ -100,6 +101,18 @@ test("retryable provider failures are retried within the operation budget",async
  assert.equal(result.status,"completed");
  assert.equal(calls.audio-before,2);
  assert.ok(events.some(event=>event.type==="operation_retrying"));
+});
+
+test("operation timeouts terminate adapters that ignore cancellation",async()=>{
+ events=[];
+ const item=op("timeout-audio","audio","audio.design_mix","mix_audio");
+ item.timeoutMs=5;
+ const plan=work([item]);plan.executionWaves=[["timeout-audio"]];
+ const before=calls.audio;
+ const result=await executeWorkPlan(plan,{userId:"user",intent,signal:new AbortController().signal},hooks());
+ assert.equal(result.status,"failed");
+ assert.equal(calls.audio-before,2);
+ assert.deepEqual(result.failedOperationIds,["timeout-audio"]);
 });
 
 test("external approval gates stop work until the creator explicitly approves",async()=>{
