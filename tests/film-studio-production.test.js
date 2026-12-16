@@ -828,9 +828,10 @@ test("Account connection checks perform a real read-only Tavily search", async (
   const handler = core.slice(handlerStart, handlerStart + 5000);
   assert.match(handler, /https:\/\/api\.tavily\.com\/search/);
   assert.match(handler, /max_results: 1/);
-  assert.match(handler, /tavilyStatus = "connected"/);
-  assert.match(handler, /tavilyStatus = researchResponse\.status === 429 \? "rate_limited" : "provider_error"/);
-  assert.match(handler, /Live Tavily check timed out after 7 seconds/);
+  assert.match(handler, /const response = await fetch\("https:\/\/api\.tavily\.com\/search"/);
+  assert.match(handler, /status: "connected", httpStatus: response\.status/);
+  assert.match(handler, /response\.status === 429 \? "rate_limited" : "provider_error"/);
+  assert.match(handler, /Tavily read-only check timed out after 7 seconds/);
 });
 
 
