@@ -19,6 +19,7 @@ test("canonical schema matches the run repository and media deliverable writer",
  assert.match(repository,/request_text:/);
  assert.match(repository,/input_data:/);
  assert.match(repository,/output_contract:/);
- assert.match(delivery,/operation_id:input\.operationId/);
+ assert.match(delivery,/operation_id:persistedOperationId/);
+ assert.match(delivery,/operation_key",input.operationId/);
  assert.match(delivery,/project_asset_id:projectAssetId/);
 });
