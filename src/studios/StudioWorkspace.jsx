@@ -2098,17 +2098,23 @@ export default function StudioWorkspace({
         };
         executionPlan = { mode: "research", leadStudio: studioId, supportingStudios: ["research"], preserveExistingAssets: true, researchRequired: true, operations: [] };
       } else {
-        coreFilmResponse = await runStudioRequest({
-          studioId,
-          message: finalCreatorMessage,
-          attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
-          history: projectHistoryMessages,
-          projectId: projectForRequest || null,
-          workspaceContext
-        });
-        if (coreFilmResponse) output = coreFilmResponse;
-        executionPlan = coreFilmResponse?.executionPlan || null;
-        plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+        const plannerResult = await (async () => {
+          const coreFilmResponse = await runStudioRequest({
+            studioId,
+            message: finalCreatorMessage,
+            attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
+            history: projectHistoryMessages,
+            projectId: projectForRequest || null,
+            workspaceContext
+          });
+          if (coreFilmResponse) output = coreFilmResponse;
+          let executionPlan = coreFilmResponse?.executionPlan || null;
+          let plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+          return { coreFilmResponse, executionPlan, plannedOperations };
+        })();
+        coreFilmResponse = plannerResult.coreFilmResponse;
+        executionPlan = plannerResult.executionPlan;
+        plannedOperations = plannerResult.plannedOperations;
       }
       // A direct natural-language image request must reach Character Studio's real
       // Workers AI renderer even when the planner returns a prose-only roster.
