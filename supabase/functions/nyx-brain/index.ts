@@ -10,6 +10,7 @@ import { createTavilyResearchProvider } from "./tavily-research-provider.ts";
 import { createCommonsArchiveMediaProvider } from "./media-discovery-provider.ts";
 import { createResearchAdapter } from "./research-adapter.ts";
 import { createFilmRetrievalAdapter } from "./film-retrieval-adapter.ts";
+import { transcribeVoiceAttachments } from "./voice-input.ts";
 
 // Register only the specialist capabilities that have real execution and verification tests.
 registerStudioAdapter(createFilmRetrievalAdapter());
@@ -119,9 +120,24 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     return json({success:true,playbackVerified:true,runCompleted:allFinished,assetId,runId},200,headers);
   }
 
-  const message = typeof body.message === "string" ? body.message.trim() : "";
-  if (!message) return json({ error: "Please describe what you want NYX to accomplish." }, 400, headers);
-  if (message.length > 20000) return json({ error: "Your request is too long." }, 413, headers);
+  const attachments=Array.isArray(body.attachments)?body.attachments.slice(0,12).filter((item:any)=>item&&typeof item==="object").map((item:any)=>({
+    name:typeof item.name==="string"?item.name.slice(0,120):"voice-note",
+    mimeType:typeof item.mimeType==="string"?item.mimeType.slice(0,120):"",
+    kind:typeof item.kind==="string"?item.kind.slice(0,20):"",
+    bucket:typeof item.bucket==="string"?item.bucket.slice(0,80):"nyx-chat-attachments",
+    path:typeof item.path==="string"?item.path.slice(0,500):""
+  })): [];
+  let message=typeof body.message==="string"?body.message.trim():"";
+  let voiceTranscription:{transcript:string;files:Array<{name:string;transcript:string}>}={transcript:"",files:[]};
+  try{
+    voiceTranscription=await transcribeVoiceAttachments(supabase,data.user.id,attachments);
+    if(voiceTranscription.transcript)message=[message,voiceTranscription.transcript].filter(Boolean).join("\n\n");
+  }catch(error){
+    const code=String((error as any)?.code||"VOICE_TRANSCRIPTION_FAILED");
+    return json({error:error instanceof Error?error.message:"NYX could not transcribe the attached voice note.",code,executionStarted:false},code==="VOICE_TRANSCRIPTION_RATE_LIMIT"?429:502,headers);
+  }
+  if(!message)return json({error:"Please type a request or attach a voice note for NYX to transcribe."},400,headers);
+  if(message.length>20000)return json({error:"Your request is too long."},413,headers);
 
   const history = Array.isArray(body.history)
     ? body.history.slice(-10).filter((item: any) =>
@@ -200,7 +216,7 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
         hooks:{signal:req.signal}
       });
       return json({
-        brainVersion:"2.0.0",...result,
+        brainVersion:"2.0.0",...result,voiceInput:{transcribed:voiceTranscription.files.length>0,noteCount:voiceTranscription.files.length},
         executionStarted:Boolean(result.runId),
         note:result.status==="capability_gap"?"Required studio adapters are not yet available; no production work was started.":undefined
       },200,headers);
@@ -246,6 +262,7 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     // order only and is not deployed or wired into production at this stage.
     return json({
       brainVersion: "2.0.0",
+      voiceInput:{transcribed:voiceTranscription.files.length>0,noteCount:voiceTranscription.files.length},
       status: "validated_plan_only",
       executionStarted: false,
       runId: plan.runId,
