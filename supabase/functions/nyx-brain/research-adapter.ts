@@ -4,7 +4,9 @@ import { createStudioAdapter } from "./adapter-kit.ts";
 import { saveVerifiedAsset } from "./deliverables.ts";
 import type { StudioWorkflowStage } from "./studio-workflows.ts";
 import type { StageResult } from "./workflow-engine.ts";
-import type { ResearchSynthesisModel, ResearchSourceEvidence } from "./research-types.ts";
+import type { ResearchSourceEvidence, ResearchSynthesis } from "./provider.ts";
+import type { ResearchDiscoveryService, ResearchDomain } from "./research-discovery.ts";
+type ResearchSynthesisModel = { synthesizeResearch(input:{question:string;sources:ResearchSourceEvidence[]}):Promise<ResearchSynthesis> };
 
 const MAX_PAGE_BYTES=1_500_000;
 const MAX_SOURCE_TEXT=12_000;
@@ -149,18 +151,35 @@ export function createResearchAdapter():StudioAdapter{
    }
    if(stage.id==="discovery"){
     try{
-     const candidates=await searchTavily(context.intent.goal);
-     if(!candidates.length) return fail("NO_RESEARCH_SOURCES","The search returned no usable source candidates.");
-     return pass({source_candidates:candidates});
-    }catch(error){return fail(failureCode(error),error instanceof Error?error.message:"Source discovery failed.",Boolean((error as any)?.retryable));}
+     const shared=context.services?.research as ResearchDiscoveryService|undefined;
+     if(!shared) return fail("SHARED_RESEARCH_UNAVAILABLE","The shared NYX Research & Discovery service is not connected.");
+     const allowedDomains:ResearchDomain[]=["facts","science","history","culture","market","technical","creative_reference","visual_reference","existing_video","existing_image","existing_audio","datasets","licensing","platform_trends","other"];
+     const requestedDomain=context.operation.inputs.researchDomain;
+     const domain=typeof requestedDomain==="string"&&allowedDomains.includes(requestedDomain as ResearchDomain)?requestedDomain as ResearchDomain:"other";
+     const evidence=await shared.investigate({
+      task:context.intent.goal,domain,studioId:"research",
+      purpose:"Conduct standalone evidence-led research: inspect independent publisher pages, compare claims and record uncertainty.",
+      constraints:context.operation.inputs,requireIndependentSources:MIN_INDEPENDENT_SOURCES,
+      freshness:context.operation.inputs.freshness==="current"?"current":context.operation.inputs.freshness==="recent"?"recent":"any"
+     });
+     const candidates:InspectedSource[]=evidence.sources.map(source=>({
+      id:source.id,title:source.title,url:source.url,domain:source.domain,
+      publishedAt:source.publishedAt||null,inspectedText:source.inspectedText,
+      score:source.candidateRelevance,accessedAt:evidence.completedAt
+     }));
+     if(evidence.gaps.length||candidates.length<MIN_INDEPENDENT_SOURCES){
+      return fail("RESEARCH_EVIDENCE_INCOMPLETE",[...evidence.gaps,"Only "+candidates.length+" inspected source(s) were retained; at least three independent publishers are required."].join(" "));
+     }
+     return pass({source_candidates:candidates,shared_research_evidence:evidence});
+    }catch(error){return fail(failureCode(error),error instanceof Error?error.message:"Shared source discovery failed.",Boolean((error as any)?.retryable));}
    }
    if(stage.id==="inspection"){
-    const candidates=Array.isArray(inputs.source_candidates)?inputs.source_candidates as Candidate[]:[];
-    const inspected=(await Promise.all(candidates.map(inspectCandidate))).filter((item):item is InspectedSource=>Boolean(item));
+    const candidates=Array.isArray(inputs.source_candidates)?inputs.source_candidates as InspectedSource[]:[];
+    const inspected=candidates.filter(source=>Boolean(source.inspectedText?.trim()));
     const unique=new Map<string,InspectedSource>();
     for(const source of inspected) if(!unique.has(source.domain)) unique.set(source.domain,source);
     const sources=[...unique.values()].slice(0,6);
-    if(sources.length<MIN_INDEPENDENT_SOURCES) return fail("INSUFFICIENT_INSPECTED_SOURCES","Only "+sources.length+" independent publisher pages could be inspected; at least three are required.");
+    if(sources.length<MIN_INDEPENDENT_SOURCES) return fail("INSUFFICIENT_INSPECTED_SOURCES","Only "+sources.length+" independent publisher pages were inspected by shared research; at least three are required.");
     return pass({inspected_sources:sources});
    }
    if(stage.id==="verification"){
