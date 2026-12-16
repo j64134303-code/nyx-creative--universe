@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { NYXReasoningModel } from "./provider.ts";
 import { listRuntimeCapabilities, getRuntimeCapability } from "./adapter-registry.ts";
 import { compileWorkPlan } from "./plan-graph.ts";
+import { runNYXRequest } from "./orchestrator.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://nyx-creative-universe.pages.dev",
@@ -101,6 +102,18 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
   try {
     const model = new NYXReasoningModel();
     const capabilities = listRuntimeCapabilities();
+    if (Deno.env.get("NYX_BRAIN_EXECUTION_ENABLED") === "true") {
+      const result = await runNYXRequest({
+        client:supabase,model,userId:data.user.id,message,history,projectId,
+        relevantProjectContext:relevantProjectContext||undefined,
+        hooks:{signal:req.signal}
+      });
+      return json({
+        brainVersion:"2.0.0",...result,
+        executionStarted:Boolean(result.runId),
+        note:result.status==="capability_gap"?"Required studio adapters are not yet available; no production work was started.":undefined
+      },200,headers);
+    }
     const intent = await model.interpret({
       message,
       history,
