@@ -45,6 +45,7 @@ function verifyDefault(result:StudioOperationResult,criteria:AcceptanceCriterion
 function defaultConditions(context:StudioExecutionContext):WorkflowConditions{
   return {
     researchNeeded:context.intent.intent==="research"||context.operation.inputs.researchNeeded===true,
+    evidenceResearchRequested:context.intent.intent==="research"||context.operation.inputs.evidenceResearch===true,
     existingMaterialRequested:context.intent.intent==="find_existing"||context.intent.intent==="edit_existing",
     editingExisting:context.intent.intent==="edit_existing",
     externalDeliveryRequested:true,
@@ -95,7 +96,7 @@ export function createStudioAdapter(config:StudioAdapterKitConfig):StudioAdapter
         context.signal,
         {
           executeStage:async(stage,inputs,signal)=>{
-            if(stage.kind==="research"){
+            if(stage.kind==="research"&&config.studioId!=="research"){
               const sharedResearch=context.services?.research as ResearchDiscoveryService|undefined;
               const requestedDomain=context.operation.inputs.researchDomain;
               const domains:ResearchDomain[]=["facts","science","history","culture","market","technical","creative_reference","visual_reference","existing_video","existing_image","existing_audio","datasets","licensing","platform_trends","other"];
