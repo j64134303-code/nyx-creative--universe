@@ -53,7 +53,7 @@ export async function runNYXRequest(input:{
   }
   let planReview=await input.model.reviewPlan({intent,proposedPlan:proposed,capabilities});
   if(!planReview.approved||!planReview.collaborationValid){
-    const feedback=[...planReview.issues,...planReview.missingRequirements.map(item=>"Missing requirement: "+item),...planReview.unnecessaryStudios.map(item=>"Remove unnecessary studio: "+item)].join("\\n");
+    const feedback=[...planReview.issues,...planReview.missingRequirements.map(item=>"Missing requirement: "+item),...planReview.unnecessaryStudios.map(item=>"Remove unnecessary studio: "+item)].join("\n");
     proposed=await input.model.plan({intent,capabilities,reviewFeedback:feedback});
     if(!Array.isArray(proposed.operations)||proposed.operations.length===0){
       return {status:"capability_gap",intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[],planReview};
