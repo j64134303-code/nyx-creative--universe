@@ -2674,7 +2674,6 @@ async function createResearchResult(
                   ? safeString(context.message, 1100) + " Find actual videos about this exact subject. Prioritise video pages and direct video files. Exclude unrelated topics, articles, images, generic publisher pages and tutorials."
                   : imageOnlySearch
                     ? safeString(context.message, 1000) + " Find relevant actual photographs, images and visual references about the exact requested subject. Return image previews with original source pages. Exclude unrelated images and articles."
-                    : filmFootageSearch
                 : filmFootageSearch
                   ? (/\b(kenya|kenyan)\b/i.test(context.message) && /finance\s*bill|anti.?tax|tax.?hike/i.test(context.message)
                     ? "Kenya Finance Bill 2024 protest footage video recordings across Kenya during 2024; anti-tax demonstrations, protesters, police response, public marches, June 2024 and later 2024 demonstrations. " + safeString(context.message, 700)
