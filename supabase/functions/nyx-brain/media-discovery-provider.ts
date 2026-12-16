@@ -57,31 +57,29 @@ function matchesDuration(actual: number | undefined, target: number | undefined)
  * the actual file URL, MIME, size, duration (where supplied), and rights.
  * Import and browser playback decoding remain a separate delivery verification.
  */
-export function createCommonsArchiveMediaProvider(fallback: ResearchDiscoveryProvider): ResearchDiscoveryProvider {
+export function createCommonsArchiveMediaProvider(fallback: ResearchDiscoveryProvider, options: { planQueries?: (request: ResearchRequest) => Promise<string[]> } = {}): ResearchDiscoveryProvider {
   const cache = new Map<string, Candidate>();
 
   async function commons(request: ResearchRequest): Promise<Candidate[]> {
     const kind = mediaKind(request);
     if (kind === "audio") return [];
-    const params = new URLSearchParams({
-      action: "query",
-      generator: "search",
-      gsrsearch: request.task.slice(0, 300),
-      gsrnamespace: "6",
-      gsrlimit: "30",
-      prop: "imageinfo",
-      iiprop: "url|size|mime|extmetadata",
-      iiurlwidth: "1000",
-      format: "json",
-      origin: "*"
-    });
-    const response = await fetch(COMMONS_API + "?" + params.toString(), {
-      headers: { "Accept": "application/json" },
-      signal: AbortSignal.timeout(15000)
-    });
-    if (!response.ok) throw new Error("Wikimedia Commons media search failed (HTTP " + response.status + ").");
-    const payload = await response.json() as { query?: { pages?: Record<string, any> } };
-    return Object.values(payload.query?.pages || {}).flatMap((page: any, index) => {
+    const queries=options.planQueries?await options.planQueries(request):[request.task];
+    const payloads=await Promise.all(queries.slice(0,6).map(async query=>{
+      const params = new URLSearchParams({
+        action: "query",generator: "search",gsrsearch: query.slice(0,300),
+        gsrnamespace: "6",gsrlimit: "30",prop: "imageinfo",
+        iiprop: "url|size|mime|extmetadata",iiurlwidth: "1000",
+        format: "json",origin: "*"
+      });
+      const response=await fetch(COMMONS_API+"?"+params.toString(),{
+        headers:{"Accept":"application/json"},signal:AbortSignal.timeout(15000)
+      });
+      if(!response.ok)throw new Error("Wikimedia Commons media search failed (HTTP "+response.status+").");
+      return await response.json() as {query?:{pages?:Record<string,any>}};
+    }));
+    const pageMap=new Map<string,any>();
+    for(const payload of payloads)for(const [key,page] of Object.entries(payload.query?.pages||{}))pageMap.set(String(page.pageid||key),page);
+    return [...pageMap.values()].flatMap((page: any, index) => {
       const info = page.imageinfo?.[0];
       const url = text(info?.url, 2000);
       const mime = text(info?.mime, 120);
@@ -123,13 +121,21 @@ export function createCommonsArchiveMediaProvider(fallback: ResearchDiscoveryPro
 
   async function archiveVideos(request: ResearchRequest): Promise<Candidate[]> {
     if (mediaKind(request) !== "video") return [];
-    const q = 'mediatype:movies AND (title:"' + request.task.replace(/["\\]/g, " ").slice(0, 160) + '" OR description:"' + request.task.replace(/["\\]/g, " ").slice(0, 160) + '")';
-    const search = new URL(ARCHIVE_API + "/advancedsearch.php");
-    search.search = new URLSearchParams({ q, fl: "identifier,title,description,creator,date", rows: "20", output: "json" }).toString();
-    const response = await fetch(search.toString(), { headers: { "Accept": "application/json" }, signal: AbortSignal.timeout(15000) });
-    if (!response.ok) throw new Error("Internet Archive media search failed (HTTP " + response.status + ").");
-    const payload = await response.json() as { response?: { docs?: Array<Record<string, unknown>> } };
-    const docs = Array.isArray(payload.response?.docs) ? payload.response.docs.slice(0, 12) : [];
+    const queries=options.planQueries?await options.planQueries(request):[request.task];
+    const payloads=await Promise.all(queries.slice(0,6).map(async query=>{
+      const clean=query.replace(/["\\]/g," ").slice(0,160);
+      const q='mediatype:movies AND (title:"'+clean+'" OR description:"'+clean+'")';
+      const search=new URL(ARCHIVE_API+"/advancedsearch.php");
+      search.search=new URLSearchParams({q,fl:"identifier,title,description,creator,date",rows:"20",output:"json"}).toString();
+      const response=await fetch(search.toString(),{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(15000)});
+      if(!response.ok)throw new Error("Internet Archive media search failed (HTTP "+response.status+").");
+      return await response.json() as {response?:{docs?:Array<Record<string,unknown>>}};
+    }));
+    const docMap=new Map<string,Record<string,unknown>>();
+    for(const payload of payloads)for(const doc of payload.response?.docs||[]){
+      const identifier=text(doc.identifier,180);if(identifier&&!docMap.has(identifier))docMap.set(identifier,doc);
+    }
+    const docs=[...docMap.values()].slice(0,24);
     return (await Promise.all(docs.map(async (doc, index) => {
       const identifier = text(doc.identifier, 180);
       if (!/^[a-zA-Z0-9._-]+$/.test(identifier)) return null;
