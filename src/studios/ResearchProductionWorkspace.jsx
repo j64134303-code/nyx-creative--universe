@@ -17,7 +17,8 @@ function mediaKind(source){
  if(/\.(pdf|docx?|xlsx?|pptx?|epub|csv|json|txt)$/.test(url))return "document";
  return "";
 }
-function directVideoPreview(source){return /\\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(String(source?.previewUrl||source?.downloadUrl||""));}\nfunction inspectedPublisherSources(sources){
+function directVideoPreview(source){return /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(String(source?.previewUrl||source?.downloadUrl||""));}
+function inspectedPublisherSources(sources){
  return (sources||[]).filter(source=>{
   const pageText=String(source?.publisherPageText||"").trim();
   return source?.pageInspected===true && /^https?:\/\//i.test(String(source?.url||"")) && Boolean(String(source?.title||"").trim()) && pageText.length>=240;
