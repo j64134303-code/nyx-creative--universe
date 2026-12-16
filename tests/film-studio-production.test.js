@@ -946,7 +946,7 @@ test("Chat research source cards show discovered memes, images and video preview
   assert.match(card, /source\\?\\.isMeme === true/);
   assert.match(card, /<img src=\\{preview \\|\\| download\\}/);
   assert.match(card, /<video controls playsInline/);
-  assert.match(card, /youtube-nocookie\\.com\\/embed/);
+  assert.ok(card.includes("youtube-nocookie.com/embed"));
   assert.match(card, /<audio controls/);
   assert.match(card, /PDF preview/);
   assert.match(card, /importAllowed/);
