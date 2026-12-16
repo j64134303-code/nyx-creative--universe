@@ -121,14 +121,52 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
  },[execution,studioId,projectId,onProjectSaved,onOperationCompleted,onOperationFailed]);
  const search=async()=>{
   setError("");setStatus("");setResults(null);
-  if(!query.trim()){setError("Enter what NYX should investigate.");return;}
+  const topic=query.trim();
+  if(!topic){setError("Enter what NYX should investigate.");return;}
   setBusy(true);
   try{
-   const {data,error:invokeError}=await supabase.functions.invoke("nyx-core",{body:{action:"studio_research",studioId,projectId,message:query.trim(),searchType:type==="all"?"":type}});
-   if(invokeError)throw new Error(invokeError.message||"Research request failed.");
-   if(!data?.success)throw new Error(data?.error||"NYX did not confirm research.");
-   const next=data.research||{sources:data.sources||[],saveMessage:data.response||""};
-   setResults(next);const inspected=inspectedPublisherSources(next.sources||[]).length;setStatus(inspected+" publisher page(s) inspected; "+(next.sources||[]).length+" candidate result(s) returned. Facts require corroboration.");
+   // A full investigation is a coordinated set of focused searches, not one
+   // broad query that can accidentally return only one media family.
+   const passes=type==="all"
+    ? [{key:"research",type:""},{key:"images",type:"images"},{key:"videos",type:"videos"},{key:"memes",type:"memes"},{key:"documents",type:"documents"},{key:"audio",type:"audio"}]
+    : [{key:type,type}];
+   const outcomes=new Array(passes.length);
+   let cursor=0;
+   const worker=async()=>{
+    while(true){
+     const index=cursor++;
+     if(index>=passes.length)return;
+     const pass=passes[index];
+     try{
+      const {data,error:invokeError}=await supabase.functions.invoke("nyx-core",{body:{action:"studio_research",studioId,projectId,message:topic,searchType:pass.type}});
+      if(invokeError)throw new Error(invokeError.message||"Research request failed.");
+      if(!data?.success)throw new Error(data?.error||"Research pass failed.");
+      outcomes[index]={key:pass.key,research:data.research||{sources:data.sources||[],saveMessage:data.response||""}};
+     }catch(error){outcomes[index]={key:pass.key,error:error.message||"Search failed."};}
+    }
+   };
+   await Promise.all(Array.from({length:Math.min(2,passes.length)},()=>worker()));
+   const successful=outcomes.filter(item=>item?.research);
+   if(!successful.length)throw new Error(outcomes.map(item=>item?.error).filter(Boolean).join(" · ")||"NYX did not return research results.");
+   // Keep the broad investigation first so its [S1], [S2] citations remain
+   // aligned; then append category-specific media and document discoveries.
+   const merged=[],seen=new Set(),categoryCounts={};
+   for(const item of successful){
+    let count=0;
+    for(const source of item.research.sources||[]){
+     const key=String(source.url||source.downloadUrl||source.title||"").trim();
+     if(!key||seen.has(key))continue;
+     seen.add(key);merged.push({...source,discoveryPass:item.key});count++;
+    }
+    categoryCounts[item.key]=count;
+   }
+   const primary=successful.find(item=>item.key==="research")?.research||successful[0].research;
+   const inspected=inspectedPublisherSources(merged).length;
+   const failed=outcomes.filter(item=>item?.error);
+   const next={...primary,sources:merged,categoryCounts,searchPasses:outcomes.map(item=>({category:item.key,success:Boolean(item.research),error:item.error||""})),available:merged.length>0,summary:primary.summary||"",saveMessage:primary.saveMessage||""};
+   setResults(next);
+   const counts=Object.entries(categoryCounts).map(([key,value])=>key+": "+value).join(" · ");
+   setStatus("Completed "+successful.length+"/"+passes.length+" research passes. "+inspected+" publisher pages inspected; "+merged.length+" unique references. "+counts+(failed.length?" · Failed: "+failed.map(item=>item.key).join(", "):"")+". Search results are candidates; factual claims still require independent corroboration.");
   }catch(err){setError(err.message||"Research could not be completed.");}
   finally{setBusy(false);}
  };
