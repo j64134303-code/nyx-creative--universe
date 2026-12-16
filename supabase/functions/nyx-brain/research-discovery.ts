@@ -43,6 +43,7 @@ export interface InspectedSource extends DiscoveredSource {
   contentSummary:string;
   claims:Array<{claim:string;supportingText:string;location?:string}>;
   mediaMetadata?:{durationSeconds?:number;width?:number;height?:number;mimeType?:string;playable?:boolean};
+  placeMetadata?:{latitude:number;longitude:number;category?:string;address?:string;website?:string;openingHours?:string;osmType?:string;osmId?:number;wikidata?:string};
   mediaFileUrl?:string;
   rights:{status:"verified"|"restricted"|"unknown";license?:string;licenseUrl?:string;attribution?:string;notes:string};
   inspectionChecks:Array<{name:string;passed:boolean;detail:string}>;
