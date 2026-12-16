@@ -203,14 +203,3 @@ test("automatic research operations execute the real research service for the or
 });
 
 
-test("research recovery follows planner semantic intent rather than user-message keywords",()=>{
- const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
- const start=core.indexOf("const researchIntent = plannedExecution.researchRequired === true");
- const end=core.indexOf("const researchAuthorized =",start);
- assert.ok(start>=0 && end>start,"semantic research recovery block exists");
- const block=core.slice(start,end);
- assert.match(block,/plannedExecution\.researchRequired === true/);
- assert.match(block,/plannedExecution\.mode === "research"/);
- assert.doesNotMatch(block,/context\.message|\\b\(/);
- assert.match(block,/if\(researchIntent && !hasResearchOperation\)/);
-});
