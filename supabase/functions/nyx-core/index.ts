@@ -2533,7 +2533,15 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         message,
         Boolean(locationEvidence)
       );
-      if (!contentEvidence || !kenyaRelevant || !actionMatches) return null;
+      // Keep subject-query candidates visible when catalogue metadata omits
+      // location or exact-action evidence. They remain explicitly unverified.
+      const candidateEvidence = contentEvidence ||
+        "Returned by a subject-focused Internet Archive search; catalogue metadata does not independently confirm the exact subject.";
+      const candidateWarnings = [
+        !actionMatches ? "The requested action is not confirmed by catalogue metadata." : "",
+        (requestedPlace || isKenyaRequest) && !locationEvidence ? "Filming location not established by catalogue metadata." : "",
+        !kenyaRelevant ? "Regional/event relevance is uncertain from the available metadata." : ""
+      ].filter(Boolean);
       const downloadUrl = "https://archive.org/download/" + encodeURIComponent(identifier) + "/" + encodeURIComponent(fileName);
       const pageUrl = "https://archive.org/details/" + encodeURIComponent(identifier);
       return {
@@ -2543,11 +2551,11 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         platform: "Internet Archive", creator: creator || undefined,
         resourceType: "video", mimeType: /\.webm$/i.test(fileName) ? "video/webm" : /\.ogv$|\.ogg$/i.test(fileName) ? "video/ogg" : /\.mov$/i.test(fileName) ? "video/quicktime" : "video/mp4",
         publishedDate: safeString(metadata.date || doc.year || "", 40) || undefined,
-        verified: Boolean(contentEvidence),
+        verified: Boolean(contentEvidence && kenyaRelevant && actionMatches),
         previewUrl: downloadUrl,
         downloadUrl,
         license: license || undefined, licenseUrl: licenseUrl || undefined,
-        locationEvidence, contentEvidence,
+        locationEvidence, contentEvidence: [candidateEvidence, ...candidateWarnings].join(" "),
         reuseStatus: reusableForEditing ? "reuse-cleared" : "reference-only",
         filmingLocationStatus: requestedPlace || isKenyaRequest ? (locationEvidence ? "verified" : "unverified") : "not-applicable",
         attribution: [creator, title, license, pageUrl].filter(Boolean).join(" — "),
@@ -2633,6 +2641,8 @@ async function createResearchResult(
     /\b(documents?|reports?|papers?|pdfs?|datasets?)\b/i
   ].filter(pattern => pattern.test(context.message)).length;
   const mixedMediaRequest = broadUniversalResearch || requestedMediaKinds > 1;
+  const documentSearch = /\b(documents?|reports?|papers?|pdfs?|datasets?|books?)\b/i.test(context.message);
+  const audioSearch = /\b(audio|music|recordings?|soundtracks?|sound effects|podcasts?)\b/i.test(context.message);
   const soundVideoSearch = /\b(find|search|locate|show|discover)\b[\s\S]{0,100}\b(videos?|posts?|reels?)\b[\s\S]{0,100}\b(using|with|under|to)\b[\s\S]{0,100}\b(sound|song|audio|track)\b/i.test(context.message) ||
     /\b(sound|song|audio|track)\b[\s\S]{0,100}\b(tiktok|instagram|reels?)\b[\s\S]{0,100}\b(videos?|posts?)\b/i.test(context.message);
   // Plain-language video discovery bypasses broad mixed-media research.
@@ -2659,12 +2669,12 @@ async function createResearchResult(
   const commonsImageSources = mediaDiscoverySearch && !videoOnlySearch && (!memeSearch || mixedMediaRequest)
     ? await searchCommonsImages(context.message)
     : [];
-  const [archiveTextSources, archiveAudioSources] = mixedMediaRequest
-    ? await Promise.all([
-        searchInternetArchiveMedia(context.message, "texts"),
-        searchInternetArchiveMedia(context.message, "audio")
-      ])
-    : [[], []];
+  // Dedicated document/audio searches must reach their archives even when
+  // the creator requested only one media family, not a mixed-media bundle.
+  const [archiveTextSources, archiveAudioSources] = await Promise.all([
+    documentSearch || mixedMediaRequest ? searchInternetArchiveMedia(context.message, "texts") : Promise.resolve([]),
+    audioSearch || mixedMediaRequest ? searchInternetArchiveMedia(context.message, "audio") : Promise.resolve([])
+  ]);
   const openMediaSources = [...commonsImageSources, ...commonsSources, ...archiveSources, ...archiveTextSources, ...archiveAudioSources]
     .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
     .slice(0, 30);
@@ -9218,6 +9228,10 @@ async function synthesizeResearchFindings(query: string, research: ResearchResul
     if (sources.length >= 8) break;
     if (!sources.some(item => item.sourceNumber === candidate.sourceNumber)) sources.push(candidate);
   }
+  // Keep citation numbers aligned with the source cards shown in the workspace.
+  // The UI labels sources in their original array order, so synthesis must
+  // never cite a reordered list with stale indexes.
+  sources.sort((a, b) => a.sourceNumber - b.sourceNumber);
   if (!sources.length) return { summary: "NYX found no sources it could use to prepare a grounded summary. Try a narrower query." };
   const evidence = sources.map(({ source, sourceNumber }) => [
     "[S" + sourceNumber + "] " + safeString(source.title, 240),
