@@ -145,3 +145,8 @@ test("publisher extraction is isolated into small batches and URL-normalized", (
   assert.match(core, /extractedByUrl\.get\(normalizeResearchUrl\(item\.url\)\)/);
   assert.match(core, /other batches continue/);
 });
+
+test("publisher URL canonicalization removes www and trailing slashes", () => {
+  assert.match(core, /hostname\.toLowerCase\(\)\.replace\(\/\^www\\\.\/\, ""\)/);
+  assert.match(core, /pathname\.replace\(\/\\\/+\$\/\, ""\)/);
+});
