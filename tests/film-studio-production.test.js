@@ -2117,22 +2117,15 @@ test("studio handoffs run in production order and cannot complete without a save
 });
 
 
-test("explicit all-12-studio film requests try AI planning before deterministic work-order recovery", async () => {
-  const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.match(core, /type AIProvider = "groq" \| "openrouter" \| "local"/);
-  const planner = core.slice(
-    core.indexOf("async function generateNYXStructuredResponse"),
-    core.indexOf("function buildNYXResponseData(")
-  );
-  const providerCall = planner.indexOf("runNYXIntelligence(");
-  const localPlan = planner.indexOf("buildDeterministicAllStudioFallback(context)", providerCall + 1);
-  assert.ok(providerCall >= 0, "all-studio requests must attempt the configured AI planner");
-  assert.ok(localPlan > providerCall, "deterministic work order must remain a last-resort recovery");
-  assert.match(planner, /deterministic, registry-backed plan/);
-  assert.match(core, /no companion game, campaign, comedy or audiobook is invented/);
-  assert.match(core, /make\("research", "research_web"/);
+test("all-studio film requests use AI planning without substituting a deterministic Film work order", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const planner = core.slice(core.indexOf("async function generateNYXStructuredResponse"), core.indexOf("function buildNYXResponseData("));
+ assert.match(core, /type AIProvider = "groq" \| "openrouter" \| "local"/);
+ assert.match(planner, /runNYXIntelligence\(/);
+ assert.match(planner, /NYX could not produce a valid semantic execution plan/);
+ assert.doesNotMatch(planner, /buildDeterministicAllStudioFallback/);
+ assert.doesNotMatch(core, /make\("research", "research_web"/);
 });
-
 
 test("Character Studio falls back to a saved local PNG when Cloudflare image authentication fails", async () => {
   const engine = await read("../src/studios/CharacterCreationEngine.js");
@@ -2477,34 +2470,23 @@ test("local Film fallback preserves an explicit minute-based runtime", () => {
 });
 
 
-test("deterministic all-studio fallback creates the requested story instead of a NYX promotional montage", async () => {
-  const core = await read("../supabase/functions/nyx-core/index.ts");
-  const start = core.indexOf("function buildDeterministicAllStudioFallback");
-  const end = core.indexOf("function completeExplicitAllStudioExecutionPlan", start);
-  const planner = core.slice(start, end);
-  assert.match(planner, /scenePlan/);
-  assert.match(planner, /const narrationScript/);
-  assert.match(planner, /actual original story/);
-  assert.match(planner, /useCharacterReference: true/);
-  assert.match(planner, /create_timeline/);
-  assert.doesNotMatch(planner, /Welcome to NYX, the creative universe/);
-  assert.doesNotMatch(planner, /Studio Showcase/);
-  assert.doesNotMatch(planner, /smallBeginning|Kendi|Juma|seed no bigger|green shoot/i);
-  assert.match(planner, /creator's brief/);
+test("planner recovery never invents a story or Film scenes absent from the creator request", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function completeExplicitAllStudioExecutionPlan");
+ const end = core.indexOf("async function generateNYXStructuredResponse", start);
+ const planner = core.slice(start, end);
+ assert.match(planner, /return parsed/);
+ assert.doesNotMatch(planner, /scenePlan|narrationScript|create_timeline|Lead Character/);
 });
 
-
-test("partial all-studio plans receive only the missing real text deliverables", async () => {
-  const core = await read("../supabase/functions/nyx-core/index.ts");
-  const start = core.indexOf("function completeExplicitAllStudioExecutionPlan");
-  const end = core.indexOf("async function generateNYXStructuredResponse", start);
-  const completion = core.slice(start, end);
-  assert.match(completion, /fallbackDeliverables/);
-  assert.match(completion, /missingDeliverables/);
-  assert.match(completion, /existingDeliverables/);
-  assert.match(completion, /const deliverables = \[\.\.\.existingDeliverables, \.\.\.missingDeliverables\]/);
+test("partial studio plans remain as planned until semantic repair supplies real work", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function completeExplicitAllStudioExecutionPlan");
+ const end = core.indexOf("async function generateNYXStructuredResponse", start);
+ const completion = core.slice(start, end);
+ assert.match(completion, /return parsed/);
+ assert.doesNotMatch(completion, /fallbackDeliverables|missingDeliverables|create_timeline/);
 });
-
 
 test("Film handoffs keep written studio documents out of the picture track", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
