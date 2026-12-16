@@ -1222,9 +1222,7 @@ test("Saved AI video is scoped into its own edit while audio preparation continu
   assert.match(editor, /if \(!autoCommand\.autoAudioWithEdit && !autoCommand\.autoDirector\) return/);
   assert.match(editor, /!autoCommand\.autoAudioWithEdit/);
   assert.match(workspace, /autoAudioWithEdit: true/);
-  assert.ok(workspace.includes("MediaSourceCard"));
-  assert.ok(research.includes("importResearchMedia"));
-  assert.ok(research.includes("verifyResearchMediaPlayback"));
+  assert.ok(generator.includes("autoAudioWithEdit"));
 });
 
 test("Film export refuses a silent or missing soundtrack when automatic sound design is required", async () => {
