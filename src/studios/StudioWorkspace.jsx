@@ -2980,7 +2980,7 @@ export default function StudioWorkspace({
           setFilmEditCommand(nextFilmEditCommand);
         }
       }
-      if (studioExecutionQueueRef.current && !activeStudioOperationRef.current) {
+      if (studioExecutionQueueRef.current && !activeStudioOperationRef.current && !directVideoSearch) {
         dispatchNextStudioOperation();
       }
       setConversations(items => items.map(item => item.id === threadId ? { ...item, title: activeTitle, updated_at: new Date().toISOString() } : item));
