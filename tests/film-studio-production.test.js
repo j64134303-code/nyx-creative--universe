@@ -941,22 +941,23 @@ test("Research discovery includes subject-focused memes, GIFs and playable media
   assert.match(core, /all: "Research this subject across credible independent sources/);
   assert.match(core, /Compare independent sources, capture publication dates and authors/);
   assert.match(research, /\["memes","Memes & GIFs"\]/);
-  assert.match(research, /<img className="nyx-research-preview"/);
-  assert.match(research, /<video className="nyx-research-video" controls/);
-  assert.match(research, /directVideoPreview\(source\)/);
+  assert.match(research, /<MediaSourceCard source=/);
+  assert.match(research, /research\\.summary/);
 });
 
 test("Chat research source cards show discovered memes, images and video previews", async () => {
   const card = await read("../src/studios/MediaSourceCard.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const research = await read("../src/studios/ResearchProductionWorkspace.jsx");
-  assert.match(card, /source\?\.resourceType === "image"/);
-  assert.match(card, /source\?\.isMeme === true/);
-  assert.match(card, /<img src=\{source\.previewUrl \|\| source\.downloadUrl \|\| source\.url\}/);
+  assert.match(card, /source\\?\\.isMeme === true/);
+  assert.match(card, /<img src=\\{preview \\|\\| download\\}/);
   assert.match(card, /<video controls playsInline/);
-  assert.match(card, /youtube-nocookie\.com\/embed/);
-  assert.match(card, /imageImportAllowed/);
+  assert.match(card, /youtube-nocookie\\.com\\/embed/);
+  assert.match(card, /<audio controls/);
+  assert.match(card, /PDF preview/);
+  assert.match(card, /importAllowed/);
   assert.match(research, /function canImportResearchSource/);
+  assert.match(research, /<MediaSourceCard source=/);
   assert.match(workspace, /source\.resourceType === "image"/);
   assert.match(workspace, /importResearchMedia\(\{ projectId, studioId, mediaType: "image", source \}\)/);
   assert.match(workspace, /importDirectVideoUrl\(\{/);
