@@ -87,10 +87,10 @@ test("research handoffs are semantic and execute inside the requesting studio pr
  assert.ok(core.includes("function detectSupportingStudios(") && core.includes("return [];"));
  assert.doesNotMatch(core,/STUDIO_KEYWORDS|getStudioMatchScore|matchedKeyword/);
  assert.ok(workspace.includes('hasStudioExecutionOperation(studioExecution, "research")'));
- assert.match(workspace,/requestingStudioId=\{studioExecution\?\.studioId === "research" \? "research" : studioId\}/);
- assert.match(research,/operation\.parameters\?\.importMedia === true/);
+ assert.match(workspace,/requestingStudioId=\{studioExecution\?\.requestingStudioId \|\| studioId\}/);
+ assert.match(research,/operation\.parameters\?\.importMedia===true/);
  assert.doesNotMatch(research,/explicitlyRequestsImport=.*test\(nextQuery\)/);
- assert.match(research,/studioId:requestingStudioId/);
+ assert.match(research,/studioId:effectiveRequestingStudioId/);
  assert.match(research,/confirmStudioAssetHandoff\(onProjectSaved, verifiedAsset,sourceExecutionId\)/);
  assert.match(research,/onOperationCompleted\?\.\(\{studioId:"research",operation:operation\.operation,executionId:execution\.id\}\)/);
  assert.match(workspace,/operation\.studioId === "research" && operation\.parameters\?\.importMedia === true/);
