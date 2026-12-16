@@ -2477,6 +2477,11 @@ test("Natural-language video searches bypass the planner and return only matchin
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(workspace, /const directVideoSearch =/);
+  const recoveryNotice = workspace.slice(
+    workspace.indexOf("Saved production runs are never dispatched"),
+    workspace.indexOf("Keep a pending production command across refreshes")
+  );
+  assert.doesNotMatch(recoveryNotice, /dispatchNextStudioOperation/);
   assert.match(workspace, /action: "studio_research".*searchType: "videos"/);
   assert.match(workspace, /source\?\.resourceType === "video"/);
   assert.match(workspace, /Found " \+ videoSources\.length \+ " relevant video result/);
