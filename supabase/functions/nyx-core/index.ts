@@ -2953,7 +2953,7 @@ async function createResearchResult(
       })
       .filter((item: ResearchSource | null): item is ResearchSource => Boolean(item))
       .slice(0, 20);
-    const sources = [...commonsImageSources, ...commonsSources, ...archiveSources, ...tavilySources, ...tavilyImages]
+    const sources = [...commonsImageSources, ...commonsSources, ...archiveSources, ...archiveTextSources, ...archiveAudioSources, ...tavilySources, ...tavilyImages]
       .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
       .filter(source => !videoOnlySearch || source.resourceType === "video")
       .filter(source => !memeSearch || mixedMediaRequest || source.isMeme === true || (/\b(?:and|plus|also)\b[\s\S]{0,30}\b(?:videos?|clips?)\b|\b(?:videos?|clips?)\b[\s\S]{0,30}\b(?:and|plus|also)\b/i.test(context.message) && source.resourceType === "video"))
