@@ -201,7 +201,7 @@ export function createResearchAdapter():StudioAdapter{
       });
      }
      if(!shared)return fail("SHARED_RESEARCH_UNAVAILABLE","The shared NYX Research & Discovery service is not connected.");
-     const allowedDomains:ResearchDomain[]=["facts","science","history","culture","market","technical","creative_reference","visual_reference","existing_video","existing_image","existing_audio","datasets","licensing","platform_trends","other"];
+     const allowedDomains:ResearchDomain[]=["facts","science","history","culture","market","technical","creative_reference","visual_reference","places","attractions","existing_video","existing_image","existing_audio","datasets","licensing","platform_trends","other"];
      const requestedDomain=context.operation.inputs.researchDomain;
      const researchDomain=typeof requestedDomain==="string"&&allowedDomains.includes(requestedDomain as ResearchDomain)?requestedDomain as ResearchDomain:"other";
      const evidence=await shared.investigate({
