@@ -44,6 +44,29 @@ test("media discovery returns inspected direct video files and accepts near-targ
  }finally{globalThis.fetch=originalFetch;}
 });
 
+test("media discovery runs multiple Brain-planned queries and deduplicates the same scenery image",async()=>{
+ const originalFetch=globalThis.fetch;let searchCount=0;let planned=0;
+ globalThis.fetch=async(url)=>{
+  const value=String(url);
+  if(value.includes("commons.wikimedia.org")){
+   searchCount++;
+   const pageId=searchCount===1?41:42;
+   const page={pageid:pageId,title:"File:Scenic landscape "+pageId+".jpg",imageinfo:[{url:"https://upload.wikimedia.org/example/landscape-"+pageId+".jpg",mime:"image/jpeg",size:12000,width:1600,height:900,extmetadata:{ImageDescription:{value:"A scenic landscape."},LicenseShortName:{value:"CC BY 4.0"},LicenseUrl:{value:"https://creativecommons.org/licenses/by/4.0/"}}}]};
+   const pages=searchCount===2?{"41":{...page,pageid:41,title:"File:Scenic landscape 41.jpg",imageinfo:[{...page.imageinfo[0],url:"https://upload.wikimedia.org/example/landscape-41.jpg"}]},"42":page}:{[String(pageId)]:page};
+   return new Response(JSON.stringify({query:{pages}}),{status:200});
+  }
+  if(value.includes("archive.org/advancedsearch.php"))return new Response(JSON.stringify({response:{docs:[]}}),{status:200});
+  throw new Error("Unexpected request: "+value);
+ };
+ try{
+  const provider=createCommonsArchiveMediaProvider(fallback,{planQueries:async request=>{planned++;assert.equal(request.domain,"existing_image");return ["Amboseli scenic views","Amboseli national park landscape photography"];}});
+  const service=createResearchDiscoveryService(provider);
+  const found=await service.discoverMedia({task:"Find scenery in Amboseli",domain:"existing_image",studioId:"film",purpose:"Find scenic images",media:{kind:"image"}});
+  assert.equal(planned,1);assert.equal(searchCount,2);assert.equal(found.length,2);
+  assert.equal(new Set(found.map(item=>item.id)).size,2);
+ }finally{globalThis.fetch=originalFetch;}
+});
+
 test("media discovery rejects videos without duration when duration was requested",async()=>{
  const originalFetch=globalThis.fetch;
  globalThis.fetch=async(url)=>String(url).includes("commons.wikimedia.org")
