@@ -590,7 +590,7 @@ test("Comedy and Audiobook accept complete assigned text when planner deliverabl
 
 test("Film command is attached before the specialist queue starts so final render cannot be skipped by a queue race",()=>{
  const assignment=workspace.indexOf("studioExecutionQueueRef.current.filmCommand = nextFilmEditCommand");
- const dispatch=workspace.indexOf("if (studioExecutionQueueRef.current && !activeStudioOperationRef.current && !directVideoSearch)",assignment);
+ const dispatch=workspace.indexOf("if (studioExecutionQueueRef.current && !activeStudioOperationRef.current && !directMediaSearch)",assignment);
  assert.ok(assignment>=0 && dispatch>assignment);
  assert.match(workspace,/conversationId: queue\.conversationId \|\| null/);
 });
