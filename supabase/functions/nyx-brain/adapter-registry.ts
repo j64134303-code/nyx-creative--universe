@@ -1,0 +1,34 @@
+import type { StudioAdapter, StudioId } from "./contracts.ts";
+import { STUDIO_IDS } from "./studio-catalog.ts";
+
+const adapters = new Map<StudioId, StudioAdapter>();
+
+export function registerStudioAdapter(adapter: StudioAdapter): void {
+  if (!STUDIO_IDS.includes(adapter.studioId)) throw new Error(`Unknown NYX studio: ${adapter.studioId}`);
+  if (!adapter.version?.trim()) throw new Error(`Adapter ${adapter.studioId} must declare a version.`);
+  if (adapters.has(adapter.studioId)) throw new Error(`Adapter ${adapter.studioId} is already registered.`);
+  const capabilityIds = new Set<string>();
+  for (const capability of adapter.capabilities) {
+    if (capability.studioId !== adapter.studioId) throw new Error(`Capability ${capability.id} belongs to another studio.`);
+    if (capabilityIds.has(capability.id)) throw new Error(`Duplicate capability ${capability.id}.`);
+    capabilityIds.add(capability.id);
+  }
+  adapters.set(adapter.studioId, adapter);
+}
+
+export function getStudioAdapter(studioId: StudioId): StudioAdapter | undefined {
+  return adapters.get(studioId);
+}
+
+export function listRegisteredAdapters(): StudioId[] {
+  return STUDIO_IDS.filter(id => adapters.has(id));
+}
+
+export function assertAdapterCanRun(studioId: StudioId, capabilityId: string): StudioAdapter {
+  const adapter = adapters.get(studioId);
+  if (!adapter) throw new Error(`Studio ${studioId} has no verified NYX Brain adapter yet.`);
+  if (!adapter.capabilities.some(capability => capability.id === capabilityId)) {
+    throw new Error(`Studio ${studioId} does not expose capability ${capabilityId}.`);
+  }
+  return adapter;
+}
