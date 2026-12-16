@@ -131,7 +131,11 @@ export function createOpenStreetMapPlacesProvider(
 
   return {
     async discover(request) {
-      if (isPlaceDomain(request.domain)) return (await search(request)).map(({placeMetadata:_place,...source})=>source);
+      if (isPlaceDomain(request.domain)) {
+        const osm = (await search(request)).map(({placeMetadata:_place,...source})=>source);
+        const external = await fallback.discover(request).catch(() => []);
+        return [...osm,...external];
+      }
       return fallback.discover(request);
     },
     async inspect(source,request) {
@@ -140,15 +144,23 @@ export function createOpenStreetMapPlacesProvider(
     },
     async synthesize(request,sources) {
       if (isPlaceDomain(request.domain)) {
+        const osmSources = sources.filter(source=>source.domain==="openstreetmap.org");
+        const externalSources = sources.filter(source=>source.domain!=="openstreetmap.org");
+        const external = externalSources.length
+          ? await fallback.synthesize(request,externalSources)
+          : {findings:[],disagreements:[],gaps:["No independent official or editorial place sources were available from the factual research provider."]};
         return {
-          findings: sources.map(source=>({
-            claim: source.title + ": " + source.contentSummary,
-            sourceIds: [source.id],
-            confidence: "medium" as const,
-            caveat: "Catalogue data is a discovery lead. Confirm opening status, access rules, prices, seasonal restrictions and safety with the attraction's official source before visiting."
-          })),
-          disagreements: [],
-          gaps: sources.length ? ["OpenStreetMap listings do not independently confirm current opening status, ticket prices, accessibility or visitor restrictions."] : ["No named, geolocated place records passed the discovery checks."]
+          findings: [
+            ...osmSources.map(source=>({
+              claim: source.title + ": " + source.contentSummary,
+              sourceIds: [source.id],
+              confidence: "medium" as const,
+              caveat: "Catalogue data is a discovery lead. Confirm opening status, access rules, prices, seasonal restrictions and safety with the attraction's official source before visiting."
+            })),
+            ...external.findings
+          ],
+          disagreements: external.disagreements,
+          gaps: [...external.gaps,"OpenStreetMap listings do not independently confirm current opening status, ticket prices, accessibility or visitor restrictions."]
         };
       }
       return fallback.synthesize(request,sources);
