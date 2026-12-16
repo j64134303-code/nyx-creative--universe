@@ -53,7 +53,7 @@ The new endpoint currently supports authenticated interpretation and planning, b
 Run the isolated Brain tests with:
 
 ```sh
-node --test tests/nyx-brain-graph.test.js tests/nyx-brain-workflows.test.js tests/nyx-brain-scheduler.test.js tests/nyx-brain-delivery.test.js
+node --test tests/nyx-brain-graph.test.js tests/nyx-brain-workflows.test.js tests/nyx-brain-scheduler.test.js tests/nyx-brain-delivery.test.js tests/nyx-brain-adapter-kit.test.js tests/nyx-brain-research-provider.test.js
 ```
 
 The GitHub workflow also parses the new Deno modules and builds the existing app without deploying it.
