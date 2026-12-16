@@ -125,6 +125,10 @@ create policy "NYX Brain owners manage deliverables" on public.nyx_brain_deliver
     select 1 from public.nyx_brain_runs r where r.id=run_id and r.user_id=auth.uid()
   )) with check(auth.uid()=user_id and exists(
     select 1 from public.nyx_brain_runs r where r.id=run_id and r.user_id=auth.uid()
+  ) and (
+    project_asset_id is null or exists(
+      select 1 from public.nyx_project_assets a where a.id=project_asset_id and a.user_id=auth.uid()
+    )
   ));
 
 drop trigger if exists nyx_brain_runs_updated_at on public.nyx_brain_runs;
