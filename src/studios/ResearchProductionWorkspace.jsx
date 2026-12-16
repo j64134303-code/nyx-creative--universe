@@ -140,7 +140,6 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
     onOperationFailed?.({studioId:"research",operation:operation.operation,executionId:execution.id,error:message,message:"Research could not complete its evidence and project handoff."});
    }finally{setBusy(false);}
   })();
-  return()=>{cancelled=true;};
  },[execution,studioId,requestingStudioId,projectId,onProjectSaved,onOperationCompleted,onOperationFailed]);
  const search=async()=>{
   setError("");setStatus("");setResults(null);
