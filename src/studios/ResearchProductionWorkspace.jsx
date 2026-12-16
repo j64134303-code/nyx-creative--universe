@@ -151,7 +151,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
  {results&&<><div className="nyx-research-status">{status}</div>{results.summary&&<div className="nyx-research-analysis"><strong>NYX analysis</strong><div style={{whiteSpace:"pre-wrap",fontSize:12,lineHeight:1.6,marginTop:7}}>{results.summary}</div>{results.summaryProvider&&<div className="nyx-research-meta">Analysis: {results.summaryProvider}</div>}</div>}{sourceList.map((source,index)=>{
   const item=imports[source.url]||{};
   return <div className="nyx-research-result" key={source.url||index}>
-    <MediaSourceCard source={source} onImport={projectId?value=>importOne(value).catch(err=>setError(err.message||"Media import failed.")):undefined} importing={["downloading","verifying"].includes(item.state)}/>
+    <MediaSourceCard source={source} sourceNumber={index + 1} onImport={projectId?value=>importOne(value).catch(err=>setError(err.message||"Media import failed.")):undefined} importing={["downloading","verifying"].includes(item.state)}/>
     {item.message&&<div className={item.state==="error"?"nyx-research-error":"nyx-research-meta"}>{item.message}</div>}
   </div>;
  })}{!sourceList.length&&<p>No sources were returned. Try a narrower or differently worded query.</p>}<button type="button" disabled={saving||!projectId} onClick={save}>{saving?"Saving…":"Save research report in NYX"}</button></>}
