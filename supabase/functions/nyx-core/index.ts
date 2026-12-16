@@ -2176,11 +2176,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
         "(" + batch.map(name => '"' + name + '"').join(" OR ") + ") (" +
         KENYA_EVENT_SEARCH_TERMS.slice((index % 3) * 5, (index % 3) * 5 + 8).join(" OR ") +
         ") filetype:video")
-    : [...new Set([
-        terms.join(" ") + " filetype:video",
-        (isKenyaRequest ? "Kenya " : "") + topicTerms.slice(0, 4).join(" ") + " filetype:video",
-        ...(isKenyaEventRequest ? ["Kenya protests filetype:video", "Kenya demonstrations filetype:video", "Kenya police response filetype:video"] : [])
-      ])].filter(Boolean);
+    : [...new Set(terms.slice(0, 8).map(term => term + " filetype:video"))];
 
   const queryResults = await Promise.all(searchTerms.map(async (term) => {
     try {
@@ -2272,8 +2268,8 @@ async function searchCommonsImages(message: string): Promise<ResearchSource[]> {
   if (!terms.length) return [];
   const endpoint = "https://commons.wikimedia.org/w/api.php";
   const queries = [...new Set([
-    terms.join(" ") + " filetype:bitmap",
-    terms.slice(0, 5).join(" ") + " photograph"
+    ...terms.slice(0, 8).map(term => term + " filetype:bitmap"),
+    ...terms.slice(0, 5).map(term => term + " photograph")
   ])];
   const pages = await Promise.all(queries.map(async query => {
     try {
