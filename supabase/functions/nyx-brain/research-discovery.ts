@@ -8,7 +8,7 @@ import type { StudioId } from "./contracts.ts";
 
 export type ResearchDomain =
   | "facts" | "science" | "history" | "culture" | "market"
-  | "technical" | "creative_reference" | "visual_reference"
+  | "technical" | "creative_reference" | "visual_reference" | "places" | "attractions"
   | "existing_video" | "existing_image" | "existing_audio"
   | "datasets" | "licensing" | "platform_trends" | "other";
 
