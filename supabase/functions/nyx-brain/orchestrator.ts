@@ -17,13 +17,14 @@ export interface NYXRequestRuntimeHooks {
 }
 
 export interface NYXRequestResult {
-  status: "capability_gap"|"completed"|"partially_completed"|"waiting_approval"|"blocked"|"failed"|"cancelled";
+  status: "capability_gap"|"planning_review_failed"|"completed"|"partially_completed"|"waiting_approval"|"blocked"|"failed"|"cancelled";
   intent: Awaited<ReturnType<PlannerModel["interpret"]>>;
   plan?: WorkPlan;
   execution?: SchedulerResult;
   projectId?: string;
   runId?: string;
   unresolvedCapabilityGaps?: Array<{requirement:string;reason:string;alternative?:string}>;
+  planReview?: Awaited<ReturnType<PlannerModel["reviewPlan"]>>;
 }
 
 /**
@@ -46,9 +47,21 @@ export async function runNYXRequest(input:{
     availableStudios:capabilities,
     relevantProjectContext:input.relevantProjectContext
   });
-  const proposed=await input.model.plan({intent,capabilities});
+  let proposed=await input.model.plan({intent,capabilities});
   if(!Array.isArray(proposed.operations)||proposed.operations.length===0){
     return {status:"capability_gap",intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[]};
+  }
+  let planReview=await input.model.reviewPlan({intent,proposedPlan:proposed,capabilities});
+  if(!planReview.approved||!planReview.collaborationValid){
+    const feedback=[...planReview.issues,...planReview.missingRequirements.map(item=>"Missing requirement: "+item),...planReview.unnecessaryStudios.map(item=>"Remove unnecessary studio: "+item)].join("\\n");
+    proposed=await input.model.plan({intent,capabilities,reviewFeedback:feedback});
+    if(!Array.isArray(proposed.operations)||proposed.operations.length===0){
+      return {status:"capability_gap",intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[],planReview};
+    }
+    planReview=await input.model.reviewPlan({intent,proposedPlan:proposed,capabilities});
+    if(!planReview.approved||!planReview.collaborationValid){
+      return {status:"planning_review_failed",intent,planReview,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[]};
+    }
   }
 
   const runId=crypto.randomUUID();
@@ -94,7 +107,7 @@ export async function runNYXRequest(input:{
       }
     };
     await appendRunEvent(input.client,input.userId,finalEvent,persisted.operationIds);
-    return {status:finalStatus,intent,plan,execution,projectId,runId};
+    return {status:finalStatus,intent,plan,planReview,execution,projectId,runId};
   }catch(error){
     await updateRunStatus(input.client,input.userId,runId,"failed");
     throw error;
