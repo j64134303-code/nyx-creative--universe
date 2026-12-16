@@ -1549,7 +1549,7 @@ test("NYX interprets one authoritative execution plan before Research or studio 
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const handler = core.slice(core.indexOf("async function handleNYXRequest("));
   const planning = handler.indexOf("const planningResult = await generateNYXStructuredResponse(");
-  const research = handler.indexOf("research = await createResearchResult(true, context, client)");
+  const research = handler.indexOf("research = await createResearchResult(true, context, client, false, true)");
   assert.ok(planning >= 0 && research > planning);
   assert.doesNotMatch(handler, /await persistStudioTaskPlan\(client, context, orchestration\)/);
   assert.doesNotMatch(handler, /await executeStudioCollaboration\(/);
