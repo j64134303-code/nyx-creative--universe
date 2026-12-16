@@ -187,6 +187,14 @@ export interface StudioAdapter {
   classifyFailure(error: unknown): { code: string; retryable: boolean; recoveryHint?: string };
 }
 
+export interface PlanReview {
+  approved: boolean;
+  issues: string[];
+  missingRequirements: string[];
+  unnecessaryStudios: StudioId[];
+  collaborationValid: boolean;
+}
+
 export interface PlannerModel {
   interpret(input: {
     message: string;
@@ -198,7 +206,9 @@ export interface PlannerModel {
     intent: IntentFrame;
     capabilities: StudioCapability[];
     priorResults?: StudioOperationResult[];
+    reviewFeedback?: string;
   }): Promise<Omit<WorkPlan, "executionWaves">>;
+  reviewPlan(input: { intent: IntentFrame; proposedPlan: Omit<WorkPlan, "executionWaves">; capabilities: StudioCapability[] }): Promise<PlanReview>;
 }
 
 export interface RunEvent {
