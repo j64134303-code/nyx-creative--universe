@@ -787,8 +787,9 @@ test("explicit resume without an active project searches saved runs before creat
  assert.match(workspace,/No new project or production run was created/);
 });
 
-test("direct image requests route to the real Character Studio renderer when the planner returns no operations",()=>{
+test("direct image requests always route to the real Character Studio renderer when the planner omits its image operation",()=>{
  assert.match(workspace,/const explicitImageRequest =/);
+ assert.match(workspace,/if \(explicitImageRequest && !hasCharacterImageOperation\) \{/);
  assert.match(workspace,/imageMode: "creative"/);
  assert.match(workspace,/width: 1024/);
  assert.match(workspace,/height: 576/);
