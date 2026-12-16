@@ -4,13 +4,14 @@ import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
-test("all-studio requests attempt the configured AI planner before deterministic recovery", async () => {
-  const core = await read("../supabase/functions/nyx-core/index.ts");
-  const planner = core.slice(core.indexOf("async function generateNYXStructuredResponse"), core.indexOf("function ", core.indexOf("async function generateNYXStructuredResponse") + 20));
-  assert.match(planner, /Always ask the configured AI planner/);
-  assert.match(planner, /runNYXIntelligence\(/);
-  assert.match(planner, /buildDeterministicAllStudioFallback\(context\)/);
-  assert.doesNotMatch(planner.slice(0, planner.indexOf("let result = await runNYXIntelligence")), /providerCallsSkipped:\s*true/);
+test("all requests use the semantic AI planner and never skip it for a keyword fallback", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const planner = core.slice(core.indexOf("async function generateNYXStructuredResponse"), core.indexOf("function ", core.indexOf("async function generateNYXStructuredResponse") + 20));
+ assert.match(planner, /Always ask the configured AI planner/);
+ assert.match(planner, /runNYXIntelligence\(/);
+ assert.match(planner, /parseNYXOutput\(result\.content\)/);
+ assert.doesNotMatch(planner, /buildDeterministicAllStudioFallback/);
+ assert.doesNotMatch(planner.slice(0, planner.indexOf("let result = await runNYXIntelligence")), /providerCallsSkipped:\s*true/);
 });
 
 test("Tavily receives a bounded complete query after research directives are appended", async () => {
