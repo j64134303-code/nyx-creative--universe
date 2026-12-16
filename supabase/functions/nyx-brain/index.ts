@@ -136,66 +136,6 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     return json({success:true,playbackVerified:true,contentVerified:visual.verified,assessment:contentVerification,runCompleted:allFinished&&visual.verified,assetId,runId},200,headers);
   }
 
-
-    const assetId=typeof body.assetId==="string"?body.assetId:"";
-    const runId=typeof body.runId==="string"?body.runId:"";
-    const operationKey=typeof body.operationKey==="string"?body.operationKey:"";
-    if(!assetId||!runId||!operationKey)return json({error:"A saved asset, run and operation are required."},400,headers);
-    const asset=await supabase.from("nyx_project_assets").select("id,metadata,mime_type")
-      .eq("id",assetId).eq("user_id",data.user.id).maybeSingle();
-    if(asset.error||!asset.data)return json({error:"NYX could not verify ownership of the imported media."},404,headers);
-    const metadata=asset.data.metadata||{};
-    if(metadata.playbackVerified!==true||metadata.playbackVerification!=="stored-file-browser-decoded-and-seeked"){
-      return json({error:"The saved media has not passed browser decode and seek verification."},409,headers);
-    }
-    const expected=Number(metadata.expectedDurationSeconds||0),actual=Number(metadata.durationSeconds||0);
-    if(expected>0&&actual>0&&Math.abs(expected-actual)>Math.max(3,Math.round(expected*0.1))){
-      return json({error:"The browser playback duration does not match the requested media duration."},409,headers);
-    }
-    const manifest=await supabase.from("nyx_brain_deliverables").select("id,operation_id,verification")
-      .eq("project_asset_id",assetId).eq("run_id",runId).eq("user_id",data.user.id).maybeSingle();
-    if(manifest.error||!manifest.data)return json({error:"NYX could not find the Brain deliverable record for this asset."},404,headers);
-    const operation=await supabase.from("nyx_brain_operations").select("id,result,status")
-      .eq("run_id",runId).eq("operation_key",operationKey).eq("user_id",data.user.id).maybeSingle();
-    if(operation.error||!operation.data)return json({error:"NYX could not find the Brain operation for this media import."},404,headers);
-    if(manifest.data.operation_id&&manifest.data.operation_id!==operation.data.id)return json({error:"The media asset is linked to a different Brain operation."},403,headers);
-    const playbackCheck={name:"browser_playback",passed:true,detail:"The stored video was decoded, a frame was loaded and seeking succeeded in the creator's browser."};
-    const oldVerification=manifest.data.verification||{};
-    const verification={...oldVerification,passed:true,complete:true,pendingChecks:[],verifiedAt:new Date().toISOString(),
-      checks:[...(oldVerification.checks||[]).filter((item:any)=>item.name!=="browser_playback"),playbackCheck]};
-    const saveManifest=await supabase.from("nyx_brain_deliverables").update({verification})
-      .eq("id",manifest.data.id).eq("user_id",data.user.id);
-    if(saveManifest.error)return json({error:"Playback passed, but NYX could not save the verification record."},500,headers);
-    const updateNested=(value:any):any=>{
-      if(Array.isArray(value))return value.map(updateNested);
-      if(!value||typeof value!=="object")return value;
-      if(value.id===assetId)return {...value,metadata:{...(value.metadata||{}),playbackVerified:true,playbackVerification:"stored-file-browser-decoded-and-seeked",durationSeconds:actual}};
-      return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,updateNested(item)]));
-    };
-    const prior=operation.data.result||{};
-    const checks=[...((prior.quality?.checks)||[]).filter((item:any)=>item.name!=="browser_playback"),playbackCheck];
-    const allChecksPassed=checks.every((item:any)=>item.passed===true);
-    const updatedResult={...updateNested(prior),status:allChecksPassed?"completed":"failed",quality:{passed:allChecksPassed,checks}};
-    const saveOperation=await supabase.from("nyx_brain_operations")
-      .update({status:allChecksPassed?"completed":"failed",result:updatedResult,error:allChecksPassed?null:{code:"QUALITY_GATE_FAILED",message:"A required verification check remains incomplete."},finished_at:new Date().toISOString()})
-      .eq("id",operation.data.id).eq("user_id",data.user.id);
-    if(saveOperation.error)return json({error:"Playback passed, but NYX could not update the operation status."},500,headers);
-    const remaining=await supabase.from("nyx_brain_operations").select("status")
-      .eq("run_id",runId).eq("user_id",data.user.id);
-    if(remaining.error)return json({error:"Playback was verified, but NYX could not refresh the run status."},500,headers);
-    const allFinished=Array.isArray(remaining.data)&&remaining.data.length>0&&remaining.data.every((item:any)=>["completed","skipped"].includes(item.status));
-    if(allFinished){
-      const runUpdate=await supabase.from("nyx_brain_runs").update({status:"completed",finished_at:new Date().toISOString()})
-        .eq("id",runId).eq("user_id",data.user.id);
-      if(runUpdate.error)return json({error:"Playback was verified, but NYX could not finalize the run."},500,headers);
-      await supabase.from("nyx_brain_events").insert({run_id:runId,operation_id:operation.data.id,user_id:data.user.id,
-        event_type:"verification_passed",payload:{assetId,check:"browser_playback"}});
-      await supabase.from("nyx_brain_events").insert({run_id:runId,user_id:data.user.id,
-        event_type:"run_completed",payload:{status:"completed",completionGate:"browser_playback"}});
-    }
-    return json({success:true,playbackVerified:true,runCompleted:allFinished,assetId,runId},200,headers);
-  }
-
   const attachments=Array.isArray(body.attachments)?body.attachments.slice(0,12).filter((item:any)=>item&&typeof item==="object").map((item:any)=>({
     name:typeof item.name==="string"?item.name.slice(0,120):"voice-note",
     mimeType:typeof item.mimeType==="string"?item.mimeType.slice(0,120):"",
