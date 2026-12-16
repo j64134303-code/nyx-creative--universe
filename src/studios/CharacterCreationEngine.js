@@ -54,10 +54,10 @@ function localCharacterReference({ projectId, characterName, prompt, characterBi
   }, "image/png"));
 }
 
-export async function generateCharacterReference({ projectId, characterName, prompt, characterBible = {}, referenceAssetIds = [] }) {
+export async function generateCharacterReference({ projectId, characterName, prompt, characterBible = {}, referenceAssetIds = [], imageMode = "character-reference", width = 448, height = 448 }) {
   if (!projectId) throw new Error("Select a saved NYX project before creating a character.");
   const { data, error } = await supabase.functions.invoke("nyx-core", {
-    body: { action: "character_generate_image", projectId, characterName, prompt, characterBible, referenceAssetIds }
+    body: { action: "character_generate_image", projectId, characterName, prompt, characterBible, referenceAssetIds, imageMode, width, height }
   });
   if (error) {
     let detail = error.message || "NYX could not generate the character reference.";
@@ -72,7 +72,7 @@ export async function generateCharacterReference({ projectId, characterName, pro
       } catch {}
     }
     detail = String(detail).replace(/Bearer\s+\S+/gi, "Bearer [redacted]").slice(0, 500);
-    if (/HTTP\s+401|HTTP\s+403|authentication|unauthori[sz]ed|not configured/i.test(detail)) {
+    if (imageMode !== "creative" && /HTTP\s+401|HTTP\s+403|authentication|unauthori[sz]ed|not configured/i.test(detail)) {
       return localCharacterReference({ projectId, characterName, prompt, characterBible });
     }
     throw new Error(detail);
@@ -80,7 +80,7 @@ export async function generateCharacterReference({ projectId, characterName, pro
   if (!data?.success || !data?.asset?.id) {
     const detail = String(data?.error || data?.message || "NYX did not confirm that the character image was saved.")
       .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]").slice(0, 500);
-    if (/HTTP\\s+401|HTTP\\s+403|authentication|unauthori[sz]ed|not configured/i.test(detail)) {
+    if (imageMode !== "creative" && /HTTP\\s+401|HTTP\\s+403|authentication|unauthori[sz]ed|not configured/i.test(detail)) {
       return localCharacterReference({ projectId, characterName, prompt, characterBible });
     }
     throw new Error(detail);
