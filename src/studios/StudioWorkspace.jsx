@@ -982,7 +982,6 @@ export default function StudioWorkspace({
         studioExecutionQueueRef.current = null;
         setStudioExecution(null);
       }
-      setStudioRecoveryPulse(value => value + 1);
     };
     window.addEventListener("pageshow", resumeInterruptedRun);
     window.addEventListener("online", resumeInterruptedRun);
