@@ -103,6 +103,7 @@ export async function executeWorkPlan(
         const abort=()=>controller.abort(context.signal.reason);
         context.signal.addEventListener("abort",abort,{once:true});
         let timeout: ReturnType<typeof setTimeout> | undefined;
+        const abortError=new Promise<never>((_,reject)=>controller.signal.addEventListener("abort",()=>reject(controller.signal.reason||new Error("Studio operation cancelled.")),{once:true}));
         const timeoutError=new Promise<never>((_,reject)=>{
           timeout=setTimeout(()=>{const error=new Error("Studio operation timed out.");controller.abort(error);reject(error);},op.timeoutMs);
         });
@@ -112,7 +113,7 @@ export async function executeWorkPlan(
             userId:context.userId,projectId:context.projectId,runId:plan.runId,
             operation:op,intent:context.intent,inputs,signal:controller.signal
           };
-          let result=await Promise.race([adapter.execute(executionContext),timeoutError]);
+          let result=await Promise.race([adapter.execute(executionContext),timeoutError,abortError]);
           if(result.operationId!==op.id||result.studioId!==op.studioId) throw new Error("Studio adapter returned an operation identity mismatch.");
           if(result.status==="completed") result=await adapter.verify(result,plan.intent.acceptanceCriteria);
           if(result.status==="completed"&&!result.quality.passed){
