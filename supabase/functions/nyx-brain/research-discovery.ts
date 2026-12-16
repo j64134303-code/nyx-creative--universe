@@ -44,7 +44,7 @@ export interface InspectedSource extends DiscoveredSource {
   claims:Array<{claim:string;supportingText:string;location?:string}>;
   mediaMetadata?:{durationSeconds?:number;width?:number;height?:number;mimeType?:string;playable?:boolean};
   mediaFileUrl?:string;
-  rights:{status:"verified"|"restricted"|"unknown";license?:string;attribution?:string;notes:string};
+  rights:{status:"verified"|"restricted"|"unknown";license?:string;licenseUrl?:string;attribution?:string;notes:string};
   inspectionChecks:Array<{name:string;passed:boolean;detail:string}>;
 }
 
