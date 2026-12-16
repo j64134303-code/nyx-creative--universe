@@ -490,8 +490,8 @@ test("engine diagnostics distinguish connected local renderers from missing exte
  assert.match(handler,/id: "audio-production"[\s\S]*status: "built_in_unverified"/);
  assert.match(handler,/id: "animation-render"[\s\S]*status: "built_in_unverified"/);
  assert.match(handler,/id: "game-build"[\s\S]*status: "built_in_unverified"/);
-  assert.match(handler,/id: "character-image-generation"[\s\S]*cloudflareAIStatus/);
- assert.match(handler,/id: "book-production"[\s\S]*aiSpecialistConfigured/);
+  assert.match(handler,/id: "character-image-generation"[\s\S]*\.\.\.cloudflare/);
+ assert.match(handler,/id: "book-production"[\s\S]*groq\.status/);
   assert.equal(handler.includes('id: "music-generation", status: "not_implemented"'), false);
 });
 
