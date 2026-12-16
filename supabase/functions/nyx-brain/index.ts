@@ -84,7 +84,7 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     if(manifest.data.operation_id&&manifest.data.operation_id!==operation.data.id)return json({error:"The media asset is linked to a different Brain operation."},403,headers);
     const playbackCheck={name:"browser_playback",passed:true,detail:"The stored video was decoded, a frame was loaded and seeking succeeded in the creator's browser."};
     const oldVerification=manifest.data.verification||{};
-    const verification={...oldVerification,passed:true,verifiedAt:new Date().toISOString(),
+    const verification={...oldVerification,passed:true,complete:true,pendingChecks:[],verifiedAt:new Date().toISOString(),
       checks:[...(oldVerification.checks||[]).filter((item:any)=>item.name!=="browser_playback"),playbackCheck]};
     const saveManifest=await supabase.from("nyx_brain_deliverables").update({verification})
       .eq("id",manifest.data.id).eq("user_id",data.user.id);
