@@ -34,6 +34,11 @@ function safeFileName(value: string): string {
   return safe || "nyx-deliverable.bin";
 }
 
+async function sha256Hex(bytes:Uint8Array):Promise<string>{
+  const digest=await crypto.subtle.digest("SHA-256",bytes);
+  return [...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
+}
+
 function canPreview(mime: string): boolean {
   return mime.startsWith("image/") || mime.startsWith("audio/") || mime.startsWith("video/") ||
     mime === "application/pdf" || mime.startsWith("text/");
@@ -59,6 +64,7 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
   const assetId = crypto.randomUUID();
   const fileName = safeFileName(input.fileName);
   const storagePath = `${input.userId}/${input.projectId}/${assetId}-${fileName}`;
+  const contentSha256=await sha256Hex(input.bytes);
   const upload = await client.storage.from(BUCKET).upload(storagePath,input.bytes,{
     contentType:input.mimeType,upsert:false,cacheControl:"3600"
   });
@@ -70,7 +76,7 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
       id:assetId,project_id:input.projectId,user_id:input.userId,studio_id:input.studioId,
       asset_type:input.kind,storage_bucket:BUCKET,storage_path:storagePath,file_name:fileName,
       mime_type:input.mimeType,size_bytes:input.bytes.byteLength,
-      metadata:{...(input.metadata||{}),nyxBrainVersion:"2.0.0",runId:input.runId,operationId:input.operationId}
+      metadata:{...(input.metadata||{}),nyxBrainVersion:"2.0.0",runId:input.runId,operationId:input.operationId,contentSha256}
     }).select("id").single();
     if(assetInsert.error) throw new Error("Project asset record could not be saved: "+assetInsert.error.message);
     projectAssetId=assetInsert.data.id;
@@ -78,6 +84,9 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
     const downloadBlob = await client.storage.from(BUCKET).download(storagePath);
     if(downloadBlob.error || !downloadBlob.data) throw new Error("NYX could not read the saved deliverable back from storage.");
     if(downloadBlob.data.size !== input.bytes.byteLength) throw new Error("Saved deliverable size does not match the original output.");
+    const readbackBytes=new Uint8Array(await downloadBlob.data.arrayBuffer());
+    const readbackSha256=await sha256Hex(readbackBytes);
+    if(readbackSha256!==contentSha256)throw new Error("Saved deliverable content does not match the original output hash.");
 
     const verifiedAt = new Date().toISOString();
     const pendingChecks = input.metadata?.playbackVerificationStatus==="pending_browser_decode"
@@ -86,7 +95,7 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
     const verification = {
       passed:true,
       complete:pendingChecks.length===0,
-      checks:[...input.verificationChecks,{name:"storage_readback",passed:true,detail:"Saved object was reopened and its byte size matched."}],
+      checks:[...input.verificationChecks,{name:"storage_readback",passed:true,detail:"Saved object was reopened; byte size and SHA-256 content hash matched."}],
       pendingChecks,
       verifiedAt
     };
