@@ -7959,8 +7959,8 @@ async function handleNYXRequest(
     // Keep the creator's active studio as lead and add only Research as the
     // concrete supporting capability; do not import media unless requested.
     const explicitlyRequestsResearch =
-      /\\b(research|investigate|look\\s+into|find\\s+(?:credible\\s+)?sources|verify\\s+(?:the\\s+)?facts|discover)\\b/i.test(context.message) &&
-      !/\\b(?:do\\s+not|don't|never|without|no)\\s+(?:do\\s+)?(?:research|investigation|source\\s+search)\\b/i.test(context.message);
+      /\b(research|investigate|look\s+into|find\s+(?:credible\s+)?sources|verify\s+(?:the\s+)?facts|discover)\b/i.test(context.message) &&
+      !/\b(?:do\s+not|don't|never|without|no)\s+(?:do\s+)?(?:research|investigation|source\s+search)\b/i.test(context.message);
     const hasResearchOperation = plannedExecution.operations.some(operation => operation.studioId === "research");
     if (explicitlyRequestsResearch && !hasResearchOperation) {
       plannedExecution.operations = [
