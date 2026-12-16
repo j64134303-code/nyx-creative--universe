@@ -55,7 +55,12 @@ test("studio ledger persists versioned operation and run snapshots for browser r
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /schemaVersion: 1/);
   assert.match(workspace, /operationSnapshot:/);
-  assert.match(workspace, /runSnapshot:/);
+  assert.match(workspace, /ledgerDetails\.runSnapshot =/);
+  assert.match(workspace, /snapshotLedgerExecutionId/);
+  assert.match(workspace, /Store it once per run/);
+  assert.match(workspace, /run_plan_operations:details->runSnapshot->baseExecution->plan->operations/);
+  assert.match(workspace, /operation_snapshot:details->operationSnapshot/);
+  assert.match(workspace, /run_snapshot:details->runSnapshot/);
   assert.match(workspace, /buildStudioRecoveryQueue/);
   assert.match(workspace, /resumed_after_interruption/);
   assert.match(workspace, /NYX resumed the unfinished stages of your saved production run/);
