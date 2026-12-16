@@ -191,7 +191,7 @@ test("deterministic twelve-studio work orders declare optional Film handoffs and
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.ok(core.includes("optionalDependsOn: string[] = []"));
   assert.ok(core.includes('make("film", "create_timeline"'));
-  assert.ok(core.includes('}, ["books"], ["research", "characters", "voice", "music", "audio"])'), "Film may require the story draft, but other specialist handoffs remain optional");
+  assert.match(core, /useRelevantStudiosOnly \? \["books"\] : \["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"\], useRelevantStudiosOnly \? \["research", "characters", "voice", "music", "audio"\] : \[\]/);
   assert.ok(core.includes('make("voice", "generate_voice"'));
   assert.ok(core.includes('make("audio", "create_sound_effect"'));
   assert.ok(core.includes('make("animation", "create_animation"'));
