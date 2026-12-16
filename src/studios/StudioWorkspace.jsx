@@ -4227,7 +4227,7 @@ export default function StudioWorkspace({
           <ResearchProductionWorkspace
             execution={studioExecution && hasStudioExecutionOperation(studioExecution, "research") ? { ...studioExecution, studioId: "research" } : null}
             studioId="research"
-            requestingStudioId={studioExecution?.studioId === "research" ? "research" : studioId}
+            requestingStudioId={studioExecution?.requestingStudioId || studioId}
             projectId={studioExecution?.projectId || projectId}
             onProjectSaved={handleStudioProjectAssetSaved}
             onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.studioId === "research" ? studioExecution.id : null })}
