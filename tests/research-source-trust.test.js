@@ -138,12 +138,17 @@ test("full Research workspace runs focused discovery passes for every requested 
 });
 
 test("publisher extraction is isolated into small batches and URL-normalized", () => {
-  assert.match(core, /const normalizeResearchUrl = \(value: unknown\)/);
-  assert.match(core, /const extractionBatches: Record<string, unknown\[\]\[\] = \[\]/);
-  assert.match(core, /extractCandidates\.slice\(index, index \+ 2\)/);
-  assert.match(core, /Math\.min\(2, extractionBatches\.length\)/);
-  assert.match(core, /extractedByUrl\.get\(normalizeResearchUrl\(item\.url\)\)/);
-  assert.match(core, /other batches continue/);
+  assert.ok(core.includes("const normalizeResearchUrl = (value: unknown)"));
+  assert.ok(core.includes("const extractionBatches: Record<string, unknown>[][] = []"));
+  assert.ok(core.includes("extractCandidates.slice(index, index + 2)"));
+  assert.ok(core.includes("Math.min(2, extractionBatches.length)"));
+  assert.ok(core.includes("extractedByUrl.get(normalizeResearchUrl(item.url))"));
+  assert.ok(core.includes("other batches continue"));
+});
+
+test("publisher URL canonicalization removes www and trailing slashes", () => {
+  assert.ok(core.includes('url.hostname.toLowerCase().replace(/^www\\./, "")'));
+  assert.ok(core.includes('url.pathname = url.pathname.replace(/\\/+$/, "")'));
 });
 
 test("publisher URL canonicalization removes www and trailing slashes", () => {
