@@ -45,3 +45,15 @@ test("broad research runs independent primary-source and academic follow-up sear
   assert.match(core, /seenResearchUrls/);
   assert.match(core, /!mediaOnlySearch && !memeSearch && !imageOnlySearch && !videoOnlySearch/);
 });
+
+test("research synthesis prioritizes inspected independent domains and preserves visible source labels", async () => {
+  const hub = await readFile(new URL("../src/ResearchHub.jsx", import.meta.url), "utf8");
+  const workspace = await readFile(new URL("../src/studios/ResearchProductionWorkspace.jsx", import.meta.url), "utf8");
+  const card = await readFile(new URL("../src/studios/MediaSourceCard.jsx", import.meta.url), "utf8");
+  assert.match(core, /aInspected = a\.source\.pageInspected === true/);
+  assert.match(core, /seenDomains/);
+  assert.match(core, /\[S" \+ sourceNumber \+ "\]/);
+  assert.match(hub, /sourceNumber=\{index \+ 1\}/);
+  assert.match(workspace, /sourceNumber=\{index \+ 1\}/);
+  assert.match(card, /sourceNumber/);
+});
