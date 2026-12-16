@@ -2207,8 +2207,10 @@ test("optional studio handoffs are awaited and shared with Film without blocking
 test("twelve-studio Film showcase requires every specialist output before export", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
-  const filmOperation = planner.slice(planner.indexOf('make("film", "create_timeline"'), planner.indexOf('make("music", "create_beat"'));
-  assert.match(filmOperation, /\}, \["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"\]\)/);
+  const filmStart = planner.indexOf('make("film", "create_timeline"');
+  const filmEnd = planner.indexOf('...(!useRelevantStudiosOnly', filmStart);
+  const filmOperation = planner.slice(filmStart, filmEnd);
+  assert.match(filmOperation, /useRelevantStudiosOnly \? \["books"\] : \["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"\]/);
   assert.doesNotMatch(filmOperation, /optionalDependsOn/);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /queue\.failedOperations = \[\.\.\.\(queue\.failedOperations \|\| \[\]\), \{/);
@@ -2236,9 +2238,9 @@ test("all-studio Film export requires every specialist contribution before rende
   const end = core.indexOf("async function generateNYXStructuredResponse", start);
   const planner = core.slice(start, end);
   const operationStart = planner.indexOf('make("film", "create_timeline"');
-  const operationEnd = planner.indexOf('make("music", "create_beat"', operationStart);
+  const operationEnd = planner.indexOf('...(!useRelevantStudiosOnly', operationStart);
   const filmOperation = planner.slice(operationStart, operationEnd);
-  assert.match(filmOperation, /\}, \["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"\]\)/);
+  assert.match(filmOperation, /useRelevantStudiosOnly \? \["books"\] : \["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"\]/);
   assert.doesNotMatch(filmOperation, /optionalDependsOn/);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /queue\.failedOperations = \[\.\.\.\(queue\.failedOperations \|\| \[\]\), \{/);
