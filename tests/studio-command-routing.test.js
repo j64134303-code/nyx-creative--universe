@@ -111,6 +111,12 @@ test("Voice narration handoffs respect the endpoint limit and retry incomplete W
  assert.match(core,/normalizeOrpheusWavPayload\(retryBytes\)/);
 });
 
+test("NYX CORE applies natural-language control across every studio and project workflow", () => {
+ assert.match(core,/NATURAL LANGUAGE FIRST — UNIVERSAL NYX RULE/);
+ assert.match(core,/Apply this rule across all twelve studios, every project type, research, editing, generation, handoffs, saving and export/);
+ assert.match(core,/Never tell the creator to rewrite a request to include a trigger word/);
+});
+
 test("planner defines natural-language operations for every non-Film production studio",()=>{
  for(const operation of ["create_beat","write_song","create_lyrics","write_book","write_chapter","create_cover_brief","narrate_chapter","generate_voice","create_game","create_campaign","create_brand_asset_brief","generate_character","create_character_bible","create_sound_effect","create_animation","create_storyboard","write_sketch","research_web","create_research_report"]){
   assert.ok(core.includes(operation),"missing operation "+operation);
