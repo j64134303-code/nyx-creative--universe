@@ -1,94 +1,112 @@
 import React from "react";
 
-function mediaEmbed(url) {
-  let parsed;
-  try { parsed = new URL(url); } catch { return null; }
-  if (parsed.protocol !== "https:") return null;
+function safeMediaUrl(value) {
+  try {
+    const url = new URL(String(value || ""));
+    return url.protocol === "https:" ? url.toString() : "";
+  } catch { return ""; }
+}
+
+function mediaEmbed(value) {
+  const safe = safeMediaUrl(value);
+  if (!safe) return null;
+  const parsed = new URL(safe);
   const host = parsed.hostname.replace(/^www\./i, "").toLowerCase();
   const path = parsed.pathname;
-  if (/\.(mp4|webm|ogg|ogv|mov|m4v)(?:$)/i.test(path)) return { type: "video", url: parsed.toString() };
-  if (host === "youtu.be") {
-    const id = path.split("/").filter(Boolean)[0];
-    return id ? { type: "iframe", url: "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) } : null;
-  }
-  if (host.endsWith("youtube.com")) {
-    const id = parsed.searchParams.get("v") || path.match(/^\/(?:embed|shorts)\/([A-Za-z0-9_-]+)/)?.[1];
-    return id ? { type: "iframe", url: "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) } : null;
+  if (/\.(mp4|webm|ogg|ogv|mov|m4v)(?:$)/i.test(path)) return { type: "video", url: safe };
+  if (host === "youtu.be" || host.endsWith("youtube.com")) {
+    const id = host === "youtu.be" ? path.split("/").filter(Boolean)[0] : parsed.searchParams.get("v") || path.match(/^\/(?:embed|shorts)\/([A-Za-z0-9_-]+)/)?.[1];
+    return id ? { type: "iframe", url: "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id), aspect: "16 / 9" } : null;
   }
   if (host.endsWith("tiktok.com")) {
     const id = path.match(/\/video\/(\d+)/)?.[1];
-    return id ? { type: "iframe", url: "https://www.tiktok.com/embed/v2/" + id } : null;
+    return id ? { type: "iframe", url: "https://www.tiktok.com/embed/v2/" + id, aspect: "9 / 16" } : null;
   }
   if (host.endsWith("instagram.com")) {
     const match = path.match(/^\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/);
-    return match ? { type: "iframe", url: "https://www.instagram.com/p/" + match[1] + "/embed/" } : null;
+    return match ? { type: "iframe", url: "https://www.instagram.com/p/" + match[1] + "/embed/", aspect: "9 / 16" } : null;
   }
-  if (host.endsWith("facebook.com")) {
-    return { type: "iframe", url: "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(parsed.toString()) + "&show_text=0" };
+  if (host.endsWith("vimeo.com")) {
+    const id = path.match(/\/(\d+)/)?.[1];
+    return id ? { type: "iframe", url: "https://player.vimeo.com/video/" + id, aspect: "16 / 9" } : null;
   }
-  if (host === "x.com" || host === "twitter.com") {
-    const id = path.match(/\/status\/(\d+)/)?.[1];
-    return id ? { type: "iframe", url: "https://platform.twitter.com/embed/Tweet.html?id=" + id + "&theme=dark" } : null;
-  }
+  if (host.endsWith("facebook.com")) return { type: "iframe", url: "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(safe) + "&show_text=0", aspect: "16 / 9" };
   return null;
 }
 
+const allowedMediaHost = host => /(^|\.)(upload\.wikimedia\.org|commons\.wikimedia\.org|archive\.org|freesound\.org|jamendo\.com|pexels\.com|pixabay\.com|coverr\.co|mixkit\.co|videvo\.net)$/i.test(host);
+
 export default function MediaSourceCard({ source, onImport, importing = false }) {
-  const media = mediaEmbed(source?.previewUrl || source?.downloadUrl || source?.url || "");
-  const isImage = source?.mediaType === "image" || source?.resourceType === "image" || (source?.isMeme === true && Boolean(source?.previewUrl || source?.downloadUrl)) || /\.(jpe?g|png|gif|webp|svg)(?:$|[?#])/i.test(String(source?.previewUrl || source?.downloadUrl || source?.url || ""));
-  const contentAllowed = source?.contentMatchStatus !== false;
-  // A direct file may be stored in a private working draft even when its
-  // publication licence or filming location is not established.
-  const imageImportAllowed = (() => {
-    try {
-      const file = new URL(source?.downloadUrl || "");
-      const page = new URL(source?.url || "");
-      const allowed = value => /(^|\.)(upload\.wikimedia\.org|commons\.wikimedia\.org|archive\.org|freesound\.org|jamendo\.com|pexels\.com|pixabay\.com|coverr\.co|mixkit\.co|videvo\.net)$/i.test(value);
-      return file.protocol === "https:" && page.protocol === "https:" && allowed(file.hostname) && allowed(page.hostname);
-    } catch { return false; }
-  })();
-  const videoImportAllowed = /\.(mp4|webm|mov)(?:$|[?#])/i.test(String(source?.downloadUrl || "")) || /(^|\.)(tiktokcdn\.com|tiktokv\.com|byteoversea\.com|ibytedtos\.com)$/i.test((() => { try { return new URL(source?.downloadUrl || "").hostname; } catch { return ""; } })());
-  const canImport = Boolean(source?.downloadUrl && contentAllowed && (isImage ? imageImportAllowed : videoImportAllowed));
+  const kind = String(source?.resourceType || "").toLowerCase();
+  const preview = safeMediaUrl(source?.previewUrl || "");
+  const download = safeMediaUrl(source?.downloadUrl || "");
+  const original = safeMediaUrl(source?.url || "");
+  const media = mediaEmbed(preview || download || original);
+  const isImage = kind === "image" || source?.isMeme === true || /\.(jpe?g|png|gif|webp|svg)(?:$|[?#])/i.test(preview || download);
+  const isAudio = kind === "audio" || /\.(mp3|wav|m4a|ogg|flac|aac)(?:$|[?#])/i.test(download || preview);
+  const isDocument = kind === "document" || kind === "dataset" || /\.(pdf|docx?|pptx?|xlsx?|epub|csv|json|txt)(?:$|[?#])/i.test(download || original);
+  const isPdf = /\.pdf(?:$|[?#])/i.test(download || preview || original);
+  let importAllowed = false;
+  try {
+    const file = new URL(download);
+    const page = new URL(original);
+    importAllowed = file.protocol === "https:" && page.protocol === "https:" &&
+      (allowedMediaHost(file.hostname) || /(^|\.)(tiktokcdn\.com|tiktokv\.com|byteoversea\.com|ibytedtos\.com)$/i.test(file.hostname)) &&
+      (allowedMediaHost(page.hostname) || /(^|\.)(tiktok\.com|youtube\.com|youtu\.be)$/i.test(page.hostname)) &&
+      (isImage || isAudio || isDocument || Boolean(media?.type === "video"));
+  } catch { /* References without direct downloadable files remain view-only. */ }
+
   return (
-    <article style={{ margin: "10px 0", padding: 10, border: "1px solid #49315e", borderRadius: 12, background: "#17121f" }}>
-      <strong style={{ display: "block", color: "#f3e8ff", fontSize: 12, marginBottom: 5 }}>{source.title || "External reference"}</strong>
-      {source.platform && <span style={{ display: "block", marginBottom: 7, color: "#a78bfa", fontSize: 10 }}>{source.platform}{source.publishedDate ? " · " + source.publishedDate : ""}</span>}
-      {source.description && <p style={{ margin: "0 0 9px", color: "#b9abc7", fontSize: 11, lineHeight: 1.45 }}>{source.description}</p>}
-      {source.license && <p style={{ margin: "0 0 8px", color: "#9fe2b5", fontSize: 10 }}>Licence: {source.license}{source.fileSizeBytes ? " · " + (source.fileSizeBytes / (1024 * 1024)).toFixed(1) + " MB" : ""}</p>}
-      <p style={{ margin: "0 0 8px", color: source.reuseStatus === "reuse-cleared" ? "#9fe2b5" : "#f0c58b", fontSize: 10 }}>
-        {source.reuseStatus === "reuse-cleared" ? "Reuse licence identified" : source.downloadUrl ? "Direct file available · private draft only; public reuse permission not established" : "Preview only · reuse permission not established"}
-        {source.filmingLocationStatus === "unverified" ? " · filming location not confirmed (not an import blocker)" : ""}
-        {source.contentMatchStatus === false ? " · requested action not established" : ""}
-      </p>
-      {isImage && (source.previewUrl || source.downloadUrl || source.url) ? (
-        <img src={source.previewUrl || source.downloadUrl || source.url} alt={source.title || (source.isMeme ? "Meme or GIF reference" : "Research image")} loading="lazy"
-          style={{ display: "block", width: "100%", maxHeight: 320, objectFit: "contain", borderRadius: 8, background: "#08080d", marginTop: 8 }} />
-      ) : media ? (
-        <details style={{ marginTop: 8 }}>
-          <summary style={{ color: "#d8b4fe", fontSize: 11, cursor: "pointer" }}>Play video preview (external source · not project footage)</summary>
-          <div style={{ marginTop: 9 }}>
-            {media.type === "video" ? (
-              <video controls playsInline preload="none" src={media.url} style={{ display: "block", width: "100%", maxHeight: 360, borderRadius: 8, background: "#000" }} />
-            ) : (
-              <div style={{ position: "relative", width: "100%", aspectRatio: /youtube|youtu\.be|facebook|x\.com|twitter/i.test(source.url || "") ? "16 / 9" : "9 / 16", maxHeight: 520, overflow: "hidden", borderRadius: 8, background: "#000" }}>
-                <iframe title={source.title || "External reference video"} src={media.url} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; clipboard-write" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" style={{ width: "100%", height: "100%", border: 0 }} />
-              </div>
-            )}
-          </div>
-        </details>
-      ) : (
-        <p style={{ margin: "0 0 8px", color: "#a99bb7", fontSize: 11 }}>No embeddable preview is available. Open the original source to view it.</p>
+    <article style={{ margin: "10px 0", padding: 11, border: "1px solid #49315e", borderRadius: 12, background: "#17121f", color: "#eee6f7" }}>
+      <strong style={{ display: "block", fontSize: 12, marginBottom: 5 }}>{source?.title || "Research result"}</strong>
+      <div style={{ color: "#a78bfa", fontSize: 10, marginBottom: 7 }}>
+        {[source?.platform, source?.creator, source?.publishedDate, source?.isMeme ? "Meme / GIF" : kind].filter(Boolean).join(" · ")}
+      </div>
+      {source?.description && <p style={{ margin: "0 0 9px", color: "#b9abc7", fontSize: 11, lineHeight: 1.5 }}>{source.description}</p>}
+      {isImage && (preview || download) && (
+        <img src={preview || download} alt={source?.title || "Research image"} loading="lazy" referrerPolicy="no-referrer"
+          style={{ display: "block", width: "100%", maxHeight: 360, objectFit: "contain", borderRadius: 8, background: "#08080d" }} />
       )}
-      <a href={source.url} target="_blank" rel="noreferrer" style={{ display: "inline-block", marginTop: 8, color: "#d8b4fe", fontSize: 11, overflowWrap: "anywhere" }}>Open original source ↗</a>
-      {canImport && typeof onImport === "function" && (
+      {!isImage && media?.type === "video" && (
+        <video controls playsInline preload="metadata" src={media.url} style={{ display: "block", width: "100%", maxHeight: 420, borderRadius: 8, background: "#000" }} />
+      )}
+      {!isImage && media?.type === "iframe" && (
+        <div style={{ width: "100%", aspectRatio: media.aspect || "16 / 9", maxHeight: 520, overflow: "hidden", borderRadius: 8, background: "#000" }}>
+          <iframe title={source?.title || "Video preview"} src={media.url} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin" style={{ width: "100%", height: "100%", border: 0 }} />
+        </div>
+      )}
+      {!isImage && isAudio && (preview || download) && (
+        <audio controls preload="none" src={preview || download} style={{ display: "block", width: "100%", margin: "9px 0" }}>
+          Your browser cannot play this audio format.
+        </audio>
+      )}
+      {!isImage && isDocument && isPdf && (preview || download) && (
+        <iframe title={source?.title || "PDF preview"} src={preview || download} loading="lazy"
+          style={{ display: "block", width: "100%", height: 380, border: "1px solid #49315e", borderRadius: 8, background: "#fff" }} />
+      )}
+      {!isImage && isDocument && !isPdf && (
+        <p style={{ color: "#cbb9db", fontSize: 11 }}>Document or dataset found. Open the original file to read it; NYX can import it when a direct supported file is available.</p>
+      )}
+      {!isImage && !isAudio && !isDocument && !media && (
+        <p style={{ color: "#a99bb7", fontSize: 11 }}>No embedded player is available for this source. NYX keeps it as a reference rather than pretending it is playable.</p>
+      )}
+      <div style={{ marginTop: 8, color: source?.reuseStatus === "reuse-cleared" ? "#9fe2b5" : "#f0c58b", fontSize: 10 }}>
+        {source?.reuseStatus === "reuse-cleared" ? "Reuse licence identified" : download ? "Direct file found · reuse permission not established" : "Reference or player preview · reuse permission not established"}
+        {source?.license ? " · Licence: " + source.license : ""}
+      </div>
+      {original && <details style={{ marginTop: 8 }}>
+        <summary style={{ color: "#d8b4fe", fontSize: 11, cursor: "pointer" }}>Source and attribution</summary>
+        <a href={original} target="_blank" rel="noreferrer" style={{ display: "block", marginTop: 7, color: "#c9a7ff", fontSize: 10, overflowWrap: "anywhere" }}>{original}</a>
+        {source?.creator && <p style={{ color: "#b9abc7", fontSize: 10 }}>Creator: {source.creator}</p>}
+        {source?.license && <p style={{ color: "#b9abc7", fontSize: 10 }}>Licence: {source.license}</p>}
+      </details>}
+      {importAllowed && typeof onImport === "function" && (
         <button type="button" onClick={() => onImport(source)} disabled={importing}
           style={{ display: "block", marginTop: 9, padding: "8px 11px", border: "1px solid #8053b5", borderRadius: 9, background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700 }}>
-          {importing ? "Importing…" : source.reuseStatus === "reuse-cleared" ? "Import reusable media to Project Files" : "Import to private Project Files"}
+          {importing ? "Importing…" : "Import to NYX Project Files"}
         </button>
       )}
-      {source.previewUrl && <small style={{ display: "block", marginTop: 5, color: "#a99bb7", fontSize: 10 }}>{isImage ? (source.isMeme ? "Meme/GIF preview from the original source. Check attribution and reuse rights before reuse." : "Image preview from the original source. Check the licence and attribution before reuse.") : "Direct video file available for preview. Previewing does not grant reuse permission."}</small>}
-      {source.downloadUrl && source.reuseStatus !== "reuse-cleared" && <small style={{ display: "block", marginTop: 5, color: "#f0c58b", fontSize: 10 }}>Private working draft only · public reuse permission is not established. Check the source licence before publication.</small>}
-      {source.downloadUrl && !contentAllowed && <small style={{ display: "block", marginTop: 5, color: "#f0c58b", fontSize: 10 }}>Import disabled because the source description does not establish the requested subject or action.</small>}
     </article>
   );
 }
