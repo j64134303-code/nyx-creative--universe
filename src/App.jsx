@@ -850,10 +850,10 @@ export default function App() {
             if(videoAsset&&result.runId){
               try{
                 const verified=await verifyBrainMediaPlayback(videoAsset,{runId:result.runId,operationKey:operation.operationId});
-                if(verified.brainVerification?.playbackVerified){
+                if(verified.brainVerification?.playbackVerified&&verified.brainVerification?.contentVerified){
                   operation.status="completed";
-                  operation.summary="The video was imported into Project Files and passed browser playback verification.";
-                  const checks=[...(operation.quality?.checks||[]).filter(check=>check.name!=="browser_playback"),{name:"browser_playback",passed:true,detail:"The saved video decoded and seeking succeeded."}];
+                  operation.summary="The video was imported, played and visually checked against the original request.";
+                  const checks=[...(operation.quality?.checks||[]).filter(check=>!["browser_playback","visual_subject_match"].includes(check.name)),{name:"browser_playback",passed:true,detail:"The saved video decoded and seeking succeeded."},{name:"visual_subject_match",passed:true,detail:"Sampled frames matched the original request."}];
                   operation.quality={...(operation.quality||{}),passed:true,checks};
                   if(verified.brainVerification.runCompleted)result.status="completed";
                 }
