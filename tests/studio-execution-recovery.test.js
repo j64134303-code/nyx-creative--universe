@@ -55,6 +55,27 @@ test("explicit Continue recognizes a run whose operations all failed or were ski
  assert.equal(hasRecoverableStudioRun([]),false);
 });
 
+test("compact ledger summaries resolve runs without downloading duplicated production snapshots", () => {
+  const full = ledgerRow("film", "render_video", "planned", {
+    created_at: "2026-12-16T12:00:00.000Z"
+  });
+  const summary = {
+    project_id: full.project_id,
+    production_run_id: full.production_run_id,
+    execution_id: full.execution_id,
+    studio_id: full.studio_id,
+    operation: full.operation,
+    status: full.status,
+    created_at: full.created_at,
+    run_plan_operations: full.details.runSnapshot.baseExecution.plan.operations,
+    run_title: full.details.runSnapshot.filmCommand.title,
+    run_prompt: full.details.runSnapshot.filmCommand.prompt
+  };
+  const result = resolveRecoverableProjectRun([[summary]], "Create the final film");
+  assert.equal(result.status, "selected");
+  assert.equal(result.candidate.productionRunId, "run-1");
+});
+
 test("cross-project resume selects the clearly newest matching titled run", () => {
   const older = ledgerRow("film", "render_video", "failed", {
     project_id: "older-project",
