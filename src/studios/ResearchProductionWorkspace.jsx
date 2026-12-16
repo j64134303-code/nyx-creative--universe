@@ -105,7 +105,10 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
   const explicitlyRequestsImport = operation.parameters?.importMedia === true;
   if(explicitlyRequestsImport&&requestingStudioId!=="film"&&projectId&&handledAutoImport.current!==execution.id){
    handledAutoImport.current=execution.id;
-   const candidates=inspectedSources.filter(source=>source.downloadUrl&&source.url&&mediaKind(source));
+   // A direct media file does not need publisher-page text to be imported.
+   // Page inspection checks factual evidence; the import endpoint separately
+   // validates the original host, file type, size and media metadata.
+   const candidates=(nextResults.sources||[]).filter(source=>source.downloadUrl&&source.url&&mediaKind(source));
    (async()=>{
     if(!candidates.length){const reason="Research completed, but no direct downloadable media files were exposed. Original source pages remain available; no post pages were scraped.";setStatus(reason);onOperationFailed?.({studioId:"research",operation:operation.operation,error:reason});return;}
     let saved=0,failed=0;
