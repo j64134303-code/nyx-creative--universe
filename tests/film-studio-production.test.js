@@ -203,7 +203,7 @@ test("deterministic twelve-studio work orders declare optional Film handoffs and
 test("Research failures cannot block the validated operation plan, and generic text handoffs are not dispatched", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const planPosition = core.indexOf("const plannedExecution = planningResult.parsed.executionPlan;");
-  const researchPosition = core.indexOf("research = await createResearchResult(true, context, client);");
+  const researchPosition = core.indexOf("research = await createResearchResult(true, context, client, false, true);");
   assert.ok(planPosition > 0 && researchPosition > planPosition, "validate the executable plan before optional research");
   assert.match(core, /NYX research failed; continuing studio execution/);
   assert.match(core, /Studio execution continued without external research/);
