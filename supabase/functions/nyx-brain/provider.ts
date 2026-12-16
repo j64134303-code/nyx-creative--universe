@@ -1,4 +1,5 @@
-import type { PlannerModel, IntentFrame, StudioCapability, StudioOperationResult } from "./contracts.ts";
+import type { PlannerModel, IntentFrame, StudioCapability, StudioOperationResult, PlanReview } from "./contracts.ts";
+import { STUDIO_IDS } from "./studio-catalog.ts";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
@@ -130,18 +131,19 @@ export class NYXReasoningModel implements PlannerModel {
     intent: IntentFrame;
     proposedPlan: any;
     capabilities: StudioCapability[];
-  }): Promise<{approved:boolean;issues:string[];missingRequirements:string[];unnecessaryStudios:string[];collaborationValid:boolean}> {
+  }): Promise<PlanReview> {
     const user=JSON.stringify({
       creatorIntent:input.intent,
       proposedWorkPlan:input.proposedPlan,
       runtimeCapabilities:input.capabilities
     });
-    const review=parseObject<{approved:boolean;issues:string[];missingRequirements:string[];unnecessaryStudios:string[];collaborationValid:boolean}>(
+    const review=parseObject<PlanReview>(
       await requestJson(PLAN_REVIEW_SYSTEM,user,2500),"independent plan review"
     );
     if(typeof review.approved!=="boolean"||!Array.isArray(review.issues)||!Array.isArray(review.missingRequirements)||!Array.isArray(review.unnecessaryStudios)||typeof review.collaborationValid!=="boolean") {
       throw new Error("NYX's plan auditor returned an incomplete review; no studio work was started.");
     }
+    if(review.unnecessaryStudios.some(studioId=>!STUDIO_IDS.includes(studioId))) throw new Error("NYX plan auditor referenced an unknown studio.");
     return review;
   }
 }
