@@ -928,6 +928,19 @@ test("Universal Film retrieval recognises riots, scenarios, attractions, hotels 
 });
 
 
+test("Research discovery includes subject-focused memes, GIFs and playable media previews", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const research = await read("../src/studios/ResearchProductionWorkspace.jsx");
+  assert.match(core, /const memeSearch =/);
+  assert.match(core, /Find actual memes, reaction images and reaction GIFs/);
+  assert.match(core, /isMeme: memeSearch/);
+  assert.match(core, /memes: "Find actual memes/);
+  assert.match(research, /\["memes","Memes & GIFs"\]/);
+  assert.match(research, /<img className="nyx-research-preview"/);
+  assert.match(research, /<video className="nyx-research-video" controls/);
+  assert.match(research, /directVideoPreview\(source\)/);
+});
+
 test("Universal studio research retrieves multimodal results and shares them with every studio", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const hub = await read("../src/ResearchHub.jsx");
@@ -1130,7 +1143,7 @@ test("Original AI-video intent survives short follow-ups and explicit no-AI inst
 test("Original AI-video requests bypass external footage research and go straight to the credit estimate", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const generationBranch = workspace.indexOf("if (executionPlan?.mode === \"create\" && isVideoCreationRequest)");
-  const researchBranch = workspace.indexOf("else if (executionPlan?.researchRequired && asksForRealMedia)");
+  const researchBranch = workspace.indexOf("else if (executionPlan?.researchRequired && asksForRealMedia && !directVideoSearch)");
   assert.ok(generationBranch >= 0 && researchBranch > generationBranch);
   const generationCode = workspace.slice(generationBranch, workspace.indexOf("} else if (isRunwayConnectionQuestion)", generationBranch));
   assert.match(generationCode, /provider: "NYX Film Generator"/);
