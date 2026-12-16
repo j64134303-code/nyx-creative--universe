@@ -150,8 +150,3 @@ test("publisher URL canonicalization removes www and trailing slashes", () => {
   assert.ok(core.includes('url.hostname.toLowerCase().replace(/^www\\./, "")'));
   assert.ok(core.includes('url.pathname = url.pathname.replace(/\\/+$/, "")'));
 });
-
-test("publisher URL canonicalization removes www and trailing slashes", () => {
-  assert.match(core, /hostname\.toLowerCase\(\)\.replace\(\/\^www\\\.\/\, ""\)/);
-  assert.match(core, /pathname\.replace\(\/\\\/+\$\/\, ""\)/);
-});
