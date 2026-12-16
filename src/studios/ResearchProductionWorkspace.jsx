@@ -79,7 +79,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
  };
  useEffect(()=>{
   if(!execution?.id||execution.studioId!==studioId||handledExecution.current===execution.id)return;
-  const operation=(execution.plan?.operations||[]).find(item=>["research_web","search_images","search_videos","search_audio","search_documents","verify_facts"].includes(item.operation));
+  const operation=(execution.plan?.operations||[]).find(item=>["research_web","search_images","search_videos","search_audio","search_documents","verify_facts","create_research_report","create_document"].includes(item.operation));
   if(!operation)return;
   handledExecution.current=execution.id;
   const nextQuery=execution.message||"";
