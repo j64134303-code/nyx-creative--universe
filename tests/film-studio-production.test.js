@@ -1103,7 +1103,9 @@ test("Amboseli visual imports allow relevant direct images when location or reus
   assert.doesNotMatch(visual, /source\?\.locationRequired && source\?\.filmingLocationStatus !== "verified"/);
   assert.doesNotMatch(card, /const locationAllowed/);
   assert.match(card, /const contentAllowed = source\?\.contentMatchStatus !== false/);
-  assert.match(card, /const canImport = Boolean\(source\?\.downloadUrl && contentAllowed\)/);
+  assert.match(card, /const imageImportAllowed/);
+  assert.match(card, /const videoImportAllowed/);
+  assert.match(card, /const canImport = Boolean\(source\?\.downloadUrl && contentAllowed && \(isImage \? imageImportAllowed : videoImportAllowed\)\)/);
 });
 
 test("Wikimedia and Internet Archive video search match walking with real word boundaries", async () => {
