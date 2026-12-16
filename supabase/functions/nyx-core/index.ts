@@ -8713,8 +8713,11 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
     }
     throw new Error("Cloudflare image generation failed (HTTP " + apiResponse.status + "). " + (detail || "Check the Workers AI model access and account quota."));
   }
-  const imageBase64 = typeof payload?.result?.image === "string" ? payload.result.image : "";
-  if (!imageBase64) throw new Error("Cloudflare completed the request without returning an image file.");
+  const rawImage = typeof payload?.result?.image === "string" ? payload.result.image.trim() : "";
+  if (!rawImage) throw new Error("Cloudflare completed the request without returning an image file.");
+  // Cloudflare documents this field as base64 image data, but the encoded output
+  // is not guaranteed to be PNG. Accept only formats whose file signatures we verify.
+  const imageBase64 = rawImage.replace(/^data:image\/[a-z0-9.+-]+;base64,/i, "").replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
   let bytes: Uint8Array;
   try {
     const binary = atob(imageBase64);
@@ -8723,12 +8726,18 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
   } catch {
     throw new Error("Cloudflare returned image data that NYX could not decode.");
   }
-  const mimeType = "image/png";
   if (!bytes.length || bytes.length > 25 * 1024 * 1024) throw new Error("The generated image is empty or exceeds NYX's 25 MB image limit.");
-  const validImage = bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71;
-  if (!validImage) throw new Error("Cloudflare returned data that is not a valid PNG image.");
+  const isPng = bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+  const isJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const isWebp = bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+  const isGif = bytes.length >= 6 && ["GIF87a", "GIF89a"].includes(String.fromCharCode(...bytes.slice(0, 6)));
+  const mimeType = isPng ? "image/png" : isJpeg ? "image/jpeg" : isWebp ? "image/webp" : isGif ? "image/gif" : "";
+  if (!mimeType) {
+    const signature = Array.from(bytes.slice(0, 12)).map(value => value.toString(16).padStart(2, "0")).join(" ");
+    throw new Error("Cloudflare returned an image payload in an unsupported format (signature " + (signature || "empty") + "). No file was saved.");
+  }
 
-  const extension = "png";
+  const extension = isPng ? "png" : isJpeg ? "jpg" : isWebp ? "webp" : "gif";
   const safeBaseName = (imageMode ? "nyx-image-" : "character-") + characterName;
   const fileName = safeBaseName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 78) + (imageMode ? ".png" : "-reference.png");
   const storagePath = user.id + "/" + projectId + "/" + crypto.randomUUID() + "-" + fileName;
