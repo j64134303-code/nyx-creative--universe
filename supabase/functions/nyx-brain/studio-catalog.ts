@@ -15,9 +15,11 @@ const capability = (
   qualityChecks: string[],
   limitations: string[] = [],
   requiresExternalProvider = false,
-  requiresCreatorApproval = false
+  requiresCreatorApproval = false,
+  availability: StudioCapability["availability"] = "partial",
+  availabilityEvidence = "A related engine exists in the repository; this capability is not yet bound to a verified NYX Brain adapter."
 ): StudioCapability => ({
-  id, studioId, name, description,
+  id, availability, availabilityEvidence, studioId, name, description,
   inputs: [{ name: "creator_brief", description: "The complete interpreted assignment and constraints", required: true, schema: { type: "object" } }],
   outputKinds, operationKinds, qualityChecks, limitations,
   requiresExternalProvider, requiresCreatorApproval, independent: true
