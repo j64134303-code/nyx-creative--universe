@@ -2038,8 +2038,7 @@ export default function StudioWorkspace({
       const hasCharacterImageOperation = plannedOperations.some(operation =>
         operation?.studioId === "characters" && operation?.operation === "generate_character"
       );
-      if (explicitImageRequest && !hasCharacterImageOperation && !plannedOperations.length &&
-          ["film", "characters", "animation"].includes(studioId)) {
+      if (explicitImageRequest && !hasCharacterImageOperation) {
         const imageOperation = {
           studioId: "characters",
           operation: "generate_character",
