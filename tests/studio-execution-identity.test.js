@@ -118,30 +118,25 @@ test("chat shows and preserves a pending user message before network persistence
   assert.match(workspace, /localStorage\.removeItem\(pendingMessageKey\)/);
 });
 
-test("NYX CORE routes provider HTTP 429 to independent fallback and keeps deterministic production recovery", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
-  assert.match(core, /if \(error\.status === 413\) return false/);
-  assert.doesNotMatch(core, /if \(error\.status === 429/);
-  assert.match(core, /firstChoice\?\.finish_reason === "length"/);
-  assert.match(core, /const deterministicPlan = buildDeterministicAllStudioFallback\(context\)/);
-  assert.match(core, /completeExplicitAllStudioExecutionPlan\(context, parsed\)/);
+test("NYX CORE reports provider failures without fabricating production", async () => {
+ const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+ assert.match(core, /if \(error\.status === 413\) return false/);
+ assert.doesNotMatch(core, /if \(error\.status === 429/);
+ assert.match(core, /NYX could not produce a valid semantic execution plan/);
+ assert.match(core, /No studio work was started/);
+ assert.doesNotMatch(core, /nyx-deterministic-work-order-v1/);
 });
 
-test("all-twelve production fallback includes a Film timeline/export operation and distinct studio executors", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
-  const start = core.indexOf("function buildDeterministicAllStudioFallback");
-  const end = core.indexOf("function completeExplicitAllStudioExecutionPlan", start);
-  const fallback = core.slice(start, end);
-  for (const studioId of ["film", "music", "books", "voice", "games", "marketing", "characters", "audio", "animation", "comedy", "audiobooks", "research"]) {
-    assert.match(fallback, new RegExp('make\\("' + studioId + '"'));
-  }
-  assert.match(fallback, /"create_timeline"/);
-  assert.match(fallback, /"create_animation"/);
-  assert.match(fallback, /"create_beat"/);
+test("all-twelve plans are never fabricated by a deterministic Film fallback", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+ const start = core.indexOf("function completeExplicitAllStudioExecutionPlan");
+ const end = core.indexOf("async function generateNYXStructuredResponse", start);
+ const helper = core.slice(start, end);
+ assert.match(helper, /return parsed/);
+ assert.doesNotMatch(helper, /create_timeline|create_animation|create_beat|Lead Character/);
+ assert.doesNotMatch(core, /function buildDeterministicAllStudioFallback/);
 });
-
 
 test("studio production workspaces stay bound to the project that owns their execution run", async () => {
   const { readFile } = await import("node:fs/promises");
