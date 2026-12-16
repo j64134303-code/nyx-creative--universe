@@ -58,3 +58,12 @@ test("research synthesis prioritizes inspected independent domains and preserves
   assert.match(card, /sourceNumber/);
   assert.match(card, /Read inspected source extract/);
 });
+
+test("audio import controls and backend accept only the same reuse-cleared licence families", async () => {
+  const card = await readFile(new URL("../src/studios/MediaSourceCard.jsx", import.meta.url), "utf8");
+  assert.match(core, /ccby-sa3\.0/);
+  assert.match(core, /ccby-sa4\.0/);
+  assert.match(card, /audioReuseAllowed/);
+  assert.match(card, /normalizedAudioLicense/);
+  assert.doesNotMatch(card, /cc\.\?by\(\?:-sa\)\?/);
+});
