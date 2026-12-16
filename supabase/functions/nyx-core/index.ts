@@ -8230,6 +8230,20 @@ async function handleNYXRequest(
     if (researchAuthorized) {
       try {
         research = await createResearchResult(true, context, client);
+        if (research.available && research.sources?.length) {
+          // Deliver the evidence synthesis in the original studio chat response.
+          // The client-side Research workspace is an enhancement for previews and
+          // imports; it must never be the only path that can return the actual findings.
+          const synthesis = await synthesizeResearchFindings(
+            context.message,
+            research,
+            context.studio
+          );
+          research.summary = synthesis.summary;
+          research.summaryProvider = synthesis.provider;
+        } else if (research.available) {
+          research.summary = "NYX found no usable source material to support a research report. No findings have been invented.";
+        }
       } catch (error) {
         console.error("NYX research failed; continuing studio execution:", error);
         research = {
@@ -8341,6 +8355,9 @@ async function handleNYXRequest(
     };
 
     if (research.requested && research.available) {
+      if (research.summary) {
+        responseData.response += `\n\n## Research findings\n\n${research.summary}`;
+      }
       responseData.response += `\n\n**Research storage:** ${research.saveMessage}`;
     }
 
