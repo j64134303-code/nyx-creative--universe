@@ -135,7 +135,7 @@ export function createStudioAdapter(config:StudioAdapterKitConfig):StudioAdapter
       const saved=workflow.outputs.saved_asset;
       if(isVerifiedAsset(saved)&&!assets.some(asset=>asset.id===saved.id)) assets.push(saved);
       const deliveries=Array.isArray(workflow.outputs.deliveries)?workflow.outputs.deliveries as AssetDeliveryReference[]:[];
-      const {deliveries:_ephemeralDeliveries,asset_delivery:_ephemeralAssetDelivery,preview_reference:_previewReference,download_reference:_downloadReference,...stableOutputs}=workflow.outputs;
+      const {deliveries:_ephemeralDeliveries,asset_delivery:_ephemeralAssetDelivery,...stableOutputs}=workflow.outputs;
       const status=workflow.status==="completed"?"completed":workflow.status==="blocked"?"blocked":"failed";
       return {
         operationId:context.operation.id,studioId:config.studioId,status,
