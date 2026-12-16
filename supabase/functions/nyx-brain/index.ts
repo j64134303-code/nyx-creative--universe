@@ -9,8 +9,10 @@ import { createResearchDiscoveryService } from "./research-discovery.ts";
 import { createTavilyResearchProvider } from "./tavily-research-provider.ts";
 import { createCommonsArchiveMediaProvider } from "./media-discovery-provider.ts";
 import { createResearchAdapter } from "./research-adapter.ts";
+import { createFilmRetrievalAdapter } from "./film-retrieval-adapter.ts";
 
-// Only the standalone Research studio is registered until each other specialist engine passes its adapter tests.
+// Register only the specialist capabilities that have real execution and verification tests.
+registerStudioAdapter(createFilmRetrievalAdapter());
 registerStudioAdapter(createResearchAdapter());
 
 const ALLOWED_ORIGINS = new Set([
