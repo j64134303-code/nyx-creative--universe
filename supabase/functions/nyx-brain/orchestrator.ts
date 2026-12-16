@@ -40,6 +40,7 @@ export async function runNYXRequest(input:{
   projectId?:string;
   activeStudioId?:StudioId;
   relevantProjectContext?:string;
+  services?:Record<string,unknown>;
   hooks?:NYXRequestRuntimeHooks;
 }):Promise<NYXRequestResult>{
   const capabilities=listRuntimeCapabilities();
@@ -82,7 +83,7 @@ export async function runNYXRequest(input:{
   try{
     const execution=await executeWorkPlan(plan,{
       userId:input.userId,projectId,intent,signal,
-      services:{client:input.client,model:input.model}
+      services:{client:input.client,model:input.model,...(input.services||{})}
     },{
       emit:async(event:RunEvent)=>appendRunEvent(input.client,input.userId,event,persisted.operationIds),
       persistResult:async(result:StudioOperationResult)=>{
