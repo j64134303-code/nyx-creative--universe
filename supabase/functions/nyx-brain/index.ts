@@ -5,6 +5,8 @@ import { STUDIO_IDS } from "./studio-catalog.ts";
 import type { StudioId, WorkPlan } from "./contracts.ts";
 import { compileWorkPlan } from "./plan-graph.ts";
 import { runNYXRequest } from "./orchestrator.ts";
+import { createResearchDiscoveryService } from "./research-discovery.ts";
+import { createTavilyResearchProvider } from "./tavily-research-provider.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "https://nyx-creative-universe.pages.dev",
@@ -113,11 +115,17 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
 
   try {
     const model = new NYXReasoningModel();
+    const researchService = Deno.env.get("TAVILY_API_KEY")
+      ? createResearchDiscoveryService(createTavilyResearchProvider({
+          synthesize: (question, sources) => model.synthesizeResearch({question,sources})
+        }))
+      : undefined;
     const capabilities = listRuntimeCapabilities();
     if (Deno.env.get("NYX_BRAIN_EXECUTION_ENABLED") === "true") {
       const result = await runNYXRequest({
         client:supabase,model,userId:data.user.id,message,history,projectId,activeStudioId,
         relevantProjectContext:relevantProjectContext||undefined,
+        services:researchService?{research:researchService}:undefined,
         hooks:{signal:req.signal}
       });
       return json({
