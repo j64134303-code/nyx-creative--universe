@@ -5928,12 +5928,14 @@ function buildCompactStudioExecutorContract(): string {
   ].join("\n");
 }
 
-function buildDeterministicAudioFallback(context: RequestContext): NYXStructuredOutput | null {
-  if (context.studio.id !== "audio") return null;
+function buildDeterministicAudioFallback(
+  context: RequestContext,
+  semanticIntent: NYXExecutionPlan["mode"]
+): NYXStructuredOutput | null {
+  // This recovery path is authorized by the planner's intent classification,
+  // never by matching action words or audio-related vocabulary in the message.
+  if (context.studio.id !== "audio" || semanticIntent !== "create") return null;
   const message = String(context.message || "");
-  const requestsAudio = /\b(?:create|make|produce|generate|record|build|mix|compose)\b/i.test(message) &&
-    /\b(?:audio|sound|soundscape|ambience|ambiance|recording|wav|roar|birdsong|birds|wind|thunder|percussion|insects|leaves|guitar)\b/i.test(message);
-  if (!requestsAudio) return null;
   const durationMatch = message.match(/\b(\d{1,3})\s*[- ]?\s*(?:seconds?|secs?)\b/i);
   const durationSeconds = Math.max(1, Math.min(180, Number(durationMatch?.[1]) || 30));
   const vocabulary = ["birds", "birdsong", "insects", "wind", "thunder", "lion roar", "lion", "rustling grass", "leaves", "cinematic percussion", "percussion", "guitar", "rain", "water", "ocean", "owl", "elephant", "fire", "footsteps", "crowd", "laughter", "crystal chimes", "piano", "strings", "flute", "brass"];
@@ -6402,7 +6404,7 @@ async function generateNYXStructuredResponse(
   // Never strand an explicit Audio Production request because the AI returned
   // a roster/prose answer instead of the executable work-order JSON.
   if (context.studio.id === "audio" && parsed.executionPlan.operations.length === 0) {
-    const fallback = buildDeterministicAudioFallback(context);
+    const fallback = buildDeterministicAudioFallback(context, parsed.executionPlan.mode);
     if (fallback) {
       parsed = fallback;
       result = { ...result, content: JSON.stringify(fallback) };
