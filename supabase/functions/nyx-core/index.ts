@@ -5723,6 +5723,7 @@ function buildDeterministicAllStudioFallback(
   const asksForAllStudios = /\b(?:(?:all|every|each)\s+(?:of\s+)?(?:the\s+)?(?:12|twelve)?\s*(?:nyx\s+)?studio(?:s)?|(?:12|twelve)\s+(?:nyx\s+)?studios)\b/i.test(context.message);
   const asksToCreate = /\b(show|see|demonstrat(?:e|ion)|demo|showcase|present|create|make|produce|generate|build|write|design|assemble|render|export)\b/i.test(context.message);
   const namesDemonstration = /\b(demo|demonstration|showcase|doing\s+their\s+jobs?|at\s+work)\b/i.test(context.message);
+  const useRelevantStudiosOnly = /\bwherever\b|\bonly when\b|\bwhen their expertise\b|\bwhen genuinely needed\b/i.test(context.message);
   if (!asksForAllStudios || !(asksToCreate || namesDemonstration) || context.studio.id !== "film") return null;
 
   const titleMatch = context.message.match(/(?:titled|called)\s+[“"']([^”"']{2,120})[”"']/i);
@@ -5793,7 +5794,12 @@ function buildDeterministicAllStudioFallback(
   const audiobookText = storyText + "\n\nPERFORMANCE NOTES\nNarrate with clear character distinction, natural pauses between scenes and a restrained emotional build. Pronounce character names consistently. Keep the final line warm and unhurried.";
   const deterministicDeliverables: Deliverable[] = [
     { studioId: "books", operation: "write_chapter", title: title + " — Original Story", type: "book-chapter", description: storyText.slice(0, 500), content: storyText, status: "draft" },
-    { studioId: "film", operation: "create_timeline", title: title + " — Film Script and Storyboard", type: "film-script", description: screenplayText.slice(0, 500), content: screenplayText, status: "draft" }
+    { studioId: "film", operation: "create_timeline", title: title + " — Film Script and Storyboard", type: "film-script", description: screenplayText.slice(0, 500), content: screenplayText, status: "draft" },
+    ...(!useRelevantStudiosOnly ? [
+      { studioId: "audiobooks", operation: "narrate_chapter", title: title + " — Audiobook Script", type: "audiobook-script", description: audiobookText.slice(0, 500), content: audiobookText, status: "draft" },
+      { studioId: "comedy", operation: "write_comedy_scene", title: title + " — Comedy Beat", type: "comedy-script", description: comedyText.slice(0, 500), content: comedyText, status: "draft" },
+      { studioId: "marketing", operation: "create_campaign", title: title + " — Marketing Launch Copy", type: "marketing-ad-copy", description: marketingText.slice(0, 500), content: marketingText, status: "draft" }
+    ] : [])
   ];
   const soundEffectType = /\b(?:rain|storm|thunder)\b/i.test(brief)
     ? "rain"
@@ -5849,13 +5855,20 @@ function buildDeterministicAllStudioFallback(
       createVisuals: true, autoDirector: true, storyTone, scenePlan,
       narrationScript,
       visualSpec: { name: title, sceneType: "cinematic", palette: ["#0b0712", "#241342", "#7c3aed", "#e9d5ff"] }
-    }, ["books"], ["research", "characters", "voice", "music", "audio"])
+    }, useRelevantStudiosOnly ? ["books"] : ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"], useRelevantStudiosOnly ? ["research", "characters", "voice", "music", "audio"] : [])
+    ...(!useRelevantStudiosOnly ? [
+      make("games", "create_game", { mode: "collect", instructions: "Create a playable companion experience based on the actual story in this brief. Story brief: " + brief, difficulty: "normal" }, ["books", "characters"], ["research", "voice", "music", "audio", "animation"]),
+      make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the actual film described by the creator", audience: "The audience most relevant to the story and genre", tone: storyTone, copy: marketingText, cta: "Watch the film", brief }, ["books", "characters"], ["research", "voice"]),
+      make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "character-slide", useCharacterReference: true, characterName: leadCharacterName, title: title + " — Character Motion" }, ["characters"], ["research"]),
+      make("comedy", "write_comedy_scene", { comedyScript: comedyText, brief: "Review the actual story and add levity only if it fits " + storyTone + ". Creator brief: " + brief }, ["books", "characters"]),
+      make("audiobooks", "narrate_chapter", { documentType: "audiobook-ready-script", narrationScript: audiobookText, brief: "Adapt the actual story into a narration-ready short audiobook script. Creator brief: " + brief }, ["books"], ["voice"])
+    ] : []),
   ];
 
   const parsed = createEmptyStructuredOutput(
-    "The AI planner was unavailable. NYX prepared a limited local recovery plan for the film-relevant specialist studios; no media deliverable is complete until its own engine saves and verifies the output."
+    useRelevantStudiosOnly ? "The AI planner was unavailable. NYX prepared a limited local recovery plan for the film-relevant specialist studios; no media deliverable is complete until its own engine saves and verifies the output." : "The AI planner was unavailable. NYX prepared an internal 12-studio work order; no studio deliverable is complete until its own engine saves and verifies the output."
   );
-  parsed.summary = "Film-relevant specialist work order; production outputs are pending.";
+  parsed.summary = useRelevantStudiosOnly ? "Film-relevant specialist work order; production outputs are pending." : "Internal fallback work order for all 12 studios; production outputs are pending.";
   parsed.productionStatus = "preparing";
   // These are real deterministic creative drafts, not completion claims.
   // Each owning workspace must still save its own artifact and confirm handoff.
