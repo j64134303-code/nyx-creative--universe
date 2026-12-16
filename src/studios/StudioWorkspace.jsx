@@ -665,10 +665,11 @@ export default function StudioWorkspace({
     const operation = { ...sourceOperation, parameters };
     const executionId = queue.id + "-operation-" + queue.nextIndex;
     activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, startedAt: Date.now(), requiresExplicitCompletion: ["music", "books", "voice", "audiobooks", "research"].includes(operation.studioId) };
-    await persistStudioLedger(queue, sourceOperation, {
-      status: "dispatched", execution_mode: engineRoute.executionMode,
-      started_at: new Date().toISOString(), error_code: null, error_message: null
-    });
+    // Mount the owning workspace and arm its timeout BEFORE waiting for the
+    // network-backed ledger write. On mobile, a slow/hung Supabase request must
+    // never prevent a studio from starting or leave the shared queue without a
+    // timeout. The durable status write still starts before this dispatcher
+    // returns, but it is no longer the gate that makes the engine visible.
     if (operation.studioId === "research") setResearchPanelOpen(true);
     setStudioExecution({
       ...queue.baseExecution,
@@ -709,6 +710,14 @@ export default function StudioWorkspace({
         setError("NYX could not confirm the " + failed.studioId + " studio output.");
       }
     }, operationTimeoutMs);
+
+    // Do not make studio execution wait for Supabase. persistStudioLedger
+    // handles and records its own errors; the studio has already been mounted
+    // and its timeout is now active even if this write is slow.
+    void persistStudioLedger(queue, sourceOperation, {
+      status: "dispatched", execution_mode: engineRoute.executionMode,
+      started_at: new Date().toISOString(), error_code: null, error_message: null
+    });
   }
 
   async function handleStudioOperationCompleted(result) {
