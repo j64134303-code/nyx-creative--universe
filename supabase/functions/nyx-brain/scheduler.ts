@@ -102,7 +102,7 @@ export async function executeWorkPlan(
         const controller=new AbortController();
         const abort=()=>controller.abort(context.signal.reason);
         context.signal.addEventListener("abort",abort,{once:true});
-        let timeout: ReturnType<typeof setTimeout>;
+        let timeout: ReturnType<typeof setTimeout> | undefined;
         const timeoutError=new Promise<never>((_,reject)=>{
           timeout=setTimeout(()=>{const error=new Error("Studio operation timed out.");controller.abort(error);reject(error);},op.timeoutMs);
         });
@@ -137,7 +137,7 @@ export async function executeWorkPlan(
           if(!retryable) break;
           await hooks.emit({runId:plan.runId,operationId:op.id,type:"operation_retrying",timestamp:now(),payload:{attempt,nextAttempt:attempt+1,code:classified.code}});
         }finally{
-          clearTimeout(timeout);
+          if(timeout) clearTimeout(timeout);
           context.signal.removeEventListener("abort",abort);
         }
       }
