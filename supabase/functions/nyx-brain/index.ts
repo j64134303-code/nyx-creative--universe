@@ -126,7 +126,9 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     const researchService = createResearchDiscoveryService(createCommonsArchiveMediaProvider(createTavilyResearchProvider({
       synthesize: (question, sources) => model.synthesizeResearch({question,sources}),
       planQueries: request => model.planResearchQueries({task:request.task,domain:request.domain,studioId:request.studioId,purpose:request.purpose,constraints:request.constraints})
-    })));
+    }),{
+      planQueries: request => model.planResearchQueries({task:request.task,domain:request.domain,studioId:request.studioId,purpose:request.purpose,constraints:request.constraints})
+    }));
     const capabilities = listRuntimeCapabilities();
     if (Deno.env.get("NYX_BRAIN_EXECUTION_ENABLED") === "true") {
       const result = await runNYXRequest({
