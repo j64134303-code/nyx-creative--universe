@@ -56,4 +56,5 @@ test("research synthesis prioritizes inspected independent domains and preserves
   assert.match(hub, /sourceNumber=\{index \+ 1\}/);
   assert.match(workspace, /sourceNumber=\{index \+ 1\}/);
   assert.match(card, /sourceNumber/);
+  assert.match(card, /Read inspected source extract/);
 });
