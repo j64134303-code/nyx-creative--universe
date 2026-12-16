@@ -8164,21 +8164,15 @@ async function handleNYXRequest(
     );
     const plannedExecution = planningResult.parsed.executionPlan;
 
-    // Deterministic recovery for explicit research requests. A prose-only AI
-    // roster must not silently suppress the registered Research executor.
-    // Keep the creator's active studio as lead and add only Research as the
-    // concrete supporting capability; do not import media unless requested.
-    const explicitlyRequestsResearch =
-      /\b(research|investigate|look\s+into|find\s+(?:credible\s+)?sources|verify\s+(?:the\s+)?facts|discover)\b/i.test(context.message) &&
-      !/\b(?:do\s+not|don't|never|without|no)\s+(?:do\s+)?(?:research|investigation|source\s+search)\b/i.test(context.message);
-    const explicitlyRequestsMediaImport = /\b(download|import|retrieve|save|acquire)\b/i.test(context.message) && /\b(media|footage|video|videos|clips?|photos?|images?|assets?)\b/i.test(context.message);
+    // Deterministic recovery uses the planner's semantic intent decision,
+    // never raw-message keyword matching. The model reads the complete request,
+    // exclusions and conversation context before setting researchRequired/mode.
+    // If it identifies an investigation but omits the executor assignment,
+    // restore the Research capability without changing the creator's request.
+    const researchIntent = plannedExecution.researchRequired === true ||
+      plannedExecution.mode === "research";
     const hasResearchOperation = plannedExecution.operations.some(operation => operation.studioId === "research");
-    if (explicitlyRequestsMediaImport) {
-      for (const operation of plannedExecution.operations.filter(item => item.studioId === "research")) {
-        operation.parameters = { ...operation.parameters, importMedia: true };
-      }
-    }
-    if (explicitlyRequestsResearch && !hasResearchOperation) {
+    if (researchIntent && !hasResearchOperation) {
       plannedExecution.operations = [
         ...plannedExecution.operations,
         {
@@ -8187,7 +8181,7 @@ async function handleNYXRequest(
           parameters: {
             query: context.message,
             purpose: "Execute the creator's requested research, inspect credible sources, distinguish verified evidence from uncertainty, and return source and media references for the requesting studio.",
-            importMedia: explicitlyRequestsMediaImport
+            importMedia: false
           },
           dependsOn: []
         }
@@ -8202,7 +8196,7 @@ async function handleNYXRequest(
       }
       planningResult.parsed.response = "NYX has routed the explicit research request to Research & Discovery. It will return inspected sources and evidence to the active studio.";
       planningResult.parsed.summary = planningResult.parsed.response;
-      console.info("NYX recovered explicit research routing", {
+      console.info("NYX recovered planner-classified research routing", {
         leadStudio: context.studio.id,
         operation: "research_web"
       });
@@ -8224,8 +8218,8 @@ async function handleNYXRequest(
     // which competed with and misrepresented real engine execution.
     const taskPlan: Array<{ id: string; studioId: string; status: string; sequence: number }> = [];
 
-    // Research is opt-in at the plan level and requires an explicit Research
-    // operation. Research is a supporting capability: failure is recorded as
+    // Research is authorized by the planner semantic intent and a valid Research
+    // executor assignment. Research is a supporting capability: failure is recorded as
     // a warning and cannot cancel the validated studio work order.
     if (researchAuthorized) {
       try {
