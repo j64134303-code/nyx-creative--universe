@@ -198,6 +198,7 @@ export function createResearchAdapter():StudioAdapter{
         {name:"browser_playback",passed:!playbackPending,detail:playbackPending?"Browser decode and seek verification is still required before this video can be called playable.":"Not required for this media kind."}
        ]}
       });
+     }
      if(!shared) return fail("SHARED_RESEARCH_UNAVAILABLE","The shared NYX Research & Discovery service is not connected.");
      const allowedDomains:ResearchDomain[]=["facts","science","history","culture","market","technical","creative_reference","visual_reference","existing_video","existing_image","existing_audio","datasets","licensing","platform_trends","other"];
      const requestedDomain=context.operation.inputs.researchDomain;
