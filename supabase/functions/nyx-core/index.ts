@@ -8229,7 +8229,7 @@ async function handleNYXRequest(
     // a warning and cannot cancel the validated studio work order.
     if (researchAuthorized) {
       try {
-        research = await createResearchResult(true, context, client);
+        research = await createResearchResult(true, context, client, false, true);
         if (research.available && research.sources?.length) {
           // Deliver the evidence synthesis in the original studio chat response.
           // The client-side Research workspace is an enhancement for previews and
