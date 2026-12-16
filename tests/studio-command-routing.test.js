@@ -880,3 +880,17 @@ test("semantic routing preserves the one-studio rule and requires executable spe
  assert.match(core,/Every operation must name the studio that owns the work/);
  assert.match(core,/Each collaborator must have a concrete dependent task and executable operation/);
 });
+
+
+test("studio dispatch starts the owning workspace and timeout without waiting for the ledger network write",()=>{
+ const dispatchStart=workspace.indexOf("async function dispatchNextStudioOperation()");
+ const dispatchEnd=workspace.indexOf("async function handleStudioOperationCompleted",dispatchStart);
+ const dispatch=workspace.slice(dispatchStart,dispatchEnd);
+ const mount=dispatch.indexOf("setStudioExecution({");
+ const timeout=dispatch.indexOf("window.setTimeout(async () =>",mount);
+ const ledger=dispatch.indexOf("void persistStudioLedger(queue, sourceOperation");
+ assert.ok(mount>=0,"owning studio workspace is mounted");
+ assert.ok(timeout>mount,"timeout is armed after mounting the workspace");
+ assert.ok(ledger>timeout,"network-backed ledger persistence cannot gate studio startup");
+ assert.doesNotMatch(dispatch.slice(0,mount),/await persistStudioLedger\(queue, sourceOperation/);
+});
