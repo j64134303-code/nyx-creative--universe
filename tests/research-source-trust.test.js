@@ -43,7 +43,7 @@ test("broad research runs independent primary-source and academic follow-up sear
   assert.match(core, /academic research independent studies historical context reputable reporting/);
   assert.match(core, /search_depth: "advanced",\s*max_results: 5/);
   assert.match(core, /seenResearchUrls/);
-  assert.match(core, /!mediaOnlySearch && !memeSearch && !imageOnlySearch && !videoOnlySearch/);
+  assert.match(core, /!mediaOnlySearch && \(!memeSearch \|\| mixedMediaRequest\) && !imageOnlySearch && !videoOnlySearch/);
 });
 
 test("research synthesis prioritizes inspected independent domains and preserves visible source labels", async () => {
