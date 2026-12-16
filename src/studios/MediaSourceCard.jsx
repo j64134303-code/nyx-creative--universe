@@ -41,7 +41,7 @@ function mediaEmbed(value) {
 
 const allowedMediaHost = host => /(^|\.)(upload\.wikimedia\.org|commons\.wikimedia\.org|archive\.org|freesound\.org|jamendo\.com|pexels\.com|pixabay\.com|coverr\.co|mixkit\.co|videvo\.net)$/i.test(host);
 
-export default function MediaSourceCard({ source, onImport, importing = false }) {
+export default function MediaSourceCard({ source, sourceNumber, onImport, importing = false }) {
   const kind = String(source?.resourceType || "").toLowerCase();
   const preview = safeMediaUrl(source?.previewUrl || "");
   const download = safeMediaUrl(source?.downloadUrl || "");
@@ -64,7 +64,7 @@ export default function MediaSourceCard({ source, onImport, importing = false })
 
   return (
     <article style={{ margin: "10px 0", padding: 11, border: "1px solid #49315e", borderRadius: 12, background: "#17121f", color: "#eee6f7" }}>
-      <strong style={{ display: "block", fontSize: 12, marginBottom: 5 }}>{source?.title || "Research result"}</strong>
+      <strong style={{ display: "block", fontSize: 12, marginBottom: 5 }}>{sourceNumber ? "[S" + sourceNumber + "] " : ""}{source?.title || "Research result"}</strong>
       <div style={{ color: "#a78bfa", fontSize: 10, marginBottom: 7 }}>
         {[source?.platform, source?.creator, source?.publishedDate, source?.isMeme ? "Meme / GIF" : kind].filter(Boolean).join(" · ")}
       </div>
