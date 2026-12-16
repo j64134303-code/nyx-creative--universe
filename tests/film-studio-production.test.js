@@ -95,7 +95,7 @@ test("an empty planner response still routes explicit Film video creation to the
   assert.ok(workspace.includes("plannedOperations = [...plannedOperations, fallbackOperation]"));
   assert.ok(workspace.includes('["create_timeline", "generate_video"].includes(operation.operation)'));
   assert.match(workspace, /createLocalFilmVideoFallbackOperation\([\s\S]{0,120}originalFilmBrief \|\| finalCreatorMessage/);
-  assert.ok(workspace.includes('mode: "create", leadStudio: "film"'));
+  assert.match(workspace, /mode: "create",[\s\S]{0,80}leadStudio: "film"/);
 });
 
 test("Film Studio mounts footage retrieval and the conversational timeline editor", async () => {
