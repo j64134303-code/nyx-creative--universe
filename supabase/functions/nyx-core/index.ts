@@ -2608,7 +2608,7 @@ async function createResearchResult(
   const soundVideoSearch = /\b(find|search|locate|show|discover)\b[\s\S]{0,100}\b(videos?|posts?|reels?)\b[\s\S]{0,100}\b(using|with|under|to)\b[\s\S]{0,100}\b(sound|song|audio|track)\b/i.test(context.message) ||
     /\b(sound|song|audio|track)\b[\s\S]{0,100}\b(tiktok|instagram|reels?)\b[\s\S]{0,100}\b(videos?|posts?)\b/i.test(context.message);
   // Plain-language video discovery bypasses broad mixed-media research.
-  const imageOnlySearch = !memeSearch && /\b(?:find|search|locate|show|get|look for)\b[\s\S]{0,100}\b(?:images?|pictures?|photos?)\b/i.test(context.message) && !/\b(?:create|make|produce|edit|assemble|render|export)\b/i.test(context.message);
+  const imageOnlySearch = !memeSearch && /\b(?:find|search|locate|show|get|look for)\b[\s\S]{0,100}\b(?:images?|pictures?|photos?)\b/i.test(context.message) && !/\bvideos?\b/i.test(context.message) && !/\b(?:create|make|produce|edit|assemble|render|export)\b/i.test(context.message);
   const videoOnlySearch = !memeSearch && /\b(?:find|search|locate|show|get|look for)\b[\s\S]{0,100}\b(?:videos?|clips?)\b/i.test(context.message) &&
     !/\b(?:create|make|produce|edit|assemble|render|export)\b/i.test(context.message);
   const requestedVideoCount = Math.min(10, Math.max(1, Number(context.message.match(/\b(\d{1,2})\s+(?:videos?|clips?)\b/i)?.[1] || 5)));
@@ -2631,7 +2631,7 @@ async function createResearchResult(
   const commonsImageSources = mediaDiscoverySearch && !videoOnlySearch && !memeSearch
     ? await searchCommonsImages(context.message)
     : [];
-  const openMediaSources = [...commonsSources, ...archiveSources]
+  const openMediaSources = [...commonsImageSources, ...commonsSources, ...archiveSources]
     .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
     .slice(0, 30);
   // Search broadly by default. Restrict to a single platform only when the
@@ -2670,10 +2670,11 @@ async function createResearchResult(
               ? safeString(context.message, 1200) + " public video posts original video links creator profile platform plus downloadable footage from public video libraries and archives; include creator-enabled downloads and permissive reuse sources"
               : memeSearch
                 ? safeString(context.message, 1000) + " Find actual memes, reaction images and reaction GIFs about the exact requested subject. Prioritise original meme/image/GIF results from meme communities and image libraries; include original source pages where available. Exclude unrelated photos, articles, tutorials and keyword-only matches."
-              : videoOnlySearch
-              : imageOnlySearch
-                ? safeString(context.message, 1000) + " Find relevant actual photographs, images and visual references about the exact requested subject. Return image previews with original source pages. Exclude unrelated images and articles."
-                ? safeString(context.message, 1100) + " Find actual videos about this exact subject. Prioritise video pages and direct video files. Exclude unrelated topics, articles, images, generic publisher pages and tutorials."
+                : videoOnlySearch
+                  ? safeString(context.message, 1100) + " Find actual videos about this exact subject. Prioritise video pages and direct video files. Exclude unrelated topics, articles, images, generic publisher pages and tutorials."
+                  : imageOnlySearch
+                    ? safeString(context.message, 1000) + " Find relevant actual photographs, images and visual references about the exact requested subject. Return image previews with original source pages. Exclude unrelated images and articles."
+                    : filmFootageSearch
                 : filmFootageSearch
                   ? (/\b(kenya|kenyan)\b/i.test(context.message) && /finance\s*bill|anti.?tax|tax.?hike/i.test(context.message)
                     ? "Kenya Finance Bill 2024 protest footage video recordings across Kenya during 2024; anti-tax demonstrations, protesters, police response, public marches, June 2024 and later 2024 demonstrations. " + safeString(context.message, 700)
