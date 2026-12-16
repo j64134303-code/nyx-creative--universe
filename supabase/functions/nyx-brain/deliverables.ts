@@ -109,6 +109,7 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
       import:{storageBucket:BUCKET,storagePath,mimeType:input.mimeType,byteSize:input.bytes.byteLength}
     };
   } catch(error) {
+    if(projectAssetId) await client.from("nyx_brain_deliverables").delete().eq("project_asset_id",projectAssetId).eq("user_id",input.userId);
     if(projectAssetId) await client.from("nyx_project_assets").delete().eq("id",projectAssetId).eq("user_id",input.userId);
     await client.storage.from(BUCKET).remove([storagePath]);
     throw error;
