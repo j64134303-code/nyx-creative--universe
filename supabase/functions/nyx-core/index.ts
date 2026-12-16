@@ -5855,7 +5855,7 @@ function buildDeterministicAllStudioFallback(
       createVisuals: true, autoDirector: true, useCharacterReference: true, storyTone, scenePlan,
       narrationScript,
       visualSpec: { name: title, sceneType: "cinematic", palette: ["#0b0712", "#241342", "#7c3aed", "#e9d5ff"] }
-    }, useRelevantStudiosOnly ? ["books"] : ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"], useRelevantStudiosOnly ? ["research", "characters", "voice", "music", "audio"] : [])
+    }, useRelevantStudiosOnly ? ["books"] : ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"], useRelevantStudiosOnly ? ["research", "characters", "voice", "music", "audio"] : []),
     ...(!useRelevantStudiosOnly ? [
       make("games", "create_game", { mode: "collect", instructions: "Create a playable companion experience based on the actual story in this brief. Story brief: " + brief, difficulty: "normal" }, ["books", "characters"], ["research", "voice", "music", "audio", "animation"]),
       make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the actual film described by the creator", audience: "The audience most relevant to the story and genre", tone: storyTone, copy: marketingText, cta: "Watch the film", brief }, ["books", "characters"], ["research", "voice"]),
