@@ -114,6 +114,7 @@ export function createCommonsArchiveMediaProvider(fallback: ResearchDiscoveryPro
           { name: "reuse_rights", passed: true, detail: licenseName || "Licence not established; reference-only." }
         ]
       };
+      inspected.mediaFileUrl = url;
       cache.set(id, { source, inspected });
       return [{ source, inspected }];
     });
