@@ -2608,6 +2608,7 @@ async function createResearchResult(
   const soundVideoSearch = /\b(find|search|locate|show|discover)\b[\s\S]{0,100}\b(videos?|posts?|reels?)\b[\s\S]{0,100}\b(using|with|under|to)\b[\s\S]{0,100}\b(sound|song|audio|track)\b/i.test(context.message) ||
     /\b(sound|song|audio|track)\b[\s\S]{0,100}\b(tiktok|instagram|reels?)\b[\s\S]{0,100}\b(videos?|posts?)\b/i.test(context.message);
   // Plain-language video discovery bypasses broad mixed-media research.
+  const imageOnlySearch = !memeSearch && /\b(?:find|search|locate|show|get|look for)\b[\s\S]{0,100}\b(?:images?|pictures?|photos?)\b/i.test(context.message) && !/\b(?:create|make|produce|edit|assemble|render|export)\b/i.test(context.message);
   const videoOnlySearch = !memeSearch && /\b(?:find|search|locate|show|get|look for)\b[\s\S]{0,100}\b(?:videos?|clips?)\b/i.test(context.message) &&
     !/\b(?:create|make|produce|edit|assemble|render|export)\b/i.test(context.message);
   const requestedVideoCount = Math.min(10, Math.max(1, Number(context.message.match(/\b(\d{1,2})\s+(?:videos?|clips?)\b/i)?.[1] || 5)));
@@ -2621,12 +2622,15 @@ async function createResearchResult(
     /\b(video|videos|footage|clips?|images?|pictures?|photos?|visuals?|media|illustrations?|diagrams?|charts?|maps?|soundtracks?|audio|music|songs?|memes?|gifs?)\b/i.test(context.message);
   const filmFootageSearch = context.studio.id === "film" && mediaDiscoverySearch;
   const targetedMediaSearch = soundVideoSearch || publicVideoSearch || mediaDiscoverySearch || videoOnlySearch || memeSearch;
-  const [commonsSources, archiveSources] = targetedMediaSearch && !videoOnlySearch
+  const [commonsSources, archiveSources] = targetedMediaSearch && !videoOnlySearch && !imageOnlySearch
     ? await Promise.all([
         searchCommonsVideos(context.message),
         searchInternetArchiveVideos(context.message)
       ])
     : [[], []];
+  const commonsImageSources = mediaDiscoverySearch && !videoOnlySearch && !memeSearch
+    ? await searchCommonsImages(context.message)
+    : [];
   const openMediaSources = [...commonsSources, ...archiveSources]
     .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
     .slice(0, 30);
@@ -2667,6 +2671,8 @@ async function createResearchResult(
               : memeSearch
                 ? safeString(context.message, 1000) + " Find actual memes, reaction images and reaction GIFs about the exact requested subject. Prioritise original meme/image/GIF results from meme communities and image libraries; include original source pages where available. Exclude unrelated photos, articles, tutorials and keyword-only matches."
               : videoOnlySearch
+              : imageOnlySearch
+                ? safeString(context.message, 1000) + " Find relevant actual photographs, images and visual references about the exact requested subject. Return image previews with original source pages. Exclude unrelated images and articles."
                 ? safeString(context.message, 1100) + " Find actual videos about this exact subject. Prioritise video pages and direct video files. Exclude unrelated topics, articles, images, generic publisher pages and tutorials."
                 : filmFootageSearch
                   ? (/\b(kenya|kenyan)\b/i.test(context.message) && /finance\s*bill|anti.?tax|tax.?hike/i.test(context.message)
@@ -2838,7 +2844,7 @@ async function createResearchResult(
       })
       .filter((item: ResearchSource | null): item is ResearchSource => Boolean(item))
       .slice(0, 20);
-    const sources = [...commonsSources, ...archiveSources, ...tavilySources, ...tavilyImages]
+    const sources = [...commonsImageSources, ...commonsSources, ...archiveSources, ...tavilySources, ...tavilyImages]
       .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
       .filter(source => !videoOnlySearch || source.resourceType === "video")
       .filter(source => !memeSearch || source.isMeme === true || (/\b(?:and|plus|also)\b[\s\S]{0,30}\b(?:videos?|clips?)\b|\b(?:videos?|clips?)\b[\s\S]{0,30}\b(?:and|plus|also)\b/i.test(context.message) && source.resourceType === "video"))
