@@ -1,4 +1,5 @@
 import type { DeliverableKind, StudioId, VerifiedAsset, AssetProvenance } from "./contracts.ts";
+import type { InspectedSource } from "./research-discovery.ts";
 
 const BUCKET = "nyx-project-assets";
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -114,4 +115,137 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
     await client.storage.from(BUCKET).remove([storagePath]);
     throw error;
   }
+}
+
+
+export type ImportableMediaKind = "video" | "image" | "audio";
+const MEDIA_HOST_ALLOWED = (hostname:string) => {
+  const host=hostname.toLowerCase().replace(/\\.$/,"");
+  return host==="upload.wikimedia.org" || host==="archive.org" || host.endsWith(".archive.org");
+};
+
+function mediaUrlAllowed(value:string):URL|null{
+  try{
+    const url=new URL(value);
+    if(url.protocol!=="https:"||url.username||url.password||!MEDIA_HOST_ALLOWED(url.hostname))return null;
+    return url;
+  }catch{return null;}
+}
+
+function sniffMedia(bytes:Uint8Array):{kind:ImportableMediaKind;mimeType:string;extension:string}|null{
+  const ascii=(start:number,length:number)=>String.fromCharCode(...bytes.slice(start,start+length));
+  if(bytes.length>=12&&ascii(4,4)==="ftyp"){
+    const brand=ascii(8,4);
+    return {kind:"video",mimeType:brand==="qt  "?"video/quicktime":"video/mp4",extension:brand==="qt  "?"mov":"mp4"};
+  }
+  if(bytes.length>=4&&bytes[0]===0x1a&&bytes[1]===0x45&&bytes[2]===0xdf&&bytes[3]===0xa3)return {kind:"video",mimeType:"video/webm",extension:"webm"};
+  if(bytes.length>=4&&ascii(0,4)==="OggS")return {kind:"audio",mimeType:"audio/ogg",extension:"ogg"};
+  if(bytes.length>=3&&ascii(0,3)==="ID3")return {kind:"audio",mimeType:"audio/mpeg",extension:"mp3"};
+  if(bytes.length>=4&&ascii(0,4)==="fLaC")return {kind:"audio",mimeType:"audio/flac",extension:"flac"};
+  if(bytes.length>=12&&ascii(0,4)==="RIFF"&&ascii(8,4)==="WAVE")return {kind:"audio",mimeType:"audio/wav",extension:"wav"};
+  if(bytes.length>=12&&ascii(0,4)==="RIFF"&&ascii(8,4)==="WEBP")return {kind:"image",mimeType:"image/webp",extension:"webp"};
+  if(bytes.length>=8&&bytes[0]===0x89&&ascii(1,3)==="PNG")return {kind:"image",mimeType:"image/png",extension:"png"};
+  if(bytes.length>=3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)return {kind:"image",mimeType:"image/jpeg",extension:"jpg"};
+  if(bytes.length>=6&&(ascii(0,6)==="GIF87a"||ascii(0,6)==="GIF89a"))return {kind:"image",mimeType:"image/gif",extension:"gif"};
+  if(bytes.length>=12&&ascii(4,4)==="ftyp"&&/avif|avis/.test(ascii(8,4)))return {kind:"image",mimeType:"image/avif",extension:"avif"};
+  return null;
+}
+
+async function readMediaBody(response:Response,maxBytes:number):Promise<Uint8Array>{
+  const declared=Number(response.headers.get("content-length")||0);
+  if(declared>maxBytes)throw new Error("The source media exceeds NYX's 50 MB project asset limit.");
+  if(!response.body)throw new Error("The source did not return a downloadable media body.");
+  const reader=response.body.getReader();
+  const chunks:Uint8Array[]=[];let total=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      total+=value.byteLength;
+      if(total>maxBytes){await reader.cancel();throw new Error("The source media exceeds NYX's 50 MB project asset limit.");}
+      chunks.push(value);
+    }
+  }finally{reader.releaseLock();}
+  if(!total)throw new Error("The source media file is empty.");
+  const bytes=new Uint8Array(total);let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+  return bytes;
+}
+
+/** Download only catalogue-approved media hosts; validate every redirect and actual file signature. */
+export async function fetchVerifiedMediaBytes(
+  rawUrl:string,expectedKind:ImportableMediaKind,
+  fetcher:typeof fetch=fetch
+):Promise<{bytes:Uint8Array;mimeType:string;extension:string;finalUrl:string}>{
+  let current=mediaUrlAllowed(rawUrl);
+  if(!current)throw new Error("NYX can import media only from verified Wikimedia Commons or Internet Archive file hosts.");
+  let response:Response|undefined;
+  for(let redirects=0;redirects<=4;redirects++){
+    response=await fetcher(current.href,{method:"GET",redirect:"manual",headers:{Accept:"video/*,image/*,audio/*,application/octet-stream"}});
+    if([301,302,303,307,308].includes(response.status)){
+      const location=response.headers.get("location");
+      await response.body?.cancel();
+      if(!location||redirects===4)throw new Error("The media host returned an invalid or excessive redirect chain.");
+      current=mediaUrlAllowed(new URL(location,current).href);
+      if(!current)throw new Error("The media redirect left NYX's approved media hosts.");
+      continue;
+    }
+    break;
+  }
+  if(!response||!response.ok)throw new Error("The media host refused the download (HTTP "+(response?.status||0)+").");
+  const bytes=await readMediaBody(response,MAX_BYTES);
+  const detected=sniffMedia(bytes);
+  if(!detected||detected.kind!==expectedKind)throw new Error("The downloaded file signature does not match the requested "+expectedKind+" media.");
+  const declared=(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+  if(declared&&!["application/octet-stream","binary/octet-stream"].includes(declared)&&
+     declared!==detected.mimeType&&!(detected.kind==="video"&&declared==="application/x-matroska")){
+    throw new Error("The source MIME type does not match the actual media file signature.");
+  }
+  return {bytes,mimeType:detected.mimeType,extension:detected.extension,finalUrl:current.href};
+}
+
+/**
+ * Imports real source bytes into the creator's private NYX project library.
+ * Video playback is deliberately marked pending: a browser must decode and
+ * seek the saved object before NYX may call the video fully verified.
+ */
+export async function importDiscoveredMedia(client:any,input:{
+  userId:string;projectId:string;runId:string;operationId:string;studioId:StudioId;
+  kind:ImportableMediaKind;source:InspectedSource;
+}):Promise<AssetDelivery>{
+  const directUrl=input.source.mediaFileUrl;
+  if(!directUrl)throw new Error("The discovered source has no direct media-file URL; NYX will not import a webpage or player page.");
+  const fetched=await fetchVerifiedMediaBytes(directUrl,input.kind);
+  const license=input.source.rights.license||"Not established";
+  const rightsVerified=input.source.rights.status==="verified";
+  const fileName=(input.source.title||"nyx-imported-media").replace(/\\.[a-z0-9]{2,5}$/i,"").slice(0,70)+"."+fetched.extension;
+  return saveVerifiedAsset(client,{
+    userId:input.userId,projectId:input.projectId,runId:input.runId,
+    operationId:input.operationId,studioId:input.studioId,kind:input.kind,
+    title:input.source.title,fileName,mimeType:fetched.mimeType,bytes:fetched.bytes,
+    metadata:{
+      importedFrom:"nyx-brain-research-discovery",
+      sourceUrl:input.source.url,sourceFileUrl:fetched.finalUrl,
+      sourceTitle:input.source.title,sourcePublisher:input.source.publisher||input.source.domain,
+      sourceCreator:input.source.author||null,license,licenseUrl:input.source.rights.license||null,
+      attribution:input.source.rights.attribution||input.source.title,
+      reuseStatus:rightsVerified?"catalogue-licence-identified":"permission-not-established",
+      privateDraftOnly:!rightsVerified,
+      durationSeconds:input.source.mediaMetadata?.durationSeconds||null,
+      width:input.source.mediaMetadata?.width||null,height:input.source.mediaMetadata?.height||null,
+      playbackVerificationStatus:input.kind==="video"?"pending_browser_decode":"not_required_for_video",
+      playbackVerified:false
+    },
+    provenance:{
+      sourceOperationId:input.operationId,studioId:input.studioId,sourceType:"imported",
+      sourceUrl:input.source.url,license,attribution:input.source.rights.attribution||input.source.title,
+      checks:["catalogue_source_inspected","direct_media_file_downloaded","file_signature_verified","rights_status_disclosed"]
+    },
+    verificationChecks:[
+      {name:"catalogue_source_inspected",passed:input.source.inspected,detail:"The source catalogue record was inspected before import."},
+      {name:"direct_media_file",passed:true,detail:"A direct media file was downloaded, not a webpage or embedded player."},
+      {name:"file_signature",passed:true,detail:"The downloaded file signature matches "+fetched.mimeType+"."},
+      {name:"source_rights_disclosed",passed:true,detail:rightsVerified?"Catalogue licence metadata was identified; publication conditions still apply.":"Reuse permission is not established; saved as private draft/reference only."}
+    ]
+  });
 }
