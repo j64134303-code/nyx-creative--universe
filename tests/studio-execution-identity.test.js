@@ -89,7 +89,7 @@ test("specialist queue dispatch begins only after the Film command is attached",
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const assignment = workspace.indexOf("studioExecutionQueueRef.current.filmCommand = nextFilmEditCommand");
-  const dispatch = workspace.indexOf("if (studioExecutionQueueRef.current && !activeStudioOperationRef.current)", assignment);
+  const dispatch = workspace.indexOf("if (studioExecutionQueueRef.current && !activeStudioOperationRef.current && !directVideoSearch)", assignment);
   assert.ok(assignment >= 0 && dispatch > assignment);
   assert.match(workspace, /conversationId: queue\.conversationId \|\| null/);
 });
