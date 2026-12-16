@@ -12,7 +12,23 @@ import {
 import { supabase } from "./lib/supabase";
 import ResearchHub from "./ResearchHub";
 import Home from "./Home";
-const StudioWorkspace = lazy(() => import("./studios/StudioWorkspace"));
+const loadStudioWorkspace = () =>
+  import("./studios/StudioWorkspace")
+    .then((module) => {
+      try { sessionStorage.removeItem("nyx-studio-chunk-reload"); } catch {}
+      return module;
+    })
+    .catch((error) => {
+      const retryKey = "nyx-studio-chunk-reload";
+      try {
+        if (!sessionStorage.getItem(retryKey)) {
+          sessionStorage.setItem(retryKey, "1");
+          window.location.reload();
+        }
+      } catch {}
+      throw error;
+    });
+const StudioWorkspace = lazy(loadStudioWorkspace);
 import MessageContent from "./components/MessageContent";
 import TikTokAccountPanel from "./components/TikTokAccountPanel";
 import EngineConnectionsPanel from "./components/EngineConnectionsPanel";
