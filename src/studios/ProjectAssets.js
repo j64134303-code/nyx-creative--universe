@@ -210,6 +210,20 @@ export async function verifyResearchMediaPlayback(asset) {
   return { ...updated, signedUrl: signed.signedUrl, durationSeconds };
 }
 
+/** Finalize a NYX Brain media operation only after the saved video passes browser decode and seek checks. */
+export async function verifyBrainMediaPlayback(asset, { runId, operationKey } = {}) {
+  if (!runId || !operationKey) throw new Error("NYX needs the execution run and operation to complete media verification.");
+  const verified = await verifyResearchMediaPlayback(asset);
+  const { data, error } = await supabase.functions.invoke("nyx-brain", {
+    body: { action: "confirm_media_playback", assetId: verified.id, runId, operationKey }
+  });
+  if (error) throw new Error(error.message || "The video plays, but NYX could not finalize its Brain operation.");
+  if (!data?.success || data.playbackVerified !== true) {
+    throw new Error(data?.error || "NYX did not confirm final video playback verification.");
+  }
+  return { ...verified, brainVerification: data };
+}
+
 async function verifyPlayableVideoUrl(url) {
   return new Promise((resolve, reject) => {
     const video = document.createElement("video");
