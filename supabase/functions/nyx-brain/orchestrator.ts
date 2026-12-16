@@ -81,7 +81,8 @@ export async function runNYXRequest(input:{
   const signal=input.hooks?.signal||new AbortController().signal;
   try{
     const execution=await executeWorkPlan(plan,{
-      userId:input.userId,projectId,intent,signal
+      userId:input.userId,projectId,intent,signal,
+      services:{client:input.client,model:input.model}
     },{
       emit:async(event:RunEvent)=>appendRunEvent(input.client,input.userId,event,persisted.operationIds),
       persistResult:async(result:StudioOperationResult)=>{
