@@ -836,3 +836,19 @@ test("planner interprets natural language semantically without action-word trigg
  const recovery=core.slice(start,end);
  assert.doesNotMatch(recovery,/context\.message|\\b\(/);
 });
+
+test("planner language understanding is semantic rather than keyword-triggered",()=>{
+ assert.match(core,/Understand the meaning of the complete utterance, not a bag of trigger words/);
+ assert.match(core,/speech-to-text errors, colloquial language, and mixed-language phrasing/);
+ assert.match(core,/Understand negation and its scope before planning/);
+ assert.match(core,/Operation identifiers are implementation details/);
+ assert.match(core,/Research is a capability available inside every studio/);
+ assert.match(core,/plannerIdentifiesExecutableIntent/);
+ const start=core.indexOf("const plannerIdentifiesExecutableIntent =");
+ const end=core.indexOf("if (",start);
+ assert.doesNotMatch(core.slice(start,end),/context\\.message/);
+ const researchStart=core.indexOf("const researchIntent = plannedExecution.researchRequired === true");
+ const researchEnd=core.indexOf("const researchAuthorized =",researchStart);
+ assert.ok(researchStart>=0 && researchEnd>researchStart);
+ assert.doesNotMatch(core.slice(researchStart,researchEnd),/context\\.message/);
+});
