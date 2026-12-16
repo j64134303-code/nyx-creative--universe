@@ -89,7 +89,9 @@ test("import saves actual bytes privately and records playback as pending until 
   assert.equal(row.metadata.playbackVerificationStatus,"pending_browser_decode");
   assert.equal(row.metadata.playbackVerified,false);
   assert.equal(row.metadata.reuseStatus,"catalogue-licence-identified");
-  assert.ok(client.tables.some(item=>item.table==="nyx_brain_deliverables"));
+  const manifest=client.tables.find(item=>item.table==="nyx_brain_deliverables").row;
+  assert.equal(manifest.verification.complete,false);
+  assert.equal(manifest.verification.pendingChecks[0].name,"browser_playback");
  }finally{globalThis.fetch=originalFetch;}
 });
 
