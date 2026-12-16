@@ -893,3 +893,13 @@ test("studio dispatch starts the owning workspace and timeout without waiting fo
  assert.ok(ledger>timeout,"network-backed ledger persistence cannot gate studio startup");
  assert.doesNotMatch(dispatch.slice(mount,timeout),/await persistStudioLedger\(queue, sourceOperation/);
 });
+
+test("Audio fallback uses the planner's semantic intent instead of creator trigger words",()=>{
+ const start=core.indexOf("function buildDeterministicAudioFallback(");
+ const end=core.indexOf("function buildDeterministicAllStudioFallback",start);
+ const fallback=core.slice(start,end);
+ assert.match(fallback,/semanticIntent: NYXExecutionPlan\\["mode"\\]/);
+ assert.match(fallback,/semanticIntent !== "create"/);
+ assert.doesNotMatch(fallback,/requestsAudio|create\\|make\\|produce\\|generate/);
+ assert.match(core,/buildDeterministicAudioFallback\\(context, parsed\\.executionPlan\\.mode\\)/);
+});
