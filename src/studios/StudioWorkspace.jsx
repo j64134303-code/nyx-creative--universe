@@ -4232,6 +4232,17 @@ export default function StudioWorkspace({
             requestingStudioId={studioExecution?.requestingStudioId || studioId}
             projectId={studioExecution?.projectId || projectId}
             onProjectSaved={handleStudioProjectAssetSaved}
+            onResearchAnswer={async ({executionId,research,targetStudioId}) => {
+              if (!activeConversationId || !research?.summary) return;
+              if (messages.some(item => item.metadata?.researchExecutionId === executionId)) return;
+              const answer = await saveStudioMessage({
+                conversationId: activeConversationId,
+                role: "assistant",
+                content: research.summary,
+                metadata: { researchExecutionId: executionId, requestingStudioId: targetStudioId, sources: research.sources || [], provider: research.summaryProvider || "NYX Research", research }
+              });
+              setMessages(previous => previous.some(item => item.metadata?.researchExecutionId === executionId) ? previous : [...previous, answer]);
+            }}
             onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.studioId === "research" ? studioExecution.id : null })}
             onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.studioId === "research" ? studioExecution.id : null })}
           />
