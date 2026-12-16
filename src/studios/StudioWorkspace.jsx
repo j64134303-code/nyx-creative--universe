@@ -669,6 +669,7 @@ export default function StudioWorkspace({
       status: "dispatched", execution_mode: engineRoute.executionMode,
       started_at: new Date().toISOString(), error_code: null, error_message: null
     });
+    if (operation.studioId === "research") setResearchPanelOpen(true);
     setStudioExecution({
       ...queue.baseExecution,
       id: executionId,
