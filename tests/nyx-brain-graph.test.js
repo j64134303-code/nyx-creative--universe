@@ -93,6 +93,12 @@ test("optional handoffs never block otherwise independent studio work", () => {
   assert.deepEqual(buildExecutionWaves([a,b]), [["film-1","audio-1"]]);
 });
 
+test("production plans cannot execute capabilities until a verified adapter is registered", () => {
+  const op = operation("book-unavailable", "books", "books.manuscript", "draft");
+  const assignment = [{ studioId: "books", purpose: "Write", ownedOutputs: ["book"], operationIds: ["book-unavailable"], requiredInputs: [], optionalInputs: [], reason: "Writing request." }];
+  assert.throws(() => compileWorkPlan(plan([op], assignment), findCapability), error => error.code === "CAPABILITY_NOT_EXECUTABLE");
+});
+
 test("capability actions cannot be invented outside a studio's charter", () => {
   const op = operation("book-1", "books", "books.manuscript", "publish_to_social");
   const assignment = [{ studioId: "books", purpose: "Write", ownedOutputs: ["book"], operationIds: ["book-1"], requiredInputs: [], optionalInputs: [], reason: "Writing request." }];
