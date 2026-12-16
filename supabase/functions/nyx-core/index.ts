@@ -2729,9 +2729,56 @@ async function createResearchResult(
     }
 
     const payload = await response.json();
-    const results = Array.isArray(payload?.results)
+    let results = Array.isArray(payload?.results)
       ? payload.results
       : [];
+
+    // Broad research gets a second, source-diversity pass. These targeted
+    // searches seek primary records and independent scholarship rather than
+    // repeating the same general-web query. Media-only requests stay focused.
+    if (forceAdvanced && !mediaOnlySearch && !memeSearch && !imageOnlySearch && !videoOnlySearch && !soundVideoSearch) {
+      const followUpQueries = [
+        safeString(context.message, 850) + " official primary sources institutional records original documents",
+        safeString(context.message, 850) + " academic research independent studies historical context reputable reporting"
+      ];
+      const followUpResults = await Promise.all(followUpQueries.map(async (query) => {
+        try {
+          const followUpResponse = await fetch("https://api.tavily.com/search", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(9000),
+            body: JSON.stringify({
+              api_key: TAVILY_API_KEY,
+              query: safeString(query, 1450),
+              topic: "general",
+              search_depth: "advanced",
+              max_results: 5,
+              include_answer: false,
+              include_raw_content: true,
+              include_images: false
+            })
+          });
+          if (!followUpResponse.ok) {
+            console.warn("NYX supplemental research pass unavailable:", followUpResponse.status);
+            return [];
+          }
+          const followUpPayload = await followUpResponse.json();
+          return Array.isArray(followUpPayload?.results) ? followUpPayload.results : [];
+        } catch (error) {
+          console.warn("NYX supplemental research pass failed; retaining first-pass evidence:", error);
+          return [];
+        }
+      }));
+      const seenResearchUrls = new Set(results.map((item: Record<string, unknown>) => safeString(item.url, 2000)));
+      for (const batch of followUpResults) {
+        for (const item of batch) {
+          const url = safeString(item?.url, 2000);
+          if (!url || seenResearchUrls.has(url)) continue;
+          seenResearchUrls.add(url);
+          results.push(item);
+        }
+      }
+    }
 
     // Go beyond search snippets: open a bounded set of relevant publisher
     // pages with Tavily Extract. Player posts and direct media stay references.
