@@ -810,3 +810,14 @@ test("direct image requests always route to the real Character Studio renderer w
  assert.ok(core.includes("@cf/black-forest-labs/flux-2-klein-4b"));
  assert.match(core,/deliverableType: imageMode \? "generated-image-png"/);
 });
+
+
+test("Research report assignments start the live research executor and hold the queue until evidence and report handoff finish",()=>{
+ const research=readFileSync(new URL("../src/studios/ResearchProductionWorkspace.jsx",import.meta.url),"utf8");
+ const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(research,/\["research_web","search_images","search_videos","search_audio","search_documents","verify_facts","create_research_report","create_document"\]\.includes\(item\.operation\)/);
+ assert.match(research,/action:"studio_research"/);
+ assert.match(research,/onResearchAnswer\?\.\(\{executionId:execution\.id,research:nextResults,targetStudioId\}\)/);
+ assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research"\]\.includes\(operation\.studioId\)/);
+ assert.match(workspace,/operation\.studioId === "research" \? 180000/);
+});
