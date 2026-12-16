@@ -20,7 +20,7 @@ const baseInput={
  provenance:{sourceOperationId:"audio-mix",studioId:"audio",sourceType:"generated",checks:["generated_by_test"]},
  verificationChecks:[{name:"wav_container",passed:true,detail:"Container inspected."}]
 };
-function mockClient({manifestFails=false}={}){
+function mockClient({manifestFails=false,readbackCorrupt=false}={}){
  const calls={uploaded:false,removed:false,assetDeleted:false,manifestInserted:false};
  return {calls,
   storage:{from:()=>({
