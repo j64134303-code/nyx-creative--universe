@@ -34,10 +34,11 @@ const intent = {
 };
 
 function operation(id, studioId, capabilityId, action, dependsOn = [], optionalDependencyIds = []) {
+  const kind = capabilityId.startsWith("audiobooks.") || capabilityId.startsWith("audio.") ? "audio" : capabilityId.startsWith("music.") ? "music" : "document";
   return {
     id, studioId, capabilityId, action, objective: "Complete the owned specialist task",
     inputs: { brief: "creator brief" }, dependsOn, optionalDependencyIds,
-    outputContract: { kind: "document", description: "Saved specialist output", requiredMetadata: ["title"], requiredVerification: ["reopen"] },
+    outputContract: { kind, description: "Saved specialist output", requiredMetadata: ["title"], requiredVerification: ["reopen"] },
     approvalRequired: false, idempotencyKey: "run:" + id, timeoutMs: 30000,
     retry: { maxAttempts: 1, retryableErrors: [] }
   };
