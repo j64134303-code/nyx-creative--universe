@@ -1,4 +1,4 @@
-import type { PlannerModel, StudioOperationResult, WorkPlan, RunEvent } from "./contracts.ts";
+import type { PlannerModel, StudioOperationResult, WorkPlan, RunEvent, StudioId } from "./contracts.ts";
 import { listRuntimeCapabilities, getRuntimeCapability } from "./adapter-registry.ts";
 import { compileWorkPlan } from "./plan-graph.ts";
 import { executeWorkPlan, type SchedulerResult } from "./scheduler.ts";
@@ -38,6 +38,7 @@ export async function runNYXRequest(input:{
   message:string;
   history:Array<{role:"user"|"assistant";content:string}>;
   projectId?:string;
+  activeStudioId?:StudioId;
   relevantProjectContext?:string;
   hooks?:NYXRequestRuntimeHooks;
 }):Promise<NYXRequestResult>{
@@ -45,8 +46,10 @@ export async function runNYXRequest(input:{
   const intent=await input.model.interpret({
     message:input.message,history:input.history,
     availableStudios:capabilities,
-    relevantProjectContext:input.relevantProjectContext
+    relevantProjectContext:input.relevantProjectContext,
+    activeStudioId:input.activeStudioId
   });
+  if(input.activeStudioId) intent.entryStudioId=input.activeStudioId;
   let proposed=await input.model.plan({intent,capabilities});
   if(!Array.isArray(proposed.operations)||proposed.operations.length===0){
     return {status:"capability_gap",intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[]};
