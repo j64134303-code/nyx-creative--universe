@@ -950,12 +950,14 @@ test("Chat research source cards show discovered memes, images, audio and docume
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const research = await read("../src/studios/ResearchProductionWorkspace.jsx");
   assert.ok(card.includes("source?.isMeme ? \"Meme / GIF\" : kind"));
-  assert.ok(card.includes("<img src={preview || download}"));
+  assert.ok(card.includes("<img src={preview || download || original}"));
   assert.ok(card.includes("<video controls playsInline"));
   assert.ok(card.includes("youtube-nocookie.com/embed"));
   assert.ok(card.includes("<audio controls"));
   assert.ok(card.includes("PDF preview"));
   assert.ok(card.includes("archive.org/embed/"));
+  assert.ok(card.includes("giphy.com/embed/"));
+  assert.ok(card.includes("tenor.com/embed/"));
   assert.ok(card.includes("importAllowed"));
   assert.ok(research.includes("function canImportResearchSource"));
   assert.ok(research.includes("<MediaSourceCard source={source}"));
