@@ -137,3 +137,12 @@ create trigger nyx_brain_runs_updated_at before update on public.nyx_brain_runs
 drop trigger if exists nyx_brain_operations_updated_at on public.nyx_brain_operations;
 create trigger nyx_brain_operations_updated_at before update on public.nyx_brain_operations
   for each row execute function public.nyx_set_updated_at();
+
+
+-- Explicit Data API privileges for authenticated creators; row access remains
+-- restricted by the owner-scoped RLS policies above.
+grant select, insert, update, delete on public.nyx_brain_runs to authenticated;
+grant select, insert, update, delete on public.nyx_brain_operations to authenticated;
+grant select, insert on public.nyx_brain_events to authenticated;
+grant usage, select on sequence public.nyx_brain_events_id_seq to authenticated;
+grant select, insert, update, delete on public.nyx_brain_deliverables to authenticated;
