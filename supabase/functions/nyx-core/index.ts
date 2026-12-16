@@ -1996,6 +1996,7 @@ function buildBroadMediaSearchTerms(message: string, limit = 8): string[] {
     ];
     const terms = [
       ...subjectTerms,
+      ...(/\bamboseli\b/.test(text) ? ["Amboseli elephants", "Amboseli National Park elephants", "elephants Amboseli Kenya"] : []),
       ...(isAfrica && /\b(wildlife|animal|animals|nature|savannah|savanna)\b/.test(text) ? ["Africa wildlife", "African nature"] : [])
     ];
     return [...new Set(terms)].slice(0, Math.max(limit, Math.min(matchedSubjectGroups.length * 2, 24)));
@@ -2238,7 +2239,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       message,
       Boolean(locationEvidence)
     );
-    const extensionAllowed = /\.(webm|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
+    const extensionAllowed = /\.(ogv|ogg|webm|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
     const reusableForEditing = /CC0|CC BY(?:-SA)? (?:1\.0|2\.0|2\.5|3\.0|4\.0)|Public domain/i.test(license) &&
       !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
     if (!contentEvidence || !kenyaRelevant || !actionMatches || !descriptionUrl || !downloadUrl || !extensionAllowed ||
@@ -2485,7 +2486,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
       const mediaFiles = files.filter((file: Record<string, unknown>) => {
         const name = safeString(file.name, 500);
         const size = Number(file.size || 0);
-        return /\.(mp4|webm|mov)$/i.test(name) && size > 0 && size <= 50 * 1024 * 1024;
+        return /\.(mp4|webm|mov|ogv|ogg)$/i.test(name) && size > 0 && size <= 50 * 1024 * 1024;
       });
       if (!mediaFiles.length) return null;
       const mediaFile = mediaFiles.sort((a: Record<string, unknown>, b: Record<string, unknown>) =>
@@ -2516,7 +2517,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         message,
         Boolean(locationEvidence)
       );
-      if (!contentEvidence || !kenyaRelevant || !actionMatches || (requestedPlace && !locationEvidence)) return null;
+      if (!contentEvidence || !kenyaRelevant || !actionMatches) return null;
       const downloadUrl = "https://archive.org/download/" + encodeURIComponent(identifier) + "/" + encodeURIComponent(fileName);
       const pageUrl = "https://archive.org/details/" + encodeURIComponent(identifier);
       return {
@@ -2524,7 +2525,7 @@ async function searchInternetArchiveVideos(message: string): Promise<ResearchSou
         description: [description, "Internet Archive video file; catalogue metadata inspected.",
           "Licence/rights: " + license, creator ? "Creator: " + creator : ""].filter(Boolean).join(" "),
         platform: "Internet Archive", creator: creator || undefined,
-        resourceType: "video", mimeType: /\.webm$/i.test(fileName) ? "video/webm" : /\.mov$/i.test(fileName) ? "video/quicktime" : "video/mp4",
+        resourceType: "video", mimeType: /\.webm$/i.test(fileName) ? "video/webm" : /\.ogv$|\.ogg$/i.test(fileName) ? "video/ogg" : /\.mov$/i.test(fileName) ? "video/quicktime" : "video/mp4",
         publishedDate: safeString(metadata.date || doc.year || "", 40) || undefined,
         verified: Boolean(contentEvidence),
         previewUrl: downloadUrl,
@@ -7978,7 +7979,13 @@ async function handleNYXRequest(
     const explicitlyRequestsResearch =
       /\b(research|investigate|look\s+into|find\s+(?:credible\s+)?sources|verify\s+(?:the\s+)?facts|discover)\b/i.test(context.message) &&
       !/\b(?:do\s+not|don't|never|without|no)\s+(?:do\s+)?(?:research|investigation|source\s+search)\b/i.test(context.message);
+    const explicitlyRequestsMediaImport = /\b(download|import|retrieve|save|acquire)\b/i.test(context.message) && /\b(media|footage|video|videos|clips?|photos?|images?|assets?)\b/i.test(context.message);
     const hasResearchOperation = plannedExecution.operations.some(operation => operation.studioId === "research");
+    if (explicitlyRequestsMediaImport) {
+      for (const operation of plannedExecution.operations.filter(item => item.studioId === "research")) {
+        operation.parameters = { ...operation.parameters, importMedia: true };
+      }
+    }
     if (explicitlyRequestsResearch && !hasResearchOperation) {
       plannedExecution.operations = [
         ...plannedExecution.operations,
@@ -7988,7 +7995,7 @@ async function handleNYXRequest(
           parameters: {
             query: context.message,
             purpose: "Execute the creator's requested research, inspect credible sources, distinguish verified evidence from uncertainty, and return source and media references for the requesting studio.",
-            importMedia: false
+            importMedia: explicitlyRequestsMediaImport
           },
           dependsOn: []
         }
