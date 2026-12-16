@@ -87,6 +87,13 @@ export async function executeWorkPlan(
         await hooks.emit({runId:plan.runId,operationId:op.id,type:"approval_granted",timestamp:now(),payload:{studioId:op.studioId}});
       }
 
+      for(const dependencyId of [...op.dependsOn,...op.optionalDependencyIds]){
+        const dependency=operations.get(dependencyId);
+        const delivered=completed.get(dependencyId);
+        if(dependency&&delivered&&dependency.studioId!==op.studioId){
+          await hooks.emit({runId:plan.runId,operationId:op.id,type:"handoff_created",timestamp:now(),payload:{fromStudio:dependency.studioId,toStudio:op.studioId,dependencyOperationId:dependencyId,assetCount:delivered.assets.length}});
+        }
+      }
       const startedAt=now();
       await hooks.emit({runId:plan.runId,operationId:op.id,type:"operation_started",timestamp:startedAt,payload:{studioId:op.studioId,capabilityId:op.capabilityId}});
       const maxAttempts=Math.max(1,Math.min(3,Math.floor(op.retry?.maxAttempts||1)));
