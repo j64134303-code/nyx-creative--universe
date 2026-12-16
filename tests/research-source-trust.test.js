@@ -116,5 +116,5 @@ test("archive video discovery retains uncertain catalogue candidates without mar
 test("explicit media imports do not require publisher article text", async () => {
   const workspace = await readFile(new URL("../src/studios/ResearchProductionWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /const candidates=\(nextResults\.sources\|\|\[\]\)\.filter\(source=>source\.downloadUrl&&source\.url&&mediaKind\(source\)\)/);
-  assert.match(workspace, /file import separately/);
+  assert.match(workspace, /import endpoint separately/);
 });
