@@ -949,7 +949,7 @@ test("Chat research source cards show discovered memes, images, audio and docume
   const card = await read("../src/studios/MediaSourceCard.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const research = await read("../src/studios/ResearchProductionWorkspace.jsx");
-  assert.ok(card.includes("source?.isMeme === true"));
+  assert.ok(card.includes("source?.isMeme ? \"Meme / GIF\" : kind"));
   assert.ok(card.includes("<img src={preview || download}"));
   assert.ok(card.includes("<video controls playsInline"));
   assert.ok(card.includes("youtube-nocookie.com/embed"));
