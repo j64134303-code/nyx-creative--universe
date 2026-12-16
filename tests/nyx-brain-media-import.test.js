@@ -27,14 +27,17 @@ function makeClient(){
  return {
   tables,
   storage:{from:()=>storage},
-  from:(table)=>({
-   insert:(row)=>{
-    tables.push({table,row});
-    const q={select:()=>q,single:async()=>({data:{id:row.id},error:null}),then:(resolve,reject)=>Promise.resolve({error:null}).then(resolve,reject)};
-    return q;
-   },
-   delete:()=>({eq:()=>({eq:async()=>({error:null})})})
-  })
+  from:(table)=>{
+   const q={
+    insert:(row)=>{tables.push({table,row});return q;},
+    select:()=>q,eq:()=>q,
+    maybeSingle:async()=>({data:{id:"db-operation-1"},error:null}),
+    single:async()=>({data:{id:"db-asset-1"},error:null}),
+    then:(resolve,reject)=>Promise.resolve({error:null}).then(resolve,reject),
+    delete:()=>q
+   };
+   return q;
+  }
  };
 }
 const source={
