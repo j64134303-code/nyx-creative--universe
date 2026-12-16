@@ -795,6 +795,6 @@ test("direct image requests route to the real Character Studio renderer when the
  assert.match(workspace,/generateCharacterReference\(\{/);
  assert.match(workspace,/Image generation failed:/);
  assert.match(core,/const imageMode = body\.imageMode === "creative"/);
- assert.match(core,/@cf\\/black-forest-labs\\/flux-2-klein-4b/);
+ assert.ok(core.includes("@cf/black-forest-labs/flux-2-klein-4b"));
  assert.match(core,/deliverableType: imageMode \? "generated-image-png"/);
 });
