@@ -66,11 +66,11 @@ export async function runNYXRequest(input:{
       persistResult:async(result:StudioOperationResult)=>{
         await updateOperationStatus(input.client,input.userId,runId,result.operationId,result.status,result,result.error);
       },
-      resolveInputs:input.hooks?.resolveInputs||async(operation,completed)=>({
+      resolveInputs:input.hooks?.resolveInputs||(async(operation,completed)=>({
         ...operation.inputs,
         dependencyResults:Object.fromEntries([...operation.dependsOn,...operation.optionalDependencyIds]
           .filter(id=>completed.has(id)).map(id=>[id,completed.get(id)]))
-      }),
+      })),
       requestApproval:input.hooks?.requestApproval
     });
 
