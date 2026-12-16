@@ -340,6 +340,7 @@ export default function StudioWorkspace({
   const [directVideoSourceUrl, setDirectVideoSourceUrl] = useState("");
   const [showDirectVideoImport, setShowDirectVideoImport] = useState(false);
   const [showFilmContinuity, setShowFilmContinuity] = useState(false);
+  const [researchPanelOpen, setResearchPanelOpen] = useState(false);
   const [filmEditCommand, setFilmEditCommand] = useState(null);
   const [filmEditCommandStorageKey, setFilmEditCommandStorageKey] = useState("");
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
@@ -3794,15 +3795,15 @@ export default function StudioWorkspace({
           <h1>{chatOnly ? "NYX" : studio.name}</h1>
           <p>{studio.category}</p>
         </div>
-        {studioId !== "film" && <button
+        <button
           type="button"
           className="nyx-chat-back nyx-research-shortcut"
-          onClick={onResearch}
+          onClick={() => setResearchPanelOpen(true)}
           aria-label={`Research for ${studio.name}`}
           title={`Research for ${studio.name}`}
         >
           ⌕ <span>Research</span>
-        </button>}
+        </button>
 
       </header>
 
@@ -3821,7 +3822,7 @@ export default function StudioWorkspace({
               <button type="button" className={studioMenuSection === "projects" ? "active" : ""} onClick={() => setStudioMenuSection("projects")} aria-pressed={studioMenuSection === "projects"}>
                 <span className="nyx-menu-item-icon">▣</span><strong>Projects</strong>
               </button>
-              <button type="button" onClick={() => { setHistoryOpen(false); if (typeof onResearch === "function") onResearch(); }} aria-label="Open Research">
+              <button type="button" onClick={() => { setHistoryOpen(false); setResearchPanelOpen(true); }} aria-label="Open research inside this studio">
                 <span className="nyx-menu-item-icon">⌕</span><strong>Research</strong>
               </button>
               {studioId === "film" && <button type="button" className={studioMenuSection === "production" ? "active" : ""} onClick={() => setStudioMenuSection("production")} aria-pressed={studioMenuSection === "production"}>
@@ -4222,7 +4223,7 @@ export default function StudioWorkspace({
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
-        <details className="nyx-universal-research" open={studioId === "research"}>
+        <details className="nyx-universal-research" open={researchPanelOpen || studioId === "research"} onToggle={event => setResearchPanelOpen(event.currentTarget.open)}>
           <summary>Research & Discovery · {studio.name}</summary>
           <ResearchProductionWorkspace
             execution={studioExecution && hasStudioExecutionOperation(studioExecution, "research") ? { ...studioExecution, studioId: "research" } : null}
