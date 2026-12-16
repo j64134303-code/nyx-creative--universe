@@ -1,5 +1,5 @@
 import type {
-  AcceptanceCriterion, IntentFrame, PlannedOperation, StudioAdapter,
+  AcceptanceCriterion, AssetDeliveryReference, IntentFrame, PlannedOperation, StudioAdapter,
   StudioCapability, StudioExecutionContext, StudioId, StudioOperationResult, VerifiedAsset
 } from "./contracts.ts";
 import {
@@ -107,7 +107,7 @@ export function createStudioAdapter(config:StudioAdapterKitConfig):StudioAdapter
       const assets=Array.isArray(workflow.outputs.assets)?workflow.outputs.assets.filter(isVerifiedAsset):[];
       const saved=workflow.outputs.saved_asset;
       if(isVerifiedAsset(saved)&&!assets.some(asset=>asset.id===saved.id)) assets.push(saved);
-      const deliveries=Array.isArray(workflow.outputs.deliveries)?workflow.outputs.deliveries:[];
+      const deliveries=Array.isArray(workflow.outputs.deliveries)?workflow.outputs.deliveries as AssetDeliveryReference[]:[];
       const status=workflow.status==="completed"?"completed":workflow.status==="blocked"?"blocked":"failed";
       return {
         operationId:context.operation.id,studioId:config.studioId,status,
