@@ -9231,7 +9231,7 @@ async function handleFilmResearchRequest(request: Request, body: Record<string, 
 }
 
 
-async function synthesizeResearchFindings(query: string, research: ResearchResult): Promise<{ summary: string; provider?: string }> {
+async function synthesizeResearchFindings(query: string, research: ResearchResult, studio?: Studio, studioContext = ""): Promise<{ summary: string; provider?: string }> {
   const allSources = research.sources || [];
   const candidates = allSources.map((source, originalIndex) => ({ source, sourceNumber: originalIndex + 1 }))
     .sort((a, b) => {
@@ -9269,7 +9269,10 @@ async function synthesizeResearchFindings(query: string, research: ResearchResul
     "Resource type: " + safeString(source.resourceType || "webpage", 40)
   ].join("\n")).join("\n\n");
   const system = [
-    "You are NYX Research Analyst. Write a concise, useful research synthesis based ONLY on supplied evidence.",
+    "You are NYX Research Analyst supporting " + (studio?.name || "the requesting NYX studio") + ". Write a useful, task-ready research synthesis based ONLY on supplied evidence.",
+    "The requesting studio purpose is: " + safeString(studio?.description || "", 500) + ".",
+    "Studio-specific research context: " + safeString(studioContext, 1200) + ".",
+    "Prioritise the evidence, formats, technical details, creators, places, publications and media that this studio needs to execute the creator task. Convert findings into practical production-ready guidance without inventing assets.",
     "Answer the creator's actual question directly. Organise with a short overview, key findings and uncertainties where useful.",
     "Compare independent sources. Identify agreement, disagreement, dates/context differences and evidence gaps.",
     "Cite every factual paragraph with supplied labels such as [S1]. Never invent facts, quotes, dates, statistics, URLs or citations.",
@@ -9325,10 +9328,21 @@ async function handleStudioResearchRequest(request: Request, body: Record<string
     audio: "Find audio recordings, music, sound effects and audio libraries. Distinguish playable files from external pages."
   };
   const directive = searchDirectives[searchType] || (searchType === "" ? searchDirectives.all : "");
-  const researchBody = directive ? { ...body, message: safeString(body.message, MAX_MESSAGE_LENGTH) + " " + directive } : body;
+  const requestedStudioId = safeString(body.requestingStudioId || body.studioId, 80);
+  const requestedStudio = getStudio(requestedStudioId);
+  if (!requestedStudio) throw new Error("Choose a valid NYX studio for this research task.");
+  // Research is a shared service. The requesting studio remains the execution context,
+  // so retrieval and synthesis serve its real task rather than the Research tab.
+  const researchBody = {
+    ...body,
+    studioId: requestedStudio.id,
+    studioName: requestedStudio.name,
+    studioContext: safeString(body.studioContext, 1800),
+    message: (directive ? safeString(body.message, MAX_MESSAGE_LENGTH) + " " + directive : safeString(body.message, MAX_MESSAGE_LENGTH))
+  };
   const { client, context } = await buildRequestContext(request, researchBody);
   const research = await createResearchResult(true, context, client, false, true);
-  const synthesis = await synthesizeResearchFindings(context.message, research);
+  const synthesis = await synthesizeResearchFindings(context.message, research, context.studio, context.studioContext);
   research.summary = synthesis.summary;
   research.summaryProvider = synthesis.provider;
   return filmJsonResponse({
