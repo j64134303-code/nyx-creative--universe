@@ -31,7 +31,7 @@ export async function persistRunPlan(client: any, input: {
       required_dependencies:operation.dependsOn,
       optional_dependencies:operation.optionalDependencyIds,
       input_data:operation.inputs,output_contract:operation.outputContract,
-      idempotency_key:operation.idempotencyKey
+      idempotency_key:input.plan.runId+":"+operation.idempotencyKey
     };
   });
   const saved = await client.from("nyx_brain_operations").insert(rows);
