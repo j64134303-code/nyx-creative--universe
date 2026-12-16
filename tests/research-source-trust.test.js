@@ -13,6 +13,9 @@ test("archive fallback candidates remain unverified when publisher search fails"
 
 test("Research exposes raw publisher page text while keeping factual verification separate", async () => {
   const workspace = await readFile(new URL("../src/studios/ResearchProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.ok(core.includes("https://api.tavily.com/extract"));
+  assert.ok(core.includes("extractCandidates"));
+  assert.ok(core.includes("extractedByUrl"));
   assert.match(core, /publisherPageText: pageInspected \? pageText : undefined/);
   assert.match(workspace, /source\?\.pageInspected===true/);
   assert.match(workspace, /verifiedSourceCount:0/);
