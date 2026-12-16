@@ -10,7 +10,7 @@ const temp = mkdtempSync(join(tmpdir(), "nyx-brain-test-"));
 const bundle = join(temp, "plan-graph.mjs");
 execFileSync("npx", ["esbuild", "supabase/functions/nyx-brain/plan-graph.ts", "--bundle", "--format=esm", "--platform=node", "--outfile=" + bundle], { stdio: "pipe" });
 const { compileWorkPlan, buildExecutionWaves, WorkPlanError } = await import(pathToFileURL(bundle).href);
-const { STUDIO_IDS, listCapabilities } = await import(pathToFileURL(join(temp, "catalog.mjs")).href).catch(async () => {
+const { STUDIO_IDS, listCapabilities, STUDIO_CATALOG } = await import(pathToFileURL(join(temp, "catalog.mjs")).href).catch(async () => {
   const catalogBundle = join(temp, "catalog.mjs");
   execFileSync("npx", ["esbuild", "supabase/functions/nyx-brain/studio-catalog.ts", "--bundle", "--format=esm", "--platform=node", "--outfile=" + catalogBundle], { stdio: "pipe" });
   return import(pathToFileURL(catalogBundle).href);
