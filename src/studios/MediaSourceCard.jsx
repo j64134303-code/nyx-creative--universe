@@ -52,6 +52,8 @@ export default function MediaSourceCard({ source, sourceNumber, onImport, import
   const isDocument = kind === "document" || kind === "dataset" || /\.(pdf|docx?|pptx?|xlsx?|epub|csv|json|txt)(?:$|[?#])/i.test(download || original);
   const isPdf = /\.pdf(?:$|[?#])/i.test(download || preview || original);
   const contentAllowed = source?.contentMatchStatus !== false;
+  const normalizedAudioLicense = String(source?.license || "").toLowerCase().replace(/[^a-z0-9+.-]/g, "");
+  const audioReuseAllowed = ["cc0", "cc0-1.0", "pdm", "pdm-1.0", "by", "ccby", "ccby3.0", "ccby4.0", "by-sa", "by-sa3.0", "by-sa4.0", "ccby-sa3.0", "ccby-sa4.0", "ccbysa", "ccbysa3.0", "ccbysa4.0", "publicdomain"].includes(normalizedAudioLicense);
   let importAllowed = false;
   try {
     const file = new URL(download);
@@ -59,7 +61,7 @@ export default function MediaSourceCard({ source, sourceNumber, onImport, import
     importAllowed = contentAllowed && file.protocol === "https:" && page.protocol === "https:" &&
       (allowedMediaHost(file.hostname) || /(^|\.)(tiktokcdn\.com|tiktokv\.com|byteoversea\.com|ibytedtos\.com)$/i.test(file.hostname)) &&
       (allowedMediaHost(page.hostname) || /(^|\.)(tiktok\.com|youtube\.com|youtu\.be)$/i.test(page.hostname)) &&
-      (isImage || isDocument || Boolean(media?.type === "video") || (isAudio && Boolean(source?.license) && /cc0|public.?domain|cc.?by(?:-sa)?/i.test(String(source.license))));
+      (isImage || isDocument || Boolean(media?.type === "video") || (isAudio && audioReuseAllowed));
   } catch { /* References without direct downloadable files remain view-only. */ }
 
   return (
