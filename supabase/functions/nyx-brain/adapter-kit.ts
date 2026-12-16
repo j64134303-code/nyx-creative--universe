@@ -108,12 +108,13 @@ export function createStudioAdapter(config:StudioAdapterKitConfig):StudioAdapter
       const saved=workflow.outputs.saved_asset;
       if(isVerifiedAsset(saved)&&!assets.some(asset=>asset.id===saved.id)) assets.push(saved);
       const deliveries=Array.isArray(workflow.outputs.deliveries)?workflow.outputs.deliveries as AssetDeliveryReference[]:[];
+      const {deliveries:_ephemeralDeliveries,asset_delivery:_ephemeralAssetDelivery,preview_reference:_previewReference,download_reference:_downloadReference,...stableOutputs}=workflow.outputs;
       const status=workflow.status==="completed"?"completed":workflow.status==="blocked"?"blocked":"failed";
       return {
         operationId:context.operation.id,studioId:config.studioId,status,
         summary:status==="completed"?"The studio completed its internal workflow and required delivery stages.":"The studio workflow did not reach a verified complete deliverable.",
         assets,deliveries,
-        structuredData:workflow.outputs,
+        structuredData:stableOutputs,
         quality:{passed:status==="completed"&&checks.every(check=>check.passed),checks},
         startedAt,finishedAt:new Date().toISOString()
       };
