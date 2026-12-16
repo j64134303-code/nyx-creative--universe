@@ -1,5 +1,5 @@
 import type { StudioAdapter, StudioId } from "./contracts.ts";
-import { STUDIO_IDS } from "./studio-catalog.ts";
+import { STUDIO_IDS, listCapabilities } from "./studio-catalog.ts";
 
 const adapters = new Map<StudioId, StudioAdapter>();
 
@@ -31,4 +31,18 @@ export function assertAdapterCanRun(studioId: StudioId, capabilityId: string): S
     throw new Error(`Studio ${studioId} does not expose capability ${capabilityId}.`);
   }
   return adapter;
+}
+
+/** Runtime capability truth: only capabilities owned by a registered adapter are executable. */
+export function getRuntimeCapability(capabilityId: string) {
+  const charter=listCapabilities().find(item=>item.id===capabilityId);
+  if(!charter) return undefined;
+  const adapter=adapters.get(charter.studioId);
+  const registered=adapter?.capabilities.find(item=>item.id===capabilityId);
+  if(!registered) return {...charter,availability:"planned" as const,availabilityEvidence:"No verified runtime adapter is registered."};
+  return {...charter,...registered,availability:"implemented" as const,availabilityEvidence:"Registered adapter "+adapter!.version+" exposes this capability."};
+}
+
+export function listRuntimeCapabilities() {
+  return listCapabilities().map(capability=>getRuntimeCapability(capability.id)!);
 }
