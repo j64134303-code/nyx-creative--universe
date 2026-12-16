@@ -2605,6 +2605,10 @@ async function createResearchResult(
 
   const soundVideoSearch = /\b(find|search|locate|show|discover)\b[\s\S]{0,100}\b(videos?|posts?|reels?)\b[\s\S]{0,100}\b(using|with|under|to)\b[\s\S]{0,100}\b(sound|song|audio|track)\b/i.test(context.message) ||
     /\b(sound|song|audio|track)\b[\s\S]{0,100}\b(tiktok|instagram|reels?)\b[\s\S]{0,100}\b(videos?|posts?)\b/i.test(context.message);
+  // Plain-language video discovery bypasses broad mixed-media research.
+  const videoOnlySearch = /\b(?:find|search|locate|show|get|look for)\b[\s\S]{0,100}\b(?:videos?|clips?)\b/i.test(context.message) &&
+    !/\b(?:create|make|produce|edit|assemble|render|export)\b/i.test(context.message);
+  const requestedVideoCount = Math.min(10, Math.max(1, Number(context.message.match(/\b(\d{1,2})\s+(?:videos?|clips?)\b/i)?.[1] || 5)));
   // Broad film research must retain broadcaster/news pages as reference leads.
   // Apply the post-only filter only when a specific video platform is requested.
   const publicVideoSearch = context.studio.id === "film" &&
@@ -2614,7 +2618,7 @@ async function createResearchResult(
   const mediaDiscoverySearch = mediaOnlySearch ||
     /\b(video|videos|footage|clips?|images?|pictures?|photos?|visuals?|media|illustrations?|diagrams?|charts?|maps?|soundtracks?|audio|music|songs?)\b/i.test(context.message);
   const filmFootageSearch = context.studio.id === "film" && mediaDiscoverySearch;
-  const targetedMediaSearch = soundVideoSearch || publicVideoSearch || mediaDiscoverySearch;
+  const targetedMediaSearch = soundVideoSearch || publicVideoSearch || mediaDiscoverySearch || videoOnlySearch;
   const [commonsSources, archiveSources] = targetedMediaSearch
     ? await Promise.all([
         searchCommonsVideos(context.message),
@@ -2658,11 +2662,12 @@ async function createResearchResult(
             ? safeString(context.message, 1400) + " exact sound audio uses public videos posts creator links"
             : publicVideoSearch
               ? safeString(context.message, 1200) + " public video posts original video links creator profile platform plus downloadable footage from public video libraries and archives; include creator-enabled downloads and permissive reuse sources"
-              : filmFootageSearch
-                ? (/\b(kenya|kenyan)\b/i.test(context.message) && /finance\s*bill|anti.?tax|tax.?hike/i.test(context.message)
-                  ? "Kenya Finance Bill 2024 protest footage video recordings across Kenya during 2024; anti-tax demonstrations, protesters, police response, public marches, June 2024 and later 2024 demonstrations. " + safeString(context.message, 700)
-                  : safeString(context.message, 1100)) + " Research this subject broadly, not footage-only. Search news articles, official government and parliamentary records, county statements, court records, human-rights reports, NGO publications, academic papers, books, PDFs, historical archives, datasets, photographs, audio and video. For Kenya-wide events, search county-specific reporting and records across all 47 counties; do not assume Nairobi represents the whole country. Also search Wikimedia Commons, Internet Archive, public broadcaster archives, universities, civil-society archives and creator-owned footage. Separate articles and documents from actual downloadable media. For every result record source, author/creator, publication date, event date, exact location/county, original URL, relevant excerpt and access or reuse terms. Only label media as downloadable when a direct file URL is confirmed; never turn a player-only preview into an importable file or imply a licence that is not documented."
-                : mediaDiscoverySearch
+              : videoOnlySearch
+                ? safeString(context.message, 1100) + " Find actual videos about this exact subject. Prioritise video pages and direct video files. Exclude unrelated topics, articles, images, generic publisher pages and tutorials."
+                : filmFootageSearch
+                  ? (/\b(kenya|kenyan)\b/i.test(context.message) && /finance\s*bill|anti.?tax|tax.?hike/i.test(context.message)
+                    ? "Kenya Finance Bill 2024 protest footage video recordings across Kenya during 2024; anti-tax demonstrations, protesters, police response, public marches, June 2024 and later 2024 demonstrations. " + safeString(context.message, 700)
+                    : safeString(context.message, 1100)) + " Research this subject broadly, not footage-only. Search news articles, official government and parliamentary records, county statements, court records, human-rights reports, NGO publications, academic papers, books, PDFs, historical archives, datasets, photographs, audio and video. For Kenya-wide events, search county-specific reporting and records across all 47 counties; do not assume Nairobi represents the whole country. Also search Wikimedia Commons, Internet Archive, public broadcaster archives, universities, civil-society archives and creator-owned footage. Separate articles and documents from actual media files. For every result record source, author/creator, publication date, event date, exact location/county, original URL, relevant excerpt and access or reuse terms. Only label media as downloadable when a direct file URL is confirmed; never turn a player-only preview into an importable file or imply a licence that is not documented."                : mediaDiscoverySearch
                   ? safeString(context.message, 1100) + " relevant images, photographs, diagrams and charts; actual downloadable video footage and video files; image and video archives; creator and publisher media libraries. Prioritise the exact requested subject. Keep articles and reference pages separate from actual media files."
                   : safeString(context.message, 700), 1450),
         topic: "general",
@@ -2827,7 +2832,8 @@ async function createResearchResult(
       .slice(0, 20);
     const sources = [...commonsSources, ...archiveSources, ...tavilySources, ...tavilyImages]
       .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
-      .slice(0, 40);
+      .filter(source => !videoOnlySearch || source.resourceType === "video")
+      .slice(0, videoOnlySearch ? requestedVideoCount : 40);
 
     if (sources.length === 0) return unavailable;
 
