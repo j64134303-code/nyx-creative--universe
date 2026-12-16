@@ -1018,7 +1018,7 @@ export default function ResearchHub({ studio, projectId = null, onBack, onAttach
 
                           {filterResearchSources(item.sources, item.searchType || "all").map((source, index) => (
                             <div key={source.url || index} style={{ marginTop: "10px" }}>
-                              <MediaSourceCard source={source} onImport={projectId ? importResearchSource : undefined} importing={mediaImports[source.url] === "saving"} />
+                              <MediaSourceCard source={source} sourceNumber={index + 1} onImport={projectId ? importResearchSource : undefined} importing={mediaImports[source.url] === "saving"} />
                             </div>
                           ))}
                         </div>
