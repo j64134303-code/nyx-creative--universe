@@ -5,7 +5,6 @@ import { saveProjectAsset, importResearchMedia, verifyResearchMediaPlayback } fr
 import MediaSourceCard from "./MediaSourceCard";
 import { getNYXResearchAdapter } from "./NYXResearchIntelligence";
 
-const TYPES=[["all","Everything"],["images","Images"],["videos","Videos"],["memes","Memes & GIFs"],["news","News"],["documents","Documents"],["audio","Audio"]];
 function safeName(value){return String(value||"research").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").slice(0,60)||"research";}
 function mediaKind(source){
  const type=String(source?.resourceType||"").toLowerCase();
@@ -51,7 +50,8 @@ function reportMarkdown(query,studioId,research){
 }
 export default function ResearchProductionWorkspace({studioId,requestingStudioId=studioId,projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
  const handledExecution=useRef(""),handledReport=useRef(""),handledAutoImport=useRef("");
- const [query,setQuery]=useState(""),[type]=useState("all"),[results,setResults]=useState(null),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[imports,setImports]=useState({});
+ const [query,setQuery]=useState(""),[results,setResults]=useState(null),[busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[imports,setImports]=useState({});
+ const type="all";
  const sourceList=results?.sources||[];
  const researchAdapter=getNYXResearchAdapter(requestingStudioId);
  const importOne=async(source,sourceExecutionId=null)=>{
@@ -115,7 +115,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
     if(!candidates.length){const reason="Research completed, but no direct downloadable media files were exposed. Original source pages remain available; no post pages were scraped.";setStatus(reason);onOperationFailed?.({studioId:"research",operation:operation.operation,error:reason});return;}
     let saved=0,failed=0;
     for(const source of candidates.slice(0,8)){try{await importOne(source,execution.id);saved++;}catch{failed++;}}
-    setStatus(saved+" media file(s) imported to "+studioId+" Project Files"+(failed?", "+failed+" failed.":"."));
+    setStatus(saved+" media file(s) imported to "+requestingStudioId+" Project Files"+(failed?", "+failed+" failed.":"."));
     if(saved===0)onOperationFailed?.({studioId:"research",operation:operation.operation,executionId:execution.id,error:"No verified media file could be imported. "+failed+" import(s) failed."});
      else onOperationCompleted?.({studioId:"research",operation:operation.operation,executionId:execution.id});
    })();
