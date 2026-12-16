@@ -941,6 +941,15 @@ test("Research discovery includes subject-focused memes, GIFs and playable media
   assert.match(research, /directVideoPreview\(source\)/);
 });
 
+test("Chat research source cards show discovered memes, images and video previews", async () => {
+  const card = await read("../src/studios/MediaSourceCard.jsx");
+  assert.match(card, /source\?\.resourceType === "image"/);
+  assert.match(card, /source\?\.isMeme === true/);
+  assert.match(card, /<img src=\{source\.previewUrl \|\| source\.downloadUrl \|\| source\.url\}/);
+  assert.match(card, /<video controls playsInline/);
+  assert.match(card, /youtube-nocookie\.com\/embed/);
+});
+
 test("Universal studio research retrieves multimodal results and shares them with every studio", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   const hub = await read("../src/ResearchHub.jsx");
@@ -2490,6 +2499,9 @@ test("Natural-language video searches bypass the planner and return only matchin
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(workspace, /const directVideoSearch =/);
+  assert.match(workspace, /const directMemeSearch =/);
+  assert.match(workspace, /const directImageSearch =/);
+  assert.match(workspace, /const directMediaSearch = directVideoSearch \|\| directMemeSearch \|\| directImageSearch/);
   const recoveryNotice = workspace.slice(
     workspace.indexOf("Saved production runs are never dispatched"),
     workspace.indexOf("Keep a pending production command across refreshes")
