@@ -9,7 +9,6 @@ import {
   Bookmark,
   FolderOpen,
   Sparkles,
-  ExternalLink,
   X,
   LoaderCircle
 } from "lucide-react";
