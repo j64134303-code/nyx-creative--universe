@@ -2239,7 +2239,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       Boolean(locationEvidence)
     );
     const extensionAllowed = /\.(webm|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
-    const reusableForEditing = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) &&
+    const reusableForEditing = /CC0|CC BY(?:-SA)? (?:1\\.0|2\\.0|2\\.5|3\\.0|4\\.0)|Public domain/i.test(license) &&
       !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
     if (!contentEvidence || !kenyaRelevant || !actionMatches || !descriptionUrl || !downloadUrl || !extensionAllowed ||
         !size || size > 50 * 1024 * 1024) continue;
@@ -2314,7 +2314,7 @@ async function searchCommonsImages(message: string): Promise<ResearchSource[]> {
     const searchable = (title + " " + description).toLowerCase();
     const match = terms.find(term => searchable.includes(term) || (term.endsWith("s") && searchable.includes(term.slice(0, -1))));
     if (!match) continue;
-    const reusable = /CC0|CC BY(?:-SA)? 4\.0|CC BY(?:-SA)? 3\.0|Public domain/i.test(license) &&
+    const reusable = /CC0|CC BY(?:-SA)? (?:1\\.0|2\\.0|2\\.5|3\\.0|4\\.0)|Public domain/i.test(license) &&
       !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
     const pageId = Number(page.pageid || 0);
     if (!pageId) continue;
@@ -2845,9 +2845,11 @@ async function createResearchResult(
       };
     }
 
-    // Persist only sources for which Tavily returned substantive publisher page text.
+    // Persist inspected pages and uninspected candidates with explicit verification status.
     // Search snippets and inaccessible social posts remain candidates, not verified research.
-    const reviewedSources = sources.filter(source => source.pageInspected === true);
+    // Persist candidate references even when the publisher blocks text extraction.
+    // This preserves useful media leads without mislabelling them as verified.
+    const reviewedSources = sources;
     if (reviewedSources.length === 0) {
       return {
         requested: true,
@@ -2868,8 +2870,23 @@ async function createResearchResult(
       description: source.description,
       source_type: "web",
       verification_status: "unverified",
-      notes: "Publisher page text was retrieved and inspected for relevance. Factual claims have not been independently corroborated; reuse rights are assessed separately.",
-      metadata: { provider: "tavily", page_text_retrieved: true, claims_independently_corroborated: false, source_access_verified: true, factual_verification_status: "unverified" }
+      notes: source.pageInspected === true
+        ? "Publisher page text was retrieved and inspected for relevance. Factual claims have not been independently corroborated; reuse rights are assessed separately."
+        : "Search-result candidate saved as an unverified reference because publisher page text was unavailable. Do not treat this as verified fact or cleared reuse.",
+      metadata: {
+        provider: source.platform || "tavily",
+        page_text_retrieved: source.pageInspected === true,
+        claims_independently_corroborated: false,
+        source_access_verified: source.pageInspected === true,
+        factual_verification_status: "unverified",
+        resource_type: source.resourceType || "webpage",
+        download_url: source.downloadUrl || null,
+        creator: source.creator || null,
+        license: source.license || null,
+        license_url: source.licenseUrl || null,
+        attribution: source.attribution || null,
+        reuse_status: source.reuseStatus || "unverified"
+      }
     }));
 
     const { error: saveError } = await client
@@ -2893,7 +2910,7 @@ async function createResearchResult(
       available: true,
       verified: false,
       saved: true,
-      saveMessage: `Saved ${reviewedSources.length} page-inspected source(s) as unverified references. Page access and relevance were checked; factual claims still need independent corroboration. ${sources.length - reviewedSources.length} candidate(s) were not page-inspected.`,
+      saveMessage: `Saved ${reviewedSources.length} research reference(s) to the project. ${reviewedSources.filter(source => source.pageInspected === true).length} publisher page(s) were inspected; remaining candidates are explicitly unverified. Factual claims and reuse rights remain separate checks.`,
       sources
     };
   } catch (error) {
