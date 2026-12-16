@@ -1,0 +1,99 @@
+import type { PlannerModel, StudioOperationResult, WorkPlan, RunEvent } from "./contracts.ts";
+import { listRuntimeCapabilities, getRuntimeCapability } from "./adapter-registry.ts";
+import { compileWorkPlan } from "./plan-graph.ts";
+import { executeWorkPlan, type SchedulerResult } from "./scheduler.ts";
+import {
+  appendRunEvent, ensureProjectForRun, persistRunPlan,
+  updateOperationStatus, updateRunStatus
+} from "./run-repository.ts";
+
+export interface NYXRequestRuntimeHooks {
+  signal?: AbortSignal;
+  requestApproval?: (operation: WorkPlan["operations"][number]) => Promise<boolean|undefined>;
+  resolveInputs?: (
+    operation: WorkPlan["operations"][number],
+    completed: Map<string,StudioOperationResult>
+  ) => Promise<Record<string,unknown>>;
+}
+
+export interface NYXRequestResult {
+  status: "capability_gap"|"completed"|"partially_completed"|"waiting_approval"|"blocked"|"failed"|"cancelled";
+  intent: Awaited<ReturnType<PlannerModel["interpret"]>>;
+  plan?: WorkPlan;
+  execution?: SchedulerResult;
+  projectId?: string;
+  runId?: string;
+  unresolvedCapabilityGaps?: Array<{requirement:string;reason:string;alternative?:string}>;
+}
+
+/**
+ * Complete Brain lifecycle: interpret -> plan -> validate -> persist -> execute
+ * -> verify -> save operation records -> report exact final state.
+ */
+export async function runNYXRequest(input:{
+  client:any;
+  model:PlannerModel;
+  userId:string;
+  message:string;
+  history:Array<{role:"user"|"assistant";content:string}>;
+  projectId?:string;
+  relevantProjectContext?:string;
+  hooks?:NYXRequestRuntimeHooks;
+}):Promise<NYXRequestResult>{
+  const capabilities=listRuntimeCapabilities();
+  const intent=await input.model.interpret({
+    message:input.message,history:input.history,
+    availableStudios:capabilities,
+    relevantProjectContext:input.relevantProjectContext
+  });
+  const proposed=await input.model.plan({intent,capabilities});
+  if(!Array.isArray(proposed.operations)||proposed.operations.length===0){
+    return {status:"capability_gap",intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[]};
+  }
+
+  const runId=crypto.randomUUID();
+  const plan=compileWorkPlan({...proposed,runId,intent,planVersion:2},getRuntimeCapability);
+  const projectId=await ensureProjectForRun(input.client,input.userId,input.projectId,intent.goal);
+  const persisted=await persistRunPlan(input.client,{userId:input.userId,projectId,requestText:input.message,plan});
+  await updateRunStatus(input.client,input.userId,runId,"running");
+
+  const signal=input.hooks?.signal||new AbortController().signal;
+  try{
+    const execution=await executeWorkPlan(plan,{
+      userId:input.userId,projectId,intent,signal
+    },{
+      emit:async(event:RunEvent)=>appendRunEvent(input.client,input.userId,event,persisted.operationIds),
+      persistResult:async(result:StudioOperationResult)=>{
+        await updateOperationStatus(input.client,input.userId,runId,result.operationId,result.status,result,result.error);
+      },
+      resolveInputs:input.hooks?.resolveInputs||async(operation,completed)=>({
+        ...operation.inputs,
+        dependencyResults:Object.fromEntries([...operation.dependsOn,...operation.optionalDependencyIds]
+          .filter(id=>completed.has(id)).map(id=>[id,completed.get(id)]))
+      }),
+      requestApproval:input.hooks?.requestApproval
+    });
+
+    for(const operationId of execution.blockedOperationIds){
+      await updateOperationStatus(input.client,input.userId,runId,operationId,"blocked");
+    }
+    const finalStatus=execution.status;
+    await updateRunStatus(input.client,input.userId,runId,finalStatus);
+    const finalEvent:RunEvent={
+      runId,type:finalStatus==="completed"?"run_completed":"run_blocked",
+      timestamp:new Date().toISOString(),
+      payload:{
+        status:finalStatus,
+        completedCount:execution.operations.filter(item=>item.status==="completed").length,
+        failedOperationIds:execution.failedOperationIds,
+        blockedOperationIds:execution.blockedOperationIds,
+        waitingApprovalOperationIds:execution.waitingApprovalOperationIds
+      }
+    };
+    await appendRunEvent(input.client,input.userId,finalEvent,persisted.operationIds);
+    return {status:finalStatus,intent,plan,execution,projectId,runId};
+  }catch(error){
+    await updateRunStatus(input.client,input.userId,runId,"failed");
+    throw error;
+  }
+}
