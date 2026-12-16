@@ -77,3 +77,10 @@ test("broad universal research retains every requested media family including me
   assert.match(core, /!memeSearch \|\| mixedMediaRequest \|\| source\.isMeme === true/);
   assert.match(core, /\["image", "video", "audio", "document"\]/);
 });
+
+test("broad research adds an independent counter-evidence pass and retries transient search failures", () => {
+  assert.match(core, /independent fact checking conflicting evidence limitations counterarguments and recent developments/);
+  assert.match(core, /response\.status === 429 \|\| response\.status >= 500/);
+  assert.match(core, /signal: AbortSignal\.timeout\(9000\)/);
+  assert.match(core, /retrying a lighter request/);
+});
