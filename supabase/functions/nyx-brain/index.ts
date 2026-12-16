@@ -121,7 +121,8 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     const model = new NYXReasoningModel();
     const researchService = Deno.env.get("TAVILY_API_KEY")
       ? createResearchDiscoveryService(createTavilyResearchProvider({
-          synthesize: (question, sources) => model.synthesizeResearch({question,sources})
+          synthesize: (question, sources) => model.synthesizeResearch({question,sources}),
+          planQueries: request => model.planResearchQueries({task:request.task,domain:request.domain,studioId:request.studioId,purpose:request.purpose,constraints:request.constraints})
         }))
       : undefined;
     const capabilities = listRuntimeCapabilities();
