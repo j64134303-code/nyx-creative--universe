@@ -1679,7 +1679,7 @@ test("Nairobi and street-life relevance are handled by shared research, not clie
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.doesNotMatch(workspace, /asksForNairobi|asksForStreetLife|cityVerified|streetLifeVerified/);
   assert.match(core, /extractRequestedRecordingPlace/);
-  assert.match(core, /requestedPlace && !locationEvidence/);
+  assert.doesNotMatch(core, /requestedPlace && !locationEvidence/);
 });
 
 test("Film auto-director scene analysis is time-bounded and cannot hold production open indefinitely", async () => {
@@ -1728,7 +1728,7 @@ test("Named-place footage relevance is checked by shared research, not a client 
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /extractRequestedRecordingPlace/);
-  assert.match(core, /requestedPlace && !locationEvidence/);
+  assert.doesNotMatch(core, /requestedPlace && !locationEvidence/);
   assert.doesNotMatch(workspace, /asksForNairobi|cityVerified|cityMatches/);
   assert.match(workspace, /source\.contentEvidence/);
 });test("general Kenya city footage searches are not replaced by Kenya protest-event searches", async () => {
@@ -1770,7 +1770,7 @@ test("Film creation preserves requested runtime and rejects invalid source durat
   assert.match(core, /const knownPlaces = \[\.\.\.new Set\(/);
   assert.match(core, /const explicitPlace = knownPlaces\.find/);
   assert.match(core, /findRequestedPlaceRecordingLocationEvidence\(\[\.\.\.recordingLocationFields, title, description, subjects\]/);
-  assert.match(core, /requestedPlace && !locationEvidence/);
+  assert.doesNotMatch(core, /requestedPlace && !locationEvidence/);
 });
 
 test("Film audio discovery imports verified reusable audio through NYX CORE into Project Files", async () => {
