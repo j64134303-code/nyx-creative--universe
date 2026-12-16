@@ -9061,6 +9061,7 @@ async function handleFilmResearchRequest(request: Request, body: Record<string, 
 async function handleStudioResearchRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
   const searchType = safeString(body.searchType, 24).toLowerCase();
   const searchDirectives: Record<string, string> = {
+    all: "Research this subject across credible independent sources. Prioritise official primary records, academic research and reputable reporting. Compare independent sources, capture publication dates and authors, and distinguish corroborated claims from unverified references. Also find relevant images and actual videos where available; separate visual previews from downloadable files.",
     images: "Find relevant photographs and images. Return visual results, not articles as image results.",
     memes: "Find actual memes, reaction images and reaction GIFs about the exact subject. Show the visual result and original source where available; exclude unrelated images.",
     videos: "Find relevant actual video footage, video files and video-library pages. Separate playable files from player-only references.",
@@ -9068,7 +9069,7 @@ async function handleStudioResearchRequest(request: Request, body: Record<string
     documents: "Find primary documents, reports, research papers, PDFs, books and datasets.",
     audio: "Find audio recordings, music, sound effects and audio libraries. Distinguish playable files from external pages."
   };
-  const directive = searchDirectives[searchType] || "";
+  const directive = searchDirectives[searchType] || (searchType === "" ? searchDirectives.all : "");
   const researchBody = directive ? { ...body, message: safeString(body.message, MAX_MESSAGE_LENGTH) + " " + directive } : body;
   const { client, context } = await buildRequestContext(request, researchBody);
   const research = await createResearchResult(true, context, client, false, true);
