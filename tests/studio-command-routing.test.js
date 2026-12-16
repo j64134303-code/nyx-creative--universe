@@ -190,6 +190,9 @@ test("all studios persist creator uploads into their own project",()=>{
 
 test("every studio exposes the same live research panel and import workflow",()=>{
  assert.match(workspace,/<ResearchProductionWorkspace/);
+ assert.match(workspace,/onResearchAnswer=\{async \(\{executionId,research,targetStudioId\}\) =>/);
+ assert.match(workspace,/researchExecutionId: executionId/);
+ assert.match(research,/handledChatAnswer\.current!==execution\.id/);
  assert.match(workspace,/<summary>\{studio\.name\} Research & Production Intelligence<\/summary>/);
  assert.match(workspace,/if \(operation\.studioId === "research"\) setResearchPanelOpen\(true\)/);
  assert.match(workspace,/<details className="nyx-universal-research" open=\{researchPanelOpen \|\| studioId === "research" \|\| Boolean\(studioExecution && hasStudioExecutionOperation\(studioExecution, "research"\)\)\}/);
