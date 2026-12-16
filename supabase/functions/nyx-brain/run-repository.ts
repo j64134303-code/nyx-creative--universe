@@ -80,3 +80,18 @@ export async function updateOperationStatus(
     .eq("run_id",runId).eq("user_id",userId).eq("operation_key",operationKey);
   if(saved.error) throw new Error("NYX could not persist operation "+operationKey+": "+saved.error.message);
 }
+
+export async function ensureProjectForRun(client:any,userId:string,projectId:string|undefined,goal:string):Promise<string>{
+  if(projectId){
+    const found=await client.from("nyx_projects").select("id").eq("id",projectId).eq("user_id",userId).maybeSingle();
+    if(found.error||!found.data) throw new Error("NYX could not verify the selected project.");
+    return found.data.id;
+  }
+  const title=String(goal||"NYX creative work").replace(/\\s+/g," ").trim().slice(0,116)||"NYX creative work";
+  const created=await client.from("nyx_projects").insert({
+    user_id:userId,title,description:"A new work area created for this NYX request.",
+    metadata:{createdFrom:"nyx-brain-v2",standaloneRequest:true}
+  }).select("id").single();
+  if(created.error||!created.data) throw new Error("NYX could not create a project workspace for the deliverable.");
+  return created.data.id;
+}
