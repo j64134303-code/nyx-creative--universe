@@ -2618,7 +2618,7 @@ async function createResearchResult(
     /\b(find|search|research|locate|discover|show|collect|retrieve|download|fetch|source|obtain)\b/i.test(context.message) &&
     /\b(videos?|clips?|posts?|reels?|shorts?)\b/i.test(context.message);
   const mediaDiscoverySearch = mediaOnlySearch || memeSearch ||
-    /\b(video|videos|footage|clips?|images?|pictures?|photos?|visuals?|media|illustrations?|diagrams?|charts?|maps?|soundtracks?|audio|music|songs?)\b/i.test(context.message);
+    /\b(video|videos|footage|clips?|images?|pictures?|photos?|visuals?|media|illustrations?|diagrams?|charts?|maps?|soundtracks?|audio|music|songs?|memes?|gifs?)\b/i.test(context.message);
   const filmFootageSearch = context.studio.id === "film" && mediaDiscoverySearch;
   const targetedMediaSearch = soundVideoSearch || publicVideoSearch || mediaDiscoverySearch || videoOnlySearch || memeSearch;
   const [commonsSources, archiveSources] = targetedMediaSearch && !videoOnlySearch
@@ -2801,6 +2801,7 @@ async function createResearchResult(
           title, url: parsedUrl.toString(), description, platform: host, creator,
           publishedDate: safeString(item.published_date, 40) || undefined,
           downloadUrl: directFile ? directDownloadUrl : directResearchFile,
+          previewUrl: directFile ? directDownloadUrl : undefined,
           verified: false,
           pageInspected,
           publisherPageText: pageInspected ? pageText : undefined,
@@ -9061,6 +9062,7 @@ async function handleStudioResearchRequest(request: Request, body: Record<string
   const searchType = safeString(body.searchType, 24).toLowerCase();
   const searchDirectives: Record<string, string> = {
     images: "Find relevant photographs and images. Return visual results, not articles as image results.",
+    memes: "Find actual memes, reaction images and reaction GIFs about the exact subject. Show the visual result and original source where available; exclude unrelated images.",
     videos: "Find relevant actual video footage, video files and video-library pages. Separate playable files from player-only references.",
     news: "Prioritise current and historical news reporting, official statements and primary records. Include publication dates.",
     documents: "Find primary documents, reports, research papers, PDFs, books and datasets.",
