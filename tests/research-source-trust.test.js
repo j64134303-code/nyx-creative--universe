@@ -118,3 +118,9 @@ test("explicit media imports do not require publisher article text", async () =>
   assert.match(workspace, /const candidates=\(nextResults\.sources\|\|\[\]\)\.filter\(source=>source\.downloadUrl&&source\.url&&mediaKind\(source\)\)/);
   assert.match(workspace, /import endpoint separately/);
 });
+
+test("saved research reports preserve the same source labels used by AI citations", async () => {
+  const workspace = await readFile(new URL("../src/studios/ResearchProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /sources\.forEach\(\(source,index\) =>/);
+  assert.match(workspace, /\[S"\+\(index\+1\)\]/);
+});
