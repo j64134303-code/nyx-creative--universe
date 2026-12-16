@@ -24,6 +24,7 @@ jobs:
           npx esbuild supabase/functions/nyx-brain/index.ts --bundle --format=esm --platform=neutral --external:npm:* --outfile=/tmp/nyx-brain-check.js
           npx esbuild supabase/functions/nyx-brain/media-discovery-provider.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-media-check.js
           npx esbuild supabase/functions/nyx-brain/film-retrieval-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-film-retrieval-check.js
+          npx esbuild supabase/functions/nyx-brain/voice-input.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-voice-input-check.js
       - name: Parse studio contracts and scheduler
         run: |
           npx esbuild supabase/functions/nyx-brain/studio-catalog.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-catalog-check.js
@@ -34,6 +35,6 @@ jobs:
           npx esbuild supabase/functions/nyx-brain/run-repository.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-repository-check.js
           npx esbuild supabase/functions/nyx-brain/adapter-kit.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-adapter-kit-check.js
       - name: Test the new NYX Brain planning contracts
-        run: node --test tests/nyx-brain-graph.test.js tests/nyx-brain-workflows.test.js tests/nyx-brain-scheduler.test.js tests/nyx-brain-delivery.test.js tests/nyx-brain-adapter-kit.test.js tests/nyx-brain-research-provider.test.js tests/nyx-brain-media-discovery.test.js tests/nyx-brain-media-import.test.js tests/nyx-brain-research-adapter-media.test.js tests/nyx-brain-film-retrieval-adapter.test.js tests/nyx-brain-schema-contract.test.js
+        run: node --test tests/nyx-brain-graph.test.js tests/nyx-brain-workflows.test.js tests/nyx-brain-scheduler.test.js tests/nyx-brain-delivery.test.js tests/nyx-brain-adapter-kit.test.js tests/nyx-brain-research-provider.test.js tests/nyx-brain-media-discovery.test.js tests/nyx-brain-media-import.test.js tests/nyx-brain-research-adapter-media.test.js tests/nyx-brain-film-retrieval-adapter.test.js tests/nyx-brain-schema-contract.test.js tests/nyx-brain-voice-input.test.js
       - name: Build existing app without deployment
         run: npm run build
