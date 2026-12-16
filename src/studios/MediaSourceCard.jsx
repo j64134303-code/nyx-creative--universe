@@ -69,6 +69,10 @@ export default function MediaSourceCard({ source, sourceNumber, onImport, import
         {[source?.platform, source?.creator, source?.publishedDate, source?.isMeme ? "Meme / GIF" : kind].filter(Boolean).join(" · ")}
       </div>
       {source?.description && <p style={{ margin: "0 0 9px", color: "#b9abc7", fontSize: 11, lineHeight: 1.5 }}>{source.description}</p>}
+      {source?.publisherPageText && <details style={{ margin: "8px 0" }}>
+        <summary style={{ color: "#d8b4fe", fontSize: 11, cursor: "pointer" }}>Read inspected source extract</summary>
+        <p style={{ marginTop: 8, color: "#cbb9db", fontSize: 11, lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{source.publisherPageText}</p>
+      </details>}
       {isImage && (preview || download) && (
         <img src={preview || download} alt={source?.title || "Research image"} loading="lazy" referrerPolicy="no-referrer"
           style={{ display: "block", width: "100%", maxHeight: 360, objectFit: "contain", borderRadius: 8, background: "#08080d" }} />
