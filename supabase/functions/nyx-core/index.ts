@@ -2239,7 +2239,7 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
       Boolean(locationEvidence)
     );
     const extensionAllowed = /\.(webm|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
-    const reusableForEditing = /CC0|CC BY(?:-SA)? (?:1\\.0|2\\.0|2\\.5|3\\.0|4\\.0)|Public domain/i.test(license) &&
+    const reusableForEditing = /CC0|CC BY(?:-SA)? (?:1\.0|2\.0|2\.5|3\.0|4\.0)|Public domain/i.test(license) &&
       !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
     if (!contentEvidence || !kenyaRelevant || !actionMatches || !descriptionUrl || !downloadUrl || !extensionAllowed ||
         !size || size > 50 * 1024 * 1024) continue;
@@ -2314,7 +2314,7 @@ async function searchCommonsImages(message: string): Promise<ResearchSource[]> {
     const searchable = (title + " " + description).toLowerCase();
     const match = terms.find(term => searchable.includes(term) || (term.endsWith("s") && searchable.includes(term.slice(0, -1))));
     if (!match) continue;
-    const reusable = /CC0|CC BY(?:-SA)? (?:1\\.0|2\\.0|2\\.5|3\\.0|4\\.0)|Public domain/i.test(license) &&
+    const reusable = /CC0|CC BY(?:-SA)? (?:1\.0|2\.0|2\.5|3\.0|4\.0)|Public domain/i.test(license) &&
       !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
     const pageId = Number(page.pageid || 0);
     if (!pageId) continue;
