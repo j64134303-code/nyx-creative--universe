@@ -118,6 +118,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
      }});
      await confirmStudioAssetHandoff(onProjectSaved,asset,execution.id);
     }
+    // The import endpoint separately validates the direct file, host and metadata.
     const mediaCandidates=operation.parameters?.importMedia===true?candidates.filter(source=>source.downloadUrl&&source.url&&mediaKind(source)):[];
     let imported=0,importFailures=0;
     for(const source of mediaCandidates.slice(0,8)){
