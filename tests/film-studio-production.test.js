@@ -580,7 +580,7 @@ test("NYX research searches general evidence alongside footage and preserves non
   assert.match(core, /official government and parliamentary records/);
   assert.match(core, /human-rights reports, NGO publications, academic papers/);
   assert.match(core, /county-specific reporting and records across all 47 counties/);
-  assert.match(core, /if \(\(publicVideoSearch \|\| soundVideoSearch\) && !directFile/);
+  assert.match(core, /if \(\(publicVideoSearch \|\| soundVideoSearch \|\| videoOnlySearch\) && !directFile/);
   assert.match(core, /resourceType: ResearchSource\["resourceType"\]/);
   assert.match(core, /Resource type: \$\{source\.resourceType/);
 });
