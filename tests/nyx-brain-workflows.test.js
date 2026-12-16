@@ -75,4 +75,24 @@ test("a standalone Books workflow executes save and delivery without unnecessary
  assert.ok(workflowEvents.some(event=>event.type==="stage_retrying"));
 });
 
+
+test("an injected shared-research stage is mandatory when the task requires research",async()=>{
+ const engineBundle=join(temp,"workflow-engine-research.mjs");
+ execFileSync("npx",["esbuild","supabase/functions/nyx-brain/workflow-engine.ts","--bundle","--format=esm","--platform=node","--outfile="+engineBundle],{stdio:"pipe"});
+ const {executeStudioWorkflow}=await import(pathToFileURL(engineBundle).href);
+ const result=await executeStudioWorkflow("music",{
+  researchNeeded:true,existingMaterialRequested:false,editingExisting:false,
+  externalDeliveryRequested:true,publishingRequested:false
+ },{brief:"Compose a track using verified historical instruments"},new AbortController().signal,{
+  executeStage:async stage=>{
+   if(stage.kind==="research") return {status:"failed",outputs:{},quality:{passed:false,checks:[]},error:{code:"RESEARCH_UNAVAILABLE",message:"No research provider",retryable:false}};
+   return {status:"completed",outputs:Object.fromEntries(stage.outputs.map(key=>[key,{stage:stage.id}])),quality:{passed:true,checks:[{name:"test",passed:true,detail:"ok"}]}};
+  },
+  persistStage:async()=>{},
+  emit:async()=>{}
+ });
+ assert.ok(result.stages.some(item=>item.stageId==="shared_research"&&item.result.status==="failed"));
+ assert.equal(result.status,"partially_completed");
+});
+
 rmSync(temp,{recursive:true,force:true});
