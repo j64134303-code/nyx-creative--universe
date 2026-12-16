@@ -48,6 +48,6 @@ test("Games and Research failures release the shared execution queue with explic
   assert.match(games, /Games Studio did not receive a complete game concept[\s\S]{0,240}onOperationFailed/);
   assert.match(games, /Game concept could not be saved[\s\S]{0,180}onOperationFailed/);
   assert.match(games, /Game generated but could not be saved[\s\S]{0,180}onOperationFailed/);
-  assert.match(research, /no direct downloadable media files were exposed[\s\S]{0,180}onOperationFailed/);
-  assert.match(research, /if\(saved===0\)onOperationFailed/);
+  assert.match(research, /No direct downloadable media files were found; available previews and source pages remain references/);
+  assert.match(research, /if\(inspectedCount===0\|\|independentDomains\.size<requiredIndependentSources\)[\s\S]{0,300}onOperationFailed/);
 });
