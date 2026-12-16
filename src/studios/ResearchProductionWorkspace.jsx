@@ -128,7 +128,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
    // A full investigation is a coordinated set of focused searches, not one
    // broad query that can accidentally return only one media family.
    const passes=type==="all"
-    ? [{key:"research",type:""},{key:"images",type:"images"},{key:"videos",type:"videos"},{key:"memes",type:"memes"},{key:"documents",type:"documents"},{key:"audio",type:"audio"}]
+    ? [{key:"research",type:""},{key:"places",type:"places"},{key:"people",type:"people"},{key:"creator_content",type:"creator_content"},{key:"books",type:"books"},{key:"images",type:"images"},{key:"videos",type:"videos"},{key:"memes",type:"memes"},{key:"documents",type:"documents"},{key:"audio",type:"audio"}]
     : [{key:type,type}];
    const outcomes=new Array(passes.length);
    let cursor=0;
