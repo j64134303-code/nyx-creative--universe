@@ -85,7 +85,6 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
   const nextQuery=execution.message||"";
   const targetStudioId=execution.requestingStudioId||requestingStudioId;
   const adapter=getNYXResearchAdapter(targetStudioId);
-  let cancelled=false;
   setQuery(nextQuery);setResults(null);setError("");setBusy(true);
   setStatus("Research is investigating the assignment for "+adapter.name+"…");
   (async()=>{
@@ -98,7 +97,6 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
     if(invokeError)throw new Error(invokeError.message||"Research request failed.");
     if(!data?.success)throw new Error(data?.error||"NYX Research did not return a completed investigation.");
     const nextResults=data.research||{sources:data.sources||[],summary:data.response||"",saveMessage:data.response||""};
-    if(cancelled)return;
     setResults(nextResults);
     const candidates=nextResults.sources||[];
     const inspectedSources=inspectedPublisherSources(candidates);
@@ -119,12 +117,10 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
      }});
      await confirmStudioAssetHandoff(onProjectSaved,asset,execution.id);
     }
-    if(cancelled)return;
     const mediaCandidates=operation.parameters?.importMedia===true?candidates.filter(source=>source.downloadUrl&&source.url&&mediaKind(source)):[];
     let imported=0,importFailures=0;
     for(const source of mediaCandidates.slice(0,8)){
-     if(cancelled)return;
-     try{await importOne(source,execution.id);imported++;}
+      try{await importOne(source,execution.id);imported++;}
      catch{importFailures++;}
     }
     const mediaNote=operation.parameters?.importMedia===true
@@ -139,11 +135,10 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
      onOperationCompleted?.({studioId:"research",operation:operation.operation,executionId:execution.id});
     }
    }catch(err){
-    if(cancelled)return;
     const message=err?.message||"Research could not be completed.";
     setError(message);setStatus("Research did not complete for "+targetStudioId+".");
     onOperationFailed?.({studioId:"research",operation:operation.operation,executionId:execution.id,error:message,message:"Research could not complete its evidence and project handoff."});
-   }finally{if(!cancelled)setBusy(false);}
+   }finally{setBusy(false);}
   })();
   return()=>{cancelled=true;};
  },[execution,studioId,requestingStudioId,projectId,onProjectSaved,onOperationCompleted,onOperationFailed]);
