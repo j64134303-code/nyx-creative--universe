@@ -31,7 +31,21 @@ A studio adapter must:
 - verify its own result against the creator's acceptance criteria;
 - classify failures for safe retry/recovery.
 
-Only adapter-registered capabilities are marked `implemented`. The current catalogue remains `planned` until adapters are connected and tested. The scheduler will not pretend that a missing adapter has completed work.
+Only adapter-registered capabilities are marked `implemented`. At this checkpoint, Film has a tested existing-media retrieval adapter (video and image) and Research has a tested standalone evidence/media adapter. The other ten studios have workflow definitions and capability charters, but their production adapters are not yet registered. The scheduler will not pretend that a missing adapter has completed work.
+
+## Research and media discovery
+
+The shared Research service is infrastructure available to specialist studios; it is not a thirteenth studio or a mandatory collaborator. Factual research uses Brain-planned multi-angle queries, page extraction, source deduplication, evidence-linked synthesis and uncertainty reporting through Tavily when `TAVILY_API_KEY` is configured. Dedicated `places` and `attractions` research domains support scenic-location and visitor-site investigations.
+
+Existing-media discovery is separate from factual webpage research. The current public catalogue adapter searches Wikimedia Commons and Internet Archive for supported video and image files using multiple Brain-planned natural-language queries. It inspects catalogue metadata, filters requested duration (with a small tolerance), records provenance and licence details, and merges duplicate results.
+
+Media import downloads the actual file only from approved catalogue hosts, revalidates every redirect, enforces the 50 MB limit, checks MIME against the file signature, saves bytes to the creator's private project storage, reads the saved object back, and creates preview/download links. Unclear reuse rights remain private-draft/reference-only. Audio catalogue discovery is not yet implemented.
+
+Video import is not marked fully complete until the browser decodes a frame and successfully seeks the stored video. The app's `verifyBrainMediaPlayback` helper performs that check and calls the authenticated `confirm_media_playback` action to close the Brain operation and run.
+
+## Voice input
+
+When an audio attachment is supplied, the Brain downloads it from the authenticated user's `nyx-chat-attachments` path and transcribes it with Groq Whisper (`whisper-large-v3-turbo` by default). The transcript is combined with typed text and sent through the same semantic interpretation and planning pipeline. `GROQ_API_KEY` is required. The current limit is three notes per request and 25 MB per note.
 
 ## Persistence
 
@@ -46,14 +60,14 @@ The additive migration `20261216000100_nyx_brain_execution_foundation.sql` creat
 - the existing app can call the new endpoint and render its real progress/results;
 - a rollback path to the current production endpoint is verified.
 
-The new endpoint currently supports authenticated interpretation and planning, but is not deployed or wired into the production app. Do not remove or replace the existing production functions as part of this isolated work.
+The frontend has a feature-flagged route to `nyx-brain` (`VITE_NYX_BRAIN_ENABLED=true`); it is off by default. `NYX_BRAIN_EXECUTION_ENABLED` also remains false/unset by default. The endpoint and database migrations are not deployed/applied to production from this branch. Do not enable either flag until the migrations are applied, the function is deployed, the full twelve-studio adapters are ready for the intended rollout, and an end-to-end production test and rollback are verified. Do not remove or replace the existing production functions as part of this isolated work.
 
 ## Tests
 
 Run the isolated Brain tests with:
 
 ```sh
-node --test tests/nyx-brain-graph.test.js tests/nyx-brain-workflows.test.js tests/nyx-brain-scheduler.test.js tests/nyx-brain-delivery.test.js tests/nyx-brain-adapter-kit.test.js tests/nyx-brain-research-provider.test.js
+node --test tests/nyx-brain-*.test.js
 ```
 
 The GitHub workflow also parses the new Deno modules and builds the existing app without deploying it.
