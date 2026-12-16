@@ -2032,9 +2032,9 @@ export default function StudioWorkspace({
       // Workers AI renderer even when the planner returns a prose-only roster.
       // This is a deterministic executor fallback, not a fake generated result.
       const explicitImageRequest =
-        /\\b(create|generate|make|draw|render)\\b/i.test(finalCreatorMessage) &&
-        /\\b(image|picture|photo|photograph|illustration|artwork)\\b/i.test(finalCreatorMessage) &&
-        !/\\b(video|movie|film)\\b/i.test(finalCreatorMessage);
+        /\b(create|generate|make|draw|render)\\b/i.test(finalCreatorMessage) &&
+        /\b(image|picture|photo|photograph|illustration|artwork)\\b/i.test(finalCreatorMessage) &&
+        !/\b(video|movie|film)\\b/i.test(finalCreatorMessage);
       const hasCharacterImageOperation = plannedOperations.some(operation =>
         operation?.studioId === "characters" && operation?.operation === "generate_character"
       );
@@ -2075,10 +2075,10 @@ export default function StudioWorkspace({
         { role: "user", content: creatorMessage }
       ].filter(item => item?.role === "user" && typeof item.content === "string").map(item => item.content);
       const explicitDurationBrief = [...durationBriefs].reverse().find(brief =>
-        /\\b\\d+(?:\\.\\d+)?\\s*[- ]?\\s*(?:seconds?|secs?|s|minutes?|mins?)\\b/i.test(brief)
+        /\b\\d+(?:\\.\\d+)?\\s*[- ]?\\s*(?:seconds?|secs?|s|minutes?|mins?)\\b/i.test(brief)
       ) || originalFilmBrief;
-      const requestedBriefDurationMatch = explicitDurationBrief.match(/\\b(\\d+(?:\\.\\d+)?)\\s*[- ]?\\s*(?:seconds?|secs?|s)\\b/i);
-      const requestedBriefMinuteMatch = explicitDurationBrief.match(/\\b(\\d+(?:\\.\\d+)?)\\s*[- ]?\\s*(?:minutes?|mins?)\\b/i);
+      const requestedBriefDurationMatch = explicitDurationBrief.match(/\b(\\d+(?:\\.\\d+)?)\\s*[- ]?\\s*(?:seconds?|secs?|s)\\b/i);
+      const requestedBriefMinuteMatch = explicitDurationBrief.match(/\b(\\d+(?:\\.\\d+)?)\\s*[- ]?\\s*(?:minutes?|mins?)\\b/i);
       const requestedBriefDuration = requestedBriefDurationMatch
         ? Number(requestedBriefDurationMatch[1])
         : requestedBriefMinuteMatch ? Number(requestedBriefMinuteMatch[1]) * 60 : null;
@@ -2183,16 +2183,18 @@ export default function StudioWorkspace({
               ...(output || {}),
               response: String(output?.response || "Image production is underway.") +
                 (parameters.imageMode === "creative"
-                  ? " The actual image was generated and saved to this project's Project Files."
+                  ? " The actual image was generated and saved to this project's Project Files." +
+                    (generatedCharacter.signedUrl ? "\n\n![Generated image](" + generatedCharacter.signedUrl + ")" : "")
                   : " Character Studio generated and saved the visual reference for " + characterName + ". Its identity reference and canon are now available in shared Project Files for the assigned studios."),
               characterCreated: true, characterAssetId: generatedCharacter.id
             };
           } catch (characterError) {
             output = {
               ...(output || {}),
-              response: String(output?.response || "Film production is underway.") +
-                " Character image generation was unavailable: " + (characterError?.message || "no image was saved") +
-                ". Animation will continue with NYX's local procedural renderer; no paid video generator was started."
+              response: String(output?.response || "Image production is underway.") +
+                (parameters.imageMode === "creative"
+                  ? " Image generation failed: " + (characterError?.message || "the image engine did not return a saved image") + ". No placeholder was substituted and no image was saved."
+                  : " Character image generation was unavailable: " + (characterError?.message || "no image was saved") + ". Animation will continue with NYX's local procedural renderer; no paid video generator was started.")
             };
           }
         }
@@ -2681,7 +2683,7 @@ export default function StudioWorkspace({
             }
             if (operation.studioId === "film" && normalizedOperation === "render_video") {
               const creatorBrief = String(creatorMessage || "");
-              const explicitlyRequestsWebm = /\\bwebm\\b/i.test(creatorBrief) && !/\\bmp4\\b/i.test(creatorBrief);
+              const explicitlyRequestsWebm = /\bwebm\\b/i.test(creatorBrief) && !/\bmp4\\b/i.test(creatorBrief);
               // MP4 is NYX's default delivery format. Only choose WebM when the
               // creator explicitly asks for WebM instead of MP4.
               parameters.outputFormat = explicitlyRequestsWebm ? "webm" : "mp4";
