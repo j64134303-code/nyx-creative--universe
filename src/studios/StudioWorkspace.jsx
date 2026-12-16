@@ -370,6 +370,37 @@ export default function StudioWorkspace({
     if (!queue?.projectId || !queue?.id || !operation?.ledgerExecutionId) return false;
     operation.ledgerState = { ...(operation.ledgerState || {}), ...patch };
     const state = operation.ledgerState;
+    // The full run snapshot (base plan, production manifest and Film command)
+    // is shared by every operation. Store it once per run, not once per studio
+    // row: repeating it inflated the ledger into multi-megabyte responses and
+    // caused PostgREST statement timeouts during recovery.
+    const snapshotLedgerExecutionId = queue.snapshotLedgerExecutionId ||
+      queue.ledgerOperations?.[0]?.ledgerExecutionId ||
+      queue.operations?.[0]?.ledgerExecutionId ||
+      null;
+    const ledgerDetails = {
+      ...(state.details || {}),
+      schemaVersion: 1,
+      dependsOn: operation.dependsOn || [],
+      optionalDependsOn: operation.optionalDependsOn || [],
+      operationSnapshot: {
+        studioId: operation.studioId,
+        operation: operation.operation,
+        parameters: operation.parameters || {},
+        dependsOn: operation.dependsOn || [],
+        optionalDependsOn: operation.optionalDependsOn || []
+      }
+    };
+    if (queue.baseExecution && operation.ledgerExecutionId === snapshotLedgerExecutionId) {
+      ledgerDetails.runSnapshot = {
+        baseExecution: queue.baseExecution,
+        productionManifest: queue.productionManifest || queue.baseExecution.productionManifest || null,
+        filmCommand: queue.filmCommand || null,
+        conversationId: queue.conversationId || null
+      };
+    } else {
+      delete ledgerDetails.runSnapshot;
+    }
     const { error: ledgerError } = await supabase
       .from("nyx_studio_execution_ledger")
       .upsert({
@@ -384,27 +415,7 @@ export default function StudioWorkspace({
         error_message: state.error_message || null,
         asset_ids: Array.isArray(state.asset_ids) ? state.asset_ids : [],
         handoff_ready: state.handoff_ready === true,
-        details: {
-          ...(state.details || {}),
-          schemaVersion: 1,
-          dependsOn: operation.dependsOn || [],
-          optionalDependsOn: operation.optionalDependsOn || [],
-          operationSnapshot: {
-            studioId: operation.studioId,
-            operation: operation.operation,
-            parameters: operation.parameters || {},
-            dependsOn: operation.dependsOn || [],
-            optionalDependsOn: operation.optionalDependsOn || []
-          },
-          ...(queue.baseExecution ? {
-            runSnapshot: {
-              baseExecution: queue.baseExecution,
-              productionManifest: queue.productionManifest || queue.baseExecution.productionManifest || null,
-              filmCommand: queue.filmCommand || null,
-              conversationId: queue.conversationId || null
-            }
-          } : {})
-        },
+        details: ledgerDetails,
         started_at: state.started_at || null,
         finished_at: state.finished_at || null,
         updated_at: new Date().toISOString()
@@ -2777,6 +2788,7 @@ export default function StudioWorkspace({
         const ledgerQueue = {
           id: baseExecution.id,
           baseExecution,
+          snapshotLedgerExecutionId: ledgerOperations[0]?.ledgerExecutionId || null,
           ledgerOperations,
           requireAllStudioOutputs: new Set(ledgerOperations.map(operation => operation.studioId)).size === 12,
           operations: orderedOperations,
