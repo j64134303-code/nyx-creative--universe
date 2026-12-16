@@ -2837,37 +2837,64 @@ async function createResearchResult(
         } catch { return false; }
       })
       .slice(0, 6);
-    let extractedByUrl = new Map<string, string>();
-    if (extractCandidates.length) {
+    const normalizeResearchUrl = (value: unknown): string => {
       try {
-        const extractResponse = await fetch("https://api.tavily.com/extract", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(10000),
-          body: JSON.stringify({
-            api_key: TAVILY_API_KEY,
-            urls: extractCandidates.map((item: Record<string, unknown>) => String(item.url)),
-            extract_depth: "basic",
-            include_images: false
-          })
-        });
-        if (extractResponse.ok) {
+        const url = new URL(String(value || ""));
+        url.hash = "";
+        url.hostname = url.hostname.toLowerCase().replace(/^www\\./, "");
+        for (const key of [...url.searchParams.keys()]) {
+          if (/^(utm_|fbclid$|gclid$|ref$)/i.test(key)) url.searchParams.delete(key);
+        }
+        url.pathname = url.pathname.replace(/\\/+$/, "") || "/";
+        return url.toString();
+      } catch { return ""; }
+    };
+    const extractedByUrl = new Map<string, string>();
+    // Extract in small independent batches. A single large extraction response
+    // can contain only a subset of pages; batching lets other publishers still
+    // be inspected when one host times out or blocks the crawler.
+    const extractionBatches: Record<string, unknown>[][] = [];
+    for (let index = 0; index < extractCandidates.length; index += 2) {
+      extractionBatches.push(extractCandidates.slice(index, index + 2));
+    }
+    let extractionCursor = 0;
+    const extractWorker = async () => {
+      while (true) {
+        const batchIndex = extractionCursor++;
+        if (batchIndex >= extractionBatches.length) return;
+        const batch = extractionBatches[batchIndex];
+        try {
+          const extractResponse = await fetch("https://api.tavily.com/extract", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(12000),
+            body: JSON.stringify({
+              api_key: TAVILY_API_KEY,
+              urls: batch.map((item: Record<string, unknown>) => String(item.url)),
+              extract_depth: "basic",
+              include_images: false
+            })
+          });
+          if (!extractResponse.ok) {
+            console.warn("NYX publisher batch extraction unavailable:", extractResponse.status);
+            continue;
+          }
           const extractPayload = await extractResponse.json();
           const extracted = Array.isArray(extractPayload?.results) ? extractPayload.results : [];
-          extractedByUrl = new Map(extracted.map((item: Record<string, unknown>) => [
-            String(item.url || ""),
-            safeString(item.raw_content || item.content || "", 12000)
-          ] as [string, string]).filter((entry: [string, string]) => Boolean(entry[0] && entry[1])));
-        } else {
-          console.warn("Tavily page extraction unavailable:", extractResponse.status);
+          for (const item of extracted as Record<string, unknown>[]) {
+            const key = normalizeResearchUrl(item.url);
+            const content = safeString(item.raw_content || item.content || "", 12000);
+            if (key && content.length > (extractedByUrl.get(key) || "").length) extractedByUrl.set(key, content);
+          }
+        } catch (error) {
+          console.warn("NYX publisher batch extraction failed; other batches continue:", error);
         }
-      } catch (error) {
-        console.warn("Tavily page extraction failed; retaining search references:", error);
       }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(2, extractionBatches.length) }, () => extractWorker()));
     const enrichedResults = results.map((item: Record<string, unknown>) => ({
       ...item,
-      raw_content: extractedByUrl.get(String(item.url || "")) || item.raw_content || ""
+      raw_content: extractedByUrl.get(normalizeResearchUrl(item.url)) || item.raw_content || ""
     }));
 
     const tavilySources: ResearchSource[] = enrichedResults
