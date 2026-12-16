@@ -1016,9 +1016,10 @@ test("Universal research preserves direct downloads and has multimodal archive f
 test("Research Hub exposes Google-style result modes and requests advanced universal search", async () => {
   const hub = await read("../src/ResearchHub.jsx");
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  for (const mode of ["All", "Images", "Videos", "News", "Documents", "Audio"]) assert.ok(hub.includes('label: "' + mode + '"'));
+  for (const mode of ["All", "Images", "Videos", "Memes & GIFs", "News", "Documents", "Audio"]) assert.ok(hub.includes('label: "' + mode + '"'));
   assert.match(hub, /searchType: searchMode/);
   assert.match(hub, /filterResearchSources\(item\.sources, item\.searchType/);
+  assert.ok(hub.includes("<MediaSourceCard source={source}"));
   assert.match(core, /searchDirectives: Record<string, string>/);
   assert.match(core, /createResearchResult\(true, context, client, false, true\)/);
   assert.match(core, /forceAdvanced \? "advanced"/);
