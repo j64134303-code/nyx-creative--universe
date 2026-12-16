@@ -1996,23 +1996,30 @@ export default function StudioWorkspace({
       // independently whether this request is an edit, research task or creation.
       const directVideoSearch = /\b(?:find|search|locate|show|get|look for)\b[\s\S]{0,100}\b(?:videos?|clips?)\b/i.test(finalCreatorMessage) &&
         !/\b(?:create|make|produce|edit|assemble|render|export)\b/i.test(finalCreatorMessage);
+      const directMemeSearch = /\b(?:meme|memes|reaction\s*(?:image|gif)|gifs?)\b/i.test(finalCreatorMessage) &&
+        !/\b(?:create|make|produce|edit|assemble|render|export)\b/i.test(finalCreatorMessage);
+      const directImageSearch = /\b(?:find|search|locate|show|get|look for)\b[\s\S]{0,100}\b(?:images?|pictures?|photos?)\b/i.test(finalCreatorMessage) &&
+        !/\b(?:create|make|produce|edit|assemble|render|export)\b/i.test(finalCreatorMessage);
+      const directMediaSearch = directVideoSearch || directMemeSearch || directImageSearch;
+      const directMediaSearchType = directVideoSearch && directMemeSearch ? "" : directMemeSearch ? "memes" : directVideoSearch ? "videos" : directImageSearch ? "images" : "";
       let coreFilmResponse = null;
       let executionPlan = null;
       let plannedOperations = [];
-      if (directVideoSearch) {
-        // Search requests go straight to the live research service, not the AI
-        // production planner. Only returned video sources are shown to the user.
+      if (directMediaSearch) {
+        // Discovery requests go straight to live research, not the production planner.
+        // Keep media discovery separate from importing footage or creating a timeline.
         const { data: searchData, error: searchError } = await supabase.functions.invoke("nyx-core", {
-          body: { action: "studio_research", studioId, projectId: projectForRequest || null, message: finalCreatorMessage, searchType: "videos" }
+          body: { action: "studio_research", studioId, projectId: projectForRequest || null, message: finalCreatorMessage, searchType: directMediaSearchType }
         });
-        if (searchError) throw await getFilmFunctionError(searchError, "NYX video search could not connect.");
-        if (!searchData?.success) throw new Error(searchData?.error || "NYX video search did not return results.");
+        if (searchError) throw await getFilmFunctionError(searchError, "NYX media search could not connect.");
+        if (!searchData?.success) throw new Error(searchData?.error || "NYX media search did not return results.");
         const allSources = Array.isArray(searchData.sources) ? searchData.sources :
           Array.isArray(searchData.research?.sources) ? searchData.research.sources : [];
-        const requestedCount = Math.min(10, Math.max(1, Number(finalCreatorMessage.match(/\b(\d{1,2})\s+(?:videos?|clips?)\b/i)?.[1] || 5)));
-        const videoSources = allSources.filter(source => source?.resourceType === "video").slice(0, requestedCount);
-        const sourceLines = videoSources.map((source, index) => {
-          const title = String(source.title || "Untitled video").replace(/[\r\n]+/g, " ").slice(0, 180);
+        const requestedCount = Math.min(10, Math.max(1, Number(finalCreatorMessage.match(/\b(\d{1,2})\s+(?:videos?|clips?|memes?|images?|pictures?)\b/i)?.[1] || 5)));
+        const mediaSources = allSources.filter(source => directMediaSearchType === "videos" ? source?.resourceType === "video" : directMediaSearchType === "memes" ? source?.isMeme === true : directMediaSearchType === "images" ? source?.resourceType === "image" : ["image", "video"].includes(source?.resourceType) || source?.isMeme === true).slice(0, requestedCount);
+        const mediaLabel = directMediaSearchType === "videos" ? "video" : directMediaSearchType === "memes" ? "meme/GIF" : directMediaSearchType === "images" ? "image" : "media";
+        const sourceLines = mediaSources.map((source, index) => {
+          const title = String(source.title || "Untitled " + mediaLabel).replace(/[\r\n]+/g, " ").slice(0, 180);
           const description = String(source.description || "").replace(/[\r\n]+/g, " ").slice(0, 220);
           const publisher = [source.platform, source.creator].filter(Boolean).join(" · ");
           return (index + 1) + ". **[" + title + "](" + source.url + ")**" +
@@ -2020,13 +2027,13 @@ export default function StudioWorkspace({
             (description ? "\n   " + description : "");
         });
         output = {
-          response: videoSources.length
-            ? "Found " + videoSources.length + " relevant video result(s):\n\n" + sourceLines.join("\n\n")
-            : "I couldn't find a relevant video result for that request. I won't fill the list with unrelated links. Try a more specific subject or region.",
-          sources: videoSources,
+          response: mediaSources.length
+            ? "Found " + mediaSources.length + " relevant " + mediaLabel + " result(s):\n\n" + sourceLines.join("\n\n")
+            : "I couldn't find a relevant " + mediaLabel + " result for that request. I won't fill the list with unrelated links. Try a more specific subject or region.",
+          sources: mediaSources,
           deliverables: [],
           research: searchData.research || null,
-          provider: "NYX Live Search",
+          provider: "NYX Live Research",
           model: "Tavily + open video archives"
         };
         executionPlan = { mode: "research", leadStudio: studioId, supportingStudios: ["research"], preserveExistingAssets: true, researchRequired: true, operations: [] };
@@ -2354,7 +2361,7 @@ export default function StudioWorkspace({
          output = coreFilmResponse;
        } else if (executionPlan?.mode === "clarification" || isVagueFilmFeedback) {
          output = coreFilmResponse;
-      } else if (executionPlan?.researchRequired && asksForRealMedia && !directVideoSearch) {
+      } else if (executionPlan?.researchRequired && asksForRealMedia && !directMediaSearch) {
         // Reuse the single research result already produced by NYX CORE.
         // Do not launch a second independent research request from the browser.
         const filmResearch = {
@@ -2980,7 +2987,7 @@ export default function StudioWorkspace({
           setFilmEditCommand(nextFilmEditCommand);
         }
       }
-      if (studioExecutionQueueRef.current && !activeStudioOperationRef.current && !directVideoSearch) {
+      if (studioExecutionQueueRef.current && !activeStudioOperationRef.current && !directMediaSearch) {
         dispatchNextStudioOperation();
       }
       setConversations(items => items.map(item => item.id === threadId ? { ...item, title: activeTitle, updated_at: new Date().toISOString() } : item));
