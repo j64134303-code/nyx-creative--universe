@@ -2486,6 +2486,7 @@ test("Natural-language video searches bypass the planner and return only matchin
   assert.match(workspace, /source\?\.resourceType === "video"/);
   assert.match(workspace, /Found " \+ videoSources\.length \+ " relevant video result/);
   assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia && !directVideoSearch/);
+  assert.match(workspace, /studioExecutionQueueRef\.current && !activeStudioOperationRef\.current && !directVideoSearch/);
   assert.match(core, /const videoOnlySearch =/);
   assert.match(core, /targetedMediaSearch && !videoOnlySearch/);
   assert.match(core, /Exclude unrelated topics, articles, images, generic publisher pages and tutorials/);
