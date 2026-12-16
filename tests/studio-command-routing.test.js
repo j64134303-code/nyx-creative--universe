@@ -786,3 +786,15 @@ test("explicit resume without an active project searches saved runs before creat
  assert.match(workspace,/resolveRecoverableProjectRun/);
  assert.match(workspace,/No new project or production run was created/);
 });
+
+test("direct image requests route to the real Character Studio renderer when the planner returns no operations",()=>{
+ assert.match(workspace,/const explicitImageRequest =/);
+ assert.match(workspace,/imageMode: "creative"/);
+ assert.match(workspace,/width: 1024/);
+ assert.match(workspace,/height: 576/);
+ assert.match(workspace,/generateCharacterReference\(\{/);
+ assert.match(workspace,/Image generation failed:/);
+ assert.match(core,/const imageMode = body\.imageMode === "creative"/);
+ assert.match(core,/@cf\\/black-forest-labs\\/flux-2-klein-4b/);
+ assert.match(core,/deliverableType: imageMode \? "generated-image-png"/);
+});
