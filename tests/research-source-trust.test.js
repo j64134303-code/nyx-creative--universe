@@ -36,3 +36,12 @@ test("universal research synthesizes inspected publisher evidence with source la
   assert.match(core, /research\.summary = synthesis\.summary/);
   assert.match(core, /research\.summaryProvider = synthesis\.provider/);
 });
+
+test("broad research runs independent primary-source and academic follow-up searches", () => {
+  assert.match(core, /Broad research gets a second, source-diversity pass/);
+  assert.match(core, /official primary sources institutional records original documents/);
+  assert.match(core, /academic research independent studies historical context reputable reporting/);
+  assert.match(core, /search_depth: "advanced",\s*max_results: 5/);
+  assert.match(core, /seenResearchUrls/);
+  assert.match(core, /!mediaOnlySearch && !memeSearch && !imageOnlySearch && !videoOnlySearch/);
+});
