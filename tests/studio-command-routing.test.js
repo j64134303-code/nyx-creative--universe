@@ -852,3 +852,31 @@ test("planner language understanding is semantic rather than keyword-triggered",
  assert.ok(researchStart>=0 && researchEnd>researchStart);
  assert.doesNotMatch(core.slice(researchStart,researchEnd),/context\\.message/);
 });
+
+
+test("semantic planner interprets ordinary paraphrases without requiring trigger words",()=>{
+ const start=core.indexOf("SEMANTIC UNDERSTANDING AND ROUTING PROTOCOL");
+ const end=core.indexOf("Use the project and conversation context",start);
+ assert.ok(start>=0&&end>start,"semantic routing protocol is missing or misplaced");
+ const protocol=core.slice(start,end);
+ for(const rule of [
+  /whole message as a human would/,
+  /presence or absence of particular words as a gate/,
+  /Infer the owning studio from the capability needed/,
+  /operation name is an implementation choice/,
+  /Resolve follow-ups against the active conversation and project context/,
+  /safe, reversible professional defaults/,
+  /semantic coverage check/,
+  /Never use a keyword list/
+ ]) assert.match(protocol,rule);
+ assert.match(core,/Apply this rule across all twelve studios/);
+ assert.match(core,/Do not require special command words, prefixes, slash commands, keywords or studio-specific syntax/);
+});
+
+test("semantic routing preserves the one-studio rule and requires executable specialist ownership",()=>{
+ const prompt=core.slice(core.indexOf("CENTRAL INTELLIGENCE"),core.indexOf("RESEARCH AND DISCOVERY"));
+ assert.match(prompt,/Collaboration is conditional on the actual work/);
+ assert.match(prompt,/A focused task that one studio owns must be executed by that studio alone/);
+ assert.match(core,/Every operation must name the studio that owns the work/);
+ assert.match(core,/Each collaborator must have a concrete dependent task and executable operation/);
+});
