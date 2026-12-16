@@ -13,11 +13,11 @@ const {createStudioAdapter,registerStudioAdapter,getRuntimeCapability,findCapabi
 const capability={...findCapability("books.manuscript"),availability:"implemented"};
 const adapter=createStudioAdapter({
  studioId:"books",version:"test-adapter-1",capabilities:[capability],
- tools:{draft:async context=>({
-  operationId:context.operation.id,studioId:"books",status:"completed",summary:"Draft created",assets:[],
-  quality:{passed:true,checks:[{name:"complete",passed:true,detail:"Complete output."}]},
-  startedAt:new Date().toISOString(),finishedAt:new Date().toISOString()
- })}
+ executeStage:async stage=>({
+  status:"completed",
+  outputs:Object.fromEntries(stage.outputs.map(key=>[key,{stage:stage.id}])),
+  quality:{passed:true,checks:[{name:"complete",passed:true,detail:"Stage completed."}]}
+ })
 });
 
 test("adapter SDK registers only capabilities owned by its studio",()=>{
@@ -33,10 +33,14 @@ test("adapter SDK validates exact supported action and output kind",()=>{
  assert.equal(adapter.validate({...base,outputContract:{...base.outputContract,kind:"audio"}}).valid,false);
 });
 
-test("adapter SDK delegates real work and enforces required acceptance checks",async()=>{
+test("adapter SDK runs the complete studio workflow before returning a result",async()=>{
  const op={id:"book-2",studioId:"books",capabilityId:"books.manuscript",action:"draft",objective:"Write",inputs:{brief:"Write"},dependsOn:[],optionalDependencyIds:[],outputContract:{kind:"document",description:"Manuscript",requiredMetadata:[],requiredVerification:[]},approvalRequired:false,idempotencyKey:"book-2",timeoutMs:30000,retry:{maxAttempts:1,retryableErrors:[]}};
- const context={userId:"user",runId:"run",operation:op,intent:{goal:"Write"},inputs:{},signal:new AbortController().signal};
+ const context={userId:"user",runId:"run",operation:op,intent:{goal:"Write",intent:"create_new"},inputs:{},signal:new AbortController().signal};
  const result=await adapter.execute(context);
+ assert.equal(result.status,"completed");
+ assert.equal(result.structuredData.saved_asset.stage,"books_save");
+ assert.equal(result.structuredData.import_reference.stage,"books_import");
+ assert.equal(result.structuredData.download_reference.stage,"books_export");
  const verified=await adapter.verify(result,[{id:"complete",description:"Complete",verification:"content",required:true}]);
  assert.equal(verified.quality.passed,true);
  const rejected=await adapter.verify({...result,quality:{passed:true,checks:[]} },[{id:"complete",description:"Complete",verification:"content",required:true}]);
