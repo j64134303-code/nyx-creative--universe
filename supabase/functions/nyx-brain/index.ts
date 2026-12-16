@@ -57,13 +57,54 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
       ).map((item: any) => ({ role: item.role, content: item.content.slice(0, 4000) }))
     : [];
 
+  const projectId = typeof body.projectId === "string" && body.projectId.trim() ? body.projectId.trim() : undefined;
+  if (projectId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) {
+    return json({error:"The selected project ID is invalid.",executionStarted:false},400,headers);
+  }
+
+  let relevantProjectContext = "";
+  if (projectId) {
+    const project = await supabase.from("nyx_projects")
+      .select("id,title,description,metadata")
+      .eq("id",projectId).eq("user_id",data.user.id).maybeSingle();
+    if (project.error || !project.data) return json({error:"NYX could not verify access to the selected project.",executionStarted:false},403,headers);
+    relevantProjectContext = JSON.stringify({
+      project:{id:project.data.id,title:project.data.title,description:project.data.description,metadata:project.data.metadata}
+    });
+  }
+
+  const memorySettings = await supabase.from("nyx_memory_settings")
+    .select("enabled,allow_personal_memory,allow_project_memory")
+    .eq("user_id",data.user.id).maybeSingle();
+  if (!memorySettings.error && memorySettings.data?.enabled !== false) {
+    const allowProject = Boolean(projectId && memorySettings.data?.allow_project_memory !== false);
+    const allowPersonal = memorySettings.data?.allow_personal_memory !== false;
+    const memoryQuery = supabase.from("nyx_core_memory")
+      .select("category,content,updated_at")
+      .eq("user_id",data.user.id)
+      .order("updated_at",{ascending:false})
+      .limit(12);
+    const scopedQuery = allowProject && allowPersonal
+      ? memoryQuery.or("project_id.is.null,project_id.eq."+projectId)
+      : allowProject ? memoryQuery.eq("project_id",projectId)
+      : allowPersonal ? memoryQuery.is("project_id",null) : null;
+    if (scopedQuery) {
+      const memories = await scopedQuery;
+      if (!memories.error && Array.isArray(memories.data) && memories.data.length) {
+        const memoryText = memories.data.map((item:any)=>({category:item.category,content:item.content}));
+        relevantProjectContext = [relevantProjectContext,JSON.stringify({relevantMemory:memoryText})].filter(Boolean).join("\\n");
+      }
+    }
+  }
+
   try {
     const model = new NYXReasoningModel();
     const capabilities = listRuntimeCapabilities();
     const intent = await model.interpret({
       message,
       history,
-      availableStudios: capabilities
+      availableStudios: capabilities,
+      relevantProjectContext: relevantProjectContext || undefined
     });
     const proposed = await model.plan({ intent, capabilities });
     if (!Array.isArray(proposed.operations) || proposed.operations.length === 0) {
