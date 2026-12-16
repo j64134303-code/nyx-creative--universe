@@ -73,12 +73,13 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     if(expected>0&&actual>0&&Math.abs(expected-actual)>Math.max(3,Math.round(expected*0.1))){
       return json({error:"The browser playback duration does not match the requested media duration."},409,headers);
     }
-    const manifest=await supabase.from("nyx_brain_deliverables").select("id,verification")
+    const manifest=await supabase.from("nyx_brain_deliverables").select("id,operation_id,verification")
       .eq("project_asset_id",assetId).eq("run_id",runId).eq("user_id",data.user.id).maybeSingle();
     if(manifest.error||!manifest.data)return json({error:"NYX could not find the Brain deliverable record for this asset."},404,headers);
     const operation=await supabase.from("nyx_brain_operations").select("id,result,status")
       .eq("run_id",runId).eq("operation_key",operationKey).eq("user_id",data.user.id).maybeSingle();
     if(operation.error||!operation.data)return json({error:"NYX could not find the Brain operation for this media import."},404,headers);
+    if(manifest.data.operation_id&&manifest.data.operation_id!==operation.data.id)return json({error:"The media asset is linked to a different Brain operation."},403,headers);
     const playbackCheck={name:"browser_playback",passed:true,detail:"The stored video was decoded, a frame was loaded and seeking succeeded in the creator's browser."};
     const oldVerification=manifest.data.verification||{};
     const verification={...oldVerification,passed:true,verifiedAt:new Date().toISOString(),
@@ -94,9 +95,10 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     };
     const prior=operation.data.result||{};
     const checks=[...((prior.quality?.checks)||[]).filter((item:any)=>item.name!=="browser_playback"),playbackCheck];
-    const updatedResult={...updateNested(prior),status:"completed",quality:{passed:true,checks}};
+    const allChecksPassed=checks.every((item:any)=>item.passed===true);
+    const updatedResult={...updateNested(prior),status:allChecksPassed?"completed":"failed",quality:{passed:allChecksPassed,checks}};
     const saveOperation=await supabase.from("nyx_brain_operations")
-      .update({status:"completed",result:updatedResult,error:null,finished_at:new Date().toISOString()})
+      .update({status:allChecksPassed?"completed":"failed",result:updatedResult,error:allChecksPassed?null:{code:"QUALITY_GATE_FAILED",message:"A required verification check remains incomplete."},finished_at:new Date().toISOString()})
       .eq("id",operation.data.id).eq("user_id",data.user.id);
     if(saveOperation.error)return json({error:"Playback passed, but NYX could not update the operation status."},500,headers);
     const remaining=await supabase.from("nyx_brain_operations").select("status")
