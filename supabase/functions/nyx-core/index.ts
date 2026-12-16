@@ -7754,108 +7754,82 @@ async function handleEngineStatusRequest(request: Request): Promise<Response> {
     validateEnvironment();
     if (!validateRequestOrigin(request)) throw new Error("This application origin is not allowed.");
     await authenticateRequest(request);
-    const runwayConfigured = Boolean(Deno.env.get("RUNWAYML_API_SECRET"));
-    const cloudflareAIConfigured = Boolean(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN);
-    const aiSpecialistConfigured = Boolean(GROQ_API_KEY || OPENROUTER_API_KEY);
-    const tiktokConfigured = Boolean(Deno.env.get("TIKTOK_CLIENT_KEY") && Deno.env.get("TIKTOK_CLIENT_SECRET") && Deno.env.get("TIKTOK_TOKEN_ENCRYPTION_KEY"));
-    let cloudflareAIStatus = cloudflareAIConfigured ? "configured_unverified" : "missing_credentials";
-    let cloudflareAINote = cloudflareAIConfigured
-      ? "Account ID and token are present; checking Cloudflare Workers AI access without generating media."
-      : "Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to NYX CORE secrets.";
-    if (cloudflareAIConfigured) {
+
+    type Probe = { status: string; httpStatus: number | null; note: string };
+    const probe = async (url: string, apiKey: string, provider: string, headers: Record<string, string> = {}): Promise<Probe> => {
+      if (!apiKey) return { status: "missing_credentials", httpStatus: null, note: "Required secret is not configured." };
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 7000);
       try {
-        const cloudflareCheck = await fetch(
-          "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(CLOUDFLARE_ACCOUNT_ID) + "/ai/models/search?search=flux",
-          {
-            method: "GET",
-            headers: { Authorization: "Bearer " + CLOUDFLARE_API_TOKEN },
-            signal: AbortSignal.timeout(6000)
-          }
-        );
-        if (cloudflareCheck.ok) {
-          const cloudflarePayload = await cloudflareCheck.json().catch(() => ({}));
-          if (cloudflarePayload?.success === false) {
-            cloudflareAIStatus = "provider_error";
-            cloudflareAINote = "Cloudflare returned an unsuccessful Workers AI metadata response. Check the account and AI permissions.";
-          } else {
-            cloudflareAIStatus = "configured_unverified";
-            cloudflareAINote = "Cloudflare token authenticated for read-only Workers AI model metadata. Image-generation permission and inference are not tested.";
-          }
-        } else if (cloudflareCheck.status === 401) {
-          cloudflareAIStatus = "provider_error";
-          cloudflareAINote = "Cloudflare rejected CLOUDFLARE_API_TOKEN with HTTP 401. Replace it with an active token for this account.";
-        } else if (cloudflareCheck.status === 403) {
-          cloudflareAIStatus = "provider_error";
-          cloudflareAINote = "Cloudflare returned HTTP 403. The token needs Workers AI Read or Workers AI Write permission scoped to this account.";
-        } else {
-          cloudflareAIStatus = "provider_error";
-          cloudflareAINote = "Cloudflare Workers AI metadata check returned HTTP " + cloudflareCheck.status + ".";
-        }
-      } catch (cloudflareError) {
-        cloudflareAIStatus = cloudflareError?.name === "AbortError" ? "timeout" : "provider_error";
-        cloudflareAINote = cloudflareError?.name === "AbortError"
-          ? "Cloudflare Workers AI metadata check timed out after 6 seconds."
-          : "Could not reach the Cloudflare Workers AI metadata endpoint.";
-      }
-    }
-    let tavilyStatus = TAVILY_API_KEY ? "configured_unverified" : "missing_credentials";
-    let tavilyNote = TAVILY_API_KEY
-      ? "API key is present, but a live search has not been confirmed."
-      : "Add TAVILY_API_KEY to Supabase Edge Function secrets.";
-    if (TAVILY_API_KEY) {
-      const researchController = new AbortController();
-      const researchTimeout = setTimeout(() => researchController.abort(), 7000);
-      try {
-        const researchResponse = await fetch("https://api.tavily.com/search", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: researchController.signal,
-          body: JSON.stringify({
-            api_key: TAVILY_API_KEY,
-            query: "wildlife stock video footage Pexels Pixabay",
-            topic: "general",
-            search_depth: "basic",
-            max_results: 1,
-            include_answer: false,
-            include_raw_content: false
-          })
+        const response = await fetch(url, {
+          method: "GET",
+          headers: { Authorization: "Bearer " + apiKey, ...headers },
+          signal: controller.signal
         });
-        if (researchResponse.ok) {
-          const researchPayload = await researchResponse.json();
-          tavilyStatus = "connected";
-          tavilyNote = "Live Tavily search succeeded. " + (Array.isArray(researchPayload?.results) ? researchPayload.results.length : 0) + " test result(s) returned.";
-        } else {
-          tavilyStatus = researchResponse.status === 429 ? "rate_limited" : "provider_error";
-          tavilyNote = "Live Tavily check returned HTTP " + researchResponse.status + ". Check the provider key, account quota and service status.";
-        }
-      } catch (researchError) {
-        tavilyStatus = researchError?.name === "AbortError" ? "timeout" : "provider_error";
-        tavilyNote = researchError?.name === "AbortError"
-          ? "Live Tavily check timed out after 7 seconds."
-          : "Live Tavily check could not reach the provider.";
+        if (response.ok) return { status: "connected", httpStatus: response.status, note: provider + " accepted the credential for a read-only API request." };
+        const status = response.status;
+        const label = status === 401 ? "Credential rejected" : status === 403 ? "Credential lacks permission" : status === 429 ? "Provider rate limited the diagnostic" : "Provider returned an error";
+        return { status: status === 429 ? "rate_limited" : "provider_error", httpStatus: status, note: label + " (HTTP " + status + "). No media generation was attempted." };
+      } catch (error) {
+        const timedOut = error?.name === "AbortError";
+        return { status: timedOut ? "timeout" : "provider_error", httpStatus: null, note: timedOut ? provider + " read-only check timed out after 7 seconds." : provider + " endpoint could not be reached." };
       } finally {
-        clearTimeout(researchTimeout);
+        clearTimeout(timeout);
       }
-    }
+    };
+
+    const runwayConfigured = Boolean(Deno.env.get("RUNWAYML_API_SECRET"));
+    const cloudflareConfigured = Boolean(CLOUDFLARE_ACCOUNT_ID && CLOUDFLARE_API_TOKEN);
+    const tiktokConfigured = Boolean(Deno.env.get("TIKTOK_CLIENT_KEY") && Deno.env.get("TIKTOK_CLIENT_SECRET") && Deno.env.get("TIKTOK_TOKEN_ENCRYPTION_KEY"));
+
+    const [cloudflare, groq, openrouter, tavily] = await Promise.all([
+      cloudflareConfigured
+        ? probe("https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(CLOUDFLARE_ACCOUNT_ID) + "/ai/models/search?search=flux", CLOUDFLARE_API_TOKEN, "Cloudflare Workers AI")
+        : Promise.resolve({ status: "missing_credentials", httpStatus: null, note: "Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to NYX CORE secrets." }),
+      probe("https://api.groq.com/openai/v1/models", GROQ_API_KEY, "Groq"),
+      probe("https://openrouter.ai/api/v1/auth/key", OPENROUTER_API_KEY, "OpenRouter"),
+      TAVILY_API_KEY ? (async (): Promise<Probe> => {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 7000);
+        try {
+          const response = await fetch("https://api.tavily.com/search", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({ api_key: TAVILY_API_KEY, query: "NYX read-only connection diagnostic", topic: "general", search_depth: "basic", max_results: 1, include_answer: false, include_raw_content: false })
+          });
+          if (response.ok) {
+            const payload = await response.json().catch(() => ({}));
+            return { status: "connected", httpStatus: response.status, note: "Live Tavily search succeeded. " + (Array.isArray(payload?.results) ? payload.results.length : 0) + " test result(s) returned." };
+          }
+          return { status: response.status === 429 ? "rate_limited" : "provider_error", httpStatus: response.status, note: "Tavily returned HTTP " + response.status + ". No media generation was attempted." };
+        } catch (error) {
+          const timedOut = error?.name === "AbortError";
+          return { status: timedOut ? "timeout" : "provider_error", httpStatus: null, note: timedOut ? "Tavily read-only check timed out after 7 seconds." : "Tavily endpoint could not be reached." };
+        } finally { clearTimeout(timeout); }
+      })() : Promise.resolve({ status: "missing_credentials", httpStatus: null, note: "Add TAVILY_API_KEY to Supabase Edge Function secrets." })
+    ]);
+
     const engines = [
-      { id: "nyx-ai-groq", name: "NYX AI — Groq", category: "AI", status: GROQ_API_KEY ? "configured_unverified" : "missing_credentials", note: GROQ_API_KEY ? "API key is present; live model request not tested by this check." : "Add GROQ_API_KEY to Supabase Edge Function secrets." },
-      { id: "nyx-ai-openrouter", name: "NYX AI — OpenRouter fallback", category: "AI", status: OPENROUTER_API_KEY ? "configured_unverified" : "missing_credentials", note: OPENROUTER_API_KEY ? "API key is present; live model request not tested by this check." : "Add OPENROUTER_API_KEY to Supabase Edge Function secrets." },
-      { id: "research-tavily", name: "Web research — Tavily", category: "Research", status: tavilyStatus, note: tavilyNote },
-      { id: "video-runway", name: "AI video generation — Runway", category: "Media", status: runwayConfigured ? "configured_unverified" : "missing_credentials", note: runwayConfigured ? "Secret is present; use Film Studio's read-only Runway connection check to verify it. Generation is not tested here." : "Add RUNWAYML_API_SECRET. Paid generations still require your approval." },
-      { id: "character-image-generation", name: "Character image generation — Cloudflare Workers AI", category: "Media", status: cloudflareAIStatus, note: cloudflareAINote },
-      { id: "tiktok", name: "TikTok account connection and publishing", category: "Publishing", status: tiktokConfigured ? "configured_unverified" : "missing_credentials", note: tiktokConfigured ? "OAuth secrets are present; connect a creator account in Account and complete TikTok authorization." : "Requires TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET and TIKTOK_TOKEN_ENCRYPTION_KEY, plus TikTok app permissions." },
-      { id: "speech-transcription", name: "Speech transcription — Groq Whisper", category: "Audio", status: GROQ_API_KEY ? "configured_unverified" : "missing_credentials", note: GROQ_API_KEY ? "Uses the Groq key; a live transcription has not been tested." : "Requires GROQ_API_KEY." },
-      { id: "video-editor", name: "Browser video editor and export", category: "Media", status: "built_in_unverified", note: "FilmTimelineEditor, FilmProceduralVisuals and FilmAudioComposer are connected. Mobile export and long-file playback still need device testing." },
-      { id: "music-generation", name: "Original music and beat generation", category: "Audio", status: "built_in_unverified", note: "BeatMakerWorkspace is connected to BeatMakerEngine for local procedural beats, arrangements, WAV mixes and stems. This is not a sampled-instrument DAW." },
-      { id: "audio-production", name: "Sound effects and multitrack audio", category: "Audio", status: "built_in_unverified", note: "AudioProductionWorkspace is connected to AudioStudioEngine for procedural WAV effects and multitrack stereo mixing." },
-      { id: "text-to-speech", name: "Narration and audiobook text-to-speech", category: "Audio", status: GROQ_API_KEY ? "configured_unverified" : "missing_credentials", note: GROQ_API_KEY ? "Voice and Audiobook workspaces call Groq Orpheus; live generation and quota still need testing." : "Requires GROQ_API_KEY for Groq Orpheus speech synthesis." },
-      { id: "animation-render", name: "Animation rendering", category: "Media", status: "built_in_unverified", note: "AnimationProductionWorkspace is connected to AnimationStudioEngine and browser Canvas/MediaRecorder for short WebM clips. Rigged 2D/3D animation is not provided." },
-      { id: "game-build", name: "Game build and runtime", category: "Interactive", status: "built_in_unverified", note: "GameProductionWorkspace is connected to GameStudioEngine for standalone playable HTML5 Canvas games and project-file preview." },
-      { id: "book-production", name: "Book writing and ebook export", category: "Writing", status: aiSpecialistConfigured ? "configured_unverified" : "missing_credentials", note: "BookProductionWorkspace uses NYX specialist writing plus BookStudioEngine for manuscript and EPUB/TXT/Markdown export." },
-      { id: "marketing-production", name: "Marketing campaign and ad-copy production", category: "Marketing", status: aiSpecialistConfigured ? "configured_unverified" : "missing_credentials", note: "MarketingProductionWorkspace receives NYX specialist deliverables and saves editable campaign drafts. Publishing remains separately authorised." },
-      { id: "comedy-production", name: "Comedy and script production", category: "Writing", status: aiSpecialistConfigured ? "configured_unverified" : "missing_credentials", note: "ComedyProductionWorkspace receives NYX specialist scripts and saves editable production documents." },
-      { id: "audiobook-assembly", name: "Audiobook chapter assembly", category: "Audio", status: "built_in_unverified", note: "AudiobookProductionWorkspace uses AudiobookStudioEngine to validate and combine saved WAV chapters. Fresh long-form playback still needs testing." }
+      { id: "nyx-ai-groq", name: "NYX AI — Groq", category: "AI", ...groq },
+      { id: "nyx-ai-openrouter", name: "NYX AI — OpenRouter fallback", category: "AI", ...openrouter },
+      { id: "research-tavily", name: "Web research — Tavily", category: "Research", ...tavily },
+      { id: "video-runway", name: "AI video generation — Runway", category: "Media", status: runwayConfigured ? "configured_unverified" : "missing_credentials", httpStatus: null, note: runwayConfigured ? "Secret is present; no live check or paid generation was performed." : "Add RUNWAYML_API_SECRET. Paid generations still require your approval." },
+      { id: "character-image-generation", name: "Character image generation — Cloudflare Workers AI", category: "Media", ...cloudflare, note: cloudflare.status === "connected" ? cloudflare.note + " Image-generation permission and inference remain untested." : cloudflare.note },
+      { id: "tiktok", name: "TikTok account connection and publishing", category: "Publishing", status: tiktokConfigured ? "configured_unverified" : "missing_credentials", httpStatus: null, note: tiktokConfigured ? "OAuth secrets are present; creator authorization is still required." : "Requires TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET and TIKTOK_TOKEN_ENCRYPTION_KEY, plus TikTok app permissions." },
+      { id: "speech-transcription", name: "Speech transcription — Groq Whisper", category: "Audio", status: groq.status, httpStatus: groq.httpStatus, note: groq.status === "connected" ? "Groq credential accepted. Whisper transcription itself has not been tested." : groq.note },
+      { id: "video-editor", name: "Browser video editor and export", category: "Media", status: "built_in_unverified", httpStatus: null, note: "FilmTimelineEditor, FilmProceduralVisuals and FilmAudioComposer are connected. Mobile export and long-file playback still need device testing." },
+      { id: "music-generation", name: "Original music and beat generation", category: "Audio", status: "built_in_unverified", httpStatus: null, note: "BeatMakerWorkspace is connected to BeatMakerEngine for local procedural beats, arrangements, WAV mixes and stems. This is not a sampled-instrument DAW." },
+      { id: "audio-production", name: "Sound effects and multitrack audio", category: "Audio", status: "built_in_unverified", httpStatus: null, note: "AudioProductionWorkspace is connected to AudioStudioEngine for procedural WAV effects and multitrack stereo mixing." },
+      { id: "text-to-speech", name: "Narration and audiobook text-to-speech", category: "Audio", status: groq.status, httpStatus: groq.httpStatus, note: groq.status === "connected" ? "Groq credential accepted. Orpheus speech generation and quota remain untested." : groq.note },
+      { id: "animation-render", name: "Animation rendering", category: "Media", status: "built_in_unverified", httpStatus: null, note: "AnimationProductionWorkspace is connected to AnimationStudioEngine and browser Canvas/MediaRecorder for short WebM clips. Rigged 2D/3D animation is not provided." },
+      { id: "game-build", name: "Game build and runtime", category: "Interactive", status: "built_in_unverified", httpStatus: null, note: "GameProductionWorkspace is connected to GameStudioEngine for standalone playable HTML5 Canvas games and project-file preview." },
+      { id: "book-production", name: "Book writing and ebook export", category: "Writing", status: groq.status === "connected" || openrouter.status === "connected" ? "connected" : groq.status === "missing_credentials" && openrouter.status === "missing_credentials" ? "missing_credentials" : "configured_unverified", httpStatus: null, note: "Specialist writing credentials are checked above; manuscript and export still need an end-to-end test." },
+      { id: "marketing-production", name: "Marketing campaign and ad-copy production", category: "Marketing", status: groq.status === "connected" || openrouter.status === "connected" ? "connected" : "configured_unverified", httpStatus: null, note: "Specialist AI provider credential accepted where available; campaign save and publishing remain separate tests." },
+      { id: "comedy-production", name: "Comedy and script production", category: "Writing", status: groq.status === "connected" || openrouter.status === "connected" ? "connected" : "configured_unverified", httpStatus: null, note: "Specialist AI provider credential accepted where available; script production still needs an end-to-end test." },
+      { id: "audiobook-assembly", name: "Audiobook chapter assembly", category: "Audio", status: "built_in_unverified", httpStatus: null, note: "AudiobookProductionWorkspace uses AudiobookStudioEngine to validate and combine saved WAV chapters. Fresh long-form playback still needs testing." }
     ];
+
     return new Response(JSON.stringify({ success: true, checkedAt: new Date().toISOString(), verification: "read_only_provider_checks", engines }), {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" }
     });
@@ -7865,7 +7839,6 @@ async function handleEngineStatusRequest(request: Request): Promise<Response> {
     });
   }
 }
-
 async function handleNYXRequest(
   request: Request,
   body: Record<string, unknown>
