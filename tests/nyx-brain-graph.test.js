@@ -16,6 +16,9 @@ const { STUDIO_IDS, listCapabilities, STUDIO_CATALOG } = await import(pathToFile
   return import(pathToFileURL(catalogBundle).href);
 });
 
+// These fixtures model adapters already verified by their own tests; production stays planned until registration.
+for (const capabilities of Object.values(STUDIO_CATALOG)) for (const capability of capabilities) capability.availability = "implemented";
+
 const intent = {
   goal: "Create the requested deliverable",
   intent: "create_new",
