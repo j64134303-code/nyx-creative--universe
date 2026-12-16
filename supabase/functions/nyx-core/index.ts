@@ -5819,31 +5819,46 @@ function buildDeterministicAllStudioFallback(
   // Every specialist receives the same story brief, but contributes its own
   // actual deliverable. Film receives directed story scenes, not a 12-studio
   // promotional montage or static cards describing the departments.
+  // Collaboration is proportional to the actual film. The twelve studios remain
+  // available, but only specialists whose work contributes to this deliverable
+  // receive operations; no companion game, campaign, comedy or audiobook is invented.
   const operations = [
-    make("film", "create_timeline", {
-      targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4",
-      createVisuals: true, autoDirector: true, storyTone, scenePlan,
-      narrationScript, visualSpec: { name: title, sceneType: "cinematic", palette: ["#0b0712", "#241342", "#7c3aed", "#e9d5ff"] }
-    }, ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"]),
-    make("music", "create_beat", { arrangement: true, bpm: 84, bars: 8, key: "A", scale: "minor", genre: "cinematic", mood: storyTone, brief }, [], ["research"]),
-    make("books", "write_chapter", { chapterTitle: title + " — Original Story", brief: "Write the actual original story and timed screenplay for the creator's production. Preserve the requested title, setting, genre, characters and runtime. Do not write a NYX studio-tour script. Creator brief: " + brief }, [], ["research", "characters"]),
+    make("research", "research_web", {
+      query: title + " " + place + " " + brief.slice(0, 400),
+      purpose: "Find attributable factual and visual references directly relevant to the film. Separate verified facts from visual inspiration."
+    }),
+    make("characters", "generate_character", {
+      characterName: leadCharacterName,
+      visualPrompt: "Create one consistent lead character for " + title + ". Preserve the creator's setting, age, wardrobe and story details across all scenes. " + brief.slice(0, 700),
+      characterBible: "Lead character: " + leadCharacterName + ". Keep face, age presentation, proportions, wardrobe and distinguishing features consistent. Story tone: " + storyTone + ". Creator brief: " + brief.slice(0, 700)
+    }, [], ["research"]),
+    make("books", "write_chapter", {
+      chapterTitle: title + " — Original Story",
+      brief: "Develop the actual original story and screenplay for the creator's film. Preserve the exact premise, setting, characters and runtime. Do not add unrelated characters or studio-tour content. Creator brief: " + brief
+    }, [], ["research", "characters"]),
     make("voice", "generate_voice", {
       voice: "Daniel", delivery: storyTone + " cinematic narration", script: narrationScript
     }, ["books", "characters"], ["research"]),
-    make("games", "create_game", { mode: "collect", instructions: "Create a playable 2D companion experience based on the actual story in this brief. Reuse its characters, setting, central choice and resolution. Do not make a generic NYX studio-tour game. Story brief: " + brief, difficulty: "normal" }, ["books", "characters"], ["research", "voice", "music", "audio", "animation"]),
-    make("marketing", "create_campaign", { campaignName: title + " — Launch", objective: "Promote the actual film described by the creator", audience: "The audience most relevant to the story and genre in the creator's brief", tone: storyTone, copy: marketingText, cta: "Watch the film", brief }, ["books", "characters"], ["research", "voice"]),
-    make("characters", "generate_character", { characterName: leadCharacterName, visualPrompt: "Design the consistent lead character for the original film " + title + " set in " + place + ". Match the creator's genre, time period, wardrobe and story brief; preserve identity for Film and Animation. " + brief.slice(0, 700), characterBible: "Lead character: " + leadCharacterName + ". Maintain one consistent face, age range, wardrobe, silhouette and personality across all scenes. Story tone: " + storyTone + ". Creator brief: " + brief.slice(0, 700) }, [], ["research"]),
-    make("audio", "create_sound_effect", { type: soundEffectType, durationSeconds: 3, intensity: 0.55 }, ["music"], ["voice", "research"]),
-    make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "character-slide", useCharacterReference: true, characterName: leadCharacterName, title: title + " — Character Motion" }, ["characters"], ["research"]),
-    make("comedy", "write_comedy_scene", { comedyScript: comedyText, brief: "Review the actual story and add one brief, character-consistent moment of levity only if it fits " + storyTone + ". If it does not fit, return a pacing/performance note and do not insert a joke. Creator brief: " + brief }, ["books", "characters"]),
-    make("audiobooks", "narrate_chapter", { documentType: "audiobook-ready-script", narrationScript: audiobookText, brief: "Adapt the actual story and narration from this production into a narration-ready short audiobook script with character names, pronunciation notes and scene breaks. Do not write a studio-tour script. Creator brief: " + brief }, ["books"], ["voice"]),
-    make("research", "research_web", { query: title + " " + place + " " + brief.slice(0, 400), purpose: "Find only relevant, attributable creative or factual references for the actual story requested." })
+    make("music", "create_beat", {
+      arrangement: true, bpm: 84, bars: 8, key: "A", scale: "minor",
+      genre: "cinematic", mood: storyTone, brief
+    }, [], ["research"]),
+    make("audio", "create_sound_effect", {
+      type: soundEffectType, durationSeconds: 3, intensity: 0.55,
+      brief: "Create only scene-matched environmental sound for " + title + "."
+    }, ["music"], ["voice", "research"]),
+    make("film", "create_timeline", {
+      targetDuration, durationSeconds: targetDuration, aspectRatio: "9:16", outputFormat: "mp4",
+      createVisuals: true, autoDirector: true, storyTone, scenePlan,
+      narrationScript,
+      visualSpec: { name: title, sceneType: "cinematic", palette: ["#0b0712", "#241342", "#7c3aed", "#e9d5ff"] }
+    }, ["research", "characters", "books", "voice", "music", "audio"])
   ];
 
   const parsed = createEmptyStructuredOutput(
-    "The AI planner was unavailable. NYX prepared an internal 12-studio work order; no studio deliverable is complete until its own engine saves and verifies the output."
+    "The AI planner was unavailable. NYX prepared a limited local recovery plan for the film-relevant specialist studios; no media deliverable is complete until its own engine saves and verifies the output."
   );
-  parsed.summary = "Internal fallback work order for all 12 studios; production outputs are pending.";
+  parsed.summary = "Film-relevant specialist work order; production outputs are pending.";
   parsed.productionStatus = "preparing";
   // These are real deterministic creative drafts, not completion claims.
   // Each owning workspace must still save its own artifact and confirm handoff.
