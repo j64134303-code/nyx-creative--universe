@@ -6,6 +6,7 @@ import {
   executeStudioWorkflow, type WorkflowConditions, type StageResult
 } from "./workflow-engine.ts";
 import type { StudioWorkflowStage } from "./studio-workflows.ts";
+import { researchForStudio, type ResearchDiscoveryService, type ResearchDomain } from "./research-discovery.ts";
 
 export interface StudioAdapterKitConfig {
   studioId:StudioId;
@@ -93,7 +94,33 @@ export function createStudioAdapter(config:StudioAdapterKitConfig):StudioAdapter
         {creatorBrief:context.intent.goal,operation:context.operation,inputs:context.inputs},
         context.signal,
         {
-          executeStage:(stage,inputs,signal)=>config.executeStage(stage,context,inputs,signal),
+          executeStage:async(stage,inputs,signal)=>{
+            if(stage.kind==="research"){
+              const sharedResearch=context.services?.research as ResearchDiscoveryService|undefined;
+              const requestedDomain=context.operation.inputs.researchDomain;
+              const domains:ResearchDomain[]=["facts","science","history","culture","market","technical","creative_reference","visual_reference","existing_video","existing_image","existing_audio","datasets","licensing","platform_trends","other"];
+              const domain=typeof requestedDomain==="string"&&domains.includes(requestedDomain as ResearchDomain)?requestedDomain as ResearchDomain:"other";
+              const research=await researchForStudio(sharedResearch,{
+                task:context.intent.goal,
+                domain,
+                studioId:config.studioId,
+                purpose:stage.purpose,
+                constraints:context.operation.inputs,
+                requireIndependentSources:typeof context.operation.inputs.minimumIndependentSources==="number"?context.operation.inputs.minimumIndependentSources:3,
+                freshness:context.operation.inputs.freshness==="current"?"current":context.operation.inputs.freshness==="recent"?"recent":"any"
+              });
+              if(research.status==="unavailable")return {status:"failed",outputs:{},quality:{passed:false,checks:[{name:"shared_research_connected",passed:false,detail:research.message||"Shared research service unavailable."}]},error:{code:"RESEARCH_SERVICE_UNAVAILABLE",message:research.message||"Shared research service unavailable.",retryable:false}};
+              const evidence=research.evidence!;
+              const passed=evidence.sources.length>0&&evidence.gaps.length===0;
+              return {status:"completed",outputs:{research_evidence:evidence},quality:{passed,checks:[
+                {name:"source_inspection",passed:evidence.sources.every(source=>source.inspected&&Boolean(source.inspectedText.trim())),detail:evidence.sources.length+" source(s) inspected."},
+                {name:"evidence_relevance",passed:evidence.findings.every(finding=>finding.sourceIds.every(id=>evidence.sources.some(source=>source.id===id))),detail:"Findings are linked to inspected sources."},
+                {name:"uncertainty_disclosed",passed:Array.isArray(evidence.gaps)&&Array.isArray(evidence.disagreements),detail:"Evidence gaps and disagreements are recorded."},
+                {name:"source_coverage",passed:evidence.gaps.length===0,detail:evidence.gaps.join(" ")||"Research source requirements were met."}
+              ]},error:passed?undefined:{code:"RESEARCH_EVIDENCE_INCOMPLETE",message:evidence.gaps.join(" ")||"Research evidence did not pass quality gates.",retryable:false}};
+            }
+            return config.executeStage(stage,context,inputs,signal);
+          },
           persistStage:(stage,result)=>config.persistStage?.(stage,result,context)||Promise.resolve(),
           emit:event=>config.emitWorkflowEvent?.(event,context)||Promise.resolve()
         }
