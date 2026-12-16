@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { NYXReasoningModel } from "./provider.ts";
-import { listCapabilities } from "./studio-catalog.ts";
+import { listRuntimeCapabilities, getRuntimeCapability } from "./adapter-registry.ts";
 import { compileWorkPlan } from "./plan-graph.ts";
 
 const ALLOWED_ORIGINS = new Set([
@@ -59,19 +59,22 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
 
   try {
     const model = new NYXReasoningModel();
-    const capabilities = listCapabilities();
+    const capabilities = listRuntimeCapabilities();
     const intent = await model.interpret({
       message,
       history,
       availableStudios: capabilities
     });
     const proposed = await model.plan({ intent, capabilities });
+    if (!Array.isArray(proposed.operations) || proposed.operations.length === 0) {
+      return json({brainVersion:"2.0.0",status:"capability_gap",executionStarted:false,intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[],note:"The requested work cannot be dispatched until its required studio capabilities have verified adapters. No studio work was started."},200,headers);
+    }
     const plan = compileWorkPlan({
       ...proposed,
       runId: crypto.randomUUID(),
       intent,
       planVersion: 1
-    });
+    }, getRuntimeCapability);
 
     // Deliberate safety boundary: this endpoint is not connected to studio
     // adapters or live execution yet. It returns a validated internal work
