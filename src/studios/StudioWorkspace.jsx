@@ -1689,9 +1689,12 @@ export default function StudioWorkspace({
           if (!activeStudioOperationRef.current) dispatchNextStudioOperation();
           return;
         }
+        // First scan compact ledger metadata and small run summaries. Older
+        // versions repeated the large runSnapshot on every operation row, so
+        // selecting "*" could transfer several megabytes and time out.
         const { data: ledgerRows, error: ledgerReadError } = await supabase
           .from("nyx_studio_execution_ledger")
-          .select("*")
+          .select("project_id,production_run_id,execution_id,studio_id,operation,status,created_at,run_plan_operations:details->runSnapshot->baseExecution->plan->operations,run_title:details->runSnapshot->filmCommand->>title,run_prompt:details->runSnapshot->filmCommand->>prompt,base_title:details->runSnapshot->baseExecution->>title,base_message:details->runSnapshot->baseExecution->>message")
           .eq("project_id", projectForRequest)
           .order("created_at", { ascending: false })
           .limit(240);
@@ -1714,7 +1717,38 @@ export default function StudioWorkspace({
         const selectedRunRows = projectRunResolution.status === "selected"
           ? projectRunResolution.candidate.rows
           : null;
-        for (const runRows of selectedRunRows ? [selectedRunRows] : []) {
+        let selectedRunFullRows = null;
+        if (selectedRunRows?.length) {
+          const snapshotSummaryRow = selectedRunRows.find(row => Array.isArray(row.run_plan_operations));
+          if (snapshotSummaryRow) {
+            const { data: operationRows, error: operationReadError } = await supabase
+              .from("nyx_studio_execution_ledger")
+              .select("project_id,production_run_id,execution_id,studio_id,operation,status,execution_mode,error_code,error_message,asset_ids,handoff_ready,started_at,finished_at,created_at,updated_at,operation_snapshot:details->operationSnapshot")
+              .eq("project_id", projectForRequest)
+              .eq("production_run_id", snapshotSummaryRow.production_run_id)
+              .order("created_at", { ascending: true });
+            if (operationReadError) throw new Error("NYX could not read the selected production operations: " + operationReadError.message);
+            const { data: snapshotRecord, error: snapshotReadError } = await supabase
+              .from("nyx_studio_execution_ledger")
+              .select("run_snapshot:details->runSnapshot")
+              .eq("project_id", projectForRequest)
+              .eq("production_run_id", snapshotSummaryRow.production_run_id)
+              .eq("execution_id", snapshotSummaryRow.execution_id)
+              .maybeSingle();
+            if (snapshotReadError) throw new Error("NYX could not read the selected production snapshot: " + snapshotReadError.message);
+            selectedRunFullRows = (operationRows || []).map(row => ({
+              ...row,
+              details: {
+                schemaVersion: 1,
+                operationSnapshot: row.operation_snapshot || null,
+                ...(row.execution_id === snapshotSummaryRow.execution_id && snapshotRecord?.run_snapshot
+                  ? { runSnapshot: snapshotRecord.run_snapshot }
+                  : {})
+              }
+            }));
+          }
+        }
+        for (const runRows of selectedRunFullRows ? [selectedRunFullRows] : []) {
           const candidate = buildStudioRecoveryQueue({
             rows: runRows, assets: [], projectId: projectForRequest, conversationId: activeConversationId
           });
@@ -1730,10 +1764,10 @@ export default function StudioWorkspace({
         }
         // If the selected versioned run belongs to this project but its
         // original chat ID differs, explicit Continue may still recover it.
-        if (!recoveredQueue && selectedRunRows) {
+        if (!recoveredQueue && selectedRunFullRows) {
           recoveredAssets = await listProjectAssets({ projectId: projectForRequest });
           const projectScopedQueue = buildStudioRecoveryQueue({
-            rows: selectedRunRows, assets: recoveredAssets, projectId: projectForRequest,
+            rows: selectedRunFullRows, assets: recoveredAssets, projectId: projectForRequest,
             conversationId: activeConversationId, allowConversationMismatch: true
           });
           if (projectScopedQueue && (projectScopedQueue.operations.length || projectScopedQueue.filmCommand)) {
@@ -1747,7 +1781,7 @@ export default function StudioWorkspace({
         setProjectAssets(recoveredAssets);
         studioExecutionQueueRef.current = recoveredQueue;
         setError("Resuming saved production run " + recoveredQueue.id + ". Completed work will be preserved; pending stages will continue.");
-        const rowsByExecutionId = new Map((ledgerRows || []).map(row => [row.execution_id, row]));
+        const rowsByExecutionId = new Map((selectedRunFullRows || []).map(row => [row.execution_id, row]));
         for (const operation of recoveredQueue.ledgerOperations) {
           const previousRow = rowsByExecutionId.get(operation.ledgerExecutionId);
           if (previousRow?.production_run_id === recoveredQueue.id &&
