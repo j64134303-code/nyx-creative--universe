@@ -8,6 +8,7 @@ import { runNYXRequest } from "./orchestrator.ts";
 import { createResearchDiscoveryService } from "./research-discovery.ts";
 import { createTavilyResearchProvider } from "./tavily-research-provider.ts";
 import { createCommonsArchiveMediaProvider } from "./media-discovery-provider.ts";
+import { createOpenStreetMapPlacesProvider } from "./places-discovery-provider.ts";
 import { createResearchAdapter } from "./research-adapter.ts";
 import { createFilmRetrievalAdapter } from "./film-retrieval-adapter.ts";
 import { transcribeVoiceAttachments } from "./voice-input.ts";
@@ -217,8 +218,10 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     // Media catalogue discovery is available independently of the Tavily
     // factual-research key. Factual page research reports a provider gap
     // when Tavily is not configured; it never fabricates evidence.
-    const researchService = createResearchDiscoveryService(createCommonsArchiveMediaProvider(createTavilyResearchProvider({
+    const researchService = createResearchDiscoveryService(createCommonsArchiveMediaProvider(createOpenStreetMapPlacesProvider(createTavilyResearchProvider({
       synthesize: (question, sources) => model.synthesizeResearch({question,sources}),
+      planQueries: request => model.planResearchQueries({task:request.task,domain:request.domain,studioId:request.studioId,purpose:request.purpose,constraints:request.constraints})
+    }),{
       planQueries: request => model.planResearchQueries({task:request.task,domain:request.domain,studioId:request.studioId,purpose:request.purpose,constraints:request.constraints})
     }),{
       planQueries: request => model.planResearchQueries({task:request.task,domain:request.domain,studioId:request.studioId,purpose:request.purpose,constraints:request.constraints})
