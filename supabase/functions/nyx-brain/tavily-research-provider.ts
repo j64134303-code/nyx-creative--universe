@@ -111,7 +111,6 @@ export function createTavilyResearchProvider(input: {
     },
 
     async inspect(source: DiscoveredSource): Promise<InspectedSource> {
-    async inspect(source: DiscoveredSource): Promise<InspectedSource> {
       const base: InspectedSource = {
         ...source,
         inspected: false,
