@@ -86,6 +86,7 @@ export interface PlannedOperation {
   id: string;
   studioId: StudioId;
   capabilityId: string;
+  action: string;
   objective: string;
   inputs: Record<string, unknown>;
   dependsOn: string[];
