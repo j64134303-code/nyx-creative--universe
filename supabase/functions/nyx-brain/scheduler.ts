@@ -35,7 +35,7 @@ function failedResult(op:PlannedOperation,code:string,message:string,retryable=f
 /** Executes independent studio work concurrently, gates required handoffs and preserves optional ones. */
 export async function executeWorkPlan(
   plan:WorkPlan,
-  context:{userId:string;projectId?:string;intent:IntentFrame;signal:AbortSignal},
+  context:{userId:string;projectId?:string;intent:IntentFrame;signal:AbortSignal;services?:Record<string,unknown>},
   hooks:SchedulerHooks
 ):Promise<SchedulerResult>{
   const completed=new Map<string,StudioOperationResult>();
@@ -111,7 +111,7 @@ export async function executeWorkPlan(
           const inputs=await hooks.resolveInputs(op,completed);
           const executionContext:StudioExecutionContext={
             userId:context.userId,projectId:context.projectId,runId:plan.runId,
-            operation:op,intent:context.intent,inputs,signal:controller.signal
+            operation:op,intent:context.intent,inputs,signal:controller.signal,services:context.services
           };
           let result=await Promise.race([adapter.execute(executionContext),timeoutError,abortError]);
           if(result.operationId!==op.id||result.studioId!==op.studioId) throw new Error("Studio adapter returned an operation identity mismatch.");
