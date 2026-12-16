@@ -5849,7 +5849,7 @@ function buildDeterministicAllStudioFallback(
       createVisuals: true, autoDirector: true, storyTone, scenePlan,
       narrationScript,
       visualSpec: { name: title, sceneType: "cinematic", palette: ["#0b0712", "#241342", "#7c3aed", "#e9d5ff"] }
-    }, ["research", "characters", "books", "voice", "music", "audio"])
+    }, ["books"], ["research", "characters", "voice", "music", "audio"])
   ];
 
   const parsed = createEmptyStructuredOutput(
