@@ -187,6 +187,7 @@ test("automatic research operations execute the real research service for the or
   assert.match(workspace, /execution\?\.requestingStudioId\|\|requestingStudioId/);
   assert.match(workspace, /action:"studio_research"/);
   assert.match(workspace, /studioId:targetStudioId,requestingStudioId:targetStudioId/);
-  assert.match(workspace, /saveProjectAsset\(\{projectId,studioId:targetStudioId/);
+  assert.match(workspace, /saveProjectAsset\(\{projectId,studioId:"research"/);
+  assert.match(workspace, /requestingStudioId:targetStudioId/);
   assert.doesNotMatch(workspace, /const nextResults=execution\.output\?\.research/);
 });
