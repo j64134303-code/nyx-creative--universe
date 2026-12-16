@@ -28,7 +28,7 @@ test("adapter SDK registers only capabilities owned by its studio",()=>{
 
 test("adapter SDK validates exact supported action and output kind",()=>{
  const base={id:"book-1",studioId:"books",capabilityId:"books.manuscript",action:"draft",objective:"Write",inputs:{brief:"Write a book"},dependsOn:[],optionalDependencyIds:[],outputContract:{kind:"document",description:"Manuscript",requiredMetadata:[],requiredVerification:[]},approvalRequired:false,idempotencyKey:"book-1",timeoutMs:30000,retry:{maxAttempts:1,retryableErrors:[]}};
- assert.equal(adapter.validate(base).valid,true);
+ assert.equal(adapter.validate(base).valid,true,JSON.stringify(adapter.validate(base).errors));
  assert.equal(adapter.validate({...base,action:"publish_campaign"}).valid,false);
  assert.equal(adapter.validate({...base,outputContract:{...base.outputContract,kind:"audio"}}).valid,false);
 });
@@ -42,7 +42,7 @@ test("adapter SDK runs the complete studio workflow before returning a result",a
  assert.equal(result.structuredData.import_reference.stage,"books_import");
  assert.equal(result.structuredData.download_reference.stage,"books_export");
  const verified=await adapter.verify(result,[{id:"complete",description:"Complete",verification:"content",required:true}]);
- assert.equal(verified.quality.passed,true);
+ assert.equal(verified.quality.passed,true,JSON.stringify({status:result.status,quality:result.quality,outputs:result.structuredData}));
  const rejected=await adapter.verify({...result,quality:{passed:true,checks:[]} },[{id:"complete",description:"Complete",verification:"content",required:true}]);
  assert.equal(rejected.quality.passed,false);
 });
