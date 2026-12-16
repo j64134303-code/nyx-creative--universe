@@ -1,6 +1,6 @@
 import type {
-  IntentFrame, OperationStatus, PlannedOperation, RunEvent,
-  StudioExecutionContext, StudioOperationResult, WorkPlan
+  IntentFrame, PlannedOperation, RunEvent, StudioExecutionContext,
+  StudioOperationResult, WorkPlan
 } from "./contracts.ts";
 import { assertAdapterCanRun } from "./adapter-registry.ts";
 
@@ -8,131 +8,157 @@ export interface SchedulerHooks {
   emit(event: RunEvent): Promise<void>;
   persistResult(result: StudioOperationResult): Promise<void>;
   resolveInputs(operation: PlannedOperation, completed: Map<string, StudioOperationResult>): Promise<Record<string, unknown>>;
+  /** Return true only after explicit creator approval; undefined means approval is not yet available. */
+  requestApproval?(operation: PlannedOperation): Promise<boolean | undefined>;
 }
 
 export interface SchedulerResult {
-  status: "completed" | "partially_completed" | "blocked" | "failed";
+  status: "completed" | "partially_completed" | "waiting_approval" | "blocked" | "failed" | "cancelled";
   operations: StudioOperationResult[];
   blockedOperationIds: string[];
   failedOperationIds: string[];
+  waitingApprovalOperationIds: string[];
 }
 
-function now() { return new Date().toISOString(); }
+const now=()=>new Date().toISOString();
 
-/**
- * Executes only registered studio adapters. Required dependencies gate work;
- * optional dependencies are passed when available and never deadlock a studio.
- */
+function failedResult(op:PlannedOperation,code:string,message:string,retryable=false):StudioOperationResult{
+  const time=now();
+  return {
+    operationId:op.id,studioId:op.studioId,status:"failed",
+    summary:"The studio could not complete this operation.",
+    assets:[],quality:{passed:false,checks:[]},
+    error:{code,message,retryable},startedAt:time,finishedAt:time
+  };
+}
+
+/** Executes independent studio work concurrently, gates required handoffs and preserves optional ones. */
 export async function executeWorkPlan(
-  plan: WorkPlan,
-  context: { userId: string; projectId?: string; intent: IntentFrame; signal: AbortSignal },
-  hooks: SchedulerHooks
-): Promise<SchedulerResult> {
-  const completed = new Map<string, StudioOperationResult>();
-  const results: StudioOperationResult[] = [];
-  const blocked = new Set<string>();
-  const failed = new Set<string>();
-  const operations = new Map(plan.operations.map(op => [op.id, op]));
+  plan:WorkPlan,
+  context:{userId:string;projectId?:string;intent:IntentFrame;signal:AbortSignal},
+  hooks:SchedulerHooks
+):Promise<SchedulerResult>{
+  const completed=new Map<string,StudioOperationResult>();
+  const results:StudioOperationResult[]=[];
+  const blocked=new Set<string>(),failed=new Set<string>(),waitingApproval=new Set<string>();
+  const operations=new Map(plan.operations.map(op=>[op.id,op]));
 
-  for (const wave of plan.executionWaves) {
-    if (context.signal.aborted) break;
-    const runnable: PlannedOperation[] = [];
-    for (const id of wave) {
-      const op = operations.get(id)!;
-      const failedRequired = op.dependsOn.filter(dep => {
-        const result = completed.get(dep);
-        return !result || result.status !== "completed" || !result.quality.passed;
+  for(const wave of plan.executionWaves){
+    if(context.signal.aborted) break;
+    const runnable:PlannedOperation[]=[];
+    for(const id of wave){
+      const op=operations.get(id)!;
+      const failedRequired=op.dependsOn.filter(dep=>{
+        const result=completed.get(dep);
+        return !result||result.status!=="completed"||!result.quality.passed;
       });
-      if (failedRequired.length) { blocked.add(id); continue; }
+      if(failedRequired.length){blocked.add(id);continue;}
       runnable.push(op);
     }
 
-    const waveResults = await Promise.all(runnable.map(async op => {
+    const waveResults=await Promise.all(runnable.map(async op=>{
       let adapter;
-      try { adapter = assertAdapterCanRun(op.studioId, op.capabilityId); }
-      catch (error) {
-        const result: StudioOperationResult = {
-          operationId: op.id, studioId: op.studioId, status: "failed",
-          summary: "This capability has not yet been connected to a verified studio adapter.",
-          assets: [], quality: { passed: false, checks: [] },
-          error: { code: "STUDIO_ADAPTER_UNAVAILABLE", message: error instanceof Error ? error.message : "Studio adapter unavailable.", retryable: false },
-          startedAt: now(), finishedAt: now()
-        };
-        await hooks.persistResult(result);
-        return result;
+      try{adapter=assertAdapterCanRun(op.studioId,op.capabilityId);}
+      catch(error){
+        const result=failedResult(op,"STUDIO_ADAPTER_UNAVAILABLE",error instanceof Error?error.message:"Studio adapter unavailable.");
+        await hooks.persistResult(result);return result;
       }
-      const validation = adapter.validate(op);
-      if (!validation.valid) {
-        const result: StudioOperationResult = {
-          operationId: op.id, studioId: op.studioId, status: "failed",
-          summary: "The studio rejected an invalid operation before execution.",
-          assets: [], quality: { passed: false, checks: validation.errors.map(detail => ({ name: "operation_validation", passed: false, detail })) },
-          error: { code: "INVALID_STUDIO_OPERATION", message: validation.errors.join("; "), retryable: false },
-          startedAt: now(), finishedAt: now()
-        };
-        await hooks.persistResult(result);
-        return result;
+      const validation=adapter.validate(op);
+      if(!validation.valid){
+        const result=failedResult(op,"INVALID_STUDIO_OPERATION",validation.errors.join("; "));
+        result.quality.checks=validation.errors.map(detail=>({name:"operation_validation",passed:false,detail}));
+        await hooks.persistResult(result);return result;
       }
-      const startedAt = now();
-      await hooks.emit({ runId: plan.runId, operationId: op.id, type: "operation_started", timestamp: startedAt, payload: { studioId: op.studioId, capabilityId: op.capabilityId } });
-      try {
-        const inputs = await hooks.resolveInputs(op, completed);
-        const controller = new AbortController();
-        const abort = () => controller.abort(context.signal.reason);
-        context.signal.addEventListener("abort", abort, { once: true });
-        const timeout = setTimeout(() => controller.abort(new Error("Studio operation timed out.")), op.timeoutMs);
-        try {
-          const executionContext: StudioExecutionContext = {
-            userId: context.userId, projectId: context.projectId, runId: plan.runId,
-            operation: op, intent: context.intent, inputs, signal: controller.signal
+
+      const capability=adapter.capabilities.find(item=>item.id===op.capabilityId);
+      if(op.approvalRequired||capability?.requiresCreatorApproval){
+        await hooks.emit({runId:plan.runId,operationId:op.id,type:"approval_requested",timestamp:now(),payload:{studioId:op.studioId,capabilityId:op.capabilityId}});
+        const approved=await hooks.requestApproval?.(op);
+        if(approved!==true){
+          waitingApproval.add(op.id);
+          const time=now();
+          const result:StudioOperationResult={
+            operationId:op.id,studioId:op.studioId,status:"waiting_approval",
+            summary:"This operation is paused until the creator approves it.",
+            assets:[],quality:{passed:false,checks:[]},startedAt:time,finishedAt:time
           };
-          let result = await adapter.execute(executionContext);
-          result = await adapter.verify(result, plan.intent.acceptanceCriteria);
-          if (result.operationId !== op.id || result.studioId !== op.studioId) {
-            throw new Error("Studio adapter returned an operation identity mismatch.");
-          }
-          if (result.status === "completed" && !result.quality.passed) {
-            result.status = "failed";
-            result.error = { code: "QUALITY_GATE_FAILED", message: "Studio output did not pass its required quality checks.", retryable: false };
-          }
-          await hooks.persistResult(result);
-          await hooks.emit({ runId: plan.runId, operationId: op.id, type: result.status === "completed" ? "operation_completed" : "operation_failed", timestamp: now(), payload: { status: result.status, assetCount: result.assets.length, qualityPassed: result.quality.passed } });
-          return result;
-        } finally {
-          clearTimeout(timeout);
-          context.signal.removeEventListener("abort", abort);
+          await hooks.persistResult(result);return result;
         }
-      } catch (error) {
-        const classified = adapter.classifyFailure(error);
-        const result: StudioOperationResult = {
-          operationId: op.id, studioId: op.studioId, status: "failed",
-          summary: "The studio could not complete this operation.",
-          assets: [], quality: { passed: false, checks: [] },
-          error: { code: classified.code, message: error instanceof Error ? error.message : "Unknown studio failure.", retryable: classified.retryable },
-          startedAt, finishedAt: now()
-        };
-        await hooks.persistResult(result);
-        await hooks.emit({ runId: plan.runId, operationId: op.id, type: "operation_failed", timestamp: now(), payload: { code: classified.code, retryable: classified.retryable } });
-        return result;
+        await hooks.emit({runId:plan.runId,operationId:op.id,type:"approval_granted",timestamp:now(),payload:{studioId:op.studioId}});
       }
+
+      const startedAt=now();
+      await hooks.emit({runId:plan.runId,operationId:op.id,type:"operation_started",timestamp:startedAt,payload:{studioId:op.studioId,capabilityId:op.capabilityId}});
+      const maxAttempts=Math.max(1,Math.min(3,Math.floor(op.retry?.maxAttempts||1)));
+      let finalResult:StudioOperationResult|undefined;
+      for(let attempt=1;attempt<=maxAttempts;attempt++){
+        const controller=new AbortController();
+        const abort=()=>controller.abort(context.signal.reason);
+        context.signal.addEventListener("abort",abort,{once:true});
+        const timeout=setTimeout(()=>controller.abort(new Error("Studio operation timed out.")),op.timeoutMs);
+        try{
+          const inputs=await hooks.resolveInputs(op,completed);
+          const executionContext:StudioExecutionContext={
+            userId:context.userId,projectId:context.projectId,runId:plan.runId,
+            operation:op,intent:context.intent,inputs,signal:controller.signal
+          };
+          let result=await adapter.execute(executionContext);
+          if(result.operationId!==op.id||result.studioId!==op.studioId) throw new Error("Studio adapter returned an operation identity mismatch.");
+          if(result.status==="completed") result=await adapter.verify(result,plan.intent.acceptanceCriteria);
+          if(result.status==="completed"&&!result.quality.passed){
+            result.status="failed";
+            result.error={code:"QUALITY_GATE_FAILED",message:"Studio output did not pass its required quality checks.",retryable:false};
+          }
+          if(result.status==="completed"&&result.assets.some(asset=>!asset.verification.passed)){
+            result.status="failed";
+            result.error={code:"ASSET_VERIFICATION_FAILED",message:"At least one returned asset did not pass verification.",retryable:false};
+          }
+          finalResult=result;
+          if(result.status==="completed") break;
+          const retryable=Boolean(result.error?.retryable)&&attempt<maxAttempts&&
+            (!op.retry.retryableErrors.length||op.retry.retryableErrors.includes(result.error?.code||""));
+          if(!retryable) break;
+          await hooks.emit({runId:plan.runId,operationId:op.id,type:"operation_retrying",timestamp:now(),payload:{attempt,nextAttempt:attempt+1,code:result.error?.code}});
+        }catch(error){
+          const classified=adapter.classifyFailure(error);
+          const retryable=classified.retryable&&attempt<maxAttempts&&
+            (!op.retry.retryableErrors.length||op.retry.retryableErrors.includes(classified.code));
+          finalResult=failedResult(op,classified.code,error instanceof Error?error.message:"Unknown studio failure.",classified.retryable);
+          if(!retryable) break;
+          await hooks.emit({runId:plan.runId,operationId:op.id,type:"operation_retrying",timestamp:now(),payload:{attempt,nextAttempt:attempt+1,code:classified.code}});
+        }finally{
+          clearTimeout(timeout);
+          context.signal.removeEventListener("abort",abort);
+        }
+      }
+      const result=finalResult||failedResult(op,"NO_OPERATION_RESULT","The studio returned no result.");
+      await hooks.persistResult(result);
+      await hooks.emit({runId:plan.runId,operationId:op.id,type:result.status==="completed"?"operation_completed":"operation_failed",timestamp:now(),payload:{status:result.status,assetCount:result.assets.length,qualityPassed:result.quality.passed,errorCode:result.error?.code}});
+      return result;
     }));
 
-    for (const result of waveResults) {
+    for(const result of waveResults){
       results.push(result);
-      if (result.status === "completed") completed.set(result.operationId, result);
+      if(result.status==="completed"&&result.quality.passed) completed.set(result.operationId,result);
+      else if(result.status==="waiting_approval") waitingApproval.add(result.operationId);
       else failed.add(result.operationId);
     }
+    if(waitingApproval.size) break;
   }
 
-  for (const op of plan.operations) {
-    if (!completed.has(op.id) && !failed.has(op.id)) blocked.add(op.id);
+  if(context.signal.aborted){
+    return {status:"cancelled",operations:results,blockedOperationIds:[...blocked],failedOperationIds:[...failed],waitingApprovalOperationIds:[...waitingApproval]};
   }
-  const allDone = results.length === plan.operations.length && results.every(r => r.status === "completed" && r.quality.passed);
-  const someDone = results.some(r => r.status === "completed" && r.quality.passed);
+  for(const op of plan.operations){
+    if(!completed.has(op.id)&&!failed.has(op.id)&&!waitingApproval.has(op.id)&&!blocked.has(op.id)){
+      const prior=results.find(result=>result.operationId===op.id);
+      if(!prior) blocked.add(op.id);
+    }
+  }
+  const allDone=results.length===plan.operations.length&&results.every(r=>r.status==="completed"&&r.quality.passed);
+  const someDone=results.some(r=>r.status==="completed"&&r.quality.passed);
   return {
-    status: allDone ? "completed" : someDone ? "partially_completed" : blocked.size ? "blocked" : "failed",
-    operations: results,
-    blockedOperationIds: [...blocked],
-    failedOperationIds: [...failed]
+    status:waitingApproval.size?"waiting_approval":allDone?"completed":someDone?"partially_completed":blocked.size?"blocked":"failed",
+    operations:results,blockedOperationIds:[...blocked],failedOperationIds:[...failed],waitingApprovalOperationIds:[...waitingApproval]
   };
 }
