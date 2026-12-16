@@ -2471,3 +2471,17 @@ test("Film handoffs keep written studio documents out of the picture track", asy
   assert.doesNotMatch(handoff, /createSpecialistDocumentPreview/);
   assert.doesNotMatch(handoff, /asset_type === "document"/);
 });
+
+
+test("Natural-language video searches bypass the planner and return only matching video sources", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(workspace, /const directVideoSearch =/);
+  assert.match(workspace, /action: "studio_research".*searchType: "videos"/);
+  assert.match(workspace, /source\?\.resourceType === "video"/);
+  assert.match(workspace, /Found " \+ videoSources\.length \+ " relevant video result/);
+  assert.match(core, /const videoOnlySearch =/);
+  assert.match(core, /Exclude unrelated topics, articles, images, generic publisher pages and tutorials/);
+  assert.match(core, /filter\(source => !videoOnlySearch \|\| source\.resourceType === "video"\)/);
+  assert.match(core, /videoOnlySearch \? requestedVideoCount : 40/);
+});
