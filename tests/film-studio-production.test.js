@@ -2495,15 +2495,15 @@ test("Natural-language video searches bypass the planner and return only matchin
     workspace.indexOf("Keep a pending production command across refreshes")
   );
   assert.doesNotMatch(recoveryNotice, /dispatchNextStudioOperation/);
-  assert.match(workspace, /action: "studio_research".*searchType: "videos"/);
+  assert.match(workspace, /action: "studio_research".*searchType: directMediaSearchType/);
   assert.match(workspace, /source\?\.resourceType === "video"/);
-  assert.match(workspace, /Found " \+ videoSources\.length \+ " relevant video result/);
-  assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia && !directVideoSearch/);
-  assert.match(workspace, /studioExecutionQueueRef\.current && !activeStudioOperationRef\.current && !directVideoSearch/);
+  assert.match(workspace, /Found " \+ mediaSources\.length \+ " relevant " \+ mediaLabel/);
+  assert.match(workspace, /executionPlan\?\.researchRequired && asksForRealMedia && !directMediaSearch/);
+  assert.match(workspace, /studioExecutionQueueRef\.current && !activeStudioOperationRef\.current && !directMediaSearch/);
   assert.match(core, /const videoOnlySearch =/);
   assert.match(core, /targetedMediaSearch && !videoOnlySearch/);
   assert.match(core, /Exclude unrelated topics, articles, images, generic publisher pages and tutorials/);
-  assert.match(core, /publicVideoSearch \|\| soundVideoSearch \|\| videoOnlySearch/);
+  assert.match(core, /const targetedMediaSearch = soundVideoSearch \|\| publicVideoSearch \|\| mediaDiscoverySearch \|\| videoOnlySearch \|\| memeSearch/);
   assert.match(core, /filter\(source => !videoOnlySearch \|\| source\.resourceType === "video"\)/);
   assert.match(core, /videoOnlySearch \? requestedVideoCount : 40/);
 });
