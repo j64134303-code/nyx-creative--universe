@@ -191,7 +191,7 @@ test("deterministic twelve-studio work orders declare optional Film handoffs and
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.ok(core.includes("optionalDependsOn: string[] = []"));
   assert.ok(core.includes('make("film", "create_timeline"'));
-  assert.ok(core.includes('} , ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"])') || core.includes('}, ["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"])'));
+  assert.ok(core.includes('}, ["books"], ["research", "characters", "voice", "music", "audio"])'), "Film may require the story draft, but other specialist handoffs remain optional");
   assert.ok(core.includes('make("voice", "generate_voice"'));
   assert.ok(core.includes('make("audio", "create_sound_effect"'));
   assert.ok(core.includes('make("animation", "create_animation"'));
@@ -2079,7 +2079,7 @@ test("explicit all-12-studio film requests try AI planning before deterministic 
   assert.ok(providerCall >= 0, "all-studio requests must attempt the configured AI planner");
   assert.ok(localPlan > providerCall, "deterministic work order must remain a last-resort recovery");
   assert.match(planner, /deterministic, registry-backed plan/);
-  assert.match(core, /make\("audiobooks", "narrate_chapter"/);
+  assert.match(core, /no companion game, campaign, comedy or audiobook is invented/);
   assert.match(core, /make\("research", "research_web"/);
 });
 
