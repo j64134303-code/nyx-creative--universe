@@ -2731,7 +2731,52 @@ async function createResearchResult(
       ? payload.results
       : [];
 
-    const tavilySources: ResearchSource[] = results
+    // Go beyond search snippets: open a bounded set of relevant publisher
+    // pages with Tavily Extract. Player posts and direct media stay references.
+    const extractCandidates = results
+      .filter((item: Record<string, unknown>) => {
+        try {
+          const page = new URL(String(item.url || ""));
+          if (page.protocol !== "https:" && page.protocol !== "http:") return false;
+          if (isLikelyPublicVideoPost(page) || isLikelyVideoLibraryPage(page)) return false;
+          return !/\.(?:mp4|webm|mov|m4v|ogv|mp3|wav|m4a|ogg|gif|jpe?g|png|webp)(?:$|[?#])/i.test(page.pathname);
+        } catch { return false; }
+      })
+      .slice(0, 6);
+    let extractedByUrl = new Map<string, string>();
+    if (extractCandidates.length) {
+      try {
+        const extractResponse = await fetch("https://api.tavily.com/extract", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(10000),
+          body: JSON.stringify({
+            api_key: TAVILY_API_KEY,
+            urls: extractCandidates.map((item: Record<string, unknown>) => String(item.url)),
+            extract_depth: "basic",
+            include_images: false
+          })
+        });
+        if (extractResponse.ok) {
+          const extractPayload = await extractResponse.json();
+          const extracted = Array.isArray(extractPayload?.results) ? extractPayload.results : [];
+          extractedByUrl = new Map(extracted.map((item: Record<string, unknown>) => [
+            String(item.url || ""),
+            safeString(item.raw_content || item.content || "", 12000)
+          ] as [string, string]).filter((entry: [string, string]) => Boolean(entry[0] && entry[1])));
+        } else {
+          console.warn("Tavily page extraction unavailable:", extractResponse.status);
+        }
+      } catch (error) {
+        console.warn("Tavily page extraction failed; retaining search references:", error);
+      }
+    }
+    const enrichedResults = results.map((item: Record<string, unknown>) => ({
+      ...item,
+      raw_content: extractedByUrl.get(String(item.url || "")) || item.raw_content || ""
+    }));
+
+    const tavilySources: ResearchSource[] = enrichedResults
       .map((item: Record<string, unknown>) => {
         const rawUrl = safeString(item.url, 2000);
         let parsedUrl: URL;
