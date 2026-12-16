@@ -2189,7 +2189,7 @@ test("Research passes inspected publisher text but never labels page inspection 
   assert.match(research, /verifiedSourceCount:0/);
   assert.match(research, /inspectedSourceCount:inspectedCount/);
   assert.match(research, /Facts and claims still require independent corroboration/);
-  assert.match(research, /inspectedSources.filter\(source=>source.downloadUrl/);
+  assert.match(research, /const candidates=\(nextResults\.sources\|\|\[\]\)\.filter\(source=>source\.downloadUrl&&source\.url&&mediaKind\(source\)\)/);
   assert.match(core, /publisherPageText: pageInspected \? pageText : undefined/);
 });
 
