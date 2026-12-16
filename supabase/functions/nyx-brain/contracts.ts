@@ -175,6 +175,7 @@ export interface StudioExecutionContext {
   intent: IntentFrame;
   inputs: Record<string, unknown>;
   signal: AbortSignal;
+  services?: Record<string, unknown>;
 }
 
 export interface StudioAdapter {
