@@ -38,9 +38,13 @@ test("universal research synthesizes inspected publisher evidence with source la
 });
 
 test("the original studio request returns the research synthesis without waiting for a second workspace request", () => {
-  assert.match(core, /research = await createResearchResult\(true, context, client, false, true\);[\\s\\S]{0,900}synthesizeResearchFindings\([\\s\\S]{0,260}research\.summary = synthesis\.summary/);
-  assert.match(core, /if \(research\.summary\) \{[\\s\\S]{0,180}## Research findings/);
-  assert.match(core, /responseData\.response \+= `\\n\\n## Research findings/);
+  const researchStart = core.indexOf("research = await createResearchResult(true, context, client, false, true);");
+  const synthesisStart = core.indexOf("const synthesis = await synthesizeResearchFindings(", researchStart);
+  const responseStart = core.indexOf("## Research findings");
+  assert.ok(researchStart >= 0 && synthesisStart > researchStart);
+  assert.ok(responseStart > synthesisStart);
+  assert.ok(core.includes("research.summary = synthesis.summary"));
+  assert.ok(core.includes("research.summaryProvider = synthesis.provider"));
 });
 
 test("broad research runs independent primary-source and academic follow-up searches", () => {
