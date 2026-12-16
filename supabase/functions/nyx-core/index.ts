@@ -4715,6 +4715,7 @@ Do not send every request to every studio.
 Select studios according to the actual task.
 Collaboration is conditional on the actual work, never mandatory by default.
 A focused task that one studio owns must be executed by that studio alone.
+Each collaborator must have a concrete dependent task and executable operation. Never add a studio merely because its subject or capability is mentioned.
 Do not invent a supporting studio, ask the creator to approve collaboration,
 or route work elsewhere merely to make a team.
 Use multiple studios only when the requested outcome genuinely contains distinct
