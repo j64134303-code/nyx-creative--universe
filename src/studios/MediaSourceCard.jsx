@@ -53,7 +53,7 @@ export default function MediaSourceCard({ source, onImport, importing = false })
     importAllowed = file.protocol === "https:" && page.protocol === "https:" &&
       (allowedMediaHost(file.hostname) || /(^|\.)(tiktokcdn\.com|tiktokv\.com|byteoversea\.com|ibytedtos\.com)$/i.test(file.hostname)) &&
       (allowedMediaHost(page.hostname) || /(^|\.)(tiktok\.com|youtube\.com|youtu\.be)$/i.test(page.hostname)) &&
-      (isImage || isAudio || isDocument || Boolean(media?.type === "video"));
+      (isImage || isDocument || Boolean(media?.type === "video") || (isAudio && Boolean(source?.license) && /cc0|public.?domain|cc.?by(?:-sa)?/i.test(String(source.license))));
   } catch { /* References without direct downloadable files remain view-only. */ }
 
   return (
