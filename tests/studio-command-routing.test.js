@@ -821,3 +821,18 @@ test("Research report assignments start the live research executor and hold the 
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research"\]\.includes\(operation\.studioId\)/);
  assert.match(workspace,/operation\.studioId === "research" \? 180000/);
 });
+
+
+test("planner interprets natural language semantically without action-word triggers",()=>{
+ const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
+ assert.match(core,/Understand the meaning of the complete utterance, not a bag of trigger words/);
+ assert.match(core,/speech-to-text errors, colloquial language, and mixed-language phrasing/);
+ assert.match(core,/Understand negation and its scope before planning/);
+ assert.match(core,/Operation identifiers are implementation details/);
+ assert.match(core,/Research is a capability available inside every studio/);
+ assert.match(core,/plannerIdentifiesExecutableIntent/);
+ const start=core.indexOf("const plannerIdentifiesExecutableIntent =");
+ const end=core.indexOf("if (",start);
+ const recovery=core.slice(start,end);
+ assert.doesNotMatch(recovery,/context\.message|\\b\(/);
+});
