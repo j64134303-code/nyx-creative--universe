@@ -67,3 +67,13 @@ test("audio import controls and backend accept only the same reuse-cleared licen
   assert.match(card, /normalizedAudioLicense/);
   assert.doesNotMatch(card, /cc\.\?by\(\?:-sa\)\?/);
 });
+
+test("broad universal research retains every requested media family including memes audio and documents", () => {
+  assert.match(core, /const broadUniversalResearch = context\.message\.includes/);
+  assert.match(core, /const mixedMediaRequest = broadUniversalResearch \|\| requestedMediaKinds > 1/);
+  assert.match(core, /searchInternetArchiveMedia\(context\.message, "texts"\)/);
+  assert.match(core, /searchInternetArchiveMedia\(context\.message, "audio"\)/);
+  assert.match(core, /commonsImageSources, \.\.\.commonsSources, \.\.\.archiveSources, \.\.\.archiveTextSources, \.\.\.archiveAudioSources/);
+  assert.match(core, /!memeSearch \|\| mixedMediaRequest \|\| source\.isMeme === true/);
+  assert.match(core, /\["image", "video", "audio", "document"\]/);
+});
