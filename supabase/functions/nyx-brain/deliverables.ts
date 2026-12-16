@@ -233,6 +233,7 @@ export async function importDiscoveredMedia(client:any,input:{
       reuseStatus:rightsVerified?"catalogue-licence-identified":"permission-not-established",
       privateDraftOnly:!rightsVerified,
       durationSeconds:input.source.mediaMetadata?.durationSeconds||null,
+      expectedDurationSeconds:input.source.mediaMetadata?.durationSeconds||null,
       width:input.source.mediaMetadata?.width||null,height:input.source.mediaMetadata?.height||null,
       playbackVerificationStatus:input.kind==="video"?"pending_browser_decode":"not_required_for_video",
       playbackVerified:false
