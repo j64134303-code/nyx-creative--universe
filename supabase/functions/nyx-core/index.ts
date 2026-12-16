@@ -2841,11 +2841,11 @@ async function createResearchResult(
       try {
         const url = new URL(String(value || ""));
         url.hash = "";
-        url.hostname = url.hostname.toLowerCase().replace(/^www\\./, "");
+        url.hostname = url.hostname.toLowerCase().replace(/^www\./, "");
         for (const key of [...url.searchParams.keys()]) {
           if (/^(utm_|fbclid$|gclid$|ref$)/i.test(key)) url.searchParams.delete(key);
         }
-        url.pathname = url.pathname.replace(/\\/+$/, "") || "/";
+        url.pathname = url.pathname.replace(/\/+$/, "") || "/";
         return url.toString();
       } catch { return ""; }
     };
