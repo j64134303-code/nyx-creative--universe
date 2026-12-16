@@ -1735,7 +1735,9 @@ test("Named-place footage relevance is checked by shared research, not a client 
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /const isKenyaEventRequest =/);
   assert.match(core, /const eventTerms = isKenyaEventRequest \? KENYA_EVENT_SEARCH_TERMS : topicTerms/);
-  assert.match(core, /\.\.\.\(isKenyaEventRequest \? \["Kenya protests filetype:video"/);
+  assert.match(core, /terms\.slice\(0, 8\)\.map\(term => term \+ " filetype:video"\)/);
+  assert.match(core, /const isKenyaEventRequest =/);
+  assert.match(core, /const eventTerms = isKenyaEventRequest \? KENYA_EVENT_SEARCH_TERMS : topicTerms/);
 });
 
 test("Film imports retry valid Internet Archive files through the item's verified storage mirrors", async () => {
