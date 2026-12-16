@@ -554,8 +554,15 @@ test("Direct video files can enter private drafts without location or public reu
   assert.doesNotMatch(core, /!locationMatches/);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.doesNotMatch(workspace, /source\.verified === true/);
-  assert.match(workspace, /importDirectVideoUrl/);
-  assert.match(workspace, /verifyResearchMediaPlayback/);
+  assert.match(workspace, /source\.downloadUrl/);
+  assert.doesNotMatch(workspace, /source\.downloadUrl[\s\S]{0,250}CC0\|CC BY/);
+  const assets = await read("../src/studios/ProjectAssets.js");
+  assert.match(assets, /sourceTitle/);
+  assert.match(assets, /draftUseOnly:/);
+  assert.match(assets, /publicationReuseStatus:/);
+  assert.match(assets, /privateDraftNotice:/);
+  assert.match(assets, /isRecognisedVideo/);
+  assert.match(assets, /playable video file/);
 });
 
 
@@ -938,7 +945,7 @@ test("Research discovery includes subject-focused memes, GIFs and playable media
   assert.ok(research.includes("research.summary"));
 });
 
-test("Chat research source cards show discovered memes, images and video previews", async () => {
+test("Chat research source cards show discovered memes, images, audio and documents", async () => {
   const card = await read("../src/studios/MediaSourceCard.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const research = await read("../src/studios/ResearchProductionWorkspace.jsx");
@@ -948,6 +955,7 @@ test("Chat research source cards show discovered memes, images and video preview
   assert.ok(card.includes("youtube-nocookie.com/embed"));
   assert.ok(card.includes("<audio controls"));
   assert.ok(card.includes("PDF preview"));
+  assert.ok(card.includes("archive.org/embed/"));
   assert.ok(card.includes("importAllowed"));
   assert.ok(research.includes("function canImportResearchSource"));
   assert.ok(research.includes("<MediaSourceCard source={source}"));
@@ -1222,7 +1230,8 @@ test("Saved AI video is scoped into its own edit while audio preparation continu
   assert.match(editor, /if \(!autoCommand\.autoAudioWithEdit && !autoCommand\.autoDirector\) return/);
   assert.match(editor, /!autoCommand\.autoAudioWithEdit/);
   assert.match(workspace, /autoAudioWithEdit: true/);
-  assert.ok(generator.includes("autoAudioWithEdit"));
+  assert.match(workspace, /sourceAssetIds: \[savedAsset\.id\]/);
+  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, approvedPrompt\)/);
 });
 
 test("Film export refuses a silent or missing soundtrack when automatic sound design is required", async () => {
