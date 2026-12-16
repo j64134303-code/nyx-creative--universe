@@ -16,8 +16,8 @@ const capability = (
   limitations: string[] = [],
   requiresExternalProvider = false,
   requiresCreatorApproval = false,
-  availability: StudioCapability["availability"] = "partial",
-  availabilityEvidence = "A related engine exists in the repository; this capability is not yet bound to a verified NYX Brain adapter."
+  availability: StudioCapability["availability"] = "planned",
+  availabilityEvidence = "No verified NYX Brain adapter is connected to this capability yet; it must not be represented as executable."
 ): StudioCapability => ({
   id, availability, availabilityEvidence, studioId, name, description,
   inputs: [{ name: "creator_brief", description: "The complete interpreted assignment and constraints", required: true, schema: { type: "object" } }],
