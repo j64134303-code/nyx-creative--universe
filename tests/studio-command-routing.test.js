@@ -381,10 +381,11 @@ test("deterministic fallback keeps planner notes internal and supplies real crea
  assert.match(fallback,/parsed\.deliverables = deterministicDeliverables/);
  assert.match(fallback,/type: "book-chapter"/);
  assert.match(fallback,/type: "film-script"/);
- assert.match(fallback,/type: "audiobook-script"/);
- assert.match(fallback,/type: "comedy-script"/);
- assert.match(fallback,/type: "marketing-ad-copy"/);
- assert.match(fallback,/internal 12-studio work order/);
+ assert.doesNotMatch(fallback,/type: "audiobook-script"/);
+ assert.doesNotMatch(fallback,/type: "comedy-script"/);
+ assert.doesNotMatch(fallback,/type: "marketing-ad-copy"/);
+ assert.match(fallback,/Film-relevant specialist work order/);
+ assert.match(fallback,/no companion game, campaign, comedy or audiobook is invented/);
  assert.doesNotMatch(fallback,/marketing-campaign|comedy-scene|audiobook-narration/);
 });
 
@@ -409,7 +410,7 @@ test("Film and Character engines are invoked by their dedicated execution paths"
  assert.ok(core.includes("handleCharacterImageGenerationRequest"));
 });
 
-test("explicit all-twelve requests fill planner omissions even when the AI returned a partial non-empty plan", () => {
+test("explicit all-twelve collaboration requests schedule only film-relevant specialist operations", () => {
  assert.match(core, /function completeExplicitAllStudioExecutionPlan\(/);
  assert.match(core, /parsed = completeExplicitAllStudioExecutionPlan\(context, parsed\)/);
  const start = core.indexOf("function completeExplicitAllStudioExecutionPlan");
@@ -417,8 +418,11 @@ test("explicit all-twelve requests fill planner omissions even when the AI retur
  const helper = core.slice(start, end);
  const fallbackStart = core.indexOf("function buildDeterministicAllStudioFallback");
  const fallback = core.slice(fallbackStart, start);
- for (const studio of ["research","characters","books","voice","music","audio","animation","comedy","film","games","audiobooks","marketing"]) {
-  assert.ok(fallback.includes('make("'+studio+'"'), "deterministic registered work order must cover "+studio);
+ for (const studio of ["research","characters","books","voice","music","audio","film"]) {
+  assert.ok(fallback.includes('make("'+studio+'"'), "film work order must include relevant specialist "+studio);
+ }
+ for (const studio of ["animation","comedy","games","audiobooks","marketing"]) {
+  assert.doesNotMatch(fallback, new RegExp('make\\("'+studio+'"'), "unrequested specialist "+studio+" must not receive a deliverable");
  }
  assert.match(helper, /completePlan\.executionPlan\.operations\.filter/);
  assert.match(helper, /!assignedStudios\.has\(operation\.studioId\)/);
