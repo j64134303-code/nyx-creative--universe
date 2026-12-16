@@ -31,6 +31,6 @@ jobs:
           npx esbuild supabase/functions/nyx-brain/run-repository.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-repository-check.js
           npx esbuild supabase/functions/nyx-brain/adapter-kit.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-adapter-kit-check.js
       - name: Test the new NYX Brain planning contracts
-        run: node --test tests/nyx-brain-graph.test.js tests/nyx-brain-workflows.test.js tests/nyx-brain-scheduler.test.js tests/nyx-brain-delivery.test.js tests/nyx-brain-adapter-kit.test.js
+        run: node --test tests/nyx-brain-graph.test.js tests/nyx-brain-workflows.test.js tests/nyx-brain-scheduler.test.js tests/nyx-brain-delivery.test.js tests/nyx-brain-adapter-kit.test.js tests/nyx-brain-research-provider.test.js
       - name: Build existing app without deployment
         run: npm run build
