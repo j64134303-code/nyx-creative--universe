@@ -195,7 +195,7 @@ export function createResearchAdapter():StudioAdapter{
     const synthesis=await model.synthesizeResearch({question:context.intent.goal,sources});
     const report=markdownReport(synthesis,sources);
     if(report.length<500) return fail("RESEARCH_REPORT_INCOMPLETE","The evidence synthesis did not produce a complete report.");
-    return pass({research_synthesis:synthesis,research_report_markdown:report});
+    return pass({research_synthesis:synthesis,research_report_markdown:report,research_deliverable:report});
    }
    if(stage.id==="research_review"){
     const report=String(inputs.research_report_markdown||"");
