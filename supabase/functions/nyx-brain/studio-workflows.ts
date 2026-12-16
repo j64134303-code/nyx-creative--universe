@@ -185,7 +185,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
     stages:[
       s("question","Frame research question","understand","Translate the request into answerable subquestions, scope, timeframe and evidence standards.",["research_questions"],["question_coverage"]),
       s("strategy","Design source strategy","design","Identify relevant source types, independent publishers, primary evidence and search approach.",["source_strategy"],["source_diversity"]),
-      s("discovery","Discover sources and media","discover","Search for relevant sources, videos, images, recordings or datasets.",["source_candidates"],["candidate_relevance"],["strategy"]),
+      s("discovery","Run shared evidence and media discovery","research","Use NYX shared Research & Discovery to search, open and inspect independent sources or relevant media, verify content and provenance, and compare evidence.",["research_evidence"],["source_inspection","source_independence","claim_support","rights_disclosed"],["strategy"]),
       s("inspection","Open and inspect actual sources","inspect","Inspect source pages and actual media; search snippets alone do not count as evidence.",["inspected_sources"],["publisher_page_inspected","media_content_inspected"],["discovery"]),
       s("verification","Compare and verify evidence","verify","Check authorship, dates, source independence, claim support, conflicts and uncertainty.",["evidence_matrix"],["source_independence","claim_support","date_relevance"],["inspection"]),
       s("synthesis","Synthesize findings","create","Produce a structured, cited report or curated media collection that answers the original question.",["research_deliverable"],["citation_integrity","uncertainty_disclosed"],["verification"]),
