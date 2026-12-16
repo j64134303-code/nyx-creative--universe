@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 
 import { supabase } from "./lib/supabase";
-import ResearchHub from "./ResearchHub";
 import Home from "./Home";
 const loadStudioWorkspace = () =>
   import("./studios/StudioWorkspace")
@@ -90,7 +89,6 @@ const NAVIGATION = [
   { name: "Home", page: "home", icon: House },
   { name: "Reels", page: "reels", icon: Film },
   { name: "Studios", page: "studio", icon: MenuIcon },
-  { name: "Research", page: "research", icon: Compass },
   { name: "Account", page: "account", icon: CircleUserRound }
 ];
 
@@ -1168,7 +1166,7 @@ export default function App() {
               newProjectOnStart={workspaceNewProject}
               initialConversationId={workspaceConversationId}
               onBack={() => setPage("studio")}
-              onResearch={openResearch}
+              onResearch={() => {}}
             />
           </Suspense>
         </StudioWorkspaceErrorBoundary>
@@ -1330,36 +1328,6 @@ export default function App() {
     );
   }
 
-  if (page === "research") {
-    return (
-      <main className="nyx-app">
-        <header className="nyx-topbar">
-          <button className="nyx-brand" onClick={goHome}>
-            <Sparkles size={23} />
-            <span>NYX</span>
-          </button>
-
-          <button
-            className="nyx-icon-button"
-            onClick={goHome}
-            aria-label="Back home"
-          >
-            <ArrowLeft size={19} />
-          </button>
-        </header>
-
-        <ResearchHub
-          studio={activeStudio || findStudio("research")}
-          projectId={activeSharedProjectId || null}
-          onBack={() => setPage(researchReturnPage)}
-          onAttach={attachReferences}
-        />
-
-        <BottomNavigation page="research" onNavigate={navigate} />
-      </main>
-    );
-  }
-
   return (
     <main className="nyx-app">
       <header className="nyx-topbar">
@@ -1466,7 +1434,7 @@ export default function App() {
               <h2>03 — Production</h2>
               <p>Choose a production studio to open its workspace.</p>
               <div className="nyx-menu-studio-list">
-                {STUDIOS.map((studio, index) => {
+                {STUDIOS.filter(studio => studio.id !== "research").map((studio, index) => {
                   const Icon = studio.icon;
                   return <button type="button" className="nyx-menu-studio" key={studio.id} onClick={() => openStudioWorkspace(studio)}>
                     <span className="nyx-menu-number">{String(index + 1).padStart(2, "0")}</span>
