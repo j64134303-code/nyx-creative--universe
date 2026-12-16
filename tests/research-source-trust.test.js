@@ -28,3 +28,11 @@ test("Research media import allows the documented Openverse Jamendo direct-file 
  assert.match(core,/if \(!allowedHost\(fileUrl\)\)/);
  assert.match(core,/if \(!allowedHost\(pageUrl\)\)/);
 });
+
+test("universal research synthesizes inspected publisher evidence with source labels", () => {
+  assert.match(core, /async function synthesizeResearchFindings/);
+  assert.match(core, /Compare independent sources/);
+  assert.match(core, /Publisher text inspected:/);
+  assert.match(core, /research\.summary = synthesis\.summary/);
+  assert.match(core, /research\.summaryProvider = synthesis\.provider/);
+});
