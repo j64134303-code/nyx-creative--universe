@@ -136,3 +136,12 @@ test("full Research workspace runs focused discovery passes for every requested 
   assert.match(workspace, /const merged=\[\],seen=new Set\(\),categoryCounts=\{\}/);
   assert.match(workspace, /Completed \"\+successful\.length\+\"\/\"\+passes\.length/);
 });
+
+test("publisher extraction is isolated into small batches and URL-normalized", () => {
+  assert.match(core, /const normalizeResearchUrl = \(value: unknown\)/);
+  assert.match(core, /const extractionBatches: Record<string, unknown\[\]\[\] = \[\]/);
+  assert.match(core, /extractCandidates\.slice\(index, index \+ 2\)/);
+  assert.match(core, /Math\.min\(2, extractionBatches\.length\)/);
+  assert.match(core, /extractedByUrl\.get\(normalizeResearchUrl\(item\.url\)\)/);
+  assert.match(core, /other batches continue/);
+});
