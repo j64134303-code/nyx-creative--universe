@@ -150,12 +150,17 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
       }
     }
 
-    const plan = compileWorkPlan({
-      ...proposed,
-      runId: crypto.randomUUID(),
-      intent,
-      planVersion: 1
-    }, getRuntimeCapability);
+    let plan;
+    try {
+      plan = compileWorkPlan({
+        ...proposed,
+        runId: crypto.randomUUID(),
+        intent,
+        planVersion: 1
+      }, getRuntimeCapability);
+    } catch (error) {
+      return json({brainVersion:"2.0.0",status:"planning_review_failed",executionStarted:false,intent,planReview:{...planReview,approved:false,issues:[...planReview.issues,error instanceof Error?error.message:"The work plan failed capability validation."]}},200,headers);
+    }
 
     // Deliberate safety boundary: this endpoint is not connected to studio
     // adapters or live execution yet. It returns a validated internal work
