@@ -46,11 +46,12 @@ export default function MediaSourceCard({ source, onImport, importing = false })
   const isAudio = kind === "audio" || /\.(mp3|wav|m4a|ogg|flac|aac)(?:$|[?#])/i.test(download || preview);
   const isDocument = kind === "document" || kind === "dataset" || /\.(pdf|docx?|pptx?|xlsx?|epub|csv|json|txt)(?:$|[?#])/i.test(download || original);
   const isPdf = /\.pdf(?:$|[?#])/i.test(download || preview || original);
+  const contentAllowed = source?.contentMatchStatus !== false;
   let importAllowed = false;
   try {
     const file = new URL(download);
     const page = new URL(original);
-    importAllowed = file.protocol === "https:" && page.protocol === "https:" &&
+    importAllowed = contentAllowed && file.protocol === "https:" && page.protocol === "https:" &&
       (allowedMediaHost(file.hostname) || /(^|\.)(tiktokcdn\.com|tiktokv\.com|byteoversea\.com|ibytedtos\.com)$/i.test(file.hostname)) &&
       (allowedMediaHost(page.hostname) || /(^|\.)(tiktok\.com|youtube\.com|youtu\.be)$/i.test(page.hostname)) &&
       (isImage || isDocument || Boolean(media?.type === "video") || (isAudio && Boolean(source?.license) && /cc0|public.?domain|cc.?by(?:-sa)?/i.test(String(source.license))));
