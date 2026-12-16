@@ -69,9 +69,9 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
     if(assetInsert.error) throw new Error("Project asset record could not be saved: "+assetInsert.error.message);
     projectAssetId=assetInsert.data.id;
 
-    const download = await client.storage.from(BUCKET).download(storagePath);
-    if(download.error || !download.data) throw new Error("NYX could not read the saved deliverable back from storage.");
-    if(download.data.size !== input.bytes.byteLength) throw new Error("Saved deliverable size does not match the original output.");
+    const downloadBlob = await client.storage.from(BUCKET).download(storagePath);
+    if(downloadBlob.error || !downloadBlob.data) throw new Error("NYX could not read the saved deliverable back from storage.");
+    if(downloadBlob.data.size !== input.bytes.byteLength) throw new Error("Saved deliverable size does not match the original output.");
 
     const verifiedAt = new Date().toISOString();
     const verification = {
@@ -93,8 +93,8 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
     const preview = canPreview(input.mimeType)
       ? await client.storage.from(BUCKET).createSignedUrl(storagePath,SIGNED_URL_TTL_SECONDS)
       : null;
-    const download = await client.storage.from(BUCKET).createSignedUrl(storagePath,SIGNED_URL_TTL_SECONDS,{download:fileName});
-    if(download.error || !download.data?.signedUrl) throw new Error("The saved file has no working download link.");
+    const downloadLink = await client.storage.from(BUCKET).createSignedUrl(storagePath,SIGNED_URL_TTL_SECONDS,{download:fileName});
+    if(downloadLink.error || !downloadLink.data?.signedUrl) throw new Error("The saved file has no working download link.");
     if(preview && (preview.error || !preview.data?.signedUrl)) throw new Error("The saved file has no working preview link.");
     const asset:VerifiedAsset={
       id:projectAssetId,ownerUserId:input.userId,projectId:input.projectId,kind:input.kind,
@@ -104,7 +104,7 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
     };
     return {
       asset,previewUrl:preview?.data?.signedUrl || null,
-      downloadUrl:download.data.signedUrl,
+      downloadUrl:downloadLink.data.signedUrl,
       expiresAt:new Date(Date.now()+SIGNED_URL_TTL_SECONDS*1000).toISOString(),
       import:{storageBucket:BUCKET,storagePath,mimeType:input.mimeType,byteSize:input.bytes.byteLength}
     };
