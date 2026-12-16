@@ -80,7 +80,15 @@ Preserve all constraints and acceptance criteria. Do not claim unavailable capab
 Each operation must contain: id, studioId, capabilityId, action (one exact operationKinds value from that capability), objective, inputs, dependsOn, optionalDependencyIds, outputContract:{kind,description,requiredMetadata,requiredVerification}, approvalRequired, idempotencyKey, timeoutMs, retry:{maxAttempts,retryableErrors}.
 Each assignment must contain: studioId,purpose,ownedOutputs,operationIds,requiredInputs,optionalInputs,reason.
 Return JSON only: {runId,intent,assignments,operations,collaborationRequired,collaborationReason,unresolvedCapabilityGaps,planVersion}.
-If the supplied capabilities cannot complete a requirement, report it as a capability gap and propose a supported alternative; never pretend.`;
+If the supplied capabilities cannot complete a requirement, report it as a capability gap and propose a supported alternative; never pretend. If reviewFeedback is supplied, correct every valid issue while preserving the original creator intent.`;
+
+
+
+const PLAN_REVIEW_SYSTEM = `You are NYX's independent plan auditor. Audit the proposed work order against the creator's intent and the exact runtime capability catalogue. Do not rewrite the plan. Return JSON only: {approved:boolean,issues:string[],missingRequirements:string[],unnecessaryStudios:string[],collaborationValid:boolean}.
+Reject the plan if it changes the requested outcome, treats a request to find existing media as a creation request, omits a requested deliverable or important constraint, assigns an unavailable capability, invents an action, includes a studio without concrete necessary work, or uses collaboration without a real handoff/dependency.
+Check that each assigned studio owns operations, each operation's action is in its capability, required dependencies are valid, output contracts are complete, and the plan can reach a finished saved/importable/previewable/downloadable deliverable where the request requires a file.
+Do not demand Research for a normal creation request. For evidence-led research, require source discovery, actual source inspection, comparison/verification and a cited synthesis. Keep standalone tasks standalone.
+Do not approve merely because the JSON is structurally valid. The plan must genuinely satisfy the creator's goal. `;
 
 export class NYXReasoningModel implements PlannerModel {
   async interpret(input: {
@@ -107,12 +115,33 @@ export class NYXReasoningModel implements PlannerModel {
     intent: IntentFrame;
     capabilities: StudioCapability[];
     priorResults?: StudioOperationResult[];
+    reviewFeedback?: string;
   }): Promise<any> {
     const user = JSON.stringify({
       creatorIntent: input.intent,
       availableCapabilities: input.capabilities,
-      verifiedPriorResults: input.priorResults || []
+      verifiedPriorResults: input.priorResults || [],
+      reviewFeedback: input.reviewFeedback || null
     });
     return parseObject(await requestJson(PLAN_SYSTEM,user,6500),"work plan");
+  }
+
+  async reviewPlan(input: {
+    intent: IntentFrame;
+    proposedPlan: any;
+    capabilities: StudioCapability[];
+  }): Promise<{approved:boolean;issues:string[];missingRequirements:string[];unnecessaryStudios:string[];collaborationValid:boolean}> {
+    const user=JSON.stringify({
+      creatorIntent:input.intent,
+      proposedWorkPlan:input.proposedPlan,
+      runtimeCapabilities:input.capabilities
+    });
+    const review=parseObject<{approved:boolean;issues:string[];missingRequirements:string[];unnecessaryStudios:string[];collaborationValid:boolean}>(
+      await requestJson(PLAN_REVIEW_SYSTEM,user,2500),"independent plan review"
+    );
+    if(typeof review.approved!=="boolean"||!Array.isArray(review.issues)||!Array.isArray(review.missingRequirements)||!Array.isArray(review.unnecessaryStudios)||typeof review.collaborationValid!=="boolean") {
+      throw new Error("NYX's plan auditor returned an incomplete review; no studio work was started.");
+    }
+    return review;
   }
 }
