@@ -3113,9 +3113,16 @@ export default function StudioWorkspace({
     setAssetBusy(true); setAssetError(""); setAssetNotice("");
     try {
       const mediaType = source.isMeme === true || source.resourceType === "image" || source.mediaType === "image" ? "image" : "video";
-      const asset = await importResearchMedia({ projectId, studioId, mediaType, source });
-      if (mediaType === "video") {
-        await verifyResearchMediaPlayback(asset);
+      if (mediaType === "image") {
+        await importResearchMedia({ projectId, studioId, mediaType: "image", source });
+      } else {
+        await importDirectVideoUrl({
+          projectId, studioId, url: source.downloadUrl, sourceUrl: source.url || "",
+          sourceTitle: source.title || "", description: source.description || "",
+          creator: source.creator || "", license: source.license || "",
+          licenseUrl: source.licenseUrl || "", attribution: source.attribution || "",
+          locationEvidence: source.locationEvidence || "", contentEvidence: source.contentEvidence || ""
+        });
       }
       const refreshed = await listProjectAssets({ projectId });
       setProjectAssets(refreshed);
