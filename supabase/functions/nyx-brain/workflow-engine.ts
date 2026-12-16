@@ -82,9 +82,12 @@ export async function executeStudioWorkflow(
         const controller=new AbortController();
         const abort=()=>controller.abort(signal.reason);
         signal.addEventListener("abort",abort,{once:true});
-        const timeout=setTimeout(()=>controller.abort(new Error("Studio workflow stage timed out.")),stage.timeoutMs);
+        let timeout: ReturnType<typeof setTimeout> | undefined;
+        const timeoutError=new Promise<never>((_,reject)=>{
+          timeout=setTimeout(()=>{const error=new Error("Studio workflow stage timed out.");controller.abort(error);reject(error);},stage.timeoutMs);
+        });
         try{
-          const result=await hooks.executeStage(stage,outputs,controller.signal);
+          const result=await Promise.race([hooks.executeStage(stage,outputs,controller.signal),timeoutError]);
           if(result.status==="completed"&&!result.quality.passed){
             result.status="failed";
             result.error={code:"STAGE_QUALITY_GATE_FAILED",message:"This workflow stage did not pass its quality gate.",retryable:false};
@@ -96,7 +99,7 @@ export async function executeStudioWorkflow(
           finalResult={status:"failed",outputs:{},quality:{passed:false,checks:[]},error:{code:"STAGE_EXECUTION_FAILED",message:error instanceof Error?error.message:"Unknown workflow stage failure.",retryable:false}};
           break;
         }finally{
-          clearTimeout(timeout);
+          if(timeout) clearTimeout(timeout);
           signal.removeEventListener("abort",abort);
         }
       }
