@@ -77,7 +77,7 @@ const PLAN_SYSTEM = `You are NYX's adaptive work planner. Convert the creator's 
 Reason from the requested outcome, not keywords. Choose the smallest sufficient set of studios. A single-studio task must stay with that studio. Add collaborators only when they own a necessary concrete output or dependency. Every assigned studio must own at least one operation. Never add a studio just because its subject is mentioned.
 Differentiate retrieval from creation, research from writing, music from audio recording, voice from audiobook production, and film from animation.
 Preserve all constraints and acceptance criteria. Do not claim unavailable capabilities are executable. Use only exact capability IDs supplied.
-Each operation must contain: id, studioId, capabilityId, objective, inputs, dependsOn, optionalDependencyIds, outputContract:{kind,description,requiredMetadata,requiredVerification}, approvalRequired, idempotencyKey, timeoutMs, retry:{maxAttempts,retryableErrors}.
+Each operation must contain: id, studioId, capabilityId, action (one exact operationKinds value from that capability), objective, inputs, dependsOn, optionalDependencyIds, outputContract:{kind,description,requiredMetadata,requiredVerification}, approvalRequired, idempotencyKey, timeoutMs, retry:{maxAttempts,retryableErrors}.
 Each assignment must contain: studioId,purpose,ownedOutputs,operationIds,requiredInputs,optionalInputs,reason.
 Return JSON only: {runId,intent,assignments,operations,collaborationRequired,collaborationReason,unresolvedCapabilityGaps,planVersion}.
 If the supplied capabilities cannot complete a requirement, report it as a capability gap and propose a supported alternative; never pretend.`;
@@ -93,12 +93,13 @@ export class NYXReasoningModel implements PlannerModel {
       currentRequest: input.message,
       recentConversation: input.history.slice(-10),
       projectContext: input.relevantProjectContext || null,
-      studioCapabilities: input.availableStudios.map(c => ({ id:c.id, studioId:c.studioId, description:c.description }))
+      studioCapabilities: input.availableStudios.map(c => ({ id:c.id, studioId:c.studioId, availability:c.availability, availabilityEvidence:c.availabilityEvidence, description:c.description, operationKinds:c.operationKinds, outputKinds:c.outputKinds }))
     });
     const result = parseObject<IntentFrame>(await requestJson(INTERPRET_SYSTEM,user,3500),"intent frame");
     if (!result.goal?.trim() || !result.preserveVerbatim || !Array.isArray(result.requestedDeliverables) || !Array.isArray(result.constraints) || !Array.isArray(result.acceptanceCriteria)) {
       throw new Error("NYX received an incomplete intent frame; no studio work was started.");
     }
+    if (!["find_existing","create_new","edit_existing","research","explain","diagnose","manage_project","mixed"].includes(result.intent) || !Number.isFinite(result.confidence) || result.confidence < 0 || result.confidence > 1) throw new Error("NYX received an invalid intent classification; no studio work was started.");
     return result;
   }
 
