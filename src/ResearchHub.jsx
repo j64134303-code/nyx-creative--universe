@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
 import MediaSourceCard from "./studios/MediaSourceCard";
+import { importResearchMedia, verifyResearchMediaPlayback } from "./studios/ProjectAssets";
 
 const STORAGE_KEY = "nyx-research-conversations-v2";
 
@@ -335,6 +336,7 @@ export default function ResearchHub({ studio, projectId = null, onBack, onAttach
   const [notice, setNotice] = useState("");
   const [isResearching, setIsResearching] = useState(false);
   const [searchMode, setSearchMode] = useState("all");
+  const [mediaImports, setMediaImports] = useState({});
 
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
@@ -565,6 +567,35 @@ export default function ResearchHub({ studio, projectId = null, onBack, onAttach
     } finally {
       setIsResearching(false);
       textareaRef.current?.focus();
+    }
+  }
+
+  async function importResearchSource(source) {
+    if (!projectId) {
+      setNotice("Open a saved NYX project before importing research media.");
+      return;
+    }
+    const type = source?.isMeme === true ? "image" : String(source?.resourceType || "").toLowerCase();
+    const mediaType = type === "dataset" ? "document" : type;
+    if (!["image", "video", "audio", "document"].includes(mediaType) || !source?.downloadUrl) {
+      setNotice("This result is a playable reference, not a direct downloadable media file.");
+      return;
+    }
+    const key = source.url || source.downloadUrl;
+    setMediaImports(current => ({ ...current, [key]: "saving" }));
+    try {
+      let asset = await importResearchMedia({
+        projectId,
+        studioId: typeof studio === "object" && studio?.id ? studio.id : "research",
+        mediaType,
+        source
+      });
+      if (mediaType === "video") asset = await verifyResearchMediaPlayback(asset);
+      setMediaImports(current => ({ ...current, [key]: "saved" }));
+      setNotice(mediaType === "video" ? "Video imported, saved and playback verified in Project Files." : "Media imported and saved in NYX Project Files.");
+    } catch (error) {
+      setMediaImports(current => ({ ...current, [key]: "error" }));
+      setNotice("Media import failed: " + (error?.message || "Please try another source."));
     }
   }
 
@@ -987,7 +1018,7 @@ export default function ResearchHub({ studio, projectId = null, onBack, onAttach
 
                           {filterResearchSources(item.sources, item.searchType || "all").map((source, index) => (
                             <div key={source.url || index} style={{ marginTop: "10px" }}>
-                              <MediaSourceCard source={source} />
+                              <MediaSourceCard source={source} onImport={projectId ? importResearchSource : undefined} importing={mediaImports[source.url] === "saving"} />
                             </div>
                           ))}
                         </div>
