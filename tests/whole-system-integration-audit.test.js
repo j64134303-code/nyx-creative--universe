@@ -43,9 +43,11 @@ test("Cloudflare engine diagnostics test token access without starting media gen
   const status = core.slice(core.indexOf("async function handleEngineStatusRequest"), core.indexOf("async function handleNYXRequest"));
   assert.match(status, /ai\/models\/search\?search=flux/);
   assert.match(status, /method: "GET"/);
-  assert.match(status, /HTTP 401/);
-  assert.match(status, /HTTP 403/);
-  assert.match(status, /Image-generation permission and inference are not tested/);
+  assert.match(status, /https:\/\/api\.groq\.com\/openai\/v1\/models/);
+  assert.match(status, /https:\/\/openrouter\.ai\/api\/v1\/auth\/key/);
+  assert.match(status, /httpStatus: response\.status/);
+  assert.match(status, /Image-generation permission and inference remain untested/);
+  assert.match(status, /No media generation was attempted/);
 });
 
 
