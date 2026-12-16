@@ -307,6 +307,17 @@ export function createResearchAdapter():StudioAdapter{
     return pass({download_reference:delivery.downloadUrl});
    }
    return fail("UNSUPPORTED_RESEARCH_STAGE","Research adapter does not implement stage "+stage.id);
+  },
+  verifyOutput:async(result)=>{
+   const pendingVideos=result.assets.filter(asset=>asset.kind==="video"&&asset.metadata?.playbackVerified!==true);
+   const checks=[...result.quality.checks,{
+    name:"browser_playback",
+    passed:pendingVideos.length===0,
+    detail:pendingVideos.length
+      ?"The imported video is saved, but the browser has not yet decoded and seeked the stored file."
+      :"All imported video assets have browser playback verification."
+   }];
+   return {...result,quality:{passed:result.quality.passed&&pendingVideos.length===0,checks}};
   }
  });
 }
