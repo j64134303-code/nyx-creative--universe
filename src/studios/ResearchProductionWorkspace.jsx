@@ -62,7 +62,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
   const key=source.url;
   setImports(current=>({...current,[key]:{state:"downloading",message:"Downloading and checking the original file…"}}));
   try{
-   const asset=await importResearchMedia({projectId,studioId:effectiveRequestingStudioId,mediaType:kind,source});
+   const asset=await importResearchMedia({projectId,studioId:sourceExecutionId?"research":effectiveRequestingStudioId,mediaType:kind,source});
    let verifiedAsset=asset;
    if(kind==="video"){
     setImports(current=>({...current,[key]:{state:"verifying",asset,message:"Saved. Checking that the video actually plays…"}}));
@@ -108,7 +108,8 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
     if(handledReport.current!==execution.id){
      handledReport.current=execution.id;
      const report=new File([reportMarkdown(nextQuery,targetStudioId,nextResults)],safeName(nextQuery)+"-research.md",{type:"text/markdown;charset=utf-8"});
-     const asset=await saveProjectAsset({projectId,studioId:targetStudioId,file:report,assetType:"document",metadata:{
+     const asset=await saveProjectAsset({projectId,studioId:"research",file:report,assetType:"document",metadata:{
+      requestingStudioId:targetStudioId,
       deliverableType:"research-report",query:nextQuery,sourceCount:count,verifiedSourceCount:0,
       inspectedSourceCount:inspectedCount,independentInspectedPublisherCount:independentDomains.size,
       searchType:"chat-request",createdFromChat:true,productionRunId:execution.productionRunId||null,
