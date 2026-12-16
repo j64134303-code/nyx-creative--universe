@@ -2241,8 +2241,16 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
     const extensionAllowed = /\.(ogv|ogg|webm|mp4|mov)(?:$)/i.test(downloadUrl.split("?")[0]);
     const reusableForEditing = /CC0|CC BY(?:-SA)? (?:1\.0|2\.0|2\.5|3\.0|4\.0)|Public domain/i.test(license) &&
       !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
-    if (!contentEvidence || !kenyaRelevant || !actionMatches || !descriptionUrl || !downloadUrl || !extensionAllowed ||
-        !size || size > 50 * 1024 * 1024) continue;
+    // Query membership is useful discovery evidence even when catalogue
+    // metadata omits the exact action or filming location. Keep such files
+    // visible as candidates; never present the missing evidence as verified.
+    if (!descriptionUrl || !downloadUrl || !extensionAllowed || !size) continue;
+    const candidateEvidence = contentEvidence ||
+      "Returned by a subject-focused Commons video search; catalogue metadata does not fully confirm the requested subject.";
+    const candidateActionEvidence = actionMatches ? "" :
+      "The requested action is not confirmed by the catalogue description.";
+    const candidateLocationEvidence = (requestedPlace || isKenyaRequest) && !locationEvidence
+      ? "Filming location not established by catalogue metadata." : "";
     const pageId = Number(page.pageid || 0);
     if (!pageId) continue;
     collected.set(pageId, {
@@ -2252,11 +2260,11 @@ async function searchCommonsVideos(message: string): Promise<ResearchSource[]> {
         artist ? "Creator: " + artist : ""].filter(Boolean).join(" "),
       platform: "Wikimedia Commons", creator: artist || undefined,
       resourceType: "video", mimeType: safeString(info.mime, 80) || "video/*",
-      verified: Boolean(contentEvidence),
+      verified: Boolean(contentEvidence && kenyaRelevant && actionMatches),
       previewUrl: downloadUrl,
       downloadUrl,
       license: license || undefined, licenseUrl: licenseUrl || undefined,
-      locationEvidence, contentEvidence,
+      locationEvidence, contentEvidence: [candidateEvidence, candidateActionEvidence, candidateLocationEvidence].filter(Boolean).join(" "),
       reuseStatus: reusableForEditing ? "reuse-cleared" : "reference-only",
       filmingLocationStatus: requestedPlace || isKenyaRequest ? (locationEvidence ? "verified" : "unverified") : "not-applicable",
       attribution: artist ? artist + " — " + title + " (" + license + ")" : title + " (" + license + ")",
@@ -2313,7 +2321,16 @@ async function searchCommonsImages(message: string): Promise<ResearchSource[]> {
     const licenseUrl = plain("LicenseUrl");
     const searchable = (title + " " + description).toLowerCase();
     const match = terms.find(term => searchable.includes(term) || (term.endsWith("s") && searchable.includes(term.slice(0, -1))));
-    if (!match) continue;
+    // Commons returned this file for a subject-focused query. Do not discard
+    // it solely because its title/description is sparse: retain it as a
+    // candidate and make the weaker evidence visible to the creator.
+    const matchedTopicTokens = [...new Set(terms.flatMap(term => term.toLowerCase().split(/[^a-z0-9]+/)).filter(token =>
+      token.length >= 4 && searchable.includes(token)))];
+    const topicEvidence = match
+      ? "Commons title/description matches requested topic: " + match + "."
+      : matchedTopicTokens.length
+        ? "Commons search candidate; metadata contains related terms: " + matchedTopicTokens.slice(0, 4).join(", ") + "."
+        : "Returned by a subject-focused Commons image search; title/description is too sparse to independently confirm the subject.";
     const reusable = /CC0|CC BY(?:-SA)? (?:1\.0|2\.0|2\.5|3\.0|4\.0)|Public domain/i.test(license) &&
       !/\b(nc|non.?commercial|no.?derivatives|nd)\b/i.test(license);
     const pageId = Number(page.pageid || 0);
@@ -2322,7 +2339,7 @@ async function searchCommonsImages(message: string): Promise<ResearchSource[]> {
       title, url: pageUrl, previewUrl: downloadUrl, downloadUrl,
       description: [description, creator ? "Creator: " + creator : "", license ? "Licence: " + license : "Reuse licence not established."].filter(Boolean).join(" "),
       platform: "Wikimedia Commons", creator: creator || undefined,
-      verified: true, contentEvidence: "Commons title/description matches requested topic: " + match + ".",
+      verified: Boolean(match || matchedTopicTokens.length >= 2), contentEvidence: topicEvidence,
       license: license || undefined, licenseUrl: licenseUrl || undefined,
       reuseStatus: reusable ? "reuse-cleared" : "reference-only",
       attribution: [creator, title, license, pageUrl].filter(Boolean).join(" — "),
