@@ -46,7 +46,7 @@ test("the studio workspace binds callbacks to their mounting execution and prese
   assert.match(workspace, /onOperationFailed=\{result => handleStudioOperationFailed\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
   assert.match(workspace, /studioExecutionId: existingMetadata\.studioExecutionId \|\| active\?\.executionId/);
   assert.match(workspace, /if \(savedExecutionId && savedExecutionId !== activeOperation\.executionId\) return/);
-  assert.match(workspace, /operation\.studioId === "research" && operation\.parameters\?\.importMedia === true/);
+  assert.match(workspace, /requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research"\]\.includes\(operation\.studioId\)/);
 });
 
 
