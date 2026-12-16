@@ -19,7 +19,7 @@ export interface StageResult {
 export interface WorkflowHooks {
   executeStage(stage: StudioWorkflowStage, inputs: Record<string, unknown>, signal: AbortSignal): Promise<StageResult>;
   persistStage(stage: StudioWorkflowStage, result: StageResult): Promise<void>;
-  emit(event: { type: "stage_started" | "stage_completed" | "stage_failed" | "stage_skipped"; stageId: string; payload: Record<string, unknown> }): Promise<void>;
+  emit(event: { type: "stage_started" | "stage_retrying" | "stage_completed" | "stage_failed" | "stage_skipped"; stageId: string; payload: Record<string, unknown> }): Promise<void>;
 }
 
 export interface StudioWorkflowResult {
@@ -76,21 +76,34 @@ export async function executeStudioWorkflow(
 
     const wave = await Promise.all(runnable.map(async stage => {
       await hooks.emit({type:"stage_started",stageId:stage.id,payload:{kind:stage.kind}});
-      try {
-        const result = await hooks.executeStage(stage,outputs,signal);
-        if (result.status === "completed" && !result.quality.passed) {
-          result.status = "failed";
-          result.error = {code:"STAGE_QUALITY_GATE_FAILED",message:"This workflow stage did not pass its quality gate.",retryable:false};
+      let finalResult:StageResult|undefined;
+      const attempts=Math.max(1,Math.min(3,stage.maxAttempts||1));
+      for(let attempt=1;attempt<=attempts;attempt++){
+        const controller=new AbortController();
+        const abort=()=>controller.abort(signal.reason);
+        signal.addEventListener("abort",abort,{once:true});
+        const timeout=setTimeout(()=>controller.abort(new Error("Studio workflow stage timed out.")),stage.timeoutMs);
+        try{
+          const result=await hooks.executeStage(stage,outputs,controller.signal);
+          if(result.status==="completed"&&!result.quality.passed){
+            result.status="failed";
+            result.error={code:"STAGE_QUALITY_GATE_FAILED",message:"This workflow stage did not pass its quality gate.",retryable:false};
+          }
+          finalResult=result;
+          if(!(result.status==="failed"&&result.error?.retryable&&attempt<attempts)) break;
+          await hooks.emit({type:"stage_retrying",stageId:stage.id,payload:{attempt,nextAttempt:attempt+1,errorCode:result.error?.code}});
+        }catch(error){
+          finalResult={status:"failed",outputs:{},quality:{passed:false,checks:[]},error:{code:"STAGE_EXECUTION_FAILED",message:error instanceof Error?error.message:"Unknown workflow stage failure.",retryable:false}};
+          break;
+        }finally{
+          clearTimeout(timeout);
+          signal.removeEventListener("abort",abort);
         }
-        await hooks.persistStage(stage,result);
-        await hooks.emit({type:result.status==="completed"?"stage_completed":"stage_failed",stageId:stage.id,payload:{status:result.status,qualityPassed:result.quality.passed,errorCode:result.error?.code}});
-        return {stage,result};
-      } catch(error) {
-        const result:StageResult = {status:"failed",outputs:{},quality:{passed:false,checks:[]},error:{code:"STAGE_EXECUTION_FAILED",message:error instanceof Error?error.message:"Unknown workflow stage failure.",retryable:false}};
-        await hooks.persistStage(stage,result);
-        await hooks.emit({type:"stage_failed",stageId:stage.id,payload:{errorCode:result.error!.code}});
-        return {stage,result};
       }
+      const result=finalResult||{status:"failed" as const,outputs:{},quality:{passed:false,checks:[]},error:{code:"NO_STAGE_RESULT",message:"The stage returned no result.",retryable:false}};
+      await hooks.persistStage(stage,result);
+      await hooks.emit({type:result.status==="completed"?"stage_completed":"stage_failed",stageId:stage.id,payload:{status:result.status,qualityPassed:result.quality.passed,errorCode:result.error?.code}});
+      return {stage,result};
     }));
 
     for(const item of wave){
