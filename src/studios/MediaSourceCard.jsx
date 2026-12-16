@@ -6,7 +6,7 @@ function mediaEmbed(url) {
   if (parsed.protocol !== "https:") return null;
   const host = parsed.hostname.replace(/^www\./i, "").toLowerCase();
   const path = parsed.pathname;
-  if (/\.(mp4|webm|ogg)(?:$)/i.test(path)) return { type: "video", url: parsed.toString() };
+  if (/\.(mp4|webm|ogg|ogv|mov|m4v)(?:$)/i.test(path)) return { type: "video", url: parsed.toString() };
   if (host === "youtu.be") {
     const id = path.split("/").filter(Boolean)[0];
     return id ? { type: "iframe", url: "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id) } : null;
@@ -35,6 +35,7 @@ function mediaEmbed(url) {
 
 export default function MediaSourceCard({ source, onImport, importing = false }) {
   const media = mediaEmbed(source?.previewUrl || source?.downloadUrl || source?.url || "");
+  const isImage = source?.mediaType === "image" || source?.resourceType === "image" || source?.isMeme === true || /\.(jpe?g|png|gif|webp|svg)(?:$|[?#])/i.test(String(source?.previewUrl || source?.downloadUrl || source?.url || ""));
   const contentAllowed = source?.contentMatchStatus !== false;
   // A direct file may be stored in a private working draft even when its
   // publication licence or filming location is not established.
@@ -50,8 +51,8 @@ export default function MediaSourceCard({ source, onImport, importing = false })
         {source.filmingLocationStatus === "unverified" ? " · filming location not confirmed (not an import blocker)" : ""}
         {source.contentMatchStatus === false ? " · requested action not established" : ""}
       </p>
-      {source.mediaType === "image" && source.previewUrl ? (
-        <img src={source.previewUrl} alt={source.title || "Film visual reference"} loading="lazy"
+      {isImage && (source.previewUrl || source.downloadUrl || source.url) ? (
+        <img src={source.previewUrl || source.downloadUrl || source.url} alt={source.title || (source.isMeme ? "Meme or GIF reference" : "Research image")} loading="lazy"
           style={{ display: "block", width: "100%", maxHeight: 320, objectFit: "contain", borderRadius: 8, background: "#08080d", marginTop: 8 }} />
       ) : media ? (
         <details style={{ marginTop: 8 }}>
@@ -76,7 +77,7 @@ export default function MediaSourceCard({ source, onImport, importing = false })
           {importing ? "Importing…" : source.reuseStatus === "reuse-cleared" ? "Import reusable media to Project Files" : "Import to private Project Files"}
         </button>
       )}
-      {source.previewUrl && <small style={{ display: "block", marginTop: 5, color: "#a99bb7", fontSize: 10 }}>{source.mediaType === "image" ? "Image preview from the original source. Check the licence and attribution before reuse." : "Direct video file available for preview. Previewing does not grant reuse permission."}</small>}
+      {source.previewUrl && <small style={{ display: "block", marginTop: 5, color: "#a99bb7", fontSize: 10 }}>{isImage ? (source.isMeme ? "Meme/GIF preview from the original source. Check attribution and reuse rights before reuse." : "Image preview from the original source. Check the licence and attribution before reuse.") : "Direct video file available for preview. Previewing does not grant reuse permission."}</small>}
       {source.downloadUrl && source.reuseStatus !== "reuse-cleared" && <small style={{ display: "block", marginTop: 5, color: "#f0c58b", fontSize: 10 }}>Private working draft only · public reuse permission is not established. Check the source licence before publication.</small>}
       {source.downloadUrl && !contentAllowed && <small style={{ display: "block", marginTop: 5, color: "#f0c58b", fontSize: 10 }}>Import disabled because the source description does not establish the requested subject or action.</small>}
     </article>
