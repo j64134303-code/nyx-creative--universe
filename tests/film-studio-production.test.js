@@ -991,7 +991,8 @@ test("Research media can be imported into the selected shared project and made a
   assert.match(app, /documentMimeTypes/);
   assert.match(app, /isResearchDocument/);
   assert.match(app, /nyx-universal-research/);
-  assert.match(hub, /Download original/);
+  assert.match(hub, /<MediaSourceCard source=\{source\}/);
+  assert.match(hub, /downloadUrl: source\.downloadUrl/);
   assert.match(hub, /Object\.assign\(match, source/);
   assert.match(app, /NYX should use these source links and any imported Project Files/);
   assert.match(hub, /const result = await onAttach\(references\)/);
@@ -1055,7 +1056,7 @@ test("Research source metadata survives citation merging and supported documents
   const hub = await read("../src/ResearchHub.jsx");
   const app = await read("../src/App.jsx");
   assert.match(hub, /Object\.assign\(match, source/);
-  assert.match(hub, /source\.downloadUrl &&/);
+  assert.match(hub, /downloadUrl: source\.downloadUrl/);
   assert.match(app, /const isResearchDocument = \["document", "dataset"\]/);
   assert.match(app, /documentMimeTypes/);
   assert.match(app, /assetType: isResearchDocument \? "document"/);
