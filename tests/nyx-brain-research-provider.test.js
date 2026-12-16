@@ -25,7 +25,7 @@ test("Tavily research separates search leads from inspected publisher evidence",
   }]}),{status:200,headers:{"Content-Type":"application/json"}});
  };
  try{
-  const provider=createTavilyResearchProvider({apiKey:"test-key",synthesize:async(question,sources)=>({
+  const provider=createTavilyResearchProvider({apiKey:"test-key",planQueries:async()=>["elephant family structure primary research","elephant matriarch leadership field observations"],synthesize:async(question,sources)=>({
    title:"Evidence review",executiveSummary:"A grounded summary.",findings:[{claim:"The inspected page supports this finding.",sourceIds:[sources[0].id],confidence:"high"}],methodology:"Publisher text inspection.",uncertainties:[],conclusion:"The source supports the limited finding."
   })});
   const request={task:"Investigate a scientific question",domain:"science",studioId:"research",purpose:"Verify evidence",requireIndependentSources:1};
@@ -39,8 +39,10 @@ test("Tavily research separates search leads from inspected publisher evidence",
   assert.equal(inspected.rights.status,"verified");
   const synthesis=await provider.synthesize(request,[inspected]);
   assert.equal(synthesis.findings[0].sourceIds[0],inspected.id);
-  assert.equal(calls.length,2);
-  assert.equal(calls[1].url,"https://api.tavily.com/extract");
+  assert.equal(calls.length,3);
+  assert.equal(calls[0].url,"https://api.tavily.com/search");
+  assert.equal(calls[1].url,"https://api.tavily.com/search");
+  assert.equal(calls[2].url,"https://api.tavily.com/extract");
  }finally{
   globalThis.fetch=originalFetch;
  }
