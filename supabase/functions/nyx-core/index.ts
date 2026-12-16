@@ -413,6 +413,8 @@ type ResearchResult = {
   saved: boolean;
   saveMessage: string;
   sources: ResearchSource[];
+  summary?: string;
+  summaryProvider?: string;
 };
 
 /* =========================================================
@@ -9109,6 +9111,59 @@ async function handleFilmResearchRequest(request: Request, body: Record<string, 
   }, request);
 }
 
+
+async function synthesizeResearchFindings(query: string, research: ResearchResult): Promise<{ summary: string; provider?: string }> {
+  const sources = (research.sources || []).slice(0, 8);
+  if (!sources.length) return { summary: "NYX found no sources it could use to prepare a grounded summary. Try a narrower query." };
+  const evidence = sources.map((source, index) => [
+    "[S" + (index + 1) + "] " + safeString(source.title, 240),
+    "URL: " + safeString(source.url, 1000),
+    "Publisher text inspected: " + (source.pageInspected === true ? "yes" : "no"),
+    "Date: " + safeString(source.publishedDate || "not supplied", 80),
+    "Content: " + safeString(source.publisherPageText || source.description || "No readable page text; title and search metadata only.", 2600),
+    "Resource type: " + safeString(source.resourceType || "webpage", 40)
+  ].join("\n")).join("\n\n");
+  const system = [
+    "You are NYX Research Analyst. Write a concise, useful research synthesis based ONLY on supplied evidence.",
+    "Answer the creator's actual question directly. Organise with a short overview, key findings and uncertainties where useful.",
+    "Compare independent sources. Identify agreement, disagreement, dates/context differences and evidence gaps.",
+    "Cite every factual paragraph with supplied labels such as [S1]. Never invent facts, quotes, dates, statistics, URLs or citations.",
+    "Search snippets, titles and media links are leads, not proof. Publisher text is inspected only when metadata says yes.",
+    "If evidence is weak or sources do not independently corroborate a claim, say so. Do not claim every fact is verified.",
+    "For media requests, distinguish playable files from player links and reuse-cleared files.",
+    "Use clear plain language and concise Markdown. No internal technical details."
+  ].join("\n");
+  const messages = [
+    { role: "system", content: system },
+    { role: "user", content: "Creator request:\n" + safeString(query, 3000) + "\n\nAvailable evidence:\n" + evidence }
+  ];
+  for (const provider of ["groq", "openrouter"] as AIProvider[]) {
+    const config = getProviderConfiguration(provider);
+    if (!config.key) continue;
+    try {
+      const response = await fetchWithTimeout(config.url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + config.key,
+          ...(provider === "openrouter" ? { "HTTP-Referer": "https://nyx-creative--universe.pages.dev", "X-Title": "NYX Research" } : {})
+        },
+        body: JSON.stringify({ model: config.model, messages, temperature: 0.2, max_tokens: 1400 })
+      }, 18000);
+      if (!response.ok) {
+        console.warn("NYX research synthesis provider failed:", provider, response.status);
+        continue;
+      }
+      const payload = await response.json();
+      const summary = safeString(extractProviderContent(payload), 12000).trim();
+      if (summary.length >= 80) return { summary, provider: provider + "/" + config.model };
+    } catch (error) {
+      console.warn("NYX research synthesis failed:", provider, error);
+    }
+  }
+  return { summary: "NYX collected the source material, but its AI synthesis service did not return a usable analysis. The source list and inspection statuses are available below; no summary has been invented." };
+}
+
 async function handleStudioResearchRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
   const searchType = safeString(body.searchType, 24).toLowerCase();
   const searchDirectives: Record<string, string> = {
@@ -9124,9 +9179,12 @@ async function handleStudioResearchRequest(request: Request, body: Record<string
   const researchBody = directive ? { ...body, message: safeString(body.message, MAX_MESSAGE_LENGTH) + " " + directive } : body;
   const { client, context } = await buildRequestContext(request, researchBody);
   const research = await createResearchResult(true, context, client, false, true);
+  const synthesis = await synthesizeResearchFindings(context.message, research);
+  research.summary = synthesis.summary;
+  research.summaryProvider = synthesis.provider;
   return filmJsonResponse({
     success: true,
-    response: research.saveMessage,
+    response: synthesis.summary + "\n\n" + research.saveMessage,
     research,
     sources: research.sources || [],
     provider: "NYX Universal Research",
