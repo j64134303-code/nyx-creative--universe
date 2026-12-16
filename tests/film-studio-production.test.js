@@ -91,7 +91,9 @@ test("an empty planner response still routes explicit Film video creation to the
   assert.equal(operation.parameters.createVisuals, true);
   assert.equal(createLocalFilmVideoFallbackOperation(""), null);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.ok(workspace.includes("!plannedOperations.length && studioId === \"film\" && isExplicitFilmVideoCreationRequest(finalCreatorMessage)"));
+  assert.ok(workspace.includes('studioId === "film" && isExplicitFilmVideoCreationRequest(finalCreatorMessage) && !hasFilmTimelineOperation'));
+  assert.ok(workspace.includes("plannedOperations = [...plannedOperations, fallbackOperation]"));
+  assert.ok(workspace.includes('["create_timeline", "generate_video"].includes(operation.operation)'));
   assert.match(workspace, /createLocalFilmVideoFallbackOperation\([\s\S]{0,120}originalFilmBrief \|\| finalCreatorMessage/);
   assert.ok(workspace.includes('mode: "create", leadStudio: "film"'));
 });
