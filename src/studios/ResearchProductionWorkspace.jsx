@@ -18,6 +18,16 @@ function mediaKind(source){
  return "";
 }
 function directVideoPreview(source){return /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(String(source?.previewUrl||source?.downloadUrl||""));}
+function canImportResearchSource(source,kind){
+ if(!source?.downloadUrl||!source?.url)return false;
+ try{
+  const file=new URL(source.downloadUrl),page=new URL(source.url);
+  if(file.protocol!=="https:"||page.protocol!=="https:")return false;
+  if(kind==="video")return /\\.(mp4|webm|mov)(?:$|[?#])/i.test(file.toString())||/(^|\\.)(tiktokcdn\\.com|tiktokv\\.com|byteoversea\\.com|ibytedtos\\.com)$/i.test(file.hostname);
+  const allowed=value=>/(^|\\.)(upload\\.wikimedia\\.org|commons\\.wikimedia\\.org|archive\\.org|freesound\\.org|jamendo\\.com|pexels\\.com|pixabay\\.com|coverr\\.co|mixkit\\.co|videvo\\.net)$/i.test(value);
+  return allowed(file.hostname)&&allowed(page.hostname);
+ }catch{return false;}
+}
 function inspectedPublisherSources(sources){
  return (sources||[]).filter(source=>{
   const pageText=String(source?.publisherPageText||"").trim();
@@ -138,7 +148,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
  <button type="button" className="primary" disabled={busy} onClick={search}>{busy?"Researching…":"Research now"}</button>
  {results&&<><div className="nyx-research-status">{status}</div>{sourceList.map((source,index)=>{
   const kind=mediaKind(source),item=imports[source.url]||{};
-  return <div className="nyx-research-result" key={source.url||index}><strong>{source.title||"Untitled source"}</strong>{(kind==="image"||source.isMeme===true)&&source.previewUrl&&<a href={source.url} target="_blank" rel="noreferrer"><img className="nyx-research-preview" src={source.previewUrl} alt={source.title||"Research image"} loading="lazy" referrerPolicy="no-referrer"/></a>}{kind==="video"&&directVideoPreview(source)&&<video className="nyx-research-video" controls preload="metadata" playsInline src={source.previewUrl||source.downloadUrl}/>}<p>{source.description||source.snippet||""}</p><div className="nyx-research-meta">{[source.platform,source.creator,source.publishedDate,source.license,source.isMeme?"Meme / GIF":source.resourceType,source.reuseStatus].filter(Boolean).join(" · ")}</div>{source.url&&<a href={source.url} target="_blank" rel="noreferrer">Open original source</a>}{source.downloadUrl&&kind&&<div><button type="button" disabled={!projectId||["downloading","verifying","saved"].includes(item.state)} onClick={()=>importOne(source).catch(err=>setError(err.message||"Media import failed."))}>{item.state==="downloading"?"Downloading…":item.state==="verifying"?"Checking playback…":item.state==="saved"?"Saved in NYX": "Import "+kind+" into NYX"}</button></div>}{item.message&&<div className={item.state==="error"?"nyx-research-error":"nyx-research-meta"}>{item.message}</div>}</div>;
+  return <div className="nyx-research-result" key={source.url||index}><strong>{source.title||"Untitled source"}</strong>{(kind==="image"||source.isMeme===true)&&source.previewUrl&&<a href={source.url} target="_blank" rel="noreferrer"><img className="nyx-research-preview" src={source.previewUrl} alt={source.title||"Research image"} loading="lazy" referrerPolicy="no-referrer"/></a>}{kind==="video"&&directVideoPreview(source)&&<video className="nyx-research-video" controls preload="metadata" playsInline src={source.previewUrl||source.downloadUrl}/>}<p>{source.description||source.snippet||""}</p><div className="nyx-research-meta">{[source.platform,source.creator,source.publishedDate,source.license,source.isMeme?"Meme / GIF":source.resourceType,source.reuseStatus].filter(Boolean).join(" · ")}</div>{source.url&&<a href={source.url} target="_blank" rel="noreferrer">Open original source</a>}{source.downloadUrl&&kind&&canImportResearchSource(source,kind)&&<div><button type="button" disabled={!projectId||["downloading","verifying","saved"].includes(item.state)} onClick={()=>importOne(source).catch(err=>setError(err.message||"Media import failed."))}>{item.state==="downloading"?"Downloading…":item.state==="verifying"?"Checking playback…":item.state==="saved"?"Saved in NYX": "Import "+kind+" into NYX"}</button></div>}{item.message&&<div className={item.state==="error"?"nyx-research-error":"nyx-research-meta"}>{item.message}</div>}</div>;
  })}{!sourceList.length&&<p>No sources were returned. Try a narrower or differently worded query.</p>}<button type="button" disabled={saving||!projectId} onClick={save}>{saving?"Saving…":"Save research report in NYX"}</button></>}
  {error&&<div className="nyx-research-error" role="alert">{error}</div>}{status&&!results&&<div className="nyx-research-status">{status}</div>}
  </section>;
