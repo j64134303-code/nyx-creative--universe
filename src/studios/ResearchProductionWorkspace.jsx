@@ -23,8 +23,8 @@ function canImportResearchSource(source,kind){
  try{
   const file=new URL(source.downloadUrl),page=new URL(source.url);
   if(file.protocol!=="https:"||page.protocol!=="https:")return false;
-  if(kind==="video")return /\\.(mp4|webm|mov)(?:$|[?#])/i.test(file.toString())||/(^|\\.)(tiktokcdn\\.com|tiktokv\\.com|byteoversea\\.com|ibytedtos\\.com)$/i.test(file.hostname);
-  const allowed=value=>/(^|\\.)(upload\\.wikimedia\\.org|commons\\.wikimedia\\.org|archive\\.org|freesound\\.org|jamendo\\.com|pexels\\.com|pixabay\\.com|coverr\\.co|mixkit\\.co|videvo\\.net)$/i.test(value);
+  if(kind==="video")return /\.(mp4|webm|mov)(?:$|[?#])/i.test(file.toString())||/(^|\.)(tiktokcdn\.com|tiktokv\.com|byteoversea\.com|ibytedtos\.com)$/i.test(file.hostname);
+  const allowed=value=>/(^|\.)(upload\.wikimedia\.org|commons\.wikimedia\.org|archive\.org|freesound\.org|jamendo\.com|pexels\.com|pixabay\.com|coverr\.co|mixkit\.co|videvo\.net)$/i.test(value);
   return allowed(file.hostname)&&allowed(page.hostname);
  }catch{return false;}
 }
