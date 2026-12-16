@@ -2767,6 +2767,7 @@ export default function StudioWorkspace({
         id: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
         projectId: projectForRequest,
         studioId,
+        requestingStudioId: studioId,
         message: finalCreatorMessage,
         plan: executionPlan,
         output,
