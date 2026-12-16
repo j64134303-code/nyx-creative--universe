@@ -39,6 +39,7 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
   if (!supabaseUrl || !supabaseKey) return json({ error: "NYX authentication is not configured." }, 500, headers);
 
   const supabase = createClient(supabaseUrl, supabaseKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
   });
   const { data, error } = await supabase.auth.getUser(token);
