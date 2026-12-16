@@ -28,7 +28,7 @@ const capability = (
 export const STUDIO_CATALOG: Record<StudioId, StudioCapability[]> = {
   film: [
     capability("film","film.develop","Film development","Develop a treatment, story/continuity bible, scenes, shots and production plan.",["document"],["treatment","continuity_bible","screenplay","storyboard","shot_plan"],["brief_alignment","story_continuity","scene_coverage","saved_document"]),
-    capability("film","film.retrieve","Footage discovery","Find existing video, inspect actual content, duration, source and relevance; distinguish retrieval from generation.",["video"],["search_video","inspect_video","verify_duration","import_video"],["source_identity","content_relevance","duration","rights","playback"],["Search coverage and rights vary by source."],true),
+    capability("film","film.retrieve","Existing media discovery","Find existing videos and images, inspect the actual source, content metadata, duration, provenance and reuse rights, then import the real file into the project.",["video","image"],["search_video","inspect_video","verify_duration","import_video","search_image","inspect_image","import_image"],["source_identity","content_relevance","duration","rights","file_signature","storage_readback","playback"],["Catalogue coverage varies; audio discovery is not yet connected through this capability."],true),
     capability("film","film.edit_export","Video editing and delivery","Ingest and arrange clips, edit timeline/tracks, captions, transitions, effects, audio and export.",["video"],["ingest_media","edit_timeline","caption","compose","render","export"],["timeline_integrity","media_decode","audio_sync","export_decode","playback"],["Advanced generative footage depends on a connected provider."],true,true)
   ],
   music: [
