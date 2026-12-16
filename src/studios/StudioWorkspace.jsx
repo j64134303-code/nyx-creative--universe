@@ -2094,9 +2094,13 @@ export default function StudioWorkspace({
         executionPlan = { ...executionPlan, operations: plannedOperations };
         output = { ...output, response: "NYX has routed this video request to the local Film production pipeline. It will create the visual, build the editable timeline, compose local audio, and attempt MP4 export without starting a paid video service." };
       }
-      // Recover from an empty/malformed AI plan with the one supported local
-      // Film operation. This does not fabricate specialist tasks or use paid APIs.
-      if (!plannedOperations.length && studioId === "film" && isExplicitFilmVideoCreationRequest(finalCreatorMessage)) {
+      // A supporting Research operation must never suppress the creator's
+      // explicit Film production request. Add the local timeline operation
+      // alongside existing research/specialist work when the planner omitted it.
+      const hasFilmTimelineOperation = plannedOperations.some(operation =>
+        operation?.studioId === "film" && ["create_timeline", "generate_video"].includes(operation.operation)
+      );
+      if (studioId === "film" && isExplicitFilmVideoCreationRequest(finalCreatorMessage) && !hasFilmTimelineOperation) {
         const fallbackOperation = createLocalFilmVideoFallbackOperation(
           originalFilmBrief || finalCreatorMessage,
           requestedBriefDuration || 30
@@ -2106,13 +2110,21 @@ export default function StudioWorkspace({
             const filmProject = await createUserProject({ title: fallbackOperation.parameters.title, leadStudioId: "film" });
             projectForRequest = filmProject.id;
             setProjects(items => [filmProject, ...items.filter(item => item.id !== filmProject.id)]);
-            setProjectId(filmProject.id);
-            try { localStorage.setItem("nyx-active-project-id", filmProject.id); } catch {}
+            setProjectId(projectForRequest);
+            try { localStorage.setItem("nyx-active-project-id", projectForRequest); } catch {}
             if (threadId) await updateStudioConversationProject({ conversationId: threadId, projectId: projectForRequest });
           }
-          plannedOperations = [fallbackOperation];
-          executionPlan = { ...(executionPlan || {}), mode: "create", leadStudio: "film", supportingStudios: [], preserveExistingAssets: false, researchRequired: false, operations: plannedOperations };
-          output = { ...(output || {}), response: "The AI planner did not return a usable work order, so NYX is using its built-in local Film timeline pipeline. It will attempt a real MP4 export without paid video services." };
+          plannedOperations = [...plannedOperations, fallbackOperation];
+          executionPlan = {
+            ...(executionPlan || {}),
+            mode: "create",
+            leadStudio: "film",
+            supportingStudios: [...new Set([...(executionPlan?.supportingStudios || []), ...plannedOperations.filter(operation => operation.studioId !== "film").map(operation => operation.studioId)])],
+            preserveExistingAssets: executionPlan?.preserveExistingAssets === true,
+            researchRequired: executionPlan?.researchRequired === true || plannedOperations.some(operation => operation.studioId === "research"),
+            operations: plannedOperations
+          };
+          output = { ...(output || {}), response: "NYX has added the local Film timeline operation alongside the supporting studio work. It will attempt a real MP4 export without paid video services." };
         }
       }
       if (!plannedOperations.length && /###\s*Operations|\*\*Operation:\*\*|asset:\/\//i.test(String(output?.response || ""))) {
