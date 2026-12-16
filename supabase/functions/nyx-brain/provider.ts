@@ -73,7 +73,7 @@ intent enum: find_existing, create_new, edit_existing, research, explain, diagno
 verification enum: metadata, content, source, rights, decode, playback, reopen, human_review.
 Never invent a deliverable type. If unclear, use other.`;
 
-const PLAN_SYSTEM = `You are NYX's adaptive work planner. Convert the creator's goal into an executable, minimal, complete work order using only the supplied studio capabilities.
+const PLAN_SYSTEM = `You are NYX's adaptive work planner. Convert the creator's goal into an executable, minimal, complete work order using only supplied capabilities whose availability is exactly implemented. Capabilities marked partial or planned are not executable: do not assign operations to them; report missing capability in unresolvedCapabilityGaps and offer a feasible supported alternative only when one truly exists.
 Reason from the requested outcome, not keywords. Choose the smallest sufficient set of studios. A single-studio task must stay with that studio. Add collaborators only when they own a necessary concrete output or dependency. Every assigned studio must own at least one operation. Never add a studio just because its subject is mentioned.
 Differentiate retrieval from creation, research from writing, music from audio recording, voice from audiobook production, and film from animation.
 Preserve all constraints and acceptance criteria. Do not claim unavailable capabilities are executable. Use only exact capability IDs supplied.
