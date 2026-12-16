@@ -940,7 +940,9 @@ test("Research discovery includes subject-focused memes, GIFs and playable media
   assert.match(core, /memes: "Find actual memes/);
   assert.match(core, /all: "Research this subject across credible independent sources/);
   assert.match(core, /Compare independent sources, capture publication dates and authors/);
-  assert.ok(research.includes('["memes","Memes & GIFs"]'));
+  assert.ok(research.includes("getNYXResearchAdapter(requestingStudioId)"));
+  assert.ok(research.includes("NYX Research Intelligence"));
+  assert.ok(!research.includes("Research material"));
   assert.ok(research.includes("<MediaSourceCard source={source}"));
   assert.ok(research.includes("research.summary"));
 });
