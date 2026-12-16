@@ -25,7 +25,7 @@ function mockClient({manifestFails=false}={}){
  return {calls,
   storage:{from:()=>({
    upload:async()=>{calls.uploaded=true;return {error:null};},
-   download:async()=>({data:new Blob([bytes]),error:null}),
+   download:async()=>({data:new Blob([readbackCorrupt?new Uint8Array([...bytes.slice(0,-1),bytes[bytes.length-1]^0xff]):bytes]),error:null}),
    createSignedUrl:async(_path,_ttl,options)=>({data:{signedUrl:options?.download?"https://signed.test/download":"https://signed.test/preview"},error:null}),
    remove:async()=>{calls.removed=true;return {error:null};}
   })},
@@ -61,6 +61,13 @@ test("unverified outputs are rejected before storage upload",async()=>{
  const client=mockClient();
  await assert.rejects(()=>saveVerifiedAsset(client,{...baseInput,verificationChecks:[{name:"decode",passed:false,detail:"failed"}]}),/cannot mark an asset complete/);
  assert.equal(client.calls.uploaded,false);
+});
+
+test("same-size storage corruption is rejected by the SHA-256 readback check",async()=>{
+ const client=mockClient({readbackCorrupt:true});
+ await assert.rejects(()=>saveVerifiedAsset(client,baseInput),/content does not match the original output hash/);
+ assert.equal(client.calls.assetDeleted,true);
+ assert.equal(client.calls.removed,true);
 });
 
 test("failed deliverable manifest rolls back the project asset and stored bytes",async()=>{
