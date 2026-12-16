@@ -134,6 +134,7 @@ function mediaUrlAllowed(value:string):URL|null{
 
 function sniffMedia(bytes:Uint8Array):{kind:ImportableMediaKind;mimeType:string;extension:string}|null{
   const ascii=(start:number,length:number)=>String.fromCharCode(...bytes.slice(start,start+length));
+  if(bytes.length>=12&&ascii(4,4)==="ftyp"&&/avif|avis/.test(ascii(8,4)))return {kind:"image",mimeType:"image/avif",extension:"avif"};
   if(bytes.length>=12&&ascii(4,4)==="ftyp"){
     const brand=ascii(8,4);
     return {kind:"video",mimeType:brand==="qt  "?"video/quicktime":"video/mp4",extension:brand==="qt  "?"mov":"mp4"};
@@ -181,7 +182,7 @@ export async function fetchVerifiedMediaBytes(
   if(!current)throw new Error("NYX can import media only from verified Wikimedia Commons or Internet Archive file hosts.");
   let response:Response|undefined;
   for(let redirects=0;redirects<=4;redirects++){
-    response=await fetcher(current.href,{method:"GET",redirect:"manual",headers:{Accept:"video/*,image/*,audio/*,application/octet-stream"}});
+    response=await fetcher(current.href,{method:"GET",redirect:"manual",signal:AbortSignal.timeout(45000),headers:{Accept:"video/*,image/*,audio/*,application/octet-stream"}});
     if([301,302,303,307,308].includes(response.status)){
       const location=response.headers.get("location");
       await response.body?.cancel();
@@ -227,7 +228,7 @@ export async function importDiscoveredMedia(client:any,input:{
       importedFrom:"nyx-brain-research-discovery",
       sourceUrl:input.source.url,sourceFileUrl:fetched.finalUrl,
       sourceTitle:input.source.title,sourcePublisher:input.source.publisher||input.source.domain,
-      sourceCreator:input.source.author||null,license,licenseUrl:input.source.rights.license||null,
+      sourceCreator:input.source.author||null,license,licenseUrl:input.source.rights.licenseUrl||null,
       attribution:input.source.rights.attribution||input.source.title,
       reuseStatus:rightsVerified?"catalogue-licence-identified":"permission-not-established",
       privateDraftOnly:!rightsVerified,
