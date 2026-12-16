@@ -1,5 +1,5 @@
 import type { StudioAdapter, StudioId } from "./contracts.ts";
-import { STUDIO_IDS, listCapabilities } from "./studio-catalog.ts";
+import { STUDIO_IDS, listCapabilities, findCapability } from "./studio-catalog.ts";
 
 const adapters = new Map<StudioId, StudioAdapter>();
 
@@ -10,6 +10,10 @@ export function registerStudioAdapter(adapter: StudioAdapter): void {
   const capabilityIds = new Set<string>();
   for (const capability of adapter.capabilities) {
     if (capability.studioId !== adapter.studioId) throw new Error(`Capability ${capability.id} belongs to another studio.`);
+    const charter=findCapability(capability.id);
+    if (!charter || charter.studioId !== adapter.studioId) throw new Error(`Capability ${capability.id} is not in the authoritative NYX studio catalogue.`);
+    if (capability.operationKinds.some(action=>!charter.operationKinds.includes(action))) throw new Error(`Adapter ${adapter.studioId} claims an operation outside the approved capability charter.`);
+    if (capability.outputKinds.some(kind=>!charter.outputKinds.includes(kind))) throw new Error(`Adapter ${adapter.studioId} claims an output outside the approved capability charter.`);
     if (capabilityIds.has(capability.id)) throw new Error(`Duplicate capability ${capability.id}.`);
     capabilityIds.add(capability.id);
   }
