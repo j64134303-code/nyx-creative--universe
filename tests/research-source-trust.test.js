@@ -38,7 +38,7 @@ test("universal research synthesizes inspected publisher evidence with source la
 });
 
 test("the original studio request returns the research synthesis without waiting for a second workspace request", () => {
-  assert.match(core, /research = await createResearchResult\(true, context, client\);[\\s\\S]{0,900}synthesizeResearchFindings\([\\s\\S]{0,260}research\.summary = synthesis\.summary/);
+  assert.match(core, /research = await createResearchResult\(true, context, client, false, true\);[\\s\\S]{0,900}synthesizeResearchFindings\([\\s\\S]{0,260}research\.summary = synthesis\.summary/);
   assert.match(core, /if \(research\.summary\) \{[\\s\\S]{0,180}## Research findings/);
   assert.match(core, /responseData\.response \+= `\\n\\n## Research findings/);
 });
