@@ -54,33 +54,47 @@ function safeHttpsUrl(value: string): boolean {
 export function createTavilyResearchProvider(input: {
   apiKey?: string;
   synthesize: (question: string, sources: ResearchSourceEvidence[]) => Promise<ResearchSynthesis>;
+  planQueries?: (request: ResearchRequest) => Promise<string[]>;
 }): ResearchDiscoveryProvider {
   const apiKey = input.apiKey || Deno.env.get("TAVILY_API_KEY") || "";
 
   return {
     async discover(request: ResearchRequest): Promise<DiscoveredSource[]> {
       if (!apiKey) throw new Error("Tavily research is not configured in this NYX runtime.");
-      const query = [request.task, request.purpose, "credible independent sources primary evidence publisher pages"].filter(Boolean).join(" ");
-      const response = await fetch("https://api.tavily.com/search", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(18000),
-        body: JSON.stringify({
-          api_key: apiKey,
-          query: query.slice(0, 1400),
-          search_depth: "advanced",
-          max_results: 20,
-          include_answer: false,
-          include_raw_content: false,
-          ...(request.freshness === "current" ? { days: 7 } : request.freshness === "recent" ? { days: 30 } : {})
-        })
-      });
-      if (!response.ok) throw new Error("Tavily search failed with HTTP " + response.status + ".");
-      const payload = await response.json() as { results?: TavilySearchResult[] };
-      return (Array.isArray(payload.results) ? payload.results : []).flatMap((item, index) => {
+      const queries = input.planQueries
+        ? await input.planQueries(request)
+        : [[request.task,request.purpose,"credible independent sources primary evidence publisher pages"].filter(Boolean).join(" ")];
+      const searchResults = await Promise.all(queries.slice(0,7).map(async query => {
+        const response = await fetch("https://api.tavily.com/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(18000),
+          body: JSON.stringify({
+            api_key: apiKey,
+            query: query.slice(0, 1400),
+            search_depth: "advanced",
+            max_results: 8,
+            include_answer: false,
+            include_raw_content: false,
+            ...(request.freshness === "current" ? { days: 7 } : request.freshness === "recent" ? { days: 30 } : {})
+          })
+        });
+        if (!response.ok) throw new Error("Tavily search failed with HTTP " + response.status + ".");
+        const payload = await response.json() as { results?: TavilySearchResult[] };
+        return Array.isArray(payload.results) ? payload.results : [];
+      }));
+      const merged = new Map<string,TavilySearchResult>();
+      for (const item of searchResults.flat()) {
+        const url = safeText(item.url,2000);
+        if (!url || !safeHttpsUrl(url)) continue;
+        const key = url.split("#")[0].replace(/\/$/,"").toLowerCase();
+        const previous = merged.get(key);
+        if (!previous || Number(item.score||0)>Number(previous.score||0)) merged.set(key,item);
+      }
+      return [...merged.values()].sort((a,b)=>Number(b.score||0)-Number(a.score||0)).slice(0,24).flatMap((item, index) => {
         const url = safeText(item.url, 2000);
         if (!url || !safeHttpsUrl(url)) return [];
-        const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+        const host = new URL(url).hostname.toLowerCase().replace(/^www\\./, "");
         return [{
           id: "tavily-" + index + "-" + btoa(url).replace(/[^a-z0-9]/gi, "").slice(0, 18),
           title: safeText(item.title, 300) || host,
@@ -96,6 +110,7 @@ export function createTavilyResearchProvider(input: {
       });
     },
 
+    async inspect(source: DiscoveredSource): Promise<InspectedSource> {
     async inspect(source: DiscoveredSource): Promise<InspectedSource> {
       const base: InspectedSource = {
         ...source,
