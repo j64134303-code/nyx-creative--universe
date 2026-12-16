@@ -7,13 +7,15 @@ export class WorkPlanError extends Error {
 
 export function validateWorkPlan(plan: Omit<WorkPlan, "executionWaves">): void {
   if (!plan.runId || !plan.intent?.goal?.trim()) throw new WorkPlanError("A run needs a goal and stable run ID.", "INVALID_GOAL");
-  if (!Array.isArray(plan.operations) || plan.operations.length === 0) throw new WorkPlanError("The planner produced no executable operations.", "EMPTY_PLAN");
+  if (!Array.isArray(plan.assignments) || !Array.isArray(plan.operations) || plan.operations.length === 0) throw new WorkPlanError("The planner produced no executable operations.", "EMPTY_PLAN");
   const ids = new Set<string>();
   for (const op of plan.operations) {
     if (!op.id || ids.has(op.id)) throw new WorkPlanError("Operation IDs must be present and unique.", "DUPLICATE_OPERATION");
     ids.add(op.id);
     const cap = findCapability(op.capabilityId);
     if (!cap || cap.studioId !== op.studioId) throw new WorkPlanError(`Capability ownership mismatch for ${op.id}.`, "CAPABILITY_OWNERSHIP");
+    if (!Array.isArray(op.dependsOn) || !Array.isArray(op.optionalDependencyIds) || !op.inputs || typeof op.inputs !== "object") throw new WorkPlanError(`Operation ${op.id} has malformed inputs or dependencies.`, "INVALID_OPERATION_SHAPE");
+    if (!cap.operationKinds.includes(op.action)) throw new WorkPlanError(`Action ${op.action} is not supported by capability ${cap.id}.`, "UNSUPPORTED_CAPABILITY_ACTION");
     if (!op.outputContract?.kind || !op.outputContract.description) throw new WorkPlanError(`Operation ${op.id} has no output contract.`, "MISSING_OUTPUT_CONTRACT");
     if (!Number.isFinite(op.timeoutMs) || op.timeoutMs < 1000 || op.timeoutMs > 900000) throw new WorkPlanError(`Operation ${op.id} has an invalid timeout.`, "INVALID_TIMEOUT");
     if (!op.idempotencyKey) throw new WorkPlanError(`Operation ${op.id} needs an idempotency key.`, "MISSING_IDEMPOTENCY_KEY");
