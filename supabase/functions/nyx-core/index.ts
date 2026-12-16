@@ -2841,7 +2841,7 @@ async function createResearchResult(
     const sources = [...commonsSources, ...archiveSources, ...tavilySources, ...tavilyImages]
       .filter((source, index, all) => all.findIndex(item => item.url === source.url) === index)
       .filter(source => !videoOnlySearch || source.resourceType === "video")
-      .filter(source => !memeSearch || source.isMeme === true || (context.message.toLowerCase().includes("and videos") && source.resourceType === "video"));
+      .filter(source => !memeSearch || source.isMeme === true || (/\b(?:and|plus|also)\b[\s\S]{0,30}\b(?:videos?|clips?)\b|\b(?:videos?|clips?)\b[\s\S]{0,30}\b(?:and|plus|also)\b/i.test(context.message) && source.resourceType === "video"))
       .slice(0, videoOnlySearch ? requestedVideoCount : 40);
 
     if (sources.length === 0) return unavailable;
