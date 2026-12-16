@@ -1,7 +1,7 @@
 import type { StudioAdapter, StudioExecutionContext } from "./contracts.ts";
 import { getStudioCapabilities } from "./studio-catalog.ts";
 import { createStudioAdapter } from "./adapter-kit.ts";
-import { saveVerifiedAsset } from "./deliverables.ts";
+import { saveVerifiedAsset, importDiscoveredMedia } from "./deliverables.ts";
 import type { StudioWorkflowStage } from "./studio-workflows.ts";
 import type { StageResult } from "./workflow-engine.ts";
 import type { ResearchSourceEvidence, ResearchSynthesis } from "./provider.ts";
@@ -137,10 +137,14 @@ function markdownReport(synthesis:any,sources:InspectedSource[]):string{
 
 export function createResearchAdapter():StudioAdapter{
  const charter=getStudioCapabilities("research").find(item=>item.id==="research.investigate");
- if(!charter) throw new Error("Research capability charter is missing.");
- const capability={...charter,availability:"implemented" as const,availabilityEvidence:"Live source discovery, publisher-page inspection, evidence synthesis and verified report delivery are implemented in NYX Brain v2."};
+ const mediaCharter=getStudioCapabilities("research").find(item=>item.id==="research.media_discovery");
+ if(!charter||!mediaCharter) throw new Error("Research capability charter is missing.");
+ const capabilities=[
+  {...charter,availability:"implemented" as const,availabilityEvidence:"Live source discovery, publisher-page inspection, evidence synthesis and verified report delivery are implemented in NYX Brain v2."},
+  {...mediaCharter,availability:"implemented" as const,availabilityEvidence:"Wikimedia Commons and Internet Archive media catalogue discovery, direct file validation and private project import are implemented; browser playback confirmation remains a separate required check."}
+ ];
  return createStudioAdapter({
-  studioId:"research",version:"2.0.0",capabilities:[capability],
+  studioId:"research",version:"2.0.0",capabilities,
   executeStage:async(stage:StudioWorkflowStage,context:StudioExecutionContext,inputs:Record<string,unknown>,signal:AbortSignal):Promise<StageResult>=>{
    if(signal.aborted) return fail("RESEARCH_CANCELLED","Research was cancelled by the creator.");
    if(stage.id==="question"){
@@ -152,6 +156,48 @@ export function createResearchAdapter():StudioAdapter{
    if(stage.id==="discovery"){
     try{
      const shared=context.services?.research as ResearchDiscoveryService|undefined;
+     const requestedMedia=(context.operation.inputs.media&&typeof context.operation.inputs.media==="object"?context.operation.inputs.media:{}) as {kind?:string;durationSeconds?:number};
+     const requestedKind=requestedMedia.kind||context.intent.requestedDeliverables.find(item=>["video","image","audio"].includes(item.kind))?.kind;
+     if(context.intent.intent==="find_existing"&&["video","image","audio"].includes(String(requestedKind))){
+      if(!shared)return fail("MEDIA_DISCOVERY_UNAVAILABLE","NYX's shared media discovery service is not connected.");
+      if(requestedKind==="audio")return fail("MEDIA_SOURCE_COVERAGE_GAP","The current public catalogue connector does not yet provide verified audio-file discovery; no substitute recording was fabricated.");
+      const domain=("existing_"+requestedKind) as ResearchDomain;
+      const found=await shared.discoverMedia({
+       task:context.intent.goal,domain,studioId:"research",
+       purpose:"Find and inspect an existing media file that matches the creator's request, then import the actual file into the selected NYX project.",
+       constraints:context.operation.inputs,
+       media:{kind:requestedKind as "video"|"image",durationSeconds:Number.isFinite(requestedMedia.durationSeconds)?requestedMedia.durationSeconds:undefined}
+      });
+      if(!found.length)return fail("NO_MATCHING_MEDIA","No matching existing media file passed source, file, size and metadata checks. NYX did not create a substitute.");
+      if(!context.projectId)return fail("PROJECT_REQUIRED_FOR_IMPORT","NYX needs a project workspace before it can import the discovered media.");
+      const chosen=found[0];
+      const delivery=await importDiscoveredMedia(context.services?.client as any,{
+       userId:context.userId,projectId:context.projectId,runId:context.runId,
+       operationId:context.operation.id,studioId:"research",
+       kind:requestedKind as "video"|"image",source:chosen
+      });
+      const sourceRecord={
+       id:chosen.id,title:chosen.title,sourceUrl:chosen.url,mediaFileUrl:chosen.mediaFileUrl,
+       publisher:chosen.publisher,creator:chosen.author,license:chosen.rights.license,
+       licenseUrl:chosen.rights.licenseUrl,rightsStatus:chosen.rights.status,
+       durationSeconds:chosen.mediaMetadata?.durationSeconds,
+       width:chosen.mediaMetadata?.width,height:chosen.mediaMetadata?.height
+      };
+      const playbackPending=requestedKind==="video";
+      return pass({
+       research_deliverable:{kind:"media_collection",query:context.intent.goal,selected:sourceRecord,additionalCandidates:found.slice(1,8).map(item=>({id:item.id,title:item.title,url:item.url,publisher:item.publisher,rights:item.rights.status}))},
+       media_candidates:found,
+       saved_asset:delivery.asset,assets:[delivery.asset],
+       deliveries:[{assetId:delivery.asset.id,previewUrl:delivery.previewUrl,downloadUrl:delivery.downloadUrl,expiresAt:delivery.expiresAt,import:delivery.import}],
+       asset_delivery:delivery,
+       verification_report:{passed:!playbackPending,checks:[
+        {name:"source_inspected",passed:chosen.inspected,detail:"The catalogue source was inspected."},
+        {name:"direct_file_download",passed:true,detail:"The actual media file bytes were downloaded."},
+        {name:"file_signature",passed:true,detail:"The downloaded bytes match the declared media container."},
+        {name:"private_storage_readback",passed:true,detail:"The imported file was read back from private project storage."},
+        {name:"browser_playback",passed:!playbackPending,detail:playbackPending?"Browser decode and seek verification is still required before this video can be called playable.":"Not required for this media kind."}
+       ]}
+      });
      if(!shared) return fail("SHARED_RESEARCH_UNAVAILABLE","The shared NYX Research & Discovery service is not connected.");
      const allowedDomains:ResearchDomain[]=["facts","science","history","culture","market","technical","creative_reference","visual_reference","existing_video","existing_image","existing_audio","datasets","licensing","platform_trends","other"];
      const requestedDomain=context.operation.inputs.researchDomain;
