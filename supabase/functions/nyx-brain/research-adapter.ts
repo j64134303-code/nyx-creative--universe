@@ -158,12 +158,13 @@ export function createResearchAdapter():StudioAdapter{
      const shared=context.services?.research as ResearchDiscoveryService|undefined;
      const requestedMedia=(context.operation.inputs.media&&typeof context.operation.inputs.media==="object"?context.operation.inputs.media:{}) as {kind?:string;durationSeconds?:number};
      const requestedKind=requestedMedia.kind||context.intent.requestedDeliverables.find(item=>["video","image","audio"].includes(item.kind))?.kind;
-     if(context.intent.intent==="find_existing"&&["video","image","audio"].includes(String(requestedKind))){
+     const isMediaRequest=context.intent.intent==="find_existing"&&["video","image","audio"].includes(String(requestedKind));
+     if(isMediaRequest){
       if(!shared)return fail("MEDIA_DISCOVERY_UNAVAILABLE","NYX's shared media discovery service is not connected.");
       if(requestedKind==="audio")return fail("MEDIA_SOURCE_COVERAGE_GAP","The current public catalogue connector does not yet provide verified audio-file discovery; no substitute recording was fabricated.");
-      const domain=("existing_"+requestedKind) as ResearchDomain;
+      const mediaDomain=("existing_"+requestedKind) as ResearchDomain;
       const found=await shared.discoverMedia({
-       task:context.intent.goal,domain,studioId:"research",
+       task:context.intent.goal,domain:mediaDomain,studioId:"research",
        purpose:"Find and inspect an existing media file that matches the creator's request, then import the actual file into the selected NYX project.",
        constraints:context.operation.inputs,
        media:{kind:requestedKind as "video"|"image",durationSeconds:Number.isFinite(requestedMedia.durationSeconds)?requestedMedia.durationSeconds:undefined}
@@ -199,12 +200,12 @@ export function createResearchAdapter():StudioAdapter{
        ]}
       });
      }
-     if(!shared) return fail("SHARED_RESEARCH_UNAVAILABLE","The shared NYX Research & Discovery service is not connected.");
+     if(!shared)return fail("SHARED_RESEARCH_UNAVAILABLE","The shared NYX Research & Discovery service is not connected.");
      const allowedDomains:ResearchDomain[]=["facts","science","history","culture","market","technical","creative_reference","visual_reference","existing_video","existing_image","existing_audio","datasets","licensing","platform_trends","other"];
      const requestedDomain=context.operation.inputs.researchDomain;
-     const domain=typeof requestedDomain==="string"&&allowedDomains.includes(requestedDomain as ResearchDomain)?requestedDomain as ResearchDomain:"other";
+     const researchDomain=typeof requestedDomain==="string"&&allowedDomains.includes(requestedDomain as ResearchDomain)?requestedDomain as ResearchDomain:"other";
      const evidence=await shared.investigate({
-      task:context.intent.goal,domain,studioId:"research",
+      task:context.intent.goal,domain:researchDomain,studioId:"research",
       purpose:"Conduct standalone evidence-led research: inspect independent publisher pages, compare claims and record uncertainty.",
       constraints:context.operation.inputs,requireIndependentSources:MIN_INDEPENDENT_SOURCES,
       freshness:context.operation.inputs.freshness==="current"?"current":context.operation.inputs.freshness==="recent"?"recent":"any"
@@ -218,7 +219,9 @@ export function createResearchAdapter():StudioAdapter{
       return fail("RESEARCH_EVIDENCE_INCOMPLETE",[...evidence.gaps,"Only "+candidates.length+" inspected source(s) were retained; at least three independent publishers are required."].join(" "));
      }
      return pass({source_candidates:candidates,shared_research_evidence:evidence});
-    }catch(error){return fail(failureCode(error),error instanceof Error?error.message:"Shared source discovery failed.",Boolean((error as any)?.retryable));}
+    }catch(error){
+     return fail(failureCode(error),error instanceof Error?error.message:"Shared source discovery failed.",Boolean((error as any)?.retryable));
+    }
    }
    if(stage.id==="inspection"){
     const candidates=Array.isArray(inputs.source_candidates)?inputs.source_candidates as InspectedSource[]:[];
