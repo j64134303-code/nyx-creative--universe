@@ -1437,7 +1437,7 @@ export default function App() {
                 savedProjects.length === 0 ? <div className="nyx-empty-chat"><p>No major projects yet.</p></div> :
                 savedProjects.map((project, index) => (
                   <div className="nyx-project-item" key={project.id}>
-                    <button type="button" onClick={() => selectSharedProject(project.id)} aria-pressed={activeSharedProjectId === project.id}>
+                    <button type="button" onClick={() => { selectSharedProject(project.id); openStudioWorkspace(findStudio(project.lead_studio_id) || STUDIOS[0]); }} aria-pressed={activeSharedProjectId === project.id}>
                       <span className="nyx-menu-number">{String(index + 1).padStart(2, "0")}</span>
                       <span><strong>{project.title || "Untitled project"}</strong><small>{project.lead_studio_id || "Creative project"} · {project.status || "active"}</small>{project.description ? <small>{project.description}</small> : null}</span>
                     </button>
