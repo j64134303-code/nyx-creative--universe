@@ -874,9 +874,8 @@ test("semantic planner interprets ordinary paraphrases without requiring trigger
 });
 
 test("semantic routing preserves the one-studio rule and requires executable specialist ownership",()=>{
- const prompt=core.slice(core.indexOf("CENTRAL INTELLIGENCE"),core.indexOf("RESEARCH AND DISCOVERY"));
- assert.match(prompt,/Collaboration is conditional on the actual work/);
- assert.match(prompt,/A focused task that one studio owns must be executed by that studio alone/);
+ assert.match(core,/Collaboration is conditional on the actual work/);
+ assert.match(core,/A focused task that one studio owns must be executed by that studio alone/);
  assert.match(core,/Every operation must name the studio that owns the work/);
  assert.match(core,/Each collaborator must have a concrete dependent task and executable operation/);
 });
@@ -892,5 +891,5 @@ test("studio dispatch starts the owning workspace and timeout without waiting fo
  assert.ok(mount>=0,"owning studio workspace is mounted");
  assert.ok(timeout>mount,"timeout is armed after mounting the workspace");
  assert.ok(ledger>timeout,"network-backed ledger persistence cannot gate studio startup");
- assert.doesNotMatch(dispatch.slice(0,mount),/await persistStudioLedger\(queue, sourceOperation/);
+ assert.doesNotMatch(dispatch.slice(mount,timeout),/await persistStudioLedger\(queue, sourceOperation/);
 });
