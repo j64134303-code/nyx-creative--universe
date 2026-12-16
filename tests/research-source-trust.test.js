@@ -115,7 +115,7 @@ test("archive video discovery retains uncertain catalogue candidates without mar
 
 test("explicit media imports do not require publisher article text", async () => {
   const workspace = await readFile(new URL("../src/studios/ResearchProductionWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /const candidates=\(nextResults\.sources\|\|\[\]\)\.filter\(source=>source\.downloadUrl&&source\.url&&mediaKind\(source\)\)/);
+  assert.match(workspace, /const mediaCandidates=operation\.parameters\?\.importMedia===true\?candidates\.filter\(source=>source\.downloadUrl&&source\.url&&mediaKind\(source\)\)/);
   assert.match(workspace, /import endpoint separately/);
 });
 
@@ -168,8 +168,8 @@ test("research runs in the requesting studio context and synthesizes for that st
 
 test("studio research is natural-language first and no longer asks for a media trigger category", async () => {
   const workspace = await readFile(new URL("../src/studios/ResearchProductionWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /getNYXResearchAdapter\(requestingStudioId\)/);
-  assert.match(workspace, /studioId:requestingStudioId,requestingStudioId/);
+  assert.match(workspace, /getNYXResearchAdapter\(effectiveRequestingStudioId\)/);
+  assert.match(workspace, /studioId:effectiveRequestingStudioId,requestingStudioId:effectiveRequestingStudioId/);
   assert.match(workspace, /Describe the topic in your own words/);
   assert.doesNotMatch(workspace, /Research material/);
 });
@@ -177,4 +177,16 @@ test("studio research is natural-language first and no longer asks for a media t
 test("studio research adapter context also shapes discovery queries", () => {
   assert.match(core, /Studio-specific research requirements: " \+ safeString\(body\.studioContext, 1800\)/);
   assert.match(core, /studioContext: safeString\(body\.studioContext, 1800\)/);
+});
+
+
+test("automatic research operations execute the real research service for the originating studio", async () => {
+  const workspace = await readFile(new URL("../src/studios/ResearchProductionWorkspace.jsx", import.meta.url), "utf8");
+  const studioWorkspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(studioWorkspace, /requestingStudioId: studioId/);
+  assert.match(workspace, /execution\?\.requestingStudioId\|\|requestingStudioId/);
+  assert.match(workspace, /action:"studio_research"/);
+  assert.match(workspace, /studioId:targetStudioId,requestingStudioId:targetStudioId/);
+  assert.match(workspace, /saveProjectAsset\(\{projectId,studioId:targetStudioId/);
+  assert.doesNotMatch(workspace, /const nextResults=execution\.output\?\.research/);
 });
