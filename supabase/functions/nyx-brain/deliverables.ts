@@ -45,6 +45,10 @@ function canPreview(mime: string): boolean {
  */
 export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Promise<AssetDelivery> {
   if (!input.projectId) throw new Error("A project is required before NYX can save a deliverable.");
+  const operationRecord=await client.from("nyx_brain_operations").select("id")
+    .eq("run_id",input.runId).eq("operation_key",input.operationId).eq("user_id",input.userId).maybeSingle();
+  if(operationRecord.error||!operationRecord.data?.id)throw new Error("NYX could not link this deliverable to its persisted Brain operation.");
+  const persistedOperationId=operationRecord.data.id;
   if (!input.bytes?.byteLength || input.bytes.byteLength > MAX_BYTES) throw new Error("Deliverable is empty or exceeds the current 50 MB project asset limit.");
   if (!input.mimeType?.trim()) throw new Error("A real MIME type is required for asset delivery.");
   if (!input.verificationChecks.length || input.verificationChecks.some(check=>!check.passed)) {
@@ -86,7 +90,7 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
       verifiedAt
     };
     const manifest = await client.from("nyx_brain_deliverables").insert({
-      run_id:input.runId,operation_id:input.operationId,project_asset_id:projectAssetId,user_id:input.userId,
+      run_id:input.runId,operation_id:persistedOperationId,project_asset_id:projectAssetId,user_id:input.userId,
       studio_id:input.studioId,deliverable_kind:input.kind,title:input.title,
       mime_type:input.mimeType,storage_bucket:BUCKET,storage_path:storagePath,
       byte_size:input.bytes.byteLength,provenance:input.provenance,verification,
