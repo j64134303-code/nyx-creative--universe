@@ -34,4 +34,4 @@ test("EPUB archive has a valid ZIP end record and stored mimetype",()=>{
  const result=execFileSync("unzip",["-t",path],{encoding:"utf8"});
  assert.match(result,/No errors detected/);
 });
-rmSync(dir,{recursive:true,force:true});
+test.after(()=>rmSync(dir,{recursive:true,force:true}));
