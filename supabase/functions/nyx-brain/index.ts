@@ -23,10 +23,13 @@ import { transcribeVoiceAttachments } from "./voice-input.ts";
 import { assessMediaContent } from "./media-content-verification.ts";
 
 // Register only the specialist capabilities that have real execution and verification tests.
-registerStudioAdapter(createFilmRetrievalAdapter());
+const artifactAdapters = createStudioArtifactAdapters();
+const filmDevelopmentAdapter = artifactAdapters.find(adapter => adapter.studioId === "film");
+if (!filmDevelopmentAdapter) throw new Error("Film development adapter was not registered.");
+registerStudioAdapter(combineStudioAdapters(createFilmRetrievalAdapter(), filmDevelopmentAdapter));
 registerStudioAdapter(combineStudioAdapters(createAudioRetrievalAdapter(), createAudioProductionAdapter()));
 registerStudioAdapter(createResearchAdapter());
-for (const adapter of createStudioArtifactAdapters()) registerStudioAdapter(adapter);
+for (const adapter of artifactAdapters) if (adapter.studioId !== "film") registerStudioAdapter(adapter);
 registerStudioAdapter(create3DModelAdapter());
 registerStudioAdapter(createVoiceAdapter(Deno.env.get("GROQ_API_KEY") || ""));
 registerStudioAdapter(combineStudioAdapters(createMusicCompositionAdapter(), createMusicMasteringAdapter()));
