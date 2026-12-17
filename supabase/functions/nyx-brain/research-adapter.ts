@@ -208,7 +208,8 @@ export function createResearchAdapter():StudioAdapter{
       task:context.intent.goal,domain:researchDomain,studioId:"research",
       purpose:"Conduct standalone evidence-led research: inspect independent publisher pages, compare claims and record uncertainty.",
       constraints:context.operation.inputs,requireIndependentSources:MIN_INDEPENDENT_SOURCES,
-      freshness:context.operation.inputs.freshness==="current"?"current":context.operation.inputs.freshness==="recent"?"recent":"any"
+      freshness:context.operation.inputs.freshness==="current"?"current":context.operation.inputs.freshness==="recent"?"recent":"any",
+      depth:context.operation.inputs.researchDepth==="quick"?"quick":context.operation.inputs.researchDepth==="deep"?"deep":context.operation.inputs.researchDepth==="exhaustive"?"exhaustive":"standard"
      });
      const candidates:InspectedSource[]=evidence.sources.map(source=>({
       id:source.id,title:source.title,url:source.url,domain:source.domain,
