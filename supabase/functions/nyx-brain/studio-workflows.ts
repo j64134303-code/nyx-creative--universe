@@ -62,7 +62,8 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
     studioId:"music",version:1,capabilities:["music.compose","music.mix_master"],
     stages:[
       s("brief","Interpret musical brief","understand","Determine mood, genre, tempo, key, structure, instrumentation, duration, vocal needs and use case.",["music_brief"],["musical_brief_complete"]),
-      s("reference","Research musical references","discover","Find reference material only when requested or useful; distinguish inspiration from copying.",["reference_notes"],["reference_provenance"],["brief"],"if_research_needed",false),
+      s("music_research","Research music and sound references","research","Research genre context, music theory, instrument references, sound sources, production techniques, rights and relevant music marketplaces when the task needs it.",["music_research"],["source_inspection","reference_relevance","rights_disclosed"],["brief"],"if_research_needed",false),
+      s("reference","Research musical references","discover","Find reference material only when requested or useful; distinguish inspiration from copying.",["reference_notes"],["reference_provenance"],["brief"],"if_existing_material",false),
       s("composition","Compose original music","create","Develop musical themes, harmony, melody, rhythm and arrangement.",["composition"],["musical_structure","originality"],["brief"]),
       s("arrangement","Arrange and render parts","assemble","Create supported instrument parts and separate stems.",["stems"],["timing","stem_integrity"],["composition"]),
       s("mix","Mix and master","edit","Balance tracks, apply processing and prepare the requested master.",["master_audio"],["peak","clipping","loudness"],["arrangement"]),
