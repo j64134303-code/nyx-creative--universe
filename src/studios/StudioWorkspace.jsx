@@ -4321,6 +4321,8 @@ export default function StudioWorkspace({
         {(studioId === "audio" || (studioExecution && hasStudioExecutionOperation(studioExecution, "audio"))) && <AudioProductionWorkspace
           execution={studioExecution && hasStudioExecutionOperation(studioExecution, "audio") ? {...studioExecution, studioId: "audio"} : null}
           projectId={studioExecution?.projectId || projectId}
+          projectAssets={projectAssets}
+          brainMode={import.meta.env.VITE_NYX_BRAIN_ENABLED === "true"}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
