@@ -49,6 +49,25 @@ test("Wavefront OBJ parser rejects a flat mesh that is not genuinely 3D",()=>{
  assert.equal(inspectWavefrontObj(flat).valid,false);
 });
 
+test("Wavefront OBJ parser rejects an oblique but coplanar surface",()=>{
+ const plane=`v 0 0 0
+v 1 0 1
+v 1 1 2
+v 0 1 1
+v 2 0 2
+v 2 1 3
+v 3 1 4
+v 3 0 3
+f 1 2 3 4
+f 5 6 7 8
+f 1 5 8 2
+f 2 8 7 3
+f 3 7 6 4
+f 4 6 5 1
+`;
+ assert.equal(inspectWavefrontObj(plane).valid,false);
+});
+
 test("Wavefront OBJ parser rejects missing vertex references",()=>{
  const invalid=cube.replace("f 1 2 3 4","f 1 2 3 99");
  assert.equal(inspectWavefrontObj(invalid).valid,false);
