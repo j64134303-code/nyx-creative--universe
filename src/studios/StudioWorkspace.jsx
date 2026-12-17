@@ -4051,7 +4051,7 @@ export default function StudioWorkspace({
                   if (!data?.success) throw new Error(data?.error || "NYX could not understand the source scenes.");
                   return data;
                 }}
-                onSaveExport={async file => {
+                onSaveExport={async (file, verification = {}) => {
                   const saved = await saveProjectAsset({ projectId: getExecutionProjectId(),
                     studioId: "film",
                     file,
@@ -4059,12 +4059,13 @@ export default function StudioWorkspace({
                     metadata: {
                       createdBy: "nyx-conversational-film-editor",
                       exportFormat: file.type,
-                      productionRunId: filmEditCommand?.productionRunId || filmEditCommand?.id || null
+                      productionRunId: filmEditCommand?.productionRunId || filmEditCommand?.id || null,
+                      ...verification
                     }
                   });
                   await handleStudioProjectAssetSaved(saved);
                   const productionRunId = filmEditCommand?.productionRunId;
-                  if (productionRunId && String(file.type || "").toLowerCase() === "video/mp4") {
+                  if (!filmEditCommand?.brainRunId && productionRunId && String(file.type || "").toLowerCase() === "video/mp4") {
                     const { error: filmLedgerError } = await supabase
                       .from("nyx_studio_execution_ledger")
                       .update({
@@ -4082,6 +4083,7 @@ export default function StudioWorkspace({
                   }
                   const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
                   setProjectAssets(refreshed);
+                  return refreshed.find(asset => asset.id === saved.id) || saved;
                 }}
                 onSaveVisual={async (file, metadata) => {
                   const saved = await saveProjectAsset({ projectId: getExecutionProjectId(), studioId: "film", file, assetType: "image", metadata });
