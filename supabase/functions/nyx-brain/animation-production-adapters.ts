@@ -65,7 +65,7 @@ function createAdapter(capabilityId:string,mode:"2d"|"3d",actions:string[]):Stud
      userId:ctx.userId,projectId:ctx.projectId,runId:ctx.runId,operationId:ctx.operation.id,
      studioId:"animation",kind:"animation",title:artifact.title,fileName:artifact.fileName.endsWith(".html")?artifact.fileName:artifact.fileName.replace(/\.[^.]+$/,"")+".html",
      mimeType:"text/html",bytes,
-     metadata:{generator:"nyx-animation-scene-engine",capabilityId,mode,action:ctx.operation.action,qualityNotes:artifact.qualityNotes},
+     metadata:{generator:"nyx-animation-scene-engine",artifactType:mode==="2d"?"animated_html":"rigged_3d_html",capabilityId,mode,action:ctx.operation.action,qualityNotes:artifact.qualityNotes},
      provenance:{sourceOperationId:ctx.operation.id,studioId:"animation",sourceType:"generated",checks:["scene_generation",...inspection.checks.filter(item=>item.passed).map(item=>item.name)]},
      verificationChecks:inspection.checks
     });
