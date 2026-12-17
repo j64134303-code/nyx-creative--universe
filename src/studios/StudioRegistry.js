@@ -100,9 +100,12 @@ export const STUDIO_REGISTRY = [
     id: "games",
     name: "Game Development Studio",
     category: "Interactive Production",
-    purpose: "Lead end-to-end creation of games and interactive entertainment across genres, scales, worlds and platforms. Accept natural-language ideas, invent missing mechanics and coordinate specialist studios only when the project genuinely needs them.",
+    purpose: "Lead end-to-end creation of games and interactive entertainment across genres, scales, worlds and platforms. Turn movies, television series, songs, music videos, documentaries, books, real histories, dreams and original imaginations into playable experiences. Accept natural-language ideas, invent missing mechanics and coordinate specialist studios only when the project genuinely needs them.",
     capabilities: [
       "Broad genre creation: action, adventure, open-world, RPG, shooter, tactical combat, survival, horror, stealth, racing, sports, simulation, strategy, sandbox, puzzle, rhythm, music, mystery, detective, fighting, management, life simulation, cooperative and multiplayer",
+      "Creative Adaptation & Imagination: transform movies, television series, songs, music videos, documentaries, books, comics, podcasts, historical events, artwork, dreams and creator imaginations into playable games",
+      "Adaptation directions: interactive retellings, expanded universes, alternate timelines, play-as-character, survival under source-world rules, investigations, rhythm experiences, educational simulations and original inspired-by worlds",
+      "Translate source themes, tone, emotional arcs, facts and creator intent into player roles, world rules, scenes, choices, objectives, mechanics and multiple endings",
       "Interactive entertainment: cinematic games, interactive films, episodic series, song-driven experiences, fictional-universe adaptations and experimental formats",
       "World and level design: cities, interiors, landscapes, islands, planets, dungeons, arenas, streaming worlds and interactive ecosystems",
       "Characters and creatures: player characters, NPCs, animals, monsters, aliens, personalities, relationships, AI behaviours and progression",
@@ -118,6 +121,7 @@ export const STUDIO_REGISTRY = [
       "Audience and market research",
       "Comparable releases and current storefront requirements",
       "Licensing, third-party assets and adaptation permissions",
+      "Source-specific research and fact checks for documentaries and history; theme and mood analysis for songs; adaptation-rights checks for protected movies, series, books and music",
       "Accessibility, age ratings, privacy and monetization rules"
     ],
     collaborators: ["characters", "animation", "music", "audio", "books", "voice", "film", "marketing", "research"],
