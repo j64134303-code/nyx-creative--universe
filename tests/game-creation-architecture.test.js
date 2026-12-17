@@ -142,5 +142,5 @@ test("engine planning selects extensible adapters from inferred game systems", (
   assert.ok(ids.includes("multiplayer-services"));
   assert.ok(ids.includes("native-platform-builds"));
   assert.ok(plan.some(adapter => adapter.id === "nyx-canvas-2d" && adapter.ready));
-  assert.ok(plan.some(adapter => adapter.id === "webgl-3d-engine" && !adapter.ready));
+  assert.ok(plan.some(adapter => adapter.id === "webgl-3d-engine" && adapter.ready));
 });
