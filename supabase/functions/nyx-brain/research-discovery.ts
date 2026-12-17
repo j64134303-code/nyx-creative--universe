@@ -67,10 +67,10 @@ const STUDIO_RESEARCH_LENSES:Record<StudioId,string>={
 };
 export function studioResearchGuidance(studioId:StudioId):string{return STUDIO_RESEARCH_LENSES[studioId];}
 
-function domainKey(url:string):string{try{return new URL(url).hostname.toLowerCase().replace(/^www\\./,"");}catch{return "";}}
+function domainKey(url:string):string{try{return new URL(url).hostname.toLowerCase().replace(/^www\./,"");}catch{return "";}}
 function validateCandidate(source:DiscoveredSource):boolean{return Boolean(source.id&&source.title?.trim()&&source.url?.startsWith("https://")&&domainKey(source.url));}
 function independentCount(sources:InspectedSource[]):number{return new Set(sources.map(source=>domainKey(source.url)).filter(Boolean)).size;}
-function canonicalUrl(url:string):string{return url.split("#")[0].replace(/\\/$/,"").toLowerCase();}
+function canonicalUrl(url:string):string{return url.split("#")[0].replace(/\/$/,"").toLowerCase();}
 function researchLimits(request:ResearchRequest){
   const depth=request.depth||"standard";
   return depth==="quick"?{rounds:1,sources:8,required:1}:depth==="exhaustive"?{rounds:4,sources:40,required:Math.max(5,request.requireIndependentSources||5)}:depth==="deep"?{rounds:3,sources:30,required:Math.max(4,request.requireIndependentSources||4)}:{rounds:2,sources:18,required:Math.max(3,request.requireIndependentSources||3)};
