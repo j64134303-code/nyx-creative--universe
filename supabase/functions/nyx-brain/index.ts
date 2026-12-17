@@ -11,11 +11,13 @@ import { createCommonsArchiveMediaProvider } from "./media-discovery-provider.ts
 import { createOpenStreetMapPlacesProvider } from "./places-discovery-provider.ts";
 import { createResearchAdapter } from "./research-adapter.ts";
 import { createFilmRetrievalAdapter } from "./film-retrieval-adapter.ts";
+import { createAudioRetrievalAdapter } from "./audio-retrieval-adapter.ts";
 import { transcribeVoiceAttachments } from "./voice-input.ts";
 import { assessMediaContent } from "./media-content-verification.ts";
 
 // Register only the specialist capabilities that have real execution and verification tests.
 registerStudioAdapter(createFilmRetrievalAdapter());
+registerStudioAdapter(createAudioRetrievalAdapter());
 registerStudioAdapter(createResearchAdapter());
 
 const ALLOWED_ORIGINS = new Set([
