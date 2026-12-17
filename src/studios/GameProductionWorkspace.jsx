@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
+import { supabase } from "../lib/supabase";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function injectGameSelfTestBridge(source){
@@ -13,13 +14,15 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
  const handledExecution=useRef("");
  const gameFrameRef=useRef(null);
  const [runtimeCheck,setRuntimeCheck]=useState(null);
+ const [brainGameAssetId,setBrainGameAssetId]=useState(null);
  useEffect(()=>{
   if(!brainMode||!projectId)return;
   let cancelled=false;
   const asset=[...(projectAssets||[])].filter(item=>
    item.mime_type==="text/html"&&item.metadata?.artifactType==="playable_html"&&item.signedUrl
   ).sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))[0];
-  if(!asset){setPreviewHtml("");setPreview(false);setStatus("Your saved playable game will appear here after NYX finishes creating it.");return;}
+  if(!asset){setBrainGameAssetId(null);setPreviewHtml("");setPreview(false);setStatus("Your saved playable game will appear here after NYX finishes creating it.");return;}
+  setBrainGameAssetId(asset.id);
   (async()=>{
    try{
     const response=await fetch(asset.signedUrl);
@@ -39,22 +42,39 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[preview,setPreview]=useState(false),[previewHtml,setPreviewHtml]=useState("");
  const options=useMemo(()=>({title,mode,instructions,difficulty,playerColor,goalColor}),[title,mode,instructions,difficulty,playerColor,goalColor]);
  useEffect(()=>{
-  const handleMessage=event=>{
+  const handleMessage=async event=>{
    if(event.source!==gameFrameRef.current?.contentWindow)return;
    if(event.data?.type==="NYX_GAME_SELF_TEST_RESULT"){
     const report=event.data.report||{};
     const required=["canvasReady","controlsReady","gameLoopReady","stateTransitions","restartWorks"];
     const passed=required.every(key=>report[key]===true);
-    setRuntimeCheck({passed,report});
-    setStatus(passed?"Browser self-test passed: canvas, controls, game loop, progression and restart were exercised.":"Browser self-test failed. One or more playable-game checks did not pass.");
+    setRuntimeCheck({passed,report,saving:true});
+    try{
+     if(!brainGameAssetId)throw new Error("The saved game asset ID is not available.");
+     const {data,error}=await supabase.functions.invoke("nyx-brain",{body:{action:"confirm_game_runtime",assetId:brainGameAssetId,report}});
+     if(error||data?.error||data?.success!==true)throw new Error(data?.error||error?.message||"NYX could not save the runtime report.");
+     setRuntimeCheck({passed,report,persisted:true});
+     setStatus(passed?"Browser self-test passed and its report was saved to the Brain deliverable.":"Browser self-test failed; the failure report was saved to the Brain deliverable.");
+    }catch(error){
+     setRuntimeCheck({passed,report,persisted:false,error:error.message||"Runtime report could not be saved."});
+     setStatus("Browser self-test "+(passed?"passed":"failed")+", but its report could not be saved: "+(error.message||"unknown error"));
+    }
    }else if(event.data?.type==="NYX_GAME_SELF_TEST_ERROR"){
-    setRuntimeCheck({passed:false,error:String(event.data.message||"Game self-test failed.")});
+    const report={canvasReady:false,controlsReady:false,gameLoopReady:false,stateTransitions:false,restartWorks:false,error:String(event.data.message||"Game self-test failed.")};
+    setRuntimeCheck({passed:false,report,saving:true});
+    try{
+     if(!brainGameAssetId)throw new Error("The saved game asset ID is not available.");
+     const {data,error}=await supabase.functions.invoke("nyx-brain",{body:{action:"confirm_game_runtime",assetId:brainGameAssetId,report}});
+     if(error||data?.error||data?.success!==true)throw new Error(data?.error||error?.message||"NYX could not save the runtime report.");
+     setRuntimeCheck({passed:false,report,persisted:true});
+    }catch(error){setRuntimeCheck({passed:false,report,persisted:false,error:error.message||"Runtime report could not be saved."});}
     setStatus("Browser self-test failed: "+String(event.data.message||"Game self-test failed."));
    }
   };
   window.addEventListener("message",handleMessage);
   return()=>window.removeEventListener("message",handleMessage);
- },[]);
+ },[brainGameAssetId]);
+
  const requestGameSelfTest=()=>{
   setRuntimeCheck({running:true});
   setStatus("Running the saved game's browser self-test…");
@@ -144,7 +164,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
  </>}
  {preview&&<iframe ref={gameFrameRef} className="nyx-game-preview" title={title+" playable preview"} sandbox="allow-scripts" srcDoc={brainMode?previewHtml||html:previewHtml||html} onLoad={brainMode?requestGameSelfTest:undefined}/>}
  {brainMode&&previewHtml&&<a href={projectAssets.find(item=>item.mime_type==="text/html"&&item.metadata?.artifactType==="playable_html")?.signedUrl||undefined} download={title+".html"} style={{display:"inline-block",marginTop:8,color:"#d9b8ff"}}>Download saved game</a>}
- {brainMode&&runtimeCheck&&<div className={runtimeCheck.passed?"nyx-game-status":"nyx-game-error"} role="status">{runtimeCheck.running?"Browser self-test running…":runtimeCheck.passed?"Runtime verification passed.":runtimeCheck.error||"Runtime verification did not pass."}</div>}
+ {brainMode&&runtimeCheck&&<div className={runtimeCheck.passed?"nyx-game-status":"nyx-game-error"} role="status">{runtimeCheck.running?"Browser self-test running…":runtimeCheck.saving?"Saving runtime report…":runtimeCheck.passed&&runtimeCheck.persisted?"Browser self-test passed and report saved.":runtimeCheck.passed?"Browser self-test passed locally; "+(runtimeCheck.error||"report not saved.") :runtimeCheck.error||"Runtime verification did not pass."}</div>}
  {brainMode&&preview&&<button type="button" onClick={requestGameSelfTest}>Run game self-test again</button>}
  {error&&<div className="nyx-game-error" role="alert">{error}</div>}{status&&<div className="nyx-game-status" role="status">{status}</div>}
  </section>;
