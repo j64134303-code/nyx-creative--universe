@@ -1,6 +1,7 @@
 import type { StudioAdapter, StudioExecutionContext, StudioOperationResult, StudioCapability } from "./nyx-brain/contracts.ts";
 import { getStudioCapabilities } from "./nyx-brain/studio-catalog.ts";
 import { saveVerifiedAsset } from "./nyx-brain/deliverables.ts";
+import { researchForStudio, type ResearchDiscoveryService } from "./nyx-brain/research-discovery.ts";
 
 type Model={generateStudioArtifact(input:any):Promise<{title:string;content:string}>};
 function failed(ctx:StudioExecutionContext,code:string,message:string):StudioOperationResult{
@@ -37,7 +38,20 @@ export function createAudiobookAdapter():StudioAdapter{
    if(!ctx.projectId)return failed(ctx,"PROJECT_REQUIRED","A project is required to save the audiobook.");
    const key=Deno.env.get("GROQ_API_KEY")||"";if(!key)return failed(ctx,"AUDIOBOOK_TTS_NOT_CONFIGURED","GROQ_API_KEY is not configured; NYX cannot produce audiobook audio yet.");
    const model=ctx.services?.model as Model|undefined;if(!model?.generateStudioArtifact)return failed(ctx,"AUDIOBOOK_SCRIPT_ENGINE_UNAVAILABLE","The narration script engine is unavailable.");
-   const manuscript=await model.generateStudioArtifact({studioId:"audiobooks",studioName:"Audiobook Production",capability:capability.id,goal:ctx.intent.goal,outputKind:"document",action:ctx.operation.action,constraints:{...ctx.operation.inputs,creatorConstraints:ctx.intent.constraints},projectInputs:ctx.inputs});
+   let evidence:unknown;
+   if(ctx.operation.inputs.researchNeeded===true){
+    const research=ctx.services?.research as ResearchDiscoveryService|undefined;
+    const domain=ctx.operation.inputs.researchDomain==="market"?"market":ctx.operation.inputs.researchDomain==="licensing"?"licensing":"technical";
+    const found=await researchForStudio(research,{task:ctx.intent.goal,domain,studioId:"audiobooks",
+     purpose:"Research audiobook narration standards, pronunciation, accessibility, distribution formats, licensing and creator marketplace terms relevant to this audiobook.",
+     constraints:ctx.operation.inputs,requireIndependentSources:3,
+     freshness:ctx.operation.inputs.freshness==="current"?"current":ctx.operation.inputs.freshness==="recent"?"recent":"any",
+     depth:ctx.operation.inputs.researchDepth==="exhaustive"?"exhaustive":ctx.operation.inputs.researchDepth==="deep"?"deep":"standard"});
+    if(found.status==="unavailable"||!found.evidence)return failed(ctx,"AUDIOBOOK_RESEARCH_FAILED",found.message||"Audiobook research could not be completed.");
+    if(found.evidence.gaps.length)return failed(ctx,"AUDIOBOOK_RESEARCH_INCOMPLETE",found.evidence.gaps.join(" "));
+    evidence=found.evidence;
+   }
+   const manuscript=await model.generateStudioArtifact({studioId:"audiobooks",studioName:"Audiobook Production",capability:capability.id,goal:ctx.intent.goal,outputKind:"document",action:ctx.operation.action,constraints:{...ctx.operation.inputs,creatorConstraints:ctx.intent.constraints},researchEvidence:evidence,projectInputs:ctx.inputs});
    const text=manuscript.content.replace(/<[^>]*>/g," ").replace(/^#+\s*/gm,"").replace(/[*_#>-]/g," ").replace(/\s+/g," ").trim();
    if(text.length<250)return failed(ctx,"AUDIOBOOK_SCRIPT_TOO_SHORT","The narration script is too short to create a complete audiobook.");
    const parts:ReturnType<typeof pcmChunk>[]=[];
