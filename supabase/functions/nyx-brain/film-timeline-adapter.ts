@@ -84,7 +84,7 @@ export function createFilmTimelineAdapter():StudioAdapter{
       sceneCount:timeline.scenes.length,sourceAssetIds:sourceIds,clientRenderer:"FilmTimelineEditor"},
      provenance:{sourceOperationId:ctx.operation.id,studioId:"film",sourceType:"derived",checks:["source_asset_ownership","semantic_scene_direction","timeline_validation"]},
      verificationChecks:inspected.checks});
-    const filmCommand={id:crypto.randomUUID(),productionRunId:ctx.runId,prompt:ctx.intent.goal,title:timeline.title,
+    const filmCommand={id:crypto.randomUUID(),productionRunId:ctx.runId,brainRunId:ctx.runId,brainOperationKey:ctx.operation.id,prompt:ctx.intent.goal,title:timeline.title,
      targetDuration:timeline.durationSeconds,aspectRatio:timeline.aspectRatio,autoDirector:true,preserveTimeline:false,
      sourceAssetIds:sourceIds,audioAssetIds:modelAssets.filter(asset=>asset.kind==="audio").map(asset=>asset.id),scenePlan:timeline.scenes,soundtrackBrief:timeline.soundtrackBrief,soundEffects:timeline.soundEffects,
      timelineProjectAssetId:saved.asset.id,timelineProject};
