@@ -1752,7 +1752,7 @@ export default function App() {
             </span>
           </div>
 
-          <EngineConnectionsPanel user={user} />
+          <EngineConnectionsPanel user={user} brainMode={import.meta.env.VITE_NYX_BRAIN_ENABLED === "true"} />
 
           {user && (
             <button className="nyx-action-button" onClick={handleSignOut}>
