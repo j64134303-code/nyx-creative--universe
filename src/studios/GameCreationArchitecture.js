@@ -53,7 +53,7 @@ export function inferGameCapabilities(brief = "", input = {}) {
   const source = [brief, ...(Array.isArray(input.mechanics) ? input.mechanics : [input.mechanics || ""]), ...(Array.isArray(input.features) ? input.features : [input.features || ""])].join(" ");
   const has = pattern => pattern.test(source);
   return {
-    threeDimensional: Boolean(input.requires3D) || has(/\b(3d|first.?person|third.?person|over.?the.?shoulder|realistic.?world)\b/i),
+    threeDimensional: Boolean(input.requires3D) || has(/\b(3d|first.?person|third.?person|over.?the.?shoulder|realistic.?world|open.?world|massive world|large world)\b/i),
     openWorld: has(/\b(open.?world|massive world|large world|free.?roam|seamless world)\b/i),
     multiplayer: Boolean(input.multiplayer) || has(/\b(multiplayer|co.?op|cooperative|online match|players together)\b/i),
     combat: has(/\b(combat|fight|battle|shooter|weapon|enemy|boss)\b/i),
