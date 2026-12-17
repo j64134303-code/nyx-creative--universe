@@ -157,3 +157,11 @@ test("GTA-style references infer an original open-world 3D game system set", () 
   assert.equal(spec.capabilities.narrative, true);
   assert.match(buildGameProductionPlan(spec), /original characters, maps, missions/);
 });
+
+test("multiplayer game concepts can get an offline 2D vertical slice without claiming online play", () => {
+  const spec = createGameProjectSpec({ genre: "shooter", multiplayer: true, platforms: ["browser"] });
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(assessment.browser2DStarterAvailable, true);
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.ok(assessment.adapterRequirements.some(item => item.includes("networking")));
+});
