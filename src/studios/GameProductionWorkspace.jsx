@@ -5,6 +5,7 @@ import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
 import { createGame3DHtml } from "./Game3DEngine.js";
 import { createGameAdaptationHtml } from "./GameAdaptationEngine.js";
 import { createGameProjectSpec, assessGameBuildRequirements, buildGameProductionPlan, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
+import { GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function fileName(value){return String(value||"nyx-game").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,65)||"nyx-game";}
@@ -12,6 +13,7 @@ async function saveGameSupportFiles({projectId,spec,assessment,execution,onProje
  const base=fileName(spec.title);
  const records=[
   {name:base+"-project-spec.json",content:JSON.stringify({spec,buildAssessment:assessment},null,2),type:"application/json",deliverableType:"game-project-spec"},
+  {name:base+"-runtime-systems.json",content:JSON.stringify({runtimeSystems:spec.runtimeSystems||[],catalog:GAME_RUNTIME_SYSTEMS},null,2),type:"application/json",deliverableType:"game-runtime-systems"},
   {name:base+"-production-blueprint.md",content:buildGameProductionPlan(spec,assessment),type:"text/markdown;charset=utf-8",deliverableType:"game-production-blueprint"},
   {name:base+"-player-guide.md",content:buildGamePlayerGuide(spec),type:"text/markdown;charset=utf-8",deliverableType:"game-player-guide"},
   {name:base+"-publishing-plan.md",content:buildGamePublishingPlan(spec),type:"text/markdown;charset=utf-8",deliverableType:"game-publishing-plan"}
