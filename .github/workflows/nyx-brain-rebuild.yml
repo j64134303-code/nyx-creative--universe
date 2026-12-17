@@ -1,0 +1,58 @@
+name: NYX Brain Rebuild Quality
+on:
+  push:
+    branches:
+      - rebuild/nyx-intelligence-core
+  pull_request:
+    branches:
+      - rebuild/nyx-intelligence-core
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-new-brain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Parse new NYX Brain
+        run: |
+          npx esbuild supabase/functions/nyx-brain/index.ts --bundle --format=esm --platform=neutral --external:npm:* --outfile=/tmp/nyx-brain-check.js
+          npx esbuild supabase/functions/nyx-brain/media-discovery-provider.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-media-check.js
+          npx esbuild supabase/functions/nyx-brain/media-content-verification.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-media-vision-check.js
+          npx esbuild supabase/functions/nyx-brain/places-discovery-provider.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-places-check.js
+          npx esbuild supabase/functions/nyx-brain/audio-retrieval-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-audio-retrieval-check.js
+          npx esbuild supabase/functions/nyx-brain/audio-dsp.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-audio-dsp-check.js
+          npx esbuild supabase/functions/nyx-brain/audio-production-adapters.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-audio-production-check.js
+          npx esbuild supabase/functions/nyx-brain/animation-production-adapters.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-animation-production-check.js
+          npx esbuild supabase/functions/nyx-brain/character-reference-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-character-reference-check.js
+          npx esbuild supabase/functions/nyx-brain/composite-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-composite-adapter-check.js
+          npx esbuild supabase/functions/nyx-brain/epub-builder.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-epub-builder-check.js
+          npx esbuild supabase/functions/nyx-brain/book-epub-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-book-epub-adapter-check.js
+          npx esbuild supabase/functions/nyx-brain/marketing-visual-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-marketing-visual-check.js
+          npx esbuild supabase/functions/nyx-brain/film-retrieval-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-film-retrieval-check.js
+          npx esbuild supabase/functions/nyx-brain/film-timeline-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-film-timeline-check.js
+          npx esbuild supabase/functions/nyx-brain/voice-input.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-voice-input-check.js
+          npx esbuild supabase/functions/nyx-brain/3d-model-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-3d-model-check.js
+          npx esbuild supabase/functions/nyx-brain/voice-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-voice-check.js
+          npx esbuild supabase/functions/nyx-brain/provider.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-provider-check.js
+      - name: Parse studio contracts and scheduler
+        run: |
+          npx esbuild supabase/functions/nyx-brain/research-discovery.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-research-discovery-check.js
+          npx esbuild supabase/functions/nyx-brain/studio-workflows.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-studio-workflows-check.js
+          npx esbuild supabase/functions/nyx-brain/studio-catalog.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-catalog-check.js
+          npx esbuild supabase/functions/nyx-brain/scheduler.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-scheduler-check.js
+          npx esbuild supabase/functions/nyx-brain/workflow-engine.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-workflow-check.js
+          npx esbuild supabase/functions/nyx-brain/orchestrator.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-orchestrator-check.js
+          npx esbuild supabase/functions/nyx-brain/intent-validation.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-intent-validation-check.js
+          npx esbuild supabase/functions/nyx-brain/deliverables.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-delivery-check.js
+          npx esbuild supabase/functions/nyx-brain/run-repository.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-repository-check.js
+          npx esbuild supabase/functions/nyx-brain/adapter-kit.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-adapter-kit-check.js
+      - name: Test the new NYX Brain planning contracts
+        run: node --test tests/nyx-brain-intent-validation.test.js tests/nyx-brain-graph.test.js tests/nyx-brain-workflows.test.js tests/nyx-brain-scheduler.test.js tests/nyx-brain-delivery.test.js tests/nyx-brain-adapter-kit.test.js tests/nyx-brain-research-provider.test.js tests/nyx-brain-deep-research.test.js tests/nyx-brain-media-discovery.test.js tests/nyx-brain-media-content-verification.test.js tests/nyx-brain-places-discovery.test.js tests/nyx-brain-media-import.test.js tests/nyx-brain-research-adapter-media.test.js tests/nyx-brain-film-retrieval-adapter.test.js tests/nyx-brain-audio-retrieval-adapter.test.js tests/nyx-brain-audio-dsp.test.js tests/nyx-brain-studio-components.test.js tests/nyx-brain-epub-builder.test.js tests/nyx-brain-all-studios-registration.test.js tests/nyx-brain-music-renderer.test.js tests/nyx-brain-schema-contract.test.js tests/nyx-brain-voice-input.test.js tests/nyx-brain-studio-artifact-engines.test.js tests/nyx-brain-ui-isolation.test.js tests/nyx-3d-model-engine.test.js tests/nyx-voice-engine.test.js
+      - name: Build existing app without deployment
+        run: npm run build

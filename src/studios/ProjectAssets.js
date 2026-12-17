@@ -210,6 +210,86 @@ export async function verifyResearchMediaPlayback(asset) {
   return { ...updated, signedUrl: signed.signedUrl, durationSeconds };
 }
 
+/** Finalize a NYX Brain media operation only after the saved video passes browser decode and seek checks. */
+export async function verifyBrainMediaPlayback(asset, { runId, operationKey } = {}) {
+  if (!runId || !operationKey) throw new Error("NYX needs the execution run and operation to complete media verification.");
+  const verified = await verifyResearchMediaPlayback(asset);
+  const frames = await sampleVideoFrames(verified.signedUrl, verified.durationSeconds);
+  const { data, error } = await supabase.functions.invoke("nyx-brain", {
+    body: { action: "confirm_media_playback", assetId: verified.id, runId, operationKey, frames }
+  });
+  if (error) throw new Error(error.message || "The video plays, but NYX could not finalize its Brain operation.");
+  if (!data?.success || data.playbackVerified !== true || data.contentVerified !== true) {
+    throw new Error(data?.error || "The saved video plays, but NYX could not visually confirm that it contains the requested subject.");
+  }
+  return { ...verified, brainVerification: data };
+}
+
+
+async function sampleVideoFrames(url, durationSeconds) {
+  if (!url || !Number.isFinite(Number(durationSeconds)) || Number(durationSeconds) <= 0) {
+    throw new Error("NYX needs a playable saved video before checking its visual content.");
+  }
+  const video = document.createElement("video");
+  video.crossOrigin = "anonymous";
+  video.preload = "auto";
+  video.muted = true;
+  video.playsInline = true;
+  video.src = url;
+  const waitFor = (eventName, timeoutMs = 12000) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => finish(new Error("NYX could not sample the saved video's frames.")), timeoutMs);
+    const finish = error => {
+      clearTimeout(timer);
+      video.removeEventListener(eventName, onReady);
+      video.removeEventListener("error", onError);
+      if (error) reject(error); else resolve();
+    };
+    const onReady = () => finish();
+    const onError = () => finish(new Error("The saved video could not be decoded for visual inspection."));
+    video.addEventListener(eventName, onReady, { once: true });
+    video.addEventListener("error", onError, { once: true });
+  });
+  try {
+    await waitFor("loadedmetadata");
+    const duration = Number(video.duration);
+    if (!Number.isFinite(duration) || duration <= 0) throw new Error("The saved video has no usable duration.");
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 512 / Math.max(video.videoWidth || 512, video.videoHeight || 512));
+    canvas.width = Math.max(1, Math.round((video.videoWidth || 512) * scale));
+    canvas.height = Math.max(1, Math.round((video.videoHeight || 512) * scale));
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) throw new Error("NYX could not prepare a frame for visual inspection.");
+    const points = [...new Set([Math.min(0.1, duration * 0.05), duration * 0.5, Math.max(0.1, duration * 0.9)])];
+    const frames = [];
+    for (const timestampSeconds of points) {
+      const target = Math.min(Math.max(0, timestampSeconds), Math.max(0, duration - 0.08));
+      if (Math.abs(video.currentTime - target) > 0.03) {
+        const seeked = waitFor("seeked");
+        video.currentTime = target;
+        await seeked;
+      }
+      if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+        await waitFor("loadeddata");
+      }
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const imageDataUrl = canvas.toDataURL("image/jpeg", 0.62);
+      if (imageDataUrl.length > 620000) throw new Error("A sampled video frame is too large for NYX visual inspection.");
+      frames.push({ timestampSeconds: target, imageDataUrl });
+    }
+    return frames;
+  } catch (error) {
+    const message = String(error?.message || "The video could not be visually inspected.");
+    if (/tainted|cross-origin|security/i.test(message)) {
+      throw new Error("The video plays, but its storage host blocks secure frame inspection. NYX cannot confirm the visible subject.");
+    }
+    throw error;
+  } finally {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  }
+}
+
 async function verifyPlayableVideoUrl(url) {
   return new Promise((resolve, reject) => {
     const video = document.createElement("video");
