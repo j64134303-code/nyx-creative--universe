@@ -21,7 +21,7 @@ const CONFIGS:StudioArtifactConfig[]=[
  {studioId:"games",studioName:"Game Creation",capabilityId:"games.build_playable",actions:["game_design","build_scene","implement_mechanics","playtest","package_game"],outputKinds:["game"],artifactType:"playable_html"},
  {studioId:"marketing",studioName:"Marketing",capabilityId:"marketing.campaign",actions:["audience_research","positioning","campaign_plan","ad_copy","content_calendar","campaign_export"],outputKinds:["campaign","document"],artifactType:"markdown"},
  {studioId:"characters",studioName:"Character Studio",capabilityId:"characters.design",actions:["character_bible","canon_version"],outputKinds:["document"],artifactType:"markdown"},
- {studioId:"animation",studioName:"Animation",capabilityId:"animation.create",actions:["storyboard_motion","keyframe","animate_scene","render_animation","export_animation"],outputKinds:["animation","video"],artifactType:"animated_html"},
+ {studioId:"animation",studioName:"Animation",capabilityId:"animation.create",actions:["storyboard_motion","keyframe","rig","create_3d_model","rig_3d","animate_3d","export_3d_scene","animate_scene","render_animation","export_animation"],outputKinds:["animation","video"],artifactType:"animated_html"},
  {studioId:"comedy",studioName:"Comedy & Entertainment",capabilityId:"comedy.write_perform",actions:["premise","joke_writing","sketch","standup","punch_up","performance_direction"],outputKinds:["document"],artifactType:"markdown"}
 ];
 
