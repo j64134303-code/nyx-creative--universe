@@ -1,3 +1,4 @@
+import { inferGameAdaptation, buildGameAdaptationPlan } from "./GameCreativeAdaptation.js";
 /**
  * NYX Game Creation Studio — broad, adaptable production architecture.
  *
@@ -13,7 +14,7 @@ export const GAME_GENRES = Object.freeze([
   "strategy", "city-builder", "sandbox", "platformer", "puzzle", "rhythm", "music",
   "interactive-drama", "episodic-series", "visual-novel", "educational", "party",
   "multiplayer-social", "cooperative", "mystery", "detective", "life-simulation",
-  "farming", "management", "flight", "space", "fighting", "tower-defense", "custom", "experimental"
+  "farming", "management", "flight", "space", "fighting", "tower-defense", "custom", "experimental", "creative-adaptation-and-imagination"
 ]);
 
 export const SUPPORTED_BROWSER_2D_MODES = Object.freeze(["collect", "runner", "topdown", "platformer", "shooter", "survival"]);
@@ -100,7 +101,7 @@ export const GAME_EXPERIENCE_TYPES = Object.freeze([
   "traditional-game", "cinematic-interactive-world", "fictional-universe-adaptation",
   "interactive-movie", "interactive-series", "song-driven-experience",
   "persistent-online-world", "simulation-experience", "sandbox-creation",
-  "experimental-interactive-experience"
+  "experimental-interactive-experience", "creative-adaptation-and-imagination"
 ]);
 
 export const GAME_CREATIVE_DOMAINS = Object.freeze([
@@ -181,6 +182,7 @@ export function createGameProjectSpec(input = {}) {
   const multiplayer = capabilities.multiplayer;
   const sourceUniverse = clean(input.sourceUniverse || input.adaptationSource, 300);
   const rightsStatus = slug(input.rightsStatus || (sourceUniverse ? "needs-rights-review" : "original-or-user-owned"));
+  const adaptation = inferGameAdaptation({ ...input, brief, sourceUniverse, rightsStatus });
   return {
     schemaVersion: 1,
     title: clean(input.title || "Untitled NYX Game", 140),
@@ -200,6 +202,7 @@ export function createGameProjectSpec(input = {}) {
     creativeDomains: [...GAME_CREATIVE_DOMAINS],
     sourceUniverse: sourceUniverse || null,
     rightsStatus,
+    adaptation,
     monetization: stringList(input.monetization || input.businessModel || ["premium", "free-to-play", "downloadable-content"]),
     accessibility: stringList(input.accessibility || ["remappable controls", "subtitles", "readable interface"]),
     successCriteria: stringList(input.successCriteria || ["playable build", "tested core loop", "player instructions", "export and publishing handoff"])
@@ -267,6 +270,7 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
     "## Creator's idea",
     clean(spec.brief || "No brief supplied.", 12000),
     "",
+    ...(spec.adaptation?.enabled ? [buildGameAdaptationPlan(spec.adaptation), ""] : []),
     "## Interpreted creative direction",
     "- Genres / formats: " + stringList(spec.genres).join(", "),
     "- Experience: " + clean(spec.experienceType || "traditional-game", 80),
