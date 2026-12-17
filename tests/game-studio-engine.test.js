@@ -15,7 +15,7 @@ test("game engine exports a playable standalone HTML5 canvas game", async () => 
 });
 
 test("game engine includes four supported game templates", () => {
-  assert.deepEqual(GAME_MODES.map(item=>item.id),["collect","runner","topdown","platformer"]);
+  assert.deepEqual(GAME_MODES.map(item=>item.id),["collect","runner","topdown","platformer","shooter","survival"]);
   for(const mode of GAME_MODES){
     const html=createGameHtml({mode:mode.id});
     assert.ok(html.includes('mode:"'+mode.id+'"') || html.includes('"mode":"'+mode.id+'"'));
@@ -44,4 +44,19 @@ test("runner and platformer use grounded jump physics and mobile touch jump cont
   assert.match(html,/if\(key==="ArrowUp"\)jumpQueued=true/);
   assert.doesNotMatch(html,/frame%70===0/);
  }
+});
+
+test("2D shooter is a playable browser mode with firing and enemy waves", () => {
+  const html = createGameHtml({ mode: "shooter" });
+  assert.match(html, /shootQueued/);
+  assert.match(html, /bullets\.push/);
+  assert.match(html, /Enemies stopped/);
+  assert.match(html, /Fire \/ Action/);
+});
+
+test("2D survival is a playable browser mode with pursuing enemies and health", () => {
+  const html = createGameHtml({ mode: "survival" });
+  assert.match(html, /distance=Math\.max/);
+  assert.match(html, /Health: /);
+  assert.match(html, /Survival ended/);
 });
