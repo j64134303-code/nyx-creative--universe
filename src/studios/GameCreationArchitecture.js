@@ -57,7 +57,7 @@ export function inferGameCapabilities(brief = "", input = {}) {
     openWorld: has(/\b(open.?world|massive world|large world|free.?roam|seamless world)\b/i),
     multiplayer: Boolean(input.multiplayer) || has(/\b(multiplayer|co.?op|cooperative|online match|players together|with friends|play together)\b/i),
     combat: has(/\b(combat|fight|battle|shooter|weapon|enemy|boss)\b/i),
-    vehicles: has(/\b(vehicle|car|truck|motorbike|aircraft|spaceship|boat|driving|racing)\b/i),
+    vehicles: has(/\b(vehicle|cars?|trucks?|motorbikes?|aircraft|spaceships?|boats?|driving|racing)\b/i),
     narrative: has(/\b(story|series|movie|film|episode|character choice|branching|dialogue)\b/i),
     simulation: has(/\b(simulat|economy|ecosystem|management|city.?build|farming|physics)\b/i),
     rhythm: has(/\b(music|song|rhythm|dance|beat)\b/i),
