@@ -108,7 +108,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
  .nyx-game-status{margin-top:9px;color:#b9edc9;font-size:11px}.nyx-game-error{margin-top:9px;color:#ffb4c5;font-size:11px}
  @media(max-width:390px){.nyx-game-grid{grid-template-columns:1fr}.nyx-game-preview{height:370px}}
  `}</style>
- <h2>Game production</h2><p>Build a playable 2D browser game, test it here, then download a standalone HTML game or save it into NYX.</p>
+ <h2>Game production &amp; build preview</h2><p>Give NYX the game idea in chat or voice. It plans the full experience, creates the project specification, player guide and publishing plan, then builds a playable browser prototype when the requested mechanics fit the connected engine. Advanced 3D, large-world, multiplayer and native releases stay clearly marked as requiring their production adapters.</p>
  <label htmlFor="nyx-game-title">Game title</label><input id="nyx-game-title" value={title} onChange={e=>setTitle(e.target.value)}/>
  <div className="nyx-game-grid"><div><label htmlFor="nyx-game-mode">Game style</label><select id="nyx-game-mode" value={mode} onChange={e=>setMode(e.target.value)}>{GAME_MODES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></div>
  <div><label htmlFor="nyx-game-difficulty">Difficulty</label><select id="nyx-game-difficulty" value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></div>
