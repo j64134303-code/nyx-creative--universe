@@ -16,11 +16,14 @@ export const GAME_GENRES = Object.freeze([
   "farming", "management", "flight", "space", "fighting", "tower-defense"
 ]);
 
-export const SUPPORTED_BROWSER_2D_MODES = Object.freeze(["collect", "runner", "topdown", "platformer"]);
+export const SUPPORTED_BROWSER_2D_MODES = Object.freeze(["collect", "runner", "topdown", "platformer", "shooter", "survival"]);
 export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
   "casual": "collect",
   "runner": "runner",
   "platformer": "platformer",
+  "shooter": "shooter",
+  "survival": "survival",
+  "horror": "survival",
   "adventure": "topdown",
   "mystery": "topdown",
   "detective": "topdown"
@@ -153,8 +156,17 @@ export function assessGameBuildRequirements(spec = {}) {
 export function buildGamePlayerGuide(spec = {}, options = {}) {
   const platforms = Array.isArray(spec.targetPlatforms) ? spec.targetPlatforms : ["browser"];
   const controls = options.controls || {};
-  const keyboard = controls.keyboard || ["Move: WASD or arrow keys", "Jump: W, Up Arrow or Space in runner/platformer builds", "Restart: select the Restart control below the game"];
-  const touch = controls.touch || ["Tap the on-screen directional controls to move", "Tap Restart to begin again"];
+  const keyboard = controls.keyboard || [
+    "Move: WASD or arrow keys",
+    ...(spec.gameMode === "shooter" ? ["Fire: Space"] : []),
+    ...(spec.gameMode === "runner" || spec.gameMode === "platformer" ? ["Jump: W, Up Arrow or Space"] : []),
+    "Restart: select the Restart control below the game"
+  ];
+  const touch = controls.touch || [
+    "Tap the on-screen directional controls to move",
+    ...(spec.gameMode === "shooter" ? ["Tap Fire / Action to shoot"] : []),
+    "Tap Restart to begin again"
+  ];
   const gameTitle = clean(spec.title || "Your game", 140);
   const objectives = stringList(options.objectives || spec.coreMechanics);
   return [
