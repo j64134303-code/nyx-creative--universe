@@ -180,3 +180,10 @@ test("ordinary game creation language does not invent optional crafting, trading
   assert.ok(!systems.includes("economy-and-trading"));
   assert.ok(!systems.includes("building-and-placement"));
 });
+
+test("explicit feature requests activate specialist runtime systems even when the brief is short", () => {
+  const spec = createGameProjectSpec({ brief: "Explore a floating island.", features: ["merchant trading", "crafting", "build structures"] });
+  assert.ok(spec.runtimeSystems.includes("economy-and-trading"));
+  assert.ok(spec.runtimeSystems.includes("crafting"));
+  assert.ok(spec.runtimeSystems.includes("building-and-placement"));
+});
