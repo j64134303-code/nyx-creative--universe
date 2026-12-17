@@ -2460,12 +2460,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const requestedDirectedRuntime = Number(autoCommand.targetDuration) > 0
       ? resolveFilmVisualDuration(autoCommand, 60)
       : inferTargetRuntime(prompt, existingVisualCoverageSeconds);
+    const hasBrainScenePlan = Boolean(autoCommand.brainRunId && Array.isArray(autoCommand.scenePlan) && autoCommand.scenePlan.length);
     const needsDirectedSceneCoverage = autoCommand.autoDirector === true &&
       !forceAudioOnly && !requiresRealFootage && !requiresVerifiedKenyaFinanceBillEvidence &&
       autoCommand.studioShowcase !== true && Boolean(projectId && onSaveVisual) &&
       existingVisualCoverageSeconds < requestedDirectedRuntime - 0.75;
-    const shouldCreateDirectedScenes = !visualAssets.length || needsDirectedSceneCoverage;
-    if (!visualAssets.length && unreadableSourceVideos.length && autoCommand?.studioShowcase !== true) {
+    const shouldCreateDirectedScenes = !hasBrainScenePlan && (!visualAssets.length || needsDirectedSceneCoverage);
+    if (!hasBrainScenePlan && !visualAssets.length && unreadableSourceVideos.length && autoCommand?.studioShowcase !== true) {
       const failure = "NYX could not read the duration of " + unreadableSourceVideos.length + " source video file(s). Re-import or replace those files before editing.";
       setMessage(failure);
       setError(failure);
@@ -2809,7 +2810,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           : "NYX is waiting for usable photos or videos in Project Files.";
       const waitingStatus = waitingReason + (autoCommand.autoDirector && wantsAudio ? " The soundtrack stage can run independently." : " The edit will resume when media is imported.");
       setMessage(waitingStatus);
-      if (autoCommand.autoDirector && !canCreateNativeVisual) {
+      if (autoCommand.autoDirector && !canCreateNativeVisual && !hasBrainScenePlan) {
         // Close the chat's spinner with the actual blocker. Do not leave the
         // creator waiting forever for an export that cannot start without clips.
         const failure = "No finished video was created because no verified visual clips reached the timeline. " + waitingReason;
@@ -2819,6 +2820,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       return;
     }
     lastAutoCommandRef.current = autoCommand.id;
+    const hasBrainScenePlan = Boolean(autoCommand.brainRunId && Array.isArray(autoCommand.scenePlan) && autoCommand.scenePlan.length);
     const fastPaced = /energetic|exciting|fast.?paced|action|beat.?sync|quick cuts/.test(prompt);
     const cinematic = /cinematic|documentary|travel film|film look|storytelling/.test(prompt);
     const defaultClipDuration = fastPaced ? 2.8 : cinematic ? 5.5 : 4;
@@ -2892,7 +2894,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             const visualFile = await createProceduralFilmVisual({
               prompt: [autoCommand.prompt, scene.visualPrompt, directedScene.title, directedScene.action].filter(Boolean).join("\n"),
               visualSpec: { ...(autoCommand.visualSpec || {}), ...directedScene.visualSpec, title: directedScene.title, sceneDescription: directedScene.description },
-              aspectRatio: aspect
+              aspectRatio: ["9:16", "16:9", "1:1"].includes(autoCommand.aspectRatio) ? autoCommand.aspectRatio : "9:16"
             });
             const savedScene = await onSaveVisual(visualFile, {
               createdBy: "nyx-brain-film-scene-engine",
