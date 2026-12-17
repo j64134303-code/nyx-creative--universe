@@ -73,9 +73,20 @@ test("only actual built-in 2D modes are treated as playable browser starters", (
   assert.equal(platformer.gameMode, "platformer");
   assert.equal(platformerAssessment.browser2DStarterAvailable, true);
 
-  const shooter = createGameProjectSpec({ genre: "shooter", platforms: ["browser"] });
+  const shooter = createGameProjectSpec({ genre: "racing", platforms: ["browser"] });
   const shooterAssessment = assessGameBuildRequirements(shooter);
   assert.equal(shooterAssessment.browser2DStarterAvailable, false);
   assert.equal(shooterAssessment.requiresEngineAdapter, true);
   assert.ok(shooterAssessment.adapterRequirements.some(item => item.includes("specialized gameplay engine")));
+});
+
+test("2D shooter and survival requests map to real built-in browser modes", () => {
+  const shooter = createGameProjectSpec({ genre: "shooter", platforms: ["browser"] });
+  const survival = createGameProjectSpec({ genre: "horror", platforms: ["browser"] });
+  assert.equal(shooter.gameMode, "shooter");
+  assert.equal(survival.gameMode, "survival");
+  assert.equal(assessGameBuildRequirements(shooter).browser2DStarterAvailable, true);
+  assert.equal(assessGameBuildRequirements(survival).browser2DStarterAvailable, true);
+  assert.match(buildGamePlayerGuide(shooter), /Fire: Space/);
+  assert.match(buildGamePlayerGuide(shooter), /Tap Fire \/ Action to shoot/);
 });
