@@ -32,17 +32,17 @@ function failed(context:StudioExecutionContext,code:string,message:string):Studi
   error:{code,message,retryable:false},startedAt:now,finishedAt:now};
 }
 function validHtml(content:string):boolean{
- return /<!doctype html|<html[\\s>]/i.test(content)&&/<body[\\s>]/i.test(content)&&/<\\/html>/i.test(content)&&
-  !/<script[^>]+src\\s*=|<iframe|<object|<embed/i.test(content)&&
-  !/https?:\\/\\//i.test(content);
+ return /<!doctype html|<html[\s>]/i.test(content)&&/<body[\s>]/i.test(content)&&/<\/html>/i.test(content)&&
+  !/<script[^>]+src\s*=|<iframe|<object|<embed/i.test(content)&&
+  !/https?:\/\//i.test(content);
 }
 function validateArtifact(config:StudioArtifactConfig,artifact:{mimeType:string;content:string},kind:string):{passed:boolean;checks:Array<{name:string;passed:boolean;detail:string}>}{
  const html=config.artifactType!=="markdown";
  const htmlOk=html?validHtml(artifact.content):artifact.mimeType==="text/markdown"||artifact.mimeType==="text/plain";
  const sizeOk=new TextEncoder().encode(artifact.content).byteLength>=120;
  const shapeOk=html
-  ?config.artifactType==="playable_html"?/<script[\\s>]/i.test(artifact.content)&&/(canvas|keydown|pointer|click|touch)/i.test(artifact.content):/<svg[\\s>]/i.test(artifact.content)&&/(animation|keyframes|requestAnimationFrame|animate)/i.test(artifact.content)
-  :/^#\\s+\\S/m.test(artifact.content)&&artifact.content.split(/\\s+/).length>=40;
+  ?config.artifactType==="playable_html"?/<script[\s>]/i.test(artifact.content)&&/(canvas|keydown|pointer|click|touch)/i.test(artifact.content):/<svg[\s>]/i.test(artifact.content)&&/(animation|keyframes|requestAnimationFrame|animate)/i.test(artifact.content)
+  :/^#\s+\S/m.test(artifact.content)&&artifact.content.split(/\s+/).length>=40;
  const expectedMime=html?artifact.mimeType==="text/html":htmlOk;
  const checks=[
   {name:"artifact_not_empty",passed:sizeOk,detail:"The generated file contains substantive content."},
