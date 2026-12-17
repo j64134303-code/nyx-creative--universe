@@ -50,6 +50,37 @@ function sceneSet(config) {
   ];
 }
 
+function normalizeScenes(raw, fallback) {
+  const source = Array.isArray(raw) ? raw : Array.isArray(raw?.scenes) ? raw.scenes : null;
+  if (!source || source.length < 2) return fallback;
+  const normalized = source.slice(0, 80).map((scene, index) => {
+    const rawId = safe(scene?.id || "scene-" + (index + 1), 80).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "");
+    return {
+      id: rawId || "scene-" + (index + 1),
+      chapter: safe(scene?.chapter || "Chapter " + (index + 1), 100),
+      heading: safe(scene?.heading || scene?.title || "Untitled scene", 160),
+      body: safe(scene?.body || scene?.description || scene?.content || "Continue your journey.", 2000),
+      objective: safe(scene?.objective || scene?.goal || "Explore this scene.", 400),
+      ending: Boolean(scene?.ending),
+      choices: (Array.isArray(scene?.choices) ? scene.choices : []).slice(0, 8).map((choice, choiceIndex) => ({
+        label: safe(choice?.label || choice?.text || "Continue", 160),
+        next: safe(choice?.next || choice?.nextSceneId || "", 80).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, ""),
+        effect: safe(choice?.effect || "choice-" + choiceIndex, 80),
+        result: safe(choice?.result || "Your decision changes what happens next.", 400)
+      })).filter(choice => choice.label)
+    };
+  });
+  const ids = new Set(normalized.map(scene => scene.id));
+  normalized.forEach((scene, index) => {
+    scene.choices = scene.choices.filter(choice => ids.has(choice.next));
+    if (!scene.ending && !scene.choices.length && index < normalized.length - 1) {
+      scene.choices = [{ label: "Continue", next: normalized[index + 1].id, effect: "continue-" + index, result: "You move deeper into the experience." }];
+    }
+    if (!scene.ending && !scene.choices.length) scene.ending = true;
+  });
+  return normalized;
+}
+
 export function createGameAdaptationHtml(options = {}) {
   const config = {
     title: safe(options.title || "NYX Interactive Story", 100),
@@ -58,8 +89,12 @@ export function createGameAdaptationHtml(options = {}) {
     premise: safe(options.brief || options.premise || options.adaptation?.creatorIntent || "Enter a world shaped by your imagination.", 600),
     rightsNotice: Boolean(options.adaptation?.rightsReviewRequired || options.rightsReviewRequired)
   };
-  const data = JSON.stringify({ config, scenes: sceneSet(config) }).replace(/</g, "\\u003c");
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + config.title + '</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#302044,#0b0712 65%);color:#f5efff;font:16px system-ui;padding:18px;display:grid;place-items:center}.game{width:min(100%,760px);border:1px solid #62467b;border-radius:18px;background:#130e1d;padding:clamp(16px,4vw,30px);box-shadow:0 20px 70px #0008}.eyebrow{color:#c4a5e8;font-size:12px;letter-spacing:.12em;text-transform:uppercase}.source{color:#bbaacb;font-size:13px;margin:5px 0 20px}h1{font-size:clamp(26px,6vw,42px);margin:8px 0}h2{font-size:clamp(21px,5vw,30px);margin:8px 0 14px}.story{font-size:17px;line-height:1.7;color:#e2d8ee;min-height:110px}.objective{padding:12px 14px;background:#21172e;border-left:3px solid #b58be5;border-radius:8px;margin:18px 0}.choices{display:grid;gap:10px;margin-top:18px}button{width:100%;text-align:left;padding:14px 16px;border:1px solid #72558e;border-radius:10px;background:#251a34;color:#fff;font-size:15px;cursor:pointer}button:focus-visible{outline:3px solid #d3a8ff}button:hover{background:#39244f}.result{min-height:48px;color:#d4b7f2;margin:14px 0}.meta{display:flex;justify-content:space-between;gap:10px;color:#b7a7c5;font-size:12px}.notice{font-size:11px;color:#d9b88c;margin-top:16px}.actions{display:flex;gap:10px;margin-top:18px}.actions button{width:auto;flex:1;text-align:center}.hidden{display:none}@media(max-width:420px){body{padding:8px}.game{padding:16px}.story{font-size:15px}}</style></head><body><main class="game"><div class="eyebrow" id="chapter"></div><h1>' + config.title + '</h1><div class="source" id="source"></div><h2 id="heading"></h2><p class="story" id="story"></p><div class="objective" id="objective"></div><div class="choices" id="choices"></div><p class="result" id="result" aria-live="polite"></p><div class="meta"><span id="progress"></span><span id="inventory"></span></div><div class="actions"><button id="restart" type="button">Restart story</button></div>' + (config.rightsNotice ? '<p class="notice">Prototype uses an original inspired-by structure. Confirm adaptation rights before distributing protected source characters, names, music, footage or story elements.</p>' : '') + '</main><script>(()=>{const D=' + data + ';let current="arrival",visited=new Set(),inventory=[];const el=id=>document.getElementById(id);el("source").textContent=D.config.sourceTitle?"Inspired by: "+D.config.sourceTitle+" · "+D.config.sourceType:"Original creator world · "+D.config.sourceType;function show(){const s=D.scenes.find(x=>x.id===current);if(!s)return;visited.add(current);el("chapter").textContent=s.chapter;el("heading").textContent=s.heading;el("story").textContent=s.body;el("objective").textContent="Objective: "+s.objective;el("result").textContent="";el("choices").replaceChildren();(s.choices||[]).forEach(c=>{const b=document.createElement("button");b.type="button";b.textContent=c.label;b.addEventListener("click",()=>{if(c.effect&&!inventory.includes(c.effect))inventory.push(c.effect);el("result").textContent=c.result;current=c.next;window.setTimeout(show,350);});el("choices").append(b);});el("progress").textContent="Scenes discovered: "+visited.size+" / "+D.scenes.length;el("inventory").textContent="Story traits: "+(inventory.length?inventory.join(", "):"none yet");if(s.ending){const b=document.createElement("button");b.type="button";b.textContent="Play another path";b.addEventListener("click",restart);el("choices").append(b);}}function restart(){current="arrival";visited=new Set();inventory=[];show();}el("restart").addEventListener("click",restart);show();})();</script></body></html>';
+  const fallbackScenes = sceneSet(config);
+  const scenes = normalizeScenes(options.scenes || options.storyScenes || options.adaptation?.scenes, fallbackScenes);
+  const requestedStart = safe(options.startSceneId || options.adaptation?.startSceneId || scenes[0]?.id, 80);
+  const startSceneId = scenes.some(scene => scene.id === requestedStart) ? requestedStart : scenes[0].id;
+  const data = JSON.stringify({ config, scenes, startSceneId }).replace(/</g, "\\u003c");
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + config.title + '</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#302044,#0b0712 65%);color:#f5efff;font:16px system-ui;padding:18px;display:grid;place-items:center}.game{width:min(100%,760px);border:1px solid #62467b;border-radius:18px;background:#130e1d;padding:clamp(16px,4vw,30px);box-shadow:0 20px 70px #0008}.eyebrow{color:#c4a5e8;font-size:12px;letter-spacing:.12em;text-transform:uppercase}.source{color:#bbaacb;font-size:13px;margin:5px 0 20px}h1{font-size:clamp(26px,6vw,42px);margin:8px 0}h2{font-size:clamp(21px,5vw,30px);margin:8px 0 14px}.story{font-size:17px;line-height:1.7;color:#e2d8ee;min-height:110px}.objective{padding:12px 14px;background:#21172e;border-left:3px solid #b58be5;border-radius:8px;margin:18px 0}.choices{display:grid;gap:10px;margin-top:18px}button{width:100%;text-align:left;padding:14px 16px;border:1px solid #72558e;border-radius:10px;background:#251a34;color:#fff;font-size:15px;cursor:pointer}button:focus-visible{outline:3px solid #d3a8ff}button:hover{background:#39244f}.result{min-height:48px;color:#d4b7f2;margin:14px 0}.meta{display:flex;justify-content:space-between;gap:10px;color:#b7a7c5;font-size:12px}.notice{font-size:11px;color:#d9b88c;margin-top:16px}.actions{display:flex;gap:10px;margin-top:18px}.actions button{width:auto;flex:1;text-align:center}.hidden{display:none}@media(max-width:420px){body{padding:8px}.game{padding:16px}.story{font-size:15px}}</style></head><body><main class="game"><div class="eyebrow" id="chapter"></div><h1>' + config.title + '</h1><div class="source" id="source"></div><h2 id="heading"></h2><p class="story" id="story"></p><div class="objective" id="objective"></div><div class="choices" id="choices"></div><p class="result" id="result" aria-live="polite"></p><div class="meta"><span id="progress"></span><span id="inventory"></span></div><div class="actions"><button id="restart" type="button">Restart story</button></div>' + (config.rightsNotice ? '<p class="notice">Prototype uses an original inspired-by structure. Confirm adaptation rights before distributing protected source characters, names, music, footage or story elements.</p>' : '') + '</main><script>(()=>{const D=' + data + ';let current=D.startSceneId,visited=new Set(),inventory=[];const el=id=>document.getElementById(id);el("source").textContent=D.config.sourceTitle?"Inspired by: "+D.config.sourceTitle+" · "+D.config.sourceType:"Original creator world · "+D.config.sourceType;function show(){const s=D.scenes.find(x=>x.id===current);if(!s)return;visited.add(current);el("chapter").textContent=s.chapter;el("heading").textContent=s.heading;el("story").textContent=s.body;el("objective").textContent="Objective: "+s.objective;el("result").textContent="";el("choices").replaceChildren();(s.choices||[]).forEach(c=>{const b=document.createElement("button");b.type="button";b.textContent=c.label;b.addEventListener("click",()=>{if(c.effect&&!inventory.includes(c.effect))inventory.push(c.effect);el("result").textContent=c.result;current=c.next;window.setTimeout(show,350);});el("choices").append(b);});el("progress").textContent="Scenes discovered: "+visited.size+" / "+D.scenes.length;el("inventory").textContent="Story traits: "+(inventory.length?inventory.join(", "):"none yet");if(s.ending){const b=document.createElement("button");b.type="button";b.textContent="Play another path";b.addEventListener("click",restart);el("choices").append(b);}}function restart(){current=D.startSceneId;visited=new Set();inventory=[];show();}el("restart").addEventListener("click",restart);show();})();</script></body></html>';
 }
 
 export function buildGameAdaptationFile(options) {
