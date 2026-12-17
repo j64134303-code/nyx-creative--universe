@@ -13,7 +13,7 @@ export function inspectCharacterSvg(source:string){
   {name:"svg_document",passed:/^\s*<svg\b/i.test(source.trim())&&/<\/svg>\s*$/i.test(source.trim()),detail:"The image is a complete SVG document."},
   {name:"accessible_identity",passed:/<title\b/i.test(source)&&/<desc\b/i.test(source)&&/viewBox\s*=/i.test(source),detail:"The SVG includes a title, description and scalable viewBox."},
   {name:"vector_artwork",passed:shapes>=8,detail:shapes+" real vector shapes or paths were found."},
-  {name:"self_contained_artwork",passed:!/https?:\/\//i.test(source)&&!/<script\b|<foreignObject\b|<image\b/i.test(source)&&!/\b(?:href|xlink:href)\s*=\s*["'](?!#|data:)/i.test(source),detail:"The reference contains no remote media, scripts or embedded HTML."},
+  {name:"self_contained_artwork",passed:!/https?:\/\//i.test(source.replace(/xmlns(?::[a-z]+)?\s*=\s*["']https?:\/\/[^"']+["']/gi,""))&&!/<script\b|<foreignObject\b|<image\b/i.test(source)&&!/\b(?:href|xlink:href)\s*=\s*["'](?!#|data:)/i.test(source),detail:"The reference contains no remote media, scripts or embedded HTML."},
   {name:"bounded_artifact",passed:new TextEncoder().encode(source).byteLength>=300&&new TextEncoder().encode(source).byteLength<=2*1024*1024,detail:"The SVG contains a substantive but bounded vector reference."}
  ];
  return {passed:checks.every(item=>item.passed),checks,shapeCount:shapes};
