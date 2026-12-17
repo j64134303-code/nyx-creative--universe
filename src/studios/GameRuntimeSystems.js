@@ -13,6 +13,8 @@ export const GAME_RUNTIME_SYSTEMS = Object.freeze([
   { id: "world-state", label: "World state and deterministic regions", runtime: true },
   { id: "player-controller", label: "Player movement and traversal state", runtime: true },
   { id: "objectives-and-quests", label: "Objectives, quest journal and completion", runtime: true },
+  { id: "dialogue-and-branching-choices", label: "Conditional dialogue and branching conversations", runtime: true },
+  { id: "world-flags-and-conditionals", label: "World flags, requirements and consequence gates", runtime: true },
   { id: "inventory-and-equipment", label: "Inventory, quantities and equipment slots", runtime: true },
   { id: "crafting", label: "Recipe validation and resource crafting", runtime: true },
   { id: "health-and-combat", label: "Health, damage, defeat and recovery", runtime: true },
@@ -29,6 +31,7 @@ export function inferGameRuntimeSystems(spec = {}) {
   const has = pattern => pattern.test(text);
   const capabilities = spec.capabilities || {};
   const systems = ["world-state", "player-controller", "objectives-and-quests", "inventory-and-equipment", "save-and-restore"];
+  if (has(/dialogue|conversation|talk to|branching|choice|story|character relationship/) || capabilities.narrative) systems.push("dialogue-and-branching-choices", "world-flags-and-conditionals");
   if (has(/craft|build|resource|gather|harvest|survival/) || capabilities.simulation) systems.push("crafting");
   if (has(/combat|fight|enemy|battle|damage|weapon|shooter|defend|protect.*from/) || capabilities.combat) systems.push("health-and-combat");
   if (has(/npc|villager|enemy|creature|companion|ally|character/) || capabilities.narrative || capabilities.openWorld) systems.push("npc-state-machines");
@@ -48,6 +51,7 @@ function hashSeed(seed, x, z) {
 export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius = 64, saveData = null } = {}) {
   const radius = clamp(Math.floor(finite(worldRadius, 64)), 8, 4096);
   const runtimeSystems = inferGameRuntimeSystems(spec);
+  const dialogueTrees = new Map();
   const state = {
     version: 1,
     seed: clean(seed, 120) || "nyx-world",
@@ -126,6 +130,58 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       const questMet = !requirements.questId || quest?.status === (requirements.questStatus || "completed");
       const levelMet = state.player.level >= Math.max(1, finite(requirements.playerLevel, 1));
       return itemsMet && flagsMet && questMet && levelMet;
+    },
+    registerDialogue({ id, start, nodes } = {}) {
+      const treeId = clean(id, 80), startId = clean(start, 80);
+      if (!treeId || !startId || !nodes || typeof nodes !== "object" || !nodes[startId]) return { ok: false, reason: "invalid-dialogue-tree" };
+      const normalized = {};
+      for (const [rawNodeId, rawNode] of Object.entries(nodes)) {
+        const nodeId = clean(rawNodeId, 80);
+        if (!nodeId || !rawNode || typeof rawNode !== "object") continue;
+        normalized[nodeId] = {
+          text: clean(rawNode.text, 1200),
+          choices: (Array.isArray(rawNode.choices) ? rawNode.choices : []).map(choice => ({
+            id: clean(choice?.id, 80),
+            text: clean(choice?.text, 240),
+            next: choice?.next == null ? null : clean(choice.next, 80),
+            requires: choice?.requires && typeof choice.requires === "object" ? copy(choice.requires) : {},
+            actions: (Array.isArray(choice?.actions) ? choice.actions : []).filter(action => action && ["set-flag", "give-item", "start-quest", "complete-quest", "heal-player"].includes(action.type)).map(action => copy(action))
+          })).filter(choice => choice.id && choice.text)
+        };
+      }
+      if (!normalized[startId]) return { ok: false, reason: "dialogue-start-node-missing" };
+      dialogueTrees.set(treeId, { id: treeId, start: startId, nodes: normalized });
+      return { ok: true, dialogueId: treeId };
+    },
+    startDialogue(id) {
+      const treeId = clean(id, 80), tree = dialogueTrees.get(treeId);
+      if (!tree) return { ok: false, reason: "dialogue-not-found" };
+      state.dialogue = { treeId, nodeId: tree.start, ended: false };
+      emit("dialogue-started", { dialogueId: treeId });
+      return { ok: true, node: api.getDialogueNode() };
+    },
+    getDialogueNode() {
+      if (!state.dialogue || state.dialogue.ended) return null;
+      const tree = dialogueTrees.get(state.dialogue.treeId), node = tree?.nodes[state.dialogue.nodeId];
+      if (!node) return null;
+      return { id: state.dialogue.nodeId, text: node.text, choices: node.choices.filter(choice => api.meetsRequirements(choice.requires)).map(choice => ({ id: choice.id, text: choice.text })) };
+    },
+    chooseDialogue(choiceId) {
+      if (!state.dialogue || state.dialogue.ended) return { ok: false, reason: "no-active-dialogue" };
+      const tree = dialogueTrees.get(state.dialogue.treeId), node = tree?.nodes[state.dialogue.nodeId];
+      const choice = node?.choices.find(item => item.id === clean(choiceId, 80));
+      if (!choice || !api.meetsRequirements(choice.requires)) return { ok: false, reason: "choice-unavailable" };
+      for (const action of choice.actions) {
+        if (action.type === "set-flag") api.setWorldFlag(action.key, action.value);
+        if (action.type === "give-item") api.collect(action.itemId, action.quantity || 1);
+        if (action.type === "start-quest") api.addQuest(action.quest || {});
+        if (action.type === "complete-quest") api.completeQuest(action.questId);
+        if (action.type === "heal-player") api.healPlayer(action.amount);
+      }
+      if (choice.next && tree.nodes[choice.next]) state.dialogue.nodeId = choice.next;
+      else state.dialogue.ended = true;
+      emit("dialogue-choice-made", { dialogueId: tree.id, choiceId: choice.id });
+      return { ok: true, node: api.getDialogueNode(), ended: state.dialogue.ended };
     },
     addQuest({ id, title, objective, reward = {} } = {}) {
       const key = clean(id, 80);
