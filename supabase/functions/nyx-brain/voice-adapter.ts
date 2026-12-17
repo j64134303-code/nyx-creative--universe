@@ -148,9 +148,12 @@ export function createVoiceAdapter(groqApiKey:string):StudioAdapter{
     return {...failed(ctx,"VOICE_PRODUCTION_FAILED",message),error:{code:"VOICE_PRODUCTION_FAILED",message,retryable:/network|timeout|429|502|503|504/i.test(message)}};
    }
   },
-  async verify(result){
+  async verify(result,criteria){
    const valid=result.assets.length===1&&result.assets[0].verification.passed&&Boolean(result.deliveries?.[0]?.downloadUrl);
-   return {...result,quality:{passed:result.quality.passed&&valid,checks:[...result.quality.checks,{name:"voice_asset_delivery",passed:valid,detail:valid?"The voice script or audio file and download reference are saved.":"A verified voice deliverable and download reference are required."}]}};
+   const checks=[...result.quality.checks,{name:"voice_asset_delivery",passed:valid,detail:valid?"The voice script or audio file and download reference are saved.":"A verified voice deliverable and download reference are required."}];
+   const requiredPlayback=criteria.some(item=>item.required&&item.verification==="playback");
+   if(requiredPlayback&&!checks.some(item=>item.name==="browser_audio_playback"))checks.push({name:"browser_audio_playback",passed:false,detail:"The WAV passed PCM parsing, but browser playback has not yet been independently confirmed."});
+   return {...result,quality:{passed:result.quality.passed&&valid&&(!requiredPlayback||checks.some(item=>item.name==="browser_audio_playback"&&item.passed)),checks}};
   },
   classifyFailure(error){const message=error instanceof Error?error.message:String(error);return {code:"VOICE_PRODUCTION_FAILED",retryable:/network|timeout|429|502|503|504/i.test(message)};}
  };
