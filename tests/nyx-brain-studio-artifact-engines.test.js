@@ -15,7 +15,7 @@ const {renderMusicWav,createMusicCompositionAdapter}=await import(pathToFileURL(
 
 test("five document and interactive-artifact adapters register separately from voice and 3D engines",()=>{
  const ids=createStudioArtifactAdapters().map(adapter=>adapter.studioId);
- assert.deepEqual(ids,["books","games","marketing","characters","comedy"]);
+ assert.deepEqual(ids,["film","books","games","marketing","characters","comedy"]);
 });
 
 test("Game Creation rejects an HTML file that is not a runnable local game",()=>{
