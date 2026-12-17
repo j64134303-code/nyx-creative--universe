@@ -70,6 +70,7 @@ export function inferGameCapabilities(brief = "", input = {}) {
 }
 
 export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
+  { id: "nyx-gameplay-runtime", label: "NYX modular gameplay runtime", availability: "connected", capabilities: ["deterministic-world-state", "player-progression", "quests", "inventory", "crafting", "conditional-dialogue", "npc-state-machines", "vehicle-kinematics", "economy", "building", "save-restore"] },
   { id: "nyx-canvas-2d", label: "NYX browser 2D engine", availability: "connected", capabilities: ["2d-rendering", "keyboard-input", "touch-input", "basic-collision", "single-player", "standalone-html5"] },
   { id: "webgl-3d-engine", label: "3D rendering and scene engine", availability: "connected", capabilities: ["browser-webgl-3d-prototype", "perspective-camera", "basic-3d-scene", "keyboard-input", "touch-input"] },
   { id: "physics-and-vehicles", label: "Advanced physics and vehicle simulation", availability: "not-connected", capabilities: ["rigid-body-physics", "vehicle-handling", "destruction", "ragdolls"] },
@@ -83,7 +84,7 @@ export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
 
 export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildRequirements(spec)) {
   const caps = assessment.detectedCapabilities || spec.capabilities || {};
-  const required = new Set(caps.threeDimensional ? ["webgl-3d-engine"] : ["nyx-canvas-2d"]);
+  const required = new Set(["nyx-gameplay-runtime", caps.threeDimensional ? "webgl-3d-engine" : "nyx-canvas-2d"]);
   if (caps.threeDimensional || caps.openWorld) required.add("webgl-3d-engine");
   if (caps.vehicles || caps.simulation) required.add("physics-and-vehicles");
   if (caps.combat || caps.narrative) required.add("character-and-animation");
