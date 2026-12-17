@@ -53,6 +53,7 @@ async function executeMix(context:StudioExecutionContext,studioId:StudioId,capab
   for(const spec of specs){
    const asset=byId.get(spec.assetId!)!;
    if(!asset.mime_type.startsWith("audio/"))return failed(context,studioId,"AUDIO_ASSET_TYPE_INVALID","The selected asset "+asset.file_name+" is not an audio file.");
+   if(!["audio/wav","audio/wave","audio/x-wav","audio/vnd.wave"].includes(asset.mime_type.toLowerCase()))return failed(context,studioId,"AUDIO_SOURCE_CONVERSION_REQUIRED","The offline production engine currently accepts PCM/float WAV tracks. Convert "+asset.file_name+" to WAV before mixing; the original source remains unchanged.");
    if(asset.size_bytes>50*1024*1024)return failed(context,studioId,"AUDIO_ASSET_TOO_LARGE","The selected track exceeds the 50 MB project asset limit.");
    const response=await client.storage.from(asset.storage_bucket).download(asset.storage_path);
    if(response.error||!response.data)return failed(context,studioId,"AUDIO_ASSET_DOWNLOAD_FAILED","NYX could not reopen the source audio file "+asset.file_name+".");
