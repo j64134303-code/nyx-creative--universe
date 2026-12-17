@@ -4112,19 +4112,39 @@ export default function StudioWorkspace({
                   return refreshed.find(asset => asset.id === saved.id) || saved;
                 }}
                 onImportAudio={async item => {
-                  const saved = await importResearchMedia({ projectId: getExecutionProjectId(),
-                    studioId: "film",
-                    mediaType: "audio",
-                    source: {
-                      url: item.foreign_landing_url,
-                      downloadUrl: item.url,
+                  const sourceUrl = new URL(String(item.url || ""));
+                  const landingUrl = new URL(String(item.foreign_landing_url || ""));
+                  const allowedHost = host => host === "archive.org" || host.endsWith(".archive.org") ||
+                    host === "upload.wikimedia.org" || host === "commons.wikimedia.org" ||
+                    host === "freesound.org" || host.endsWith(".freesound.org");
+                  const allowedLicenses = ["cc0", "pdm", "by", "by-sa"];
+                  if (sourceUrl.protocol !== "https:" || landingUrl.protocol !== "https:" ||
+                      !allowedHost(sourceUrl.hostname.toLowerCase()) || !allowedHost(landingUrl.hostname.toLowerCase()) ||
+                      !allowedLicenses.includes(String(item.license || "").toLowerCase()) || !item.license_url) {
+                    throw new Error("NYX rejected this recording because its source or reuse licence could not be verified.");
+                  }
+                  const response = await fetch(sourceUrl.toString(), { mode: "cors" });
+                  if (!response.ok) throw new Error("The licensed audio source returned HTTP " + response.status + ".");
+                  const blob = await response.blob();
+                  if (!blob.size || blob.size > 50 * 1024 * 1024) throw new Error("The recording is empty or exceeds the 50 MB project asset limit.");
+                  const extension = sourceUrl.pathname.split("/").pop()?.split(".").pop()?.toLowerCase() || "mp3";
+                  const mimeType = blob.type.startsWith("audio/") ? blob.type :
+                    extension === "wav" ? "audio/wav" : extension === "ogg" ? "audio/ogg" : extension === "flac" ? "audio/flac" : "audio/mpeg";
+                  const safeName = String(item.title || "licensed-audio").normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "licensed-audio";
+                  const file = new File([blob], safeName + "." + extension, { type: mimeType });
+                  const saved = await saveProjectAsset({ projectId: getExecutionProjectId(), studioId: "film", file, assetType: "audio",
+                    metadata: {
+                      createdBy: "nyx-openverse-licensed-audio-import",
+                      sourceUrl: landingUrl.toString(),
+                      downloadUrl: sourceUrl.toString(),
                       title: item.title,
                       platform: "Openverse",
                       creator: item.creator,
                       license: item.license,
                       licenseUrl: item.license_url,
                       attribution: item.attribution,
-                      reuseStatus: "reuse-cleared"
+                      reuseStatus: "reuse-cleared",
+                      licenseVerified: true
                     }
                   });
                   await handleStudioProjectAssetSaved(saved);
