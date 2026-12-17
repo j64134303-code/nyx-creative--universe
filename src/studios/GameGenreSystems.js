@@ -25,7 +25,7 @@ export const GAME_GENRE_SYSTEMS = Object.freeze({
  "creative-adaptation-and-imagination":{loop:["interpret source themes and characters","translate them into player verbs","build interactive scenes or systems","let choices alter events","reach authored outcomes"],mechanics:["source-to-mechanic mapping","interactive set pieces","character agency","branching outcomes","music or documentary interaction"],state:["adaptation progress","story flags","player choices","scene state"],inputs:["explore","choose","perform","interact"],needs:["adaptation-planner","rights-review","custom-content"]}
 });
 const aliases={"endless-runner":"runner",rpg:"role-playing",football:"sports",soccer:"sports",basketball:"sports",music:"rhythm",song:"rhythm","interactive-movie":"creative-adaptation-and-imagination","interactive-series":"creative-adaptation-and-imagination","documentary-game":"creative-adaptation-and-imagination",sandbox:"open-world"};
-const clean=value=>String(value??"").trim().toLowerCase().replace(/[_\\s]+/g,"-");
+const clean=value=>String(value??"").trim().toLowerCase().replaceAll("_","-").replaceAll(" ","-");
 const list=value=>(Array.isArray(value)?value:value==null?[]:[value]).map(clean).filter(Boolean);
 export function resolveGameGenreSystems({genres=[],brief="",mechanics=[],features=[],gameMode=""}={}){
  const source=clean([brief,...list(mechanics),...list(features),gameMode].join(" "));
