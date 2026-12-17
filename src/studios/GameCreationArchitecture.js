@@ -172,7 +172,7 @@ export function createGameProjectSpec(input = {}) {
   const inferredGenres = genres.length ? genres : inferGenresFromBrief(brief);
   if (adaptation.sourceType !== "original-world" && !inferredGenres.includes("creative-adaptation-and-imagination")) inferredGenres.push("creative-adaptation-and-imagination");
   const capabilities = inferGameCapabilities(brief, input);
-  const runtimeSystems = inferGameRuntimeSystems({ brief, title: input.title, coreMechanics: stringList(input.coreMechanics || input.mechanics), genres: inferredGenres, capabilities, multiplayer: input.multiplayer });
+  const runtimeSystems = inferGameRuntimeSystems({ brief, title: input.title, coreMechanics: stringList(input.coreMechanics || input.mechanics), features: stringList(input.features), genres: inferredGenres, capabilities, multiplayer: input.multiplayer });
   const targetPlatforms = stringList(input.targetPlatforms || input.platforms || "browser").flatMap(item => item.split(/[,;]|\s+and\s+/i))
     .map(slug).filter(value => Object.hasOwn(GAME_PLATFORM_CATALOG, value));
   const experienceType = slug(input.experienceType || input.experience || (adaptation.sourceType !== "original-world" ? "creative-adaptation-and-imagination" : "traditional-game"));
@@ -204,6 +204,7 @@ export function createGameProjectSpec(input = {}) {
     runtimeSystems,
     targetPlatforms: targetPlatforms.length ? targetPlatforms : ["browser"],
     coreMechanics: stringList(input.coreMechanics || input.mechanics),
+    features: stringList(input.features),
     creativeDomains: [...GAME_CREATIVE_DOMAINS],
     sourceUniverse: sourceUniverse || null,
     rightsStatus,
