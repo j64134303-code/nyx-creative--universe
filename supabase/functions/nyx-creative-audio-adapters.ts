@@ -8,7 +8,7 @@ type MusicModel = {
 function failure(ctx:StudioExecutionContext,code:string,message:string):StudioOperationResult{
  const now=new Date().toISOString();return {operationId:ctx.operation.id,studioId:"music",status:"failed",summary:message,assets:[],quality:{passed:false,checks:[{name:code,passed:false,detail:message}]},error:{code,message,retryable:false},startedAt:now,finishedAt:now};
 }
-function renderWav(score:Awaited<ReturnType<MusicModel["generateMusicScore"]>>):Uint8Array{
+export function renderMusicWav(score:Awaited<ReturnType<MusicModel["generateMusicScore"]>>):Uint8Array{
  const rate=22050,frames=Math.ceil(score.durationSeconds*rate),samples=new Float32Array(frames);
  for(const note of score.events){const start=Math.floor(note.startSeconds*rate),length=Math.min(frames-start,Math.floor(note.durationSeconds*rate)),omega=2*Math.PI*note.frequencyHz/rate;
   for(let j=0;j<length;j++){const sine=Math.sin(omega*j),wave=note.waveform==="triangle"?(2/Math.PI)*Math.asin(sine):note.waveform==="square"?Math.sign(sine):sine;
@@ -33,7 +33,7 @@ export function createMusicCompositionAdapter():StudioAdapter{
    if(!ctx.projectId)return failure(ctx,"PROJECT_REQUIRED","A project is required to save the music file.");
    const model=ctx.services?.model as MusicModel|undefined;if(!model?.generateMusicScore)return failure(ctx,"MUSIC_ENGINE_UNAVAILABLE","NYX Music composition model is unavailable.");
    const score=await model.generateMusicScore({goal:ctx.intent.goal,constraints:{...ctx.operation.inputs,creatorConstraints:ctx.intent.constraints}});
-   const bytes=renderWav(score);if(bytes.length<44||String.fromCharCode(...bytes.slice(0,4))!=="RIFF"||String.fromCharCode(...bytes.slice(8,12))!=="WAVE")return failure(ctx,"MUSIC_RENDER_INVALID","NYX did not produce a valid WAV file.");
+   const bytes=renderMusicWav(score);if(bytes.length<44||String.fromCharCode(...bytes.slice(0,4))!=="RIFF"||String.fromCharCode(...bytes.slice(8,12))!=="WAVE")return failure(ctx,"MUSIC_RENDER_INVALID","NYX did not produce a valid WAV file.");
    const checks=[{name:"original_note_arrangement",passed:score.events.length>=8,detail:score.events.length+" note events rendered."},{name:"wav_file_signature",passed:true,detail:"Valid RIFF/WAVE PCM file."},{name:"duration",passed:score.durationSeconds>=5&&score.durationSeconds<=60,detail:score.durationSeconds+" seconds."}];
    const saved=await saveVerifiedAsset(ctx.services?.client,{userId:ctx.userId,projectId:ctx.projectId,runId:ctx.runId,operationId:ctx.operation.id,studioId:"music",kind:ctx.operation.outputContract.kind,title:score.title,fileName:"nyx-original-composition.wav",mimeType:"audio/wav",bytes,
     metadata:{generator:"nyx-procedural-music-renderer",tempo:score.tempo,durationSeconds:score.durationSeconds,noteEvents:score.events.length,sampleRate:22050,encoding:"PCM16"},
