@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { NYXReasoningModel } from "./provider.ts";
-import { registerStudioAdapter } from "./adapter-registry.ts";
+import { registerStudioAdapter, listRegisteredAdapters, listRuntimeCapabilities } from "./adapter-registry.ts";
 import { combineStudioAdapters } from "./composite-adapter.ts";
 import { createMusicMasteringAdapter, createAudioProductionAdapter } from "./audio-production-adapters.ts";
 import { STUDIO_IDS } from "./studio-catalog.ts";
@@ -93,6 +93,23 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ error: "Invalid request body." }, 400, headers); }
+  if(body.action==="engine_status"){
+    const registered=listRegisteredAdapters();
+    const runtimeCapabilities=listRuntimeCapabilities();
+    const studioNames:Record<string,string>={film:"Film & Video",music:"Music",books:"Books & Writing",voice:"Storytelling & Voice",games:"Game Creation",marketing:"Marketing",characters:"Character Studio",audio:"Audio Production",animation:"Animation",comedy:"Comedy & Entertainment",audiobooks:"Audiobook Production",research:"Research & Discovery"};
+    const engines=[
+      {id:"nyx-brain",name:"NYX Brain",category:"Core",status:"active",note:"Authenticated Brain endpoint is responding. Version "+NYX_BRAIN_VERSION+"; "+registered.length+" of "+STUDIO_IDS.length+" studio adapters registered."},
+      ...STUDIO_IDS.map(studioId=>{
+        const capabilities=runtimeCapabilities.filter(item=>item.studioId===studioId);
+        const implemented=capabilities.filter(item=>item.availability==="implemented").length;
+        return {id:"studio-"+studioId,name:studioNames[studioId]||studioId,category:"Studio capability",status:implemented===capabilities.length&&implemented>0?"active":implemented>0?"partially_active":"not_implemented",note:implemented+" of "+capabilities.length+" catalogued capabilities currently have registered execution adapters."};
+      }),
+      {id:"groq",name:"Groq",category:"AI provider",status:Deno.env.get("GROQ_API_KEY")?"configured_unverified":"missing_credentials",note:"Key presence only; this check does not call the provider or reveal credentials."},
+      {id:"openrouter",name:"OpenRouter",category:"AI provider",status:Deno.env.get("OPENROUTER_API_KEY")?"configured_unverified":"missing_credentials",note:"Key presence only; this check does not call the provider or reveal credentials."},
+      {id:"tavily",name:"Tavily",category:"Research provider",status:Deno.env.get("TAVILY_API_KEY")?"configured_unverified":"missing_credentials",note:"Key presence only; this check does not call the provider or reveal credentials."}
+    ];
+    return json({success:true,engines,checkedAt:new Date().toISOString(),brainVersion:NYX_BRAIN_VERSION,executionEnabled:Deno.env.get("NYX_BRAIN_EXECUTION_ENABLED")==="true"},200,headers);
+  }
   if(body.action==="confirm_media_playback"){
     const assetId=typeof body.assetId==="string"?body.assetId:"";
     const runId=typeof body.runId==="string"?body.runId:"";
