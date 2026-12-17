@@ -105,3 +105,11 @@ test("Engine status checks use NYX Brain and report actual registered capabiliti
 test("Film image reference import cannot call the legacy importer while Brain mode is active",()=>{
  assert.match(workspace,/mediaType === "image" && import\.meta\.env\.VITE_NYX_BRAIN_ENABLED === "true"[\s\S]{0,220}Ask NYX in chat to find and import image references/);
 });
+
+test("Browser game and animation runtime reports are saved against the owner-scoped Brain deliverable",()=>{
+ assert.match(gameWorkspace,/action:"confirm_game_runtime"/);
+ assert.match(animationWorkspace,/action:"confirm_animation_runtime"/);
+ assert.match(brainIndex,/body\.action==="confirm_game_runtime"\|\|body\.action==="confirm_animation_runtime"/);
+ assert.match(brainIndex,/runtime_browser_check:runtimeVerification/);
+ assert.match(brainIndex,/\.eq\("user_id",data\.user\.id\)/);
+});
