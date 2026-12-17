@@ -41,7 +41,7 @@ export function validateArtifact(config:StudioArtifactConfig,artifact:{mimeType:
  const htmlOk=html?validHtml(artifact.content):artifact.mimeType==="text/markdown"||artifact.mimeType==="text/plain";
  const sizeOk=new TextEncoder().encode(artifact.content).byteLength>=120;
  const shapeOk=html
-  ?config.artifactType==="playable_html"?/<script[\s>]/i.test(artifact.content)&&/(canvas|keydown|pointer|click|touch)/i.test(artifact.content):/<svg[\s>]/i.test(artifact.content)&&/(animation|keyframes|requestAnimationFrame|animate)/i.test(artifact.content)
+  ?config.artifactType==="playable_html"?/<script[\s>]/i.test(artifact.content)&&/(canvas|keydown|pointer|click|touch)/i.test(artifact.content):((/<svg[\s>]/i.test(artifact.content)&&/(animation|keyframes|requestAnimationFrame|animate)/i.test(artifact.content))||(/<canvas[\s>]/i.test(artifact.content)&&/(webgl|shader|vertexAttrib|drawArrays|drawElements)/i.test(artifact.content)&&/(\\.obj|wavefront|exportmodel|downloadmodel)/i.test(artifact.content)))
   :/^#\s+\S/m.test(artifact.content)&&artifact.content.split(/\s+/).length>=40;
  const expectedMime=html?artifact.mimeType==="text/html":htmlOk;
  const checks=[
