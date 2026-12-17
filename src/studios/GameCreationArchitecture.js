@@ -16,6 +16,16 @@ export const GAME_GENRES = Object.freeze([
   "farming", "management", "flight", "space", "fighting", "tower-defense"
 ]);
 
+export const SUPPORTED_BROWSER_2D_MODES = Object.freeze(["collect", "runner", "topdown", "platformer"]);
+export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
+  "casual": "collect",
+  "runner": "runner",
+  "platformer": "platformer",
+  "adventure": "topdown",
+  "mystery": "topdown",
+  "detective": "topdown"
+});
+
 export const GAME_EXPERIENCE_TYPES = Object.freeze([
   "traditional-game", "cinematic-interactive-world", "fictional-universe-adaptation",
   "interactive-movie", "interactive-series", "song-driven-experience",
@@ -75,6 +85,8 @@ export function createGameProjectSpec(input = {}) {
   const targetPlatforms = stringList(input.targetPlatforms || input.platforms || "browser")
     .map(slug).filter(value => Object.hasOwn(GAME_PLATFORM_CATALOG, value));
   const experienceType = slug(input.experienceType || input.experience || "traditional-game");
+  const requestedMode = slug(input.gameMode || input.mode || "");
+  const inferredMode = requestedMode || genres.map(genre => GAME_GENRE_TO_BROWSER_MODE[genre]).find(Boolean) || "collect";
   const worldScale = slug(input.worldScale || input.scale || "project-defined");
   const multiplayer = Boolean(input.multiplayer || /multiplayer|co-op|cooperative|online world/i.test(brief));
   const sourceUniverse = clean(input.sourceUniverse || input.adaptationSource, 300);
@@ -85,6 +97,7 @@ export function createGameProjectSpec(input = {}) {
     brief,
     genres: genres.length ? genres : ["adventure"],
     experienceType: GAME_EXPERIENCE_TYPES.includes(experienceType) ? experienceType : "traditional-game",
+    gameMode: inferredMode,
     worldScale,
     camera: clean(input.camera || "choose-best-fit", 80),
     artDirection: clean(input.artDirection || input.artStyle || "derive from creator brief", 300),
@@ -110,12 +123,15 @@ export function assessGameBuildRequirements(spec = {}) {
   ));
   const requiresMultiplayer = Boolean(spec.multiplayer || spec.playerMode === "multiplayer" || spec.playerMode === "cooperative");
   const nativeTargets = targets.filter(target => target !== "browser");
+  const unsupportedGenres = genres.filter(genre => !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre));
+  const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") && unsupportedGenres.length === 0;
   const needsEngineAdapter = requires3D || requiresMultiplayer || nativeTargets.length > 0 ||
     ["persistent-online-world", "fictional-universe-adaptation"].includes(spec.experienceType);
   const blockers = [];
   if (requires3D) blockers.push("3D engine, rendering, asset import and scene pipeline");
   if (requiresMultiplayer) blockers.push("authoritative server, networking, accounts and synchronization");
   if (nativeTargets.length) blockers.push("platform SDK, packaging, signing and device acceptance tests");
+  if (!modeSupported) blockers.push("specialized gameplay engine for requested genres: " + (unsupportedGenres.join(", ") || spec.gameMode || "custom mechanics"));
   if (spec.worldScale === "massive" || spec.worldScale === "planetary" || spec.worldScale === "persistent") {
     blockers.push("streaming world architecture, performance budgets and persistent data services");
   }
@@ -123,7 +139,7 @@ export function assessGameBuildRequirements(spec = {}) {
     blockers.push("documented adaptation rights before commercial distribution");
   }
   return {
-    browser2DStarterAvailable: targets.includes("browser") && !requires3D && !requiresMultiplayer,
+    browser2DStarterAvailable: targets.includes("browser") && !requires3D && !requiresMultiplayer && modeSupported,
     requiresEngineAdapter: needsEngineAdapter,
     adapterRequirements: [...new Set(blockers)],
     unsupportedTargets: nativeTargets,
