@@ -1858,12 +1858,24 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       link.remove();
       setProgress(100);
       let savedMessage = "";
+      let savedExportAsset = null;
       if (onSaveExport && typeof File !== "undefined") {
         try {
-          await onSaveExport(new File([blob], fileName, { type: mimeType }));
+          savedExportAsset = await onSaveExport(new File([blob], fileName, { type: mimeType }), {
+            playbackVerified: true,
+            playbackVerification: "browser-decoded-and-seeked",
+            durationSeconds: total,
+            expectedDurationSeconds: total,
+            frameRate,
+            encodedFrameCount: Math.round(total * frameRate)
+          });
+          if (autoCommand?.brainRunId && autoCommand?.brainOperationKey && !savedExportAsset?.id) {
+            throw new Error("The MP4 was downloaded, but NYX did not confirm that it was saved to Project Files.");
+          }
           savedMessage = " It was also saved to this NYX project's Files.";
         } catch (saveError) {
           savedMessage = " Download succeeded, but saving to Project Files failed: " + (saveError.message || "upload error") + ". Keep the downloaded copy.";
+          if (autoCommand?.brainRunId && autoCommand?.brainOperationKey) throw saveError;
         }
       }
       if (onSaveProject) {
@@ -1876,7 +1888,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const subtitlesStatus = captionStatus ? " Subtitles: " + captionStatus : "";
       const successMessage = "Your edited video has been exported as " + fileExtension.toUpperCase() + ". Open your phone Downloads to play or share it." + savedMessage + audioStatus + beatStatus + voiceStatus + subtitlesStatus;
       setMessage(successMessage);
-      if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: true, message: successMessage, videoUrl: url, fileName, mimeType });
+      if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: true, message: successMessage, videoUrl: url, fileName, mimeType, assetId: savedExportAsset?.id || null });
     } catch (err) {
       if (output && output.state !== "finalized" && output.state !== "canceled") await output.cancel().catch(() => {});
       const failureMessage = err.message || "NYX could not export this edit.";
@@ -2040,6 +2052,31 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
 
   useEffect(() => {
     if (!assetsReady || !autoCommand?.id || !autoCommand.autoDirector || shotAnalysisStartedRef.current === autoCommand.id) return;
+    if (autoCommand.brainRunId && Array.isArray(autoCommand.scenePlan) && autoCommand.scenePlan.length) {
+      const sourceIds = new Set(autoCommand.scenePlan.map(scene => scene.sourceAssetId).filter(Boolean));
+      const pendingDurations = assets.some(asset => sourceIds.has(asset.id) && asset.asset_type === "video" &&
+        !Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id));
+      if (pendingDurations) return;
+      if (autoTimelineResetRef.current !== autoCommand.id) {
+        autoTimelineResetRef.current = autoCommand.id;
+        setAutoShotWindows({});
+        setAutoShotAnalysisError("");
+        if (!autoCommand.preserveTimeline) {
+          setClips([]);
+          setOverlayLayers([]);
+          setAudioTracks([]);
+          setMusicId("");
+          setCaptions([]);
+          setTitle("");
+          setSubtitle("");
+        }
+      }
+      shotAnalysisStartedRef.current = autoCommand.id;
+      shotAnalysisCompletedRef.current = true;
+      setAutoShotAnalysisCommandId(autoCommand.id);
+      setMessage("NYX's Brain scene plan is ready. Film is assembling the selected footage and procedural scenes.");
+      return;
+    }
     const prompt = String(autoCommand.prompt || "").toLowerCase();
     const requiresVerifiedKenyaFinanceBillEvidence = /\bkenya\b/i.test(prompt) && /\bfinance bill\b/i.test(prompt);
     const sourceVideos = assets.filter(asset =>
@@ -2308,7 +2345,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         return;
       }
       autoAudioCommandRef.current = autoCommand.id;
-    }    const wantsCaptions = /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt) || (/\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt) && wantsNarration);
+    }    const wantsCaptions = autoCommand.brainRunId
+      ? Array.isArray(autoCommand.scenePlan) && autoCommand.scenePlan.some(scene => String(scene.caption || "").trim())
+      : /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt) || (/\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt) && wantsNarration);
     const isKenyaFilm = /\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt);
     const kenyaNarrationScript = "In June 2024, a generation took to the streets across Kenya with a message: the future of this country belongs to its people. The Finance Bill proposed new taxes at a time when many families were already struggling with the cost of living. Young Kenyans studied the proposals, shared explanations, challenged their leaders and organized through their phones. Then the conversation moved from screens into the streets. Demonstrations spread beyond the capital, carried by people from different towns, backgrounds and generations. They did not all arrive with the same story, but many came with the same demand: listen to us. On the twenty-fifth of June, after Parliament advanced the bill, protesters entered the Parliament grounds. The country watched a moment that would become part of its history. The following day, President William Ruto announced that he would not sign the Finance Bill 2024. But the questions raised by the movement did not disappear with that announcement. People continued to call for accountability, dignity, opportunity and a government that hears the voices of ordinary citizens. Behind every placard was a person. Behind every chant was a hope for a fairer life. Behind every image was a family waiting for someone to come home, a young person imagining a different future, a country asking what justice should look like. The movement was also a reminder that civic participation does not begin and end on election day. It can begin with a question, a shared document, a conversation between friends, or the decision to stand beside a stranger. It can be peaceful, determined and impossible to ignore. The story is not one single crowd or one single city. It is many individual choices joining into a national moment. Some people spoke loudly. Others supported from a distance, documented events, offered help, or carried the memory forward. Every contribution formed part of a wider demand to be treated with dignity. This story is not only about a bill. It is about participation. It is about courage, grief, solidarity and the responsibility to remember. It is about the hopes people carried into the streets and the questions that still deserve honest answers. The streets may grow quiet. The conversations may change. But the voices remain. Kenya belongs to its people. And their voices cannot be silenced.";
     const promptWords = String(autoCommand.prompt || "").toLowerCase()
@@ -2423,12 +2462,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const requestedDirectedRuntime = Number(autoCommand.targetDuration) > 0
       ? resolveFilmVisualDuration(autoCommand, 60)
       : inferTargetRuntime(prompt, existingVisualCoverageSeconds);
+    const hasBrainScenePlan = Boolean(autoCommand.brainRunId && Array.isArray(autoCommand.scenePlan) && autoCommand.scenePlan.length);
     const needsDirectedSceneCoverage = autoCommand.autoDirector === true &&
       !forceAudioOnly && !requiresRealFootage && !requiresVerifiedKenyaFinanceBillEvidence &&
       autoCommand.studioShowcase !== true && Boolean(projectId && onSaveVisual) &&
       existingVisualCoverageSeconds < requestedDirectedRuntime - 0.75;
-    const shouldCreateDirectedScenes = !visualAssets.length || needsDirectedSceneCoverage;
-    if (!visualAssets.length && unreadableSourceVideos.length && autoCommand?.studioShowcase !== true) {
+    const shouldCreateDirectedScenes = !hasBrainScenePlan && (!visualAssets.length || needsDirectedSceneCoverage);
+    if (!hasBrainScenePlan && !visualAssets.length && unreadableSourceVideos.length && autoCommand?.studioShowcase !== true) {
       const failure = "NYX could not read the duration of " + unreadableSourceVideos.length + " source video file(s). Re-import or replace those files before editing.";
       setMessage(failure);
       setError(failure);
@@ -2772,7 +2812,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           : "NYX is waiting for usable photos or videos in Project Files.";
       const waitingStatus = waitingReason + (autoCommand.autoDirector && wantsAudio ? " The soundtrack stage can run independently." : " The edit will resume when media is imported.");
       setMessage(waitingStatus);
-      if (autoCommand.autoDirector && !canCreateNativeVisual) {
+      if (autoCommand.autoDirector && !canCreateNativeVisual && !hasBrainScenePlan) {
         // Close the chat's spinner with the actual blocker. Do not leave the
         // creator waiting forever for an export that cannot start without clips.
         const failure = "No finished video was created because no verified visual clips reached the timeline. " + waitingReason;
@@ -2782,6 +2822,160 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       return;
     }
     lastAutoCommandRef.current = autoCommand.id;
+    if (hasBrainScenePlan) {
+      lastAutoCommandRef.current = autoCommand.id;
+      setMessage("NYX Brain's scene plan is being assembled into the editable Film timeline…");
+      (async () => {
+        try {
+          const brainClips = [];
+          for (const [index, scene] of autoCommand.scenePlan.entries()) {
+            const sceneDuration = clamp(scene.durationSeconds || 4, 0.5, 120);
+            if (scene.sourceAssetId) {
+              const asset = assets.find(item => item.id === scene.sourceAssetId);
+              if (!asset || !["video", "image"].includes(asset.asset_type)) {
+                throw new Error("Film Brain selected a source asset that is not available as video or image media in this project.");
+              }
+              const sourceDuration = asset.asset_type === "video"
+                ? Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds ?? asset.metadata?.duration ?? 0)
+                : sceneDuration;
+              if (asset.asset_type === "video" && !(sourceDuration > 0)) {
+                throw new Error("Film is still waiting for a verified duration for " + (asset.file_name || "a selected source video") + ".");
+              }
+              const sourceStart = asset.asset_type === "video"
+                ? clamp(Number(scene.sourceStartSeconds) || 0, 0, Math.max(0, sourceDuration - 0.5))
+                : 0;
+              const sourceLength = asset.asset_type === "video"
+                ? Math.min(sourceDuration - sourceStart, sceneDuration * 4)
+                : sceneDuration;
+              if (asset.asset_type === "video" && sourceLength < sceneDuration * 0.25) {
+                throw new Error("A selected video source is too short to cover its planned scene without an unsupported playback speed.");
+              }
+              brainClips.push({
+                id: asset.id,
+                segmentId: "nyx-brain-" + autoCommand.id + "-" + index,
+                start: sourceStart,
+                end: sourceStart + sourceLength,
+                playbackRate: asset.asset_type === "video" ? clamp(sourceLength / sceneDuration, 0.25, 4) : 1,
+                speedRamp: null,
+                transition: scene.transition || (index === 0 ? "cut" : "dissolve"),
+                zoom: 1,
+                autoReframe: false,
+                freezeFrame: false,
+                freezeFrameAt: null,
+                chromaKeyColor: "",
+                colourTemperature: 0,
+                tint: 0,
+                highlights: 0,
+                shadows: 0,
+                panX: 0,
+                panY: 0,
+                rotation: 0,
+                blur: 0,
+                fitMode: "cover",
+                mirrorX: false,
+                mirrorY: false,
+                clipEffect: "",
+                vignette: false,
+                stabilize: false,
+                motionTrack: false,
+                backgroundRemoval: false,
+                opticalFlow: false,
+                motionKeyframes: {},
+                audioEnabled: asset.asset_type === "video",
+                audioVolume: 28,
+                brainSceneId: scene.id,
+                brainVisualPrompt: scene.visualPrompt,
+                brainShotType: scene.shotType
+              });
+            } else {
+              if (!onSaveVisual) throw new Error("The local Film procedural scene renderer is not connected.");
+              const directed = buildDirectedFilmScenePlan({ ...autoCommand, targetDuration: sceneDuration, scenePlan: [scene] });
+              const directedScene = directed.scenes[0];
+              const visualFile = await createProceduralFilmVisual({
+                prompt: [autoCommand.prompt, scene.visualPrompt, directedScene.title, directedScene.action].filter(Boolean).join("\n"),
+                visualSpec: { ...(autoCommand.visualSpec || {}), ...directedScene.visualSpec, title: directedScene.title, sceneDescription: directedScene.description },
+                aspectRatio: ["9:16", "16:9", "1:1"].includes(autoCommand.aspectRatio) ? autoCommand.aspectRatio : "9:16"
+              });
+              const savedScene = await onSaveVisual(visualFile, {
+                createdBy: "nyx-brain-film-scene-engine",
+                productionRunId: autoCommand.productionRunId || autoCommand.brainRunId,
+                visualType: "brain-directed-scene",
+                sceneId: scene.id,
+                sceneNumber: index + 1,
+                sceneTitle: directedScene.title,
+                sceneDescription: directedScene.description,
+                shotType: scene.shotType || directedScene.shotType,
+                sceneDurationSeconds: sceneDuration,
+                generatedLocally: true,
+                noExternalProvider: true
+              });
+              if (!savedScene?.id) throw new Error("Film created scene " + (index + 1) + " but could not save it to Project Files.");
+              brainClips.push({
+                id: savedScene.id,
+                segmentId: "nyx-brain-" + autoCommand.id + "-" + index,
+                start: 0,
+                end: sceneDuration,
+                playbackRate: 1,
+                speedRamp: null,
+                transition: scene.transition || (index === 0 ? "cut" : "dissolve"),
+                zoom: 1,
+                autoReframe: false,
+                freezeFrame: false,
+                freezeFrameAt: null,
+                chromaKeyColor: "",
+                colourTemperature: 0,
+                tint: 0,
+                highlights: 0,
+                shadows: 0,
+                panX: 0,
+                panY: 0,
+                rotation: 0,
+                blur: 0,
+                fitMode: "cover",
+                mirrorX: false,
+                mirrorY: false,
+                clipEffect: "",
+                vignette: false,
+                stabilize: false,
+                motionTrack: false,
+                backgroundRemoval: false,
+                opticalFlow: false,
+                motionKeyframes: {},
+                audioEnabled: false,
+                audioVolume: 0,
+                brainSceneId: scene.id,
+                brainVisualPrompt: scene.visualPrompt,
+                brainShotType: scene.shotType
+              });
+            }
+          }
+          if (!brainClips.length) throw new Error("Film Brain did not produce any playable visual clips.");
+          const brainCaptions = autoCommand.scenePlan.filter(scene => String(scene.caption || "").trim()).map((scene, index) => ({
+            id: "nyx-brain-caption-" + autoCommand.id + "-" + index,
+            text: String(scene.caption).slice(0, 240),
+            start: Number(scene.startSeconds) || 0,
+            end: Math.min(Number(autoCommand.targetDuration) || 300, (Number(scene.startSeconds) || 0) + (Number(scene.durationSeconds) || 0)),
+            position: "bottom",
+            style: "subtitle"
+          }));
+          setAspectRatio(["9:16", "16:9", "1:1"].includes(autoCommand.aspectRatio) ? autoCommand.aspectRatio : "9:16");
+          setOverlayLayers([]);
+          setClips(brainClips);
+          setCaptions(brainCaptions);
+          setTitle(String(autoCommand.title || "").slice(0, 120));
+          setSubtitle(String(autoCommand.subtitle || "").slice(0, 240));
+          setError("");
+          setMessage("NYX's Brain-directed scenes are on the timeline. Film is preparing the soundtrack and final MP4 render.");
+          setAutoExportId(autoCommand.id);
+        } catch (error) {
+          const message = error?.message || "Film could not assemble the Brain-directed timeline.";
+          setError(message);
+          setMessage(message);
+          onAutoResult?.({ id: autoCommand.id, success: false, message });
+        }
+      })();
+      return;
+    }
     const fastPaced = /energetic|exciting|fast.?paced|action|beat.?sync|quick cuts/.test(prompt);
     const cinematic = /cinematic|documentary|travel film|film look|storytelling/.test(prompt);
     const defaultClipDuration = fastPaced ? 2.8 : cinematic ? 5.5 : 4;

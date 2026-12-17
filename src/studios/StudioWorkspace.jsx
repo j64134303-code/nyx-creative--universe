@@ -2011,7 +2011,7 @@ export default function StudioWorkspace({
         !/\b(?:create|make|produce|edit|assemble|render|export)\b/i.test(finalCreatorMessage);
       const directImageSearch = /\b(?:find|search|locate|show|get|look for)\b[\s\S]{0,100}\b(?:images?|pictures?|photos?)\b/i.test(finalCreatorMessage) &&
         !/\b(?:create|make|produce|edit|assemble|render|export)\b/i.test(finalCreatorMessage);
-      const directMediaSearch = directVideoSearch || directMemeSearch || directImageSearch;
+      const directMediaSearch = import.meta.env.VITE_NYX_BRAIN_ENABLED !== "true" && (directVideoSearch || directMemeSearch || directImageSearch);
       const directMediaSearchType = directVideoSearch && directMemeSearch ? "" : directMemeSearch ? "memes" : directVideoSearch ? "videos" : directImageSearch ? "images" : "";
       let coreFilmResponse = null;
       let executionPlan = null;
@@ -2053,7 +2053,7 @@ export default function StudioWorkspace({
           const coreFilmResponse = await runStudioRequest({
             studioId,
             message: finalCreatorMessage,
-            attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
+            attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, bucket: file.bucket || "nyx-chat-attachments", path: file.path || "", url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
             history: projectHistoryMessages,
             projectId: projectForRequest || null,
             workspaceContext
@@ -2067,6 +2067,24 @@ export default function StudioWorkspace({
         executionPlan = plannerResult.executionPlan;
         plannedOperations = plannerResult.plannedOperations;
       }
+      if (coreFilmResponse?.brainVersion) {
+        if (coreFilmResponse.projectId && coreFilmResponse.projectId !== projectForRequest) {
+          projectForRequest = coreFilmResponse.projectId;
+          setProjectId(projectForRequest);
+          if (threadId) await updateStudioConversationProject({ conversationId: threadId, projectId: projectForRequest });
+          const { data: brainProject } = await supabase.from("nyx_projects")
+            .select("id,title,description,metadata,created_at,updated_at")
+            .eq("id", projectForRequest).maybeSingle();
+          if (brainProject) setProjects(current => [brainProject, ...current.filter(item => item.id !== brainProject.id)]);
+        }
+        if (projectForRequest) {
+          const refreshedBrainAssets = await listProjectAssets({ projectId: projectForRequest });
+          requestAssets = refreshedBrainAssets;
+          setProjectAssets(refreshedBrainAssets);
+        }
+        const filmHandoff = (coreFilmResponse.clientCommands || []).find(item => item.component === "FilmTimelineEditor");
+        if (filmHandoff?.command) setFilmEditCommand(filmHandoff.command);
+      } else {
       // A direct natural-language image request must reach Character Studio's real
       // Workers AI renderer even when the planner returns a prose-only roster.
       // This is a deterministic executor fallback, not a fake generated result.
@@ -2999,7 +3017,8 @@ export default function StudioWorkspace({
           setFilmEditCommand(nextFilmEditCommand);
         }
       }
-      if (studioExecutionQueueRef.current && !activeStudioOperationRef.current && !directMediaSearch) {
+      }
+      if (!coreFilmResponse?.brainVersion && studioExecutionQueueRef.current && !activeStudioOperationRef.current && !directMediaSearch) {
         dispatchNextStudioOperation();
       }
       setConversations(items => items.map(item => item.id === threadId ? { ...item, title: activeTitle, updated_at: new Date().toISOString() } : item));
@@ -4004,7 +4023,7 @@ export default function StudioWorkspace({
                 assetsReady={!assetsLoading}
                 projectId={studioExecution?.projectId || projectId}
                 autoCommand={filmEditCommand}
-                onGenerateNarration={async payload => {
+                onGenerateNarration={import.meta.env.VITE_NYX_BRAIN_ENABLED === "true" ? undefined : async payload => {
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
                     body: { action: "film_narration", projectId: getExecutionProjectId(), ...payload }
                   });
@@ -4027,7 +4046,7 @@ export default function StudioWorkspace({
                   if (!data?.success) throw new Error(data?.error || "NYX could not generate narration.");
                   return data;
                 }}
-                onTranscribeMedia={async payload => {
+                onTranscribeMedia={import.meta.env.VITE_NYX_BRAIN_ENABLED === "true" ? undefined : async payload => {
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
                     body: { action: "film_transcribe", projectId: getExecutionProjectId(), ...payload }
                   });
@@ -4035,7 +4054,7 @@ export default function StudioWorkspace({
                   if (!data?.success) throw new Error(data?.error || "NYX could not transcribe this media.");
                   return data;
                 }}
-                onSearchMusic={async payload => {
+                onSearchMusic={import.meta.env.VITE_NYX_BRAIN_ENABLED === "true" ? undefined : async payload => {
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
                     body: { action: "film_music_search", projectId: getExecutionProjectId(), ...payload }
                   });
@@ -4043,7 +4062,7 @@ export default function StudioWorkspace({
                   if (!data?.success) throw new Error(data?.error || "NYX could not search for the requested music.");
                   return data;
                 }}
-                onAnalyzeShots={async payload => {
+                onAnalyzeShots={import.meta.env.VITE_NYX_BRAIN_ENABLED === "true" ? undefined : async payload => {
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
                     body: { action: "film_analyze_shots", projectId: getExecutionProjectId(), ...payload }
                   });
@@ -4051,7 +4070,7 @@ export default function StudioWorkspace({
                   if (!data?.success) throw new Error(data?.error || "NYX could not understand the source scenes.");
                   return data;
                 }}
-                onSaveExport={async file => {
+                onSaveExport={async (file, verification = {}) => {
                   const saved = await saveProjectAsset({ projectId: getExecutionProjectId(),
                     studioId: "film",
                     file,
@@ -4059,12 +4078,13 @@ export default function StudioWorkspace({
                     metadata: {
                       createdBy: "nyx-conversational-film-editor",
                       exportFormat: file.type,
-                      productionRunId: filmEditCommand?.productionRunId || filmEditCommand?.id || null
+                      productionRunId: filmEditCommand?.productionRunId || filmEditCommand?.id || null,
+                      ...verification
                     }
                   });
                   await handleStudioProjectAssetSaved(saved);
                   const productionRunId = filmEditCommand?.productionRunId;
-                  if (productionRunId && String(file.type || "").toLowerCase() === "video/mp4") {
+                  if (!filmEditCommand?.brainRunId && productionRunId && String(file.type || "").toLowerCase() === "video/mp4") {
                     const { error: filmLedgerError } = await supabase
                       .from("nyx_studio_execution_ledger")
                       .update({
@@ -4082,6 +4102,7 @@ export default function StudioWorkspace({
                   }
                   const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
                   setProjectAssets(refreshed);
+                  return refreshed.find(asset => asset.id === saved.id) || saved;
                 }}
                 onSaveVisual={async (file, metadata) => {
                   const saved = await saveProjectAsset({ projectId: getExecutionProjectId(), studioId: "film", file, assetType: "image", metadata });
@@ -4091,19 +4112,39 @@ export default function StudioWorkspace({
                   return refreshed.find(asset => asset.id === saved.id) || saved;
                 }}
                 onImportAudio={async item => {
-                  const saved = await importResearchMedia({ projectId: getExecutionProjectId(),
-                    studioId: "film",
-                    mediaType: "audio",
-                    source: {
-                      url: item.foreign_landing_url,
-                      downloadUrl: item.url,
+                  const sourceUrl = new URL(String(item.url || ""));
+                  const landingUrl = new URL(String(item.foreign_landing_url || ""));
+                  const allowedHost = host => host === "archive.org" || host.endsWith(".archive.org") ||
+                    host === "upload.wikimedia.org" || host === "commons.wikimedia.org" ||
+                    host === "freesound.org" || host.endsWith(".freesound.org");
+                  const allowedLicenses = ["cc0", "pdm", "by", "by-sa"];
+                  if (sourceUrl.protocol !== "https:" || landingUrl.protocol !== "https:" ||
+                      !allowedHost(sourceUrl.hostname.toLowerCase()) || !allowedHost(landingUrl.hostname.toLowerCase()) ||
+                      !allowedLicenses.includes(String(item.license || "").toLowerCase()) || !item.license_url) {
+                    throw new Error("NYX rejected this recording because its source or reuse licence could not be verified.");
+                  }
+                  const response = await fetch(sourceUrl.toString(), { mode: "cors" });
+                  if (!response.ok) throw new Error("The licensed audio source returned HTTP " + response.status + ".");
+                  const blob = await response.blob();
+                  if (!blob.size || blob.size > 50 * 1024 * 1024) throw new Error("The recording is empty or exceeds the 50 MB project asset limit.");
+                  const extension = sourceUrl.pathname.split("/").pop()?.split(".").pop()?.toLowerCase() || "mp3";
+                  const mimeType = blob.type.startsWith("audio/") ? blob.type :
+                    extension === "wav" ? "audio/wav" : extension === "ogg" ? "audio/ogg" : extension === "flac" ? "audio/flac" : "audio/mpeg";
+                  const safeName = String(item.title || "licensed-audio").normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "licensed-audio";
+                  const file = new File([blob], safeName + "." + extension, { type: mimeType });
+                  const saved = await saveProjectAsset({ projectId: getExecutionProjectId(), studioId: "film", file, assetType: "audio",
+                    metadata: {
+                      createdBy: "nyx-openverse-licensed-audio-import",
+                      sourceUrl: landingUrl.toString(),
+                      downloadUrl: sourceUrl.toString(),
                       title: item.title,
                       platform: "Openverse",
                       creator: item.creator,
                       license: item.license,
                       licenseUrl: item.license_url,
                       attribution: item.attribution,
-                      reuseStatus: "reuse-cleared"
+                      reuseStatus: "reuse-cleared",
+                      licenseVerified: true
                     }
                   });
                   await handleStudioProjectAssetSaved(saved);
@@ -4127,7 +4168,26 @@ export default function StudioWorkspace({
                 onAutoResult={async result => {
                   // Ignore delayed callbacks from an earlier chat command.
                   if (!result?.message || !filmEditCommand?.id || result.id !== filmEditCommand.id) return;
-                  if (filmEditCommand.productionRunId) {
+                  if (filmEditCommand.brainRunId && filmEditCommand.brainOperationKey) {
+                    const action = result.success && result.assetId ? "confirm_client_execution" : "fail_client_execution";
+                    const { data: brainConfirmation, error: brainConfirmationError } = await supabase.functions.invoke("nyx-brain", {
+                      body: {
+                        action,
+                        runId: filmEditCommand.brainRunId,
+                        operationKey: filmEditCommand.brainOperationKey,
+                        assetId: result.assetId || undefined,
+                        message: result.message
+                      }
+                    });
+                    if (brainConfirmationError || !brainConfirmation?.success) {
+                      result.success = false;
+                      result.message = brainConfirmationError?.message || brainConfirmation?.error || "The MP4 was saved, but NYX could not verify and attach it to the Brain run.";
+                      setError(result.message);
+                    } else if (action === "confirm_client_execution") {
+                      result.message += " NYX verified the saved MP4 and attached it to this Brain run.";
+                    }
+                  }
+                  if (!filmEditCommand.brainRunId && filmEditCommand.productionRunId) {
                     const runId = filmEditCommand.productionRunId;
                     if (!result.success) {
                       const { error: ledgerError } = await supabase

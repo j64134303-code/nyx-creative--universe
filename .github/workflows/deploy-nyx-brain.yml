@@ -1,6 +1,11 @@
-name: Deploy NYX Brain
+name: Deploy NYX Brain (isolated rebuild)
 
 on:
+  push:
+    branches:
+      - rebuild/nyx-intelligence-core
+    paths:
+      - supabase/functions/nyx-brain/**
   workflow_dispatch:
 
 permissions:
@@ -30,7 +35,7 @@ jobs:
             echo "Missing GitHub Actions secret: SUPABASE_ACCESS_TOKEN"
             exit 1
           fi
-      - name: Deploy NYX Brain
+      - name: Deploy NYX Brain only
         run: supabase functions deploy nyx-brain --project-ref wjlhqrzaihtsuhuyqcau --yes
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

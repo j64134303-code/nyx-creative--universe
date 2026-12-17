@@ -272,6 +272,121 @@ STUDIO RULES:
     );
   }
 
+  if (import.meta.env.VITE_NYX_BRAIN_ENABLED === "true") {
+    const { data: brainData, error: brainError } = await supabase.functions.invoke("nyx-brain", {
+      body: {
+        message: message.trim(),
+        studioContext: [studioContext, workspaceContext].filter(Boolean).join("\n\n").slice(0, 5000),
+        studioName: studio.name,
+        studioId: studio.id,
+        projectId,
+        history: safeHistory.slice(-10),
+        attachments: attachments.slice(0, 12).map(file => ({
+          name: file.name,
+          mimeType: file.mimeType,
+          kind: file.kind,
+          bucket: file.bucket || "nyx-chat-attachments",
+          path: file.path || ""
+        }))
+      },
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (brainError) {
+      let diagnostic = brainError.message || "NYX Brain could not execute this request.";
+      try {
+        const response = brainError.context;
+        if (response && typeof response.clone === "function") {
+          const rawBody = await response.clone().text();
+          if (rawBody) {
+            let payload;
+            try { payload = JSON.parse(rawBody); } catch { payload = null; }
+            const serverMessage = payload?.error || payload?.message || payload?.details || payload?.hint;
+            if (typeof serverMessage === "string" && serverMessage.trim()) diagnostic = serverMessage.trim();
+          }
+        }
+      } catch {}
+      throw new Error("NYX Brain request failed: " + String(diagnostic).slice(0, 700));
+    }
+    const brain = brainData?.data && typeof brainData.data === "object" ? brainData.data : brainData;
+    if (!brain || brain.status === "validated_plan_only") {
+      throw new Error(brain?.note || "NYX Brain is connected in planning-only mode. No studio work was started.");
+    }
+    const operations = Array.isArray(brain.execution?.operations) ? brain.execution.operations : [];
+    const clientCommands = operations.flatMap(operation => {
+      const handoff = operation?.structuredData?.clientExecution;
+      if (!handoff?.component || !handoff?.command) return [];
+      return [{ ...handoff, operationKey: operation.operationId, runId: brain.runId, studioId: operation.studioId }];
+    });
+    const deliverables = operations.flatMap(operation => {
+      const assets = Array.isArray(operation.assets) ? operation.assets : [];
+      const links = Array.isArray(operation.deliveries) ? operation.deliveries : [];
+      return assets.map(asset => {
+        const delivery = links.find(item => item.assetId === asset.id) || {};
+        return {
+          id: asset.id,
+          title: asset.title || asset.fileName || operation.summary || "NYX deliverable",
+          mimeType: asset.mimeType || "application/octet-stream",
+          studioId: operation.studioId,
+          previewUrl: delivery.previewUrl || null,
+          downloadUrl: delivery.downloadUrl || null,
+          import: delivery.import || null,
+          verification: asset.verification || null
+        };
+      });
+    });
+    const researchOperation = operations.find(operation => operation.studioId === "research");
+    const evidence = researchOperation?.structuredData?.research_evidence || null;
+    const sources = Array.isArray(evidence?.sources) ? evidence.sources.map(source => ({
+      title: source.title || source.domain || "Research source",
+      url: source.url || source.canonicalUrl || "",
+      domain: source.domain || "",
+      snippet: source.snippet || source.inspectedText?.slice(0, 320) || "",
+      publishedAt: source.publishedAt || null
+    })).filter(source => source.url) : [];
+    const status = brain.status || brain.execution?.status || "failed";
+    const completed = operations.filter(operation => operation.status === "completed");
+    const failed = operations.filter(operation => ["failed", "blocked"].includes(operation.status));
+    let response = status === "completed"
+      ? "NYX completed the planned studio work."
+      : status === "partially_completed"
+        ? "NYX completed part of the work. The remaining items need attention."
+        : status === "waiting_approval"
+          ? "NYX prepared work that is waiting for your approval."
+          : status === "capability_gap"
+            ? "NYX understood the request, but one or more required production capabilities are not connected yet."
+            : "NYX could not complete this request.";
+    if (completed.length) response += "\n\n" + completed.map(operation => "- " + (operation.summary || operation.studioId + " completed its work.")).join("\n");
+    if (failed.length) response += "\n\n" + failed.map(operation => "- " + (operation.error?.message || operation.summary || operation.studioId + " did not complete.")).join("\n");
+    if (brain.unresolvedCapabilityGaps?.length) response += "\n\n" + brain.unresolvedCapabilityGaps.map(gap => "- " + gap.requirement + ": " + gap.reason).join("\n");
+    if (clientCommands.length) response += "\n\nThe Film Timeline Editor is taking over the final browser render. NYX will verify the saved MP4 before marking that production complete.";
+    if (deliverables.length) response += "\n\n" + deliverables.map(item => "**" + item.title + "**" + (item.previewUrl ? " — [Preview](" + item.previewUrl + ")" : "") + (item.downloadUrl ? (item.previewUrl ? " · " : " — ") + "[Download](" + item.downloadUrl + ")" : "")).join("\n");
+    return {
+      response,
+      sources,
+      provider: "NYX Brain",
+      model: brain.brainVersion || null,
+      orchestration: { runId: brain.runId || null, status, operationCount: operations.length },
+      executionPlan: null,
+      clientCommands,
+      deliverables,
+      research: {
+        requested: Boolean(evidence),
+        available: Boolean(evidence?.sources?.length),
+        verified: Boolean(evidence && !evidence.gaps?.length),
+        saved: deliverables.some(item => item.studioId === "research"),
+        saveMessage: "",
+        sources,
+        date: new Date().toISOString()
+      },
+      memory: { available: false, saved: false, details: null },
+      studio: studio.name,
+      productionStatus: status,
+      projectId: brain.projectId || projectId,
+      brainVersion: brain.brainVersion || "NYX Brain",
+      runId: brain.runId || null
+    };
+  }
+
   const { data, error } = await supabase.functions.invoke(
     "nyx-core",
     {
