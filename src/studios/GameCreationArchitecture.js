@@ -68,7 +68,7 @@ export function inferGameCapabilities(brief = "", input = {}) {
 
 export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
   { id: "nyx-canvas-2d", label: "NYX browser 2D engine", availability: "connected", capabilities: ["2d-rendering", "keyboard-input", "touch-input", "basic-collision", "single-player", "standalone-html5"] },
-  { id: "webgl-3d-engine", label: "3D rendering and scene engine", availability: "not-connected", capabilities: ["3d-rendering", "camera-rigs", "materials", "lighting", "scene-streaming"] },
+  { id: "webgl-3d-engine", label: "3D rendering and scene engine", availability: "connected", capabilities: ["browser-webgl-3d-prototype", "perspective-camera", "basic-3d-scene", "keyboard-input", "touch-input"] },
   { id: "physics-and-vehicles", label: "Advanced physics and vehicle simulation", availability: "not-connected", capabilities: ["rigid-body-physics", "vehicle-handling", "destruction", "ragdolls"] },
   { id: "character-and-animation", label: "Character, rigging and animation pipeline", availability: "not-connected", capabilities: ["skeletal-animation", "motion-capture", "facial-animation", "retargeting"] },
   { id: "npc-ai-simulation", label: "Advanced NPC AI and world simulation", availability: "not-connected", capabilities: ["behaviour-trees", "navigation-mesh", "schedules", "ecosystems", "dynamic-world-state"] },
@@ -209,10 +209,12 @@ export function assessGameBuildRequirements(spec = {}) {
   const nativeTargets = targets.filter(target => target !== "browser");
   const unsupportedGenres = genres.filter(genre => !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre));
   const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") && unsupportedGenres.length === 0;
-  const needsEngineAdapter = requires3D || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported ||
+  const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
+  const browser3DStarterAvailable = targets.includes("browser") && requires3D && !requiresMultiplayer && nativeTargets.length === 0 && !massiveWorld;
+  const needsEngineAdapter = (requires3D && !browser3DStarterAvailable) || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported ||
     ["persistent-online-world", "fictional-universe-adaptation"].includes(spec.experienceType) || Boolean(spec.sourceUniverse);
   const blockers = [];
-  if (requires3D) blockers.push("3D engine, rendering, asset import and scene pipeline");
+  if (requires3D && !browser3DStarterAvailable) blockers.push("advanced 3D engine, asset import, rigging, animation and full scene pipeline");
   if (requiresMultiplayer) blockers.push("authoritative server, networking, accounts and synchronization");
   if (nativeTargets.length) blockers.push("platform SDK, packaging, signing and device acceptance tests");
   if (!modeSupported) blockers.push("specialized gameplay engine for requested genres: " + (unsupportedGenres.join(", ") || spec.gameMode || "custom mechanics"));
@@ -224,10 +226,11 @@ export function assessGameBuildRequirements(spec = {}) {
   }
   return {
     browser2DStarterAvailable: targets.includes("browser") && !requires3D && !requiresMultiplayer && modeSupported,
+    browser3DStarterAvailable,
     requiresEngineAdapter: needsEngineAdapter,
     adapterRequirements: [...new Set(blockers)],
     unsupportedTargets: nativeTargets,
-    status: needsEngineAdapter ? "prototype-scaffold-and-adapter-required" : "browser-prototype-path-available",
+    status: needsEngineAdapter ? (browser3DStarterAvailable ? "playable-3d-prototype-plus-adapters-required" : "prototype-scaffold-and-adapter-required") : (browser3DStarterAvailable ? "3d-browser-prototype-path-available" : "browser-prototype-path-available"),
     detectedCapabilities: spec.capabilities || inferGameCapabilities(spec.brief || "", spec),
     note: needsEngineAdapter
       ? "The project can be designed and prepared now; a compatible engine, provider and platform pipeline must be connected and verified before claiming a finished build."
@@ -277,6 +280,7 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
     "- Status: " + assessment.status,
     "- Browser starter available: " + (assessment.browser2DStarterAvailable ? "yes" : "no"),
     "- Engine adapters required: " + (assessment.requiresEngineAdapter ? "yes" : "no"),
+    ...(assessment.browser3DStarterAvailable ? ["- A playable WebGL 3D exploration prototype can be generated now; this is a vertical slice, not a finished open-world or full 3D game."] : []),
     ...(assessment.adapterRequirements || []).map(item => "- Adapter requirement: " + item),
     "",
     "## Delivery gates",
