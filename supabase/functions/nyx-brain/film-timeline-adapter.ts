@@ -70,7 +70,8 @@ export function createFilmTimelineAdapter():StudioAdapter{
     }
     const modelAssets=sourceAssets.map(asset=>({id:asset.id,name:asset.file_name,kind:asset.asset_type,durationSeconds:Number(asset.metadata?.durationSeconds||asset.metadata?.duration||0)||undefined,mimeType:asset.mime_type}));
     const timeline=await model.planFilmTimeline({goal:ctx.intent.goal,constraints:{...ctx.operation.inputs,creatorConstraints:ctx.intent.constraints,acceptanceCriteria:ctx.intent.acceptanceCriteria},sourceAssets:modelAssets});
-    const inspected=validateFilmTimeline(timeline,new Set(sourceIds));
+    const visualIds=new Set(modelAssets.filter(asset=>["video","image"].includes(asset.kind)).map(asset=>asset.id));
+    const inspected=validateFilmTimeline(timeline,visualIds);
     if(!inspected.passed)return {...failed(ctx,"FILM_TIMELINE_VALIDATION_FAILED","The scene plan failed timeline or source ownership validation and was not saved."),quality:{passed:false,checks:inspected.checks}};
     const timelineProject={schemaVersion:1,engine:"nyx-film-timeline",createdAt:new Date().toISOString(),projectId:ctx.projectId,runId:ctx.runId,
      title:timeline.title,aspectRatio:timeline.aspectRatio,durationSeconds:timeline.durationSeconds,sourceAssets:modelAssets,scenes:timeline.scenes,
@@ -85,7 +86,7 @@ export function createFilmTimelineAdapter():StudioAdapter{
      verificationChecks:inspected.checks});
     const filmCommand={id:crypto.randomUUID(),productionRunId:ctx.runId,prompt:ctx.intent.goal,title:timeline.title,
      targetDuration:timeline.durationSeconds,aspectRatio:timeline.aspectRatio,autoDirector:true,preserveTimeline:false,
-     sourceAssetIds:sourceIds,scenePlan:timeline.scenes,soundtrackBrief:timeline.soundtrackBrief,soundEffects:timeline.soundEffects,
+     sourceAssetIds:sourceIds,audioAssetIds:modelAssets.filter(asset=>asset.kind==="audio").map(asset=>asset.id),scenePlan:timeline.scenes,soundtrackBrief:timeline.soundtrackBrief,soundEffects:timeline.soundEffects,
      timelineProjectAssetId:saved.asset.id,timelineProject};
     const checks=[...inspected.checks,{name:"project_storage_readback",passed:true,detail:"The editable timeline JSON was reopened and SHA-256 verified."},
      {name:"project_download_reference",passed:true,detail:"The editable timeline project has a signed download and project import reference."},
