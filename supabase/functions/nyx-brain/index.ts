@@ -174,9 +174,9 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     if(!runId||!operationKey)return json({error:"A Brain run and operation key are required."},400,headers);
     const run=await supabase.from("nyx_brain_runs").select("id,project_id,status").eq("id",runId).eq("user_id",data.user.id).maybeSingle();
     if(run.error||!run.data)return json({error:"NYX could not find this creator-owned Brain run."},404,headers);
-    const operation=await supabase.from("nyx_brain_operations").select("id,operation_key,result,status")
+    const operation=await supabase.from("nyx_brain_operations").select("id,operation_key,result,status,studio_id,capability_id")
       .eq("run_id",runId).eq("operation_key",operationKey).eq("user_id",data.user.id).maybeSingle();
-    if(operation.error||!operation.data)return json({error:"NYX could not find the Film timeline operation for this run."},404,headers);
+    if(operation.error||!operation.data||operation.data.studio_id!=="film"||operation.data.capability_id!=="film.timeline")return json({error:"NYX could not find the Film timeline operation for this run."},404,headers);
     const prior=operation.data.result||{};
     if(body.action==="fail_client_execution"){
       const message=typeof body.message==="string"?body.message.slice(0,700):"The browser Film renderer could not complete the MP4 export.";
@@ -211,13 +211,14 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     if(downloaded.error||!downloaded.data)return json({error:"NYX could not reopen the rendered MP4 from Project Files."},409,headers);
     const bytes=new Uint8Array(await downloaded.data.arrayBuffer());
     const ascii=(offset:number,length:number)=>String.fromCharCode(...bytes.slice(offset,offset+length));
-    const mp4Signature=bytes.length>=16&&ascii(4,4)==="ftyp"&&
-      (ascii(0,4)==="\0\0\0\x18"||Number(asset.data.size_bytes)===bytes.byteLength);
-    if(bytes.byteLength!==Number(asset.data.size_bytes)||!mp4Signature||!bytes.some((value,index)=>index<bytes.length-4&&ascii(index,4)==="mdat")){
+    const hasBox=(name:string)=>{const target=[...name].map(char=>char.charCodeAt(0));for(let index=0;index<=bytes.length-4;index++){if(bytes[index]===target[0]&&bytes[index+1]===target[1]&&bytes[index+2]===target[2]&&bytes[index+3]===target[3])return true;}return false;};
+    const mp4Signature=bytes.length>=16&&ascii(4,4)==="ftyp"&&hasBox("mdat")&&hasBox("moov");
+    if(bytes.byteLength!==Number(asset.data.size_bytes)||!mp4Signature){
       return json({error:"The saved file failed MP4 container, media-data or storage readback validation."},422,headers);
     }
-    const signed=await supabase.storage.from(asset.data.storage_bucket).createSignedUrl(asset.data.storage_path,3600,{download:asset.data.file_name});
-    if(signed.error||!signed.data?.signedUrl)return json({error:"The MP4 is saved, but NYX could not create a working download reference."},500,headers);
+    const preview=await supabase.storage.from(asset.data.storage_bucket).createSignedUrl(asset.data.storage_path,3600);
+    const download=await supabase.storage.from(asset.data.storage_bucket).createSignedUrl(asset.data.storage_path,3600,{download:asset.data.file_name});
+    if(preview.error||!preview.data?.signedUrl||download.error||!download.data?.signedUrl)return json({error:"The MP4 is saved, but NYX could not create working preview and download references."},500,headers);
     const now=new Date().toISOString();
     const checks=[
       {name:"browser_mp4_render",passed:true,detail:"The Film editor decoded a playable frame and completed its browser seek check."},
@@ -246,9 +247,9 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     const priorAssets=Array.isArray(prior.assets)?prior.assets:[];
     const priorDeliveries=Array.isArray(prior.deliveries)?prior.deliveries:[];
     const updatedResult={...prior,status:"completed",assets:[...priorAssets.filter((item:any)=>item.id!==assetId),assetRecord],
-      deliveries:[...priorDeliveries.filter((item:any)=>item.assetId!==assetId),{assetId,previewUrl:signed.data.signedUrl,downloadUrl:signed.data.signedUrl,
+      deliveries:[...priorDeliveries.filter((item:any)=>item.assetId!==assetId),{assetId,previewUrl:preview.data.signedUrl,downloadUrl:download.data.signedUrl,
         expiresAt:new Date(Date.now()+3600*1000).toISOString(),import:{storageBucket:asset.data.storage_bucket,storagePath:asset.data.storage_path,mimeType:"video/mp4",byteSize:bytes.byteLength}}],
-      structuredData:{...(prior.structuredData||{}),clientExecutionStatus:"completed",mp4AssetId:assetId,mp4DownloadReference:signed.data.signedUrl},
+      structuredData:{...(prior.structuredData||{}),clientExecutionStatus:"completed",mp4AssetId:assetId,mp4PreviewReference:preview.data.signedUrl,mp4DownloadReference:download.data.signedUrl},
       quality:{passed:true,checks:[...((prior.quality?.checks)||[]).filter((item:any)=>item.name!=="browser_mp4_render"),...checks]}};
     const operationUpdate=await supabase.from("nyx_brain_operations").update({status:"completed",result:updatedResult,error:null,finished_at:now})
       .eq("id",operation.data.id).eq("user_id",data.user.id);
@@ -263,7 +264,7 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     await supabase.from("nyx_brain_events").insert({run_id:runId,operation_id:operation.data.id,user_id:data.user.id,event_type:"client_execution_verified",
       payload:{studioId:"film",operationKey,assetId,byteSize:bytes.byteLength,runStatus}});
     if(runStatus==="completed")await supabase.from("nyx_brain_events").insert({run_id:runId,user_id:data.user.id,event_type:"run_completed",payload:{status:runStatus,finalDeliverable:"video/mp4"}});
-    return json({success:true,runId,operationKey,assetId,runStatus,downloadUrl:signed.data.signedUrl,checks},200,headers);
+    return json({success:true,runId,operationKey,assetId,runStatus,previewUrl:preview.data.signedUrl,downloadUrl:download.data.signedUrl,checks},200,headers);
   }
 
   const attachments=Array.isArray(body.attachments)?body.attachments.slice(0,12).filter((item:any)=>item&&typeof item==="object").map((item:any)=>({
