@@ -9,6 +9,7 @@ const retrieval=read("src/studios/VideoRetrievalEngine.jsx");
 const gameWorkspace=read("src/studios/GameProductionWorkspace.jsx");
 const animationWorkspace=read("src/studios/AnimationProductionWorkspace.jsx");
 const animationAdapter=read("supabase/functions/nyx-brain/animation-production-adapters.ts");
+const audioWorkspace=read("src/studios/AudioProductionWorkspace.jsx");
 
 test("Brain mode routes chat through nyx-brain and does not fall through to nyx-core on errors",()=>{
  const brainBranch=engine.indexOf('if (import.meta.env.VITE_NYX_BRAIN_ENABLED === "true")');
@@ -61,4 +62,11 @@ test("Brain image deliverables render inline in chat while audio keeps a direct 
  assert.match(engine,/mime\.startsWith\("image\/"\)/);
  assert.match(engine,/!\[/);
  assert.match(engine,/mime\.startsWith\("audio\/"\)\s*\?\s*"Listen"/);
+});
+
+test("Brain mode shows saved audio playback instead of mounting legacy audio search/import controls",()=>{
+ assert.match(workspace,/brainMode=\{import\.meta\.env\.VITE_NYX_BRAIN_ENABLED === "true"\}/);
+ assert.match(audioWorkspace,/brainMode\?<div className="nyx-brain-audio-deliveries">/);
+ assert.match(audioWorkspace,/asset\.asset_type==="audio"&&asset\.signedUrl/);
+ assert.match(audioWorkspace,/<audio controls preload="metadata" src=\{asset\.signedUrl\}/);
 });
