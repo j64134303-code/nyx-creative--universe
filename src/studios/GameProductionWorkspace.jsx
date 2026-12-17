@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
-import { buildGame3DFile, createGame3DHtml } from "./Game3DEngine.js";
+import { createGame3DHtml } from "./Game3DEngine.js";
 import { createGameProjectSpec, assessGameBuildRequirements, buildGameProductionPlan, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
