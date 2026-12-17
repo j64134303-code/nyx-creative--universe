@@ -45,7 +45,7 @@ export function inspectPlayableGameHtml(content:string){
   {name:"pointer_or_touch_controls",passed:/addEventListener\s*\(\s*["'](?:pointerdown|touchstart|click)["']/i.test(content),detail:"Pointer, touch or click controls are wired for mobile play."},
   {name:"game_state_progression",passed:/\b(?:score|lives|level|gameState|gameOver|isPlaying)\b/i.test(content),detail:"The game represents progression or a playable state."},
   {name:"restart_or_reset",passed:/function\s+(?:restartGame|resetGame)\s*\(|(?:restartGame|resetGame)\s*=/i.test(content),detail:"The game exposes a real restart or reset action."},
-  {name:"embedded_runtime_self_test",passed:/window\\.NYX_GAME_SELF_TEST\\s*=\\s*(?:async\\s*)?function\\b/i.test(content)&&/canvasReady/.test(content)&&/controlsReady/.test(content)&&/gameLoopReady/.test(content)&&/stateTransitions/.test(content)&&/restartWorks/.test(content),detail:"The game includes a browser-callable self-test contract for boot, controls, game loop, progression and restart."}
+  {name:"embedded_runtime_self_test",passed:/window\.NYX_GAME_SELF_TEST\s*=\s*(?:async\s*)?function\b/i.test(content)&&/canvasReady/.test(content)&&/controlsReady/.test(content)&&/gameLoopReady/.test(content)&&/stateTransitions/.test(content)&&/restartWorks/.test(content),detail:"The game includes a browser-callable self-test contract for boot, controls, game loop, progression and restart."}
  ];
  return {passed:checks.every(item=>item.passed),checks};
 }
