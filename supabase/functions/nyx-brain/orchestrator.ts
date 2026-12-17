@@ -37,6 +37,19 @@ export type NYXPlanPreparation =
  * independent review and deterministic validation path for preview and execution.
  * This prevents the disabled/preview route from using a weaker, separate brain.
  */
+function enforceDeliverableContract(plan:{operations:Array<WorkPlan["operations"][number]>}):void{
+  for(const operation of plan.operations){
+    if(operation.outputContract.kind==="other")continue;
+    const metadata=["saved_asset","asset_id","storage_path","mime_type","byte_size","download_reference","import_reference"];
+    const verification=["storage_readback","file_integrity","download"];
+    if(["video","audio","music","animation","game"].includes(operation.outputContract.kind)){
+      verification.push("decode","playback");
+    }
+    operation.outputContract.requiredMetadata=[...new Set([...operation.outputContract.requiredMetadata,...metadata])];
+    operation.outputContract.requiredVerification=[...new Set([...operation.outputContract.requiredVerification,...verification])];
+  }
+}
+
 export async function prepareNYXPlan(input:{
   model:PlannerModel;
   message:string;
@@ -53,6 +66,7 @@ export async function prepareNYXPlan(input:{
   });
   if(input.activeStudioId)intent.entryStudioId=input.activeStudioId;
   let proposed=await input.model.plan({intent,capabilities});
+  if(Array.isArray(proposed.operations))enforceDeliverableContract(proposed);
   if(!Array.isArray(proposed.operations)||proposed.operations.length===0){
     return {status:"capability_gap",intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[]};
   }
@@ -60,6 +74,7 @@ export async function prepareNYXPlan(input:{
   if(!planReview.approved||!planReview.collaborationValid){
     const feedback=[...planReview.issues,...planReview.missingRequirements.map(item=>"Missing requirement: "+item),...planReview.unnecessaryStudios.map(item=>"Remove unnecessary studio: "+item)].join("\n");
     proposed=await input.model.plan({intent,capabilities,reviewFeedback:feedback});
+    if(Array.isArray(proposed.operations))enforceDeliverableContract(proposed);
     if(!Array.isArray(proposed.operations)||proposed.operations.length===0){
       return {status:"capability_gap",intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[],planReview};
     }
