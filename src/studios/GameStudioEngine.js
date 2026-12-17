@@ -2,7 +2,9 @@ export const GAME_MODES = [
   { id:"collect", label:"Collect & avoid" },
   { id:"runner", label:"Endless runner" },
   { id:"topdown", label:"Top-down explorer" },
-  { id:"platformer", label:"Platform jumper" }
+  { id:"platformer", label:"Platform jumper" },
+  { id:"shooter", label:"2D arcade shooter" },
+  { id:"survival", label:"2D survival" }
 ];
 
 function safeText(value,max=100){return String(value||"").replace(/[<>]/g,"").trim().slice(0,max);}
@@ -27,12 +29,12 @@ canvas{width:100%;max-width:720px;aspect-ratio:16/9;background:#171021;border:1p
 #status{margin:12px 0;font-weight:700}.controls{display:grid;grid-template-columns:repeat(3,58px);gap:6px;justify-content:center;margin:12px auto}
 button{border:1px solid #73558c;background:#281b37;color:white;border-radius:10px;padding:12px;min-height:44px;font-size:16px}button:active{background:#65408b}
 </style></head><body><main><h1>${config.title}</h1><p>${config.instructions}</p><canvas id="game" width="960" height="540" aria-label="Playable game"></canvas><div id="status" role="status">Score: 0</div>
-<div class="controls"><span></span><button data-key="ArrowUp">↑</button><span></span><button data-key="ArrowLeft">←</button><button data-key="ArrowDown">↓</button><button data-key="ArrowRight">→</button></div><button id="restart">Restart</button></main>
+<div class="controls"><span></span><button data-key="ArrowUp">↑</button><span></span><button data-key="ArrowLeft">←</button><button data-key="ArrowDown">↓</button><button data-key="ArrowRight">→</button></div><button id="fire" type="button">Fire / Action</button><button id="restart">Restart</button></main>
 <script>
 (()=>{const C=${json},canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),status=document.getElementById("status");
 const W=canvas.width,H=canvas.height,keys=new Set(),difficulty=C.difficulty==="easy"?0.75:C.difficulty==="hard"?1.5:1;
-let player,goal,score,ended,obstacles,platforms,frame,jumpQueued=false;
-function reset(){player={x:C.mode==="platformer"?195:W/2,y:C.mode==="runner"||C.mode==="platformer"?H-35:H/2,r:19,vx:0,vy:0,grounded:true};jumpQueued=false;platforms=C.mode==="platformer"?[{x:100,y:445,width:190,height:16},{x:335,y:365,width:180,height:16},{x:560,y:285,width:180,height:16},{x:770,y:215,width:150,height:16}]:[];goal={x:C.mode==="platformer"?850:W*.75,y:C.mode==="platformer"?190:C.mode==="runner"?H-145:H*.5,r:13};score=0;ended=false;frame=0;obstacles=Array.from({length:C.mode==="collect"?3:6},(_,i)=>({x:100+i*130,y:90+(i*79)%350,r:13+((i*7)%10),vx:(i%2?1:-1)*difficulty*(1+i%3),vy:(i%3?1:-1)*difficulty}));status.textContent="Score: 0";}
+let player,goal,score,ended,obstacles,platforms,frame,jumpQueued=false,shootQueued=false,bullets=[],health=3,lastHitFrame=0;
+function reset(){player={x:C.mode==="platformer"?195:W/2,y:C.mode==="runner"||C.mode==="platformer"?H-35:H/2,r:19,vx:0,vy:0,grounded:true};jumpQueued=false;shootQueued=false;bullets=[];health=3;lastHitFrame=0;platforms=C.mode==="platformer"?[{x:100,y:445,width:190,height:16},{x:335,y:365,width:180,height:16},{x:560,y:285,width:180,height:16},{x:770,y:215,width:150,height:16}]:[];goal={x:C.mode==="platformer"?850:W*.75,y:C.mode==="platformer"?190:C.mode==="runner"?H-145:H*.5,r:13};score=0;ended=false;frame=0;obstacles=Array.from({length:C.mode==="collect"?3:6},(_,i)=>({x:100+i*130,y:C.mode==="shooter"?40+(i*48)%220:90+(i*79)%350,r:13+((i*7)%10),vx:(i%2?1:-1)*difficulty*(1+i%3),vy:(i%3?1:-1)*difficulty}));status.textContent=C.mode==="shooter"||C.mode==="survival"?"Health: 3 · Score: 0":"Score: 0";}
 function move(){
 let x=0,y=0;
 if(keys.has("ArrowLeft")||keys.has("a")||keys.has("A"))x--;
@@ -58,17 +60,39 @@ player.x=Math.max(player.r,Math.min(W-player.r,player.x));
 player.y=Math.max(player.r,Math.min(H-player.r,player.y));
 }
 function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle="#21172c";ctx.fillRect(0,0,W,H);ctx.strokeStyle="#352641";for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
-if(C.mode==="platformer"){ctx.fillStyle="#5b426d";for(const platform of platforms){ctx.fillRect(platform.x,platform.y,platform.width,platform.height);ctx.fillStyle="#b68ae8";ctx.fillRect(platform.x,platform.y,platform.width,4);ctx.fillStyle="#5b426d";}}ctx.fillStyle=C.goalColor;ctx.beginPath();ctx.arc(goal.x,goal.y,goal.r,0,Math.PI*2);ctx.fill();ctx.fillStyle=C.playerColor;ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();
-ctx.fillStyle="#fb7185";for(const o of obstacles){ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill();}
-ctx.fillStyle="#fff";ctx.font="20px system-ui";ctx.fillText("Collect the glowing target. Avoid hazards.",22,34);}
-function loop(){frame++;if(!ended){move();for(const o of obstacles){if(C.mode!=="runner"){o.x+=o.vx;o.y+=o.vy;if(o.x<o.r||o.x>W-o.r)o.vx*=-1;if(o.y<o.r||o.y>H-o.r)o.vy*=-1;}else{o.x-=o.vx*2;if(o.x<0)o.x=W+o.r;}}
-const hit=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<a.r+b.r;
-if(hit(player,goal)){score++;status.textContent="Score: "+score;if(C.mode==="platformer"){const platform=platforms[Math.floor(Math.random()*platforms.length)];goal.x=platform.x+25+Math.random()*Math.max(1,platform.width-50);goal.y=platform.y-25;}else{goal.x=60+Math.random()*(W-120);goal.y=C.mode==="runner"?H-145:60+Math.random()*(H-120);}if(score%3===0)obstacles.push({x:Math.random()*W,y:Math.random()*H,r:14,vx:2*difficulty,vy:-2*difficulty});}
-if(obstacles.some(o=>hit(player,o))){ended=true;status.textContent="Game over · Score: "+score+" · Press Restart";}}
+if(C.mode==="platformer"){ctx.fillStyle="#5b426d";for(const platform of platforms){ctx.fillRect(platform.x,platform.y,platform.width,platform.height);ctx.fillStyle="#b68ae8";ctx.fillRect(platform.x,platform.y,platform.width,4);ctx.fillStyle="#5b426d";}}
+if(C.mode!=="shooter"){ctx.fillStyle=C.goalColor;ctx.beginPath();ctx.arc(goal.x,goal.y,goal.r,0,Math.PI*2);ctx.fill();}
+ctx.fillStyle=C.playerColor;ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();
+ctx.fillStyle=C.mode==="survival"?"#ef4444":"#fb7185";for(const o of obstacles){ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill();}
+ctx.fillStyle=C.goalColor;for(const b of bullets){ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();}
+ctx.fillStyle="#fff";ctx.font="20px system-ui";ctx.fillText(C.mode==="shooter"?"Move and fire upward to stop incoming enemies.":C.mode==="survival"?"Collect supplies and avoid the creatures.":"Collect the glowing target. Avoid hazards.",22,34);}
+function loop(){frame++;if(!ended){move();const hit=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<a.r+b.r;
+if(C.mode==="shooter"){
+ if(shootQueued){bullets.push({x:player.x,y:player.y-player.r,r:5});shootQueued=false;}
+ for(const o of obstacles)o.y+=2.1*difficulty;
+ for(const b of bullets)b.y-=9;
+ bullets=bullets.filter(b=>b.y>-12);
+ for(let i=obstacles.length-1;i>=0;i--){const index=bullets.findIndex(b=>hit(b,obstacles[i]));if(index>=0){obstacles.splice(i,1);bullets.splice(index,1);score++;}}
+ for(const o of obstacles){if(o.y>H+o.r){o.y=-o.r;o.x=40+Math.random()*(W-80);health--;}}
+ if(obstacles.some(o=>hit(player,o))&&frame-lastHitFrame>45){health--;lastHitFrame=frame;}
+ if(obstacles.length===0)obstacles=Array.from({length:6},(_,i)=>({x:70+i*145,y:-i*45,r:16,vx:0,vy:2*difficulty}));
+ status.textContent="Health: "+health+" · Enemies stopped: "+score;
+ if(health<=0){ended=true;status.textContent="Game over · Enemies stopped: "+score+" · Press Restart";}
+}else if(C.mode==="survival"){
+ for(const o of obstacles){const dx=player.x-o.x,dy=player.y-o.y,distance=Math.max(1,Math.hypot(dx,dy));o.x+=dx/distance*1.15*difficulty;o.y+=dy/distance*1.15*difficulty;}
+ if(obstacles.some(o=>hit(player,o))&&frame-lastHitFrame>55){health--;lastHitFrame=frame;status.textContent="Health: "+health+" · Supplies: "+score;}
+ if(hit(player,goal)){score++;goal.x=55+Math.random()*(W-110);goal.y=55+Math.random()*(H-110);if(score%2===0)obstacles.push({x:Math.random()*W,y:Math.random()*H,r:17,vx:0,vy:0});status.textContent="Health: "+health+" · Supplies: "+score;}
+ if(health<=0){ended=true;status.textContent="Survival ended · Supplies: "+score+" · Press Restart";}
+}else{
+ for(const o of obstacles){if(C.mode!=="runner"){o.x+=o.vx;o.y+=o.vy;if(o.x<o.r||o.x>W-o.r)o.vx*=-1;if(o.y<o.r||o.y>H-o.r)o.vy*=-1;}else{o.x-=o.vx*2;if(o.x<0)o.x=W+o.r;}}
+ if(hit(player,goal)){score++;status.textContent="Score: "+score;if(C.mode==="platformer"){const platform=platforms[Math.floor(Math.random()*platforms.length)];goal.x=platform.x+25+Math.random()*Math.max(1,platform.width-50);goal.y=platform.y-25;}else{goal.x=60+Math.random()*(W-120);goal.y=C.mode==="runner"?H-145:60+Math.random()*(H-120);}if(score%3===0)obstacles.push({x:Math.random()*W,y:Math.random()*H,r:14,vx:2*difficulty,vy:-2*difficulty});}
+ if(obstacles.some(o=>hit(player,o))){ended=true;status.textContent="Game over · Score: "+score+" · Press Restart";}
+}}
 draw();requestAnimationFrame(loop);}
-window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if(["ArrowUp","w","W"," "].includes(e.key)&&!keys.has(e.key))jumpQueued=true;keys.add(e.key);});
+window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if(e.key===" "&&!keys.has(e.key)){if(C.mode==="shooter")shootQueued=true;else jumpQueued=true;}if(["ArrowUp","w","W"].includes(e.key)&&!keys.has(e.key)&&C.mode!=="shooter")jumpQueued=true;keys.add(e.key);});
 window.addEventListener("keyup",e=>keys.delete(e.key));
-document.querySelectorAll("[data-key]").forEach(b=>{const key=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();if(key==="ArrowUp")jumpQueued=true;keys.add(key);});["pointerup","pointerleave","pointercancel"].forEach(n=>b.addEventListener(n,()=>keys.delete(key)));});
+document.querySelectorAll("[data-key]").forEach(b=>{const key=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();if(key==="ArrowUp"&&C.mode!=="shooter")jumpQueued=true;keys.add(key);});["pointerup","pointerleave","pointercancel"].forEach(n=>b.addEventListener(n,()=>keys.delete(key)));});
+document.getElementById("fire").addEventListener("pointerdown",e=>{e.preventDefault();if(C.mode==="shooter")shootQueued=true;});
 document.getElementById("restart").onclick=reset;reset();loop();})();
 </script></body></html>`;
 }
