@@ -209,9 +209,15 @@ export function mixWavTracks(input:AudioMixOptions):AudioMixResult{
  const decoded=input.tracks.map(track=>({audio:decodePcmWav(track.bytes),options:track.options||{},label:track.label||"track"}));
  const prepared=decoded.map(({audio,options,label})=>{
   const processedAudio=processTrack(audio,options);
-  const trimStart=Math.floor(Math.max(0,options.trimStartMs||0)*audio.sampleRate/1000);
-  const requestedEnd=options.trimEndMs==null?audio.frames:Math.floor(options.trimEndMs*audio.sampleRate/1000);
-  const end=clamp(requestedEnd,trimStart+1,audio.frames);
+  const rawTrimStart=Number(options.trimStartMs??0);
+  const rawTrimEnd=options.trimEndMs==null?null:Number(options.trimEndMs);
+  if(!Number.isFinite(rawTrimStart)||rawTrimStart<0)fail("Track trim start must be a finite, non-negative time.");
+  if(rawTrimEnd!==null&&(!Number.isFinite(rawTrimEnd)||rawTrimEnd<=rawTrimStart))fail("Track trim end must be later than its trim start.");
+  const trimStart=Math.floor(rawTrimStart*audio.sampleRate/1000);
+  if(trimStart>=audio.frames)fail("Track trim start is outside the source audio duration.");
+  const requestedEnd=rawTrimEnd===null?audio.frames:Math.floor(rawTrimEnd*audio.sampleRate/1000);
+  const end=Math.min(requestedEnd,audio.frames);
+  if(end<=trimStart)fail("Track trim range does not contain any audio samples.");
   const start=trimStart;
   const length=end-start;
   const offset=Math.floor(Math.max(0,options.startMs||0)*targetRate/1000);
