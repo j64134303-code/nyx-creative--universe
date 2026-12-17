@@ -153,10 +153,10 @@ export function assessGameBuildRequirements(spec = {}) {
 export function buildGamePlayerGuide(spec = {}, options = {}) {
   const platforms = Array.isArray(spec.targetPlatforms) ? spec.targetPlatforms : ["browser"];
   const controls = options.controls || {};
-  const keyboard = controls.keyboard || ["Move: WASD or arrow keys", "Interact: E or Enter", "Pause: Escape", "Restart: R"];
-  const touch = controls.touch || ["Use the on-screen movement controls", "Tap the displayed action buttons to interact"];
+  const keyboard = controls.keyboard || ["Move: WASD or arrow keys", "Jump: W, Up Arrow or Space in runner/platformer builds", "Restart: select the Restart control below the game"];
+  const touch = controls.touch || ["Tap the on-screen directional controls to move", "Tap Restart to begin again"];
   const gameTitle = clean(spec.title || "Your game", 140);
-  const objectives = stringList(options.objectives || spec.successCriteria);
+  const objectives = stringList(options.objectives || spec.coreMechanics);
   return [
     "# How to play: " + gameTitle,
     "",
@@ -210,6 +210,7 @@ export function buildGamePublishingPlan(spec = {}) {
     "- Set an age rating and disclose online interaction, user-generated content, purchases and data collection accurately.",
     "- Prepare privacy policy, support contact, refund information and required legal notices.",
     "- Confirm ownership or permission for every character, story, song, image, font, voice, sound and other third-party asset.",
+    "- Creator's requested monetization direction: " + (stringList(spec.monetization).join(", ") || "choose after audience and cost research") + ".",
     "- Choose a pricing model: premium purchase, free-to-play, optional purchases, expansion/DLC or subscription only where appropriate.",
     "- Calculate platform fees, taxes, refunds, payment processing, hosting, customer support and marketing costs before estimating net revenue.",
     "",
