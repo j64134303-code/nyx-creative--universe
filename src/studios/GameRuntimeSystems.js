@@ -58,7 +58,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     quests: {},
     npcs: {},
     vehicle: null,
-    world: { radius, discoveredRegions: ["0:0"] },
+    world: { radius, discoveredRegions: ["0:0"], flags: {} },
     events: []
   };
   const emit = (type, detail = {}) => {
@@ -89,6 +89,43 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       state.inventory[id] = (state.inventory[id] || 0) + amount;
       emit("item-collected", { itemId: id, quantity: amount });
       return { ok: true, quantity: state.inventory[id] };
+    },
+    equipItem(slot, itemId) {
+      const equipmentSlot = clean(slot, 40), item = clean(itemId, 80);
+      if (!equipmentSlot || !item || (state.inventory[item] || 0) < 1) return { ok: false, reason: "item-not-in-inventory" };
+      state.equipment[equipmentSlot] = item;
+      emit("item-equipped", { slot: equipmentSlot, itemId: item });
+      return { ok: true, equipment: copy(state.equipment) };
+    },
+    useItem(itemId, effect = {}) {
+      const item = clean(itemId, 80);
+      if (!item || (state.inventory[item] || 0) < 1 || state.player.defeated) return { ok: false, reason: "item-unavailable" };
+      const healing = clamp(finite(effect.health), 0, 100000);
+      const stamina = clamp(finite(effect.stamina), 0, 100000);
+      if (!healing && !stamina) return { ok: false, reason: "item-has-no-supported-effect" };
+      state.inventory[item]--;
+      if (!state.inventory[item]) delete state.inventory[item];
+      state.player.health = Math.min(state.player.maxHealth, state.player.health + healing);
+      state.player.stamina = Math.min(100, state.player.stamina + stamina);
+      emit("item-used", { itemId: item, healing, stamina });
+      return { ok: true, player: copy(state.player) };
+    },
+    setWorldFlag(key, value) {
+      const flag = clean(key, 80);
+      if (!flag || !["string", "number", "boolean"].includes(typeof value)) return { ok: false, reason: "invalid-world-flag" };
+      state.world.flags[flag] = typeof value === "string" ? clean(value, 160) : value;
+      emit("world-flag-changed", { key: flag });
+      return { ok: true, flags: copy(state.world.flags) };
+    },
+    meetsRequirements(requirements = {}) {
+      const items = requirements.items && typeof requirements.items === "object" ? requirements.items : {};
+      const itemsMet = Object.entries(items).every(([item, amount]) => (state.inventory[clean(item, 80)] || 0) >= Math.max(0, finite(amount)));
+      const flags = requirements.flags && typeof requirements.flags === "object" ? requirements.flags : {};
+      const flagsMet = Object.entries(flags).every(([key, value]) => state.world.flags[clean(key, 80)] === value);
+      const quest = requirements.questId ? state.quests[clean(requirements.questId, 80)] : null;
+      const questMet = !requirements.questId || quest?.status === (requirements.questStatus || "completed");
+      const levelMet = state.player.level >= Math.max(1, finite(requirements.playerLevel, 1));
+      return itemsMet && flagsMet && questMet && levelMet;
     },
     addQuest({ id, title, objective, reward = {} } = {}) {
       const key = clean(id, 80);
@@ -140,6 +177,18 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       else emit("player-damaged", { damage, health: state.player.health });
       return { ok: true, health: state.player.health, defeated: state.player.defeated };
     },
+    attackNpc(id, damage = 10) {
+      const npc = state.npcs[clean(id, 80)], amount = clamp(finite(damage), 0, 100000);
+      if (!npc || npc.health <= 0 || amount <= 0) return { ok: false, reason: "npc-unavailable-or-invalid-damage" };
+      npc.health = Math.max(0, npc.health - amount);
+      if (npc.health === 0) {
+        npc.state = "defeated";
+        for (const [item, quantity] of Object.entries(npc.loot || {})) api.collect(item, quantity);
+        state.player.experience += Math.max(0, Math.floor(finite(npc.experienceReward, 10)));
+        emit("npc-defeated", { id: npc.id });
+      } else emit("npc-damaged", { id: npc.id, health: npc.health });
+      return { ok: true, npc: copy(npc) };
+    },
     healPlayer(amount) {
       const healing = clamp(finite(amount), 0, 100000);
       if (state.player.defeated || healing <= 0) return { ok: false, reason: "invalid-healing-or-defeated" };
@@ -150,7 +199,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     spawnNpc({ id, x = 0, z = 0, behaviour = "patrol", alertRadius = 8, health = 30 } = {}) {
       const key = clean(id, 80);
       if (!key || state.npcs[key]) return { ok: false, reason: "invalid-or-duplicate-npc" };
-      state.npcs[key] = { id: key, x: clamp(finite(x), -radius, radius), z: clamp(finite(z), -radius, radius), behaviour: ["idle", "patrol", "guard", "aggressive", "flee"].includes(behaviour) ? behaviour : "patrol", alertRadius: clamp(finite(alertRadius, 8), 1, 100), health: clamp(finite(health, 30), 1, 10000), state: "idle" };
+      state.npcs[key] = { id: key, x: clamp(finite(x), -radius, radius), z: clamp(finite(z), -radius, radius), behaviour: ["idle", "patrol", "guard", "aggressive", "flee"].includes(behaviour) ? behaviour : "patrol", alertRadius: clamp(finite(alertRadius, 8), 1, 100), health: clamp(finite(health, 30), 1, 10000), state: "idle", loot: {}, experienceReward: 10 };
       emit("npc-spawned", { id: key });
       return { ok: true, npc: copy(state.npcs[key]) };
     },
