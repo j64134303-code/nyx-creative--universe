@@ -112,7 +112,7 @@ function createAdapter(studioId:StudioId,capabilityId:string,studioName:string,a
  if(!charter)throw new Error("Missing capability charter: "+capabilityId);
  const capability:StudioCapability={...charter,availability:"implemented",operationKinds:actions.filter(action=>charter.operationKinds.includes(action)),
   availabilityEvidence:"A real offline PCM/float WAV production component decodes creator-owned project tracks, applies timeline offsets, trims, gain, pan and fades, normalizes peaks, exports stereo PCM16 WAV, stores it privately, reopens it and returns a verified download/import reference. Compressed source formats require prior conversion to WAV."};
- return {studioId,version:"2.2.0",capabilities:[capability],
+ return {studioId,version:"2.3.0",capabilities:[capability],
   validate(operation){
    const errors:string[]=[];
    if(operation.studioId!==studioId)errors.push("Operation is assigned to the wrong studio.");
