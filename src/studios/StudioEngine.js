@@ -363,7 +363,7 @@ STUDIO RULES:
       const title = "**" + item.title + "**";
       const mime = String(item.mimeType || "").toLowerCase();
       const preview = item.previewUrl && mime.startsWith("image/")
-        ? "\n\n![" + item.title.replace(/[\\[\\]\\r\\n]/g, " ") + "](" + item.previewUrl + ")"
+        ? "\n\n![" + String(item.title || "NYX image").replace(/[\r\n]/g, " ") + "](" + item.previewUrl + ")"
         : item.previewUrl ? " — [" + (mime.startsWith("audio/") ? "Listen" : "Preview") + "](" + item.previewUrl + ")" : "";
       const download = item.downloadUrl ? (preview ? " · " : " — ") + "[Download](" + item.downloadUrl + ")" : "";
       return title + preview + download;
