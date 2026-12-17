@@ -31,7 +31,6 @@ jobs:
           npx esbuild supabase/functions/nyx-brain/animation-production-adapters.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-animation-production-check.js
           npx esbuild supabase/functions/nyx-brain/character-reference-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-character-reference-check.js
           npx esbuild supabase/functions/nyx-brain/composite-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-composite-adapter-check.js
-          npx esbuild supabase/functions/nyx-brain/composite-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-composite-adapter-check.js
           npx esbuild supabase/functions/nyx-brain/film-retrieval-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-film-retrieval-check.js
           npx esbuild supabase/functions/nyx-brain/voice-input.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-voice-input-check.js
           npx esbuild supabase/functions/nyx-brain/3d-model-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-3d-model-check.js
