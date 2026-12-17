@@ -40,7 +40,7 @@ test("all twelve studio workflows can run their own function-specific research s
  for(const [studioId,pattern] of Object.entries(expectedLenses)){
   const stage=STUDIO_WORKFLOWS[studioId].stages.find(item=>item.kind==="research");
   assert.ok(stage,studioId+" owns a research stage");
-  assert.equal(stage.conditional,"if_research_needed",studioId+" research is adaptive");
+  if(studioId==="research") assert.equal(stage.required,true,"standalone Research remains required"); else assert.equal(stage.conditional,"if_research_needed",studioId+" research is adaptive");
   assert.match(stage.purpose,pattern,studioId+" research is specialised");
  }
 });
@@ -92,7 +92,7 @@ test("a standalone Books workflow executes save and delivery without unnecessary
 });
 
 
-test("an injected shared-research stage is mandatory when the task requires research",async()=>{
+test("the owning Music studio cannot skip its required shared-research stage when the task needs evidence",async()=>{
  const engineBundle=join(temp,"workflow-engine-research.mjs");
  execFileSync("npx",["esbuild","supabase/functions/nyx-brain/workflow-engine.ts","--bundle","--format=esm","--platform=node","--outfile="+engineBundle],{stdio:"pipe"});
  const {executeStudioWorkflow}=await import(pathToFileURL(engineBundle).href);
@@ -107,7 +107,7 @@ test("an injected shared-research stage is mandatory when the task requires rese
   persistStage:async()=>{},
   emit:async()=>{}
  });
- assert.ok(result.stages.some(item=>item.stageId==="shared_research"&&item.result.status==="failed"));
+ assert.ok(result.stages.some(item=>item.stageId==="music_research"&&item.result.status==="failed"));
  assert.equal(result.status,"partially_completed");
 });
 
