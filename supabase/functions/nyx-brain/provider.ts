@@ -197,7 +197,7 @@ export class NYXReasoningModel implements PlannerModel {
       (await requestJson(NYX_COGNITIVE_STANDARD+"\n\n"+system,user,7000),"Film timeline plan");
     if(!result.title?.trim()||!Number.isFinite(result.durationSeconds)||!Array.isArray(result.scenes)||result.scenes.length<1||result.scenes.length>40)throw new Error("NYX Film returned an incomplete timeline plan.");
     result.durationSeconds=Math.max(5,Math.min(300,result.durationSeconds));
-    const validIds=new Set(input.sourceAssets.map(asset=>asset.id));
+    const validIds=new Set(input.sourceAssets.filter(asset=>["video","image"].includes(asset.kind)).map(asset=>asset.id));
     const allowedRatios=["9:16","16:9","1:1"];
     result.aspectRatio=allowedRatios.includes(result.aspectRatio)?result.aspectRatio:"9:16";
     result.scenes=result.scenes.filter(scene=>scene&&Number.isFinite(scene.startSeconds)&&Number.isFinite(scene.durationSeconds)&&typeof scene.visualPrompt==="string"&&scene.visualPrompt.trim())
