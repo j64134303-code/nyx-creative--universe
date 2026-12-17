@@ -1,3 +1,4 @@
+import { NYX_BRAIN_VERSION } from "./contracts.ts";
 import type { WorkPlan, RunEvent, RunStatus, OperationStatus } from "./contracts.ts";
 
 export interface PersistedRun {
@@ -15,7 +16,7 @@ export async function persistRunPlan(client: any, input: {
   const run = await client.from("nyx_brain_runs").insert({
     id:input.plan.runId,user_id:input.userId,project_id:input.projectId||null,
     request_text:input.requestText,intent:input.plan.intent,work_plan:input.plan,
-    status:"planned",brain_version:"2.0.0"
+    status:"planned",brain_version:NYX_BRAIN_VERSION
   }).select("id").single();
   if(run.error) throw new Error("NYX could not save the execution plan: "+run.error.message);
 
@@ -41,7 +42,7 @@ export async function persistRunPlan(client: any, input: {
   }
   await appendRunEvent(client,input.userId,{
     runId:input.plan.runId,type:"run_created",timestamp:new Date().toISOString(),
-    payload:{brainVersion:"2.0.0",operationCount:rows.length,studioCount:input.plan.assignments.length,collaborationRequired:input.plan.collaborationRequired}
+    payload:{brainVersion:NYX_BRAIN_VERSION,operationCount:rows.length,studioCount:input.plan.assignments.length,collaborationRequired:input.plan.collaborationRequired}
   },operationIds);
   return {runId:input.plan.runId,operationIds};
 }
