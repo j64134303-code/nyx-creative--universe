@@ -68,4 +68,32 @@ test("Film independently imports scenic and attraction images into Project Files
  }finally{globalThis.fetch=original;}
 });
 
+test("Film imports the requested number of distinct editing clips instead of returning one and hiding the rest",async()=>{
+ const original=globalThis.fetch;globalThis.fetch=async()=>new Response(bytes("video"),{status:200,headers:{"content-type":"video/mp4","content-length":"20"}});
+ try{
+  const adapter=createFilmRetrievalAdapter(),ctx=context("video",{discoverMedia:async()=>[
+   source("video"),{...source("video"),id:"commons-2",title:"Second mountain clip.mp4",mediaFileUrl:"https://upload.wikimedia.org/example/mountain-2.mp4"}
+  ]});
+  ctx.operation.inputs.media.quantity=2;
+  const result=await adapter.execute(ctx);
+  assert.equal(result.assets.length,2);
+  assert.equal(result.deliveries.length,2);
+  assert.equal(result.structuredData.sources.length,2);
+  assert.equal(result.quality.checks.find(check=>check.name==="requested_quantity").passed,true);
+ }finally{globalThis.fetch=original;}
+});
+
+test("Film blocks a requested multi-clip collection when discovery finds too few usable files",async()=>{
+ const original=globalThis.fetch;globalThis.fetch=async()=>new Response(bytes("video"),{status:200,headers:{"content-type":"video/mp4","content-length":"20"}});
+ try{
+  const adapter=createFilmRetrievalAdapter(),ctx=context("video",{discoverMedia:async()=>[source("video")]});
+  ctx.operation.inputs.media.quantity=2;
+  const result=await adapter.execute(ctx);
+  assert.equal(result.assets.length,1);
+  assert.equal(result.status,"blocked");
+  assert.equal(result.quality.checks.find(check=>check.name==="requested_quantity").passed,false);
+  assert.equal(result.error.code,"INSUFFICIENT_MEDIA_RESULTS");
+ }finally{globalThis.fetch=original;}
+});
+
 rmSync(temp,{recursive:true,force:true});
