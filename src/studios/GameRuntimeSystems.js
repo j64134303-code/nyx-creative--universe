@@ -37,13 +37,13 @@ export function inferGameRuntimeSystems(spec = {}) {
   const capabilities = spec.capabilities || {};
   const systems = ["world-state", "player-controller", "objectives-and-quests", "inventory-and-equipment", "save-and-restore"];
   if (has(/dialogue|conversation|talk to|branching|choice|story|character relationship/) || capabilities.narrative) systems.push("dialogue-and-branching-choices", "world-flags-and-conditionals");
-  if (has(/craft|build|resource|gather|harvest|survival/) || capabilities.simulation) systems.push("crafting");
+  if (has(/craft|resource|gather|harvest|mine|forage/)) systems.push("crafting");
   if (has(/combat|fight|enemy|battle|damage|weapon|shooter|defend|protect.*from/) || capabilities.combat) systems.push("health-and-combat");
   if (has(/npc|villager|enemy|creature|companion|ally|character/) || capabilities.narrative || capabilities.openWorld) systems.push("npc-state-machines");
   if (has(/vehicle|car|truck|motorbike|drive|race|aircraft|boat|spaceship/) || capabilities.vehicles) systems.push("vehicle-kinematics");
-  if (has(/trade|trading|merchant|shop|economy|currency|buy|sell|market/) || capabilities.simulation) systems.push("economy-and-trading");
-  if (has(/build|building|construct|construction|base|city.?builder|settlement|place structures/) || capabilities.userGeneratedContent) systems.push("building-and-placement");
-  if (has(/poison|burning|bleeding|regeneration|status effect|buff|debuff|stamina/) || capabilities.combat) systems.push("status-effects");
+  if (has(/trade|trading|merchant|shop|economy|currency|buy|sell|market/)) systems.push("economy-and-trading");
+  if (has(/base.?building|build structures|build a base|construct|construction|city.?builder|settlement|place structures/)) systems.push("building-and-placement");
+  if (has(/poison|burning|bleeding|regeneration|status effect|buff|debuff|stamina/) ) systems.push("status-effects");
   if (capabilities.threeDimensional || capabilities.openWorld) systems.push("rendering-and-assets");
   if (capabilities.multiplayer || spec.multiplayer) systems.push("online-authority");
   return [...new Set(systems)];
