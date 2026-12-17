@@ -54,6 +54,10 @@ test("Brain-generated games appear in the Games studio as playable saved project
  assert.match(gameWorkspace,/metadata\?\.artifactType==="playable_html"/);
  assert.match(gameWorkspace,/<iframe[^>]+sandbox="allow-scripts"[^>]+srcDoc=\{previewHtml/);
  assert.match(gameWorkspace,/Download saved game/);
+ assert.match(gameWorkspace,/function injectGameSelfTestBridge/);
+ assert.match(gameWorkspace,/NYX_GAME_SELF_TEST_RESULT/);
+ assert.match(gameWorkspace,/report\[key\]===true/);
+ assert.match(gameWorkspace,/event\.source!==gameFrameRef\.current\?\.contentWindow/);
 });
 test("Brain-generated 2D and 3D animation scenes appear in the Animation studio",()=>{
  assert.match(workspace,/studioId === "animation"[^\n]*AnimationProductionWorkspace/);
