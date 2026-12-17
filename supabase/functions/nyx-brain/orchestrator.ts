@@ -27,22 +27,23 @@ export interface NYXRequestResult {
   planReview?: Awaited<ReturnType<PlannerModel["reviewPlan"]>>;
 }
 
+export type NYXPlanPreparation =
+  | {status:"ready";intent:Awaited<ReturnType<PlannerModel["interpret"]>>;plan:WorkPlan;planReview:Awaited<ReturnType<PlannerModel["reviewPlan"]>>}
+  | {status:"capability_gap";intent:Awaited<ReturnType<PlannerModel["interpret"]>>;unresolvedCapabilityGaps:Array<{requirement:string;reason:string;alternative?:string}>;planReview?:Awaited<ReturnType<PlannerModel["reviewPlan"]>>}
+  | {status:"planning_review_failed";intent:Awaited<ReturnType<PlannerModel["interpret"]>>;unresolvedCapabilityGaps:Array<{requirement:string;reason:string;alternative?:string}>;planReview:Awaited<ReturnType<PlannerModel["reviewPlan"]>>};
+
 /**
- * Complete Brain lifecycle: interpret -> plan -> validate -> persist -> execute
- * -> verify -> save operation records -> report exact final state.
+ * NYX cognitive core: one shared interpretation, specialist capability planning,
+ * independent review and deterministic validation path for preview and execution.
+ * This prevents the disabled/preview route from using a weaker, separate brain.
  */
-export async function runNYXRequest(input:{
-  client:any;
+export async function prepareNYXPlan(input:{
   model:PlannerModel;
-  userId:string;
   message:string;
   history:Array<{role:"user"|"assistant";content:string}>;
-  projectId?:string;
   activeStudioId?:StudioId;
   relevantProjectContext?:string;
-  services?:Record<string,unknown>;
-  hooks?:NYXRequestRuntimeHooks;
-}):Promise<NYXRequestResult>{
+}):Promise<NYXPlanPreparation>{
   const capabilities=listRuntimeCapabilities();
   const intent=await input.model.interpret({
     message:input.message,history:input.history,
@@ -50,7 +51,7 @@ export async function runNYXRequest(input:{
     relevantProjectContext:input.relevantProjectContext,
     activeStudioId:input.activeStudioId
   });
-  if(input.activeStudioId) intent.entryStudioId=input.activeStudioId;
+  if(input.activeStudioId)intent.entryStudioId=input.activeStudioId;
   let proposed=await input.model.plan({intent,capabilities});
   if(!Array.isArray(proposed.operations)||proposed.operations.length===0){
     return {status:"capability_gap",intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[]};
@@ -67,14 +68,37 @@ export async function runNYXRequest(input:{
       return {status:"planning_review_failed",intent,planReview,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[]};
     }
   }
-
-  const runId=crypto.randomUUID();
-  let plan:WorkPlan;
-  try {
-    plan=compileWorkPlan({...proposed,runId,intent,planVersion:2},getRuntimeCapability);
-  } catch(error) {
-    return {status:"planning_review_failed",intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[],planReview:{...planReview,approved:false,issues:[...planReview.issues,error instanceof Error?error.message:"The work plan failed capability validation."],collaborationValid:planReview.collaborationValid}};
+  try{
+    const plan=compileWorkPlan({...proposed,runId:crypto.randomUUID(),intent,planVersion:3},getRuntimeCapability);
+    return {status:"ready",intent,plan,planReview};
+  }catch(error){
+    return {status:"planning_review_failed",intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[],
+      planReview:{...planReview,approved:false,issues:[...planReview.issues,error instanceof Error?error.message:"The work plan failed capability validation."],collaborationValid:planReview.collaborationValid}};
   }
+}
+
+/**
+ * Complete Brain lifecycle: interpret -> plan -> validate -> persist -> execute
+ * -> verify -> save operation records -> report exact final state.
+ */
+export async function runNYXRequest(input:{
+  client:any;
+  model:PlannerModel;
+  userId:string;
+  message:string;
+  history:Array<{role:"user"|"assistant";content:string}>;
+  projectId?:string;
+  activeStudioId?:StudioId;
+  relevantProjectContext?:string;
+  services?:Record<string,unknown>;
+  hooks?:NYXRequestRuntimeHooks;
+}):Promise<NYXRequestResult>{
+  const prepared=await prepareNYXPlan({
+    model:input.model,message:input.message,history:input.history,
+    activeStudioId:input.activeStudioId,relevantProjectContext:input.relevantProjectContext
+  });
+  if(prepared.status!=="ready")return prepared;
+  const {intent,plan,planReview}=prepared;
   const projectId=await ensureProjectForRun(input.client,input.userId,input.projectId,intent.goal);
   const persisted=await persistRunPlan(input.client,{userId:input.userId,projectId,requestText:input.message,plan});
   await updateRunStatus(input.client,input.userId,runId,"running");
