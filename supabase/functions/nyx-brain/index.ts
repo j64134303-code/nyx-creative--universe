@@ -13,6 +13,7 @@ import { createResearchAdapter } from "./research-adapter.ts";
 import { createFilmRetrievalAdapter } from "./film-retrieval-adapter.ts";
 import { createAudioRetrievalAdapter } from "./audio-retrieval-adapter.ts";
 import { createStudioArtifactAdapters } from "./studio-artifact-adapters.ts";
+import { create3DModelAdapter } from "./3d-model-adapter.ts";
 import { createMusicCompositionAdapter } from "../nyx-creative-audio-adapters.ts";
 import { createAudiobookAdapter } from "../nyx-audiobook-adapter.ts";
 import { transcribeVoiceAttachments } from "./voice-input.ts";
@@ -23,6 +24,7 @@ registerStudioAdapter(createFilmRetrievalAdapter());
 registerStudioAdapter(createAudioRetrievalAdapter());
 registerStudioAdapter(createResearchAdapter());
 for (const adapter of createStudioArtifactAdapters()) registerStudioAdapter(adapter);
+registerStudioAdapter(create3DModelAdapter());
 registerStudioAdapter(createMusicCompositionAdapter());
 if (Deno.env.get("GROQ_API_KEY")) registerStudioAdapter(createAudiobookAdapter());
 
