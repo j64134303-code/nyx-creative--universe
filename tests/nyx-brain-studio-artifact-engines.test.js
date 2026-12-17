@@ -10,7 +10,7 @@ const temp=mkdtempSync(join(tmpdir(),"nyx-studio-engines-"));
 const artifactBundle=join(temp,"artifact.mjs"),musicBundle=join(temp,"music.mjs");
 execFileSync("npx",["esbuild","supabase/functions/nyx-brain/studio-artifact-adapters.ts","--bundle","--format=esm","--platform=node","--outfile="+artifactBundle],{stdio:"pipe"});
 execFileSync("npx",["esbuild","supabase/functions/nyx-creative-audio-adapters.ts","--bundle","--format=esm","--platform=node","--outfile="+musicBundle],{stdio:"pipe"});
-const {validateArtifact,createStudioArtifactAdapters}=await import(pathToFileURL(artifactBundle).href);
+const {validateArtifact,inspectPlayableGameHtml,createStudioArtifactAdapters}=await import(pathToFileURL(artifactBundle).href);
 const {renderMusicWav,createMusicCompositionAdapter}=await import(pathToFileURL(musicBundle).href);
 
 test("five document and interactive-artifact adapters register separately from voice and 3D engines",()=>{
@@ -24,10 +24,26 @@ test("Game Creation rejects an HTML file that is not a runnable local game",()=>
  assert.equal(result.passed,false);
 });
 
-test("Game Creation accepts self-contained HTML with an interactive game loop structure",()=>{
+test("Game Creation rejects a game without mobile controls, restart or a runnable self-test contract",()=>{
  const config={artifactType:"playable_html",outputKinds:["game"]};
- const html="<!doctype html><html><head><style>body{margin:0}</style></head><body><canvas id='game'></canvas><script>const c=document.querySelector('canvas');document.addEventListener('keydown',()=>{});function loop(){requestAnimationFrame(loop)}loop();</script></body></html>";
+ const html="<!doctype html><html><body><canvas></canvas><script>document.addEventListener('keydown',()=>{});function loop(){requestAnimationFrame(loop)}loop();let score=0;</script></body></html>";
  const result=validateArtifact(config,{mimeType:"text/html",content:html},"game");
+ assert.equal(result.passed,false);
+ assert.ok(result.checks.some(item=>item.name==="embedded_runtime_self_test"&&!item.passed));
+});
+test("Game Creation accepts self-contained mobile-ready HTML with a complete browser self-test contract",()=>{
+ const config={artifactType:"playable_html",outputKinds:["game"]};
+ const html=`<!doctype html><html><head><style>body{margin:0}</style></head><body><canvas id="game"></canvas><button id="restart">Restart</button><script>
+ const canvas=document.querySelector("canvas");let score=0,gameState="ready",running=true;let controlsReady=false;
+ document.addEventListener("keydown",()=>{score++;gameState="playing"});
+ canvas.addEventListener("pointerdown",()=>{score++;gameState="playing"});
+ function restartGame(){score=0;gameState="ready"}
+ function loop(){if(running)requestAnimationFrame(loop)}loop();
+ window.NYX_GAME_SELF_TEST=async function(){const before=score;document.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight"}));const stateTransitions=score>before&&gameState==="playing";restartGame();return {canvasReady:!!canvas,controlsReady:true,gameLoopReady:running,stateTransitions,restartWorks:score===0&&gameState==="ready"}};
+ </script></body></html>`;
+ const inspection=inspectPlayableGameHtml(html);
+ const result=validateArtifact(config,{mimeType:"text/html",content:html},"game");
+ assert.equal(inspection.passed,true);
  assert.equal(result.passed,true);
 });
 
