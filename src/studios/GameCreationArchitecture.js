@@ -168,7 +168,12 @@ export function buildGamePlayerGuide(spec = {}, options = {}) {
     "Tap Restart to begin again"
   ];
   const gameTitle = clean(spec.title || "Your game", 140);
-  const objectives = stringList(options.objectives || spec.coreMechanics);
+  const defaultObjectives = spec.gameMode === "shooter"
+    ? ["Stop incoming enemies by firing; avoid collisions and missed enemies.", "Keep health above zero and survive each enemy wave."]
+    : spec.gameMode === "survival"
+      ? ["Collect supplies to increase your score.", "Avoid pursuing creatures; collisions reduce health."]
+      : [];
+  const objectives = stringList(options.objectives?.length ? options.objectives : spec.coreMechanics?.length ? spec.coreMechanics : defaultObjectives);
   return [
     "# How to play: " + gameTitle,
     "",
