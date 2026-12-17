@@ -51,7 +51,11 @@ function sceneSet(config) {
 }
 
 function normalizeScenes(raw, fallback) {
-  const source = Array.isArray(raw) ? raw : Array.isArray(raw?.scenes) ? raw.scenes : null;
+  let parsed = raw;
+  if (typeof raw === "string") {
+    try { parsed = JSON.parse(raw); } catch { parsed = null; }
+  }
+  const source = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.scenes) ? parsed.scenes : null;
   if (!source || source.length < 2) return fallback;
   const normalized = source.slice(0, 80).map((scene, index) => {
     const rawId = safe(scene?.id || "scene-" + (index + 1), 80).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "");
