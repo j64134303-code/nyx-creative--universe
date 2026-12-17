@@ -10,7 +10,7 @@ function failed(ctx:StudioExecutionContext,code:string,message:string):StudioOpe
 function safeHtml(content:string):boolean{
  return /^\s*<!doctype html|^\s*<html[\s>]/i.test(content)&&/<body[\s>]/i.test(content)&&/<\/html>/i.test(content)&&
   !/<script[^>]+src\s*=|<iframe|<object|<embed|<foreignObject/i.test(content)&&
-  !/https?:\/\//i.test(content)&&!/\son[a-z]+\s*=/i.test(content);
+  !/https?:\/\//i.test(content.replace(/xmlns(?::[a-z]+)?\s*=\s*["']https?:\/\/[^"']+["']/gi,""));
 }
 export function inspectMotionHtml(content:string,mode:"2d"|"3d"){
  const checks=[
