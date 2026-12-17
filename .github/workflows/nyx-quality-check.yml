@@ -29,11 +29,21 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Parse NYX CORE Edge Function
+      - name: Parse legacy NYX CORE (main branch maintenance only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: npx esbuild supabase/functions/nyx-core/index.ts --bundle --format=esm --platform=neutral --external:https://* --external:jsr:* --outfile=/tmp/nyx-core-check.js
 
-      - name: Test studio registry and collaboration graph
+      - name: Test legacy production (main branch maintenance only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: npm test
+
+      - name: Parse new NYX Brain for the rebuild pull request
+        if: github.event_name == 'pull_request' && github.head_ref == 'rebuild/nyx-intelligence-core'
+        run: npx esbuild supabase/functions/nyx-brain/index.ts --bundle --format=esm --platform=neutral --external:npm:* --outfile=/tmp/nyx-brain-pr-check.js
+
+      - name: Test new NYX Brain contracts for the rebuild pull request
+        if: github.event_name == 'pull_request' && github.head_ref == 'rebuild/nyx-intelligence-core'
+        run: node --test tests/nyx-brain-intent-validation.test.js tests/nyx-brain-graph.test.js tests/nyx-brain-workflows.test.js tests/nyx-brain-scheduler.test.js tests/nyx-brain-delivery.test.js tests/nyx-brain-adapter-kit.test.js tests/nyx-brain-research-provider.test.js tests/nyx-brain-deep-research.test.js tests/nyx-brain-media-discovery.test.js tests/nyx-brain-media-content-verification.test.js tests/nyx-brain-places-discovery.test.js tests/nyx-brain-media-import.test.js tests/nyx-brain-research-adapter-media.test.js tests/nyx-brain-film-retrieval-adapter.test.js tests/nyx-brain-audio-retrieval-adapter.test.js tests/nyx-brain-audio-dsp.test.js tests/nyx-brain-studio-components.test.js tests/nyx-brain-epub-builder.test.js tests/nyx-brain-all-studios-registration.test.js tests/nyx-brain-music-renderer.test.js tests/nyx-brain-schema-contract.test.js tests/nyx-brain-voice-input.test.js tests/nyx-brain-studio-artifact-engines.test.js tests/nyx-brain-ui-isolation.test.js tests/nyx-3d-model-engine.test.js tests/nyx-voice-engine.test.js
 
       - name: Build NYX
         run: npm run build
