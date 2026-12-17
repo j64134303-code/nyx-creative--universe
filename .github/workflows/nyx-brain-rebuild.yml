@@ -25,7 +25,10 @@ jobs:
           npx esbuild supabase/functions/nyx-brain/media-discovery-provider.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-media-check.js
           npx esbuild supabase/functions/nyx-brain/media-content-verification.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-media-vision-check.js
           npx esbuild supabase/functions/nyx-brain/places-discovery-provider.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-places-check.js
-          npx esbuild supabase/functions/nyx-brain/audio-retrieval-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-audio-retrieval-check.js\n          npx esbuild supabase/functions/nyx-brain/audio-dsp.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-audio-dsp-check.js\n          npx esbuild supabase/functions/nyx-brain/audio-production-adapters.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-audio-production-check.js\n          npx esbuild supabase/functions/nyx-brain/composite-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-composite-adapter-check.js
+          npx esbuild supabase/functions/nyx-brain/audio-retrieval-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-audio-retrieval-check.js
+          npx esbuild supabase/functions/nyx-brain/audio-dsp.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-audio-dsp-check.js
+          npx esbuild supabase/functions/nyx-brain/audio-production-adapters.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-audio-production-check.js
+          npx esbuild supabase/functions/nyx-brain/composite-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-composite-adapter-check.js
           npx esbuild supabase/functions/nyx-brain/film-retrieval-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-film-retrieval-check.js
           npx esbuild supabase/functions/nyx-brain/voice-input.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-voice-input-check.js
           npx esbuild supabase/functions/nyx-brain/3d-model-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-3d-model-check.js
