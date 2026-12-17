@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
+import {mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {pathToFileURL} from "node:url";
+
+const temp=mkdtempSync(join(tmpdir(),"nyx-3d-model-"));
+const bundle=join(temp,"model.mjs");
+execFileSync("npx",["esbuild","supabase/functions/nyx-brain/3d-model-adapter.ts","--bundle","--format=esm","--platform=node","--outfile="+bundle],{stdio:"pipe"});
+const {inspectWavefrontObj,create3DModelAdapter}=await import(pathToFileURL(bundle).href);
+
+const cube=`# editable cube
+o TestCube
+v -1 -1 -1
+v 1 -1 -1
+v 1 1 -1
+v -1 1 -1
+v -1 -1 1
+v 1 -1 1
+v 1 1 1
+v -1 1 1
+f 1 2 3 4
+f 5 8 7 6
+f 1 5 6 2
+f 2 6 7 3
+f 3 7 8 4
+f 5 1 4 8
+`;
+
+test("Animation exposes a dedicated editable 3D model capability",()=>{
+ const adapter=create3DModelAdapter();
+ assert.equal(adapter.studioId,"animation");
+ assert.deepEqual(adapter.capabilities[0].operationKinds,["create_3d_model","export_3d_scene"]);
+ assert.deepEqual(adapter.capabilities[0].outputKinds,["animation"]);
+});
+
+test("Wavefront OBJ parser accepts a real 3D mesh and reports geometry",()=>{
+ const result=inspectWavefrontObj(cube);
+ assert.equal(result.valid,true);
+ assert.equal(result.vertexCount,8);
+ assert.equal(result.faceCount,6);
+ assert.deepEqual(result.bounds,{min:[-1,-1,-1],max:[1,1,1]});
+});
+
+test("Wavefront OBJ parser rejects a flat mesh that is not genuinely 3D",()=>{
+ const flat=cube.replaceAll(" -1 -1 1"," -1 -1 0").replaceAll(" 1 -1 1"," 1 -1 0").replaceAll(" 1 1 1"," 1 1 0").replaceAll(" -1 1 1"," -1 1 0");
+ assert.equal(inspectWavefrontObj(flat).valid,false);
+});
+
+test("Wavefront OBJ parser rejects missing vertex references",()=>{
+ const invalid=cube.replace("f 1 2 3 4","f 1 2 3 99");
+ assert.equal(inspectWavefrontObj(invalid).valid,false);
+});
+
+test("Wavefront OBJ parser rejects external material dependencies",()=>{
+ assert.equal(inspectWavefrontObj("mtllib external.mtl\n"+cube).valid,false);
+});
+
+rmSync(temp,{recursive:true,force:true});
