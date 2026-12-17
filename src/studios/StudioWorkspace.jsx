@@ -4046,7 +4046,7 @@ export default function StudioWorkspace({
                   if (!data?.success) throw new Error(data?.error || "NYX could not generate narration.");
                   return data;
                 }}
-                onTranscribeMedia={async payload => {
+                onTranscribeMedia={import.meta.env.VITE_NYX_BRAIN_ENABLED === "true" ? undefined : async payload => {
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
                     body: { action: "film_transcribe", projectId: getExecutionProjectId(), ...payload }
                   });
@@ -4054,7 +4054,7 @@ export default function StudioWorkspace({
                   if (!data?.success) throw new Error(data?.error || "NYX could not transcribe this media.");
                   return data;
                 }}
-                onSearchMusic={async payload => {
+                onSearchMusic={import.meta.env.VITE_NYX_BRAIN_ENABLED === "true" ? undefined : async payload => {
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
                     body: { action: "film_music_search", projectId: getExecutionProjectId(), ...payload }
                   });
@@ -4062,7 +4062,7 @@ export default function StudioWorkspace({
                   if (!data?.success) throw new Error(data?.error || "NYX could not search for the requested music.");
                   return data;
                 }}
-                onAnalyzeShots={async payload => {
+                onAnalyzeShots={import.meta.env.VITE_NYX_BRAIN_ENABLED === "true" ? undefined : async payload => {
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
                     body: { action: "film_analyze_shots", projectId: getExecutionProjectId(), ...payload }
                   });
