@@ -1,3 +1,4 @@
+import { NYX_BRAIN_VERSION } from "./contracts.ts";
 import type { DeliverableKind, StudioId, VerifiedAsset, AssetProvenance } from "./contracts.ts";
 import type { InspectedSource } from "./research-discovery.ts";
 
@@ -76,7 +77,7 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
       id:assetId,project_id:input.projectId,user_id:input.userId,studio_id:input.studioId,
       asset_type:input.kind,storage_bucket:BUCKET,storage_path:storagePath,file_name:fileName,
       mime_type:input.mimeType,size_bytes:input.bytes.byteLength,
-      metadata:{...(input.metadata||{}),nyxBrainVersion:"2.0.0",runId:input.runId,operationId:input.operationId,contentSha256}
+      metadata:{...(input.metadata||{}),nyxBrainVersion:NYX_BRAIN_VERSION,runId:input.runId,operationId:input.operationId,contentSha256}
     }).select("id").single();
     if(assetInsert.error) throw new Error("Project asset record could not be saved: "+assetInsert.error.message);
     projectAssetId=assetInsert.data.id;
