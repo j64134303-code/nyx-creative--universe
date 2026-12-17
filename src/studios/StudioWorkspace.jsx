@@ -2053,7 +2053,7 @@ export default function StudioWorkspace({
           const coreFilmResponse = await runStudioRequest({
             studioId,
             message: finalCreatorMessage,
-            attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
+            attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, bucket: file.bucket || "nyx-chat-attachments", path: file.path || "", url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
             history: projectHistoryMessages,
             projectId: projectForRequest || null,
             workspaceContext
