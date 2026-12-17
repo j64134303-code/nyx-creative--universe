@@ -162,13 +162,16 @@ function slug(value) {
 
 export function createGameProjectSpec(input = {}) {
   const brief = clean(input.brief || input.prompt || input.description || input.idea, 12000);
+  const sourceUniverse = clean(input.sourceUniverse || input.adaptationSource, 300);
+  const rightsStatus = slug(input.rightsStatus || (sourceUniverse ? "needs-rights-review" : "original-or-user-owned"));
+  const adaptation = inferGameAdaptation({ ...input, brief, sourceUniverse, rightsStatus });
   const rawGenres = stringList(input.genres || input.genre).flatMap(item => item.split(/[,;]|\s+and\s+/i));
   const genres = rawGenres.map(slug).filter(Boolean);
   const inferredGenres = genres.length ? genres : inferGenresFromBrief(brief);
   const capabilities = inferGameCapabilities(brief, input);
   const targetPlatforms = stringList(input.targetPlatforms || input.platforms || "browser").flatMap(item => item.split(/[,;]|\s+and\s+/i))
     .map(slug).filter(value => Object.hasOwn(GAME_PLATFORM_CATALOG, value));
-  const experienceType = slug(input.experienceType || input.experience || "traditional-game");
+  const experienceType = slug(input.experienceType || input.experience || (adaptation.sourceType !== "original-world" ? "creative-adaptation-and-imagination" : "traditional-game"));
   const requestedMode = slug(input.gameMode || input.mode || "");
   const inferredMode = requestedMode || inferredGenres.map(genre => GAME_GENRE_TO_BROWSER_MODE[genre]).find(Boolean) || "custom";
   const inferredScale = /\b(planetary|entire planet|multiple planets|galaxy.?scale)\b/i.test(brief)
@@ -180,9 +183,6 @@ export function createGameProjectSpec(input = {}) {
         : "project-defined";
   const worldScale = slug(input.worldScale || input.scale || inferredScale);
   const multiplayer = capabilities.multiplayer;
-  const sourceUniverse = clean(input.sourceUniverse || input.adaptationSource, 300);
-  const rightsStatus = slug(input.rightsStatus || (sourceUniverse ? "needs-rights-review" : "original-or-user-owned"));
-  const adaptation = inferGameAdaptation({ ...input, brief, sourceUniverse, rightsStatus });
   return {
     schemaVersion: 1,
     title: clean(input.title || "Untitled NYX Game", 140),
