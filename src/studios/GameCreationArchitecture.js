@@ -315,7 +315,7 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
 export function buildGamePlayerGuide(spec = {}, options = {}) {
   const platforms = Array.isArray(spec.targetPlatforms) ? spec.targetPlatforms : ["browser"];
   const controls = options.controls || {};
-  const adaptationGame = spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true;
+  const adaptationGame = spec.experienceType === "creative-adaptation-and-imagination" || spec.genres?.includes("creative-adaptation-and-imagination") || Boolean(spec.adaptation?.sourceType && spec.adaptation.sourceType !== "original-world");
   const keyboard = controls.keyboard || (adaptationGame ? ["Choose a story action using the on-screen choices (mouse, touch or keyboard focus).", "Select Restart story to replay and explore another path."] : [
     ...(spec.capabilities?.threeDimensional ? ["Move: W/A/S/D or arrow keys in the 3D world", "The camera follows your character."] : ["Move: WASD or arrow keys"]),
     ...(spec.gameMode === "shooter" ? ["Fire: Space"] : []),
