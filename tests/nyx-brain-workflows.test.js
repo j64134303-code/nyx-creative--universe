@@ -31,7 +31,7 @@ test("every studio workflow contains review, verification, save, import and deli
 
 test("all twelve studio workflows can run their own function-specific research stage",()=>{
  const expectedLenses={
-  film:/film scenes.*visual language/i,music:/reference material/i,books:/factual grounding/i,
+  film:/film scenes.*visual language/i,music:/music theory.*instrument references/i,books:/factual grounding/i,
   voice:/pronunciation.*cultural context/i,games:/game genres/i,marketing:/market, audience/i,
   characters:/visual references/i,audio:/sound libraries/i,
   animation:/motion references/i,comedy:/real-world context/i,audiobooks:/distribution platform requirements/i,
