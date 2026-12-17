@@ -16,7 +16,7 @@ const inspected=(item)=>({...item,inspected:true,inspectedText:"Inspected primar
 test("deep research follows evidence gaps and seeks independent counterevidence for the owning studio",async()=>{
  let round=0;const purposes=[];
  const provider={
-  async discover(request){round++;purposes.push(request.task);return round===1?[source("a","alpha.example"),source("b","beta.example")]:[source("c","gamma.example"),source("d","delta.example")];},
+  async discover(request){round++;purposes.push({task:request.task,purpose:request.purpose});return round===1?[source("a","alpha.example"),source("b","beta.example")]:[source("c","gamma.example"),source("d","delta.example")];},
   async inspect(item){return inspected(item);},
   async synthesize(_request,sources){return sources.length<4
    ?{findings:[{claim:"Initial supported finding",sourceIds:["a","b"],confidence:"medium"}],disagreements:[],gaps:["Find an independent counterexample and inspect an additional primary source."]}
@@ -29,8 +29,8 @@ test("deep research follows evidence gaps and seeks independent counterevidence 
  assert.equal(result.investigation.adversarialReview,true);
  assert.equal(result.gaps.length,0);
  assert.equal(result.findings[0].sourceIds.length,4);
- assert.ok(purposes[0].includes("Game creation"));
- assert.ok(purposes[1].includes("counterevidence")||purposes[1].includes("unresolved"));
+ assert.ok(purposes[0].purpose.includes("Game creation"));
+ assert.ok(purposes[1].task.includes("counterevidence")||purposes[1].task.includes("unresolved"));
 });
 
 test("deep research stops when follow-up searches cannot find new evidence and records the gap",async()=>{
