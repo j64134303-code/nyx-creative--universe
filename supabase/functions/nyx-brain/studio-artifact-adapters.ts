@@ -17,7 +17,6 @@ type StudioArtifactConfig = {
 
 const CONFIGS:StudioArtifactConfig[]=[
  {studioId:"books",studioName:"Books & Writing",capabilityId:"books.manuscript",actions:["outline","draft","revise","format"],outputKinds:["document","manuscript"],artifactType:"markdown"},
- {studioId:"voice",studioName:"Storytelling & Voice",capabilityId:"voice.narrative",actions:["story_structure","dialogue","voice_direction","narration_script"],outputKinds:["document"],artifactType:"markdown"},
  {studioId:"games",studioName:"Game Creation",capabilityId:"games.build_playable",actions:["game_design","build_scene","implement_mechanics","playtest","package_game"],outputKinds:["game"],artifactType:"playable_html"},
  {studioId:"marketing",studioName:"Marketing",capabilityId:"marketing.campaign",actions:["audience_research","positioning","campaign_plan","ad_copy","content_calendar","campaign_export"],outputKinds:["campaign","document"],artifactType:"markdown"},
  {studioId:"characters",studioName:"Character Studio",capabilityId:"characters.design",actions:["character_bible","canon_version"],outputKinds:["document"],artifactType:"markdown"},
