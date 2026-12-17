@@ -8,6 +8,8 @@ import {
 
 test("studio exposes a broad genre, experience and creative asset vocabulary", () => {
   assert.ok(GAME_GENRES.length >= 30);
+  assert.ok(GAME_GENRES.includes("creative-adaptation-and-imagination"));
+  assert.ok(GAME_EXPERIENCE_TYPES.includes("creative-adaptation-and-imagination"));
   assert.ok(GAME_EXPERIENCE_TYPES.includes("fictional-universe-adaptation"));
   assert.ok(GAME_EXPERIENCE_TYPES.includes("song-driven-experience"));
   assert.ok(GAME_CREATIVE_DOMAINS.includes("fictional-weapons-and-equipment"));
@@ -173,4 +175,40 @@ test("massive open-world language is preserved as a vertical slice with streamin
   assert.equal(assessment.browser3DStarterAvailable, true);
   assert.equal(assessment.requiresEngineAdapter, true);
   assert.ok(assessment.adapterRequirements.some(item => item.includes("streaming world architecture")));
+});
+
+
+test("movies, series, songs and documentaries become interactive game projects", () => {
+  const movie = createGameProjectSpec({ brief: "Turn this movie into a playable survival adventure where players make different choices." });
+  const song = createGameProjectSpec({ brief: "Turn this song into a playable world that follows its emotions and lyrics." });
+  const documentary = createGameProjectSpec({ brief: "Turn this documentary about ocean conservation into an exploration and discovery game." });
+  assert.equal(movie.adaptation.sourceType, "movie");
+  assert.equal(movie.adaptation.direction, "survive-the-world-and-its-rules");
+  assert.equal(song.adaptation.sourceType, "song");
+  assert.equal(song.adaptation.direction, "rhythm-and-music-driven");
+  assert.equal(documentary.adaptation.sourceType, "documentary");
+  assert.equal(documentary.adaptation.direction, "investigate-and-discover");
+});
+
+test("imagination and dreams are treated as original playable worlds, not rejected", () => {
+  const spec = createGameProjectSpec({
+    brief: "Build the world I imagined: floating cities, living shadows and a sky that changes its rules every night."
+  });
+  assert.equal(spec.adaptation.sourceType, "personal-imagination");
+  assert.equal(spec.adaptation.direction, "inspired-original-world");
+  assert.equal(spec.adaptation.rightsReviewRequired, false);
+  assert.match(buildGameProductionPlan(spec), /Transform source into gameplay/);
+  assert.match(buildGameProductionPlan(spec), /floating cities/);
+});
+
+test("protected source material triggers a commercial rights gate without blocking an original inspired-by game", () => {
+  const spec = createGameProjectSpec({
+    brief: "Make a game inspired by a famous television series where players survive its strange creatures.",
+    sourceTitle: "A protected series"
+  });
+  assert.equal(spec.adaptation.sourceType, "television-series");
+  assert.equal(spec.adaptation.rightsReviewRequired, true);
+  const blueprint = buildGameProductionPlan(spec);
+  assert.match(blueprint, /HOLD use of protected names/);
+  assert.match(blueprint, /original inspired-by version/);
 });
