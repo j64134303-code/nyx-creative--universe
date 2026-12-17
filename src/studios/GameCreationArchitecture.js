@@ -299,7 +299,7 @@ export function buildGamePlayerGuide(spec = {}, options = {}) {
   const platforms = Array.isArray(spec.targetPlatforms) ? spec.targetPlatforms : ["browser"];
   const controls = options.controls || {};
   const keyboard = controls.keyboard || [
-    "Move: WASD or arrow keys",
+    ...(spec.capabilities?.threeDimensional ? ["Move: W/A/S/D or arrow keys in the 3D world", "The camera follows your character."] : ["Move: WASD or arrow keys"]),
     ...(spec.gameMode === "shooter" ? ["Fire: Space"] : []),
     ...(spec.gameMode === "runner" || spec.gameMode === "platformer" ? ["Jump: W, Up Arrow or Space"] : []),
     "Restart: select the Restart control below the game"
