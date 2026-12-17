@@ -217,3 +217,20 @@ test("protected source material triggers a commercial rights gate without blocki
   assert.match(blueprint, /HOLD use of protected names/);
   assert.match(blueprint, /original inspired-by version/);
 });
+
+test("adaptation player guides describe choice controls and replay objectives", () => {
+  const spec = createGameProjectSpec({ brief: "Turn this documentary into a playable investigation.", platforms: ["browser"] });
+  const guide = buildGamePlayerGuide(spec);
+  assert.match(guide, /Tap a story choice/);
+  assert.match(guide, /different choices and consequences/);
+});
+
+test("source-title-only protected adaptations still hold commercial publishing", () => {
+  const spec = createGameProjectSpec({
+    brief: "Turn a movie into a playable adventure.",
+    sourceTitle: "A protected film",
+    platforms: ["browser"]
+  });
+  assert.equal(spec.adaptation.rightsReviewRequired, true);
+  assert.match(buildGamePublishingPlan(spec), /HOLD: adaptation rights are not confirmed/);
+});
