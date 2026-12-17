@@ -99,7 +99,7 @@ export function createStudioAdapter(config:StudioAdapterKitConfig):StudioAdapter
             if(stage.kind==="research"&&config.studioId!=="research"){
               const sharedResearch=context.services?.research as ResearchDiscoveryService|undefined;
               const requestedDomain=context.operation.inputs.researchDomain;
-              const domains:ResearchDomain[]=["facts","science","history","culture","market","technical","creative_reference","visual_reference","existing_video","existing_image","existing_audio","datasets","licensing","platform_trends","other"];
+              const domains:ResearchDomain[]=["facts","science","history","culture","market","technical","creative_reference","visual_reference","places","attractions","existing_video","existing_image","existing_audio","datasets","licensing","platform_trends","other"];
               const domain=typeof requestedDomain==="string"&&domains.includes(requestedDomain as ResearchDomain)?requestedDomain as ResearchDomain:"other";
               const research=await researchForStudio(sharedResearch,{
                 task:context.intent.goal,
@@ -108,7 +108,8 @@ export function createStudioAdapter(config:StudioAdapterKitConfig):StudioAdapter
                 purpose:stage.purpose,
                 constraints:context.operation.inputs,
                 requireIndependentSources:typeof context.operation.inputs.minimumIndependentSources==="number"?context.operation.inputs.minimumIndependentSources:3,
-                freshness:context.operation.inputs.freshness==="current"?"current":context.operation.inputs.freshness==="recent"?"recent":"any"
+                freshness:context.operation.inputs.freshness==="current"?"current":context.operation.inputs.freshness==="recent"?"recent":"any",
+                depth:context.operation.inputs.researchDepth==="exhaustive"?"exhaustive":context.operation.inputs.researchDepth==="deep"?"deep":context.operation.inputs.researchDepth==="quick"?"quick":"standard"
               });
               if(research.status==="unavailable")return {status:"failed",outputs:{},quality:{passed:false,checks:[{name:"shared_research_connected",passed:false,detail:research.message||"Shared research service unavailable."}]},error:{code:"RESEARCH_SERVICE_UNAVAILABLE",message:research.message||"Shared research service unavailable.",retryable:false}};
               const evidence=research.evidence!;
