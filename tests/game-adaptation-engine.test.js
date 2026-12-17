@@ -98,4 +98,12 @@ test("adaptation engine uses planner-authored branching scenes instead of a fixe
   assert.match(html, /Search the keeper's records/);
   assert.match(html, /"startSceneId":"shore"/);
   assert.doesNotMatch(html, /Explore the surroundings/);
+  const serialized = createGameAdaptationHtml({
+    scenes: JSON.stringify([
+      { id: "one", title: "Encoded Opening", choices: [{ id: "continue", label: "Continue", next: "two" }] },
+      { id: "two", title: "Encoded Ending", ending: true }
+    ])
+  });
+  assert.match(serialized, /Encoded Opening/);
+  assert.match(serialized, /Encoded Ending/);
 });
