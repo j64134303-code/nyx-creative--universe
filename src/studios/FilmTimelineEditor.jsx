@@ -2820,7 +2820,6 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       return;
     }
     lastAutoCommandRef.current = autoCommand.id;
-    const hasBrainScenePlan = Boolean(autoCommand.brainRunId && Array.isArray(autoCommand.scenePlan) && autoCommand.scenePlan.length);
     const fastPaced = /energetic|exciting|fast.?paced|action|beat.?sync|quick cuts/.test(prompt);
     const cinematic = /cinematic|documentary|travel film|film look|storytelling/.test(prompt);
     const defaultClipDuration = fastPaced ? 2.8 : cinematic ? 5.5 : 4;
