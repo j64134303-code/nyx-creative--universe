@@ -190,6 +190,37 @@ export class NYXReasoningModel implements PlannerModel {
     if(review.unnecessaryStudios.some(studioId=>!STUDIO_IDS.includes(studioId))) throw new Error("NYX plan auditor referenced an unknown studio.");
     return review;
   }
+  async planFilmTimeline(input:{goal:string;constraints:unknown;sourceAssets:Array<{id:string;name:string;kind:string;durationSeconds?:number;mimeType:string}>}):Promise<{title:string;aspectRatio:"9:16"|"16:9"|"1:1";durationSeconds:number;scenes:Array<{id:string;startSeconds:number;durationSeconds:number;visualPrompt:string;sourceAssetId:string|null;shotType:string;transition:string;caption:string}>;soundtrackBrief:string;soundEffects:string[];editNotes:string[]}>{
+    const system=`You are NYX Film's professional editor and scene director. Create a complete editable timeline plan from the creator's brief. Use only sourceAssetId values present in the supplied source asset list; never invent or fabricate footage. If no suitable source asset exists for a scene, set sourceAssetId to null and write a detailed visualPrompt that the local procedural Film renderer can use. Build chronological scenes that cover the requested duration without gaps, respect the requested aspect ratio, vary shot scale and composition, preserve continuity, and plan captions, transitions, soundtrack mood and scene-matched sound effects. Keep every scene duration positive and ensure the final scene ends at the target duration. Return JSON only: {title,aspectRatio,durationSeconds,scenes:[{id,startSeconds,durationSeconds,visualPrompt,sourceAssetId,shotType,transition,caption}],soundtrackBrief,soundEffects,editNotes}. No markdown or explanations.`;
+    const user=JSON.stringify({creatorBrief:input.goal,constraints:input.constraints,availableProjectAssets:input.sourceAssets});
+    const result=parseObject<{title:string;aspectRatio:string;durationSeconds:number;scenes:Array<{id:string;startSeconds:number;durationSeconds:number;visualPrompt:string;sourceAssetId:string|null;shotType:string;transition:string;caption:string}>;soundtrackBrief:string;soundEffects:string[];editNotes:string[]}>
+      (await requestJson(NYX_COGNITIVE_STANDARD+"\n\n"+system,user,7000),"Film timeline plan");
+    if(!result.title?.trim()||!Number.isFinite(result.durationSeconds)||!Array.isArray(result.scenes)||result.scenes.length<1||result.scenes.length>40)throw new Error("NYX Film returned an incomplete timeline plan.");
+    result.durationSeconds=Math.max(5,Math.min(300,result.durationSeconds));
+    const validIds=new Set(input.sourceAssets.map(asset=>asset.id));
+    const allowedRatios=["9:16","16:9","1:1"];
+    result.aspectRatio=allowedRatios.includes(result.aspectRatio)?result.aspectRatio:"9:16";
+    result.scenes=result.scenes.filter(scene=>scene&&Number.isFinite(scene.startSeconds)&&Number.isFinite(scene.durationSeconds)&&typeof scene.visualPrompt==="string"&&scene.visualPrompt.trim())
+      .map((scene,index)=>({...scene,id:String(scene.id||"scene-"+(index+1)).slice(0,80),
+       startSeconds:Math.max(0,Math.min(result.durationSeconds-.1,scene.startSeconds)),
+       durationSeconds:Math.max(.5,Math.min(30,scene.durationSeconds)),
+       visualPrompt:scene.visualPrompt.trim().slice(0,1400),
+       sourceAssetId:scene.sourceAssetId&&validIds.has(scene.sourceAssetId)?scene.sourceAssetId:null,
+       shotType:String(scene.shotType||"medium").slice(0,40),transition:String(scene.transition||"cut").slice(0,40),
+       caption:String(scene.caption||"").slice(0,240)}));
+    if(!result.scenes.length)throw new Error("NYX Film timeline contains no valid scenes.");
+    result.scenes.sort((a,b)=>a.startSeconds-b.startSeconds);
+    let cursor=0;
+    for(const scene of result.scenes){
+      if(scene.startSeconds>cursor+.25)scene.startSeconds=cursor;
+      scene.durationSeconds=Math.min(scene.durationSeconds,result.durationSeconds-scene.startSeconds);
+      cursor=Math.max(cursor,scene.startSeconds+scene.durationSeconds);
+    }
+    const last=result.scenes[result.scenes.length-1];
+    if(last.startSeconds+last.durationSeconds<result.durationSeconds-.25)last.durationSeconds=result.durationSeconds-last.startSeconds;
+    return result as {title:string;aspectRatio:"9:16"|"16:9"|"1:1";durationSeconds:number;scenes:Array<{id:string;startSeconds:number;durationSeconds:number;visualPrompt:string;sourceAssetId:string|null;shotType:string;transition:string;caption:string}>;soundtrackBrief:string;soundEffects:string[];editNotes:string[]};
+  }
+
   async generateMusicScore(input:{goal:string;constraints:unknown;researchEvidence?:unknown}):Promise<{tempo:number;durationSeconds:number;events:Array<{startSeconds:number;durationSeconds:number;frequencyHz:number;velocity:number;waveform:"sine"|"triangle"|"square";instrument:string;pan:number}>;title:string}>{
     const system=`You are NYX Music's composition engine. Compose an original, coherent short instrumental piece that matches the brief. Return a machine-playable note-event arrangement, not a description or existing copyrighted melody. Use a maximum duration of 60 seconds, tempo 50-180 BPM, frequencies 55-1760 Hz, note durations 0.08-4 seconds and velocity 0.05-0.7. Each note must choose an instrument timbre from piano, electric_piano, acoustic_guitar, bass, strings, flute, brass, bell, synth_pad or pluck, plus a stereo pan from -1 (left) to 1 (right). Use sine, triangle or square as the underlying oscillator, with the instrument name controlling its harmonic envelope. Use a coherent key, motif, chord progression, instrumentation and rhythmic structure. Return JSON only: {title,tempo,durationSeconds,events:[{startSeconds,durationSeconds,frequencyHz,velocity,waveform,instrument,pan}]}. Include enough overlapping notes and rhythmic variation to form a real musical phrase. No lyrics.`;
     const user=JSON.stringify({creatorBrief:input.goal,constraints:input.constraints,researchEvidence:input.researchEvidence||null});
