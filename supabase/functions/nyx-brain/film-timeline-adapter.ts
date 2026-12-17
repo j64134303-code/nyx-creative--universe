@@ -84,9 +84,13 @@ export function createFilmTimelineAdapter():StudioAdapter{
       sceneCount:timeline.scenes.length,sourceAssetIds:sourceIds,clientRenderer:"FilmTimelineEditor"},
      provenance:{sourceOperationId:ctx.operation.id,studioId:"film",sourceType:"derived",checks:["source_asset_ownership","semantic_scene_direction","timeline_validation"]},
      verificationChecks:inspected.checks});
-    const filmCommand={id:crypto.randomUUID(),productionRunId:ctx.runId,brainRunId:ctx.runId,brainOperationKey:ctx.operation.id,prompt:ctx.intent.goal,title:timeline.title,
-     targetDuration:timeline.durationSeconds,aspectRatio:timeline.aspectRatio,autoDirector:true,preserveTimeline:false,
-     sourceAssetIds:sourceIds,audioAssetIds:modelAssets.filter(asset=>asset.kind==="audio").map(asset=>asset.id),scenePlan:timeline.scenes,soundtrackBrief:timeline.soundtrackBrief,soundEffects:timeline.soundEffects,
+    const filmCommand={id:crypto.randomUUID(),productionRunId:ctx.runId,brainRunId:ctx.runId,brainOperationKey:ctx.operation.id,
+     prompt:[ctx.intent.goal,"Soundtrack direction: "+timeline.soundtrackBrief,"Sound effects: "+timeline.soundEffects.join("; ")].join("\n"),
+     audioSearchBrief:timeline.soundtrackBrief,title:timeline.title,targetDuration:timeline.durationSeconds,aspectRatio:timeline.aspectRatio,
+     autoDirector:true,autoAudioWithEdit:true,preserveTimeline:false,sourceAssetIds:sourceIds,
+     audioAssetIds:modelAssets.filter(asset=>asset.kind==="audio").map(asset=>({assetId:asset.id,type:String(asset.metadata?.audioType||asset.metadata?.trackType||"music")})),
+     audioRequests:timeline.soundEffects.map(query=>({type:"sfx",query,startAt:0,preserveExact:false})),
+     scenePlan:timeline.scenes,soundtrackBrief:timeline.soundtrackBrief,soundEffects:timeline.soundEffects,
      timelineProjectAssetId:saved.asset.id,timelineProject};
     const checks=[...inspected.checks,{name:"project_storage_readback",passed:true,detail:"The editable timeline JSON was reopened and SHA-256 verified."},
      {name:"project_download_reference",passed:true,detail:"The editable timeline project has a signed download and project import reference."},
