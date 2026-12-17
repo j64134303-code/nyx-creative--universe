@@ -42,7 +42,8 @@ const GENRE_HINTS = Object.freeze([
   [/\b(mystery|detective|investigat|solve the case)\b/i, "mystery"],
   [/\b(platform|jump|side.?scroll)\b/i, "platformer"],
   [/\b(run|runner|endless)\b/i, "runner"],
-  [/\b(music|song|rhythm|dance|beat)\b/i, "rhythm"]
+  [/\b(music|song|rhythm|dance|beat)\b/i, "rhythm"],
+  [/\b(movie|film|series|documentary|song|music video|imagination|imagined world|dream|podcast|novel|comic)\b/i, "creative-adaptation-and-imagination"]
 ]);
 
 function inferGenresFromBrief(brief) {
