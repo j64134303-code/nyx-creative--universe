@@ -149,8 +149,9 @@ export function createCommonsArchiveMediaProvider(fallback: ResearchDiscoveryPro
       const importHost=host==="upload.wikimedia.org"||host==="archive.org"||host.endsWith(".archive.org");
       if(!importHost)return [];
       const size=Number(item.filesize||0),duration=durationSeconds(item.duration);
-      const mime=text(item.filetype,100).toLowerCase();
-      if(!size||size>50*1024*1024||!/^audio\\//.test(mime))return [];
+      const extension=text(item.filetype,100).toLowerCase().replace(/^\\./,"");
+      const mime=extension==="mp3"?"audio/mpeg":extension==="ogg"?"audio/ogg":extension==="wav"?"audio/wav":extension==="flac"?"audio/flac":extension==="m4a"?"audio/mp4":extension.startsWith("audio/")?extension:"";
+      if(!size||size>50*1024*1024||!mime)return [];
       if(!matchesDuration(duration,request.media?.durationSeconds))return [];
       const license=text(item.license,80).toLowerCase();
       const licenseName=license?license.toUpperCase().replace(/^BY(-SA|-NC|-ND)?$/,"CC BY$1"):"";
