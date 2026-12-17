@@ -15,6 +15,6 @@ test("all registered studio capabilities are backed by an adapter and no duplica
  const ids=capabilities.map(item=>item.id);
  assert.equal(new Set(ids).size,ids.length);
  const byId=new Map(capabilities.map(item=>[item.id,item]));
- for(const required of ["film.develop","film.retrieve","music.compose","music.mix_master","books.manuscript","books.export_formats","voice.narrative","games.build_playable","marketing.campaign","characters.design","characters.render_reference","audio.discover_recordings","audio.design_mix","animation.create","animation.motion_2d","animation.scene_3d","comedy.write_perform","audiobooks.produce","research.investigate"]){assert.ok(ids.includes(required),"Missing "+required);assert.equal(byId.get(required)?.availability,"implemented","Not connected: "+required);}
+ for(const required of ["film.develop","film.retrieve","music.compose","music.mix_master","books.manuscript","books.export_formats","voice.narrative","games.build_playable","marketing.campaign","marketing.visual_assets","characters.design","characters.render_reference","audio.discover_recordings","audio.design_mix","animation.create","animation.motion_2d","animation.scene_3d","comedy.write_perform","audiobooks.produce","research.investigate"]){assert.ok(ids.includes(required),"Missing "+required);assert.equal(byId.get(required)?.availability,"implemented","Not connected: "+required);}
 });
 test.after(()=>rmSync(dir,{recursive:true,force:true}));
