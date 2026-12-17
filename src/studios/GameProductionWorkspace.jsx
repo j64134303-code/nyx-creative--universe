@@ -2,9 +2,21 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
+import { createGameProjectSpec, assessGameBuildRequirements, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function fileName(value){return String(value||"nyx-game").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,65)||"nyx-game";}
+async function saveGameSupportFiles({projectId,spec,assessment,execution,onProjectSaved}){
+ const base=fileName(spec.title);
+ const records=[
+  {name:base+"-project-spec.json",content:JSON.stringify({spec,buildAssessment:assessment},null,2),type:"application/json",deliverableType:"game-project-spec"},
+  {name:base+"-player-guide.md",content:buildGamePlayerGuide(spec),type:"text/markdown;charset=utf-8",deliverableType:"game-player-guide"},
+  {name:base+"-publishing-plan.md",content:buildGamePublishingPlan(spec),type:"text/markdown;charset=utf-8",deliverableType:"game-publishing-plan"}
+ ];
+ const assets=await Promise.all(records.map(record=>saveProjectAsset({projectId,studioId:"games",file:new File([record.content],record.name,{type:record.type}),assetType:"document",metadata:{deliverableType:record.deliverableType,title:spec.title,gameSpecVersion:spec.schemaVersion,buildStatus:assessment.status,productionRunId:execution?.productionRunId||null,studioExecutionId:execution?.id||null}})));
+ for(const asset of assets) await confirmStudioAssetHandoff(onProjectSaved,asset,execution?.id);
+ return assets;
+}
 export default function GameProductionWorkspace({projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
  const handledExecution=useRef("");
  const [title,setTitle]=useState("My NYX Game"),[mode,setMode]=useState("collect"),[instructions,setInstructions]=useState("Move with arrow keys or WASD. Collect the glowing target and avoid hazards."),[difficulty,setDifficulty]=useState("normal"),[playerColor,setPlayerColor]=useState("#a78bfa"),[goalColor,setGoalColor]=useState("#fbbf24");
@@ -59,17 +71,31 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    return;
   }
   const next={title:String(p.title||title),mode:String(p.mode||p.gameMode||mode),instructions:String(p.instructions||p.mechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor};
+  const projectSpec=createGameProjectSpec({title:next.title,brief:p.brief||p.description||p.story||p.mechanics||next.instructions,genres:p.genres||p.genre,experienceType:p.experienceType,worldScale:p.worldScale,camera:p.camera,artDirection:p.artDirection,audience:p.audience,playerMode:p.playerMode,multiplayer:p.multiplayer,targetPlatforms:p.targetPlatforms||p.platforms||["browser"],coreMechanics:p.mechanics,sourceUniverse:p.sourceUniverse,rightsStatus:p.rightsStatus,monetization:p.monetization});
+  const buildAssessment=assessGameBuildRequirements(projectSpec);
   const validMode=GAME_MODES.some(item=>item.id===next.mode)?next.mode:"collect";
   next.mode=validMode;setTitle(next.title);setMode(next.mode);setInstructions(next.instructions);setDifficulty(next.difficulty);
-  const generated=buildGameFile(next);setPreviewHtml(generated);setPreview(true);setStatus("Playable game generated from your chat instruction. Saving it to NYX…");
+  if(buildAssessment.requiresEngineAdapter){
+   if(!projectId){const reason="This game requires additional engine/platform capabilities and a NYX project to save its build specification. No playable build was claimed.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});return;}
+   setBusy(true);setPreview(false);setError("");setStatus("Preparing the full game specification, player guide and publishing plan. A compatible engine adapter is required before a playable build can be claimed…");
+   saveGameSupportFiles({projectId,spec:projectSpec,assessment:buildAssessment,execution,onProjectSaved})
+    .then(()=>{const reason="Game design package and player/publishing guides saved. A playable build is not yet available: "+buildAssessment.adapterRequirements.join("; ")+". Connect and verify those production adapters before release.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
+    .catch(err=>{const reason=err.message||"Game design package could not be saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
+    .finally(()=>setBusy(false));
+   return;
+  }
+  const generated=buildGameFile(next);setPreviewHtml(generated);setPreview(true);setStatus("Playable browser prototype generated. Saving the game, player guide and publishing plan to NYX…");
   if(projectId){setBusy(true);const file=new File([generated],fileName(next.title)+".html",{type:"text/html;charset=utf-8"});
-   saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"playable-html5-game",gameMode:next.mode,difficulty:next.difficulty,engine:"NYX Canvas 2D",standalone:true,createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}})
-    .then(async asset=>{await confirmStudioAssetHandoff(onProjectSaved, asset,execution.id);setStatus("Playable game generated from chat and saved to NYX Project Files.");})
-    .catch(err=>{const reason=err.message||"Game generated but could not be saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
+   Promise.all([
+    saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"playable-html5-game",gameMode:next.mode,difficulty:next.difficulty,engine:"NYX Canvas 2D",standalone:true,createdFromChat:true,gameSpecVersion:projectSpec.schemaVersion,genres:projectSpec.genres,targetPlatforms:projectSpec.targetPlatforms,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}}),
+    saveGameSupportFiles({projectId,spec:projectSpec,assessment:buildAssessment,execution,onProjectSaved})
+   ])
+    .then(async ([asset])=>{await confirmStudioAssetHandoff(onProjectSaved,asset,execution.id);setStatus("Playable browser prototype, player instructions and publishing plan saved to NYX Project Files.");})
+    .catch(err=>{const reason=err.message||"Game or supporting files could not be saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .finally(()=>setBusy(false));
   }else {const reason="No project is available to save the generated game.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});}
  },[execution,projectId,onProjectSaved]);
- const save=async()=>{setError("");setStatus("");if(!projectId){setError("Send a message in this studio first so NYX can create your project.");return;}setBusy(true);try{const file=new File([buildGameFile(options)],name+".html",{type:"text/html;charset=utf-8"});const asset=await saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"playable-html5-game",gameMode:mode,difficulty,engine:"NYX Canvas 2D",standalone:true}});await confirmStudioAssetHandoff(onProjectSaved, asset);setStatus("Playable game saved to NYX Project Files.");}catch(err){setError(err.message||"NYX could not save the game.");}finally{setBusy(false);}};
+ const save=async()=>{setError("");setStatus("");if(!projectId){setError("Send a message in this studio first so NYX can create your project.");return;}setBusy(true);try{const spec=createGameProjectSpec({title,brief:instructions,targetPlatforms:["browser"]});const assessment=assessGameBuildRequirements(spec);const file=new File([buildGameFile(options)],name+".html",{type:"text/html;charset=utf-8"});const [asset]=await Promise.all([saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"playable-html5-game",gameMode:mode,difficulty,engine:"NYX Canvas 2D",standalone:true,gameSpecVersion:spec.schemaVersion,targetPlatforms:spec.targetPlatforms}}),saveGameSupportFiles({projectId,spec,assessment,onProjectSaved})]);await confirmStudioAssetHandoff(onProjectSaved,asset);setStatus("Playable browser game, player instructions and publishing plan saved to NYX Project Files.");}catch(err){setError(err.message||"NYX could not save the game and its supporting guides.");}finally{setBusy(false);}};
  return <section className="nyx-game-workspace" aria-label="Game production workspace">
  <style>{`
  .nyx-game-workspace{margin:10px 12px 12px;padding:13px;border:1px solid #49365f;border-radius:13px;background:#120d1a;color:#eee6f7}
