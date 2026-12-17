@@ -89,9 +89,11 @@ type Model3DGenerator={
 export function create3DModelAdapter():StudioAdapter{
   const charter=getStudioCapabilities("animation").find(item=>item.id==="animation.create");
   if(!charter)throw new Error("Missing Animation 3D capability charter.");
-  const capability:StudioCapability={...charter,availability:"implemented",
+  const capability:StudioCapability={...charter,name:"Editable 3D mesh generation",description:"Generate and export editable procedural 3D mesh geometry as a Wavefront OBJ file. This adapter does not yet provide rigging, skinning, material packages, camera or lighting scene files, animation or rendered video.",availability:"implemented",
     operationKinds:["create_3d_model","export_3d_scene"],
     outputKinds:["animation"],
+    qualityChecks:["obj_geometry_present","face_indices_valid","three_dimensional_extent","self_contained_geometry","geometry_limits","storage_readback","download"],
+    limitations:["Editable Wavefront OBJ geometry only; no rigging, skinning, materials, camera/lighting scene, keyframe animation, native project file or rendered video."],
     availabilityEvidence:"A dedicated model generator returns Wavefront OBJ geometry. NYX parses vertices and faces, rejects flat or invalid meshes, stores the actual .obj bytes privately and verifies storage readback. Rigging, skinning, keyframe animation and rendered video are not claimed by this adapter."};
   return {
     studioId:"animation",version:"1.0.0",capabilities:[capability],
