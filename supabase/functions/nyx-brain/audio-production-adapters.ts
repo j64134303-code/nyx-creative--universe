@@ -3,7 +3,7 @@ import {getStudioCapabilities} from "./studio-catalog.ts";
 import {mixWavTracks,type AudioTrackOptions} from "./audio-dsp.ts";
 import {saveVerifiedAsset} from "./deliverables.ts";
 
-type TrackSpec={assetId?:string;id?:string;startMs?:number;trimStartMs?:number;trimEndMs?:number;gainDb?:number;pan?:number;fadeInMs?:number;fadeOutMs?:number;label?:string};
+type TrackSpec={assetId?:string;id?:string;startMs?:number;trimStartMs?:number;trimEndMs?:number;gainDb?:number;pan?:number;fadeInMs?:number;fadeOutMs?:number;eqLowDb?:number;eqMidDb?:number;eqMidHz?:number;eqMidQ?:number;eqHighDb?:number;noiseGateThresholdDb?:number;compressorThresholdDb?:number;compressorRatio?:number;compressorAttackMs?:number;compressorReleaseMs?:number;label?:string};
 type SourceAsset={id:string;storage_bucket:string;storage_path:string;file_name:string;mime_type:string;size_bytes:number;metadata?:Record<string,unknown>};
 
 function failed(ctx:StudioExecutionContext,studioId:StudioId,code:string,message:string):StudioOperationResult{
@@ -58,10 +58,20 @@ async function executeMix(context:StudioExecutionContext,studioId:StudioId,capab
    if(response.error||!response.data)return failed(context,studioId,"AUDIO_ASSET_DOWNLOAD_FAILED","NYX could not reopen the source audio file "+asset.file_name+".");
    const bytes=new Uint8Array(await response.data.arrayBuffer());
    if(bytes.byteLength!==asset.size_bytes)return failed(context,studioId,"AUDIO_ASSET_SIZE_MISMATCH","The downloaded audio track size did not match its saved project record.");
-   const options:AudioTrackOptions={startMs:spec.startMs,trimStartMs:spec.trimStartMs,trimEndMs:spec.trimEndMs,gainDb:spec.gainDb,pan:spec.pan,fadeInMs:spec.fadeInMs,fadeOutMs:spec.fadeOutMs};
+   const options:AudioTrackOptions={startMs:spec.startMs,trimStartMs:spec.trimStartMs,trimEndMs:spec.trimEndMs,gainDb:spec.gainDb,pan:spec.pan,
+    fadeInMs:spec.fadeInMs,fadeOutMs:spec.fadeOutMs,eqLowDb:spec.eqLowDb,eqMidDb:spec.eqMidDb,eqMidHz:spec.eqMidHz,eqMidQ:spec.eqMidQ,
+    eqHighDb:spec.eqHighDb,noiseGateThresholdDb:spec.noiseGateThresholdDb,compressorThresholdDb:spec.compressorThresholdDb,
+    compressorRatio:spec.compressorRatio,compressorAttackMs:spec.compressorAttackMs,compressorReleaseMs:spec.compressorReleaseMs};
    tracks.push({bytes,options,label:spec.label||asset.file_name});
   }
-  const mix=mixWavTracks({tracks,sampleRate:Number(context.operation.inputs.sampleRate||44100),maxDurationSeconds:Number(context.operation.inputs.maxDurationSeconds||300),targetPeakDb:Number(context.operation.inputs.targetPeakDb??-1)});
+  const inputs=context.operation.inputs;
+  const mix=mixWavTracks({tracks,sampleRate:Number(inputs.sampleRate||44100),maxDurationSeconds:Number(inputs.maxDurationSeconds||300),targetPeakDb:Number(inputs.targetPeakDb??-1),
+   masterEqLowDb:Number(inputs.masterEqLowDb||0),masterEqMidDb:Number(inputs.masterEqMidDb||0),masterEqMidHz:Number(inputs.masterEqMidHz||1000),
+   masterEqMidQ:Number(inputs.masterEqMidQ||1),masterEqHighDb:Number(inputs.masterEqHighDb||0),
+   masterCompressorThresholdDb:inputs.masterCompressorThresholdDb==null?undefined:Number(inputs.masterCompressorThresholdDb),
+   masterCompressorRatio:Number(inputs.masterCompressorRatio||2),masterCompressorAttackMs:Number(inputs.masterCompressorAttackMs||15),
+   masterCompressorReleaseMs:Number(inputs.masterCompressorReleaseMs||140),reverbMix:Number(inputs.reverbMix||0),reverbRoomSize:Number(inputs.reverbRoomSize??.45),
+   delayMs:Number(inputs.delayMs||0),delayFeedback:Number(inputs.delayFeedback??.25),delayMix:Number(inputs.delayMix||0),stereoWidth:Number(inputs.stereoWidth??1)});
   const failedChecks=mix.checks.filter(check=>!check.passed);
   if(failedChecks.length)return failed(context,studioId,"AUDIO_MIX_QUALITY_FAILED",failedChecks.map(check=>check.detail).join(" "));
   const title=String(context.operation.inputs.title||context.intent.goal||studioName+" mix").slice(0,160);
@@ -71,7 +81,10 @@ async function executeMix(context:StudioExecutionContext,studioId:StudioId,capab
    studioId,kind:studioId==="music"?"music":"audio",title,fileName:safe+"-mix.wav",mimeType:"audio/wav",bytes:mix.bytes,
    metadata:{generator:"nyx-offline-audio-dsp",capabilityId,sourceAssetIds:ids,trackCount:mix.trackCount,sampleRate:mix.sampleRate,
     channels:2,durationSeconds:mix.durationSeconds,normalizationGainDb:mix.normalizationGainDb,peakBeforeNormalization:mix.peakBeforeNormalization,
-    peakAfterNormalization:mix.peakAfterNormalization,clippedSamplesBeforeNormalization:mix.clippedSamples},
+    peakAfterNormalization:mix.peakAfterNormalization,clippedSamplesBeforeNormalization:mix.clippedSamples,
+    masterSettings:{masterEqLowDb:inputs.masterEqLowDb||0,masterEqMidDb:inputs.masterEqMidDb||0,masterEqHighDb:inputs.masterEqHighDb||0,
+     masterCompressorThresholdDb:inputs.masterCompressorThresholdDb??null,reverbMix:inputs.reverbMix||0,delayMs:inputs.delayMs||0,
+     delayMix:inputs.delayMix||0,stereoWidth:inputs.stereoWidth??1}},
    provenance:{sourceOperationId:context.operation.id,studioId,sourceType:"derived",checks:["source_asset_ownership","wav_decode","track_mix","peak_normalization","pcm16_wav_encode"]}
    ,verificationChecks:mix.checks
   });
