@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
+import {mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {pathToFileURL} from "node:url";
+
+const temp=mkdtempSync(join(tmpdir(),"nyx-studio-engines-"));
+const artifactBundle=join(temp,"artifact.mjs"),musicBundle=join(temp,"music.mjs");
+execFileSync("npx",["esbuild","supabase/functions/nyx-brain/studio-artifact-adapters.ts","--bundle","--format=esm","--platform=node","--outfile="+artifactBundle],{stdio:"pipe"});
+execFileSync("npx",["esbuild","supabase/functions/nyx-creative-audio-adapters.ts","--bundle","--format=esm","--platform=node","--outfile="+musicBundle],{stdio:"pipe"});
+const {validateArtifact,createStudioArtifactAdapters}=await import(pathToFileURL(artifactBundle).href);
+const {renderMusicWav,createMusicCompositionAdapter}=await import(pathToFileURL(musicBundle).href);
+
+test("seven specialist artifact adapters are registered as separate studio engines",()=>{
+ const ids=createStudioArtifactAdapters().map(adapter=>adapter.studioId);
+ assert.deepEqual(ids,["books","voice","games","marketing","characters","animation","comedy"]);
+});
+
+test("Game Creation rejects an HTML file that is not a runnable local game",()=>{
+ const config={artifactType:"playable_html",outputKinds:["game"]};
+ const result=validateArtifact(config,{mimeType:"text/html",content:"<html><body><h1>Game idea</h1><p>Only a description, no actual game logic.</p></body></html>"},"game");
+ assert.equal(result.passed,false);
+});
+
+test("Game Creation accepts self-contained HTML with an interactive game loop structure",()=>{
+ const config={artifactType:"playable_html",outputKinds:["game"]};
+ const html="<!doctype html><html><head><style>body{margin:0}</style></head><body><canvas id='game'></canvas><script>const c=document.querySelector('canvas');document.addEventListener('keydown',()=>{});function loop(){requestAnimationFrame(loop)}loop();</script></body></html>";
+ const result=validateArtifact(config,{mimeType:"text/html",content:html},"game");
+ assert.equal(result.passed,true);
+});
+
+test("Animation rejects a static image presented as a finished animation",()=>{
+ const config={artifactType:"animated_html",outputKinds:["animation"]};
+ const html="<!doctype html><html><body><svg viewBox='0 0 100 100'><circle cx='50' cy='50' r='20'/></svg></body></html>";
+ assert.equal(validateArtifact(config,{mimeType:"text/html",content:html},"animation").passed,false);
+});
+
+test("Animation accepts a self-contained animated SVG scene",()=>{
+ const config={artifactType:"animated_html",outputKinds:["animation"]};
+ const html="<!doctype html><html><head><style>@keyframes float{to{transform:translateY(20px)}}</style></head><body><svg viewBox='0 0 100 100'><circle cx='50' cy='50' r='20' style='animation:float 2s infinite alternate'/></svg></body></html>";
+ assert.equal(validateArtifact(config,{mimeType:"text/html",content:html},"animation").passed,true);
+});
+
+test("Music engine renders a real RIFF WAV file from original note events",()=>{
+ const score={title:"Test",tempo:90,durationSeconds:5,events:Array.from({length:12},(_,i)=>({startSeconds:i*.25,durationSeconds:.4,frequencyHz:220+i*10,velocity:.25,waveform:"sine"}))};
+ const wav=renderMusicWav(score);
+ assert.equal(String.fromCharCode(...wav.slice(0,4)),"RIFF");
+ assert.equal(String.fromCharCode(...wav.slice(8,12)),"WAVE");
+ assert.equal(new DataView(wav.buffer,wav.byteOffset,wav.byteLength).getUint32(40,true),wav.length-44);
+ assert.ok(wav.length>220000);
+});
+
+rmSync(temp,{recursive:true,force:true});
