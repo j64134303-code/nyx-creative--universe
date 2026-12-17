@@ -65,3 +65,14 @@ test("Game Studio planner brief explicitly covers all creative adaptation source
   assert.ok(games.capabilities.some(item => /Creative Adaptation & Imagination/.test(item)));
   assert.ok(games.capabilities.some(item => /multiple endings/.test(item)));
 });
+
+test("adaptation input sanitizer removes control characters, collapses whitespace and strips HTML delimiters", () => {
+  const html = createGameAdaptationHtml({
+    title: "Clean <script>alert(1)</script> Story",
+    brief: "A\u0000 strange\u0001   world with   choices"
+  });
+  assert.match(html, /Clean scriptalert\(1\)\/script Story/);
+  assert.match(html, /A strange world with choices/);
+  assert.doesNotMatch(html, /\u0000|\u0001/);
+  assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
+});
