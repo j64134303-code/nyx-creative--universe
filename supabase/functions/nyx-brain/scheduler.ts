@@ -124,6 +124,23 @@ export async function executeWorkPlan(
             result.status="failed";
             result.error={code:"ASSET_VERIFICATION_FAILED",message:"At least one returned asset did not pass verification.",retryable:false};
           }
+          const deliveryRequired=op.outputContract.requiredVerification.some(item=>/download|storage_readback|file_integrity|playback|decode/i.test(item))||
+            op.outputContract.requiredMetadata.some(item=>/download_reference|saved_asset|asset_id/i.test(item));
+          if(result.status==="completed"&&deliveryRequired){
+            const hasVerifiedAsset=result.assets.length>0&&result.assets.every(asset=>
+              Boolean(asset.id&&asset.ownerUserId===context.userId&&asset.storagePath&&asset.byteSize>0&&asset.verification?.passed));
+            const hasDownload=result.deliveries?.length===result.assets.length&&result.deliveries.length>0&&
+              result.deliveries.every(item=>Boolean(item.assetId&&item.downloadUrl&&item.import?.storagePath&&item.import?.byteSize>0));
+            if(!hasVerifiedAsset||!hasDownload){
+              result.status="failed";
+              result.quality={passed:false,checks:[...(result.quality?.checks||[]),
+                {name:"downloadable_deliverable_gate",passed:false,detail:"The studio did not return a verified saved asset and a usable download/import reference for every required deliverable."}]};
+              result.error={code:"DOWNLOADABLE_DELIVERABLE_MISSING",message:"NYX will not mark this studio task complete until the actual file is saved, verified and downloadable.",retryable:false};
+            }else{
+              result.quality={...result.quality,checks:[...(result.quality?.checks||[]),
+                {name:"downloadable_deliverable_gate",passed:true,detail:"Every required output has an owner-verified saved asset, storage path, byte size and download/import reference."}]};
+            }
+          }
           finalResult=result;
           if(result.status==="completed") break;
           const retryable=Boolean(result.error?.retryable)&&attempt<maxAttempts&&
