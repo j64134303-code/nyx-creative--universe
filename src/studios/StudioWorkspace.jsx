@@ -3144,6 +3144,10 @@ export default function StudioWorkspace({
     setAssetBusy(true); setAssetError(""); setAssetNotice("");
     try {
       const mediaType = source.isMeme === true || source.resourceType === "image" || source.mediaType === "image" ? "image" : "video";
+      if (mediaType === "image" && import.meta.env.VITE_NYX_BRAIN_ENABLED === "true") {
+        setAssetNotice("Ask NYX in chat to find and import image references. The Brain will verify and save the actual file.");
+        return;
+      }
       if (mediaType === "image") {
         await importResearchMedia({ projectId, studioId, mediaType: "image", source });
       } else {
