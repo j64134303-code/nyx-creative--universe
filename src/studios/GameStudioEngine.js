@@ -92,7 +92,7 @@ draw();requestAnimationFrame(loop);}
 window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if(e.key===" "&&!keys.has(e.key)){if(C.mode==="shooter")shootQueued=true;else jumpQueued=true;}if(["ArrowUp","w","W"].includes(e.key)&&!keys.has(e.key)&&C.mode!=="shooter")jumpQueued=true;keys.add(e.key);});
 window.addEventListener("keyup",e=>keys.delete(e.key));
 document.querySelectorAll("[data-key]").forEach(b=>{const key=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();if(key==="ArrowUp"&&C.mode!=="shooter")jumpQueued=true;keys.add(key);});["pointerup","pointerleave","pointercancel"].forEach(n=>b.addEventListener(n,()=>keys.delete(key)));});
-document.getElementById("fire").addEventListener("pointerdown",e=>{e.preventDefault();if(C.mode==="shooter")shootQueued=true;});
+document.getElementById("fire").hidden=C.mode!=="shooter";document.getElementById("fire").addEventListener("pointerdown",e=>{e.preventDefault();if(C.mode==="shooter")shootQueued=true;});
 document.getElementById("restart").onclick=reset;reset();loop();})();
 </script></body></html>`;
 }
