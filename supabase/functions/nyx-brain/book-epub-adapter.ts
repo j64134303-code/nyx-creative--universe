@@ -57,7 +57,7 @@ export function createBookEpubAdapter():StudioAdapter{
     const saved=await saveVerifiedAsset(client,{
      userId:ctx.userId,projectId:ctx.projectId,runId:ctx.runId,operationId:ctx.operation.id,studioId:"books",
      kind:"document",title,fileName:safe+".epub",mimeType:"application/epub+zip",bytes:epub.bytes,
-     metadata:{generator:"nyx-epub3-packager",format:"EPUB 3",sourceManuscriptAssetId:sourceId||null,packageFiles:epub.files,chapterCount:1},
+     metadata:{generator:"nyx-epub3-packager",format:"EPUB 3",sourceManuscriptAssetId:sourceId||null,packageFiles:epub.files,chapterCount:epub.chapterCount},
      provenance:{sourceOperationId:ctx.operation.id,studioId:"books",sourceType:"derived",checks:["manuscript_reopen","epub3_package","zip_validation","mimetype_first_entry"]},
      verificationChecks:epub.checks
     });
