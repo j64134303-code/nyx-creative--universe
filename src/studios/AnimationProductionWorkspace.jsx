@@ -3,6 +3,7 @@ import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import{saveProjectAsset,refreshProjectAssetSignedUrl}from"./ProjectAssets";
 import{ANIMATION_PRESETS,renderAnimationFrame}from"./AnimationStudioEngine";
 import{create3DAnimationRenderer}from"./Animation3DEngine";
+import { supabase } from "../lib/supabase";
 import Animation3DSceneControls from "./Animation3DSceneControls";
 function injectAnimationSelfTestBridge(source){
  const hasMotion=/requestAnimationFrame|@keyframes|<animate\b|animation\s*:/i.test(source);
@@ -14,23 +15,41 @@ export default function AnimationProductionWorkspace({projectId,onProjectSaved,o
  const handledExecution=useRef("");
  const animationFrameRef=useRef(null);
  const [runtimeCheck,setRuntimeCheck]=useState(null);
+ const [brainAnimationAssetId,setBrainAnimationAssetId]=useState(null);
  const [brainSceneHtml,setBrainSceneHtml]=useState("");
  useEffect(()=>{
-  const handleMessage=event=>{
+  const handleMessage=async event=>{
    if(event.source!==animationFrameRef.current?.contentWindow)return;
    if(event.data?.type==="NYX_ANIMATION_SELF_TEST_RESULT"){
     const report=event.data.report||{};
     const passed=report.visualSurface===true&&report.animationMechanism===true&&report.visualChange===true;
-    setRuntimeCheck({passed,report});
-    setStatus(passed?"Animation runtime check passed: the scene rendered and changed across sampled frames.":"Animation runtime check failed: NYX could not verify visible motion in the saved scene.");
+    setRuntimeCheck({passed,report,saving:true});
+    try{
+     if(!brainAnimationAssetId)throw new Error("The saved animation asset ID is not available.");
+     const {data,error}=await supabase.functions.invoke("nyx-brain",{body:{action:"confirm_animation_runtime",assetId:brainAnimationAssetId,report}});
+     if(error||data?.error||data?.success!==true)throw new Error(data?.error||error?.message||"NYX could not save the animation runtime report.");
+     setRuntimeCheck({passed,report,persisted:true});
+     setStatus(passed?"Animation motion passed its browser check and the report was saved.":"Animation motion check failed; the failure report was saved.");
+    }catch(error){
+     setRuntimeCheck({passed,report,persisted:false,error:error.message||"Runtime report could not be saved."});
+     setStatus("Animation browser check "+(passed?"passed":"failed")+", but its report could not be saved: "+(error.message||"unknown error"));
+    }
    }else if(event.data?.type==="NYX_ANIMATION_SELF_TEST_ERROR"){
-    setRuntimeCheck({passed:false,error:String(event.data.message||"Animation runtime check failed.")});
+    const report={visualSurface:false,animationMechanism:false,visualChange:false,error:String(event.data.message||"Animation runtime check failed.")};
+    setRuntimeCheck({passed:false,report,saving:true});
+    try{
+     if(!brainAnimationAssetId)throw new Error("The saved animation asset ID is not available.");
+     const {data,error}=await supabase.functions.invoke("nyx-brain",{body:{action:"confirm_animation_runtime",assetId:brainAnimationAssetId,report}});
+     if(error||data?.error||data?.success!==true)throw new Error(data?.error||error?.message||"NYX could not save the animation runtime report.");
+     setRuntimeCheck({passed:false,report,persisted:true});
+    }catch(error){setRuntimeCheck({passed:false,report,persisted:false,error:error.message||"Runtime report could not be saved."});}
     setStatus("Animation runtime check failed: "+String(event.data.message||"Scene test failed."));
    }
   };
   window.addEventListener("message",handleMessage);
   return()=>window.removeEventListener("message",handleMessage);
- },[]);
+ },[brainAnimationAssetId]);
+
  const requestAnimationSelfTest=()=>{
   setRuntimeCheck({running:true});
   setStatus("Checking that the saved animation actually moves…");
@@ -42,7 +61,8 @@ export default function AnimationProductionWorkspace({projectId,onProjectSaved,o
   let cancelled=false;
   const asset=[...(projectAssets||[])].filter(item=>item.mime_type==="text/html"&&item.metadata?.generator==="nyx-animation-scene-engine"&&item.signedUrl)
    .sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))[0];
-  if(!asset){setBrainSceneHtml("");setStatus("Your Brain-generated animation will appear here when the scene is saved.");return;}
+  if(!asset){setBrainAnimationAssetId(null);setBrainSceneHtml("");setStatus("Your Brain-generated animation will appear here when the scene is saved.");return;}
+  setBrainAnimationAssetId(asset.id);
   (async()=>{try{
    const response=await fetch(asset.signedUrl);
    if(!response.ok)throw new Error("NYX could not reopen the saved animation scene.");
@@ -125,7 +145,7 @@ const autoSaveAfterRender=useRef(false);const animationRecordingStartRef=useRef(
  .nyx-animation-workspace label{display:block;margin:9px 0 5px;color:#cbb9db;font-size:10px}.nyx-animation-workspace input,.nyx-animation-workspace select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #49365f;border-radius:8px;background:#0b0712;color:white;font:inherit;font-size:12px}
  .nyx-animation-workspace canvas{display:block;width:100%;height:auto;margin-top:10px;border:1px solid #60447a;border-radius:10px;background:#100b18}.nyx-animation-workspace button{margin:9px 7px 0 0;border:1px solid #60447a;border-radius:8px;padding:9px 11px;background:#241832;color:#eee1ff;font-size:11px}.nyx-animation-workspace button.primary{background:#7137a5;border-color:#9b63c8}.nyx-animation-workspace button:disabled{opacity:.5}.nyx-animation-workspace video{width:100%;margin-top:10px;border-radius:10px}
  .nyx-animation-status{margin-top:9px;color:#b9edc9;font-size:11px}.nyx-animation-error{margin-top:9px;color:#ffb4c5;font-size:11px}
- `}</style><h2>{brainMode?"Your NYX animation":"Animation production"}</h2>{brainMode?<><p>Animation scenes created from your chat requests are saved here automatically.</p>{brainSceneHtml?<><iframe ref={animationFrameRef} title={title+" animation preview"} sandbox="allow-scripts" srcDoc={brainSceneHtml} onLoad={brainMode?requestAnimationSelfTest:undefined} style={{display:"block",width:"100%",height:430,marginTop:10,border:"1px solid #60447a",borderRadius:10,background:"#100b18"}}/><a href={projectAssets.find(item=>item.mime_type==="text/html"&&item.metadata?.generator==="nyx-animation-scene-engine")?.signedUrl||undefined} download={title+".html"} style={{display:"inline-block",marginTop:8,color:"#d9b8ff"}}>Download saved animation scene</a><button type="button" onClick={requestAnimationSelfTest}>Run animation check again</button>{runtimeCheck&&<div className={runtimeCheck.passed?"nyx-animation-status":"nyx-animation-error"} role="status">{runtimeCheck.running?"Checking animation…":runtimeCheck.passed?"Visible motion verified in the browser.":runtimeCheck.error||"Visible motion could not be verified."}</div>}</>:<p>No saved animation scene is available yet.</p>}</>:<><p>Create 2D motion or a perspective 3D character with an 18-bone articulated skeleton. Edit joints, use idle, walk, run and wave poses, set keyframes, import OBJ props and export an editable scene. Render a 1–30 second WebM and save it to NYX. A 2D character image is not automatically converted into a 3D model.</p>
+ `}</style><h2>{brainMode?"Your NYX animation":"Animation production"}</h2>{brainMode?<><p>Animation scenes created from your chat requests are saved here automatically.</p>{brainSceneHtml?<><iframe ref={animationFrameRef} title={title+" animation preview"} sandbox="allow-scripts" srcDoc={brainSceneHtml} onLoad={brainMode?requestAnimationSelfTest:undefined} style={{display:"block",width:"100%",height:430,marginTop:10,border:"1px solid #60447a",borderRadius:10,background:"#100b18"}}/><a href={projectAssets.find(item=>item.mime_type==="text/html"&&item.metadata?.generator==="nyx-animation-scene-engine")?.signedUrl||undefined} download={title+".html"} style={{display:"inline-block",marginTop:8,color:"#d9b8ff"}}>Download saved animation scene</a><button type="button" onClick={requestAnimationSelfTest}>Run animation check again</button>{runtimeCheck&&<div className={runtimeCheck.passed?"nyx-animation-status":"nyx-animation-error"} role="status">{runtimeCheck.running?"Checking animation…":runtimeCheck.saving?"Saving motion report…":runtimeCheck.passed&&runtimeCheck.persisted?"Visible motion verified and report saved.":runtimeCheck.passed?"Motion verified locally; "+(runtimeCheck.error||"report not saved.") :runtimeCheck.error||"Visible motion could not be verified."}</div>}</>:<p>No saved animation scene is available yet.</p>}</>:<><p>Create 2D motion or a perspective 3D character with an 18-bone articulated skeleton. Edit joints, use idle, walk, run and wave poses, set keyframes, import OBJ props and export an editable scene. Render a 1–30 second WebM and save it to NYX. A 2D character image is not automatically converted into a 3D model.</p>
  <label htmlFor="nyx-animation-dimension">Animation dimension</label><select id="nyx-animation-dimension" value={dimension} onChange={e=>setDimension(e.target.value)}><option value="2d">2D motion</option><option value="3d">3D scene · WebGL</option></select>\n <label htmlFor="nyx-animation-title">Animation title</label><input id="nyx-animation-title" value={title} onChange={e=>setTitle(e.target.value)}/>
  <label htmlFor="nyx-animation-duration">Duration · {duration}s</label><input id="nyx-animation-duration" type="range" min="1" max="30" step="1" value={duration} onChange={e=>setDuration(Number(e.target.value))}/>
  <label htmlFor="nyx-animation-character">Approved character reference</label><select id="nyx-animation-character" value={characterAssetId} onChange={e=>setCharacterAssetId(e.target.value)}><option value="">No character image</option>{projectAssets.filter(asset=>asset.asset_type==="image"&&asset.metadata?.identityReference===true).map(asset=><option key={asset.id} value={asset.id}>{asset.metadata?.characterName||asset.file_name||"Character reference"}</option>)}</select>{characterImageError&&<div className="nyx-animation-error" role="alert">{characterImageError}</div>}\n <label htmlFor="nyx-animation-preset">Motion</label><select id="nyx-animation-preset" value={preset} onChange={e=>setPreset(e.target.value)}>{ANIMATION_PRESETS.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select>
