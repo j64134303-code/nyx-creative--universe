@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   GAME_GENRES, GAME_EXPERIENCE_TYPES, GAME_CREATIVE_DOMAINS,
   createGameProjectSpec, assessGameBuildRequirements,
-  buildGamePlayerGuide, buildGamePublishingPlan, buildGameProductionPlan, inferGameCapabilities
+  buildGamePlayerGuide, buildGamePublishingPlan, buildGameProductionPlan, inferGameCapabilities, resolveGameEnginePlan
 } from "../src/studios/GameCreationArchitecture.js";
 
 test("studio exposes a broad genre, experience and creative asset vocabulary", () => {
@@ -118,4 +118,20 @@ test("natural-language game briefs infer multiple systems without requiring fixe
   assert.equal(spec.capabilities.narrative, true);
   assert.equal(spec.multiplayer, true);
   assert.ok(inferGameCapabilities(spec.brief).openWorld);
+});
+
+test("engine planning selects extensible adapters from inferred game systems", () => {
+  const spec = createGameProjectSpec({
+    brief: "A 3D open-world racing adventure with intelligent enemies, story cutscenes and co-op with friends.",
+    platforms: ["browser", "windows"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  const plan = resolveGameEnginePlan(spec, assessment);
+  const ids = plan.map(adapter => adapter.id);
+  assert.ok(ids.includes("webgl-3d-engine"));
+  assert.ok(ids.includes("physics-and-vehicles"));
+  assert.ok(ids.includes("multiplayer-services"));
+  assert.ok(ids.includes("native-platform-builds"));
+  assert.ok(plan.some(adapter => adapter.id === "nyx-canvas-2d" && adapter.ready));
+  assert.ok(plan.some(adapter => adapter.id === "webgl-3d-engine" && !adapter.ready));
 });
