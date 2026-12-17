@@ -4265,7 +4265,7 @@ export default function StudioWorkspace({
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "audiobooks") && <AudiobookProductionWorkspace
+        {import.meta.env.VITE_NYX_BRAIN_ENABLED !== "true" && studioExecution && hasStudioExecutionOperation(studioExecution, "audiobooks") && <AudiobookProductionWorkspace
           execution={{...studioExecution, studioId: "audiobooks"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
@@ -4288,14 +4288,14 @@ export default function StudioWorkspace({
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "voice") && <VoiceProductionWorkspace
+        {import.meta.env.VITE_NYX_BRAIN_ENABLED !== "true" && studioExecution && hasStudioExecutionOperation(studioExecution, "voice") && <VoiceProductionWorkspace
           execution={{...studioExecution, studioId: "voice"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
-        <details className="nyx-universal-research" open={researchPanelOpen || studioId === "research" || Boolean(studioExecution && hasStudioExecutionOperation(studioExecution, "research"))} onToggle={event => setResearchPanelOpen(event.currentTarget.open)}>
+        {import.meta.env.VITE_NYX_BRAIN_ENABLED !== "true" && <details className="nyx-universal-research" open={researchPanelOpen || studioId === "research" || Boolean(studioExecution && hasStudioExecutionOperation(studioExecution, "research"))} onToggle={event => setResearchPanelOpen(event.currentTarget.open)}>
           <summary>{studio.name} Research & Production Intelligence</summary>
           <ResearchProductionWorkspace
             execution={studioExecution && hasStudioExecutionOperation(studioExecution, "research") ? { ...studioExecution, studioId: "research" } : null}
@@ -4317,7 +4317,7 @@ export default function StudioWorkspace({
             onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.studioId === "research" ? studioExecution.id : null })}
             onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.studioId === "research" ? studioExecution.id : null })}
           />
-        </details>
+        </details>}
         {(studioId === "audio" || (studioExecution && hasStudioExecutionOperation(studioExecution, "audio"))) && <AudioProductionWorkspace
           execution={studioExecution && hasStudioExecutionOperation(studioExecution, "audio") ? {...studioExecution, studioId: "audio"} : null}
           projectId={studioExecution?.projectId || projectId}
