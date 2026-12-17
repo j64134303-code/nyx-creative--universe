@@ -1,7 +1,7 @@
-import type { StudioAdapter, StudioExecutionContext, StudioOperationResult, StudioCapability } from "./nyx-brain/contracts.ts";
-import { getStudioCapabilities } from "./nyx-brain/studio-catalog.ts";
-import { saveVerifiedAsset } from "./nyx-brain/deliverables.ts";
-import { researchForStudio, type ResearchDiscoveryService, type ResearchDomain } from "./nyx-brain/research-discovery.ts";
+import type { StudioAdapter, StudioExecutionContext, StudioOperationResult, StudioCapability } from "./contracts.ts";
+import { getStudioCapabilities } from "./studio-catalog.ts";
+import { saveVerifiedAsset } from "./deliverables.ts";
+import { researchForStudio, type ResearchDiscoveryService, type ResearchDomain } from "./research-discovery.ts";
 
 type VoiceModel={generateStudioArtifact(input:{studioId:string;studioName:string;capability:string;goal:string;outputKind:string;action:string;constraints:unknown;researchEvidence?:unknown;projectInputs?:unknown}):Promise<{title:string;fileName:string;mimeType:string;content:string;qualityNotes:string[]}>};
 type PcmWav={rate:number;channels:number;bits:number;pcm:Uint8Array};
