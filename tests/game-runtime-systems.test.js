@@ -173,3 +173,10 @@ test("timed status effects apply periodic damage or healing and expire", () => {
   assert.equal(game.snapshot().player.health, 90);
   assert.equal(game.snapshot().statusEffects.poison, undefined);
 });
+
+test("ordinary game creation language does not invent optional crafting, trading or base-building mechanics", () => {
+  const systems = inferGameRuntimeSystems({ brief: "Build a game about exploring a mysterious floating island." });
+  assert.ok(!systems.includes("crafting"));
+  assert.ok(!systems.includes("economy-and-trading"));
+  assert.ok(!systems.includes("building-and-placement"));
+});
