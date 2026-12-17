@@ -32,4 +32,21 @@ test("enforces bounded track count and session duration",()=>{
  assert.throws(()=>mixWavTracks({tracks:[]}),/between one and sixteen/);
  assert.throws(()=>mixWavTracks({tracks:[{bytes:tone(220,2)}],maxDurationSeconds:1}),/exceeds/);
 });
+
+test("reopens the exported mix as a valid stereo PCM16 WAV with matching duration",()=>{
+ const result=mixWavTracks({tracks:[{bytes:tone(330,.75)}],sampleRate:32000});
+ const decoded=decodePcmWav(result.bytes);
+ assert.equal(decoded.channels,2);assert.equal(decoded.sampleRate,32000);
+ assert.ok(Math.abs(decoded.frames/decoded.sampleRate-.75)<.001);
+ assert.equal(result.checks.every(x=>x.passed),true);
+});
+test("rejects trim ranges outside the source instead of manufacturing silent frames",()=>{
+ assert.throws(()=>mixWavTracks({tracks:[{bytes:tone(220,.25),options:{trimStartMs:1000}}]}),/outside the source audio duration/);
+ assert.throws(()=>mixWavTracks({tracks:[{bytes:tone(220,.25),options:{trimStartMs:100,trimEndMs:90}}]}),/later than its trim start/);
+});
+test("rejects truncated RIFF chunks",()=>{
+ const broken=tone();broken[40]=0xff;broken[41]=0xff;broken[42]=0xff;broken[43]=0x7f;
+ assert.throws(()=>decodePcmWav(broken),/chunk exceeds|RIFF size/);
+});
+
 rmSync(dir,{recursive:true,force:true});
