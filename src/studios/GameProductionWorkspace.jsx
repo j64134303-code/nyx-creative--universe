@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
+import { buildGame3DFile, createGame3DHtml } from "./Game3DEngine.js";
 import { createGameProjectSpec, assessGameBuildRequirements, buildGameProductionPlan, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
@@ -53,7 +54,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
     setBusy(true);setError("");setStatus("Opening the latest saved playable game…");
     try{
      const assets=await listProjectAssets({projectId,studioId:"games"});
-     const savedGame=assets.filter(asset=>asset.asset_type==="document"&&asset.metadata?.deliverableType==="playable-html5-game"&&asset.signedUrl)
+     const savedGame=assets.filter(asset=>asset.asset_type==="document"&&(asset.metadata?.deliverableType==="playable-html5-game"||asset.metadata?.deliverableType==="playable-html5-3d-prototype")&&asset.signedUrl)
       .sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))[0];
      if(!savedGame)throw new Error("No saved playable game was found in this project. Create a game first.");
      const response=await fetch(savedGame.signedUrl);
@@ -79,25 +80,29 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   next.mode=validMode;setTitle(next.title);setMode(next.mode);setInstructions(next.instructions);setDifficulty(next.difficulty);
   if(buildAssessment.requiresEngineAdapter){
    if(!projectId){const reason="This game requires additional engine/platform capabilities and a NYX project to save its build specification. No playable build was claimed.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});return;}
-   setBusy(true);setPreview(false);setError("");setStatus("Preparing the complete game specification, production blueprint, player guide and publishing plan. NYX will preserve this idea and identify the engine adapters needed for its playable build…");
-   saveGameSupportFiles({projectId,spec:projectSpec,assessment:buildAssessment,execution,onProjectSaved})
-    .then(()=>{const reason="Game production blueprint, project specification, player guide and publishing plan saved. This is not yet a playable build. Required production adapters: "+buildAssessment.adapterRequirements.join("; ")+". Connect and verify those production adapters before release.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
-    .catch(err=>{const reason=err.message||"Game design package could not be saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
+   setBusy(true);setPreview(false);setError("");setStatus("Preparing the game production blueprint, player guide and publishing plan…");
+   const prototypeHtml=buildAssessment.browser3DStarterAvailable?createGame3DHtml(next):"";
+   const prototypeSave=prototypeHtml?saveProjectAsset({projectId,studioId:"games",file:new File([prototypeHtml],fileName(next.title)+"-3d-prototype.html",{type:"text/html;charset=utf-8"}),assetType:"document",metadata:{deliverableType:"playable-html5-3d-prototype",engine:"NYX WebGL 3D Starter",standalone:true,prototypeOnly:true,gameSpecVersion:projectSpec.schemaVersion,genres:projectSpec.genres,targetPlatforms:projectSpec.targetPlatforms,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}}):Promise.resolve(null);
+   Promise.all([prototypeSave,saveGameSupportFiles({projectId,spec:projectSpec,assessment:buildAssessment,execution,onProjectSaved})])
+    .then(async ([prototypeAsset])=>{if(prototypeAsset){await confirmStudioAssetHandoff(onProjectSaved,prototypeAsset,execution.id);setPreviewHtml(prototypeHtml);setPreview(true);}const reason=(prototypeAsset?"Playable 3D browser prototype, ":"")+"Game production blueprint, project specification, player guide and publishing plan saved. "+(prototypeAsset?"This is a vertical-slice prototype, not the finished requested game. ":"No playable build is available yet. ")+"Remaining production adapters: "+buildAssessment.adapterRequirements.join("; ")+".";
+     setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
+    .catch(err=>{const reason=err.message||"Game production package could not be saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .finally(()=>setBusy(false));
    return;
   }
-  const generated=buildGameFile(next);setPreviewHtml(generated);setPreview(true);setStatus("Playable browser prototype generated. Saving the game, player guide and publishing plan to NYX…");
-  if(projectId){setBusy(true);const file=new File([generated],fileName(next.title)+".html",{type:"text/html;charset=utf-8"});
+  const is3D=buildAssessment.browser3DStarterAvailable;
+  const generated=is3D?createGame3DHtml(next):createGameHtml(next);setPreviewHtml(generated);setPreview(true);setStatus((is3D?"Playable 3D browser prototype":"Playable browser prototype")+" generated. Saving the game, player guide and publishing plan to NYX…");
+  if(projectId){setBusy(true);const file=new File([generated],fileName(next.title)+(is3D?"-3d-prototype.html":".html"),{type:"text/html;charset=utf-8"});
    Promise.all([
-    saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"playable-html5-game",gameMode:next.mode,difficulty:next.difficulty,engine:"NYX Canvas 2D",standalone:true,createdFromChat:true,gameSpecVersion:projectSpec.schemaVersion,genres:projectSpec.genres,targetPlatforms:projectSpec.targetPlatforms,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}}),
+    saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:is3D?"playable-html5-3d-prototype":"playable-html5-game",gameMode:next.mode,difficulty:next.difficulty,engine:is3D?"NYX WebGL 3D Starter":"NYX Canvas 2D",standalone:true,prototypeOnly:is3D,createdFromChat:true,gameSpecVersion:projectSpec.schemaVersion,genres:projectSpec.genres,targetPlatforms:projectSpec.targetPlatforms,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}}),
     saveGameSupportFiles({projectId,spec:projectSpec,assessment:buildAssessment,execution,onProjectSaved})
    ])
-    .then(async ([asset])=>{await confirmStudioAssetHandoff(onProjectSaved,asset,execution.id);setStatus("Playable browser prototype, player instructions and publishing plan saved to NYX Project Files.");})
+    .then(async ([asset])=>{await confirmStudioAssetHandoff(onProjectSaved,asset,execution.id);setStatus("Playable game prototype, player instructions and publishing plan saved to NYX Project Files.");})
     .catch(err=>{const reason=err.message||"Game generated but could not be saved. One or more supporting game files may also need to be checked.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .finally(()=>setBusy(false));
   }else {const reason="No project is available to save the generated game.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});}
  },[execution,projectId,onProjectSaved]);
- const save=async()=>{setError("");setStatus("");if(!projectId){setError("Send a message in this studio first so NYX can create your project.");return;}setBusy(true);try{const spec=createGameProjectSpec({title,brief:instructions,targetPlatforms:["browser"]});const assessment=assessGameBuildRequirements(spec);const file=new File([buildGameFile(options)],name+".html",{type:"text/html;charset=utf-8"});const [asset]=await Promise.all([saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"playable-html5-game",gameMode:mode,difficulty,engine:"NYX Canvas 2D",standalone:true,gameSpecVersion:spec.schemaVersion,targetPlatforms:spec.targetPlatforms}}),saveGameSupportFiles({projectId,spec,assessment,onProjectSaved})]);await confirmStudioAssetHandoff(onProjectSaved,asset);setStatus("Playable browser game, player instructions and publishing plan saved to NYX Project Files.");}catch(err){setError(err.message||"NYX could not save the game and its supporting guides.");}finally{setBusy(false);}};
+ const save=async()=>{setError("");setStatus("");if(!projectId){setError("Send a message in this studio first so NYX can create your project.");return;}setBusy(true);try{const spec=createGameProjectSpec({title,brief:instructions,targetPlatforms:["browser"]});const assessment=assessGameBuildRequirements(spec);const is3D=assessment.browser3DStarterAvailable;const generated=is3D?createGame3DHtml(options):createGameHtml(options);const file=new File([generated],name+(is3D?"-3d-prototype.html":".html"),{type:"text/html;charset=utf-8"});const [asset]=await Promise.all([saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:is3D?"playable-html5-3d-prototype":"playable-html5-game",gameMode:mode,difficulty,engine:is3D?"NYX WebGL 3D Starter":"NYX Canvas 2D",standalone:true,prototypeOnly:is3D,gameSpecVersion:spec.schemaVersion,targetPlatforms:spec.targetPlatforms}}),saveGameSupportFiles({projectId,spec,assessment,onProjectSaved})]);await confirmStudioAssetHandoff(onProjectSaved,asset);setStatus("Playable game prototype, player instructions and publishing plan saved to NYX Project Files.");}catch(err){setError(err.message||"NYX could not save the game and its supporting guides.");}finally{setBusy(false);}};
  return <section className="nyx-game-workspace" aria-label="Game production workspace">
  <style>{`
  .nyx-game-workspace{margin:10px 12px 12px;padding:13px;border:1px solid #49365f;border-radius:13px;background:#120d1a;color:#eee6f7}
