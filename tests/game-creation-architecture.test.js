@@ -252,3 +252,41 @@ test("every game plan includes the connected modular gameplay runtime", () => {
   assert.ok(runtime.capabilities.includes("conditional-dialogue"));
   assert.ok(runtime.capabilities.includes("save-restore"));
 });
+
+
+test("genre resolver authors distinct gameplay loops for racing, rhythm and detective games", () => {
+  const racing = createGameProjectSpec({ genre: "racing", brief: "Build a competitive racing game with drift and boost." });
+  const rhythm = createGameProjectSpec({ genre: "rhythm", brief: "A music rhythm game with beat charts and combo scoring." });
+  const detective = createGameProjectSpec({ genre: "detective", brief: "Investigate clues, connect evidence and solve a mystery." });
+  assert.ok(racing.genreSystems.requiredMechanics.includes("vehicle handling"));
+  assert.ok(racing.genreSystems.inputActions.includes("accelerate"));
+  assert.ok(rhythm.genreSystems.requiredMechanics.includes("timing windows"));
+  assert.ok(rhythm.genreSystems.stateModel.includes("accuracy"));
+  assert.ok(detective.genreSystems.requiredMechanics.includes("evidence graph"));
+  assert.ok(detective.genreSystems.inputActions.includes("link clues"));
+});
+
+test("genre architecture is included in saved production blueprint and preserves creator mechanics", () => {
+  const spec = createGameProjectSpec({
+    genre: ["farming", "simulation"],
+    brief: "A living farm simulation with changing seasons.",
+    mechanics: ["cross-breed magical crops", "trade with travelling merchants"]
+  });
+  const plan = buildGameProductionPlan(spec);
+  assert.ok(spec.genreSystems.genres.includes("farming"));
+  assert.ok(spec.genreSystems.genres.includes("simulation"));
+  assert.ok(spec.genreSystems.creatorDefinedMechanics.includes("cross-breed magical crops"));
+  assert.match(plan, /Genre-specific gameplay architecture/);
+  assert.match(plan, /cross-breed magical crops/);
+  assert.match(plan, /calendar-simulation/);
+});
+
+test("genre resolver leaves experimental concepts extensible instead of forcing a known profile", () => {
+  const spec = createGameProjectSpec({
+    genre: "experimental",
+    brief: "Players compose gravity sculptures by negotiating with memories."
+  });
+  assert.equal(spec.genreSystems.extensible, true);
+  assert.ok(spec.genreSystems.creatorDefinedMechanics.length >= 0);
+  assert.equal(spec.gameMode, "custom");
+});
