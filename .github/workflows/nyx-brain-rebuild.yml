@@ -33,6 +33,7 @@ jobs:
           npx esbuild supabase/functions/nyx-brain/composite-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-composite-adapter-check.js
           npx esbuild supabase/functions/nyx-brain/epub-builder.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-epub-builder-check.js
           npx esbuild supabase/functions/nyx-brain/book-epub-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-book-epub-adapter-check.js
+          npx esbuild supabase/functions/nyx-brain/marketing-visual-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-marketing-visual-check.js
           npx esbuild supabase/functions/nyx-brain/film-retrieval-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-film-retrieval-check.js
           npx esbuild supabase/functions/nyx-brain/voice-input.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-voice-input-check.js
           npx esbuild supabase/functions/nyx-brain/3d-model-adapter.ts --bundle --format=esm --platform=neutral --outfile=/tmp/nyx-3d-model-check.js
