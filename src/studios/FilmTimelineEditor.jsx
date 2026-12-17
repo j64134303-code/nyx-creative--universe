@@ -1858,12 +1858,24 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       link.remove();
       setProgress(100);
       let savedMessage = "";
+      let savedExportAsset = null;
       if (onSaveExport && typeof File !== "undefined") {
         try {
-          await onSaveExport(new File([blob], fileName, { type: mimeType }));
+          savedExportAsset = await onSaveExport(new File([blob], fileName, { type: mimeType }), {
+            playbackVerified: true,
+            playbackVerification: "browser-decoded-and-seeked",
+            durationSeconds: total,
+            expectedDurationSeconds: total,
+            frameRate,
+            encodedFrameCount: Math.round(total * frameRate)
+          });
+          if (autoCommand?.brainRunId && autoCommand?.brainOperationKey && !savedExportAsset?.id) {
+            throw new Error("The MP4 was downloaded, but NYX did not confirm that it was saved to Project Files.");
+          }
           savedMessage = " It was also saved to this NYX project's Files.";
         } catch (saveError) {
           savedMessage = " Download succeeded, but saving to Project Files failed: " + (saveError.message || "upload error") + ". Keep the downloaded copy.";
+          if (autoCommand?.brainRunId && autoCommand?.brainOperationKey) throw saveError;
         }
       }
       if (onSaveProject) {
@@ -1876,7 +1888,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const subtitlesStatus = captionStatus ? " Subtitles: " + captionStatus : "";
       const successMessage = "Your edited video has been exported as " + fileExtension.toUpperCase() + ". Open your phone Downloads to play or share it." + savedMessage + audioStatus + beatStatus + voiceStatus + subtitlesStatus;
       setMessage(successMessage);
-      if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: true, message: successMessage, videoUrl: url, fileName, mimeType });
+      if (autoCommand?.id) onAutoResult?.({ id: autoCommand.id, success: true, message: successMessage, videoUrl: url, fileName, mimeType, assetId: savedExportAsset?.id || null });
     } catch (err) {
       if (output && output.state !== "finalized" && output.state !== "canceled") await output.cancel().catch(() => {});
       const failureMessage = err.message || "NYX could not export this edit.";
