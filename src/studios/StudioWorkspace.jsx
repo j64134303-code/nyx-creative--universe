@@ -4279,9 +4279,11 @@ export default function StudioWorkspace({
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "games") && <GameProductionWorkspace
-          execution={{...studioExecution, studioId: "games"}}
+        {(studioId === "games" || (studioExecution && hasStudioExecutionOperation(studioExecution, "games"))) && <GameProductionWorkspace
+          execution={studioExecution && hasStudioExecutionOperation(studioExecution, "games") ? {...studioExecution, studioId: "games"} : null}
           projectId={studioExecution?.projectId || projectId}
+          projectAssets={projectAssets}
+          brainMode={import.meta.env.VITE_NYX_BRAIN_ENABLED === "true"}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
