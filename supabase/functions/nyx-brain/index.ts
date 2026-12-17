@@ -15,8 +15,8 @@ import { createAudioRetrievalAdapter } from "./audio-retrieval-adapter.ts";
 import { createStudioArtifactAdapters } from "./studio-artifact-adapters.ts";
 import { create3DModelAdapter } from "./3d-model-adapter.ts";
 import { createVoiceAdapter } from "./voice-adapter.ts";
-import { createMusicCompositionAdapter } from "../nyx-creative-audio-adapters.ts";
-import { createAudiobookAdapter } from "../nyx-audiobook-adapter.ts";
+import { createMusicCompositionAdapter } from "./nyx-creative-audio-adapters.ts";
+import { createAudiobookAdapter } from "./nyx-audiobook-adapter.ts";
 import { transcribeVoiceAttachments } from "./voice-input.ts";
 import { assessMediaContent } from "./media-content-verification.ts";
 
