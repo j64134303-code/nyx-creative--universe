@@ -43,6 +43,18 @@ test("Animation accepts a self-contained animated SVG scene",()=>{
  assert.equal(validateArtifact(config,{mimeType:"text/html",content:html},"animation").passed,true);
 });
 
+test("Animation accepts a self-contained WebGL 3D scene with an OBJ export path",()=>{
+ const config={artifactType:"animated_html",outputKinds:["animation"]};
+ const html="<!doctype html><html><body><canvas id=scene></canvas><script>const gl=document.querySelector('canvas').getContext('webgl');const vertexShader=gl.createShader(gl.VERTEX_SHADER);gl.drawArrays(gl.TRIANGLES,0,3);function exportModel(){const obj='v 0 0 0\\nf 1 2 3';const a=document.createElement('a');a.download='model.obj';a.href=URL.createObjectURL(new Blob([obj]));a.click();}</script><button onclick='exportModel()'>Export OBJ</button></body></html>";
+ assert.equal(validateArtifact(config,{mimeType:"text/html",content:html},"animation").passed,true);
+});
+
+test("Animation rejects a WebGL canvas without a model export path",()=>{
+ const config={artifactType:"animated_html",outputKinds:["animation"]};
+ const html="<!doctype html><html><body><canvas></canvas><script>const gl=canvas.getContext('webgl');gl.clear(gl.COLOR_BUFFER_BIT);</script></body></html>";
+ assert.equal(validateArtifact(config,{mimeType:"text/html",content:html},"animation").passed,false);
+});
+
 test("Music engine renders a real RIFF WAV file from original note events",()=>{
  const score={title:"Test",tempo:90,durationSeconds:5,events:Array.from({length:12},(_,i)=>({startSeconds:i*.25,durationSeconds:.4,frequencyHz:220+i*10,velocity:.25,waveform:"sine"}))};
  const wav=renderMusicWav(score);
