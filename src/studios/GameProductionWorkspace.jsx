@@ -19,9 +19,9 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
     const response=await fetch(asset.signedUrl);
     if(!response.ok)throw new Error("NYX could not reopen the saved game from Project Files.");
     const source=await response.text();
-    if(!/^\\s*(?:<!doctype html|<html[\\s>])/i.test(source)||!/<canvas\\b/i.test(source))throw new Error("The saved Game Studio file is not a playable HTML5 canvas game.");
+    if(!/^\s*(?:<!doctype html|<html[\s>])/i.test(source)||!/<canvas\b/i.test(source))throw new Error("The saved Game Studio file is not a playable HTML5 canvas game.");
     if(cancelled)return;
-    setTitle(String(asset.file_name||"NYX game").replace(/\\.html$/i,""));
+    setTitle(String(asset.file_name||"NYX game").replace(/\.html$/i,""));
     setPreviewHtml(source);setPreview(true);
     setStatus("NYX's saved game is loaded. Play it below; the original Project Files asset remains unchanged.");
    }catch(error){if(!cancelled){setError(error.message||"NYX could not load the saved game.");setPreview(false);}}
