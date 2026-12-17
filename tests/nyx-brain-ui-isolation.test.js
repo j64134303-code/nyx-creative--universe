@@ -70,3 +70,9 @@ test("Brain mode shows saved audio playback instead of mounting legacy audio sea
  assert.match(audioWorkspace,/asset\.asset_type==="audio"&&asset\.signedUrl/);
  assert.match(audioWorkspace,/<audio controls preload="metadata" src=\{asset\.signedUrl\}/);
 });
+
+test("Brain mode never mounts legacy Research, Voice or Audiobook request surfaces",()=>{
+ assert.match(workspace,/VITE_NYX_BRAIN_ENABLED\s*!==\s*"true"\s*&&\s*<details className="nyx-universal-research"/);
+ assert.match(workspace,/VITE_NYX_BRAIN_ENABLED\s*!==\s*"true"\s*&&\s*studioExecution\s*&&\s*hasStudioExecutionOperation\(studioExecution, "voice"\)/);
+ assert.match(workspace,/VITE_NYX_BRAIN_ENABLED\s*!==\s*"true"\s*&&\s*studioExecution\s*&&\s*hasStudioExecutionOperation\(studioExecution, "audiobooks"\)/);
+});
