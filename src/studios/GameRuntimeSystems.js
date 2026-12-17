@@ -196,7 +196,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     addQuest({ id, title, objective, reward = {} } = {}) {
       const key = clean(id, 80);
       if (!key || state.quests[key]) return { ok: false, reason: "invalid-or-duplicate-quest" };
-      state.quests[key] = { id: key, title: clean(title || key), objective: clean(objective), status: "active", reward: copy(reward) };
+      state.quests[key] = { id: key, title: clean(title || key), objective: clean(objective), status: "active", reward: reward && typeof reward === "object" && !Array.isArray(reward) ? copy(reward) : {} };
       emit("quest-added", { id: key });
       return { ok: true, quest: copy(state.quests[key]) };
     },
@@ -369,10 +369,25 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     },
     save() { return { schemaVersion: 1, state: copy(state) }; },
     load(payload) {
-      if (!payload || payload.schemaVersion !== 1 || !payload.state || payload.state.version !== 1 || !payload.state.player || typeof payload.state.inventory !== "object") return { ok: false, reason: "invalid-or-unsupported-save" };
-      const restored = payload.state;
-      if (!Number.isFinite(restored.player.x) || !Number.isFinite(restored.player.z) || !Number.isFinite(restored.player.health) || restored.player.health < 0 || restored.player.health > restored.player.maxHealth) return { ok: false, reason: "invalid-player-save-state" };
+      const record = value => Boolean(value && typeof value === "object" && !Array.isArray(value));
+      if (!record(payload) || payload.schemaVersion !== 1 || !record(payload.state) || payload.state.version !== 1 || !record(payload.state.player) || !record(payload.state.inventory)) return { ok: false, reason: "invalid-or-unsupported-save" };
+      const restored = payload.state, player = restored.player;
+      const maxHealth = finite(player.maxHealth, 0), health = finite(player.health, -1);
+      if (!Number.isFinite(player.x) || !Number.isFinite(player.z) || maxHealth <= 0 || health < 0 || health > maxHealth) return { ok: false, reason: "invalid-player-save-state" };
       Object.assign(state, copy(restored));
+      state.player = { ...state.player, ...player, maxHealth, health };
+      state.inventory = record(restored.inventory) ? restored.inventory : {};
+      state.equipment = record(restored.equipment) ? restored.equipment : {};
+      state.quests = record(restored.quests) ? restored.quests : {};
+      state.npcs = record(restored.npcs) ? restored.npcs : {};
+      state.world = { radius, discoveredRegions: ["0:0"], flags: {}, ...(record(restored.world) ? restored.world : {}) };
+      state.world.radius = radius;
+      state.world.flags = record(state.world.flags) ? state.world.flags : {};
+      state.events = Array.isArray(restored.events) ? restored.events.slice(-100) : [];
+      state.dialogue = record(restored.dialogue) ? restored.dialogue : null;
+      state.currency = Math.max(0, finite(restored.currency));
+      state.structures = Array.isArray(restored.structures) ? restored.structures : [];
+      state.statusEffects = record(restored.statusEffects) ? restored.statusEffects : {};
       emit("game-restored");
       return { ok: true, snapshot: api.snapshot() };
     },
