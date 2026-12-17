@@ -64,6 +64,9 @@ test("Brain-generated 2D and 3D animation scenes appear in the Animation studio"
  assert.match(animationAdapter,/artifactType:mode==="2d"\?"animated_html":"rigged_3d_html"/);
  assert.match(animationWorkspace,/metadata\?\.generator==="nyx-animation-scene-engine"/);
  assert.match(animationWorkspace,/<iframe[^>]+sandbox="allow-scripts"[^>]+srcDoc=\{brainSceneHtml/);
+ assert.match(animationWorkspace,/injectAnimationSelfTestBridge/);
+ assert.match(animationWorkspace,/NYX_ANIMATION_SELF_TEST_RESULT/);
+ assert.match(animationWorkspace,/report\.visualChange===true/);
 });
 
 test("Brain image deliverables render inline in chat while audio keeps a direct listen link",()=>{
