@@ -2,6 +2,9 @@ name: Deploy NYX Brain (manual)
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - .github/deploy-triggers/nyx-brain-20261217.txt
 
 permissions:
   contents: read
