@@ -13,6 +13,7 @@ import { createCommonsArchiveMediaProvider } from "./media-discovery-provider.ts
 import { createOpenStreetMapPlacesProvider } from "./places-discovery-provider.ts";
 import { createResearchAdapter } from "./research-adapter.ts";
 import { createFilmRetrievalAdapter } from "./film-retrieval-adapter.ts";
+import { createFilmTimelineAdapter } from "./film-timeline-adapter.ts";
 import { createAudioRetrievalAdapter } from "./audio-retrieval-adapter.ts";
 import { createStudioArtifactAdapters } from "./studio-artifact-adapters.ts";
 import { create3DModelAdapter } from "./3d-model-adapter.ts";
@@ -36,7 +37,7 @@ const bookManuscriptAdapter = artifactAdapters.find(adapter => adapter.studioId 
 if (!bookManuscriptAdapter) throw new Error("Books manuscript adapter was not registered.");
 const marketingCampaignAdapter = artifactAdapters.find(adapter => adapter.studioId === "marketing");
 if (!marketingCampaignAdapter) throw new Error("Marketing campaign adapter was not registered.");
-registerStudioAdapter(combineStudioAdapters(createFilmRetrievalAdapter(), filmDevelopmentAdapter));
+registerStudioAdapter(combineStudioAdapters(createFilmRetrievalAdapter(), filmDevelopmentAdapter, createFilmTimelineAdapter()));
 registerStudioAdapter(combineStudioAdapters(characterDesignAdapter, createCharacterReferenceAdapter()));
 registerStudioAdapter(combineStudioAdapters(bookManuscriptAdapter, createBookEpubAdapter()));
 registerStudioAdapter(combineStudioAdapters(marketingCampaignAdapter, createMarketingVisualAdapter()));
