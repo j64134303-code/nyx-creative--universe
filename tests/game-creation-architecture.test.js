@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   GAME_GENRES, GAME_EXPERIENCE_TYPES, GAME_CREATIVE_DOMAINS,
   createGameProjectSpec, assessGameBuildRequirements,
-  buildGamePlayerGuide, buildGamePublishingPlan
+  buildGamePlayerGuide, buildGamePublishingPlan, buildGameProductionPlan, inferGameCapabilities
 } from "../src/studios/GameCreationArchitecture.js";
 
 test("studio exposes a broad genre, experience and creative asset vocabulary", () => {
@@ -89,4 +89,33 @@ test("2D shooter and survival requests map to real built-in browser modes", () =
   assert.equal(assessGameBuildRequirements(survival).browser2DStarterAvailable, true);
   assert.match(buildGamePlayerGuide(shooter), /Fire: Space/);
   assert.match(buildGamePlayerGuide(shooter), /Tap Fire \/ Action to shoot/);
+});
+
+test("unfamiliar game ideas are preserved as custom projects instead of rejected or forced into a casual template", () => {
+  const brief = "A dreamlike game where players grow floating cities, negotiate with living constellations, and reshape time through music.";
+  const spec = createGameProjectSpec({ title: "The Constellation Garden", brief, platforms: ["browser"] });
+  const assessment = assessGameBuildRequirements(spec);
+  const blueprint = buildGameProductionPlan(spec, assessment);
+  assert.equal(spec.brief, brief);
+  assert.ok(spec.genres.includes("custom"));
+  assert.equal(spec.gameMode, "custom");
+  assert.equal(assessment.browser2DStarterAvailable, false);
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.match(blueprint, /Do not reject a novel game idea/);
+  assert.match(blueprint, /living constellations/);
+  assert.match(blueprint, /Build a playable vertical slice/);
+});
+
+test("natural-language game briefs infer multiple systems without requiring fixed genre keywords", () => {
+  const spec = createGameProjectSpec({
+    brief: "Drive customizable cars through a massive open world, fight rival crews, and play story episodes with friends."
+  });
+  assert.ok(spec.genres.includes("open-world"));
+  assert.ok(spec.genres.includes("racing"));
+  assert.ok(spec.capabilities.threeDimensional);
+  assert.equal(spec.capabilities.vehicles, true);
+  assert.equal(spec.capabilities.combat, true);
+  assert.equal(spec.capabilities.narrative, true);
+  assert.equal(spec.multiplayer, true);
+  assert.ok(inferGameCapabilities(spec.brief).openWorld);
 });
