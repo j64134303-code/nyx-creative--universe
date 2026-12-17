@@ -1,6 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { NYXReasoningModel } from "./provider.ts";
 import { registerStudioAdapter } from "./adapter-registry.ts";
+import { combineStudioAdapters } from "./composite-adapter.ts";
+import { createMusicMasteringAdapter, createAudioProductionAdapter } from "./audio-production-adapters.ts";
 import { STUDIO_IDS } from "./studio-catalog.ts";
 import { NYX_BRAIN_VERSION } from "./contracts.ts";
 import type { StudioId } from "./contracts.ts";
@@ -22,12 +24,12 @@ import { assessMediaContent } from "./media-content-verification.ts";
 
 // Register only the specialist capabilities that have real execution and verification tests.
 registerStudioAdapter(createFilmRetrievalAdapter());
-registerStudioAdapter(createAudioRetrievalAdapter());
+registerStudioAdapter(combineStudioAdapters(createAudioRetrievalAdapter(), createAudioProductionAdapter()));
 registerStudioAdapter(createResearchAdapter());
 for (const adapter of createStudioArtifactAdapters()) registerStudioAdapter(adapter);
 registerStudioAdapter(create3DModelAdapter());
 registerStudioAdapter(createVoiceAdapter(Deno.env.get("GROQ_API_KEY") || ""));
-registerStudioAdapter(createMusicCompositionAdapter());
+registerStudioAdapter(combineStudioAdapters(createMusicCompositionAdapter(), createMusicMasteringAdapter()));
 if (Deno.env.get("GROQ_API_KEY")) registerStudioAdapter(createAudiobookAdapter());
 
 const ALLOWED_ORIGINS = new Set([
