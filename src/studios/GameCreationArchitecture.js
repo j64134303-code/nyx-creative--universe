@@ -80,7 +80,7 @@ export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
 
 export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildRequirements(spec)) {
   const caps = assessment.detectedCapabilities || spec.capabilities || {};
-  const required = new Set(["nyx-canvas-2d"]);
+  const required = new Set(caps.threeDimensional ? ["webgl-3d-engine"] : ["nyx-canvas-2d"]);
   if (caps.threeDimensional || caps.openWorld) required.add("webgl-3d-engine");
   if (caps.vehicles || caps.simulation) required.add("physics-and-vehicles");
   if (caps.combat || caps.narrative) required.add("character-and-animation");
@@ -210,8 +210,8 @@ export function assessGameBuildRequirements(spec = {}) {
   const unsupportedGenres = genres.filter(genre => !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre));
   const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") && unsupportedGenres.length === 0;
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
-  const browser3DStarterAvailable = targets.includes("browser") && requires3D && !requiresMultiplayer && nativeTargets.length === 0 && !massiveWorld;
-  const needsEngineAdapter = (requires3D && !browser3DStarterAvailable) || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported ||
+  const browser3DStarterAvailable = targets.includes("browser") && requires3D;
+  const needsEngineAdapter = (requires3D && !browser3DStarterAvailable) || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported || massiveWorld ||
     ["persistent-online-world", "fictional-universe-adaptation"].includes(spec.experienceType) || Boolean(spec.sourceUniverse);
   const blockers = [];
   if (requires3D && !browser3DStarterAvailable) blockers.push("advanced 3D engine, asset import, rigging, animation and full scene pipeline");
@@ -225,7 +225,7 @@ export function assessGameBuildRequirements(spec = {}) {
     blockers.push("documented adaptation rights before commercial distribution");
   }
   return {
-    browser2DStarterAvailable: targets.includes("browser") && !requires3D && !requiresMultiplayer && modeSupported,
+    browser2DStarterAvailable: targets.includes("browser") && !requires3D && modeSupported,
     browser3DStarterAvailable,
     requiresEngineAdapter: needsEngineAdapter,
     adapterRequirements: [...new Set(blockers)],
