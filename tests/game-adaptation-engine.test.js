@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameAdaptationHtml } from "../src/studios/GameAdaptationEngine.js";
 import { createGameProjectSpec, assessGameBuildRequirements } from "../src/studios/GameCreationArchitecture.js";
+import { STUDIO_REGISTRY } from "../src/studios/StudioRegistry.js";
 
 test("movie, series, song and documentary adaptation requests receive a playable browser story engine", () => {
   for (const brief of [
@@ -56,4 +57,11 @@ test("unlicensed protected-source adaptations show a rights warning while retain
   assert.equal(spec.adaptation.rightsReviewRequired, true);
   assert.match(html, /Confirm adaptation rights before distributing/);
   assert.match(html, /Explore the surroundings/);
+});
+
+test("Game Studio planner brief explicitly covers all creative adaptation source families", () => {
+  const games = STUDIO_REGISTRY.find(studio => studio.id === "games");
+  assert.match(games.purpose, /movies.*songs.*documentaries.*dreams/i);
+  assert.ok(games.capabilities.some(item => /Creative Adaptation & Imagination/.test(item)));
+  assert.ok(games.capabilities.some(item => /multiple endings/.test(item)));
 });
