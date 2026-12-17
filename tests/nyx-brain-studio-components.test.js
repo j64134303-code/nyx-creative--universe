@@ -16,7 +16,7 @@ test("Film development is a registered specialist artifact engine, separate from
  assert.ok(adapters.some(item=>item.studioId==="film"&&item.capabilities.some(cap=>cap.id==="film.develop")));
 });
 test("Character reference renderer accepts a substantive local SVG and rejects remote or empty art",()=>{
- const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 500"><title>Character</title><desc>Full-body character reference</desc><g id="character"><circle cx="150" cy="70" r="35"/><rect x="110" y="110" width="80" height="150"/><path d="M110 260 L80 430 L120 430 L150 300 L180 430 L220 430 L190 260 Z"/><circle cx="138" cy="65" r="4"/><circle cx="162" cy="65" r="4"/><path d="M135 88 Q150 100 165 88"/></g></svg>';
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 500"><title>Character</title><desc>Full-body character reference</desc><g id="character"><circle cx="150" cy="70" r="35"/><rect x="110" y="110" width="80" height="150"/><path d="M110 260 L80 430 L120 430 L150 300 L180 430 L220 430 L190 260 Z"/><circle cx="138" cy="65" r="4"/><circle cx="162" cy="65" r="4"/><path d="M135 88 Q150 100 165 88"/><line x1="110" y1="150" x2="65" y2="245"/><line x1="190" y1="150" x2="235" y2="245"/></g></svg>';
  assert.equal(character.inspectCharacterSvg(svg).passed,true);
  assert.equal(character.inspectCharacterSvg('<svg><image href="https://example.com/a.png"/></svg>').passed,false);
  assert.equal(character.inspectCharacterSvg('<svg></svg>').passed,false);
