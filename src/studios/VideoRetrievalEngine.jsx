@@ -171,7 +171,7 @@ function gpsDecimal(value, reference = "") {
   if (numbers[0] < 0 || /[SW]/i.test(reference + " " + raw)) result = -Math.abs(result);
   return Number.isFinite(result) ? result : null;
 }
-export default function VideoRetrievalEngine({ projectId, onImported }) {
+export default function VideoRetrievalEngine({ projectId, onImported, brainEnabled = false }) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -191,7 +191,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
       // Commons/Internet Archive and returns page-inspected candidates.
       let liveResearchNotice = "";
       let liveVideoReferences = [];
-      if (projectId) {
+      if (projectId && !brainEnabled) {
         try {
           const { data, error: researchError } = await supabase.functions.invoke("nyx-core", {
             body: { action: "film_research", studioId: "film", projectId, message: q }
@@ -356,6 +356,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
 
   async function importVideo(item) {
     if (!projectId) { setError("Select a saved NYX project before importing footage."); return; }
+    if (brainEnabled) { setError("Use NYX chat to find and import footage. NYX Brain will inspect the source, import the actual file and verify it in Project Files."); return; }
     if (!item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl)) {
       setError("This source is an external player preview, not a direct video file. NYX cannot place it on the editable timeline without a downloadable video file from the source.");
       return;
@@ -417,7 +418,7 @@ export default function VideoRetrievalEngine({ projectId, onImported }) {
               {item.downloadUrl && <a href={item.downloadUrl} target="_blank" rel="noreferrer" download style={{ color: "#d9b8ff" }}>Open / download video file ↗</a>}
               {item.licenseUrl && <a href={item.licenseUrl} target="_blank" rel="noreferrer" style={{ color: "#d9b8ff" }}>Licence details ↗</a>}
             </div>
-            <button type="button" onClick={() => importVideo(item)} disabled={!projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || item.contentMatchStatus === false || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || item.contentMatchStatus === false ? 0.55 : 1 }}>{importing === item.id ? "Retrieving and saving…" : !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) ? "External preview only — source file unavailable" : item.contentMatchStatus === false ? "Import disabled — requested subject/action not established" : "Import direct file to private Project Files"}</button>
+            <button type="button" onClick={() => importVideo(item)} disabled={brainEnabled || !projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || item.contentMatchStatus === false || importing === item.id} style={{ marginTop: 9, padding: "8px 11px", borderRadius: 8, border: "1px solid #8053b5", background: "#34204b", color: "#fff", fontSize: 11, fontWeight: 700, opacity: !projectId || !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) || item.contentMatchStatus === false ? 0.55 : 1 }}>{brainEnabled ? "Import through NYX chat" : importing === item.id ? "Retrieving and saving…" : !item.downloadUrl || !VIDEO_EXT.test(item.downloadUrl) ? "External preview only — source file unavailable" : item.contentMatchStatus === false ? "Import disabled — requested subject/action not established" : "Import direct file to private Project Files"}</button>
           </article>
         ))}
       </div>
