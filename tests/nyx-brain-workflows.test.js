@@ -40,7 +40,7 @@ test("all twelve studio workflows can run their own function-specific research s
  for(const [studioId,pattern] of Object.entries(expectedLenses)){
   const stage=STUDIO_WORKFLOWS[studioId].stages.find(item=>item.kind==="research");
   assert.ok(stage,studioId+" owns a research stage");
-  if(studioId==="research") assert.equal(stage.required,true,"standalone Research remains required"); else assert.equal(stage.conditional,"if_research_needed",studioId+" research is adaptive");
+  if(studioId==="research") assert.equal(stage.required,true,"standalone Research remains required"); else { assert.equal(stage.conditional,"if_research_needed",studioId+" research is adaptive"); assert.equal(stage.required,true,studioId+" research must pass when enabled"); }
   assert.match(stage.purpose,pattern,studioId+" research is specialised");
  }
 });
