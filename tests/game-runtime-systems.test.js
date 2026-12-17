@@ -138,3 +138,32 @@ test("branching dialogue hides gated choices and applies safe world-state action
   assert.equal(game.snapshot().inventory["map-fragment"], 1);
   assert.equal(game.chooseDialogue("force-entry").ok, false);
 });
+
+test("economy supports safe buying and selling with inventory and currency checks", () => {
+  const game = createGameRuntime();
+  game.earnCurrency(100);
+  assert.equal(game.trade({ itemId: "rope", quantity: 2, unitPrice: 15, side: "buy" }).currency, 70);
+  assert.equal(game.snapshot().inventory.rope, 2);
+  assert.equal(game.trade({ itemId: "rope", quantity: 1, unitPrice: 20, side: "sell" }).currency, 90);
+  assert.equal(game.snapshot().inventory.rope, 1);
+  assert.equal(game.trade({ itemId: "boat", quantity: 1, unitPrice: 500, side: "buy" }).reason, "insufficient-currency");
+});
+
+test("building consumes materials, rejects overlapping placement and preserves world structures", () => {
+  const game = createGameRuntime();
+  game.collect("wood", 6);
+  assert.equal(game.buildStructure({ id: "cabin", x: 4, z: 4, cost: { wood: 5 } }).ok, true);
+  assert.equal(game.buildStructure({ id: "shed", x: 4.5, z: 4.5, cost: { wood: 1 } }).reason, "placement-overlap");
+  assert.equal(game.snapshot().inventory.wood, 1);
+  assert.equal(game.snapshot().structures.length, 1);
+});
+
+test("timed status effects apply periodic damage or healing and expire", () => {
+  const game = createGameRuntime();
+  assert.equal(game.applyStatusEffect({ id: "poison", duration: 2, damagePerTick: 5 }).ok, true);
+  game.tick(1);
+  assert.equal(game.snapshot().player.health, 95);
+  game.tick(1);
+  assert.equal(game.snapshot().player.health, 90);
+  assert.equal(game.snapshot().statusEffects.poison, undefined);
+});
