@@ -189,6 +189,12 @@ export interface StudioAdapter {
   classifyFailure(error: unknown): { code: string; retryable: boolean; recoveryHint?: string };
 }
 
+export interface IntentReview {
+  approved:boolean;
+  issues:string[];
+  missingRequirements:string[];
+}
+
 export interface PlanReview {
   approved: boolean;
   issues: string[];
@@ -204,7 +210,9 @@ export interface PlannerModel {
     availableStudios: StudioCapability[];
     relevantProjectContext?: string;
     activeStudioId?: StudioId;
+    reviewFeedback?:string;
   }): Promise<IntentFrame>;
+  reviewIntent?(input:{message:string;history:Array<{role:"user"|"assistant";content:string}>;intent:IntentFrame;relevantProjectContext?:string}):Promise<IntentReview>;
   plan(input: {
     intent: IntentFrame;
     capabilities: StudioCapability[];
