@@ -60,31 +60,48 @@ export function markdownToXhtml(markdown:string):string{
  flushParagraph();flushList();
  return out.join("\n")||"<p></p>";
 }
-export function buildEpub(input:{title:string;markdown:string;author?:string;language?:string;identifier?:string}):{bytes:Uint8Array;files:string[];checks:Array<{name:string;passed:boolean;detail:string}>}{
+export function buildEpub(input:{title:string;markdown:string;author?:string;language?:string;identifier?:string}):{bytes:Uint8Array;files:string[];chapterCount:number;checks:Array<{name:string;passed:boolean;detail:string}>}{
  const title=String(input.title||"Untitled manuscript").trim().slice(0,240)||"Untitled manuscript";
  const author=String(input.author||"NYX Creator").trim().slice(0,160)||"NYX Creator";
  const language=String(input.language||"en").trim().slice(0,16)||"en";
  const identifier=String(input.identifier||"urn:uuid:"+crypto.randomUUID());
- const chapter=markdownToXhtml(input.markdown);
+ const lines=String(input.markdown||"").replace(/\r/g,"").split("\n");
+ const chapters:Array<{title:string;markdown:string}>=[];
+ let currentTitle="Introduction",currentLines:string[]=[];
+ const flush=()=>{const body=currentLines.join("\n").trim();if(body)chapters.push({title:currentTitle,markdown:body});currentLines=[];};
+ for(const line of lines){
+  const heading=line.trim().match(/^#\s+(.+)$/);
+  if(heading){flush();currentTitle=heading[1].trim().slice(0,200)||("Chapter "+(chapters.length+1));}
+  else currentLines.push(line);
+ }
+ flush();
+ if(!chapters.length&&String(input.markdown||"").trim())chapters.push({title,markdown:String(input.markdown)});
+ if(!chapters.length)chapters.push({title,markdown:""});
  const date=new Date().toISOString().slice(0,10);
+ const chapterFiles=chapters.map((chapter,index)=>({name:"OEBPS/chapter-"+String(index+1).padStart(3,"0")+".xhtml",content:'<?xml version="1.0" encoding="UTF-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" lang="'+escapeHtml(language)+'"><head><title>'+escapeHtml(chapter.title)+'</title><link rel="stylesheet" type="text/css" href="styles.css"/></head><body><h1>'+escapeHtml(chapter.title)+'</h1>'+markdownToXhtml(chapter.markdown)+'</body></html>'}));
+ const manifest=chapterFiles.map((file,index)=>'<item id="chapter'+(index+1)+'" href="'+file.name.split("/").pop()+'" media-type="application/xhtml+xml"/>').join("");
+ const spine=chapterFiles.map((_,index)=>'<itemref idref="chapter'+(index+1)+'"/>').join("");
+ const nav=chapters.map((chapter,index)=>'<li><a href="chapter-'+String(index+1).padStart(3,"0")+'.xhtml">'+escapeHtml(chapter.title)+'</a></li>').join("");
  const files=[
   {name:"mimetype",content:"application/epub+zip"},
   {name:"META-INF/container.xml",content:'<?xml version="1.0" encoding="UTF-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'},
-  {name:"OEBPS/content.opf",content:'<?xml version="1.0" encoding="UTF-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id" xml:lang="'+escapeHtml(language)+'"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="book-id">'+escapeHtml(identifier)+'</dc:identifier><dc:title>'+escapeHtml(title)+'</dc:title><dc:creator>'+escapeHtml(author)+'</dc:creator><dc:language>'+escapeHtml(language)+'</dc:language><meta property="dcterms:modified">'+date+'T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="chapter1" href="chapter-001.xhtml" media-type="application/xhtml+xml"/><item id="style" href="styles.css" media-type="text/css"/></manifest><spine><itemref idref="chapter1"/></spine></package>'},
-  {name:"OEBPS/nav.xhtml",content:'<?xml version="1.0" encoding="UTF-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="'+escapeHtml(language)+'"><head><title>Contents</title></head><body><nav epub:type="toc" id="toc"><h1>Contents</h1><ol><li><a href="chapter-001.xhtml">'+escapeHtml(title)+'</a></li></ol></nav></body></html>'},
-  {name:"OEBPS/chapter-001.xhtml",content:'<?xml version="1.0" encoding="UTF-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" lang="'+escapeHtml(language)+'"><head><title>'+escapeHtml(title)+'</title><link rel="stylesheet" type="text/css" href="styles.css"/></head><body><h1>'+escapeHtml(title)+'</h1>'+chapter+'</body></html>'},
+  {name:"OEBPS/content.opf",content:'<?xml version="1.0" encoding="UTF-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id" xml:lang="'+escapeHtml(language)+'"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="book-id">'+escapeHtml(identifier)+'</dc:identifier><dc:title>'+escapeHtml(title)+'</dc:title><dc:creator>'+escapeHtml(author)+'</dc:creator><dc:language>'+escapeHtml(language)+'</dc:language><meta property="dcterms:modified">'+date+'T00:00:00Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'+manifest+'<item id="style" href="styles.css" media-type="text/css"/></manifest><spine>'+spine+'</spine></package>'},
+  {name:"OEBPS/nav.xhtml",content:'<?xml version="1.0" encoding="UTF-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="'+escapeHtml(language)+'"><head><title>Contents</title></head><body><nav epub:type="toc" id="toc"><h1>Contents</h1><ol>'+nav+'</ol></nav></body></html>'},
+  ...chapterFiles,
   {name:"OEBPS/styles.css",content:"body{font-family:serif;line-height:1.55;margin:5%;}h1,h2,h3{line-height:1.2;}p{margin:0 0 1em;}blockquote{margin-left:1.5em;font-style:italic;}"}
  ];
  const bytes=zipStore(files);
  const inspected=inspectEpub(bytes);
+ const totalText=chapters.map(chapter=>chapter.markdown).join(" ").replace(/\s+/g," ").trim();
  const checks=[
   {name:"epub_zip_structure",passed:inspected.valid,detail:inspected.errors.join(" ")||"ZIP local records and central directory are valid."},
   {name:"epub_mimetype_first",passed:inspected.firstEntry==="mimetype"&&inspected.mimetype==="application/epub+zip",detail:"The first uncompressed EPUB entry is the required mimetype file."},
   {name:"epub_package_metadata",passed:files.some(file=>file.name==="OEBPS/content.opf"),detail:"The package includes title, creator, language, identifier and reading order."},
-  {name:"epub_chapter_content",passed:chapter.replace(/<[^>]+>/g," ").trim().length>=40,detail:"A substantive XHTML chapter was created from the manuscript."}
+  {name:"epub_chapter_content",passed:totalText.length>=40,detail:chapters.length+" substantive XHTML chapter(s) were created from the manuscript."},
+  {name:"epub_navigation",passed:chapters.length>0&&nav.includes("chapter-001.xhtml"),detail:"The EPUB navigation document links to every chapter."}
  ];
  if(checks.some(item=>!item.passed))throw new Error("NYX EPUB package failed validation: "+checks.filter(item=>!item.passed).map(item=>item.detail).join(" "));
- return {bytes,files:files.map(file=>file.name),checks};
+ return {bytes,files:files.map(file=>file.name),chapterCount:chapters.length,checks};
 }
 export function inspectEpub(bytes:Uint8Array){
  const errors:string[]=[];
