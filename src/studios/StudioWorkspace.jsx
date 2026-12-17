@@ -4129,7 +4129,26 @@ export default function StudioWorkspace({
                 onAutoResult={async result => {
                   // Ignore delayed callbacks from an earlier chat command.
                   if (!result?.message || !filmEditCommand?.id || result.id !== filmEditCommand.id) return;
-                  if (filmEditCommand.productionRunId) {
+                  if (filmEditCommand.brainRunId && filmEditCommand.brainOperationKey) {
+                    const action = result.success && result.assetId ? "confirm_client_execution" : "fail_client_execution";
+                    const { data: brainConfirmation, error: brainConfirmationError } = await supabase.functions.invoke("nyx-brain", {
+                      body: {
+                        action,
+                        runId: filmEditCommand.brainRunId,
+                        operationKey: filmEditCommand.brainOperationKey,
+                        assetId: result.assetId || undefined,
+                        message: result.message
+                      }
+                    });
+                    if (brainConfirmationError || !brainConfirmation?.success) {
+                      result.success = false;
+                      result.message = brainConfirmationError?.message || brainConfirmation?.error || "The MP4 was saved, but NYX could not verify and attach it to the Brain run.";
+                      setError(result.message);
+                    } else if (action === "confirm_client_execution") {
+                      result.message += " NYX verified the saved MP4 and attached it to this Brain run.";
+                    }
+                  }
+                  if (!filmEditCommand.brainRunId && filmEditCommand.productionRunId) {
                     const runId = filmEditCommand.productionRunId;
                     if (!result.success) {
                       const { error: ledgerError } = await supabase
