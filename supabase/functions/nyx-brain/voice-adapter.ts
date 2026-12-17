@@ -129,16 +129,18 @@ export function createVoiceAdapter(groqApiKey:string):StudioAdapter{
     }
     const bytes=combineVoiceWav(pcm);
     if(bytes.length>50*1024*1024)throw new Error("Voice audio exceeds the current 50 MB project asset limit.");
+    const decoded=parseVoiceWav(bytes);
     const checks=[{name:"narration_segments",passed:pcm.length===segments.length,detail:"All "+pcm.length+" narration segments were synthesized."},
-     {name:"wav_integrity",passed:String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WAVE",detail:"The assembled voice output is a PCM16 WAV file."}];
+     {name:"wav_integrity",passed:String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WAVE",detail:"The assembled voice output is a PCM16 WAV file."},
+     {name:"pcm_decode",passed:decoded.pcm.length>0,detail:"The assembled WAV format and PCM sample data were parsed successfully. Browser playback has not yet been independently tested."}];
     const saved=await saveVerifiedAsset(ctx.services?.client,{userId:ctx.userId,projectId:ctx.projectId,runId:ctx.runId,operationId:ctx.operation.id,
      studioId:"voice",kind:"audio",title:artifact.title,fileName:"nyx-voice-narration.wav",mimeType:"audio/wav",bytes,
-     metadata:{generator:"groq-orpheus-tts",voice:typeof ctx.operation.inputs.voice==="string"?ctx.operation.inputs.voice:"tara",narratedCharacters:narration.length,segments:segments.length},
+     metadata:{generator:"groq-orpheus-tts",voice:typeof ctx.operation.inputs.voice==="string"?ctx.operation.inputs.voice:"tara",narratedCharacters:narration.length,segments:segments.length,playbackVerification:"browser_preview_required"},
      provenance:{sourceOperationId:ctx.operation.id,studioId:"voice",sourceType:"generated",checks:["narration_script","tts_audio","wav_assembly"]},verificationChecks:checks});
     const quality=[...checks,{name:"storage_readback",passed:true,detail:"The generated WAV was reopened and hash-verified in private project storage."},{name:"download_reference",passed:true,detail:"A signed voice audio download is available."}];
     return {operationId:ctx.operation.id,studioId:"voice",status:"completed",summary:"Storytelling & Voice generated and saved the spoken narration as a WAV file.",assets:[saved.asset],
      deliveries:[{assetId:saved.asset.id,previewUrl:saved.previewUrl,downloadUrl:saved.downloadUrl,expiresAt:saved.expiresAt,import:saved.import}],
-     structuredData:{title:artifact.title,voice:typeof ctx.operation.inputs.voice==="string"?ctx.operation.inputs.voice:"tara",narratedCharacters:narration.length,segments:segments.length,
+     structuredData:{title:artifact.title,voice:typeof ctx.operation.inputs.voice==="string"?ctx.operation.inputs.voice:"tara",narratedCharacters:narration.length,segments:segments.length,playbackVerification:"browser_preview_required",
       preview_reference:saved.previewUrl,download_reference:saved.downloadUrl,import_reference:saved.import,verification_report:{passed:true,checks:quality}},
      quality:{passed:true,checks:quality},startedAt,finishedAt:new Date().toISOString()};
    }catch(error){
