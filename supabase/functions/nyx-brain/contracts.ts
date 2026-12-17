@@ -1,6 +1,6 @@
 /** New NYX intelligence domain contracts. No legacy implementation imports. */
 
-export const NYX_BRAIN_VERSION = "2.1.0";
+export const NYX_BRAIN_VERSION = "2.2.0";
 
 export type StudioId =
   | "film" | "music" | "books" | "voice" | "games" | "marketing"
