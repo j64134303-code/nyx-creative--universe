@@ -92,7 +92,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
     saveGameSupportFiles({projectId,spec:projectSpec,assessment:buildAssessment,execution,onProjectSaved})
    ])
     .then(async ([asset])=>{await confirmStudioAssetHandoff(onProjectSaved,asset,execution.id);setStatus("Playable browser prototype, player instructions and publishing plan saved to NYX Project Files.");})
-    .catch(err=>{const reason=err.message||"Game or supporting files could not be saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
+    .catch(err=>{const reason=err.message||"Game generated but could not be saved. One or more supporting game files may also need to be checked.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .finally(()=>setBusy(false));
   }else {const reason="No project is available to save the generated game.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});}
  },[execution,projectId,onProjectSaved]);
