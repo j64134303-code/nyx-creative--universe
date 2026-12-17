@@ -66,3 +66,16 @@ test("every game gets a useful player guide and publishing checklist", () => {
   assert.match(plan, /pricing model/);
   assert.match(plan, /actual revenue/);
 });
+
+test("only actual built-in 2D modes are treated as playable browser starters", () => {
+  const platformer = createGameProjectSpec({ genre: "platformer", platforms: ["browser"] });
+  const platformerAssessment = assessGameBuildRequirements(platformer);
+  assert.equal(platformer.gameMode, "platformer");
+  assert.equal(platformerAssessment.browser2DStarterAvailable, true);
+
+  const shooter = createGameProjectSpec({ genre: "shooter", platforms: ["browser"] });
+  const shooterAssessment = assessGameBuildRequirements(shooter);
+  assert.equal(shooterAssessment.browser2DStarterAvailable, false);
+  assert.equal(shooterAssessment.requiresEngineAdapter, true);
+  assert.ok(shooterAssessment.adapterRequirements.some(item => item.includes("specialized gameplay engine")));
+});
