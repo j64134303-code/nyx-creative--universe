@@ -16,7 +16,7 @@ const inspected=(item)=>({...item,inspected:true,inspectedText:"Inspected primar
 test("deep research follows evidence gaps and seeks independent counterevidence for the owning studio",async()=>{
  let round=0;const purposes=[];
  const provider={
-  async discover(request){round++;purposes.push(request.purpose);return round===1?[source("a","alpha.example"),source("b","beta.example")]:[source("c","gamma.example"),source("d","delta.example")];},
+  async discover(request){round++;purposes.push(request.task);return round===1?[source("a","alpha.example"),source("b","beta.example")]:[source("c","gamma.example"),source("d","delta.example")];},
   async inspect(item){return inspected(item);},
   async synthesize(_request,sources){return sources.length<4
    ?{findings:[{claim:"Initial supported finding",sourceIds:["a","b"],confidence:"medium"}],disagreements:[],gaps:["Find an independent counterexample and inspect an additional primary source."]}
@@ -52,7 +52,7 @@ test("each studio receives a distinct research lens",()=>{
  for(const id of ["games","film","audio","music","marketing","animation","characters","books","voice","comedy","audiobooks","research"]){
   assert.ok(studioResearchGuidance(id).length>80,id+" has a research lens");
  }
- assert.match(studioResearchGuidance("games"),/game mechanics.*genres.*engines/i);
+ assert.match(studioResearchGuidance("games"),/game genres.*mechanics.*engines/i);
  assert.match(studioResearchGuidance("film"),/shot composition.*editing grammar/i);
 });
 
