@@ -165,3 +165,12 @@ test("multiplayer game concepts can get an offline 2D vertical slice without cla
   assert.equal(assessment.requiresEngineAdapter, true);
   assert.ok(assessment.adapterRequirements.some(item => item.includes("networking")));
 });
+
+test("massive open-world language is preserved as a vertical slice with streaming-world requirements", () => {
+  const spec = createGameProjectSpec({ brief: "Build a massive 3D open-world adventure across a huge city." });
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(spec.worldScale, "massive");
+  assert.equal(assessment.browser3DStarterAvailable, true);
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.ok(assessment.adapterRequirements.some(item => item.includes("streaming world architecture")));
+});
