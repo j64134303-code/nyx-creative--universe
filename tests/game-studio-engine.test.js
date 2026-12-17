@@ -80,3 +80,14 @@ test("3D browser engine exports a standalone WebGL prototype with mobile control
   assert.ok(scriptStart >= 8 && scriptEnd > scriptStart, "standalone 3D HTML must contain its game script");
   assert.doesNotThrow(() => new Function(script), "generated WebGL game script must parse");
 });
+
+test("3D prototype embeds the reusable runtime for quest progression, inventory, health and NPC behaviour", () => {
+  const html = createGame3DHtml({ title: "NYX Living World", instructions: "Explore, defend the village and collect signals." });
+  assert.match(html, /const createGameRuntime = function createGameRuntime/);
+  assert.match(html, /runtime\.movePlayer/);
+  assert.match(html, /runtime\.collect\('signal-shard'/);
+  assert.match(html, /runtime\.completeQuest\('collect-signals'/);
+  assert.match(html, /runtime\.spawnNpc/);
+  assert.match(html, /runtime\.damagePlayer/);
+  assert.match(html, /Quest: /);
+});
