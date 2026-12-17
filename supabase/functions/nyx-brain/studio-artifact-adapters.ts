@@ -36,18 +36,34 @@ function validHtml(content:string):boolean{
   !/<script[^>]+src\s*=|<iframe|<object|<embed/i.test(content)&&
   !/https?:\/\//i.test(content);
 }
+export function inspectPlayableGameHtml(content:string){
+ const checks=[
+  {name:"self_contained_html",passed:validHtml(content),detail:"The game is a complete local HTML document without remote scripts or embedded external content."},
+  {name:"visible_game_surface",passed:/<canvas\\b|role\\s*=\\s*["']application["']/i.test(content),detail:"A visible canvas or application surface is present."},
+  {name:"continuous_game_loop",passed:/requestAnimationFrame|setInterval\\s*\\(/i.test(content),detail:"The game has a continuous or timed update loop."},
+  {name:"keyboard_controls",passed:/addEventListener\\s*\\(\\s*["']keydown["']/i.test(content),detail:"Keyboard input is wired to game controls."},
+  {name:"pointer_or_touch_controls",passed:/addEventListener\\s*\\(\\s*["'](?:pointerdown|touchstart|click)["']/i.test(content),detail:"Pointer, touch or click controls are wired for mobile play."},
+  {name:"game_state_progression",passed:/\\b(?:score|lives|level|gameState|gameOver|isPlaying)\\b/i.test(content),detail:"The game represents progression or a playable state."},
+  {name:"restart_or_reset",passed:/function\\s+(?:restartGame|resetGame)\\s*\\(|(?:restartGame|resetGame)\\s*=/i.test(content),detail:"The game exposes a real restart or reset action."},
+  {name:"embedded_runtime_self_test",passed:/NYX_GAME_SELF_TEST/.test(content)&&/canvasReady/.test(content)&&/controlsReady/.test(content)&&/gameLoopReady/.test(content)&&/stateTransitions/.test(content)&&/restartWorks/.test(content),detail:"The game includes a browser-callable self-test contract for boot, controls, game loop, progression and restart."}
+ ];
+ return {passed:checks.every(item=>item.passed),checks};
+}
+
 export function validateArtifact(config:StudioArtifactConfig,artifact:{mimeType:string;content:string},kind:string):{passed:boolean;checks:Array<{name:string;passed:boolean;detail:string}>}{
  const html=config.artifactType!=="markdown";
  const htmlOk=html?validHtml(artifact.content):artifact.mimeType==="text/markdown"||artifact.mimeType==="text/plain";
  const sizeOk=new TextEncoder().encode(artifact.content).byteLength>=120;
+ const gameInspection=config.artifactType==="playable_html"?inspectPlayableGameHtml(artifact.content):null;
  const shapeOk=html
-  ?config.artifactType==="playable_html"?/<script[\s>]/i.test(artifact.content)&&/(canvas|keydown|pointer|click|touch)/i.test(artifact.content):((/<svg[\s>]/i.test(artifact.content)&&/(animation|keyframes|requestAnimationFrame|animate)/i.test(artifact.content))||(/<canvas[\s>]/i.test(artifact.content)&&/(webgl|shader|vertexAttrib|drawArrays|drawElements)/i.test(artifact.content)&&/(\\.obj|wavefront|exportmodel|downloadmodel)/i.test(artifact.content)))
-  :/^#\s+\S/m.test(artifact.content)&&artifact.content.split(/\s+/).length>=40;
+  ?config.artifactType==="playable_html"?/<script[\\s>]/i.test(artifact.content)&&Boolean(gameInspection?.passed):((/<svg[\\s>]/i.test(artifact.content)&&/(animation|keyframes|requestAnimationFrame|animate)/i.test(artifact.content))||(/<canvas[\\s>]/i.test(artifact.content)&&/(webgl|shader|vertexAttrib|drawArrays|drawElements)/i.test(artifact.content)&&/(\\.obj|wavefront|exportmodel|downloadmodel)/i.test(artifact.content)))
+  :/^#\\s+\\S/m.test(artifact.content)&&artifact.content.split(/\\s+/).length>=40;
  const expectedMime=html?artifact.mimeType==="text/html":htmlOk;
  const checks=[
   {name:"artifact_not_empty",passed:sizeOk,detail:"The generated file contains substantive content."},
   {name:"format_valid",passed:expectedMime&&htmlOk,detail:html?"The output is a self-contained HTML document without external dependencies or embedded remote resources.":"The output is a Markdown or plain-text document."},
-  {name:"studio_specific_structure",passed:shapeOk,detail:html?"The output contains the minimum runnable game or animated scene structure.":"The output contains a complete structured written deliverable."},
+  {name:"studio_specific_structure",passed:shapeOk,detail:config.artifactType==="playable_html"?"The game includes mobile and keyboard controls, progression, restart handling and a browser self-test contract.":html?"The output contains the minimum runnable animated scene structure.":"The output contains a complete structured written deliverable."},
+  ...(gameInspection?.checks||[]),
   {name:"requested_output_kind",passed:config.outputKinds.includes(kind),detail:"The file is being saved under the requested studio output contract."}
  ];
  return {passed:checks.every(item=>item.passed),checks};
