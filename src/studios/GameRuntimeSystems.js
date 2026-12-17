@@ -277,5 +277,5 @@ export function buildGameRuntimeScript() {
     "const inferGameRuntimeSystems = " + inferGameRuntimeSystems.toString() + ";",
     "const GAME_RUNTIME_SYSTEMS = " + JSON.stringify(GAME_RUNTIME_SYSTEMS) + ";",
     "const createGameRuntime = " + createGameRuntime.toString() + ";"
-  ].join("\\n");
+  ].join("\n");
 }
