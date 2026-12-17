@@ -5,8 +5,30 @@ import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function fileName(value){return String(value||"nyx-game").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,65)||"nyx-game";}
-export default function GameProductionWorkspace({projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
+export default function GameProductionWorkspace({projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution,brainMode=false,projectAssets=[]}){
  const handledExecution=useRef("");
+ useEffect(()=>{
+  if(!brainMode||!projectId)return;
+  let cancelled=false;
+  const asset=[...(projectAssets||[])].filter(item=>
+   item.mime_type==="text/html"&&item.metadata?.artifactType==="playable_html"&&item.signedUrl
+  ).sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))[0];
+  if(!asset){setPreviewHtml("");setPreview(false);setStatus("Your saved playable game will appear here after NYX finishes creating it.");return;}
+  (async()=>{
+   try{
+    const response=await fetch(asset.signedUrl);
+    if(!response.ok)throw new Error("NYX could not reopen the saved game from Project Files.");
+    const source=await response.text();
+    if(!/^\\s*(?:<!doctype html|<html[\\s>])/i.test(source)||!/<canvas\\b/i.test(source))throw new Error("The saved Game Studio file is not a playable HTML5 canvas game.");
+    if(cancelled)return;
+    setTitle(String(asset.file_name||"NYX game").replace(/\\.html$/i,""));
+    setPreviewHtml(source);setPreview(true);
+    setStatus("NYX's saved game is loaded. Play it below; the original Project Files asset remains unchanged.");
+   }catch(error){if(!cancelled){setError(error.message||"NYX could not load the saved game.");setPreview(false);}}
+  })();
+  return()=>{cancelled=true;};
+ },[brainMode,projectId,projectAssets]);
+
  const [title,setTitle]=useState("My NYX Game"),[mode,setMode]=useState("collect"),[instructions,setInstructions]=useState("Move with arrow keys or WASD. Collect the glowing target and avoid hazards."),[difficulty,setDifficulty]=useState("normal"),[playerColor,setPlayerColor]=useState("#a78bfa"),[goalColor,setGoalColor]=useState("#fbbf24");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[preview,setPreview]=useState(false),[previewHtml,setPreviewHtml]=useState("");
  const options=useMemo(()=>({title,mode,instructions,difficulty,playerColor,goalColor}),[title,mode,instructions,difficulty,playerColor,goalColor]);
@@ -81,14 +103,18 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
  .nyx-game-status{margin-top:9px;color:#b9edc9;font-size:11px}.nyx-game-error{margin-top:9px;color:#ffb4c5;font-size:11px}
  @media(max-width:390px){.nyx-game-grid{grid-template-columns:1fr}.nyx-game-preview{height:370px}}
  `}</style>
- <h2>Game production</h2><p>Build a playable 2D browser game, test it here, then download a standalone HTML game or save it into NYX.</p>
+ <h2>{brainMode?"Your NYX game":"Game production"}</h2>
+ {brainMode?<p>Games created from your chat requests are saved here automatically. Play the latest verified game below.</p>:<>
+ <p>Build a playable 2D browser game, test it here, then download a standalone HTML game or save it into NYX.</p>
  <label htmlFor="nyx-game-title">Game title</label><input id="nyx-game-title" value={title} onChange={e=>setTitle(e.target.value)}/>
  <div className="nyx-game-grid"><div><label htmlFor="nyx-game-mode">Game style</label><select id="nyx-game-mode" value={mode} onChange={e=>setMode(e.target.value)}>{GAME_MODES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></div>
  <div><label htmlFor="nyx-game-difficulty">Difficulty</label><select id="nyx-game-difficulty" value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></div>
  <div><label htmlFor="nyx-game-player-color">Player colour</label><input id="nyx-game-player-color" type="color" value={playerColor} onChange={e=>setPlayerColor(e.target.value)}/></div><div><label htmlFor="nyx-game-goal-color">Target colour</label><input id="nyx-game-goal-color" type="color" value={goalColor} onChange={e=>setGoalColor(e.target.value)}/></div></div>
  <label htmlFor="nyx-game-instructions">Game instructions</label><textarea id="nyx-game-instructions" value={instructions} onChange={e=>setInstructions(e.target.value)}/>
  <button type="button" className="primary" onClick={()=>{setPreviewHtml(html);setPreview(true);}}>Preview playable game</button><button type="button" onClick={()=>download(buildGameFile(options),name+".html")}>Download HTML5 game</button><button type="button" className="primary" disabled={busy} onClick={save}>{busy?"Saving…":"Save game in NYX"}</button>
+ </>}
  {preview&&<iframe className="nyx-game-preview" title={title+" playable preview"} sandbox="allow-scripts" srcDoc={previewHtml||html}/>}
+ {brainMode&&previewHtml&&<a href={projectAssets.find(item=>item.mime_type==="text/html"&&item.metadata?.artifactType==="playable_html")?.signedUrl||undefined} download={title+".html"} style={{display:"inline-block",marginTop:8,color:"#d9b8ff"}}>Download saved game</a>}
  {error&&<div className="nyx-game-error" role="alert">{error}</div>}{status&&<div className="nyx-game-status" role="status">{status}</div>}
  </section>;
 }
