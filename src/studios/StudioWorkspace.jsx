@@ -4008,7 +4008,7 @@ export default function StudioWorkspace({
                   onSendToChat={prompt => handleSubmit(null, prompt)}
                 />
               </details>
-              <FilmWorkspaceErrorBoundary label="Footage retrieval"><VideoRetrievalEngine brainEnabled={import.meta.env.VITE_NYX_BRAIN_ENABLED === "true"} projectId={studioExecution?.projectId || projectId} onImported={async () => {
+              {import.meta.env.VITE_NYX_BRAIN_ENABLED !== "true" && <FilmWorkspaceErrorBoundary label="Footage retrieval"><VideoRetrievalEngine projectId={studioExecution?.projectId || projectId} onImported={async () => {
                 const knownIds = new Set(projectAssets.map(asset => asset.id));
                 const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
                 for (const importedAsset of refreshed.filter(asset => !knownIds.has(asset.id))) {
@@ -4016,7 +4016,7 @@ export default function StudioWorkspace({
                 }
                 const latest = await listProjectAssets({ projectId: getExecutionProjectId() });
                 setProjectAssets(latest);
-              }} /></FilmWorkspaceErrorBoundary>
+              }} /></FilmWorkspaceErrorBoundary>}
               <FilmWorkspaceErrorBoundary label="Timeline editor">
               <FilmTimelineEditor
                 assets={projectAssets}
