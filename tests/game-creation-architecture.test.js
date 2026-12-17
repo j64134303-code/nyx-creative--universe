@@ -97,7 +97,7 @@ test("unfamiliar game ideas are preserved as custom projects instead of rejected
   const assessment = assessGameBuildRequirements(spec);
   const blueprint = buildGameProductionPlan(spec, assessment);
   assert.equal(spec.brief, brief);
-  assert.ok(spec.genres.includes("custom"));
+  assert.ok(spec.genres.includes("rhythm"));
   assert.equal(spec.gameMode, "custom");
   assert.equal(assessment.browser2DStarterAvailable, false);
   assert.equal(assessment.requiresEngineAdapter, true);
