@@ -71,4 +71,7 @@ test("3D browser engine exports a standalone WebGL prototype with mobile control
   assert.match(html, /data-key="ArrowUp"/);
   assert.match(html, /id="restart"/);
   assert.match(html, /new Float32Array\(\[/);
+  const cube = html.match(/const cube=new Float32Array\(\[([^\]]+)\]\)/);
+  assert.equal(cube?.[1].split(",").length, 108, "3D cube must contain 36 triangle vertices");
+  assert.match(html, /drawArrays\(gl\.TRIANGLES,0,36\)/);
 });
