@@ -2824,35 +2824,171 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const defaultClipDuration = fastPaced ? 2.8 : cinematic ? 5.5 : 4;
     let nextClips;
     if (autoCommand.autoDirector) {
-      const directorVisualAssets = visualAssets.filter(asset =>
-        asset.asset_type !== "video" ||
-        (autoCommand.productionRunId && asset.metadata?.productionRunId === autoCommand.productionRunId) ||
-        (Array.isArray(autoShotWindows[asset.id]) && autoShotWindows[asset.id].length > 0)
-      );
-      const directorPlan = buildAutomaticEditPlan(directorVisualAssets, verifiedVideoDurations, {
-        prompt,
-        commandId: autoCommand.id,
-        targetDuration: autoCommand.targetDuration,
-        wantsNarration,
-        shotWindowsByAsset: autoShotWindows
-      });
-      if (directorPlan.noRelevantScenes) {
-        const failure = "NYX analysed the footage but found no scenes that visibly match your film brief. It did not use unrelated footage.";
-        setMessage(failure);
-        setError(failure);
-        onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
-        return;
+      if (autoCommand.brainRunId && Array.isArray(autoCommand.scenePlan) && autoCommand.scenePlan.length) {
+        nextClips = [];
+        for (const [index, scene] of autoCommand.scenePlan.entries()) {
+          const duration = clamp(scene.durationSeconds || defaultClipDuration, 0.5, 120);
+          if (scene.sourceAssetId) {
+            const asset = assets.find(item => item.id === scene.sourceAssetId);
+            if (!asset || !["video", "image"].includes(asset.asset_type)) {
+              throw new Error("Film Brain selected a source asset that is not available as video or image media in this project.");
+            }
+            const sourceDuration = asset.asset_type === "video"
+              ? Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds ?? asset.metadata?.duration ?? 0)
+              : duration;
+            if (asset.asset_type === "video" && !(sourceDuration > 0)) {
+              throw new Error("Film is still waiting for a verified duration for " + (asset.file_name || "a selected source video") + ".");
+            }
+            const start = asset.asset_type === "video"
+              ? clamp(Number(scene.sourceStartSeconds) || 0, 0, Math.max(0, sourceDuration - 0.5))
+              : 0;
+            const sourceLength = asset.asset_type === "video"
+              ? Math.min(sourceDuration - start, duration * 4)
+              : duration;
+            if (asset.asset_type === "video" && sourceLength < duration * 0.25) {
+              throw new Error("A selected video source is too short to cover its planned scene without an unsupported playback speed.");
+            }
+            nextClips.push({
+              id: asset.id,
+              segmentId: "nyx-brain-" + autoCommand.id + "-" + index,
+              start,
+              end: start + sourceLength,
+              playbackRate: asset.asset_type === "video" ? clamp(sourceLength / duration, 0.25, 4) : 1,
+              speedRamp: null,
+              transition: scene.transition || (index === 0 ? "cut" : "dissolve"),
+              zoom: 1,
+              autoReframe: false,
+              freezeFrame: false,
+              freezeFrameAt: null,
+              chromaKeyColor: "",
+              colourTemperature: 0,
+              tint: 0,
+              highlights: 0,
+              shadows: 0,
+              panX: 0,
+              panY: 0,
+              rotation: 0,
+              blur: 0,
+              fitMode: "cover",
+              mirrorX: false,
+              mirrorY: false,
+              clipEffect: "",
+              vignette: false,
+              stabilize: false,
+              motionTrack: false,
+              backgroundRemoval: false,
+              opticalFlow: false,
+              motionKeyframes: {},
+              audioEnabled: asset.asset_type === "video",
+              audioVolume: wantsNarration ? 38 : 100,
+              brainSceneId: scene.id,
+              brainVisualPrompt: scene.visualPrompt,
+              brainShotType: scene.shotType
+            });
+          } else {
+            if (!onSaveVisual) throw new Error("The local Film procedural scene renderer is not connected.");
+            const directed = buildDirectedFilmScenePlan({ ...autoCommand, targetDuration: duration, scenePlan: [scene] });
+            const directedScene = directed.scenes[0];
+            const visualFile = await createProceduralFilmVisual({
+              prompt: [autoCommand.prompt, scene.visualPrompt, directedScene.title, directedScene.action].filter(Boolean).join("\n"),
+              visualSpec: { ...(autoCommand.visualSpec || {}), ...directedScene.visualSpec, title: directedScene.title, sceneDescription: directedScene.description },
+              aspectRatio: aspect
+            });
+            const savedScene = await onSaveVisual(visualFile, {
+              createdBy: "nyx-brain-film-scene-engine",
+              productionRunId: autoCommand.productionRunId || autoCommand.brainRunId,
+              visualType: "brain-directed-scene",
+              sceneId: scene.id,
+              sceneNumber: index + 1,
+              sceneTitle: directedScene.title,
+              sceneDescription: directedScene.description,
+              shotType: scene.shotType || directedScene.shotType,
+              sceneDurationSeconds: duration,
+              generatedLocally: true,
+              noExternalProvider: true
+            });
+            if (!savedScene?.id) throw new Error("Film created scene " + (index + 1) + " but could not save it to Project Files.");
+            nextClips.push({
+              id: savedScene.id,
+              segmentId: "nyx-brain-" + autoCommand.id + "-" + index,
+              start: 0,
+              end: duration,
+              playbackRate: 1,
+              speedRamp: null,
+              transition: scene.transition || (index === 0 ? "cut" : "dissolve"),
+              zoom: 1,
+              autoReframe: false,
+              freezeFrame: false,
+              freezeFrameAt: null,
+              chromaKeyColor: "",
+              colourTemperature: 0,
+              tint: 0,
+              highlights: 0,
+              shadows: 0,
+              panX: 0,
+              panY: 0,
+              rotation: 0,
+              blur: 0,
+              fitMode: "cover",
+              mirrorX: false,
+              mirrorY: false,
+              clipEffect: "",
+              vignette: false,
+              stabilize: false,
+              motionTrack: false,
+              backgroundRemoval: false,
+              opticalFlow: false,
+              motionKeyframes: {},
+              audioEnabled: false,
+              audioVolume: 0,
+              brainSceneId: scene.id,
+              brainVisualPrompt: scene.visualPrompt,
+              brainShotType: scene.shotType
+            });
+          }
+        }
+        const brainCaptions = autoCommand.scenePlan.filter(scene => String(scene.caption || "").trim()).map((scene, index) => ({
+          id: "nyx-brain-caption-" + autoCommand.id + "-" + index,
+          text: String(scene.caption).slice(0, 240),
+          start: Number(scene.startSeconds) || 0,
+          end: Math.min(Number(autoCommand.targetDuration) || 300, (Number(scene.startSeconds) || 0) + (Number(scene.durationSeconds) || 0)),
+          position: "bottom",
+          style: "subtitle"
+        }));
+        setCaptions(brainCaptions);
+        if (autoCommand.title) setTitle(String(autoCommand.title).slice(0, 120));
+        if (autoCommand.subtitle) setSubtitle(String(autoCommand.subtitle).slice(0, 240));
+      } else {
+        const directorVisualAssets = visualAssets.filter(asset =>
+          asset.asset_type !== "video" ||
+          (autoCommand.productionRunId && asset.metadata?.productionRunId === autoCommand.productionRunId) ||
+          (Array.isArray(autoShotWindows[asset.id]) && autoShotWindows[asset.id].length > 0)
+        );
+        const directorPlan = buildAutomaticEditPlan(directorVisualAssets, verifiedVideoDurations, {
+          prompt,
+          commandId: autoCommand.id,
+          targetDuration: autoCommand.targetDuration,
+          wantsNarration,
+          shotWindowsByAsset: autoShotWindows
+        });
+        if (directorPlan.noRelevantScenes) {
+          const failure = "NYX analysed the footage but found no scenes that visibly match your film brief. It did not use unrelated footage.";
+          setMessage(failure);
+          setError(failure);
+          onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
+          return;
+        }
+        if (!directorPlan.complete) {
+          const plannedSeconds = Number.isFinite(Number(directorPlan.plannedSeconds)) ? Math.max(0, Number(directorPlan.plannedSeconds)) : 0;
+          const targetSeconds = Number.isFinite(Number(directorPlan.targetSeconds)) ? Math.max(0, Number(directorPlan.targetSeconds)) : 0;
+          const failure = "NYX found only " + Math.floor(plannedSeconds) + " seconds of relevant footage; " + Math.ceil(targetSeconds) + " seconds are required. It will not pad the film with unrelated or repeated shots.";
+          setMessage(failure);
+          setError(failure);
+          onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
+          return;
+        }
+        nextClips = directorPlan.clips;
       }
-      if (!directorPlan.complete) {
-        const plannedSeconds = Number.isFinite(Number(directorPlan.plannedSeconds)) ? Math.max(0, Number(directorPlan.plannedSeconds)) : 0;
-        const targetSeconds = Number.isFinite(Number(directorPlan.targetSeconds)) ? Math.max(0, Number(directorPlan.targetSeconds)) : 0;
-        const failure = "NYX found only " + Math.floor(plannedSeconds) + " seconds of relevant footage; " + Math.ceil(targetSeconds) + " seconds are required. It will not pad the film with unrelated or repeated shots.";
-        setMessage(failure);
-        setError(failure);
-        onAutoResult?.({ id: autoCommand.id, success: false, message: failure });
-        return;
-      }
-      nextClips = directorPlan.clips;
     } else {
       nextClips = orderedVisualAssets.map((asset, index) => {
       const existingClip = preservedTimelineClips.find(clip => clip.id === asset.id) || null;
