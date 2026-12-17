@@ -88,6 +88,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
       s("brief","Interpret voice brief","understand","Determine speaker, language, tone, pacing, pronunciation, audience and output format.",["voice_brief"],["brief_complete"]),
       s("script","Prepare spoken script","design","Write or adapt the requested spoken content and pronunciation guidance.",["voice_script"],["script_alignment","pronunciation_notes"],["brief"]),
       s("direction","Set performance direction","prepare","Define speaker delivery, pacing, emotion, pauses and pronunciation.",["performance_direction"],["direction_completeness"],["script"]),
+      s("research","Research story and voice context","research","Research subject matter, language and pronunciation, cultural context, voice references and factual details when the task benefits from it.",["voice_research"],["source_inspection","claim_support"],["brief"],"if_research_needed",false),
       s("record","Record or synthesize speech","create","Generate or record the requested speech through an available approved voice engine.",["raw_voice"],["speaker_consistency","provider_result"],["direction"]),
       s("edit","Edit and assemble narration","edit","Clean, pace, sequence and assemble the spoken performance.",["narration_master"],["silence","clipping","audio_decode"],["record"]),
       ...delivery("voice","edit")
@@ -98,6 +99,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
     studioId:"games",version:1,capabilities:["games.build_playable"],
     stages:[
       s("brief","Interpret game brief","understand","Determine platform, genre, audience, mechanics, controls, art direction and play goal.",["game_brief"],["brief_complete"]),
+      s("research","Research game domain","research","Research relevant game genres, mechanics, player expectations, engines, platform constraints, competitors, monetisation and technical references for this specific game brief.",["game_research"],["source_inspection","technical_relevance","market_evidence"],["brief"],"if_research_needed",false),
       s("design","Design game experience","design","Define core loop, rules, levels, feedback, progression and interface.",["game_design"],["play_loop_defined","controls_defined"],["brief"]),
       s("assets","Create game assets","create","Prepare the required sprites, scenes, audio and interface assets.",["game_assets"],["asset_completeness"],["design"]),
       s("implementation","Implement playable game","create","Build the actual interactive game using a supported runtime.",["playable_build"],["runtime_start","controls","game_loop"],["assets"]),
@@ -124,6 +126,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
     studioId:"characters",version:1,capabilities:["characters.design","characters.render_reference"],
     stages:[
       s("brief","Interpret character brief","understand","Establish identity, role, personality, world, visual style and continuity requirements.",["character_brief"],["identity_defined"]),
+      s("research","Research character and visual references","research","Research visual references, relevant cultural or historical context, anatomy, costume, materials and world-building when useful.",["character_research"],["source_inspection","reference_relevance"],["brief"],"if_research_needed",false),
       s("canon","Develop character canon","design","Create identity, history, relationships, motivations, traits and canonical visual description.",["character_bible"],["canon_completeness","internal_consistency"],["brief"]),
       s("visuals","Create visual references","create","Generate or prepare front, side, back, expression and pose references when requested.",["character_references"],["visual_match","identity_consistency"],["canon"]),
       s("review","Check character consistency","review","Compare all generated references with the canonical character specification.",["character_review"],["canon_match"],["visuals"]),
@@ -137,6 +140,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
       s("brief","Interpret audio brief","understand","Identify sounds, environment, mood, timing, duration, layers, format and intended use.",["audio_brief"],["brief_complete"]),
       s("discovery","Find authentic source recordings","discover","Search for real recordings or licensed source material when authenticity or source audio is requested.",["recording_candidates"],["source_identity","source_relevance"],["brief"],"if_existing_material",false),
       s("inspection","Inspect recording and rights","inspect","Listen to or inspect the actual source, verify duration, content, licence and attribution.",["approved_recordings"],["content_match","rights","attribution"],["discovery"],"if_existing_material",false),
+      s("research","Research sound and audio references","research","Find relevant authentic sound recordings, sound libraries, meme and trend audio references, production techniques and licensing details when needed.",["audio_research"],["source_inspection","content_relevance","rights_disclosed"],["brief"],"if_research_needed",false),
       s("design","Design soundscape","design","Plan sound layers, timing, spatial position, dynamics and transitions.",["sound_design"],["layer_plan","timing"],["brief"]),
       s("production","Create or record sound","create","Record, synthesize or create only the requested sounds using available engines.",["raw_audio_layers"],["source_truth","layer_integrity"],["design"]),
       s("mix","Edit and mix audio","edit","Clean, arrange, layer, balance and master the sound.",["audio_master"],["peak","clipping","loudness","mix_integrity"],["production"]),
@@ -148,6 +152,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
     studioId:"animation",version:1,capabilities:["animation.create"],
     stages:[
       s("brief","Interpret animation brief","understand","Identify subject, style, duration, frame rate, aspect ratio, motion, camera and delivery format.",["animation_brief"],["brief_complete"]),
+      s("research","Research animation references and techniques","research","Research motion references, animation techniques, software and rendering constraints, visual styles and production examples when useful.",["animation_research"],["source_inspection","reference_relevance"],["brief"],"if_research_needed",false),
       s("development","Develop visual sequence","design","Create visual direction, storyboard, scene plan, key poses and timing.",["animation_plan"],["scene_coverage","motion_intent"],["brief"]),
       s("assets","Prepare animation assets","prepare","Create or import characters, backgrounds, props, rigs and other assets.",["animation_assets"],["asset_completeness","rig_readiness"],["development"]),
       s("animation","Animate scenes","create","Create keyframes, motion, camera and scene transitions in a supported animation engine.",["animated_scenes"],["frame_continuity","motion_quality"],["assets"]),
@@ -173,6 +178,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
     stages:[
       s("brief","Interpret audiobook brief","understand","Determine manuscript, language, narrator, voice, chapter structure and output format.",["audiobook_brief"],["brief_complete"]),
       s("manuscript","Validate source manuscript","inspect","Check completeness, chapter order, text integrity and rights to produce the audiobook.",["validated_manuscript"],["manuscript_complete","chapter_order","rights"],["brief"]),
+      s("research","Research audiobook requirements","research","Research narrator and pronunciation references, accessibility, format specifications, distribution platform requirements, rights and royalty models when relevant.",["audiobook_research"],["source_inspection","platform_requirements","rights_disclosed"],["brief"],"if_research_needed",false),
       s("prepare","Prepare narration","prepare","Segment chapters, prepare pronunciation, speaker and performance direction.",["chapter_scripts"],["chapter_coverage","pronunciation"],["manuscript"]),
       s("narrate","Produce all chapters","create","Record or synthesize every chapter; track retakes and never substitute a sample for a full book.",["chapter_audio"],["all_chapters_present","speaker_consistency"],["prepare"]),
       s("assemble","Assemble and master audiobook","assemble","Sequence chapters, master audio and create supported chapter and complete-book formats.",["audiobook_master"],["chapter_order","loudness","full_decode"],["narrate"]),
