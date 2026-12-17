@@ -20,6 +20,9 @@ export const GAME_RUNTIME_SYSTEMS = Object.freeze([
   { id: "health-and-combat", label: "Health, damage, defeat and recovery", runtime: true },
   { id: "npc-state-machines", label: "NPC perception and finite-state behaviour", runtime: true },
   { id: "vehicle-kinematics", label: "Arcade vehicle acceleration, steering and friction", runtime: true },
+  { id: "economy-and-trading", label: "Currency, prices, buying and selling", runtime: true },
+  { id: "building-and-placement", label: "Resource-cost structures and world placement", runtime: true },
+  { id: "status-effects", label: "Timed player effects and periodic health changes", runtime: true },
   { id: "save-and-restore", label: "Versioned save, validation and restore", runtime: true },
   { id: "rendering-and-assets", label: "3D rendering, imported assets, rigging and animation", runtime: false },
   { id: "advanced-physics", label: "Rigid bodies, joints, destruction and ragdolls", runtime: false },
@@ -36,6 +39,9 @@ export function inferGameRuntimeSystems(spec = {}) {
   if (has(/combat|fight|enemy|battle|damage|weapon|shooter|defend|protect.*from/) || capabilities.combat) systems.push("health-and-combat");
   if (has(/npc|villager|enemy|creature|companion|ally|character/) || capabilities.narrative || capabilities.openWorld) systems.push("npc-state-machines");
   if (has(/vehicle|car|truck|motorbike|drive|race|aircraft|boat|spaceship/) || capabilities.vehicles) systems.push("vehicle-kinematics");
+  if (has(/trade|trading|merchant|shop|economy|currency|buy|sell|market/) || capabilities.simulation) systems.push("economy-and-trading");
+  if (has(/build|building|construct|construction|base|city.?builder|settlement|place structures/) || capabilities.userGeneratedContent) systems.push("building-and-placement");
+  if (has(/poison|burning|bleeding|regeneration|status effect|buff|debuff|stamina/) || capabilities.combat) systems.push("status-effects");
   if (capabilities.threeDimensional || capabilities.openWorld) systems.push("rendering-and-assets");
   if (capabilities.multiplayer || spec.multiplayer) systems.push("online-authority");
   return [...new Set(systems)];
@@ -262,6 +268,15 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     tick(delta = 1) {
       const steps = clamp(finite(delta, 1), 0, 5);
       state.tick += steps;
+      for (const [effectId, effect] of Object.entries(state.statusEffects)) {
+        const elapsed = Math.min(steps, effect.remaining);
+        if (!state.player.defeated) {
+          state.player.health = clamp(state.player.health + (effect.healingPerTick - effect.damagePerTick) * elapsed, 0, state.player.maxHealth);
+          if (state.player.health === 0) { state.player.defeated = true; emit("player-defeated"); }
+        }
+        effect.remaining -= elapsed;
+        if (effect.remaining <= 0) delete state.statusEffects[effectId];
+      }
       for (const npc of Object.values(state.npcs)) {
         const distance = Math.hypot(state.player.x - npc.x, state.player.z - npc.z);
         if (npc.health <= 0) { npc.state = "defeated"; continue; }
@@ -281,7 +296,51 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       }
       return api.snapshot();
     },
-    createVehicle({ id = "vehicle", acceleration = 0.08, maxSpeed = 1.2, turnRate = 0.06 } = {}) {
+    earnCurrency(amount) {
+      const value = Math.floor(finite(amount));
+      if (value <= 0 || value > 100000000) return { ok: false, reason: "invalid-currency-amount" };
+      state.currency += value;
+      emit("currency-earned", { amount: value });
+      return { ok: true, currency: state.currency };
+    },
+    trade({ itemId, quantity = 1, unitPrice = 1, side = "buy" } = {}) {
+      const item = clean(itemId, 80), amount = Math.floor(finite(quantity, 1)), price = Math.floor(finite(unitPrice, 1));
+      if (!item || amount < 1 || amount > 999 || price < 1 || price > 1000000 || !["buy", "sell"].includes(side)) return { ok: false, reason: "invalid-trade" };
+      const total = amount * price;
+      if (side === "buy") {
+        if (state.currency < total) return { ok: false, reason: "insufficient-currency" };
+        state.currency -= total; api.collect(item, amount);
+      } else {
+        if ((state.inventory[item] || 0) < amount) return { ok: false, reason: "insufficient-items" };
+        state.inventory[item] -= amount;
+        if (!state.inventory[item]) delete state.inventory[item];
+        state.currency += total;
+      }
+      emit("trade-completed", { itemId: item, quantity: amount, total, side });
+      return { ok: true, currency: state.currency, inventory: copy(state.inventory) };
+    },
+    buildStructure({ id, x = 0, z = 0, cost = {} } = {}) {
+      const key = clean(id, 80), px = clamp(finite(x), -radius, radius), pz = clamp(finite(z), -radius, radius);
+      const costs = Object.entries(cost).map(([item, quantity]) => [clean(item, 80), Math.floor(finite(quantity, -1))]);
+      if (!key || state.structures.some(item => item.id === key) || !costs.length || costs.some(([item, quantity]) => !item || quantity < 1 || (state.inventory[item] || 0) < quantity)) return { ok: false, reason: "invalid-structure-or-missing-resources" };
+      if (state.structures.some(item => Math.hypot(item.x - px, item.z - pz) < 1.5)) return { ok: false, reason: "placement-overlap" };
+      for (const [item, quantity] of costs) {
+        state.inventory[item] -= quantity;
+        if (!state.inventory[item]) delete state.inventory[item];
+      }
+      const structure = { id: key, x: px, z: pz, builtAtTick: state.tick };
+      state.structures.push(structure);
+      emit("structure-built", { id: key, x: px, z: pz });
+      return { ok: true, structure: copy(structure) };
+    },
+    applyStatusEffect({ id, duration = 1, damagePerTick = 0, healingPerTick = 0 } = {}) {
+      const key = clean(id, 80), remaining = clamp(finite(duration), 0, 100000), damage = clamp(finite(damagePerTick), 0, 10000), healing = clamp(finite(healingPerTick), 0, 10000);
+      if (!key || remaining <= 0 || (!damage && !healing) || (damage && healing)) return { ok: false, reason: "invalid-status-effect" };
+      state.statusEffects[key] = { id: key, remaining, damagePerTick: damage, healingPerTick: healing };
+      emit("status-effect-applied", { id: key, duration: remaining });
+      return { ok: true, effect: copy(state.statusEffects[key]) };
+    },
+        createVehicle({ id = "vehicle", acceleration = 0.08, maxSpeed = 1.2, turnRate = 0.06 } = {}) {
       state.vehicle = { id: clean(id, 80), speed: 0, heading: 0, x: state.player.x, z: state.player.z, acceleration: clamp(finite(acceleration, 0.08), 0.001, 2), maxSpeed: clamp(finite(maxSpeed, 1.2), 0.05, 20), turnRate: clamp(finite(turnRate, 0.06), 0.001, 1), occupied: false };
       emit("vehicle-created", { id: state.vehicle.id });
       return copy(state.vehicle);
