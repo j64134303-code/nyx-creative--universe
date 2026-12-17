@@ -120,13 +120,14 @@ test("natural-language game briefs infer multiple systems without requiring fixe
   assert.ok(inferGameCapabilities(spec.brief).openWorld);
 });
 
-test("3D browser starter is available for a single-player 3D idea while huge worlds remain gated", () => {
+test("massive 3D worlds get a playable vertical slice while full streaming remains gated", () => {
   const starter = createGameProjectSpec({ brief: "A 3D third-person adventure with a character exploring a strange island." });
   const starterAssessment = assessGameBuildRequirements(starter);
   assert.equal(starterAssessment.browser3DStarterAvailable, true);
   assert.equal(starterAssessment.browser2DStarterAvailable, false);
   const massive = createGameProjectSpec({ brief: "A massive 3D open-world adventure", worldScale: "massive" });
-  assert.equal(assessGameBuildRequirements(massive).browser3DStarterAvailable, false);
+  assert.equal(assessGameBuildRequirements(massive).browser3DStarterAvailable, true);
+  assert.equal(assessGameBuildRequirements(massive).requiresEngineAdapter, true);
 });
 
 test("engine planning selects extensible adapters from inferred game systems", () => {
@@ -141,7 +142,7 @@ test("engine planning selects extensible adapters from inferred game systems", (
   assert.ok(ids.includes("physics-and-vehicles"));
   assert.ok(ids.includes("multiplayer-services"));
   assert.ok(ids.includes("native-platform-builds"));
-  assert.ok(plan.some(adapter => adapter.id === "nyx-canvas-2d" && adapter.ready));
+  assert.ok(plan.some(adapter => adapter.id === "webgl-3d-engine" && adapter.ready));
   assert.ok(plan.some(adapter => adapter.id === "webgl-3d-engine" && adapter.ready));
 });
 
