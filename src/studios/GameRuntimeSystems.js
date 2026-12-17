@@ -196,10 +196,10 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       emit("player-healed", { healing });
       return { ok: true, health: state.player.health };
     },
-    spawnNpc({ id, x = 0, z = 0, behaviour = "patrol", alertRadius = 8, health = 30 } = {}) {
+    spawnNpc({ id, x = 0, z = 0, behaviour = "patrol", alertRadius = 8, health = 30, loot = {}, experienceReward = 10 } = {}) {
       const key = clean(id, 80);
       if (!key || state.npcs[key]) return { ok: false, reason: "invalid-or-duplicate-npc" };
-      state.npcs[key] = { id: key, x: clamp(finite(x), -radius, radius), z: clamp(finite(z), -radius, radius), behaviour: ["idle", "patrol", "guard", "aggressive", "flee"].includes(behaviour) ? behaviour : "patrol", alertRadius: clamp(finite(alertRadius, 8), 1, 100), health: clamp(finite(health, 30), 1, 10000), state: "idle", loot: {}, experienceReward: 10 };
+      state.npcs[key] = { id: key, x: clamp(finite(x), -radius, radius), z: clamp(finite(z), -radius, radius), behaviour: ["idle", "patrol", "guard", "aggressive", "flee"].includes(behaviour) ? behaviour : "patrol", alertRadius: clamp(finite(alertRadius, 8), 1, 100), health: clamp(finite(health, 30), 1, 10000), state: "idle", loot: Object.fromEntries(Object.entries(loot && typeof loot === "object" ? loot : {}).map(([item, quantity]) => [clean(item, 80), Math.max(0, Math.floor(finite(quantity)))]).filter(([item, quantity]) => item && quantity > 0)), experienceReward: Math.max(0, Math.floor(finite(experienceReward, 10))) };
       emit("npc-spawned", { id: key });
       return { ok: true, npc: copy(state.npcs[key]) };
     },
