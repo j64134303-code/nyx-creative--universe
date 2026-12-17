@@ -252,11 +252,12 @@ export function createCommonsArchiveMediaProvider(fallback: ResearchDiscoveryPro
   return {
     async discover(request: ResearchRequest): Promise<DiscoveredSource[]> {
       if (!request.domain.startsWith("existing_")) return fallback.discover(request);
-      const [commonsItems, archiveItems] = await Promise.all([
+      const [commonsItems, archiveItems, audioItems] = await Promise.all([
         commons(request).catch(() => []),
-        archiveVideos(request).catch(() => [])
+        archiveVideos(request).catch(() => []),
+        openverseAudio(request).catch(() => [])
       ]);
-      return [...commonsItems, ...archiveItems].map(item => item.source)
+      return [...commonsItems, ...archiveItems, ...audioItems].map(item => item.source)
         .sort((a,b) => b.candidateRelevance - a.candidateRelevance);
     },
     async inspect(source: DiscoveredSource, request: ResearchRequest): Promise<InspectedSource> {
