@@ -99,6 +99,7 @@ export async function runNYXRequest(input:{
   });
   if(prepared.status!=="ready")return prepared;
   const {intent,plan,planReview}=prepared;
+  const runId=plan.runId;
   const projectId=await ensureProjectForRun(input.client,input.userId,input.projectId,intent.goal);
   const persisted=await persistRunPlan(input.client,{userId:input.userId,projectId,requestText:input.message,plan});
   await updateRunStatus(input.client,input.userId,runId,"running");
