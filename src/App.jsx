@@ -889,7 +889,7 @@ export default function App() {
           content: responseText,
           metadata: {
             provider: useNYXBrain?"NYX Brain":result.provider||null,
-            model: useNYXBrain?result.brainVersion||"2.0.0":result.model||null,
+            model: useNYXBrain?result.brainVersion||"2.3.0":result.model||null,
             productionStatus: result.productionStatus||result.status||null,
             runId:result.runId||null
           }
