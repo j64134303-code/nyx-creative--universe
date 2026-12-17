@@ -168,6 +168,104 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     return json({success:true,playbackVerified:true,contentVerified:visual.verified,assessment:contentVerification,runCompleted:allFinished&&visual.verified,assetId,runId},200,headers);
   }
 
+  if(body.action==="confirm_client_execution"||body.action==="fail_client_execution"){
+    const runId=typeof body.runId==="string"?body.runId:"";
+    const operationKey=typeof body.operationKey==="string"?body.operationKey:"";
+    if(!runId||!operationKey)return json({error:"A Brain run and operation key are required."},400,headers);
+    const run=await supabase.from("nyx_brain_runs").select("id,project_id,status").eq("id",runId).eq("user_id",data.user.id).maybeSingle();
+    if(run.error||!run.data)return json({error:"NYX could not find this creator-owned Brain run."},404,headers);
+    const operation=await supabase.from("nyx_brain_operations").select("id,operation_key,result,status")
+      .eq("run_id",runId).eq("operation_key",operationKey).eq("user_id",data.user.id).maybeSingle();
+    if(operation.error||!operation.data)return json({error:"NYX could not find the Film timeline operation for this run."},404,headers);
+    const prior=operation.data.result||{};
+    if(body.action==="fail_client_execution"){
+      const message=typeof body.message==="string"?body.message.slice(0,700):"The browser Film renderer could not complete the MP4 export.";
+      const checks=[...((prior.quality?.checks)||[]).filter((item:any)=>item.name!=="browser_mp4_render"),{name:"browser_mp4_render",passed:false,detail:message}];
+      const updatedResult={...prior,status:"completed",structuredData:{...(prior.structuredData||{}),clientExecutionStatus:"failed",clientExecutionError:message},
+        quality:{passed:false,checks}};
+      const saved=await supabase.from("nyx_brain_operations").update({result:updatedResult})
+        .eq("id",operation.data.id).eq("user_id",data.user.id);
+      if(saved.error)return json({error:"NYX could not record the Film renderer failure."},500,headers);
+      const runUpdate=await supabase.from("nyx_brain_runs").update({status:"partially_completed",finished_at:new Date().toISOString()})
+        .eq("id",runId).eq("user_id",data.user.id);
+      if(runUpdate.error)return json({error:"NYX recorded the timeline but could not update the run status."},500,headers);
+      await supabase.from("nyx_brain_events").insert({run_id:runId,operation_id:operation.data.id,user_id:data.user.id,event_type:"client_execution_failed",payload:{studioId:"film",operationKey,message}});
+      return json({success:true,runId,operationKey,runStatus:"partially_completed",message},200,headers);
+    }
+    const assetId=typeof body.assetId==="string"?body.assetId:"";
+    if(!assetId)return json({error:"The saved MP4 asset ID is required."},400,headers);
+    const asset=await supabase.from("nyx_project_assets")
+      .select("id,project_id,user_id,storage_bucket,storage_path,file_name,mime_type,size_bytes,metadata,asset_type")
+      .eq("id",assetId).eq("user_id",data.user.id).eq("project_id",run.data.project_id).maybeSingle();
+    if(asset.error||!asset.data)return json({error:"NYX could not verify ownership of the rendered MP4."},404,headers);
+    const metadata=asset.data.metadata||{};
+    if(asset.data.mime_type!=="video/mp4"||asset.data.asset_type!=="video"||
+      metadata.productionRunId!==runId||metadata.playbackVerified!==true||
+      metadata.playbackVerification!=="browser-decoded-and-seeked"){
+      return json({error:"The MP4 has not passed the Film browser playback and production-run checks."},409,headers);
+    }
+    if(!asset.data.storage_bucket||!asset.data.storage_path||!Number(asset.data.size_bytes)||Number(asset.data.size_bytes)>50*1024*1024){
+      return json({error:"The rendered MP4 is missing a valid private storage reference or exceeds the project asset limit."},409,headers);
+    }
+    const downloaded=await supabase.storage.from(asset.data.storage_bucket).download(asset.data.storage_path);
+    if(downloaded.error||!downloaded.data)return json({error:"NYX could not reopen the rendered MP4 from Project Files."},409,headers);
+    const bytes=new Uint8Array(await downloaded.data.arrayBuffer());
+    const ascii=(offset:number,length:number)=>String.fromCharCode(...bytes.slice(offset,offset+length));
+    const mp4Signature=bytes.length>=16&&ascii(4,4)==="ftyp"&&
+      (ascii(0,4)==="\0\0\0\x18"||Number(asset.data.size_bytes)===bytes.byteLength);
+    if(bytes.byteLength!==Number(asset.data.size_bytes)||!mp4Signature||!bytes.some((value,index)=>index<bytes.length-4&&ascii(index,4)==="mdat")){
+      return json({error:"The saved file failed MP4 container, media-data or storage readback validation."},422,headers);
+    }
+    const signed=await supabase.storage.from(asset.data.storage_bucket).createSignedUrl(asset.data.storage_path,3600,{download:asset.data.file_name});
+    if(signed.error||!signed.data?.signedUrl)return json({error:"The MP4 is saved, but NYX could not create a working download reference."},500,headers);
+    const now=new Date().toISOString();
+    const checks=[
+      {name:"browser_mp4_render",passed:true,detail:"The Film editor decoded a playable frame and completed its browser seek check."},
+      {name:"mp4_container_signature",passed:true,detail:"The saved file contains a valid MP4 ftyp header and media data."},
+      {name:"private_storage_readback",passed:true,detail:"The MP4 was reopened from private storage and its byte size matched."},
+      {name:"download_reference",passed:true,detail:"A signed MP4 download reference was created."}
+    ];
+    const existing=await supabase.from("nyx_brain_deliverables").select("id").eq("project_asset_id",assetId).eq("user_id",data.user.id).maybeSingle();
+    if(existing.error)return json({error:"NYX could not check for an existing Film deliverable record."},500,headers);
+    if(!existing.data){
+      const manifest=await supabase.from("nyx_brain_deliverables").insert({
+        run_id:runId,operation_id:operation.data.id,project_asset_id:assetId,user_id:data.user.id,studio_id:"film",
+        deliverable_kind:"video",title:asset.data.file_name,mime_type:"video/mp4",storage_bucket:asset.data.storage_bucket,
+        storage_path:asset.data.storage_path,byte_size:bytes.byteLength,
+        provenance:{sourceOperationKey:operationKey,studioId:"film",sourceType:"rendered",checks:["browser_decode","browser_seek","mp4_signature","storage_readback"]},
+        verification:{passed:true,complete:true,checks,verifiedAt:now},
+        preview_metadata:{supported:true,durationSeconds:Number(metadata.durationSeconds||0)},
+        import_metadata:{mimeType:"video/mp4",fileName:asset.data.file_name},
+        download_metadata:{fileName:asset.data.file_name,verified:true}
+      });
+      if(manifest.error)return json({error:"The MP4 passed verification, but NYX could not save its deliverable manifest."},500,headers);
+    }
+    const assetRecord={id:assetId,ownerUserId:data.user.id,projectId:asset.data.project_id,kind:"video",title:asset.data.file_name,
+      mimeType:"video/mp4",storagePath:asset.data.storage_path,byteSize:bytes.byteLength,metadata,
+      provenance:{sourceOperationId:operationKey,studioId:"film",sourceType:"rendered"},verification:{passed:true,checks}};
+    const priorAssets=Array.isArray(prior.assets)?prior.assets:[];
+    const priorDeliveries=Array.isArray(prior.deliveries)?prior.deliveries:[];
+    const updatedResult={...prior,status:"completed",assets:[...priorAssets.filter((item:any)=>item.id!==assetId),assetRecord],
+      deliveries:[...priorDeliveries.filter((item:any)=>item.assetId!==assetId),{assetId,previewUrl:signed.data.signedUrl,downloadUrl:signed.data.signedUrl,
+        expiresAt:new Date(Date.now()+3600*1000).toISOString(),import:{storageBucket:asset.data.storage_bucket,storagePath:asset.data.storage_path,mimeType:"video/mp4",byteSize:bytes.byteLength}}],
+      structuredData:{...(prior.structuredData||{}),clientExecutionStatus:"completed",mp4AssetId:assetId,mp4DownloadReference:signed.data.signedUrl},
+      quality:{passed:true,checks:[...((prior.quality?.checks)||[]).filter((item:any)=>item.name!=="browser_mp4_render"),...checks]}};
+    const operationUpdate=await supabase.from("nyx_brain_operations").update({status:"completed",result:updatedResult,error:null,finished_at:now})
+      .eq("id",operation.data.id).eq("user_id",data.user.id);
+    if(operationUpdate.error)return json({error:"NYX could not attach the verified MP4 to its Brain operation."},500,headers);
+    const statuses=await supabase.from("nyx_brain_operations").select("status").eq("run_id",runId).eq("user_id",data.user.id);
+    if(statuses.error)return json({error:"The MP4 was verified, but NYX could not finalize the run status."},500,headers);
+    const allFinished=(statuses.data||[]).every((item:any)=>["completed","skipped"].includes(item.status));
+    const hasFailures=(statuses.data||[]).some((item:any)=>["failed","blocked"].includes(item.status));
+    const runStatus=allFinished&&!hasFailures?"completed":"partially_completed";
+    const runUpdate=await supabase.from("nyx_brain_runs").update({status:runStatus,finished_at:now}).eq("id",runId).eq("user_id",data.user.id);
+    if(runUpdate.error)return json({error:"The MP4 was verified, but NYX could not finalize the run status."},500,headers);
+    await supabase.from("nyx_brain_events").insert({run_id:runId,operation_id:operation.data.id,user_id:data.user.id,event_type:"client_execution_verified",
+      payload:{studioId:"film",operationKey,assetId,byteSize:bytes.byteLength,runStatus}});
+    if(runStatus==="completed")await supabase.from("nyx_brain_events").insert({run_id:runId,user_id:data.user.id,event_type:"run_completed",payload:{status:runStatus,finalDeliverable:"video/mp4"}});
+    return json({success:true,runId,operationKey,assetId,runStatus,downloadUrl:signed.data.signedUrl,checks},200,headers);
+  }
+
   const attachments=Array.isArray(body.attachments)?body.attachments.slice(0,12).filter((item:any)=>item&&typeof item==="object").map((item:any)=>({
     name:typeof item.name==="string"?item.name.slice(0,120):"voice-note",
     mimeType:typeof item.mimeType==="string"?item.mimeType.slice(0,120):"",
