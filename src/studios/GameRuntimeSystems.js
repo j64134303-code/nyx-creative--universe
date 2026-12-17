@@ -32,7 +32,8 @@ export const GAME_RUNTIME_SYSTEMS = Object.freeze([
 export function inferGameRuntimeSystems(spec = {}) {
   const mechanics = Array.isArray(spec.coreMechanics) ? spec.coreMechanics : spec.coreMechanics ? [spec.coreMechanics] : [];
   const genres = Array.isArray(spec.genres) ? spec.genres : spec.genres ? [spec.genres] : [];
-  const text = [spec.brief, spec.title, ...mechanics, ...genres].join(" ").toLowerCase();
+  const features = Array.isArray(spec.features) ? spec.features : spec.features ? [spec.features] : [];
+  const text = [spec.brief, spec.title, ...mechanics, ...genres, ...features].join(" ").toLowerCase();
   const has = pattern => pattern.test(text);
   const capabilities = spec.capabilities || {};
   const systems = ["world-state", "player-controller", "objectives-and-quests", "inventory-and-equipment", "save-and-restore"];
