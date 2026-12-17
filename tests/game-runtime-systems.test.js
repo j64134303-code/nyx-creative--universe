@@ -112,3 +112,29 @@ test("versioned saves restore state and reject malformed save data", () => {
   assert.equal(restored.snapshot().inventory.key, 1);
   assert.equal(restored.load({ schemaVersion: 99 }).ok, false);
 });
+
+test("branching dialogue hides gated choices and applies safe world-state actions", () => {
+  const game = createGameRuntime();
+  game.collect("old-key", 1);
+  const registered = game.registerDialogue({
+    id: "gatekeeper",
+    start: "arrival",
+    nodes: {
+      arrival: {
+        text: "The gatekeeper studies the key.",
+        choices: [
+          { id: "show-key", text: "Show the old key", requires: { items: { "old-key": 1 } }, next: "open", actions: [{ type: "set-flag", key: "gate-open", value: true }, { type: "give-item", itemId: "map-fragment", quantity: 1 }] },
+          { id: "force-entry", text: "Force the gate", next: null, actions: [{ type: "set-flag", key: "gate-open", value: false }] }
+        ]
+      },
+      open: { text: "The gate opens.", choices: [] }
+    }
+  });
+  assert.equal(registered.ok, true);
+  const start = game.startDialogue("gatekeeper");
+  assert.equal(start.node.choices.length, 2);
+  assert.equal(game.chooseDialogue("show-key").node.text, "The gate opens.");
+  assert.equal(game.snapshot().world.flags["gate-open"], true);
+  assert.equal(game.snapshot().inventory["map-fragment"], 1);
+  assert.equal(game.chooseDialogue("force-entry").ok, false);
+});
