@@ -122,15 +122,13 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       if (!entries.length || !Object.keys(outputs).length || entries.some(([key, amount]) => !key || amount < 1 || (state.inventory[key] || 0) < amount)) {
         return { ok: false, reason: "missing-or-invalid-crafting-resources" };
       }
+      const outputEntries = Object.entries(outputs).map(([key, rawAmount]) => [clean(key, 80), Math.floor(finite(rawAmount, -1))]);
+      if (outputEntries.some(([item, amount]) => !item || amount < 1 || amount > 999)) return { ok: false, reason: "invalid-crafting-output" };
       for (const [key, amount] of entries) {
         state.inventory[key] -= amount;
         if (!state.inventory[key]) delete state.inventory[key];
       }
-      for (const [key, rawAmount] of Object.entries(outputs)) {
-        const amount = Math.floor(finite(rawAmount, -1)), item = clean(key, 80);
-        if (!item || amount < 1 || amount > 999) return { ok: false, reason: "invalid-crafting-output" };
-        state.inventory[item] = (state.inventory[item] || 0) + amount;
-      }
+      for (const [item, amount] of outputEntries) state.inventory[item] = (state.inventory[item] || 0) + amount;
       emit("item-crafted", { recipeId: id });
       return { ok: true, inventory: copy(state.inventory) };
     },
