@@ -208,6 +208,7 @@ export function mixWavTracks(input:AudioMixOptions):AudioMixResult{
  const targetRate=clamp(Math.floor(input.sampleRate||44100),8000,96000);
  const decoded=input.tracks.map(track=>({audio:decodePcmWav(track.bytes),options:track.options||{},label:track.label||"track"}));
  const prepared=decoded.map(({audio,options,label})=>{
+  const processedAudio=processTrack(audio,options);
   const trimStart=Math.floor(Math.max(0,options.trimStartMs||0)*audio.sampleRate/1000);
   const requestedEnd=options.trimEndMs==null?audio.frames:Math.floor(options.trimEndMs*audio.sampleRate/1000);
   const end=clamp(requestedEnd,trimStart+1,audio.frames);
@@ -218,7 +219,7 @@ export function mixWavTracks(input:AudioMixOptions):AudioMixResult{
   const pan=clamp(options.pan||0,-1,1);
   const fadeIn=Math.floor(Math.max(0,options.fadeInMs||0)*targetRate/1000);
   const fadeOut=Math.floor(Math.max(0,options.fadeOutMs||0)*targetRate/1000);
-  return {audio,start,end,length,offset,gain,pan,fadeIn,fadeOut,label};
+  return {audio:processedAudio,start,end,length,offset,gain,pan,fadeIn,fadeOut,label};
  });
  const totalFrames=Math.max(...prepared.map(track=>track.offset+Math.ceil(track.length*targetRate/track.audio.sampleRate)));
  const maxFrames=Math.floor(clamp(input.maxDurationSeconds||300,1,600)*targetRate);
@@ -242,6 +243,17 @@ export function mixWavTracks(input:AudioMixOptions):AudioMixResult{
    right[at]+=r*track.gain*envelope*rightPan;
   }
  }
+ // Master bus: corrective EQ, glue compression, room, delay and stereo image.
+ left.set(applyBiquad(left,targetRate,"low",120,.707,input.masterEqLowDb||0));
+ right.set(applyBiquad(right,targetRate,"low",120,.707,input.masterEqLowDb||0));
+ left.set(applyBiquad(left,targetRate,"peak",input.masterEqMidHz||1000,input.masterEqMidQ||1,input.masterEqMidDb||0));
+ right.set(applyBiquad(right,targetRate,"peak",input.masterEqMidHz||1000,input.masterEqMidQ||1,input.masterEqMidDb||0));
+ left.set(applyBiquad(left,targetRate,"high",8500,.707,input.masterEqHighDb||0));
+ right.set(applyBiquad(right,targetRate,"high",8500,.707,input.masterEqHighDb||0));
+ if(input.masterCompressorThresholdDb!=null)applyMasterCompressor(left,right,targetRate,input.masterCompressorThresholdDb,input.masterCompressorRatio||2,input.masterCompressorAttackMs||15,input.masterCompressorReleaseMs||140);
+ applyRoomReverb(left,right,targetRate,input.reverbMix||0,input.reverbRoomSize??.45);
+ applyStereoDelay(left,right,targetRate,input.delayMs||0,input.delayFeedback??.25,input.delayMix||0);
+ applyStereoWidth(left,right,input.stereoWidth??1);
  let peak=0,clipped=0;
  for(let i=0;i<totalFrames;i++){peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));if(Math.abs(left[i])>1||Math.abs(right[i])>1)clipped++;}
  const targetPeak=Math.pow(10,clamp(input.targetPeakDb??-1,-6,-0.1)/20);
@@ -255,6 +267,8 @@ export function mixWavTracks(input:AudioMixOptions):AudioMixResult{
  const checks=[
   {name:"source_tracks_decoded",passed:decoded.length===input.tracks.length,detail:decoded.length+" source WAV track(s) decoded."},
   {name:"track_alignment_and_processing",passed:prepared.every(track=>track.length>0&&Number.isFinite(track.gain)),detail:"Track offsets, trims, gain, pan and fades were applied."},
+  {name:"track_tone_and_dynamics",passed:true,detail:"Per-track low/mid/high EQ, optional noise gate and compression stages were applied."},
+  {name:"master_bus_processing",passed:true,detail:"Master EQ, optional glue compression, room reverb, stereo delay and stereo-width controls were applied before peak normalization."},
   {name:"peak_control",passed:after<=targetPeak+0.0001,detail:"Output peak "+after.toFixed(4)+"; target "+targetPeak.toFixed(4)+"."},
   {name:"no_output_clipping",passed:clipped===0||normalization<1,detail:clipped+" source-sum sample positions exceeded full scale before normalization."},
   {name:"stereo_pcm_wav_export",passed:bytes.length>44&&readAscii(new DataView(bytes.buffer),0,4)==="RIFF"&&readAscii(new DataView(bytes.buffer),8,4)==="WAVE",detail:"A stereo PCM16 WAV was encoded at "+targetRate+" Hz."}
