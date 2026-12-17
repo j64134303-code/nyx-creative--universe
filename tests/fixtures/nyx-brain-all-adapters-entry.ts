@@ -1,6 +1,7 @@
 import {registerStudioAdapter,listRegisteredAdapters,listRuntimeCapabilities} from "../../supabase/functions/nyx-brain/adapter-registry.ts";
 import {combineStudioAdapters} from "../../supabase/functions/nyx-brain/composite-adapter.ts";
 import {createStudioArtifactAdapters} from "../../supabase/functions/nyx-brain/studio-artifact-adapters.ts";
+import {createFilmTimelineAdapter} from "../../supabase/functions/nyx-brain/film-timeline-adapter.ts";
 import {createFilmRetrievalAdapter} from "../../supabase/functions/nyx-brain/film-retrieval-adapter.ts";
 import {createAudioRetrievalAdapter} from "../../supabase/functions/nyx-brain/audio-retrieval-adapter.ts";
 import {createAudioProductionAdapter,createMusicMasteringAdapter} from "../../supabase/functions/nyx-brain/audio-production-adapters.ts";
@@ -16,7 +17,7 @@ import {createResearchAdapter} from "../../supabase/functions/nyx-brain/research
 const artifacts=createStudioArtifactAdapters();
 const byStudio=new Map(artifacts.map(adapter=>[adapter.studioId,adapter]));
 const adapters=[
- combineStudioAdapters(createFilmRetrievalAdapter(),byStudio.get("film")),
+ combineStudioAdapters(createFilmRetrievalAdapter(),byStudio.get("film"),createFilmTimelineAdapter()),
  combineStudioAdapters(createMusicCompositionAdapter(),createMusicMasteringAdapter()),
  combineStudioAdapters(byStudio.get("books"),createBookEpubAdapter()),
  createVoiceAdapter("test-provider-key"),
