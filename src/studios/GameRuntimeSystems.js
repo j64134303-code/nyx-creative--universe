@@ -69,7 +69,11 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     npcs: {},
     vehicle: null,
     world: { radius, discoveredRegions: ["0:0"], flags: {} },
-    events: []
+    events: [],
+    dialogue: null,
+    currency: 0,
+    structures: [],
+    statusEffects: {}
   };
   const emit = (type, detail = {}) => {
     state.events.push({ tick: state.tick, type, detail: copy(detail) });
