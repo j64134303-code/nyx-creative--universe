@@ -1,6 +1,7 @@
 import type { StudioAdapter, StudioExecutionContext, StudioOperationResult, StudioCapability } from "./contracts.ts";
 import { getStudioCapabilities } from "./studio-catalog.ts";
 import { saveVerifiedAsset } from "./deliverables.ts";
+import { decodePcmWav } from "./audio-dsp.ts";
 import { researchForStudio, type ResearchDiscoveryService } from "./research-discovery.ts";
 
 type MusicModel = {
@@ -91,14 +92,14 @@ export function createMusicCompositionAdapter():StudioAdapter{
    }
    const score=await model.generateMusicScore({goal:ctx.intent.goal,constraints:{...ctx.operation.inputs,creatorConstraints:ctx.intent.constraints},researchEvidence:evidence});
    const bytes=renderMusicWav(score);if(bytes.length<44||String.fromCharCode(...bytes.slice(0,4))!=="RIFF"||String.fromCharCode(...bytes.slice(8,12))!=="WAVE")return failure(ctx,"MUSIC_RENDER_INVALID","NYX did not produce a valid WAV file.");
-   const checks=[{name:"original_note_arrangement",passed:score.events.length>=8,detail:score.events.length+" note events rendered."},{name:"wav_file_signature",passed:true,detail:"Valid RIFF/WAVE PCM file."},{name:"duration",passed:score.durationSeconds>=5&&score.durationSeconds<=60,detail:score.durationSeconds+" seconds."}];
+   const decoded=decodePcmWav(bytes);let peak=0;for(const channel of decoded.samples)for(const sample of channel)peak=Math.max(peak,Math.abs(sample));const instruments=[...new Set(score.events.map(event=>event.instrument||"piano"))];const checks=[{name:"original_note_arrangement",passed:score.events.length>=8,detail:score.events.length+" original note events rendered."},{name:"instrument_timbres",passed:instruments.length>=1,detail:instruments.join(", ")+" procedural timbre(s) rendered."},{name:"stereo_pcm_decode",passed:decoded.channels===2&&decoded.sampleRate===44100,detail:"Decoded "+decoded.channels+" channel(s) at "+decoded.sampleRate+" Hz."},{name:"peak_headroom",passed:peak<=.9,detail:"Decoded peak "+peak.toFixed(4)+"; output target is at or below -0.9 dBFS."},{name:"duration",passed:score.durationSeconds>=5&&score.durationSeconds<=60,detail:score.durationSeconds+" seconds."}];
    const saved=await saveVerifiedAsset(ctx.services?.client,{userId:ctx.userId,projectId:ctx.projectId,runId:ctx.runId,operationId:ctx.operation.id,studioId:"music",kind:ctx.operation.outputContract.kind,title:score.title,fileName:"nyx-original-composition.wav",mimeType:"audio/wav",bytes,
-    metadata:{generator:"nyx-procedural-music-renderer",tempo:score.tempo,durationSeconds:score.durationSeconds,noteEvents:score.events.length,sampleRate:44100,channels:2,encoding:"PCM16"},
+    metadata:{generator:"nyx-procedural-music-renderer",tempo:score.tempo,durationSeconds:score.durationSeconds,noteEvents:score.events.length,sampleRate:44100,channels:2,instruments,peak,encoding:"PCM16"},
     provenance:{sourceOperationId:ctx.operation.id,studioId:"music",sourceType:"generated",checks:["original_composition","wav_render"]},verificationChecks:checks});
    const delivery={assetId:saved.asset.id,previewUrl:saved.previewUrl,downloadUrl:saved.downloadUrl,expiresAt:saved.expiresAt,import:saved.import};
    const quality=[...checks,{name:"storage_readback",passed:true,detail:"Saved WAV was reopened and hash-verified."},{name:"download_reference",passed:true,detail:"Signed audio download is available."}];
    return {operationId:ctx.operation.id,studioId:"music",status:"completed",summary:"NYX Music composed and saved a playable WAV file.",assets:[saved.asset],deliveries:[delivery],
-    structuredData:{tempo:score.tempo,durationSeconds:score.durationSeconds,noteEvents:score.events.length,preview_reference:saved.previewUrl,download_reference:saved.downloadUrl,import_reference:saved.import,verification_report:{passed:true,checks:quality}},
+    structuredData:{tempo:score.tempo,durationSeconds:score.durationSeconds,noteEvents:score.events.length,instruments,channels:2,sampleRate:44100,peak,preview_reference:saved.previewUrl,download_reference:saved.downloadUrl,import_reference:saved.import,verification_report:{passed:true,checks:quality}},
     quality:{passed:true,checks:quality},startedAt,finishedAt:new Date().toISOString()};
   }catch(error){const message=error instanceof Error?error.message:"Music render failed.";return {...failure(ctx,"MUSIC_RENDER_FAILED",message),error:{code:"MUSIC_RENDER_FAILED",message,retryable:/network|timeout|429|503/i.test(message)}};}},
   async verify(result){const valid=result.assets.length>0&&result.assets.every(asset=>asset.verification.passed)&&Boolean(result.deliveries?.[0]?.downloadUrl);return {...result,quality:{passed:result.quality.passed&&valid,checks:[...result.quality.checks,{name:"music_download_gate",passed:valid,detail:valid?"Verified WAV and download reference exist.":"A verified WAV download is required."}]}};},
