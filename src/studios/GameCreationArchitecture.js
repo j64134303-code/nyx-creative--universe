@@ -30,7 +30,7 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
 });
 
 const GENRE_HINTS = Object.freeze([
-  [/\b(open.?world|sandbox|free.?roam|explore|exploration)\b/i, "open-world"],
+  [/\b(gta|grand theft auto|open.?world|sandbox|free.?roam|explore|exploration)\b/i, "open-world"],
   [/\b(shoot|shooter|gunfight|firefight|combat|battle|weapon)\b/i, "shooter"],
   [/\b(surviv|zombie|monster|creature|horror|escape|last.?one)\b/i, "survival"],
   [/\b(rac(e|ing)|drift|cars?|motorbike|vehicles?)\b/i, "racing"],
@@ -53,11 +53,11 @@ export function inferGameCapabilities(brief = "", input = {}) {
   const source = [brief, ...(Array.isArray(input.mechanics) ? input.mechanics : [input.mechanics || ""]), ...(Array.isArray(input.features) ? input.features : [input.features || ""])].join(" ");
   const has = pattern => pattern.test(source);
   return {
-    threeDimensional: Boolean(input.requires3D) || has(/\b(3d|first.?person|third.?person|over.?the.?shoulder|realistic.?world|open.?world|massive world|large world)\b/i),
-    openWorld: has(/\b(open.?world|massive world|large world|free.?roam|seamless world)\b/i),
+    threeDimensional: Boolean(input.requires3D) || has(/\b(3d|gta|grand theft auto|first.?person|third.?person|over.?the.?shoulder|realistic.?world|open.?world|massive world|large world)\b/i),
+    openWorld: has(/\b(gta|grand theft auto|open.?world|massive world|large world|free.?roam|seamless world)\b/i),
     multiplayer: Boolean(input.multiplayer) || has(/\b(multiplayer|co.?op|cooperative|online match|players together|with friends|play together)\b/i),
-    combat: has(/\b(combat|fight|battle|shooter|weapon|enemy|boss)\b/i),
-    vehicles: has(/\b(vehicle|cars?|trucks?|motorbikes?|aircraft|spaceships?|boats?|driving|racing)\b/i),
+    combat: has(/\b(gta|grand theft auto|combat|fight|battle|shooter|weapon|enemy|boss|gang)\b/i),
+    vehicles: has(/\b(gta|grand theft auto|vehicle|cars?|trucks?|motorbikes?|aircraft|spaceships?|boats?|driving|racing)\b/i),
     narrative: has(/\b(story|series|movie|film|episode|character choice|branching|dialogue)\b/i),
     simulation: has(/\b(simulat|economy|ecosystem|management|city.?build|farming|physics)\b/i),
     rhythm: has(/\b(music|song|rhythm|dance|beat)\b/i),
@@ -289,6 +289,8 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
     "3. Build a playable vertical slice using real game systems, not a design-only placeholder.",
     "4. Test controls, objectives, edge cases, performance, accessibility and save/load behaviour.",
     "5. Produce a release candidate, player guide, platform package and publishing handoff.",
+    "",
+    "- Treat named games as high-level genre references only; create original characters, maps, missions, assets and story unless the creator has the necessary adaptation rights.",
     "",
     "## Adaptability rule",
     "Do not reject a novel game idea because its genre or mechanics are not in a fixed list. Preserve the creator's brief, infer the required systems, select or request the appropriate engine adapters, and report exactly what can be built now versus what still needs implementation or external services."
