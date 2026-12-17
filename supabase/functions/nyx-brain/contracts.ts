@@ -203,6 +203,7 @@ export interface PlannerModel {
     history: Array<{ role: "user" | "assistant"; content: string }>;
     availableStudios: StudioCapability[];
     relevantProjectContext?: string;
+    activeStudioId?: StudioId;
   }): Promise<IntentFrame>;
   plan(input: {
     intent: IntentFrame;
