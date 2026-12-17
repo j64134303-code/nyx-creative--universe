@@ -2052,6 +2052,31 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
 
   useEffect(() => {
     if (!assetsReady || !autoCommand?.id || !autoCommand.autoDirector || shotAnalysisStartedRef.current === autoCommand.id) return;
+    if (autoCommand.brainRunId && Array.isArray(autoCommand.scenePlan) && autoCommand.scenePlan.length) {
+      const sourceIds = new Set(autoCommand.scenePlan.map(scene => scene.sourceAssetId).filter(Boolean));
+      const pendingDurations = assets.some(asset => sourceIds.has(asset.id) && asset.asset_type === "video" &&
+        !Object.prototype.hasOwnProperty.call(verifiedVideoDurations, asset.id));
+      if (pendingDurations) return;
+      if (autoTimelineResetRef.current !== autoCommand.id) {
+        autoTimelineResetRef.current = autoCommand.id;
+        setAutoShotWindows({});
+        setAutoShotAnalysisError("");
+        if (!autoCommand.preserveTimeline) {
+          setClips([]);
+          setOverlayLayers([]);
+          setAudioTracks([]);
+          setMusicId("");
+          setCaptions([]);
+          setTitle("");
+          setSubtitle("");
+        }
+      }
+      shotAnalysisStartedRef.current = autoCommand.id;
+      shotAnalysisCompletedRef.current = true;
+      setAutoShotAnalysisCommandId(autoCommand.id);
+      setMessage("NYX's Brain scene plan is ready. Film is assembling the selected footage and procedural scenes.");
+      return;
+    }
     const prompt = String(autoCommand.prompt || "").toLowerCase();
     const requiresVerifiedKenyaFinanceBillEvidence = /\bkenya\b/i.test(prompt) && /\bfinance bill\b/i.test(prompt);
     const sourceVideos = assets.filter(asset =>
