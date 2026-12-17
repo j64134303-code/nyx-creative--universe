@@ -66,6 +66,36 @@ export function inferGameCapabilities(brief = "", input = {}) {
   };
 }
 
+export const GAME_ENGINE_ADAPTER_CATALOG = Object.freeze([
+  { id: "nyx-canvas-2d", label: "NYX browser 2D engine", availability: "connected", capabilities: ["2d-rendering", "keyboard-input", "touch-input", "basic-collision", "single-player", "standalone-html5"] },
+  { id: "webgl-3d-engine", label: "3D rendering and scene engine", availability: "not-connected", capabilities: ["3d-rendering", "camera-rigs", "materials", "lighting", "scene-streaming"] },
+  { id: "physics-and-vehicles", label: "Advanced physics and vehicle simulation", availability: "not-connected", capabilities: ["rigid-body-physics", "vehicle-handling", "destruction", "ragdolls"] },
+  { id: "character-and-animation", label: "Character, rigging and animation pipeline", availability: "not-connected", capabilities: ["skeletal-animation", "motion-capture", "facial-animation", "retargeting"] },
+  { id: "npc-ai-simulation", label: "Advanced NPC AI and world simulation", availability: "not-connected", capabilities: ["behaviour-trees", "navigation-mesh", "schedules", "ecosystems", "dynamic-world-state"] },
+  { id: "multiplayer-services", label: "Online multiplayer and persistent services", availability: "not-connected", capabilities: ["authoritative-networking", "matchmaking", "accounts", "persistent-worlds", "anti-cheat"] },
+  { id: "native-platform-builds", label: "Native mobile, desktop and console packaging", availability: "not-connected", capabilities: ["android", "ios", "windows", "macos", "linux", "console"] },
+  { id: "cinematic-audio-pipeline", label: "Cinematic, dialogue and interactive audio pipeline", availability: "not-connected", capabilities: ["cutscenes", "dialogue-trees", "voice-sync", "adaptive-music", "spatial-audio"] },
+  { id: "custom-gameplay-systems", label: "Custom gameplay and genre-specific systems", availability: "not-connected", capabilities: ["custom-rules", "custom-gameplay-loops", "genre-specific-mechanics", "creator-defined-systems"] }
+]);
+
+export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildRequirements(spec)) {
+  const caps = assessment.detectedCapabilities || spec.capabilities || {};
+  const required = new Set(["nyx-canvas-2d"]);
+  if (caps.threeDimensional || caps.openWorld) required.add("webgl-3d-engine");
+  if (caps.vehicles || caps.simulation) required.add("physics-and-vehicles");
+  if (caps.combat || caps.narrative) required.add("character-and-animation");
+  if (caps.combat || caps.simulation || caps.openWorld) required.add("npc-ai-simulation");
+  if (caps.multiplayer || caps.persistence) required.add("multiplayer-services");
+  if ((spec.targetPlatforms || []).some(platform => platform !== "browser")) required.add("native-platform-builds");
+  if (caps.narrative || caps.rhythm) required.add("cinematic-audio-pipeline");
+  if (assessment.requiresEngineAdapter || (spec.gameMode && !SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode))) required.add("custom-gameplay-systems");
+  return [...required].map(id => GAME_ENGINE_ADAPTER_CATALOG.find(adapter => adapter.id === id)).filter(Boolean).map(adapter => ({
+    ...adapter,
+    required: true,
+    ready: adapter.availability === "connected"
+  }));
+}
+
 export const GAME_EXPERIENCE_TYPES = Object.freeze([
   "traditional-game", "cinematic-interactive-world", "fictional-universe-adaptation",
   "interactive-movie", "interactive-series", "song-driven-experience",
@@ -196,6 +226,7 @@ export function assessGameBuildRequirements(spec = {}) {
 export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildRequirements(spec)) {
   const capabilities = assessment.detectedCapabilities || spec.capabilities || {};
   const yes = value => value ? "Required" : "Optional / not detected";
+  const enginePlan = resolveGameEnginePlan(spec, assessment);
   const rows = [
     ["Core gameplay and player loop", "movement, objectives, progression, feedback, fail/win states"],
     ["World and level systems", "world layout, traversal, encounters, interactables, environmental rules"],
@@ -223,6 +254,9 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
     "",
     "## Detected systems",
     ...Object.entries(capabilities).map(([key, value]) => "- " + key + ": " + yes(value)),
+    "",
+    "## Engine and adapter plan",
+    ...enginePlan.map(adapter => "- " + adapter.label + " — " + (adapter.ready ? "connected" : "required; not connected") + " — " + adapter.capabilities.join(", ")),
     "",
     "## Production workstreams",
     ...rows.map(([name, scope]) => "- [ ] " + name + " — " + scope),
