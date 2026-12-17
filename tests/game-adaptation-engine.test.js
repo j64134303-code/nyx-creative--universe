@@ -76,3 +76,26 @@ test("adaptation input sanitizer removes control characters, collapses whitespac
   assert.doesNotMatch(html, /\u0000|\u0001/);
   assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
 });
+
+test("adaptation engine uses planner-authored branching scenes instead of a fixed generic story", () => {
+  const html = createGameAdaptationHtml({
+    title: "The Last Lighthouse",
+    brief: "A coastal mystery about a keeper who discovers a signal beneath the sea.",
+    scenes: [
+      { id: "shore", title: "The Storm Shore", body: "A strange light flashes beneath the waves.", objective: "Choose how to investigate.", choices: [
+        { id: "dive", label: "Dive below the lighthouse", next: "depths", effect: "courage", result: "You descend into the dark water." },
+        { id: "records", label: "Search the keeper's records", next: "archive", effect: "evidence", result: "You find a hidden map." }
+      ] },
+      { id: "depths", title: "The Sunken Chamber", body: "An ancient signal machine is still active.", ending: true },
+      { id: "archive", title: "The Salt Archive", body: "The records reveal who built the machine.", ending: true }
+    ],
+    startSceneId: "shore"
+  });
+  assert.match(html, /The Storm Shore/);
+  assert.match(html, /The Sunken Chamber/);
+  assert.match(html, /The Salt Archive/);
+  assert.match(html, /Dive below the lighthouse/);
+  assert.match(html, /Search the keeper's records/);
+  assert.match(html, /startSceneId:"shore"/);
+  assert.doesNotMatch(html, /Explore the surroundings/);
+});
