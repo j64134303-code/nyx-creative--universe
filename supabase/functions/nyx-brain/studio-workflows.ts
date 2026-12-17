@@ -47,6 +47,7 @@ export const STUDIO_WORKFLOWS: Record<StudioId, StudioWorkflowDefinition> = {
     studioId:"film",version:1,capabilities:["film.develop","film.retrieve","film.edit_export"],
     stages:[
       s("brief","Interpret film brief","understand","Establish intended audience, format, runtime, aspect ratio, style, story, constraints and required deliverables.",["film_brief"],["brief_complete"]),
+      s("film_research","Research film craft and references","research","Research relevant film scenes, visual language, camera and lighting techniques, editing approaches, production design, locations and distribution or licensing details when useful.",["film_research"],["source_inspection","reference_relevance","rights_disclosed"],["brief"],"if_research_needed",false),
       s("reference_discovery","Find visual and factual references","discover","Find existing footage, visual references or evidence only when the task needs them.",["reference_candidates"],["source_relevance"],["brief"],"if_research_needed",false),
       s("reference_inspection","Inspect and clear references","inspect","Inspect the actual media, confirm relevance, source identity, duration and reuse rights.",["approved_references"],["content_match","duration","rights"],["reference_discovery"],"if_existing_material",false),
       s("development","Develop the production","design","Create treatment, continuity bible, script, scene breakdown, shot list and production plan appropriate to the request.",["production_package"],["story_continuity","brief_alignment"],["brief"]),
