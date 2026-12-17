@@ -1,3 +1,4 @@
+import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameHtml, buildGameFile, GAME_MODES } from "../src/studios/GameStudioEngine.js";
@@ -59,4 +60,15 @@ test("2D survival is a playable browser mode with pursuing enemies and health", 
   assert.match(html, /distance=Math\.max/);
   assert.match(html, /Health: /);
   assert.match(html, /Survival ended/);
+});
+
+test("3D browser engine exports a standalone WebGL prototype with mobile controls", () => {
+  const html = createGame3DHtml({ title: "NYX 3D Quest" });
+  assert.match(html, /getContext\('webgl'/);
+  assert.match(html, /Playable 3D game prototype/);
+  assert.match(html, /perspective\(/);
+  assert.match(html, /requestAnimationFrame\(tick\)/);
+  assert.match(html, /data-key="ArrowUp"/);
+  assert.match(html, /id="restart"/);
+  assert.match(html, /new Float32Array\(\[/);
 });
