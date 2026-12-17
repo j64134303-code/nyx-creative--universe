@@ -3,8 +3,7 @@ import { NYXReasoningModel } from "./provider.ts";
 import { listRuntimeCapabilities, getRuntimeCapability, registerStudioAdapter } from "./adapter-registry.ts";
 import { STUDIO_IDS } from "./studio-catalog.ts";
 import type { StudioId, WorkPlan } from "./contracts.ts";
-import { compileWorkPlan } from "./plan-graph.ts";
-import { runNYXRequest } from "./orchestrator.ts";
+import { prepareNYXPlan, runNYXRequest } from "./orchestrator.ts";
 import { createResearchDiscoveryService } from "./research-discovery.ts";
 import { createTavilyResearchProvider } from "./tavily-research-provider.ts";
 import { createCommonsArchiveMediaProvider } from "./media-discovery-provider.ts";
@@ -242,55 +241,31 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
         note:result.status==="capability_gap"?"Required studio adapters are not yet available; no production work was started.":undefined
       },200,headers);
     }
-    const intent = await model.interpret({
+    const prepared = await prepareNYXPlan({
+      model,
       message,
       history,
-      availableStudios: capabilities,
-      relevantProjectContext: relevantProjectContext || undefined,
-      activeStudioId
+      activeStudioId,
+      relevantProjectContext: relevantProjectContext || undefined
     });
-    let proposed = await model.plan({ intent, capabilities });
-    if (!Array.isArray(proposed.operations) || proposed.operations.length === 0) {
-      return json({brainVersion:"2.0.0",status:"capability_gap",executionStarted:false,intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[],note:"The requested work cannot be dispatched until its required studio capabilities have verified adapters. No studio work was started."},200,headers);
+    if (prepared.status !== "ready") {
+      return json({
+        brainVersion: "2.1.0",
+        voiceInput:{transcribed:voiceTranscription.files.length>0,noteCount:voiceTranscription.files.length},
+        executionStarted: false,
+        ...prepared
+      }, 200, headers);
     }
-    let planReview = await model.reviewPlan({intent,proposedPlan:proposed,capabilities});
-    if (!planReview.approved || !planReview.collaborationValid) {
-      const feedback = [...planReview.issues,...planReview.missingRequirements.map(item=>"Missing requirement: "+item),...planReview.unnecessaryStudios.map(item=>"Remove unnecessary studio: "+item)].join("\n");
-      proposed = await model.plan({intent,capabilities,reviewFeedback:feedback});
-      if (!Array.isArray(proposed.operations) || proposed.operations.length === 0) {
-        return json({brainVersion:"2.0.0",status:"capability_gap",executionStarted:false,intent,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[],planReview},200,headers);
-      }
-      planReview = await model.reviewPlan({intent,proposedPlan:proposed,capabilities});
-      if (!planReview.approved || !planReview.collaborationValid) {
-        return json({brainVersion:"2.0.0",status:"planning_review_failed",executionStarted:false,intent,planReview,unresolvedCapabilityGaps:proposed.unresolvedCapabilityGaps||[]},200,headers);
-      }
-    }
-
-    let plan: WorkPlan;
-    try {
-      plan = compileWorkPlan({
-        ...proposed,
-        runId: crypto.randomUUID(),
-        intent,
-        planVersion: 1
-      }, getRuntimeCapability);
-    } catch (error) {
-      return json({brainVersion:"2.0.0",status:"planning_review_failed",executionStarted:false,intent,planReview:{...planReview,approved:false,issues:[...planReview.issues,error instanceof Error?error.message:"The work plan failed capability validation."]}},200,headers);
-    }
-
-    // Execution remains disabled unless the runtime owner explicitly enables
-    // it after applying the matching migrations and validating the deployment.
-    // The default path returns a validated plan and starts no studio work.
     return json({
-      brainVersion: "2.0.0",
+      brainVersion: "2.1.0",
       voiceInput:{transcribed:voiceTranscription.files.length>0,noteCount:voiceTranscription.files.length},
       status: "validated_plan_only",
       executionStarted: false,
-      runId: plan.runId,
-      intent: plan.intent,
-      plan,
-      planReview,
-      note: "The new reasoning and planning core validated this work order. Studio execution will only be enabled after all required adapters, persistence and verification gates are connected."
+      runId: prepared.plan.runId,
+      intent: prepared.intent,
+      plan: prepared.plan,
+      planReview: prepared.planReview,
+      note: "NYX's shared cognitive core interpreted the request, selected only verified studio capabilities, independently reviewed the work plan and validated every operation. No studio work was started because execution is disabled."
     }, 200, headers);
   } catch (error) {
     console.error("NYX Brain planning failed:", error instanceof Error ? error.message : "Unknown error");
