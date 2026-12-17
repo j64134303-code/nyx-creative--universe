@@ -2011,7 +2011,7 @@ export default function StudioWorkspace({
         !/\b(?:create|make|produce|edit|assemble|render|export)\b/i.test(finalCreatorMessage);
       const directImageSearch = /\b(?:find|search|locate|show|get|look for)\b[\s\S]{0,100}\b(?:images?|pictures?|photos?)\b/i.test(finalCreatorMessage) &&
         !/\b(?:create|make|produce|edit|assemble|render|export)\b/i.test(finalCreatorMessage);
-      const directMediaSearch = directVideoSearch || directMemeSearch || directImageSearch;
+      const directMediaSearch = import.meta.env.VITE_NYX_BRAIN_ENABLED !== "true" && (directVideoSearch || directMemeSearch || directImageSearch);
       const directMediaSearchType = directVideoSearch && directMemeSearch ? "" : directMemeSearch ? "memes" : directVideoSearch ? "videos" : directImageSearch ? "images" : "";
       let coreFilmResponse = null;
       let executionPlan = null;
@@ -2067,6 +2067,24 @@ export default function StudioWorkspace({
         executionPlan = plannerResult.executionPlan;
         plannedOperations = plannerResult.plannedOperations;
       }
+      if (coreFilmResponse?.brainVersion) {
+        if (coreFilmResponse.projectId && coreFilmResponse.projectId !== projectForRequest) {
+          projectForRequest = coreFilmResponse.projectId;
+          setProjectId(projectForRequest);
+          if (threadId) await updateStudioConversationProject({ conversationId: threadId, projectId: projectForRequest });
+          const { data: brainProject } = await supabase.from("nyx_projects")
+            .select("id,title,description,metadata,created_at,updated_at")
+            .eq("id", projectForRequest).maybeSingle();
+          if (brainProject) setProjects(current => [brainProject, ...current.filter(item => item.id !== brainProject.id)]);
+        }
+        if (projectForRequest) {
+          const refreshedBrainAssets = await listProjectAssets({ projectId: projectForRequest });
+          requestAssets = refreshedBrainAssets;
+          setProjectAssets(refreshedBrainAssets);
+        }
+        const filmHandoff = (coreFilmResponse.clientCommands || []).find(item => item.component === "FilmTimelineEditor");
+        if (filmHandoff?.command) setFilmEditCommand(filmHandoff.command);
+      } else {
       // A direct natural-language image request must reach Character Studio's real
       // Workers AI renderer even when the planner returns a prose-only roster.
       // This is a deterministic executor fallback, not a fake generated result.
@@ -2999,7 +3017,8 @@ export default function StudioWorkspace({
           setFilmEditCommand(nextFilmEditCommand);
         }
       }
-      if (studioExecutionQueueRef.current && !activeStudioOperationRef.current && !directMediaSearch) {
+      }
+      if (!coreFilmResponse?.brainVersion && studioExecutionQueueRef.current && !activeStudioOperationRef.current && !directMediaSearch) {
         dispatchNextStudioOperation();
       }
       setConversations(items => items.map(item => item.id === threadId ? { ...item, title: activeTitle, updated_at: new Date().toISOString() } : item));
