@@ -1,12 +1,12 @@
-name: Deploy NYX CORE
+name: Legacy NYX CORE deployment (manual only)
 
+# Automatic deployment is intentionally disabled during the Brain replacement.
+# Keep the old function available only until all callers have migrated and tests pass.
 on:
-  # Deploy the current main version on every merge. This prevents a core
-  # deployment from being silently skipped by an incomplete path filter.
-  push:
-    branches:
-      - main
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: deploy-nyx-core-production
@@ -15,16 +15,13 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Setup Supabase CLI
         uses: supabase/setup-cli@v1
         with:
           version: 3.4.0
-
       - name: Verify deployment credential
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -33,8 +30,7 @@ jobs:
             echo "Missing GitHub Actions secret: SUPABASE_ACCESS_TOKEN"
             exit 1
           fi
-
-      - name: Deploy NYX CORE
+      - name: Deploy legacy NYX CORE (manual recovery only)
         run: supabase functions deploy nyx-core --project-ref wjlhqrzaihtsuhuyqcau --yes
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
