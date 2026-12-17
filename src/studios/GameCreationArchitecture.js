@@ -169,6 +169,7 @@ export function createGameProjectSpec(input = {}) {
   const rawGenres = stringList(input.genres || input.genre).flatMap(item => item.split(/[,;]|\s+and\s+/i));
   const genres = rawGenres.map(slug).filter(Boolean);
   const inferredGenres = genres.length ? genres : inferGenresFromBrief(brief);
+  if (adaptation.sourceType !== "original-world" && !inferredGenres.includes("creative-adaptation-and-imagination")) inferredGenres.push("creative-adaptation-and-imagination");
   const capabilities = inferGameCapabilities(brief, input);
   const targetPlatforms = stringList(input.targetPlatforms || input.platforms || "browser").flatMap(item => item.split(/[,;]|\s+and\s+/i))
     .map(slug).filter(value => Object.hasOwn(GAME_PLATFORM_CATALOG, value));
