@@ -125,8 +125,8 @@ export function assessGameBuildRequirements(spec = {}) {
   const nativeTargets = targets.filter(target => target !== "browser");
   const unsupportedGenres = genres.filter(genre => !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre));
   const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") && unsupportedGenres.length === 0;
-  const needsEngineAdapter = requires3D || requiresMultiplayer || nativeTargets.length > 0 ||
-    ["persistent-online-world", "fictional-universe-adaptation"].includes(spec.experienceType);
+  const needsEngineAdapter = requires3D || requiresMultiplayer || nativeTargets.length > 0 || !modeSupported ||
+    ["persistent-online-world", "fictional-universe-adaptation"].includes(spec.experienceType) || Boolean(spec.sourceUniverse);
   const blockers = [];
   if (requires3D) blockers.push("3D engine, rendering, asset import and scene pipeline");
   if (requiresMultiplayer) blockers.push("authoritative server, networking, accounts and synchronization");
