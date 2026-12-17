@@ -71,8 +71,9 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    return;
   }
   const next={title:String(p.title||title),mode:String(p.mode||p.gameMode||mode),instructions:String(p.instructions||p.mechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor};
-  const projectSpec=createGameProjectSpec({title:next.title,brief:p.brief||p.description||p.story||p.mechanics||next.instructions,genres:p.genres||p.genre,experienceType:p.experienceType,worldScale:p.worldScale,camera:p.camera,artDirection:p.artDirection,audience:p.audience,playerMode:p.playerMode,multiplayer:p.multiplayer,targetPlatforms:p.targetPlatforms||p.platforms||["browser"],coreMechanics:p.mechanics,sourceUniverse:p.sourceUniverse,rightsStatus:p.rightsStatus,monetization:p.monetization});
+  const projectSpec=createGameProjectSpec({title:next.title,brief:p.brief||p.description||p.story||p.mechanics||next.instructions,genres:p.genres||p.genre,gameMode:p.gameMode||p.mode,experienceType:p.experienceType,worldScale:p.worldScale,camera:p.camera,artDirection:p.artDirection,audience:p.audience,playerMode:p.playerMode,multiplayer:p.multiplayer,targetPlatforms:p.targetPlatforms||p.platforms||["browser"],coreMechanics:p.mechanics,sourceUniverse:p.sourceUniverse,rightsStatus:p.rightsStatus,monetization:p.monetization});
   const buildAssessment=assessGameBuildRequirements(projectSpec);
+  next.mode=projectSpec.gameMode;
   const validMode=GAME_MODES.some(item=>item.id===next.mode)?next.mode:"collect";
   next.mode=validMode;setTitle(next.title);setMode(next.mode);setInstructions(next.instructions);setDifficulty(next.difficulty);
   if(buildAssessment.requiresEngineAdapter){
