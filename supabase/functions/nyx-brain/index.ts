@@ -13,6 +13,7 @@ import { createResearchAdapter } from "./research-adapter.ts";
 import { createFilmRetrievalAdapter } from "./film-retrieval-adapter.ts";
 import { createAudioRetrievalAdapter } from "./audio-retrieval-adapter.ts";
 import { createStudioArtifactAdapters } from "./studio-artifact-adapters.ts";
+import { createMusicCompositionAdapter } from "../nyx-creative-audio-adapters.ts";
 import { transcribeVoiceAttachments } from "./voice-input.ts";
 import { assessMediaContent } from "./media-content-verification.ts";
 
@@ -21,6 +22,7 @@ registerStudioAdapter(createFilmRetrievalAdapter());
 registerStudioAdapter(createAudioRetrievalAdapter());
 registerStudioAdapter(createResearchAdapter());
 for (const adapter of createStudioArtifactAdapters()) registerStudioAdapter(adapter);
+registerStudioAdapter(createMusicCompositionAdapter());
 
 const ALLOWED_ORIGINS = new Set([
   "https://nyx-creative-universe.pages.dev",
