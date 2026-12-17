@@ -52,7 +52,7 @@ test("Brain-generated games appear in the Games studio as playable saved project
  assert.match(workspace,/studioId === "games"[^\n]*GameProductionWorkspace/);
  assert.match(workspace,/brainMode=\{import\.meta\.env\.VITE_NYX_BRAIN_ENABLED === "true"\}/);
  assert.match(gameWorkspace,/metadata\?\.artifactType==="playable_html"/);
- assert.match(gameWorkspace,/<iframe[^>]+sandbox="allow-scripts"[^>]+srcDoc=\{previewHtml/);
+ assert.match(gameWorkspace,/<iframe[^>]+sandbox="allow-scripts"[^>]+srcDoc=\{brainMode\?previewHtml/);
  assert.match(gameWorkspace,/Download saved game/);
  assert.match(gameWorkspace,/function injectGameSelfTestBridge/);
  assert.match(gameWorkspace,/NYX_GAME_SELF_TEST_RESULT/);
