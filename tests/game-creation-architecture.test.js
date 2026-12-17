@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  GAME_GENRES, GAME_EXPERIENCE_TYPES, GAME_CREATIVE_DOMAINS,
+  createGameProjectSpec, assessGameBuildRequirements,
+  buildGamePlayerGuide, buildGamePublishingPlan
+} from "../src/studios/GameCreationArchitecture.js";
+
+test("studio exposes a broad genre, experience and creative asset vocabulary", () => {
+  assert.ok(GAME_GENRES.length >= 30);
+  assert.ok(GAME_EXPERIENCE_TYPES.includes("fictional-universe-adaptation"));
+  assert.ok(GAME_EXPERIENCE_TYPES.includes("song-driven-experience"));
+  assert.ok(GAME_CREATIVE_DOMAINS.includes("fictional-weapons-and-equipment"));
+  assert.ok(GAME_CREATIVE_DOMAINS.includes("vehicles-and-transport"));
+  assert.ok(GAME_CREATIVE_DOMAINS.includes("npc-ai-and-behaviour"));
+});
+
+test("project brief normalizes new concepts without requiring fixed genre keywords", () => {
+  const spec = createGameProjectSpec({
+    title: "The Town After Dark",
+    brief: "A cooperative survival game in a mysterious town with intelligent night creatures",
+    experienceType: "interactive-series",
+    platforms: ["browser", "android"],
+    multiplayer: true,
+    mechanics: ["shelter", "exploration", "branching decisions"]
+  });
+  assert.equal(spec.title, "The Town After Dark");
+  assert.equal(spec.experienceType, "interactive-series");
+  assert.equal(spec.multiplayer, true);
+  assert.deepEqual(spec.targetPlatforms, ["browser", "android"]);
+  assert.ok(spec.creativeDomains.includes("worlds-and-levels"));
+});
+
+test("build assessment does not claim unsupported 3D, multiplayer or native targets", () => {
+  const spec = createGameProjectSpec({
+    brief: "A massive 3D open-world multiplayer action game",
+    platforms: ["windows", "android"],
+    multiplayer: true
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(assessment.browser2DStarterAvailable, false);
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.ok(assessment.adapterRequirements.some(item => item.includes("3D engine")));
+  assert.ok(assessment.adapterRequirements.some(item => item.includes("networking")));
+  assert.ok(assessment.adapterRequirements.some(item => item.includes("platform SDK")));
+});
+
+test("adaptation publishing is held until rights are documented", () => {
+  const spec = createGameProjectSpec({
+    title: "Town Mystery",
+    sourceUniverse: "A protected television series",
+    rightsStatus: "unknown",
+    platforms: ["browser"]
+  });
+  assert.match(buildGamePublishingPlan(spec), /HOLD: adaptation rights are not confirmed/);
+});
+
+test("every game gets a useful player guide and publishing checklist", () => {
+  const spec = createGameProjectSpec({ title: "Skybound", platforms: ["browser", "windows"] });
+  const guide = buildGamePlayerGuide(spec);
+  const plan = buildGamePublishingPlan(spec);
+  assert.match(guide, /Where to play/);
+  assert.match(guide, /Keyboard/);
+  assert.match(guide, /Touch/);
+  assert.match(plan, /Steam/);
+  assert.match(plan, /pricing model/);
+  assert.match(plan, /actual revenue/);
+});
