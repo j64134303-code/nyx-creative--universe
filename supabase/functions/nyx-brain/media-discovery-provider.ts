@@ -128,6 +128,60 @@ export function createCommonsArchiveMediaProvider(fallback: ResearchDiscoveryPro
     });
   }
 
+  async function openverseAudio(request: ResearchRequest): Promise<Candidate[]> {
+    if (mediaKind(request) !== "audio") return [];
+    const queries=options.planQueries?await options.planQueries(request):[request.task];
+    const payloads=await Promise.all(queries.slice(0,6).map(async query=>{
+      const url=new URL("https://api.openverse.org/v1/audio/");
+      url.search=new URLSearchParams({q:query.slice(0,180),page_size:"20",filter_dead:"true"}).toString();
+      const response=await fetch(url.toString(),{headers:{"Accept":"application/json"},signal:AbortSignal.timeout(15000)});
+      if(!response.ok)throw new Error("Openverse audio search failed (HTTP "+response.status+").");
+      return await response.json() as {results?:Array<Record<string,any>>};
+    }));
+    const byId=new Map<string,Record<string,any>>();
+    for(const payload of payloads)for(const item of payload.results||[]){
+      const id=text(item.id,180);if(id&&!byId.has(id))byId.set(id,item);
+    }
+    return [...byId.values()].flatMap((item,index)=>{
+      const fileUrl=text(item.url,2000),landing=text(item.foreign_landing_url,2000);
+      if(!safeHttps(fileUrl)||!safeHttps(landing))return [];
+      const host=new URL(fileUrl).hostname.toLowerCase();
+      const importHost=host==="upload.wikimedia.org"||host==="archive.org"||host.endsWith(".archive.org");
+      if(!importHost)return [];
+      const size=Number(item.filesize||0),duration=durationSeconds(item.duration);
+      const mime=text(item.filetype,100).toLowerCase();
+      if(!size||size>50*1024*1024||!/^audio\\//.test(mime))return [];
+      if(!matchesDuration(duration,request.media?.durationSeconds))return [];
+      const license=text(item.license,80).toLowerCase();
+      const licenseName=license?license.toUpperCase().replace(/^BY(-SA|-NC|-ND)?$/,"CC BY$1"):"";
+      const licenseUrl=text(item.license_url,1000);
+      const title=text(item.title,300)||"Openly catalogued audio";
+      const creator=text(item.creator,200);
+      const id="openverse-audio-"+text(item.id,100);
+      const source:DiscoveredSource={
+        id,title,url:landing,domain:new URL(landing).hostname,publisher:text(item.source,120)||"Openverse catalogue",
+        author:creator||undefined,sourceType:"platform",mediaType:"audio",snippet:text(item.attribution,1000),
+        candidateRelevance:0.8
+      };
+      const inspected:InspectedSource={
+        ...source,inspected:true,inspectedText:[title,creator,licenseName, text(item.tags,800)].filter(Boolean).join("\\n"),
+        contentSummary:"Openverse catalogue audio. Creator: "+(creator||"not supplied")+". Duration: "+(duration||"unknown")+" seconds.",
+        claims:[],mediaMetadata:{durationSeconds:duration,mimeType:mime,playable:true},
+        rights:rights(licenseName,licenseUrl),
+        inspectionChecks:[
+          {name:"catalogue_metadata",passed:true,detail:"Openverse returned a catalogue record, direct media URL, creator and licence metadata where available."},
+          {name:"approved_file_host",passed:true,detail:"Direct file host is an approved Wikimedia Commons or Internet Archive host."},
+          {name:"file_size_limit",passed:true,detail:"Audio file is within NYX's current 50 MB import limit."},
+          {name:"duration_match",passed:!request.media?.durationSeconds||Boolean(duration),detail:duration?"Catalogue duration: "+duration+" seconds.":"No exact duration was requested."},
+          {name:"reuse_rights",passed:true,detail:licenseName||"No reusable licence established; reference-only."}
+        ]
+      };
+      inspected.mediaFileUrl=fileUrl;
+      cache.set(id,{source,inspected});
+      return [{source,inspected}];
+    });
+  }
+
   async function archiveVideos(request: ResearchRequest): Promise<Candidate[]> {
     if (mediaKind(request) !== "video") return [];
     const queries=options.planQueries?await options.planQueries(request):[request.task];
