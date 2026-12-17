@@ -94,3 +94,7 @@ test("Engine status checks use NYX Brain and report actual registered capabiliti
  assert.match(brainIndex,/listRegisteredAdapters\(\)/);
  assert.match(brainIndex,/listRuntimeCapabilities\(\)/);
 });
+
+test("Film image reference import cannot call the legacy importer while Brain mode is active",()=>{
+ assert.match(workspace,/mediaType === "image" && import\.meta\.env\.VITE_NYX_BRAIN_ENABLED === "true"[\s\S]{0,220}Ask NYX in chat to find and import image references/);
+});
