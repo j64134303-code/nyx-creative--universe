@@ -167,6 +167,19 @@ export class NYXReasoningModel implements PlannerModel {
     if(review.unnecessaryStudios.some(studioId=>!STUDIO_IDS.includes(studioId))) throw new Error("NYX plan auditor referenced an unknown studio.");
     return review;
   }
+  async generateMusicScore(input:{goal:string;constraints:unknown;researchEvidence?:unknown}):Promise<{tempo:number;durationSeconds:number;events:Array<{startSeconds:number;durationSeconds:number;frequencyHz:number;velocity:number;waveform:"sine"|"triangle"|"square"}>;title:string}>{
+    const system=`You are NYX Music's composition engine. Compose an original, coherent short instrumental piece that matches the brief. Return a machine-playable note-event arrangement, not a description or existing copyrighted melody. Use a maximum duration of 60 seconds, tempo 50-180 BPM, frequencies 55-1760 Hz, note durations 0.08-4 seconds, velocity 0.05-0.7 and only sine, triangle or square waveforms. Use a coherent key, motif, chord progression and rhythmic structure. Return JSON only: {title,tempo,durationSeconds,events:[{startSeconds,durationSeconds,frequencyHz,velocity,waveform}]}. Include enough overlapping notes and rhythmic variation to form a real musical phrase. No lyrics.`;
+    const user=JSON.stringify({creatorBrief:input.goal,constraints:input.constraints,researchEvidence:input.researchEvidence||null});
+    const result=parseObject<{title:string;tempo:number;durationSeconds:number;events:Array<{startSeconds:number;durationSeconds:number;frequencyHz:number;velocity:number;waveform:"sine"|"triangle"|"square"}>}>
+      (await requestJson(system,user,4500),"original music arrangement");
+    if(!result.title?.trim()||!Number.isFinite(result.tempo)||!Number.isFinite(result.durationSeconds)||!Array.isArray(result.events)||result.events.length<8||result.events.length>500)throw new Error("NYX Music returned an incomplete or invalid arrangement.");
+    result.durationSeconds=Math.min(60,Math.max(5,result.durationSeconds));
+    result.events=result.events.filter(event=>Number.isFinite(event.startSeconds)&&Number.isFinite(event.durationSeconds)&&Number.isFinite(event.frequencyHz)&&Number.isFinite(event.velocity)&&["sine","triangle","square"].includes(event.waveform))
+      .map(event=>({...event,startSeconds:Math.max(0,Math.min(result.durationSeconds-0.1,event.startSeconds)),durationSeconds:Math.max(0.08,Math.min(4,event.durationSeconds)),frequencyHz:Math.max(55,Math.min(1760,event.frequencyHz)),velocity:Math.max(0.05,Math.min(0.7,event.velocity))}));
+    if(result.events.length<8)throw new Error("NYX Music arrangement did not contain enough valid notes.");
+    return result;
+  }
+
   async generateStudioArtifact(input:{
     studioId:string;studioName:string;capability:string;goal:string;outputKind:string;
     action:string;constraints:unknown;researchEvidence?:unknown;projectInputs?:unknown
