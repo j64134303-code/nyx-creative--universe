@@ -1,3 +1,5 @@
+import { buildGameRuntimeScript } from "./GameRuntimeSystems.js";
+
 function cleanText(value, max = 160) {
   return String(value || "").replace(/[<>]/g, "").trim().slice(0, max);
 }
@@ -24,6 +26,7 @@ export function createGame3DHtml({
     "<h1>" + config.title + "</h1><p>" + config.instructions + '</p><canvas id="world" width="960" height="540" aria-label="Playable 3D game prototype"></canvas><div id="status" role="status">Explore the world · Objectives: 0</div>',
     '<div class="controls"><span></span><button data-key="ArrowUp">↑</button><span></span><button data-key="ArrowLeft">←</button><button data-key="ArrowDown">↓</button><button data-key="ArrowRight">→</button></div><button id="restart">Restart</button></main>',
     "<script>",
+    buildGameRuntimeScript(),
     "(()=>{",
     "const C=" + json + ",canvas=document.getElementById('world'),status=document.getElementById('status'),gl=canvas.getContext('webgl',{antialias:true});",
     "if(!gl){status.textContent='WebGL is not available in this browser. Open this game on a browser with WebGL support.';return;}",
