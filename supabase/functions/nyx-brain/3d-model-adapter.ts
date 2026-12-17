@@ -43,12 +43,31 @@ export function inspectWavefrontObj(source:string):ObjInspection {
   const min:[number,number,number]=[Infinity,Infinity,Infinity];
   const max:[number,number,number]=[-Infinity,-Infinity,-Infinity];
   for(const point of vertices)for(let axis=0;axis<3;axis++){min[axis]=Math.min(min[axis],point[axis]);max[axis]=Math.max(max[axis],point[axis]);}
-  const has3DExtent=vertices.length>0&&[0,1,2].every(axis=>max[axis]-min[axis]>1e-6);
-  if(!has3DExtent)errors.push("The mesh must have non-zero extent on all three axes; flat 2D geometry is not a 3D model.");
+  let has3DExtent=false;
+  if(vertices.length>=4){
+    const origin=vertices[0];
+    const vectorA=vertices.find(point=>Math.hypot(point[0]-origin[0],point[1]-origin[1],point[2]-origin[2])>1e-8);
+    if(vectorA){
+      const a:[number,number,number]=[vectorA[0]-origin[0],vectorA[1]-origin[1],vectorA[2]-origin[2]];
+      const vectorB=vertices.find(point=>{
+        const b:[number,number,number]=[point[0]-origin[0],point[1]-origin[1],point[2]-origin[2]];
+        return Math.hypot(a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])>1e-8;
+      });
+      if(vectorB){
+        const b:[number,number,number]=[vectorB[0]-origin[0],vectorB[1]-origin[1],vectorB[2]-origin[2]];
+        const cross:[number,number,number]=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+        has3DExtent=vertices.some(point=>{
+          const c:[number,number,number]=[point[0]-origin[0],point[1]-origin[1],point[2]-origin[2]];
+          return Math.abs(cross[0]*c[0]+cross[1]*c[1]+cross[2]*c[2])>1e-8;
+        });
+      }
+    }
+  }
+  if(!has3DExtent)errors.push("The mesh vertices must span a non-zero 3D volume; coplanar geometry is not a 3D model.");
   const checks=[
     {name:"obj_geometry_present",passed:vertices.length>=8&&faces.length>=6,detail:vertices.length+" vertices and "+faces.length+" faces were parsed."},
     {name:"face_indices_valid",passed:!errors.some(error=>error.includes("indices")||error.includes("does not exist")),detail:"Every face must reference existing positive vertex indices."},
-    {name:"three_dimensional_extent",passed:has3DExtent,detail:"The model must occupy measurable space on X, Y and Z axes."},
+    {name:"three_dimensional_extent",passed:has3DExtent,detail:"The vertices must span a measurable 3D volume and must not all be coplanar."},
     {name:"self_contained_geometry",passed:!errors.some(error=>error.includes("material-library")),detail:"The OBJ must not depend on external material libraries."},
     {name:"geometry_limits",passed:vertices.length<=100_000&&faces.length<=200_000&&lines.length<=250_000,detail:"The mesh must remain within supported geometry limits."}
   ];
