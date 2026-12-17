@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { NYXReasoningModel } from "./provider.ts";
 import { registerStudioAdapter } from "./adapter-registry.ts";
 import { STUDIO_IDS } from "./studio-catalog.ts";
+import { NYX_BRAIN_VERSION } from "./contracts.ts";
 import type { StudioId } from "./contracts.ts";
 import { prepareNYXPlan, runNYXRequest } from "./orchestrator.ts";
 import { createResearchDiscoveryService } from "./research-discovery.ts";
@@ -235,7 +236,7 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
         hooks:{signal:req.signal}
       });
       return json({
-        brainVersion:"2.1.0",...result,voiceInput:{transcribed:voiceTranscription.files.length>0,noteCount:voiceTranscription.files.length},
+        brainVersion:NYX_BRAIN_VERSION,...result,voiceInput:{transcribed:voiceTranscription.files.length>0,noteCount:voiceTranscription.files.length},
         executionStarted:Boolean(result.runId),
         note:result.status==="capability_gap"?"Required studio adapters are not yet available; no production work was started.":undefined
       },200,headers);
@@ -249,14 +250,14 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     });
     if (prepared.status !== "ready") {
       return json({
-        brainVersion: "2.1.0",
+        brainVersion: NYX_BRAIN_VERSION,
         voiceInput:{transcribed:voiceTranscription.files.length>0,noteCount:voiceTranscription.files.length},
         executionStarted: false,
         ...prepared
       }, 200, headers);
     }
     return json({
-      brainVersion: "2.1.0",
+      brainVersion: NYX_BRAIN_VERSION,
       voiceInput:{transcribed:voiceTranscription.files.length>0,noteCount:voiceTranscription.files.length},
       status: "validated_plan_only",
       executionStarted: false,
