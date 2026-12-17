@@ -132,10 +132,11 @@ export function create3DModelAdapter():StudioAdapter{
         const inspected=inspectWavefrontObj(generated.objContent);
         if(!inspected.valid)return {...failed(context,"MODEL_GEOMETRY_INVALID","The generated OBJ failed geometry validation: "+inspected.checks.filter(item=>!item.passed).map(item=>item.detail).join(" ")),quality:{passed:false,checks:inspected.checks}};
         const bytes=new TextEncoder().encode(generated.objContent);
+        const fileName=generated.fileName.toLowerCase().endsWith(".obj")?generated.fileName:generated.fileName.replace(/\\.[^.]+$/,"")+".obj";
         const checks=[...inspected.checks,{name:"wavefront_obj_format",passed:true,detail:"The deliverable contains actual editable Wavefront OBJ vertex and face records."}];
         const saved=await saveVerifiedAsset(context.services?.client,{
           userId:context.userId,projectId:context.projectId,runId:context.runId,operationId:context.operation.id,
-          studioId:"animation",kind:"animation",title:generated.title,fileName:generated.fileName?.toLowerCase().endsWith(".obj")?generated.fileName:generated.title.replace(/[^a-z0-9]+/gi,"-").toLowerCase()+".obj",
+          studioId:"animation",kind:"animation",title:generated.title,fileName,
           mimeType:"text/plain",bytes,
           metadata:{generator:"nyx-3d-geometry-engine",modelFormat:"wavefront_obj",vertexCount:inspected.vertexCount,faceCount:inspected.faceCount,bounds:inspected.bounds,qualityNotes:generated.qualityNotes||[]},
           provenance:{sourceOperationId:context.operation.id,studioId:"animation",sourceType:"generated",checks:["model_generation","obj_parse","geometry_validation"]},
@@ -146,7 +147,7 @@ export function create3DModelAdapter():StudioAdapter{
         return {operationId:context.operation.id,studioId:"animation",status:"completed",
           summary:"Animation generated and saved an editable Wavefront OBJ model with "+inspected.vertexCount+" vertices and "+inspected.faceCount+" faces.",
           assets:[saved.asset],deliveries:[{assetId:saved.asset.id,previewUrl:saved.previewUrl,downloadUrl:saved.downloadUrl,expiresAt:saved.expiresAt,import:saved.import}],
-          structuredData:{title:generated.title,fileName:generated.fileName,mimeType:"text/plain",modelFormat:"wavefront_obj",
+          structuredData:{title:generated.title,fileName,mimeType:"text/plain",modelFormat:"wavefront_obj",
             vertexCount:inspected.vertexCount,faceCount:inspected.faceCount,bounds:inspected.bounds,
             download_reference:saved.downloadUrl,import_reference:saved.import,verification_report:{passed:true,checks:qualityChecks}},
           quality:{passed:true,checks:qualityChecks},startedAt,finishedAt:new Date().toISOString()};
