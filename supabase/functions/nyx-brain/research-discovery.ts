@@ -67,7 +67,7 @@ const STUDIO_RESEARCH_LENSES:Record<StudioId,string>={
 };
 export function studioResearchGuidance(studioId:StudioId):string{return STUDIO_RESEARCH_LENSES[studioId];}
 
-function domainKey(url:string):string{try{return new URL(url).hostname.toLowerCase().replace(/^www\./,"");}catch{return "";}}
+function domainKey(url:string):string{try{const host=new URL(url).hostname.toLowerCase().replace(/^www\./,"");const parts=host.split(".");const multiSuffix=new Set(["co.uk","org.uk","ac.uk","gov.uk","com.au","net.au","org.au","co.ke","or.ke","ac.ke","go.ke","com.br","com.mx","co.nz","co.za"]);const suffix=parts.slice(-2).join(".");return parts.length>=3&&multiSuffix.has(suffix)?parts.slice(-3).join("."):parts.slice(-2).join(".");}catch{return "";}}
 function validateCandidate(source:DiscoveredSource):boolean{return Boolean(source.id&&source.title?.trim()&&source.url?.startsWith("https://")&&domainKey(source.url));}
 function independentCount(sources:InspectedSource[]):number{return new Set(sources.map(source=>domainKey(source.url)).filter(Boolean)).size;}
 function canonicalUrl(url:string):string{return url.split("#")[0].replace(/\/$/,"").toLowerCase();}
