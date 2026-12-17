@@ -1,8 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { NYXReasoningModel } from "./provider.ts";
-import { listRuntimeCapabilities, getRuntimeCapability, registerStudioAdapter } from "./adapter-registry.ts";
+import { registerStudioAdapter } from "./adapter-registry.ts";
 import { STUDIO_IDS } from "./studio-catalog.ts";
-import type { StudioId, WorkPlan } from "./contracts.ts";
+import type { StudioId } from "./contracts.ts";
 import { prepareNYXPlan, runNYXRequest } from "./orchestrator.ts";
 import { createResearchDiscoveryService } from "./research-discovery.ts";
 import { createTavilyResearchProvider } from "./tavily-research-provider.ts";
@@ -227,7 +227,6 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     }),{
       planQueries: request => model.planResearchQueries({task:request.task,domain:request.domain,studioId:request.studioId,purpose:request.purpose,constraints:request.constraints})
     }));
-    const capabilities = listRuntimeCapabilities();
     if (Deno.env.get("NYX_BRAIN_EXECUTION_ENABLED") === "true") {
       const result = await runNYXRequest({
         client:supabase,model,userId:data.user.id,message,history,projectId,activeStudioId,
@@ -236,7 +235,7 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
         hooks:{signal:req.signal}
       });
       return json({
-        brainVersion:"2.0.0",...result,voiceInput:{transcribed:voiceTranscription.files.length>0,noteCount:voiceTranscription.files.length},
+        brainVersion:"2.1.0",...result,voiceInput:{transcribed:voiceTranscription.files.length>0,noteCount:voiceTranscription.files.length},
         executionStarted:Boolean(result.runId),
         note:result.status==="capability_gap"?"Required studio adapters are not yet available; no production work was started.":undefined
       },200,headers);
