@@ -106,10 +106,16 @@ test("versioned saves restore state and reject malformed save data", () => {
   const original = createGameRuntime({ seed: "save-world" });
   original.movePlayer(5, 2);
   original.collect("key", 1);
+  original.earnCurrency(75);
+  original.setWorldFlag("door-open", true);
+  original.buildStructure({ id: "camp", x: 3, z: 3, cost: { key: 1 } });
   const save = original.save();
   const restored = createGameRuntime({ saveData: save });
   assert.equal(restored.snapshot().player.x, 5);
-  assert.equal(restored.snapshot().inventory.key, 1);
+  assert.equal(restored.snapshot().inventory.key, undefined);
+  assert.equal(restored.snapshot().currency, 75);
+  assert.equal(restored.snapshot().world.flags["door-open"], true);
+  assert.equal(restored.snapshot().structures.length, 1);
   assert.equal(restored.load({ schemaVersion: 99 }).ok, false);
 });
 
