@@ -1,0 +1,63 @@
+function cleanText(value, max = 160) {
+  return String(value || "").replace(/[<>]/g, "").trim().slice(0, max);
+}
+
+export function createGame3DHtml({
+  title = "NYX 3D Adventure",
+  instructions = "Explore the 3D world. Move with WASD or the arrow keys, collect the glowing objective and avoid hazards.",
+  playerColor = "#a78bfa",
+  goalColor = "#fbbf24",
+  difficulty = "normal"
+} = {}) {
+  const config = {
+    title: cleanText(title) || "NYX 3D Adventure",
+    instructions: cleanText(instructions, 500),
+    playerColor: /^#[0-9a-f]{6}$/i.test(playerColor) ? playerColor : "#a78bfa",
+    goalColor: /^#[0-9a-f]{6}$/i.test(goalColor) ? goalColor : "#fbbf24",
+    difficulty: ["easy", "normal", "hard"].includes(difficulty) ? difficulty : "normal"
+  };
+  const json = JSON.stringify(config).replace(/</g, "\\u003c");
+  return [
+    "<!doctype html>",
+    '<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + config.title + "</title>",
+    "<style>*{box-sizing:border-box}body{margin:0;background:#090711;color:#f5eafa;font:15px system-ui;display:grid;min-height:100vh;place-items:center;padding:16px}main{width:min(100%,900px);text-align:center}h1{margin:0 0 6px;font-size:clamp(22px,5vw,36px)}p{color:#bcaacb;margin:0 0 12px}canvas{display:block;width:100%;aspect-ratio:16/9;background:#101522;border:1px solid #63477a;border-radius:14px;touch-action:none}#status{font-weight:700;margin:10px}button{border:1px solid #73558c;background:#281b37;color:white;border-radius:10px;padding:12px;min-height:44px;font-size:16px}.controls{display:grid;grid-template-columns:repeat(3,58px);gap:6px;justify-content:center;margin:12px auto}button:active{background:#65408b}</style></head><body><main>",
+    "<h1>" + config.title + "</h1><p>" + config.instructions + '</p><canvas id="world" width="960" height="540" aria-label="Playable 3D game prototype"></canvas><div id="status" role="status">Explore the world · Objectives: 0</div>',
+    '<div class="controls"><span></span><button data-key="ArrowUp">↑</button><span></span><button data-key="ArrowLeft">←</button><button data-key="ArrowDown">↓</button><button data-key="ArrowRight">→</button></div><button id="restart">Restart</button></main>',
+    "<script>",
+    "(()=>{",
+    "const C=" + json + ",canvas=document.getElementById('world'),status=document.getElementById('status'),gl=canvas.getContext('webgl',{antialias:true});",
+    "if(!gl){status.textContent='WebGL is not available in this browser. Open this game on a browser with WebGL support.';return;}",
+    "const vertex='attribute vec3 aPosition;uniform mat4 uMVP;void main(){gl_Position=uMVP*vec4(aPosition,1.0);}',fragment='precision mediump float;uniform vec4 uColor;void main(){gl_FragColor=uColor;}';",
+    "function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s;}",
+    "const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));gl.useProgram(program);",
+    "const cube=new Float32Array([-1,-1,-1,1,-1,-1,1,1,-1,-1,-1,-1,1,1,-1,-1,1,-1,-1,-1,1,1,-1,1,1,1,1,-1,-1,1,1,1,1,-1,1,1,-1,-1,-1,-1,1,-1,-1,1,1,-1,-1,-1,-1,1,1,-1,1,1,-1,-1,-1,-1,-1,1,-1,1,1,-1,-1,-1,1,1,-1,1,1,1,-1,1,-1,-1,-1,-1,-1,1,-1,1,1,-1,-1,-1,1,1,-1,1,1,1,1,-1,1,1]);",
+    "const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,cube,gl.STATIC_DRAW);const position=gl.getAttribLocation(program,'aPosition');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,3,gl.FLOAT,false,0,0);const mvpLoc=gl.getUniformLocation(program,'uMVP'),colorLoc=gl.getUniformLocation(program,'uColor');",
+    "const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{const n=Math.hypot(...a)||1;return a.map(v=>v/n);};",
+    "function perspective(fovy,aspect,near,far){const f=1/Math.tan(fovy/2),nf=1/(near-far);return [f/aspect,0,0,0,0,f,0,0,0,0,(far+near)*nf,-1,0,0,2*far*near*nf,0];}",
+    "function lookAt(eye,center,up){const z=norm(sub(eye,center)),x=norm(cross(up,z)),y=cross(z,x);return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1];}",
+    "function multiply(a,b){const o=new Array(16);for(let col=0;col<4;col++)for(let row=0;row<4;row++){let v=0;for(let k=0;k<4;k++)v+=a[k*4+row]*b[col*4+k];o[col*4+row]=v;}return o;}",
+    "function model(x,y,z,sx,sy,sz){return [sx,0,0,0,0,sy,0,0,0,0,sz,0,x,y,z,1];}",
+    "const hex=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255,1];",
+    "function drawBox(pv,x,y,z,sx,sy,sz,color){gl.uniformMatrix4fv(mvpLoc,false,new Float32Array(multiply(pv,model(x,y,z,sx,sy,sz))));gl.uniform4fv(colorLoc,new Float32Array(color));gl.drawArrays(gl.TRIANGLES,0,36);}",
+    "const keys=new Set(),factor=C.difficulty==='easy'?0.75:C.difficulty==='hard'?1.4:1;let player,goal,hazards,score,health,ended,frame;",
+    "function reset(){player={x:0,y:0,z:0};goal={x:0,z:-18};hazards=Array.from({length:7},(_,i)=>({x:Math.sin(i*2.4)*8,z:-6-i*5,size:0.8+((i%3)*0.18)}));score=0;health=3;ended=false;frame=0;status.textContent='Health: 3 · Objectives: 0';}",
+    "function resize(){const d=Math.min(window.devicePixelRatio||1,2),w=Math.floor(canvas.clientWidth*d),h=Math.floor(canvas.clientWidth*9/16*d);if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}",
+    "function render(){resize();gl.enable(gl.DEPTH_TEST);gl.clearColor(0.035,0.045,0.075,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const projection=perspective(Math.PI/3,canvas.width/canvas.height,0.1,120),view=lookAt([player.x,5.5,player.z+10],[player.x,0,player.z-3],[0,1,0]),pv=multiply(projection,view);",
+    "drawBox(pv,0,-0.55,-30,22,0.5,38,[0.12,0.16,0.22,1]);for(let i=-10;i<=10;i++){drawBox(pv,i*2,-0.02,-20,0.018,0.012,38,[0.23,0.28,0.36,1]);drawBox(pv,0,-0.02,-20+i*2,22,0.012,0.018,[0.23,0.28,0.36,1]);}",
+    "for(const h of hazards)drawBox(pv,h.x,h.size/2,h.z,h.size,h.size,h.size,[0.82,0.22,0.34,1]);drawBox(pv,goal.x,0.85,goal.z,0.55,0.85,0.55,hex(C.goalColor));drawBox(pv,player.x,0.75+Math.max(0,player.y),player.z,0.55,0.75,0.55,hex(C.playerColor));",
+    "}",
+    "function tick(){frame++;if(!ended){let dx=0,dz=0;if(keys.has('ArrowLeft')||keys.has('a')||keys.has('A'))dx--;if(keys.has('ArrowRight')||keys.has('d')||keys.has('D'))dx++;if(keys.has('ArrowUp')||keys.has('w')||keys.has('W'))dz--;if(keys.has('ArrowDown')||keys.has('s')||keys.has('S'))dz++;const speed=0.17*factor;player.x=Math.max(-18,Math.min(18,player.x+dx*speed));player.z=Math.max(-34,Math.min(8,player.z+dz*speed));",
+    "if(Math.hypot(player.x-goal.x,player.z-goal.z)<1.25){score++;goal.x=Math.sin(score*1.7)*12;goal.z=Math.max(-34,player.z-12-(score%4)*2);if(score%3===0)hazards.push({x:Math.sin(score)*14,z:player.z-18,size:1});}",
+    "for(const h of hazards){const vx=player.x-h.x,vz=player.z-h.z,d=Math.hypot(vx,vz)||1;h.x+=vx/d*0.018*factor;h.z+=vz/d*0.018*factor;if(d<1.1&&frame%35===0)health--;}",
+    "if(health<=0){ended=true;status.textContent='Game over · Objectives: '+score+' · Press Restart';}else status.textContent='Health: '+health+' · Objectives: '+score+' · 3D exploration prototype';}",
+    "render();requestAnimationFrame(tick);}",
+    "window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys.add(e.key);});window.addEventListener('keyup',e=>keys.delete(e.key));",
+    "document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(k);});['pointerup','pointerleave','pointercancel'].forEach(n=>b.addEventListener(n,()=>keys.delete(k)));});document.getElementById('restart').onclick=reset;window.addEventListener('resize',resize);reset();tick();",
+    "})();",
+    "</script></body></html>"
+  ].join("\n");
+}
+
+export function buildGame3DFile(options) {
+  return new Blob([createGame3DHtml(options)], { type: "text/html;charset=utf-8" });
+}
