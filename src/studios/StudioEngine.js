@@ -359,7 +359,7 @@ STUDIO RULES:
     if (failed.length) response += "\n\n" + failed.map(operation => "- " + (operation.error?.message || operation.summary || operation.studioId + " did not complete.")).join("\n");
     if (brain.unresolvedCapabilityGaps?.length) response += "\n\n" + brain.unresolvedCapabilityGaps.map(gap => "- " + gap.requirement + ": " + gap.reason).join("\n");
     if (clientCommands.length) response += "\n\nThe Film Timeline Editor is taking over the final browser render. NYX will verify the saved MP4 before marking that production complete.";
-    if (deliverables.length) response += "\n\n" + deliverables.map(item => "**" + item.title + "**" + (item.downloadUrl ? " — [Download](" + item.downloadUrl + ")" : "")).join("\n");
+    if (deliverables.length) response += "\n\n" + deliverables.map(item => "**" + item.title + "**" + (item.previewUrl ? " — [Preview](" + item.previewUrl + ")" : "") + (item.downloadUrl ? (item.previewUrl ? " · " : " — ") + "[Download](" + item.downloadUrl + ")" : "")).join("\n");
     return {
       response,
       sources,
