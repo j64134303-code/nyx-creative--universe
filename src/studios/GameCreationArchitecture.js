@@ -126,6 +126,17 @@ export const GAME_PLATFORM_CATALOG = Object.freeze({
   cloud: { label: "Cloud streaming", channel: "cloud", build: "cloud-deployment", currentStarter: false }
 });
 
+const MARKETPLACE_PORTALS = Object.freeze({
+  "itch.io (browser games)": "https://itch.io/developers",
+  "Steam": "https://partner.steamgames.com/",
+  "Epic Games Store": "https://dev.epicgames.com/portal",
+  "Google Play": "https://play.google.com/console/about/",
+  "Apple App Store": "https://developer.apple.com/programs/",
+  "Mac App Store": "https://developer.apple.com/programs/",
+  "Platform-holder developer program (approval required)": "https://www.xbox.com/developers",
+  "Cloud gaming provider (commercial agreement required)": "https://developer.nvidia.com/"
+});
+
 const MARKETPLACES = Object.freeze({
   browser: ["Game website / creator-owned web hosting", "itch.io (browser games)"],
   android: ["Google Play"],
@@ -344,7 +355,7 @@ export function buildGamePublishingPlan(spec = {}) {
     "# Publishing and earning plan: " + clean(spec.title || "Untitled NYX Game", 140),
     "",
     "## Suggested distribution destinations",
-    ...destinations.map(item => "- " + item),
+    ...destinations.map(item => "- " + item + (MARKETPLACE_PORTALS[item] ? " — " + MARKETPLACE_PORTALS[item] : "")),
     "",
     "## Release preparation",
     "- Confirm the final target platform and its current technical and store requirements.",
