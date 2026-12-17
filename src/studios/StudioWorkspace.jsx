@@ -4468,8 +4468,8 @@ export default function StudioWorkspace({
             </div>
           )}
 
-          {studioId === "film" && filmVideoRequest && (
-            {import.meta.env.VITE_NYX_BRAIN_ENABLED !== "true" && <FilmChatVideoGenerator
+          {studioId === "film" && filmVideoRequest && import.meta.env.VITE_NYX_BRAIN_ENABLED !== "true" && (
+            <FilmChatVideoGenerator
               request={filmVideoRequest}
               projectId={studioExecution?.projectId || projectId}
               assets={projectAssets}
@@ -4490,7 +4490,7 @@ export default function StudioWorkspace({
                   });
                 }
               }}
-            />}
+            />
           )}
 
           {studioId === "film" && filmRenderedVideo && (
