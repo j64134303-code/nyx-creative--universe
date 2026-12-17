@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
-import { createGameProjectSpec, assessGameBuildRequirements, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
+import { createGameProjectSpec, assessGameBuildRequirements, buildGameProductionPlan, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function fileName(value){return String(value||"nyx-game").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,65)||"nyx-game";}
@@ -10,6 +10,7 @@ async function saveGameSupportFiles({projectId,spec,assessment,execution,onProje
  const base=fileName(spec.title);
  const records=[
   {name:base+"-project-spec.json",content:JSON.stringify({spec,buildAssessment:assessment},null,2),type:"application/json",deliverableType:"game-project-spec"},
+  {name:base+"-production-blueprint.md",content:buildGameProductionPlan(spec,assessment),type:"text/markdown;charset=utf-8",deliverableType:"game-production-blueprint"},
   {name:base+"-player-guide.md",content:buildGamePlayerGuide(spec),type:"text/markdown;charset=utf-8",deliverableType:"game-player-guide"},
   {name:base+"-publishing-plan.md",content:buildGamePublishingPlan(spec),type:"text/markdown;charset=utf-8",deliverableType:"game-publishing-plan"}
  ];
@@ -71,16 +72,16 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    return;
   }
   const next={title:String(p.title||title),mode:String(p.mode||p.gameMode||mode),instructions:String(p.instructions||p.mechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor};
-  const projectSpec=createGameProjectSpec({title:next.title,brief:p.brief||p.description||p.story||p.mechanics||next.instructions,genres:p.genres||p.genre,gameMode:p.gameMode||p.mode,experienceType:p.experienceType,worldScale:p.worldScale,camera:p.camera,artDirection:p.artDirection,audience:p.audience,playerMode:p.playerMode,multiplayer:p.multiplayer,targetPlatforms:p.targetPlatforms||p.platforms||["browser"],coreMechanics:p.mechanics,sourceUniverse:p.sourceUniverse,rightsStatus:p.rightsStatus,monetization:p.monetization});
+  const projectSpec=createGameProjectSpec({title:next.title,brief:p.brief||p.description||p.story||p.mechanics||next.instructions,genres:p.genres||p.genre,gameMode:p.gameMode||p.mode,experienceType:p.experienceType,worldScale:p.worldScale,camera:p.camera,artDirection:p.artDirection,audience:p.audience,playerMode:p.playerMode,multiplayer:p.multiplayer,requires3D:p.requires3D,features:p.features,targetPlatforms:p.targetPlatforms||p.platforms||["browser"],coreMechanics:p.mechanics,sourceUniverse:p.sourceUniverse,rightsStatus:p.rightsStatus,monetization:p.monetization});
   const buildAssessment=assessGameBuildRequirements(projectSpec);
   next.mode=projectSpec.gameMode;
-  const validMode=GAME_MODES.some(item=>item.id===next.mode)?next.mode:"collect";
+  const validMode=GAME_MODES.some(item=>item.id===next.mode)?next.mode:mode;
   next.mode=validMode;setTitle(next.title);setMode(next.mode);setInstructions(next.instructions);setDifficulty(next.difficulty);
   if(buildAssessment.requiresEngineAdapter){
    if(!projectId){const reason="This game requires additional engine/platform capabilities and a NYX project to save its build specification. No playable build was claimed.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});return;}
-   setBusy(true);setPreview(false);setError("");setStatus("Preparing the full game specification, player guide and publishing plan. A compatible engine adapter is required before a playable build can be claimed…");
+   setBusy(true);setPreview(false);setError("");setStatus("Preparing the complete game specification, production blueprint, player guide and publishing plan. NYX will preserve this idea and identify the engine adapters needed for its playable build…");
    saveGameSupportFiles({projectId,spec:projectSpec,assessment:buildAssessment,execution,onProjectSaved})
-    .then(()=>{const reason="Game design package and player/publishing guides saved. A playable build is not yet available: "+buildAssessment.adapterRequirements.join("; ")+". Connect and verify those production adapters before release.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
+    .then(()=>{const reason="Game production blueprint, project specification, player guide and publishing plan saved. This is not yet a playable build. Required production adapters: "+buildAssessment.adapterRequirements.join("; ")+". Connect and verify those production adapters before release.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .catch(err=>{const reason=err.message||"Game design package could not be saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .finally(()=>setBusy(false));
    return;
