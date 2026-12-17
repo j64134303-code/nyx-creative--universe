@@ -55,7 +55,7 @@ export function inferGameCapabilities(brief = "", input = {}) {
   return {
     threeDimensional: Boolean(input.requires3D) || has(/\b(3d|first.?person|third.?person|over.?the.?shoulder|realistic.?world|open.?world|massive world|large world)\b/i),
     openWorld: has(/\b(open.?world|massive world|large world|free.?roam|seamless world)\b/i),
-    multiplayer: Boolean(input.multiplayer) || has(/\b(multiplayer|co.?op|cooperative|online match|players together)\b/i),
+    multiplayer: Boolean(input.multiplayer) || has(/\b(multiplayer|co.?op|cooperative|online match|players together|with friends|play together)\b/i),
     combat: has(/\b(combat|fight|battle|shooter|weapon|enemy|boss)\b/i),
     vehicles: has(/\b(vehicle|car|truck|motorbike|aircraft|spaceship|boat|driving|racing)\b/i),
     narrative: has(/\b(story|series|movie|film|episode|character choice|branching|dialogue)\b/i),
