@@ -45,7 +45,7 @@ test("Wavefront OBJ parser accepts a real 3D mesh and reports geometry",()=>{
 });
 
 test("Wavefront OBJ parser rejects a flat mesh that is not genuinely 3D",()=>{
- const flat=cube.replaceAll(" -1 -1 1"," -1 -1 0").replaceAll(" 1 -1 1"," 1 -1 0").replaceAll(" 1 1 1"," 1 1 0").replaceAll(" -1 1 1"," -1 1 0");
+ const flat=cube.replace("v -1 -1 -1","v -1 -1 0").replace("v 1 -1 -1","v 1 -1 0").replace("v 1 1 -1","v 1 1 0").replace("v -1 1 -1","v -1 1 0").replace("v -1 -1 1","v -1 -1 0").replace("v 1 -1 1","v 1 -1 0").replace("v 1 1 1","v 1 1 0").replace("v -1 1 1","v -1 1 0");
  assert.equal(inspectWavefrontObj(flat).valid,false);
 });
 
