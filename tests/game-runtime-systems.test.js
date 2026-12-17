@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createGameRuntime, inferGameRuntimeSystems, GAME_RUNTIME_SYSTEMS } from "../src/studios/GameRuntimeSystems.js";
+import { createGameProjectSpec, buildGameProductionPlan } from "../src/studios/GameCreationArchitecture.js";
+
+test("runtime system inference adapts to mixed creative briefs without fixed genre templates", () => {
+  const spec = createGameProjectSpec({
+    title: "Skyline Nomads",
+    brief: "Explore a vast 3D world, drive vehicles, gather resources, craft tools, protect a village from creatures and complete quests."
+  });
+  for (const system of ["world-state", "player-controller", "objectives-and-quests", "inventory-and-equipment", "crafting", "health-and-combat", "npc-state-machines", "vehicle-kinematics", "rendering-and-assets"]) {
+    assert.ok(spec.runtimeSystems.includes(system), "missing " + system);
+  }
+  assert.ok(buildGameProductionPlan(spec).includes("gameplay logic available"));
+  assert.ok(GAME_RUNTIME_SYSTEMS.some(item => item.id === "online-authority" && item.runtime === false));
+});
+
+test("procedural world regions are deterministic for a seed and movement discovers regions", () => {
+  const a = createGameRuntime({ seed: "same-world" });
+  const b = createGameRuntime({ seed: "same-world" });
+  assert.deepEqual(a.getWorldRegion(34, -17), b.getWorldRegion(34, -17));
+  const moved = a.movePlayer(18, -4);
+  assert.equal(moved.ok, true);
+  assert.ok(a.snapshot().world.discoveredRegions.length > 1);
+});
+
+test("quests award items and experience, level up, and reject duplicate or repeated completion", () => {
+  const game = createGameRuntime();
+  assert.equal(game.addQuest({ id: "first", title: "First Steps", reward: { experience: 100, items: { coin: 4 } } }).ok, true);
+  assert.equal(game.addQuest({ id: "first" }).ok, false);
+  const result = game.completeQuest("first");
+  assert.equal(result.ok, true);
+  assert.equal(result.player.level, 2);
+  assert.equal(game.snapshot().inventory.coin, 4);
+  assert.equal(game.completeQuest("first").ok, false);
+});
+
+test("crafting checks all inputs and outputs before consuming resources", () => {
+  const game = createGameRuntime();
+  game.collect("herb", 2);
+  assert.equal(game.craft({ id: "invalid", inputs: { herb: 1 }, outputs: { potion: 0 } }).ok, false);
+  assert.equal(game.snapshot().inventory.herb, 2);
+  assert.equal(game.craft({ id: "potion", inputs: { herb: 2 }, outputs: { potion: 1 } }).ok, true);
+  assert.equal(game.snapshot().inventory.herb, undefined);
+  assert.equal(game.snapshot().inventory.potion, 1);
+  assert.equal(game.craft({ inputs: { herb: 1 }, outputs: { potion: 1 } }).ok, false);
+});
+
+test("health system supports damage, healing, defeat and rejects actions after defeat", () => {
+  const game = createGameRuntime();
+  assert.equal(game.damagePlayer(30).health, 70);
+  assert.equal(game.healPlayer(20).health, 90);
+  assert.equal(game.damagePlayer(200).defeated, true);
+  assert.equal(game.movePlayer(1, 0).ok, false);
+  assert.equal(game.healPlayer(10).ok, false);
+});
+
+test("NPC state machines patrol, guard, chase and flee based on behaviour and distance", () => {
+  const game = createGameRuntime();
+  game.spawnNpc({ id: "guard", behaviour: "guard" });
+  game.spawnNpc({ id: "hunter", x: 4, behaviour: "aggressive", alertRadius: 10 });
+  game.spawnNpc({ id: "deer", x: 3, behaviour: "flee", alertRadius: 10 });
+  game.spawnNpc({ id: "walker", behaviour: "patrol" });
+  const state = game.tick(1);
+  assert.equal(state.npcs.guard.state, "guarding");
+  assert.equal(state.npcs.hunter.state, "chasing");
+  assert.equal(state.npcs.deer.state, "fleeing");
+  assert.equal(state.npcs.walker.state, "patrolling");
+});
+
+test("vehicle kinematics require occupancy and update player position", () => {
+  const game = createGameRuntime();
+  assert.equal(game.driveVehicle(1, 0).ok, false);
+  game.createVehicle({ id: "rover" });
+  assert.equal(game.enterVehicle().ok, true);
+  const result = game.driveVehicle(1, 0.5);
+  assert.equal(result.ok, true);
+  assert.notEqual(result.vehicle.x, 0);
+  assert.equal(game.snapshot().player.x, result.vehicle.x);
+});
+
+test("versioned saves restore state and reject malformed save data", () => {
+  const original = createGameRuntime({ seed: "save-world" });
+  original.movePlayer(5, 2);
+  original.collect("key", 1);
+  const save = original.save();
+  const restored = createGameRuntime({ saveData: save });
+  assert.equal(restored.snapshot().player.x, 5);
+  assert.equal(restored.snapshot().inventory.key, 1);
+  assert.equal(restored.load({ schemaVersion: 99 }).ok, false);
+});
