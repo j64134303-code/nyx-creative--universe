@@ -59,7 +59,7 @@ export async function prepareNYXPlan(input:{
   relevantProjectContext?:string;
 }):Promise<NYXPlanPreparation>{
   const capabilities=listRuntimeCapabilities();
-  const intent=await input.model.interpret({
+  let intent=await input.model.interpret({
     message:input.message,history:input.history,
     availableStudios:capabilities,
     relevantProjectContext:input.relevantProjectContext,
@@ -67,6 +67,17 @@ export async function prepareNYXPlan(input:{
   });
   if(input.activeStudioId)intent.entryStudioId=input.activeStudioId;
   assertValidIntentFrame(intent);
+  if(input.model.reviewIntent){
+    const audit=await input.model.reviewIntent({message:input.message,history:input.history,intent,relevantProjectContext:input.relevantProjectContext});
+    if(!audit.approved){
+      const feedback=[...audit.issues,...audit.missingRequirements.map(item=>"Missing requirement: "+item)].join("\n");
+      intent=await input.model.interpret({message:input.message,history:input.history,availableStudios:capabilities,relevantProjectContext:input.relevantProjectContext,activeStudioId:input.activeStudioId,reviewFeedback:feedback});
+      if(input.activeStudioId)intent.entryStudioId=input.activeStudioId;
+      assertValidIntentFrame(intent);
+      const secondAudit=await input.model.reviewIntent({message:input.message,history:input.history,intent,relevantProjectContext:input.relevantProjectContext});
+      if(!secondAudit.approved)throw new Error("NYX could not confidently preserve the creator request after one correction: "+[...secondAudit.issues,...secondAudit.missingRequirements].join("; ")+". No studio work was started.");
+    }
+  }
   let proposed=await input.model.plan({intent,capabilities});
   if(Array.isArray(proposed.operations))enforceDeliverableContract(proposed);
   if(!Array.isArray(proposed.operations)||proposed.operations.length===0){
