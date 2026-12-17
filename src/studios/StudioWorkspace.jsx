@@ -4023,7 +4023,7 @@ export default function StudioWorkspace({
                 assetsReady={!assetsLoading}
                 projectId={studioExecution?.projectId || projectId}
                 autoCommand={filmEditCommand}
-                onGenerateNarration={async payload => {
+                onGenerateNarration={import.meta.env.VITE_NYX_BRAIN_ENABLED === "true" ? undefined : async payload => {
                   const { data, error } = await supabase.functions.invoke("nyx-core", {
                     body: { action: "film_narration", projectId: getExecutionProjectId(), ...payload }
                   });
