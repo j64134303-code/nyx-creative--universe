@@ -18,9 +18,9 @@ export default function AnimationProductionWorkspace({projectId,onProjectSaved,o
    const response=await fetch(asset.signedUrl);
    if(!response.ok)throw new Error("NYX could not reopen the saved animation scene.");
    const source=await response.text();
-   if(!/^\\s*(?:<!doctype html|<html[\\s>])/i.test(source))throw new Error("The saved animation is not a standalone HTML scene.");
+   if(!/^\s*(?:<!doctype html|<html[\s>])/i.test(source))throw new Error("The saved animation is not a standalone HTML scene.");
    if(cancelled)return;
-   setTitle(String(asset.file_name||"NYX animation").replace(/\\.html$/i,""));
+   setTitle(String(asset.file_name||"NYX animation").replace(/\.html$/i,""));
    setBrainSceneHtml(source);setStatus("The saved animation scene is loaded and ready to preview.");
   }catch(error){if(!cancelled)setError(error.message||"NYX could not load the saved animation.");}})();
   return()=>{cancelled=true;};
