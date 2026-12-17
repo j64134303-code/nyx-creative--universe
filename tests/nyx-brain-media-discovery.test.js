@@ -79,4 +79,33 @@ test("media discovery rejects videos without duration when duration was requeste
  }finally{globalThis.fetch=originalFetch;}
 });
 
+test("audio discovery finds Openverse sound and music only when its direct file host and metadata are importable",async()=>{
+ const originalFetch=globalThis.fetch;
+ globalThis.fetch=async(url)=>{
+  const value=String(url);
+  if(value.includes("api.openverse.org/v1/audio/"))return new Response(JSON.stringify({results:[{
+   id:"audio-123",title:"Forest ambience",url:"https://upload.wikimedia.org/audio/forest.mp3",
+   foreign_landing_url:"https://commons.wikimedia.org/wiki/File:Forest_ambience.mp3",
+   creator:"Field Recorder",source:"Wikimedia Commons",license:"by",license_url:"https://creativecommons.org/licenses/by/4.0/",
+   filetype:"mp3",filesize:120000,duration:32,attribution:"Forest ambience by Field Recorder"
+  },{
+   id:"audio-unsafe",title:"Unverified host",url:"https://unknown.example/audio.mp3",
+   foreign_landing_url:"https://unknown.example/item",filetype:"mp3",filesize:1200,duration:32
+  }]}),{status:200});
+  if(value.includes("commons.wikimedia.org/w/api.php"))return new Response(JSON.stringify({query:{pages:{}}}),{status:200});
+  if(value.includes("archive.org/advancedsearch.php"))return new Response(JSON.stringify({response:{docs:[]}}),{status:200});
+  throw new Error("Unexpected request: "+value);
+ };
+ try{
+  const service=createResearchDiscoveryService(createCommonsArchiveMediaProvider(fallback));
+  const found=await service.discoverMedia({task:"Find a short forest ambience sound effect",domain:"existing_audio",studioId:"audio",purpose:"Audio reference",media:{kind:"audio",durationSeconds:30}});
+  assert.equal(found.length,1);
+  assert.equal(found[0].title,"Forest ambience");
+  assert.equal(found[0].mediaMetadata.mimeType,"audio/mpeg");
+  assert.equal(found[0].mediaMetadata.durationSeconds,32);
+  assert.equal(found[0].rights.status,"verified");
+  assert.equal(found[0].mediaFileUrl,"https://upload.wikimedia.org/audio/forest.mp3");
+ }finally{globalThis.fetch=originalFetch;}
+});
+
 rmSync(temp,{recursive:true,force:true});
