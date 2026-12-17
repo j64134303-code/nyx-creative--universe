@@ -6,6 +6,7 @@ import {createAudioRetrievalAdapter} from "../../supabase/functions/nyx-brain/au
 import {createAudioProductionAdapter,createMusicMasteringAdapter} from "../../supabase/functions/nyx-brain/audio-production-adapters.ts";
 import {createMusicCompositionAdapter} from "../../supabase/functions/nyx-brain/nyx-creative-audio-adapters.ts";
 import {createBookEpubAdapter} from "../../supabase/functions/nyx-brain/book-epub-adapter.ts";
+import {createMarketingVisualAdapter} from "../../supabase/functions/nyx-brain/marketing-visual-adapter.ts";
 import {createCharacterReferenceAdapter} from "../../supabase/functions/nyx-brain/character-reference-adapter.ts";
 import {create2DMotionAdapter,createRigged3DSceneAdapter} from "../../supabase/functions/nyx-brain/animation-production-adapters.ts";
 import {create3DModelAdapter} from "../../supabase/functions/nyx-brain/3d-model-adapter.ts";
@@ -19,7 +20,7 @@ const adapters=[
  combineStudioAdapters(createMusicCompositionAdapter(),createMusicMasteringAdapter()),
  combineStudioAdapters(byStudio.get("books"),createBookEpubAdapter()),
  createVoiceAdapter("test-provider-key"),
- byStudio.get("games"),byStudio.get("marketing"),
+ byStudio.get("games"),combineStudioAdapters(byStudio.get("marketing"),createMarketingVisualAdapter()),
  combineStudioAdapters(byStudio.get("characters"),createCharacterReferenceAdapter()),
  combineStudioAdapters(createAudioRetrievalAdapter(),createAudioProductionAdapter()),
  combineStudioAdapters(create3DModelAdapter(),create2DMotionAdapter(),createRigged3DSceneAdapter()),
