@@ -144,3 +144,16 @@ test("engine planning selects extensible adapters from inferred game systems", (
   assert.ok(plan.some(adapter => adapter.id === "nyx-canvas-2d" && adapter.ready));
   assert.ok(plan.some(adapter => adapter.id === "webgl-3d-engine" && adapter.ready));
 });
+
+test("GTA-style references infer an original open-world 3D game system set", () => {
+  const spec = createGameProjectSpec({
+    brief: "Create a GTA-style city game with vehicles, rival gangs, weapons and story missions."
+  });
+  assert.ok(spec.genres.includes("open-world"));
+  assert.equal(spec.capabilities.threeDimensional, true);
+  assert.equal(spec.capabilities.openWorld, true);
+  assert.equal(spec.capabilities.vehicles, true);
+  assert.equal(spec.capabilities.combat, true);
+  assert.equal(spec.capabilities.narrative, true);
+  assert.match(buildGameProductionPlan(spec), /original characters, maps, missions/);
+});
