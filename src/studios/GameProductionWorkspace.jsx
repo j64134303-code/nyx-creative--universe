@@ -4,9 +4,15 @@ import { listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
+function injectGameSelfTestBridge(source){
+ const bridge='<script>window.addEventListener("message",async function(event){if(event.source!==window.parent||event.data?.type!=="NYX_GAME_SELF_TEST")return;try{if(typeof window.NYX_GAME_SELF_TEST!=="function")throw new Error("The game does not expose NYX_GAME_SELF_TEST.");const report=await window.NYX_GAME_SELF_TEST();window.parent.postMessage({type:"NYX_GAME_SELF_TEST_RESULT",report:report},"*");}catch(error){window.parent.postMessage({type:"NYX_GAME_SELF_TEST_ERROR",message:String(error?.message||error)},"*");}});</script>';
+ return /<\\/body>/i.test(source)?source.replace(/<\\/body>/i,bridge+"</body>"):source+bridge;
+}
 function fileName(value){return String(value||"nyx-game").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,65)||"nyx-game";}
 export default function GameProductionWorkspace({projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution,brainMode=false,projectAssets=[]}){
  const handledExecution=useRef("");
+ const gameFrameRef=useRef(null);
+ const [runtimeCheck,setRuntimeCheck]=useState(null);
  useEffect(()=>{
   if(!brainMode||!projectId)return;
   let cancelled=false;
@@ -22,7 +28,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
     if(!/^\s*(?:<!doctype html|<html[\s>])/i.test(source)||!/<canvas\b/i.test(source))throw new Error("The saved Game Studio file is not a playable HTML5 canvas game.");
     if(cancelled)return;
     setTitle(String(asset.file_name||"NYX game").replace(/\.html$/i,""));
-    setPreviewHtml(source);setPreview(true);
+    setRuntimeCheck(null);setPreviewHtml(injectGameSelfTestBridge(source));setPreview(true);
     setStatus("NYX's saved game is loaded. Play it below; the original Project Files asset remains unchanged.");
    }catch(error){if(!cancelled){setError(error.message||"NYX could not load the saved game.");setPreview(false);}}
   })();
@@ -32,6 +38,29 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
  const [title,setTitle]=useState("My NYX Game"),[mode,setMode]=useState("collect"),[instructions,setInstructions]=useState("Move with arrow keys or WASD. Collect the glowing target and avoid hazards."),[difficulty,setDifficulty]=useState("normal"),[playerColor,setPlayerColor]=useState("#a78bfa"),[goalColor,setGoalColor]=useState("#fbbf24");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[preview,setPreview]=useState(false),[previewHtml,setPreviewHtml]=useState("");
  const options=useMemo(()=>({title,mode,instructions,difficulty,playerColor,goalColor}),[title,mode,instructions,difficulty,playerColor,goalColor]);
+ useEffect(()=>{
+  const handleMessage=event=>{
+   if(event.source!==gameFrameRef.current?.contentWindow)return;
+   if(event.data?.type==="NYX_GAME_SELF_TEST_RESULT"){
+    const report=event.data.report||{};
+    const required=["canvasReady","controlsReady","gameLoopReady","stateTransitions","restartWorks"];
+    const passed=required.every(key=>report[key]===true);
+    setRuntimeCheck({passed,report});
+    setStatus(passed?"Browser self-test passed: canvas, controls, game loop, progression and restart were exercised.":"Browser self-test failed. One or more playable-game checks did not pass.");
+   }else if(event.data?.type==="NYX_GAME_SELF_TEST_ERROR"){
+    setRuntimeCheck({passed:false,error:String(event.data.message||"Game self-test failed.")});
+    setStatus("Browser self-test failed: "+String(event.data.message||"Game self-test failed."));
+   }
+  };
+  window.addEventListener("message",handleMessage);
+  return()=>window.removeEventListener("message",handleMessage);
+ },[]);
+ const requestGameSelfTest=()=>{
+  setRuntimeCheck({running:true});
+  setStatus("Running the saved game's browser self-test…");
+  gameFrameRef.current?.contentWindow?.postMessage({type:"NYX_GAME_SELF_TEST"},"*");
+ };
+
  const html=useMemo(()=>createGameHtml(options),[options]),name=fileName(title);
  useEffect(()=>{
   if(!execution?.id||execution.studioId!=="games"||handledExecution.current===execution.id)return;
@@ -113,8 +142,10 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
  <label htmlFor="nyx-game-instructions">Game instructions</label><textarea id="nyx-game-instructions" value={instructions} onChange={e=>setInstructions(e.target.value)}/>
  <button type="button" className="primary" onClick={()=>{setPreviewHtml(html);setPreview(true);}}>Preview playable game</button><button type="button" onClick={()=>download(buildGameFile(options),name+".html")}>Download HTML5 game</button><button type="button" className="primary" disabled={busy} onClick={save}>{busy?"Saving…":"Save game in NYX"}</button>
  </>}
- {preview&&<iframe className="nyx-game-preview" title={title+" playable preview"} sandbox="allow-scripts" srcDoc={previewHtml||html}/>}
+ {preview&&<iframe ref={gameFrameRef} className="nyx-game-preview" title={title+" playable preview"} sandbox="allow-scripts" srcDoc={brainMode?previewHtml||html:previewHtml||html} onLoad={brainMode?requestGameSelfTest:undefined}/>}
  {brainMode&&previewHtml&&<a href={projectAssets.find(item=>item.mime_type==="text/html"&&item.metadata?.artifactType==="playable_html")?.signedUrl||undefined} download={title+".html"} style={{display:"inline-block",marginTop:8,color:"#d9b8ff"}}>Download saved game</a>}
+ {brainMode&&runtimeCheck&&<div className={runtimeCheck.passed?"nyx-game-status":"nyx-game-error"} role="status">{runtimeCheck.running?"Browser self-test running…":runtimeCheck.passed?"Runtime verification passed.":runtimeCheck.error||"Runtime verification did not pass."}</div>}
+ {brainMode&&preview&&<button type="button" onClick={requestGameSelfTest}>Run game self-test again</button>}
  {error&&<div className="nyx-game-error" role="alert">{error}</div>}{status&&<div className="nyx-game-status" role="status">{status}</div>}
  </section>;
 }
