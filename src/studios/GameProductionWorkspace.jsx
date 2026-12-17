@@ -3,6 +3,7 @@ import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
 import { createGame3DHtml } from "./Game3DEngine.js";
+import { createGameAdaptationHtml } from "./GameAdaptationEngine.js";
 import { createGameProjectSpec, assessGameBuildRequirements, buildGameProductionPlan, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
@@ -54,7 +55,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
     setBusy(true);setError("");setStatus("Opening the latest saved playable game…");
     try{
      const assets=await listProjectAssets({projectId,studioId:"games"});
-     const savedGame=assets.filter(asset=>asset.asset_type==="document"&&(asset.metadata?.deliverableType==="playable-html5-game"||asset.metadata?.deliverableType==="playable-html5-3d-prototype")&&asset.signedUrl)
+     const savedGame=assets.filter(asset=>asset.asset_type==="document"&&(asset.metadata?.deliverableType==="playable-html5-game"||asset.metadata?.deliverableType==="playable-html5-3d-prototype"||asset.metadata?.deliverableType==="playable-html5-adaptation-prototype")&&asset.signedUrl)
       .sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))[0];
      if(!savedGame)throw new Error("No saved playable game was found in this project. Create a game first.");
      const response=await fetch(savedGame.signedUrl);
@@ -73,8 +74,9 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    return;
   }
   const next={title:String(p.title||title),mode:String(p.mode||p.gameMode||mode),instructions:String(p.instructions||p.mechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor};
-  const projectSpec=createGameProjectSpec({title:next.title,brief:p.brief||p.prompt||p.idea||p.request||p.concept||p.description||p.story||p.mechanics||p.theme||next.instructions,genres:p.genres||p.genre,gameMode:p.gameMode||p.mode,experienceType:p.experienceType,worldScale:p.worldScale,camera:p.camera,artDirection:p.artDirection,audience:p.audience,playerMode:p.playerMode,multiplayer:p.multiplayer,requires3D:p.requires3D,features:p.features,targetPlatforms:p.targetPlatforms||p.platforms||["browser"],coreMechanics:p.mechanics,sourceUniverse:p.sourceUniverse,rightsStatus:p.rightsStatus,monetization:p.monetization});
+  const projectSpec=createGameProjectSpec({title:next.title,brief:p.brief||p.prompt||p.idea||p.request||p.concept||p.description||p.story||p.mechanics||p.theme||next.instructions,genres:p.genres||p.genre,gameMode:p.gameMode||p.mode,experienceType:p.experienceType,worldScale:p.worldScale,camera:p.camera,artDirection:p.artDirection,audience:p.audience,playerMode:p.playerMode,multiplayer:p.multiplayer,requires3D:p.requires3D,features:p.features,targetPlatforms:p.targetPlatforms||p.platforms||["browser"],coreMechanics:p.mechanics,sourceUniverse:p.sourceUniverse||p.sourceTitle,sourceTitle:p.sourceTitle,sourceType:p.sourceType||p.adaptationType,sourceMaterial:p.sourceMaterial,adaptationDirection:p.adaptationDirection,gameplayIdea:p.gameplayIdea,rightsStatus:p.rightsStatus,monetization:p.monetization});
   const buildAssessment=assessGameBuildRequirements(projectSpec);
+  const isAdaptation=buildAssessment.browserAdaptationStarterAvailable;
   next.mode=projectSpec.gameMode;
   const validMode=GAME_MODES.some(item=>item.id===next.mode)?next.mode:mode;
   next.mode=validMode;setTitle(next.title);setMode(next.mode);setInstructions(next.instructions);setDifficulty(next.difficulty);
@@ -82,22 +84,24 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    if(!projectId){const reason="This game requires additional engine/platform capabilities and a NYX project to save its build specification. No playable build was claimed.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});return;}
    setBusy(true);setPreview(false);setError("");setStatus("Preparing the game production blueprint, player guide and publishing plan…");
    const is3D=buildAssessment.browser3DStarterAvailable;
-   const prototypeHtml=is3D?createGame3DHtml(next):(buildAssessment.browser2DStarterAvailable?createGameHtml(next):"");
-   const prototypeType=is3D?"playable-html5-3d-prototype":"playable-html5-game";
-   const prototypeSuffix=is3D?"-3d-prototype":"-2d-prototype";
-   const prototypeSave=prototypeHtml?saveProjectAsset({projectId,studioId:"games",file:new File([prototypeHtml],fileName(next.title)+prototypeSuffix+".html",{type:"text/html;charset=utf-8"}),assetType:"document",metadata:{deliverableType:prototypeType,engine:is3D?"NYX WebGL 3D Starter":"NYX Canvas 2D",standalone:true,prototypeOnly:true,gameSpecVersion:projectSpec.schemaVersion,genres:projectSpec.genres,targetPlatforms:projectSpec.targetPlatforms,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}}):Promise.resolve(null);
+   const adaptationOptions={...next,brief:projectSpec.brief,sourceTitle:projectSpec.adaptation.sourceTitle,sourceType:projectSpec.adaptation.sourceType,adaptation:projectSpec.adaptation,rightsReviewRequired:projectSpec.adaptation.rightsReviewRequired};
+   const prototypeHtml=isAdaptation?createGameAdaptationHtml(adaptationOptions):(is3D?createGame3DHtml(next):(buildAssessment.browser2DStarterAvailable?createGameHtml(next):""));
+   const prototypeType=isAdaptation?"playable-html5-adaptation-prototype":(is3D?"playable-html5-3d-prototype":"playable-html5-game");
+   const prototypeSuffix=isAdaptation?"-adaptation-prototype":(is3D?"-3d-prototype":"-2d-prototype");
+   const prototypeSave=prototypeHtml?saveProjectAsset({projectId,studioId:"games",file:new File([prototypeHtml],fileName(next.title)+prototypeSuffix+".html",{type:"text/html;charset=utf-8"}),assetType:"document",metadata:{deliverableType:prototypeType,engine:isAdaptation?"NYX Branching Adaptation Engine":(is3D?"NYX WebGL 3D Starter":"NYX Canvas 2D"),standalone:true,prototypeOnly:true,gameSpecVersion:projectSpec.schemaVersion,genres:projectSpec.genres,targetPlatforms:projectSpec.targetPlatforms,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}}):Promise.resolve(null);
    Promise.all([prototypeSave,saveGameSupportFiles({projectId,spec:projectSpec,assessment:buildAssessment,execution,onProjectSaved})])
-    .then(async ([prototypeAsset])=>{if(prototypeAsset){await confirmStudioAssetHandoff(onProjectSaved,prototypeAsset,execution.id);setPreviewHtml(prototypeHtml);setPreview(true);}const reason=(prototypeAsset?"Playable "+(is3D?"3D":"2D")+" browser prototype, ":"")+"Game production blueprint, project specification, player guide and publishing plan saved. "+(prototypeAsset?"This is a vertical-slice prototype, not the finished requested game. ":"No playable build is available yet. ")+"Remaining production adapters: "+buildAssessment.adapterRequirements.join("; ")+".";
+    .then(async ([prototypeAsset])=>{if(prototypeAsset){await confirmStudioAssetHandoff(onProjectSaved,prototypeAsset,execution.id);setPreviewHtml(prototypeHtml);setPreview(true);}const reason=(prototypeAsset?"Playable "+(isAdaptation?"creative adaptation":(is3D?"3D":"2D"))+" browser prototype, ":"")+"Game production blueprint, project specification, player guide and publishing plan saved. "+(prototypeAsset?"This is a vertical-slice prototype, not the finished requested game. ":"No playable build is available yet. ")+"Remaining production adapters: "+buildAssessment.adapterRequirements.join("; ")+".";
      setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .catch(err=>{const reason=err.message||"Game production package could not be saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .finally(()=>setBusy(false));
    return;
   }
   const is3D=buildAssessment.browser3DStarterAvailable;
-  const generated=is3D?createGame3DHtml(next):createGameHtml(next);setPreviewHtml(generated);setPreview(true);setStatus((is3D?"Playable 3D browser prototype":"Playable browser prototype")+" generated. Saving the game, player guide and publishing plan to NYX…");
-  if(projectId){setBusy(true);const file=new File([generated],fileName(next.title)+(is3D?"-3d-prototype.html":".html"),{type:"text/html;charset=utf-8"});
+  const adaptationOptions={...next,brief:projectSpec.brief,sourceTitle:projectSpec.adaptation.sourceTitle,sourceType:projectSpec.adaptation.sourceType,adaptation:projectSpec.adaptation,rightsReviewRequired:projectSpec.adaptation.rightsReviewRequired};
+  const generated=isAdaptation?createGameAdaptationHtml(adaptationOptions):(is3D?createGame3DHtml(next):createGameHtml(next));setPreviewHtml(generated);setPreview(true);setStatus((is3D?"Playable 3D browser prototype":"Playable browser prototype")+" generated. Saving the game, player guide and publishing plan to NYX…");
+  if(projectId){setBusy(true);const file=new File([generated],fileName(next.title)+(isAdaptation?"-adaptation-prototype.html":(is3D?"-3d-prototype.html":".html")),{type:"text/html;charset=utf-8"});
    Promise.all([
-    saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:is3D?"playable-html5-3d-prototype":"playable-html5-game",gameMode:next.mode,difficulty:next.difficulty,engine:is3D?"NYX WebGL 3D Starter":"NYX Canvas 2D",standalone:true,prototypeOnly:is3D,createdFromChat:true,gameSpecVersion:projectSpec.schemaVersion,genres:projectSpec.genres,targetPlatforms:projectSpec.targetPlatforms,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}}),
+    saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:isAdaptation?"playable-html5-adaptation-prototype":(is3D?"playable-html5-3d-prototype":"playable-html5-game"),gameMode:next.mode,difficulty:next.difficulty,engine:isAdaptation?"NYX Branching Adaptation Engine":(is3D?"NYX WebGL 3D Starter":"NYX Canvas 2D"),standalone:true,prototypeOnly:isAdaptation||is3D,createdFromChat:true,gameSpecVersion:projectSpec.schemaVersion,genres:projectSpec.genres,targetPlatforms:projectSpec.targetPlatforms,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}}),
     saveGameSupportFiles({projectId,spec:projectSpec,assessment:buildAssessment,execution,onProjectSaved})
    ])
     .then(async ([asset])=>{await confirmStudioAssetHandoff(onProjectSaved,asset,execution.id);setStatus("Playable game prototype, player instructions and publishing plan saved to NYX Project Files.");})
