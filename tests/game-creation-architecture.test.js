@@ -183,8 +183,11 @@ test("movies, series, songs and documentaries become interactive game projects",
   const song = createGameProjectSpec({ brief: "Turn this song into a playable world that follows its emotions and lyrics." });
   const documentary = createGameProjectSpec({ brief: "Turn this documentary about ocean conservation into an exploration and discovery game." });
   assert.equal(movie.adaptation.sourceType, "movie");
+  assert.ok(movie.genres.includes("creative-adaptation-and-imagination"));
+  assert.equal(movie.experienceType, "creative-adaptation-and-imagination");
   assert.equal(movie.adaptation.direction, "survive-the-world-and-its-rules");
   assert.equal(song.adaptation.sourceType, "song");
+  assert.ok(song.genres.includes("creative-adaptation-and-imagination"));
   assert.equal(song.adaptation.direction, "rhythm-and-music-driven");
   assert.equal(documentary.adaptation.sourceType, "documentary");
   assert.equal(documentary.adaptation.direction, "investigate-and-discover");
@@ -195,6 +198,8 @@ test("imagination and dreams are treated as original playable worlds, not reject
     brief: "Build the world I imagined: floating cities, living shadows and a sky that changes its rules every night."
   });
   assert.equal(spec.adaptation.sourceType, "personal-imagination");
+  assert.equal(spec.experienceType, "creative-adaptation-and-imagination");
+  assert.ok(spec.genres.includes("creative-adaptation-and-imagination"));
   assert.equal(spec.adaptation.direction, "inspired-original-world");
   assert.equal(spec.adaptation.rightsReviewRequired, false);
   assert.match(buildGameProductionPlan(spec), /Transform source into gameplay/);
