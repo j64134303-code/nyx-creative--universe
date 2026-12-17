@@ -12,7 +12,7 @@ function safeHtml(content:string):boolean{
   !/<script[^>]+src\s*=|<iframe|<object|<embed|<foreignObject/i.test(content)&&
   !/https?:\/\//i.test(content)&&!/\son[a-z]+\s*=/i.test(content);
 }
-function inspectMotionHtml(content:string,mode:"2d"|"3d"){
+export function inspectMotionHtml(content:string,mode:"2d"|"3d"){
  const checks=[
   {name:"self_contained_html",passed:safeHtml(content),detail:"The scene must be a complete local HTML document without remote scripts, embeds or event-handler injection."},
   {name:"visible_scene",passed:mode==="2d"?/<svg[\s>]|<canvas[\s>]/i.test(content):/<canvas[\s>]/i.test(content),detail:"A visible SVG or canvas scene is required."}
