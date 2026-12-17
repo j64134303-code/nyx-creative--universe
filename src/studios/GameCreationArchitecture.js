@@ -1,5 +1,6 @@
 import { inferGameAdaptation, buildGameAdaptationPlan } from "./GameCreativeAdaptation.js";
 import { inferGameRuntimeSystems, GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
+import { resolveGameGenreSystems } from "./GameGenreSystems.js";
 /**
  * NYX Game Creation Studio — broad, adaptable production architecture.
  *
@@ -174,6 +175,7 @@ export function createGameProjectSpec(input = {}) {
   if (adaptation.sourceType !== "original-world" && !inferredGenres.includes("creative-adaptation-and-imagination")) inferredGenres.push("creative-adaptation-and-imagination");
   const capabilities = inferGameCapabilities(brief, input);
   const runtimeSystems = inferGameRuntimeSystems({ brief, title: input.title, coreMechanics: stringList(input.coreMechanics || input.mechanics), features: stringList(input.features), genres: inferredGenres, capabilities, multiplayer: input.multiplayer });
+  const genreSystems = resolveGameGenreSystems({ genres: inferredGenres, brief, mechanics: stringList(input.coreMechanics || input.mechanics), features: stringList(input.features), gameMode: input.gameMode || input.mode });
   const targetPlatforms = stringList(input.targetPlatforms || input.platforms || "browser").flatMap(item => item.split(/[,;]|\s+and\s+/i))
     .map(slug).filter(value => Object.hasOwn(GAME_PLATFORM_CATALOG, value));
   const experienceType = slug(input.experienceType || input.experience || (adaptation.sourceType !== "original-world" ? "creative-adaptation-and-imagination" : "traditional-game"));
@@ -203,6 +205,7 @@ export function createGameProjectSpec(input = {}) {
     multiplayer,
     capabilities,
     runtimeSystems,
+    genreSystems,
     targetPlatforms: targetPlatforms.length ? targetPlatforms : ["browser"],
     coreMechanics: stringList(input.coreMechanics || input.mechanics),
     features: stringList(input.features),
@@ -289,6 +292,15 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
     "",
     "## Detected systems",
     ...Object.entries(capabilities).map(([key, value]) => "- " + key + ": " + yes(value)),
+    "",
+    "## Genre-specific gameplay architecture",
+    "- Resolved genres: " + stringList(spec.genreSystems?.genres || spec.genres).join(", "),
+    "- Core gameplay loop: " + stringList(spec.genreSystems?.combinedLoop).join(" → "),
+    "- Required mechanics: " + stringList(spec.genreSystems?.requiredMechanics).join(", "),
+    "- State model: " + stringList(spec.genreSystems?.stateModel).join(", "),
+    "- Player actions: " + stringList(spec.genreSystems?.inputActions).join(", "),
+    "- Specialist adapters: " + stringList(spec.genreSystems?.specialistAdapters).join(", "),
+    "- Creator-defined mechanics preserved: " + stringList(spec.genreSystems?.creatorDefinedMechanics).join(", "),
     "",
     "## Runtime system coverage",
     ...((spec.runtimeSystems || inferGameRuntimeSystems(spec)).map(id => {
