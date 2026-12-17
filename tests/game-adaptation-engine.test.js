@@ -71,7 +71,7 @@ test("adaptation input sanitizer removes control characters, collapses whitespac
     title: "Clean <script>alert(1)</script> Story",
     brief: "A\u0000 strange\u0001   world with   choices"
   });
-  assert.match(html, /Clean script alert\\(1\\) \/script Story/);
+  assert.match(html, /Clean script alert\(1\) \/script Story/);
   assert.match(html, /A strange world with choices/);
   assert.doesNotMatch(html, /\u0000|\u0001/);
   assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
