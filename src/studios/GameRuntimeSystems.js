@@ -1,0 +1,220 @@
+/**
+ * NYX Game Runtime Systems — deterministic, engine-independent gameplay core.
+ * Provides reusable game-state logic for browser/native renderer adapters.
+ * This is gameplay simulation logic, not a replacement for a full 3D physics,
+ * animation, navigation-mesh or authoritative multiplayer engine.
+ */
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const finite = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+const clean = (value, max = 160) => String(value ?? "").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+const copy = value => JSON.parse(JSON.stringify(value));
+
+export const GAME_RUNTIME_SYSTEMS = Object.freeze([
+  { id: "world-state", label: "World state and deterministic regions", runtime: true },
+  { id: "player-controller", label: "Player movement and traversal state", runtime: true },
+  { id: "objectives-and-quests", label: "Objectives, quest journal and completion", runtime: true },
+  { id: "inventory-and-equipment", label: "Inventory, quantities and equipment slots", runtime: true },
+  { id: "crafting", label: "Recipe validation and resource crafting", runtime: true },
+  { id: "health-and-combat", label: "Health, damage, defeat and recovery", runtime: true },
+  { id: "npc-state-machines", label: "NPC perception and finite-state behaviour", runtime: true },
+  { id: "vehicle-kinematics", label: "Arcade vehicle acceleration, steering and friction", runtime: true },
+  { id: "save-and-restore", label: "Versioned save, validation and restore", runtime: true },
+  { id: "rendering-and-assets", label: "3D rendering, imported assets, rigging and animation", runtime: false },
+  { id: "advanced-physics", label: "Rigid bodies, joints, destruction and ragdolls", runtime: false },
+  { id: "online-authority", label: "Authoritative multiplayer, matchmaking and anti-cheat", runtime: false }
+]);
+
+export function inferGameRuntimeSystems(spec = {}) {
+  const text = [spec.brief, spec.title, ...(spec.coreMechanics || []), ...(spec.genres || [])].join(" ").toLowerCase();
+  const has = pattern => pattern.test(text);
+  const capabilities = spec.capabilities || {};
+  const systems = ["world-state", "player-controller", "objectives-and-quests", "inventory-and-equipment", "save-and-restore"];
+  if (has(/craft|build|resource|gather|harvest|survival/) || capabilities.simulation) systems.push("crafting");
+  if (has(/combat|fight|enemy|battle|damage|weapon|shooter/) || capabilities.combat) systems.push("health-and-combat");
+  if (has(/npc|villager|enemy|creature|companion|ally|character/) || capabilities.narrative || capabilities.openWorld) systems.push("npc-state-machines");
+  if (has(/vehicle|car|truck|motorbike|drive|race|aircraft|boat|spaceship/) || capabilities.vehicles) systems.push("vehicle-kinematics");
+  if (capabilities.threeDimensional || capabilities.openWorld) systems.push("rendering-and-assets");
+  if (capabilities.multiplayer || spec.multiplayer) systems.push("online-authority");
+  return [...new Set(systems)];
+}
+
+function hashSeed(seed, x, z) {
+  const value = String(seed) + ":" + x + ":" + z;
+  let h = 2166136261;
+  for (let i = 0; i < value.length; i++) { h ^= value.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0) / 4294967295;
+}
+
+export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius = 64, saveData = null } = {}) {
+  const radius = clamp(Math.floor(finite(worldRadius, 64)), 8, 4096);
+  const runtimeSystems = inferGameRuntimeSystems(spec);
+  const state = {
+    version: 1,
+    seed: clean(seed, 120) || "nyx-world",
+    tick: 0,
+    player: { x: 0, z: 0, health: 100, maxHealth: 100, stamina: 100, level: 1, experience: 0, defeated: false },
+    inventory: {},
+    equipment: {},
+    quests: {},
+    npcs: {},
+    vehicle: null,
+    world: { radius, discoveredRegions: ["0:0"] },
+    events: []
+  };
+  const emit = (type, detail = {}) => {
+    state.events.push({ tick: state.tick, type, detail: copy(detail) });
+    if (state.events.length > 100) state.events.shift();
+  };
+  const api = {
+    systems: runtimeSystems,
+    getWorldRegion(x, z) {
+      const gx = Math.floor(finite(x) / 16), gz = Math.floor(finite(z) / 16);
+      const roll = hashSeed(state.seed, gx, gz);
+      const terrain = roll < 0.18 ? "water" : roll < 0.38 ? "forest" : roll < 0.55 ? "rocky" : roll < 0.72 ? "hills" : "plains";
+      return { id: gx + ":" + gz, x: gx, z: gz, terrain, resource: roll > 0.82 ? "rare-crystal" : terrain === "forest" ? "wood" : terrain === "rocky" ? "stone" : null };
+    },
+    movePlayer(dx, dz) {
+      if (state.player.defeated) return { ok: false, reason: "player-defeated" };
+      const x = clamp(state.player.x + clamp(finite(dx), -1, 1), -radius, radius);
+      const z = clamp(state.player.z + clamp(finite(dz), -1, 1), -radius, radius);
+      state.player.x = x; state.player.z = z;
+      const region = api.getWorldRegion(x, z);
+      if (!state.world.discoveredRegions.includes(region.id)) state.world.discoveredRegions.push(region.id);
+      emit("player-moved", { x, z, region: region.id });
+      return { ok: true, player: copy(state.player), region };
+    },
+    collect(itemId, quantity = 1) {
+      const id = clean(itemId, 80), amount = Math.floor(finite(quantity, 1));
+      if (!id || amount < 1 || amount > 999) return { ok: false, reason: "invalid-item-or-quantity" };
+      state.inventory[id] = (state.inventory[id] || 0) + amount;
+      emit("item-collected", { itemId: id, quantity: amount });
+      return { ok: true, quantity: state.inventory[id] };
+    },
+    addQuest({ id, title, objective, reward = {} } = {}) {
+      const key = clean(id, 80);
+      if (!key || state.quests[key]) return { ok: false, reason: "invalid-or-duplicate-quest" };
+      state.quests[key] = { id: key, title: clean(title || key), objective: clean(objective), status: "active", reward: copy(reward) };
+      emit("quest-added", { id: key });
+      return { ok: true, quest: copy(state.quests[key]) };
+    },
+    completeQuest(id) {
+      const quest = state.quests[clean(id, 80)];
+      if (!quest || quest.status !== "active") return { ok: false, reason: "quest-not-active" };
+      quest.status = "completed";
+      for (const [item, amount] of Object.entries(quest.reward.items || {})) api.collect(item, amount);
+      const xp = Math.max(0, Math.floor(finite(quest.reward.experience)));
+      state.player.experience += xp;
+      while (state.player.experience >= state.player.level * 100) {
+        state.player.experience -= state.player.level * 100;
+        state.player.level++;
+        state.player.maxHealth += 10;
+        state.player.health = Math.min(state.player.maxHealth, state.player.health + 10);
+        emit("player-level-up", { level: state.player.level });
+      }
+      emit("quest-completed", { id: quest.id });
+      return { ok: true, quest: copy(quest), player: copy(state.player) };
+    },
+    craft(recipe = {}) {
+      const id = clean(recipe.id || "custom-recipe", 80);
+      const inputs = recipe.inputs && typeof recipe.inputs === "object" ? recipe.inputs : {};
+      const outputs = recipe.outputs && typeof recipe.outputs === "object" ? recipe.outputs : {};
+      const entries = Object.entries(inputs).map(([key, amount]) => [clean(key, 80), Math.floor(finite(amount, -1))]);
+      if (!entries.length || !Object.keys(outputs).length || entries.some(([key, amount]) => !key || amount < 1 || (state.inventory[key] || 0) < amount)) {
+        return { ok: false, reason: "missing-or-invalid-crafting-resources" };
+      }
+      for (const [key, amount] of entries) {
+        state.inventory[key] -= amount;
+        if (!state.inventory[key]) delete state.inventory[key];
+      }
+      for (const [key, rawAmount] of Object.entries(outputs)) {
+        const amount = Math.floor(finite(rawAmount, -1)), item = clean(key, 80);
+        if (!item || amount < 1 || amount > 999) return { ok: false, reason: "invalid-crafting-output" };
+        state.inventory[item] = (state.inventory[item] || 0) + amount;
+      }
+      emit("item-crafted", { recipeId: id });
+      return { ok: true, inventory: copy(state.inventory) };
+    },
+    damagePlayer(amount) {
+      const damage = clamp(finite(amount), 0, 100000);
+      if (state.player.defeated || damage <= 0) return { ok: false, reason: "invalid-damage-or-defeated" };
+      state.player.health = Math.max(0, state.player.health - damage);
+      if (state.player.health === 0) { state.player.defeated = true; emit("player-defeated"); }
+      else emit("player-damaged", { damage, health: state.player.health });
+      return { ok: true, health: state.player.health, defeated: state.player.defeated };
+    },
+    healPlayer(amount) {
+      const healing = clamp(finite(amount), 0, 100000);
+      if (state.player.defeated || healing <= 0) return { ok: false, reason: "invalid-healing-or-defeated" };
+      state.player.health = Math.min(state.player.maxHealth, state.player.health + healing);
+      emit("player-healed", { healing });
+      return { ok: true, health: state.player.health };
+    },
+    spawnNpc({ id, x = 0, z = 0, behaviour = "patrol", alertRadius = 8, health = 30 } = {}) {
+      const key = clean(id, 80);
+      if (!key || state.npcs[key]) return { ok: false, reason: "invalid-or-duplicate-npc" };
+      state.npcs[key] = { id: key, x: clamp(finite(x), -radius, radius), z: clamp(finite(z), -radius, radius), behaviour: ["idle", "patrol", "guard", "aggressive", "flee"].includes(behaviour) ? behaviour : "patrol", alertRadius: clamp(finite(alertRadius, 8), 1, 100), health: clamp(finite(health, 30), 1, 10000), state: "idle" };
+      emit("npc-spawned", { id: key });
+      return { ok: true, npc: copy(state.npcs[key]) };
+    },
+    tick(delta = 1) {
+      const steps = clamp(finite(delta, 1), 0, 5);
+      state.tick += steps;
+      for (const npc of Object.values(state.npcs)) {
+        const distance = Math.hypot(state.player.x - npc.x, state.player.z - npc.z);
+        if (npc.health <= 0) { npc.state = "defeated"; continue; }
+        if (npc.behaviour === "aggressive" && distance <= npc.alertRadius) {
+          npc.state = "chasing";
+          const speed = 0.12 * steps, divisor = distance || 1;
+          npc.x += (state.player.x - npc.x) / divisor * speed;
+          npc.z += (state.player.z - npc.z) / divisor * speed;
+        } else if (npc.behaviour === "flee" && distance <= npc.alertRadius) {
+          npc.state = "fleeing";
+          const speed = 0.15 * steps, divisor = distance || 1;
+          npc.x -= (state.player.x - npc.x) / divisor * speed;
+          npc.z -= (state.player.z - npc.z) / divisor * speed;
+        } else if (npc.behaviour === "guard") npc.state = "guarding";
+        else if (npc.behaviour === "patrol") { npc.state = "patrolling"; npc.x += Math.sin(state.tick + npc.id.length) * 0.025 * steps; }
+        else npc.state = "idle";
+      }
+      return api.snapshot();
+    },
+    createVehicle({ id = "vehicle", acceleration = 0.08, maxSpeed = 1.2, turnRate = 0.06 } = {}) {
+      state.vehicle = { id: clean(id, 80), speed: 0, heading: 0, x: state.player.x, z: state.player.z, acceleration: clamp(finite(acceleration, 0.08), 0.001, 2), maxSpeed: clamp(finite(maxSpeed, 1.2), 0.05, 20), turnRate: clamp(finite(turnRate, 0.06), 0.001, 1), occupied: false };
+      emit("vehicle-created", { id: state.vehicle.id });
+      return copy(state.vehicle);
+    },
+    enterVehicle() {
+      if (!state.vehicle) return { ok: false, reason: "no-vehicle" };
+      state.vehicle.occupied = true;
+      emit("vehicle-entered", { id: state.vehicle.id });
+      return { ok: true, vehicle: copy(state.vehicle) };
+    },
+    driveVehicle(throttle = 0, steering = 0) {
+      const v = state.vehicle;
+      if (!v || !v.occupied) return { ok: false, reason: "vehicle-not-occupied" };
+      v.speed = clamp(v.speed + clamp(finite(throttle), -1, 1) * v.acceleration, -v.maxSpeed * 0.45, v.maxSpeed);
+      v.speed *= 0.985;
+      v.heading += clamp(finite(steering), -1, 1) * v.turnRate * Math.min(1, Math.abs(v.speed) + 0.1);
+      v.x = clamp(v.x + Math.sin(v.heading) * v.speed, -radius, radius);
+      v.z = clamp(v.z + Math.cos(v.heading) * v.speed, -radius, radius);
+      state.player.x = v.x; state.player.z = v.z;
+      emit("vehicle-moved", { x: v.x, z: v.z, speed: v.speed });
+      return { ok: true, vehicle: copy(v) };
+    },
+    save() { return { schemaVersion: 1, state: copy(state) }; },
+    load(payload) {
+      if (!payload || payload.schemaVersion !== 1 || !payload.state || payload.state.version !== 1 || !payload.state.player || typeof payload.state.inventory !== "object") return { ok: false, reason: "invalid-or-unsupported-save" };
+      const restored = payload.state;
+      if (!Number.isFinite(restored.player.x) || !Number.isFinite(restored.player.z) || !Number.isFinite(restored.player.health) || restored.player.health < 0 || restored.player.health > restored.player.maxHealth) return { ok: false, reason: "invalid-player-save-state" };
+      Object.assign(state, copy(restored));
+      emit("game-restored");
+      return { ok: true, snapshot: api.snapshot() };
+    },
+    snapshot() { return copy(state); }
+  };
+  if (saveData) {
+    const result = api.load(saveData);
+    if (!result.ok) throw new Error("Could not restore game save: " + result.reason);
+  }
+  return api;
+}
