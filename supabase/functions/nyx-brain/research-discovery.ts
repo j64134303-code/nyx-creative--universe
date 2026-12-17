@@ -37,7 +37,7 @@ export interface ResearchEvidencePack {
   request:ResearchRequest; sources:InspectedSource[];
   findings:Array<{claim:string;sourceIds:string[];confidence:"high"|"medium"|"low";caveat?:string}>;
   disagreements:string[]; gaps:string[]; completedAt:string;
-  investigation:{rounds:number;queriesBudgeted:number;independentDomains:number;stopReason:string;adversarialReview:boolean};
+  investigation:{rounds:number;searchRounds:number;independentDomains:number;stopReason:string;adversarialReview:boolean};
 }
 export interface ResearchDiscoveryProvider {
   discover(request:ResearchRequest):Promise<DiscoveredSource[]>;
@@ -132,7 +132,7 @@ export function createResearchDiscoveryService(provider:ResearchDiscoveryProvide
    const required=limits.required,distinct=independentCount(sources),checks=qualityChecks(sources),gaps=[...synthesis.gaps];
    if(distinct<required)gaps.push("Only "+distinct+" independent source domains were inspected; "+required+" were targeted.");
    if(checks.some(check=>!check.passed))gaps.push("One or more source quality checks did not pass.");
-   return {request:base,sources,findings:synthesis.findings.filter(item=>item.sourceIds.length>0&&item.sourceIds.every(id=>sources.some(s=>s.id===id))),disagreements:synthesis.disagreements,gaps:[...new Set(gaps)],completedAt:new Date().toISOString(),investigation:{rounds,queriesBudgeted:rounds*(base.depth==="quick"?1:7),independentDomains:distinct,stopReason,adversarialReview:rounds>1}};
+   return {request:base,sources,findings:synthesis.findings.filter(item=>item.sourceIds.length>0&&item.sourceIds.every(id=>sources.some(s=>s.id===id))),disagreements:synthesis.disagreements,gaps:[...new Set(gaps)],completedAt:new Date().toISOString(),investigation:{rounds,searchRounds:rounds,independentDomains:distinct,stopReason,adversarialReview:rounds>1}};
   },
   async discoverMedia(request){
    const lens=studioResearchGuidance(request.studioId);
