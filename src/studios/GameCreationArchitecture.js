@@ -314,19 +314,22 @@ export function buildGameProductionPlan(spec = {}, assessment = assessGameBuildR
 export function buildGamePlayerGuide(spec = {}, options = {}) {
   const platforms = Array.isArray(spec.targetPlatforms) ? spec.targetPlatforms : ["browser"];
   const controls = options.controls || {};
-  const keyboard = controls.keyboard || [
+  const adaptationGame = spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true;
+  const keyboard = controls.keyboard || (adaptationGame ? ["Choose a story action using the on-screen choices (mouse, touch or keyboard focus).", "Select Restart story to replay and explore another path."] : [
     ...(spec.capabilities?.threeDimensional ? ["Move: W/A/S/D or arrow keys in the 3D world", "The camera follows your character."] : ["Move: WASD or arrow keys"]),
     ...(spec.gameMode === "shooter" ? ["Fire: Space"] : []),
     ...(spec.gameMode === "runner" || spec.gameMode === "platformer" ? ["Jump: W, Up Arrow or Space"] : []),
     "Restart: select the Restart control below the game"
-  ];
-  const touch = controls.touch || [
+  ]);
+  const touch = controls.touch || (adaptationGame ? ["Tap a story choice to decide what happens next.", "Tap Restart story to replay and discover another ending."] : [
     "Tap the on-screen directional controls to move",
     ...(spec.gameMode === "shooter" ? ["Tap Fire / Action to shoot"] : []),
     "Tap Restart to begin again"
-  ];
+  ]);
   const gameTitle = clean(spec.title || "Your game", 140);
-  const defaultObjectives = spec.gameMode === "shooter"
+  const defaultObjectives = adaptationGame
+    ? ["Explore the opening, collect story traits, and make decisions that shape the route.", "Reach an ending, then replay to discover different choices and consequences."]
+    : spec.gameMode === "shooter"
     ? ["Stop incoming enemies by firing; avoid collisions and missed enemies.", "Keep health above zero and survive each enemy wave."]
     : spec.gameMode === "survival"
       ? ["Collect supplies to increase your score.", "Avoid pursuing creatures; collisions reduce health."]
@@ -370,8 +373,8 @@ export function buildGamePlayerGuide(spec = {}, options = {}) {
 export function buildGamePublishingPlan(spec = {}) {
   const targets = Array.isArray(spec.targetPlatforms) && spec.targetPlatforms.length ? spec.targetPlatforms : ["browser"];
   const destinations = [...new Set(targets.flatMap(target => MARKETPLACES[target] || []))];
-  const rightsRequired = Boolean(spec.sourceUniverse) &&
-    !["licensed", "creator-owned", "public-domain", "permission-granted"].includes(spec.rightsStatus);
+  const rightsRequired = Boolean(spec.adaptation?.rightsReviewRequired) || (Boolean(spec.sourceUniverse) &&
+    !["licensed", "creator-owned", "public-domain", "permission-granted"].includes(spec.rightsStatus));
   return [
     "# Publishing and earning plan: " + clean(spec.title || "Untitled NYX Game", 140),
     "",
