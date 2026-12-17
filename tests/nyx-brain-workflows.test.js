@@ -31,11 +31,11 @@ test("every studio workflow contains review, verification, save, import and deli
 
 test("all twelve studio workflows can run their own function-specific research stage",()=>{
  const expectedLenses={
-  film:/visual and factual references/i,music:/musical references/i,books:/factual grounding/i,
-  voice:/story and voice context/i,games:/game domain/i,marketing:/audience and market/i,
-  characters:/character and visual references/i,audio:/sound and audio references/i,
-  animation:/animation references and techniques/i,comedy:/context/i,audiobooks:/audiobook requirements/i,
-  research:/shared evidence and media discovery/i
+  film:/visual references/i,music:/reference material/i,books:/factual grounding/i,
+  voice:/pronunciation.*cultural context/i,games:/game genres/i,marketing:/market, audience/i,
+  characters:/visual references/i,audio:/sound libraries/i,
+  animation:/motion references/i,comedy:/real-world context/i,audiobooks:/distribution platform requirements/i,
+  research:/shared Research & Discovery/i
  };
  for(const [studioId,pattern] of Object.entries(expectedLenses)){
   const stage=STUDIO_WORKFLOWS[studioId].stages.find(item=>item.kind==="research");
