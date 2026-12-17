@@ -6,6 +6,9 @@ const read=path=>readFileSync(path,"utf8");
 const workspace=read("src/studios/StudioWorkspace.jsx");
 const engine=read("src/studios/StudioEngine.js");
 const retrieval=read("src/studios/VideoRetrievalEngine.jsx");
+const gameWorkspace=read("src/studios/GameProductionWorkspace.jsx");
+const animationWorkspace=read("src/studios/AnimationProductionWorkspace.jsx");
+const animationAdapter=read("supabase/functions/nyx-brain/animation-production-adapters.ts");
 
 test("Brain mode routes chat through nyx-brain and does not fall through to nyx-core on errors",()=>{
  const brainBranch=engine.indexOf('if (import.meta.env.VITE_NYX_BRAIN_ENABLED === "true")');
@@ -38,4 +41,18 @@ test("Video Retrieval does not mount its legacy importer in Brain mode",()=>{
 
 test("paid legacy video generation is not mounted while Brain owns Film execution",()=>{
  assert.match(workspace,/studioId === "film"\s*&&\s*filmVideoRequest\s*&&\s*import\.meta\.env\.VITE_NYX_BRAIN_ENABLED\s*!==\s*"true"\s*&&\s*\(/);
+});
+
+test("Brain-generated games appear in the Games studio as playable saved project files",()=>{
+ assert.match(workspace,/studioId === "games"[^\n]*GameProductionWorkspace/);
+ assert.match(workspace,/brainMode=\{import\.meta\.env\.VITE_NYX_BRAIN_ENABLED === "true"\}/);
+ assert.match(gameWorkspace,/metadata\?\.artifactType==="playable_html"/);
+ assert.match(gameWorkspace,/<iframe[^>]+sandbox="allow-scripts"[^>]+srcDoc=\{previewHtml/);
+ assert.match(gameWorkspace,/Download saved game/);
+});
+test("Brain-generated 2D and 3D animation scenes appear in the Animation studio",()=>{
+ assert.match(workspace,/studioId === "animation"[^\n]*AnimationProductionWorkspace/);
+ assert.match(animationAdapter,/artifactType:mode==="2d"\?"animated_html":"rigged_3d_html"/);
+ assert.match(animationWorkspace,/metadata\?\.generator==="nyx-animation-scene-engine"/);
+ assert.match(animationWorkspace,/<iframe[^>]+sandbox="allow-scripts"[^>]+srcDoc=\{brainSceneHtml/);
 });
