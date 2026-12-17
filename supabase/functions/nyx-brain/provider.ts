@@ -210,6 +210,7 @@ export class NYXReasoningModel implements PlannerModel {
        caption:String(scene.caption||"").slice(0,240)}));
     if(!result.scenes.length)throw new Error("NYX Film timeline contains no valid scenes.");
     result.scenes.sort((a,b)=>a.startSeconds-b.startSeconds);
+    result.scenes=result.scenes.slice(0,Math.max(1,Math.min(40,Math.floor(result.durationSeconds/.5))));
     let cursor=0;
     for(const scene of result.scenes){
       scene.startSeconds=cursor;
