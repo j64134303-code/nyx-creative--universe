@@ -4,7 +4,7 @@
  * This is a real choice-driven playable vertical slice, not a claim of a
  * complete film/series adaptation or a replacement for a full 3D engine.
  */
-const safe = (value, max = 1200) => String(value ?? "").replace(/[\\u0000-\\u001f<>]/g, " ").replace(/\\s+/g, " ").trim().slice(0, max);
+const safe = (value, max = 1200) => String(value ?? "").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
 function sceneSet(config) {
   const title = safe(config.title, 100) || "The Unwritten World";
