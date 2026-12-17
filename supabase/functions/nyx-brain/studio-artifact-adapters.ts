@@ -36,7 +36,7 @@ function validHtml(content:string):boolean{
   !/<script[^>]+src\s*=|<iframe|<object|<embed/i.test(content)&&
   !/https?:\/\//i.test(content);
 }
-function validateArtifact(config:StudioArtifactConfig,artifact:{mimeType:string;content:string},kind:string):{passed:boolean;checks:Array<{name:string;passed:boolean;detail:string}>}{
+export function validateArtifact(config:StudioArtifactConfig,artifact:{mimeType:string;content:string},kind:string):{passed:boolean;checks:Array<{name:string;passed:boolean;detail:string}>}{
  const html=config.artifactType!=="markdown";
  const htmlOk=html?validHtml(artifact.content):artifact.mimeType==="text/markdown"||artifact.mimeType==="text/plain";
  const sizeOk=new TextEncoder().encode(artifact.content).byteLength>=120;
