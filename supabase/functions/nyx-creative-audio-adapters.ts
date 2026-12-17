@@ -1,6 +1,7 @@
 import type { StudioAdapter, StudioExecutionContext, StudioOperationResult, StudioCapability } from "./nyx-brain/contracts.ts";
 import { getStudioCapabilities } from "./nyx-brain/studio-catalog.ts";
 import { saveVerifiedAsset } from "./nyx-brain/deliverables.ts";
+import { researchForStudio, type ResearchDiscoveryService } from "./nyx-brain/research-discovery.ts";
 
 type MusicModel = {
  generateMusicScore(input:{goal:string;constraints:unknown;researchEvidence?:unknown}):Promise<{title:string;tempo:number;durationSeconds:number;events:Array<{startSeconds:number;durationSeconds:number;frequencyHz:number;velocity:number;waveform:"sine"|"triangle"|"square"}>}>;
@@ -32,7 +33,20 @@ export function createMusicCompositionAdapter():StudioAdapter{
   async execute(ctx){const startedAt=new Date().toISOString();try{
    if(!ctx.projectId)return failure(ctx,"PROJECT_REQUIRED","A project is required to save the music file.");
    const model=ctx.services?.model as MusicModel|undefined;if(!model?.generateMusicScore)return failure(ctx,"MUSIC_ENGINE_UNAVAILABLE","NYX Music composition model is unavailable.");
-   const score=await model.generateMusicScore({goal:ctx.intent.goal,constraints:{...ctx.operation.inputs,creatorConstraints:ctx.intent.constraints}});
+   let evidence:unknown;
+   if(ctx.operation.inputs.researchNeeded===true){
+    const research=ctx.services?.research as ResearchDiscoveryService|undefined;
+    const domain=ctx.operation.inputs.researchDomain==="market"?"market":ctx.operation.inputs.researchDomain==="licensing"?"licensing":"creative_reference";
+    const found=await researchForStudio(research,{task:ctx.intent.goal,domain,studioId:"music",
+     purpose:"Research the requested musical genre, theory, production techniques, instrument and sound references, rights or creator marketplaces for this composition.",
+     constraints:ctx.operation.inputs,requireIndependentSources:3,
+     freshness:ctx.operation.inputs.freshness==="current"?"current":ctx.operation.inputs.freshness==="recent"?"recent":"any",
+     depth:ctx.operation.inputs.researchDepth==="exhaustive"?"exhaustive":ctx.operation.inputs.researchDepth==="deep"?"deep":"standard"});
+    if(found.status==="unavailable"||!found.evidence)return failure(ctx,"MUSIC_RESEARCH_FAILED",found.message||"Music research could not be completed.");
+    if(found.evidence.gaps.length)return failure(ctx,"MUSIC_RESEARCH_INCOMPLETE",found.evidence.gaps.join(" "));
+    evidence=found.evidence;
+   }
+   const score=await model.generateMusicScore({goal:ctx.intent.goal,constraints:{...ctx.operation.inputs,creatorConstraints:ctx.intent.constraints},researchEvidence:evidence});
    const bytes=renderMusicWav(score);if(bytes.length<44||String.fromCharCode(...bytes.slice(0,4))!=="RIFF"||String.fromCharCode(...bytes.slice(8,12))!=="WAVE")return failure(ctx,"MUSIC_RENDER_INVALID","NYX did not produce a valid WAV file.");
    const checks=[{name:"original_note_arrangement",passed:score.events.length>=8,detail:score.events.length+" note events rendered."},{name:"wav_file_signature",passed:true,detail:"Valid RIFF/WAVE PCM file."},{name:"duration",passed:score.durationSeconds>=5&&score.durationSeconds<=60,detail:score.durationSeconds+" seconds."}];
    const saved=await saveVerifiedAsset(ctx.services?.client,{userId:ctx.userId,projectId:ctx.projectId,runId:ctx.runId,operationId:ctx.operation.id,studioId:"music",kind:ctx.operation.outputContract.kind,title:score.title,fileName:"nyx-original-composition.wav",mimeType:"audio/wav",bytes,
