@@ -2306,7 +2306,7 @@ export default function StudioWorkspace({
           deliverables: [],
           videoPrompt: videoPromptWithShotPlan
         };
-      } else if (isRunwayConnectionQuestion) {
+      } else if (isRunwayConnectionQuestion && import.meta.env.VITE_NYX_BRAIN_ENABLED !== "true") {
         if (!projectForRequest) {
           output = {
             response: "I can check the video-production connection once a saved NYX project is selected in the studio menu. No video has been generated and no credits have been spent.",
@@ -4008,7 +4008,7 @@ export default function StudioWorkspace({
                   onSendToChat={prompt => handleSubmit(null, prompt)}
                 />
               </details>
-              <FilmWorkspaceErrorBoundary label="Footage retrieval"><VideoRetrievalEngine projectId={studioExecution?.projectId || projectId} onImported={async () => {
+              <FilmWorkspaceErrorBoundary label="Footage retrieval"><VideoRetrievalEngine brainEnabled={import.meta.env.VITE_NYX_BRAIN_ENABLED === "true"} projectId={studioExecution?.projectId || projectId} onImported={async () => {
                 const knownIds = new Set(projectAssets.map(asset => asset.id));
                 const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
                 for (const importedAsset of refreshed.filter(asset => !knownIds.has(asset.id))) {
@@ -4469,7 +4469,7 @@ export default function StudioWorkspace({
           )}
 
           {studioId === "film" && filmVideoRequest && (
-            <FilmChatVideoGenerator
+            {import.meta.env.VITE_NYX_BRAIN_ENABLED !== "true" && <FilmChatVideoGenerator
               request={filmVideoRequest}
               projectId={studioExecution?.projectId || projectId}
               assets={projectAssets}
@@ -4490,7 +4490,7 @@ export default function StudioWorkspace({
                   });
                 }
               }}
-            />
+            />}
           )}
 
           {studioId === "film" && filmRenderedVideo && (
