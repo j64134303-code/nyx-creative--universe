@@ -170,7 +170,14 @@ export function createGameProjectSpec(input = {}) {
   const experienceType = slug(input.experienceType || input.experience || "traditional-game");
   const requestedMode = slug(input.gameMode || input.mode || "");
   const inferredMode = requestedMode || inferredGenres.map(genre => GAME_GENRE_TO_BROWSER_MODE[genre]).find(Boolean) || "custom";
-  const worldScale = slug(input.worldScale || input.scale || "project-defined");
+  const inferredScale = /\b(planetary|entire planet|multiple planets|galaxy.?scale)\b/i.test(brief)
+    ? "planetary"
+    : /\b(massive|vast|huge|seamless open world|large world)\b/i.test(brief)
+      ? "massive"
+      : /\b(persistent|always.?on world|permanent online world)\b/i.test(brief)
+        ? "persistent"
+        : "project-defined";
+  const worldScale = slug(input.worldScale || input.scale || inferredScale);
   const multiplayer = capabilities.multiplayer;
   const sourceUniverse = clean(input.sourceUniverse || input.adaptationSource, 300);
   const rightsStatus = slug(input.rightsStatus || (sourceUniverse ? "needs-rights-review" : "original-or-user-owned"));
