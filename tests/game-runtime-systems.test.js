@@ -79,6 +79,29 @@ test("vehicle kinematics require occupancy and update player position", () => {
   assert.equal(game.snapshot().player.x, result.vehicle.x);
 });
 
+
+test("equipment, consumables, world flags and conditional requirements work together", () => {
+  const game = createGameRuntime();
+  game.collect("iron-sword", 1);
+  game.collect("healing-herb", 1);
+  assert.equal(game.equipItem("main-hand", "iron-sword").ok, true);
+  assert.equal(game.setWorldFlag("bridge-open", true).ok, true);
+  game.damagePlayer(40);
+  assert.equal(game.useItem("healing-herb", { health: 25 }).player.health, 85);
+  assert.equal(game.meetsRequirements({ items: { "iron-sword": 1 }, flags: { "bridge-open": true }, playerLevel: 1 }), true);
+  assert.equal(game.meetsRequirements({ flags: { "bridge-open": false } }), false);
+});
+
+test("NPC combat awards configured loot and experience exactly once", () => {
+  const game = createGameRuntime();
+  game.spawnNpc({ id: "cave-beast", health: 12, loot: { crystal: 2 }, experienceReward: 25 });
+  assert.equal(game.attackNpc("cave-beast", 8).npc.health, 4);
+  assert.equal(game.attackNpc("cave-beast", 8).npc.state, "defeated");
+  assert.equal(game.snapshot().inventory.crystal, 2);
+  assert.equal(game.snapshot().player.experience, 25);
+  assert.equal(game.attackNpc("cave-beast", 8).ok, false);
+});
+
 test("versioned saves restore state and reject malformed save data", () => {
   const original = createGameRuntime({ seed: "save-world" });
   original.movePlayer(5, 2);
