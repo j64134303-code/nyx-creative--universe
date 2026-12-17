@@ -16,6 +16,7 @@ type StudioArtifactConfig = {
 };
 
 const CONFIGS:StudioArtifactConfig[]=[
+ {studioId:"film",studioName:"Film & Video",capabilityId:"film.develop",actions:["treatment","continuity_bible","screenplay","shot_plan"],outputKinds:["document"],artifactType:"markdown"},
  {studioId:"books",studioName:"Books & Writing",capabilityId:"books.manuscript",actions:["outline","draft","revise","format"],outputKinds:["document","manuscript"],artifactType:"markdown"},
  {studioId:"games",studioName:"Game Creation",capabilityId:"games.build_playable",actions:["game_design","build_scene","implement_mechanics","playtest","package_game"],outputKinds:["game"],artifactType:"playable_html"},
  {studioId:"marketing",studioName:"Marketing",capabilityId:"marketing.campaign",actions:["audience_research","positioning","campaign_plan","ad_copy","content_calendar","campaign_export"],outputKinds:["campaign","document"],artifactType:"markdown"},
