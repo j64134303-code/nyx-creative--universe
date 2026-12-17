@@ -2344,8 +2344,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         onAutoResult?.({ id: autoCommand.id, success: false, message });
         return;
       }
-      autoAudioCommandRef.current = autoCommand.id;
-    }    const wantsCaptions = autoCommand.brainRunId
+      if (requestedStudioAudio.some(item => item.type === "music")) {
+        autoAudioCommandRef.current = autoCommand.id;
+      }
+    }
+    const wantsCaptions = autoCommand.brainRunId
       ? Array.isArray(autoCommand.scenePlan) && autoCommand.scenePlan.some(scene => String(scene.caption || "").trim())
       : /\b(subtitles?|captions?|transcribe|speech[- ]to[- ]text)\b/i.test(prompt) || (/\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt) && wantsNarration);
     const isKenyaFilm = /\bkenya\b|\bfinance bill\b|\bprotests?\b/i.test(prompt);
