@@ -29,6 +29,22 @@ test("every studio workflow contains review, verification, save, import and deli
  }
 });
 
+test("all twelve studio workflows can run their own function-specific research stage",()=>{
+ const expectedLenses={
+  film:/visual and factual references/i,music:/musical references/i,books:/factual grounding/i,
+  voice:/story and voice context/i,games:/game domain/i,marketing:/audience and market/i,
+  characters:/character and visual references/i,audio:/sound and audio references/i,
+  animation:/animation references and techniques/i,comedy:/context/i,audiobooks:/audiobook requirements/i,
+  research:/shared evidence and media discovery/i
+ };
+ for(const [studioId,pattern] of Object.entries(expectedLenses)){
+  const stage=STUDIO_WORKFLOWS[studioId].stages.find(item=>item.kind==="research");
+  assert.ok(stage,studioId+" owns a research stage");
+  assert.equal(stage.conditional,"if_research_needed",studioId+" research is adaptive");
+  assert.match(stage.purpose,pattern,studioId+" research is specialised");
+ }
+});
+
 test("Research workflow inspects sources before evidence comparison and synthesis",()=>{
  const stages=STUDIO_WORKFLOWS.research.stages;
  const inspection=stages.find(stage=>stage.id==="inspection");
