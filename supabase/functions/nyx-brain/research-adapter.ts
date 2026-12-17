@@ -161,13 +161,13 @@ export function createResearchAdapter():StudioAdapter{
      const isMediaRequest=context.intent.intent==="find_existing"&&["video","image","audio"].includes(String(requestedKind));
      if(isMediaRequest){
       if(!shared)return fail("MEDIA_DISCOVERY_UNAVAILABLE","NYX's shared media discovery service is not connected.");
-      if(requestedKind==="audio")return fail("MEDIA_SOURCE_COVERAGE_GAP","The current public catalogue connector does not yet provide verified audio-file discovery; no substitute recording was fabricated.");
+      
       const mediaDomain=("existing_"+requestedKind) as ResearchDomain;
       const found=await shared.discoverMedia({
        task:context.intent.goal,domain:mediaDomain,studioId:"research",
        purpose:"Find and inspect an existing media file that matches the creator's request, then import the actual file into the selected NYX project.",
        constraints:context.operation.inputs,
-       media:{kind:requestedKind as "video"|"image",durationSeconds:Number.isFinite(requestedMedia.durationSeconds)?requestedMedia.durationSeconds:undefined}
+       media:{kind:requestedKind as "video"|"image"|"audio",durationSeconds:Number.isFinite(requestedMedia.durationSeconds)?requestedMedia.durationSeconds:undefined}
       });
       if(!found.length)return fail("NO_MATCHING_MEDIA","No matching existing media file passed source, file, size and metadata checks. NYX did not create a substitute.");
       if(!context.projectId)return fail("PROJECT_REQUIRED_FOR_IMPORT","NYX needs a project workspace before it can import the discovered media.");
@@ -175,7 +175,7 @@ export function createResearchAdapter():StudioAdapter{
       const delivery=await importDiscoveredMedia(context.services?.client as any,{
        userId:context.userId,projectId:context.projectId,runId:context.runId,
        operationId:context.operation.id,studioId:"research",
-       kind:requestedKind as "video"|"image",source:chosen
+       kind:requestedKind as "video"|"image"|"audio",source:chosen
       });
       const sourceRecord={
        id:chosen.id,title:chosen.title,sourceUrl:chosen.url,mediaFileUrl:chosen.mediaFileUrl,
