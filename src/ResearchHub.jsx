@@ -15,6 +15,7 @@ import {
 import { supabase } from "./lib/supabase";
 import MediaSourceCard from "./studios/MediaSourceCard";
 import { importResearchMedia, verifyResearchMediaPlayback } from "./studios/ProjectAssets";
+import { runStudioRequest } from "./studios/StudioEngine.js";
 
 const STORAGE_KEY = "nyx-research-conversations-v2";
 
@@ -417,21 +418,6 @@ export default function ResearchHub({ studio, projectId = null, onBack, onAttach
     setIsResearching(true);
 
     try {
-      const {
-        data: sessionData,
-        error: sessionError
-      } = await supabase.auth.getSession();
-
-      if (sessionError) throw sessionError;
-
-      const accessToken = sessionData?.session?.access_token;
-
-      if (!accessToken) {
-        throw new Error(
-          "Please sign in again before using NYX Research."
-        );
-      }
-
       const history = (conversation.messages || [])
         .filter(item =>
           item &&
@@ -444,58 +430,21 @@ export default function ResearchHub({ studio, projectId = null, onBack, onAttach
           content: item.content
         }));
 
-      const { data, error } = await supabase.functions.invoke(
-        "nyx-core",
-        {
-          body: {
-            action: "studio_research",
-            projectId: projectId || undefined,
-            message: question,
-            searchType: searchMode,
-            studioId: typeof studio === "object" && studio?.id ? studio.id : "research",
-            studioName,
-            studioContext: [
-              "RESEARCH HUB REQUEST: Treat this as an explicit request for evidence-led, source-backed research for the selected studio.",
-              "Research focus must match the selected studio and the creator's actual question. For music and social audio, distinguish real released tracks, platform-native sounds, creator-uploaded audio, remixes and trend formats; include platform/source links, dates and region/availability caveats where evidence exists.",
-              "For every studio, prioritize current primary sources, official platform trend/resource pages, original releases, credible trade publications and direct creator/source pages. Include publication or observation dates and clearly label estimates.",
-              "Never invent a trending sound, song, artist, trend ranking, view count, statistic, licensing status or source. If live evidence is unavailable, say so and offer evergreen research separately.",
-              `Selected studio: ${studioName}`
-            ].join("\\n"),
-            history
-          },
-          headers: {
-            Authorization: `Bearer ${accessToken}`
-          }
-        }
-      );
-
-      if (error) {
-        let details =
-          error.message || "The NYX CORE request failed.";
-
-        if (
-          error.context &&
-          typeof error.context.json === "function"
-        ) {
-          try {
-            const responseBody = await error.context.json();
-
-            if (responseBody?.error) {
-              details = responseBody.error;
-            }
-          } catch {
-            // Keep the original error.
-          }
-        }
-
-        throw new Error(details);
-      }
-
-      if (data?.error) throw new Error(data.error);
-
-      const result = data?.data && typeof data.data === "object"
-        ? data.data
-        : data;
+      const selectedStudioId = typeof studio === "object" && studio?.id ? studio.id : "research";
+      const result = await runStudioRequest({
+        studioId: selectedStudioId,
+        message: question,
+        projectId: projectId || null,
+        history,
+        workspaceContext: [
+          "RESEARCH HUB REQUEST: Treat this as an explicit request for evidence-led, source-backed research for the selected studio.",
+          "Research focus must match the selected studio and the creator's actual question. For music and social audio, distinguish real released tracks, platform-native sounds, creator-uploaded audio, remixes and trend formats; include platform/source links, dates and region/availability caveats where evidence exists.",
+          "For every studio, prioritize current primary sources, official platform trend/resource pages, original releases, credible trade publications and direct creator/source pages. Include publication or observation dates and clearly label estimates.",
+          "Never invent a trending sound, song, artist, trend ranking, view count, statistic, licensing status or source. If live evidence is unavailable, say so and offer evergreen research separately.",
+          "Selected studio: " + studioName,
+          "Research mode: " + searchMode
+        ].join("\n")
+      });
 
       const rawAnswer =
         typeof result?.response === "string"
@@ -504,7 +453,7 @@ export default function ResearchHub({ studio, projectId = null, onBack, onAttach
 
       if (!rawAnswer) {
         throw new Error(
-          "NYX CORE returned an empty answer. Please try again."
+          "NYX returned an empty research answer. Please try again."
         );
       }
 
@@ -518,8 +467,8 @@ export default function ResearchHub({ studio, projectId = null, onBack, onAttach
         role: "assistant",
         content: prepared.content || cleanResearchText(rawAnswer),
         sources: prepared.sources,
-        provider: result.provider || "Groq",
-        core: result.core || "NYX CORE",
+        provider: result.provider || "NYX Research",
+        core: result.model || result.provider || "NYX Brain",
         researchRequested: Boolean(result.research?.requested ?? result.researchRequested),
         searchType: searchMode,
         createdAt: new Date().toISOString()
@@ -571,6 +520,10 @@ export default function ResearchHub({ studio, projectId = null, onBack, onAttach
   }
 
   async function importResearchSource(source) {
+    if (import.meta.env.VITE_NYX_BRAIN_ENABLED === "true") {
+      setNotice("Ask NYX in chat to find and import this media. The Brain will verify the source and save the actual file to Project Files.");
+      return;
+    }
     if (!projectId) {
       setNotice("Open a saved NYX project before importing research media.");
       return;
