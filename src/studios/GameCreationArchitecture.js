@@ -340,6 +340,8 @@ export function buildGamePlayerGuide(spec = {}, options = {}) {
   const gameTitle = clean(spec.title || "Your game", 140);
   const defaultObjectives = adaptationGame
     ? ["Explore the opening, collect story traits, and make decisions that shape the route.", "Reach an ending, then replay to discover different choices and consequences."]
+    : spec.capabilities?.threeDimensional
+      ? ["Collect glowing objectives to progress the Find the signals quest.", "Avoid red hazards; collisions reduce health.", "Complete the first three objectives to finish the starter quest, then restart to replay."]
     : spec.gameMode === "shooter"
     ? ["Stop incoming enemies by firing; avoid collisions and missed enemies.", "Keep health above zero and survive each enemy wave."]
     : spec.gameMode === "survival"
