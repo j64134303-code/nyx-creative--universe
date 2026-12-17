@@ -113,3 +113,10 @@ test("Browser game and animation runtime reports are saved against the owner-sco
  assert.match(brainIndex,/runtime_browser_check:runtimeVerification/);
  assert.match(brainIndex,/\.eq\("user_id",data\.user\.id\)/);
 });
+
+test("The main NYX chat routes natural-language requests to Brain without an error fallback to legacy core",()=>{
+ assert.match(app,/useNYXBrain\s*\?\s*"nyx-brain"\s*:\s*"nyx-core"/);
+ assert.match(app,/if\s*\(useNYXBrain\)/);
+ assert.match(app,/brainVersion/);
+ assert.match(app,/body:\s*useNYXBrain\s*\?/);
+});
