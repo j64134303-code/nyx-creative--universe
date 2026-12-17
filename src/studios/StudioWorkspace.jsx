@@ -4325,10 +4325,11 @@ export default function StudioWorkspace({
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "animation") && <AnimationProductionWorkspace
-          execution={{...studioExecution, studioId: "animation"}}
+        {(studioId === "animation" || (studioExecution && hasStudioExecutionOperation(studioExecution, "animation"))) && <AnimationProductionWorkspace
+          execution={studioExecution && hasStudioExecutionOperation(studioExecution, "animation") ? {...studioExecution, studioId: "animation"} : null}
           projectId={studioExecution?.projectId || projectId}
           projectAssets={projectAssets}
+          brainMode={import.meta.env.VITE_NYX_BRAIN_ENABLED === "true"}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         />}
