@@ -149,7 +149,7 @@ export class NYXReasoningModel implements PlannerModel {
 
   async reviewIntent(input:{message:string;history:Array<{role:"user"|"assistant";content:string}>;intent:IntentFrame;relevantProjectContext?:string}):Promise<IntentReview>{
     const user=JSON.stringify({currentRequest:input.message,recentConversation:input.history.slice(-10),projectContext:input.relevantProjectContext||null,proposedIntent:input.intent});
-    const review=parseObject<IntentReview>(await requestJson(NYX_COGNITIVE_STANDARD + "\\n\\n" + INTENT_REVIEW_SYSTEM,user,1800),"independent intent review");
+    const review=parseObject<IntentReview>(await requestJson(NYX_COGNITIVE_STANDARD + "\n\n" + INTENT_REVIEW_SYSTEM,user,1800),"independent intent review");
     if(typeof review.approved!=="boolean"||!Array.isArray(review.issues)||!Array.isArray(review.missingRequirements)||review.issues.some(item=>typeof item!=="string")||review.missingRequirements.some(item=>typeof item!=="string")){
       throw new Error("NYX's intent auditor returned an invalid review; no studio work was started.");
     }
