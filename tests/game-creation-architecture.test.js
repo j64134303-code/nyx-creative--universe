@@ -242,3 +242,13 @@ test("3D prototype player guide explains the actual starter quest and health haz
   assert.match(guide, /red hazards/);
   assert.match(guide, /first three objectives/);
 });
+
+test("every game plan includes the connected modular gameplay runtime", () => {
+  const spec = createGameProjectSpec({ brief: "A strange original adventure with branching dialogue." });
+  const plan = resolveGameEnginePlan(spec, assessGameBuildRequirements(spec));
+  const runtime = plan.find(adapter => adapter.id === "nyx-gameplay-runtime");
+  assert.ok(runtime);
+  assert.equal(runtime.ready, true);
+  assert.ok(runtime.capabilities.includes("conditional-dialogue"));
+  assert.ok(runtime.capabilities.includes("save-restore"));
+});
