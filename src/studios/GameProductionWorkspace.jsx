@@ -6,7 +6,7 @@ import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function injectGameSelfTestBridge(source){
  const bridge='<script>window.addEventListener("message",async function(event){if(event.source!==window.parent||event.data?.type!=="NYX_GAME_SELF_TEST")return;try{if(typeof window.NYX_GAME_SELF_TEST!=="function")throw new Error("The game does not expose NYX_GAME_SELF_TEST.");const report=await window.NYX_GAME_SELF_TEST();window.parent.postMessage({type:"NYX_GAME_SELF_TEST_RESULT",report:report},"*");}catch(error){window.parent.postMessage({type:"NYX_GAME_SELF_TEST_ERROR",message:String(error?.message||error)},"*");}});</script>';
- return /<\\/body>/i.test(source)?source.replace(/<\\/body>/i,bridge+"</body>"):source+bridge;
+ return /<\/body>/i.test(source)?source.replace(/<\/body>/i,bridge+"</body>"):source+bridge;
 }
 function fileName(value){return String(value||"nyx-game").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,65)||"nyx-game";}
 export default function GameProductionWorkspace({projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution,brainMode=false,projectAssets=[]}){
