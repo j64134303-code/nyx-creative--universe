@@ -10,6 +10,10 @@ const gameWorkspace=read("src/studios/GameProductionWorkspace.jsx");
 const animationWorkspace=read("src/studios/AnimationProductionWorkspace.jsx");
 const animationAdapter=read("supabase/functions/nyx-brain/animation-production-adapters.ts");
 const audioWorkspace=read("src/studios/AudioProductionWorkspace.jsx");
+const researchHub=read("src/ResearchHub.jsx");
+const enginePanel=read("src/components/EngineConnectionsPanel.jsx");
+const brainIndex=read("supabase/functions/nyx-brain/index.ts");
+const app=read("src/App.jsx");
 
 test("Brain mode routes chat through nyx-brain and does not fall through to nyx-core on errors",()=>{
  const brainBranch=engine.indexOf('if (import.meta.env.VITE_NYX_BRAIN_ENABLED === "true")');
@@ -75,4 +79,18 @@ test("Brain mode never mounts legacy Research, Voice or Audiobook request surfac
  assert.match(workspace,/VITE_NYX_BRAIN_ENABLED\s*!==\s*"true"\s*&&\s*<details className="nyx-universal-research"/);
  assert.match(workspace,/VITE_NYX_BRAIN_ENABLED\s*!==\s*"true"\s*&&\s*studioExecution\s*&&\s*hasStudioExecutionOperation\(studioExecution, "voice"\)/);
  assert.match(workspace,/VITE_NYX_BRAIN_ENABLED\s*!==\s*"true"\s*&&\s*studioExecution\s*&&\s*hasStudioExecutionOperation\(studioExecution, "audiobooks"\)/);
+});
+
+test("Research Hub uses the new Brain request path and does not import through legacy core in Brain mode",()=>{
+ assert.match(researchHub,/import \{ runStudioRequest \} from "\.\/studios\/StudioEngine\.js"/);
+ assert.match(researchHub,/await runStudioRequest\(/);
+ assert.doesNotMatch(researchHub,/functions\.invoke\(\s*"nyx-core"/);
+ assert.match(researchHub,/VITE_NYX_BRAIN_ENABLED === "true"[\s\S]{0,220}Ask NYX in chat to find and import this media/);
+});
+test("Engine status checks use NYX Brain and report actual registered capabilities",()=>{
+ assert.match(app,/<EngineConnectionsPanel user=\{user\} brainMode=\{import\.meta\.env\.VITE_NYX_BRAIN_ENABLED === "true"\} \/>/);
+ assert.match(enginePanel,/supabase\.functions\.invoke\(brainMode \? "nyx-brain" : "nyx-core"/);
+ assert.match(brainIndex,/if\(body\.action==="engine_status"\)/);
+ assert.match(brainIndex,/listRegisteredAdapters\(\)/);
+ assert.match(brainIndex,/listRuntimeCapabilities\(\)/);
 });
