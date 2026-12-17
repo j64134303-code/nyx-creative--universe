@@ -36,6 +36,14 @@ test("Animation exposes a dedicated editable 3D model capability",()=>{
  assert.deepEqual(adapter.capabilities[0].outputKinds,["animation"]);
 });
 
+test("3D adapter refuses to claim rigging or animation it cannot export",()=>{
+ const adapter=create3DModelAdapter();
+ const base={studioId:"animation",capabilityId:"animation.create",outputContract:{kind:"animation"}};
+ assert.equal(adapter.validate({...base,action:"create_3d_model"}).valid,true);
+ assert.equal(adapter.validate({...base,action:"rig_3d"}).valid,false);
+ assert.equal(adapter.validate({...base,action:"animate_3d"}).valid,false);
+});
+
 test("Wavefront OBJ parser accepts a real 3D mesh and reports geometry",()=>{
  const result=inspectWavefrontObj(cube);
  assert.equal(result.valid,true);
