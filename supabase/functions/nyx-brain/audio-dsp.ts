@@ -19,11 +19,36 @@ export interface AudioTrackOptions {
   pan?:number;
   fadeInMs?:number;
   fadeOutMs?:number;
+  eqLowDb?:number;
+  eqMidDb?:number;
+  eqMidHz?:number;
+  eqMidQ?:number;
+  eqHighDb?:number;
+  noiseGateThresholdDb?:number;
+  compressorThresholdDb?:number;
+  compressorRatio?:number;
+  compressorAttackMs?:number;
+  compressorReleaseMs?:number;
 }
 export interface AudioMixOptions {
   sampleRate?:number;
   maxDurationSeconds?:number;
   targetPeakDb?:number;
+  masterEqLowDb?:number;
+  masterEqMidDb?:number;
+  masterEqMidHz?:number;
+  masterEqMidQ?:number;
+  masterEqHighDb?:number;
+  masterCompressorThresholdDb?:number;
+  masterCompressorRatio?:number;
+  masterCompressorAttackMs?:number;
+  masterCompressorReleaseMs?:number;
+  reverbMix?:number;
+  reverbRoomSize?:number;
+  delayMs?:number;
+  delayFeedback?:number;
+  delayMix?:number;
+  stereoWidth?:number;
   tracks:Array<{bytes:Uint8Array;options?:AudioTrackOptions;label?:string}>;
 }
 export interface AudioMixResult {
@@ -80,6 +105,82 @@ export function decodePcmWav(bytes:Uint8Array):DecodedWav{
   cursor+=bytesPerSample;
  }
  return {sampleRate,channels,frames,samples,sourceFormat:(format===1?"PCM":"IEEE_FLOAT")+bits};
+}
+type FilterKind="low"|"peak"|"high";
+function applyBiquad(input:Float32Array,sampleRate:number,kind:FilterKind,frequency:number,q:number,gainDb:number):Float32Array{
+ if(!Number.isFinite(gainDb)||Math.abs(gainDb)<.01)return input;
+ const f=clamp(frequency,20,sampleRate*.45),quality=clamp(q,.25,8),A=Math.pow(10,clamp(gainDb,-18,18)/40);
+ const w=2*Math.PI*f/sampleRate,c=Math.cos(w),sn=Math.sin(w),alpha=sn/(2*quality),root=2*Math.sqrt(A)*alpha;
+ let b0=1,b1=0,b2=0,a0=1,a1=0,a2=0;
+ if(kind==="peak"){
+  b0=1+alpha*A;b1=-2*c;b2=1-alpha*A;a0=1+alpha/A;a1=-2*c;a2=1-alpha/A;
+ }else if(kind==="low"){
+  b0=A*((A+1)-(A-1)*c+root);b1=2*A*((A-1)-(A+1)*c);b2=A*((A+1)-(A-1)*c-root);
+  a0=(A+1)+(A-1)*c+root;a1=-2*((A-1)+(A+1)*c);a2=(A+1)+(A-1)*c-root;
+ }else{
+  b0=A*((A+1)+(A-1)*c+root);b1=-2*A*((A-1)+(A+1)*c);b2=A*((A+1)+(A-1)*c-root);
+  a0=(A+1)-(A-1)*c+root;a1=2*((A-1)-(A+1)*c);a2=(A+1)-(A-1)*c-root;
+ }
+ const out=new Float32Array(input.length),inv=1/a0;let x1=0,x2=0,y1=0,y2=0;
+ for(let i=0;i<input.length;i++){const x=input[i],y=(b0*x+b1*x1+b2*x2-a1*y1-a2*y2)*inv;out[i]=Number.isFinite(y)?clamp(y,-4,4):0;x2=x1;x1=x;y2=y1;y1=out[i];}
+ return out;
+}
+function applyDynamics(input:Float32Array,sampleRate:number,thresholdDb:number,ratio:number,attackMs:number,releaseMs:number,gateDb?:number):Float32Array{
+ const out=new Float32Array(input.length),threshold=Math.pow(10,clamp(thresholdDb,-48,0)/20),safeRatio=clamp(ratio,1,20);
+ const attack=Math.exp(-1/(Math.max(1,attackMs)*sampleRate/1000)),release=Math.exp(-1/(Math.max(5,releaseMs)*sampleRate/1000));
+ const gate=gateDb==null?0:Math.pow(10,clamp(gateDb,-90,-20)/20);
+ let envelope=0;
+ for(let i=0;i<input.length;i++){
+  const x=input[i],level=Math.abs(x),coefficient=level>envelope?attack:release;
+  envelope=coefficient*envelope+(1-coefficient)*level;
+  let gain=1;
+  if(gate>0&&envelope<gate)gain*=clamp(envelope/gate,0.06,1);
+  if(envelope>threshold){const compressed=threshold*Math.pow(envelope/threshold,1/safeRatio);gain*=compressed/Math.max(envelope,1e-9);}
+  out[i]=x*gain;
+ }
+ return out;
+}
+function processTrack(audio:DecodedWav,options:AudioTrackOptions):DecodedWav{
+ const samples=audio.samples.map(source=>{
+  let output=source;
+  output=applyBiquad(output,audio.sampleRate,"low",120,.707,options.eqLowDb||0);
+  output=applyBiquad(output,audio.sampleRate,"peak",options.eqMidHz||1000,options.eqMidQ||1,options.eqMidDb||0);
+  output=applyBiquad(output,audio.sampleRate,"high",8500,.707,options.eqHighDb||0);
+  if(options.compressorThresholdDb!=null||options.noiseGateThresholdDb!=null){
+   output=applyDynamics(output,audio.sampleRate,options.compressorThresholdDb??0,options.compressorRatio??1,
+    options.compressorAttackMs??12,options.compressorReleaseMs??120,options.noiseGateThresholdDb);
+  }
+  return output;
+ });
+ return {...audio,samples};
+}
+function applyRoomReverb(left:Float32Array,right:Float32Array,sampleRate:number,mix:number,roomSize:number):void{
+ const wet=clamp(mix,0,0.65);if(wet<=0)return;
+ const delays=[.0297,.0371,.0411,.0437].map(seconds=>Math.max(1,Math.floor(seconds*sampleRate*(.65+clamp(roomSize,0,1)*.7))));
+ const l=new Float32Array(left),r=new Float32Array(right),feedback=.48+clamp(roomSize,0,1)*.25;
+ for(let i=0;i<left.length;i++){
+  let wetL=0,wetR=0;
+  for(let n=0;n<delays.length;n++){const at=i-delays[n];if(at>=0){wetL+=r[at]*(feedback/(n+2));wetR+=l[at]*(feedback/(n+2));}}
+  left[i]=l[i]*(1-wet*.35)+wetL*wet*.22;
+  right[i]=r[i]*(1-wet*.35)+wetR*wet*.22;
+ }
+}
+function applyStereoDelay(left:Float32Array,right:Float32Array,sampleRate:number,delayMs:number,feedback:number,mix:number):void{
+ const wet=clamp(mix,0,.65),delay=Math.floor(clamp(delayMs,40,1200)*sampleRate/1000),fb=clamp(feedback,0,.72);
+ if(wet<=0||delay<1)return;
+ const l=new Float32Array(left),r=new Float32Array(right);
+ for(let i=delay;i<left.length;i++){
+  left[i]=l[i]+r[i-delay]*fb*wet;
+  right[i]=r[i]+l[i-delay]*fb*wet;
+ }
+}
+function applyMasterCompressor(left:Float32Array,right:Float32Array,sampleRate:number,thresholdDb:number,ratio:number,attackMs:number,releaseMs:number):void{
+ const l=applyDynamics(left,sampleRate,thresholdDb,ratio,attackMs,releaseMs),r=applyDynamics(right,sampleRate,thresholdDb,ratio,attackMs,releaseMs);
+ left.set(l);right.set(r);
+}
+function applyStereoWidth(left:Float32Array,right:Float32Array,width:number):void{
+ const amount=clamp(width,0,2);
+ for(let i=0;i<left.length;i++){const mid=(left[i]+right[i])*.5,side=(left[i]-right[i])*.5*amount;left[i]=mid+side;right[i]=mid-side;}
 }
 function sampleAt(track:DecodedWav,position:number,channel:number):number{
  if(position<0||position>=track.frames)return 0;
