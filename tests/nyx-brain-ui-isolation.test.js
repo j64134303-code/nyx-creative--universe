@@ -27,7 +27,8 @@ test("Film workspace gates every direct legacy-core route when Brain mode is ena
  assert.match(workspace,/onAnalyzeShots=\{import\.meta\.env\.VITE_NYX_BRAIN_ENABLED\s*===\s*"true"\s*\?\s*undefined/);
 });
 
-test("Video Retrieval does not call legacy core or legacy importer in Brain mode",()=>{
+test("Video Retrieval does not mount its legacy importer in Brain mode",()=>{
+ assert.match(workspace,/VITE_NYX_BRAIN_ENABLED\s*!==\s*"true"\s*&&\s*<FilmWorkspaceErrorBoundary label="Footage retrieval">/);
  assert.match(retrieval,/if\s*\(projectId\s*&&\s*!brainEnabled\)\s*\{/);
  const guard=retrieval.indexOf('if (brainEnabled) { setError("Use NYX chat to find and import footage.');
  const importCall=retrieval.indexOf("await importResearchMedia(",guard);
