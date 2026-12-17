@@ -27,7 +27,7 @@ test("2D Animation requires actual motion in a self-contained scene",()=>{
  assert.equal(animation.inspectMotionHtml('<html><body><svg></svg></body></html>',"2d").passed,false);
 });
 test("3D rig scene requires WebGL, mesh, hierarchy, joint motion and geometry export",()=>{
- const html='<!doctype html><html><body><canvas id="scene"></canvas><script>const gl=document.querySelector("canvas").getContext("webgl");const vertices=new Float32Array([0,0,0,1,0,0,0,1,0]);const indices=new Uint16Array([0,1,2]);const bones=[{name:"root",parent:null},{name:"arm",parent:0}];function animate(){bones[1].rotation=.1;requestAnimationFrame(animate)}animate();function exportModel(){const obj="v 0 0 0";const blob=new Blob([obj]);}</script></body></html>';
+ const html='<!doctype html><html><body><canvas id="scene"></canvas><script>const gl=document.querySelector("canvas").getContext("webgl");gl.drawArrays(gl.TRIANGLES,0,3);const vertices=new Float32Array([0,0,0,1,0,0,0,1,0]);const indices=new Uint16Array([0,1,2]);const bones=[{name:"root",parent:null},{name:"arm",parent:0}];function animate(){bones[1].rotation=.1;requestAnimationFrame(animate)}animate();function exportModel(){const obj="v 0 0 0";const blob=new Blob([obj]);}</script></body></html>';
  assert.equal(animation.inspectMotionHtml(html,"3d").passed,true);
  assert.equal(animation.inspectMotionHtml('<html><body><canvas></canvas><script>getContext("webgl")</script></body></html>',"3d").passed,false);
 });
