@@ -198,7 +198,7 @@ export async function fetchVerifiedMediaBytes(
   fetcher:typeof fetch=fetch
 ):Promise<{bytes:Uint8Array;mimeType:string;extension:string;finalUrl:string}>{
   let current=mediaUrlAllowed(rawUrl);
-  if(!current)throw new Error("NYX can import media only from verified Wikimedia Commons or Internet Archive file hosts.");
+  if(!current)throw new Error("NYX can import media only from verified Wikimedia Commons or Internet Archive file hosts. Other catalogue results may be used as references but cannot be imported by this connector.");
   let response:Response|undefined;
   for(let redirects=0;redirects<=4;redirects++){
     response=await fetcher(current.href,{method:"GET",redirect:"manual",signal:AbortSignal.timeout(45000),headers:{Accept:"video/*,image/*,audio/*,application/octet-stream"}});
