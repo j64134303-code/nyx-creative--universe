@@ -11,6 +11,7 @@ const animation=await import(pathToFileURL(bundle("animation","supabase/function
 const character=await import(pathToFileURL(bundle("character","supabase/functions/nyx-brain/character-reference-adapter.ts")).href);
 const artifacts=await import(pathToFileURL(bundle("artifacts","supabase/functions/nyx-brain/studio-artifact-adapters.ts")).href);
 const composite=await import(pathToFileURL(bundle("composite","supabase/functions/nyx-brain/composite-adapter.ts")).href);
+const film=await import(pathToFileURL(bundle("film","supabase/functions/nyx-brain/film-timeline-adapter.ts")).href);
 test("Film development is a registered specialist artifact engine, separate from retrieval",()=>{
  const adapters=artifacts.createStudioArtifactAdapters();
  assert.ok(adapters.some(item=>item.studioId==="film"&&item.capabilities.some(cap=>cap.id==="film.develop")));
@@ -30,6 +31,17 @@ test("3D rig scene requires WebGL, mesh, hierarchy, joint motion and geometry ex
  const html='<!doctype html><html><body><canvas id="scene"></canvas><script>const gl=document.querySelector("canvas").getContext("webgl");gl.drawArrays(gl.TRIANGLES,0,3);const vertices=new Float32Array([0,0,0,1,0,0,0,1,0]);const indices=new Uint16Array([0,1,2]);const bones=[{name:"root",parent:null},{name:"arm",parent:0}];function animate(){bones[1].rotation=.1;requestAnimationFrame(animate)}animate();function exportModel(){const obj="v 0 0 0";const blob=new Blob([obj]);}</script></body></html>';
  assert.equal(animation.inspectMotionHtml(html,"3d").passed,true);
  assert.equal(animation.inspectMotionHtml('<html><body><canvas></canvas><script>getContext("webgl")</script></body></html>',"3d").passed,false);
+});
+test("Film timeline validation checks complete sequential coverage and owned visual assets",()=>{
+ const valid={durationSeconds:10,aspectRatio:"9:16",soundtrackBrief:"Warm score",soundEffects:[],scenes:[
+  {id:"one",startSeconds:0,durationSeconds:5,visualPrompt:"A wide opening scene with clear visual direction.",sourceAssetId:"asset-1"},
+  {id:"two",startSeconds:5,durationSeconds:5,visualPrompt:"A close ending scene with clear visual direction.",sourceAssetId:null}
+ ]};
+ assert.equal(film.validateFilmTimeline(valid,new Set(["asset-1"])).passed,true);
+ const foreign=structuredClone(valid);foreign.scenes[0].sourceAssetId="foreign-asset";
+ assert.equal(film.validateFilmTimeline(foreign,new Set(["asset-1"])).passed,false);
+ const gap=structuredClone(valid);gap.scenes[1].startSeconds=7;
+ assert.equal(film.validateFilmTimeline(gap,new Set(["asset-1"])).passed,false);
 });
 test("Composite adapter routes capability validation to the owning specialist",()=>{
  const make=(id)=>({studioId:"books",version:id,capabilities:[{id,studioId:"books"}],validate:op=>({valid:op.capabilityId===id,errors:[]}),plan:async()=>[],execute:async()=>({}),verify:async result=>result,classifyFailure:()=>({code:id,retryable:false})});
