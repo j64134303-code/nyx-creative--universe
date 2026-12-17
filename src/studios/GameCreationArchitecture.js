@@ -161,11 +161,11 @@ function slug(value) {
 
 export function createGameProjectSpec(input = {}) {
   const brief = clean(input.brief || input.prompt || input.description || input.idea, 12000);
-  const rawGenres = stringList(input.genres || input.genre);
+  const rawGenres = stringList(input.genres || input.genre).flatMap(item => item.split(/[,;]|\s+and\s+/i));
   const genres = rawGenres.map(slug).filter(Boolean);
   const inferredGenres = genres.length ? genres : inferGenresFromBrief(brief);
   const capabilities = inferGameCapabilities(brief, input);
-  const targetPlatforms = stringList(input.targetPlatforms || input.platforms || "browser")
+  const targetPlatforms = stringList(input.targetPlatforms || input.platforms || "browser").flatMap(item => item.split(/[,;]|\s+and\s+/i))
     .map(slug).filter(value => Object.hasOwn(GAME_PLATFORM_CATALOG, value));
   const experienceType = slug(input.experienceType || input.experience || "traditional-game");
   const requestedMode = slug(input.gameMode || input.mode || "");
