@@ -195,6 +195,6 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
  <button type="button" className="primary" onClick={make} disabled={busy}>Find and mix real sound</button>
  {result&&<><audio controls src={url}/><button type="button" onClick={addEffect} disabled={mixBusy}>Add effect to mix</button><button type="button" onClick={()=>download(result.blob,"nyx-"+type+".wav")}>Download WAV</button><button type="button" className="primary" disabled={busy} onClick={save}>{busy?"Saving…":"Save in NYX"}</button></>}
  {error&&<div className="nyx-audio-error" role="alert">{error}</div>}{status&&<div className="nyx-audio-status" role="status">{status}</div>}
- </>:null}
+ </>}
  </section>;
 }
