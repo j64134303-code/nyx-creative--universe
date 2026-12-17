@@ -234,3 +234,11 @@ test("source-title-only protected adaptations still hold commercial publishing",
   assert.equal(spec.adaptation.rightsReviewRequired, true);
   assert.match(buildGamePublishingPlan(spec), /HOLD: adaptation rights are not confirmed/);
 });
+
+test("3D prototype player guide explains the actual starter quest and health hazards", () => {
+  const spec = createGameProjectSpec({ brief: "A third-person 3D adventure with exploration and hostile creatures." });
+  const guide = buildGamePlayerGuide(spec);
+  assert.match(guide, /Collect glowing objectives/);
+  assert.match(guide, /red hazards/);
+  assert.match(guide, /first three objectives/);
+});
