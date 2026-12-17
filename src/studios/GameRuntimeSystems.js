@@ -265,3 +265,17 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
   }
   return api;
 }
+
+/** Inline the self-contained gameplay core into standalone HTML game exports. */
+export function buildGameRuntimeScript() {
+  return [
+    "const clamp = " + clamp.toString() + ";",
+    "const finite = " + finite.toString() + ";",
+    "const clean = " + clean.toString() + ";",
+    "const copy = " + copy.toString() + ";",
+    "const hashSeed = " + hashSeed.toString() + ";",
+    "const inferGameRuntimeSystems = " + inferGameRuntimeSystems.toString() + ";",
+    "const GAME_RUNTIME_SYSTEMS = " + JSON.stringify(GAME_RUNTIME_SYSTEMS) + ";",
+    "const createGameRuntime = " + createGameRuntime.toString() + ";"
+  ].join("\\n");
+}
