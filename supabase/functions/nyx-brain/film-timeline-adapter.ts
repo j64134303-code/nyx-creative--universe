@@ -1,7 +1,7 @@
 import type {StudioAdapter,StudioExecutionContext,StudioOperationResult,StudioCapability} from "./contracts.ts";
 import {getStudioCapabilities} from "./studio-catalog.ts";
 import {saveVerifiedAsset} from "./deliverables.ts";
-type SourceAsset={id:string;file_name:string;asset_type:string;mime_type:string;size_bytes:number;metadata?:Record<string,unknown>};
+type SourceAsset={id:string;file_name:string;asset_type:string;mime_type:string;size_bytes:number;studio_id:string;metadata?:Record<string,unknown>};
 type FilmTimelineModel={planFilmTimeline(input:{goal:string;constraints:unknown;sourceAssets:Array<{id:string;name:string;kind:string;durationSeconds?:number;mimeType:string}>}):Promise<{title:string;aspectRatio:"9:16"|"16:9"|"1:1";durationSeconds:number;scenes:Array<{id:string;startSeconds:number;durationSeconds:number;visualPrompt:string;sourceAssetId:string|null;shotType:string;transition:string;caption:string}>;soundtrackBrief:string;soundEffects:string[];editNotes:string[]}>};
 function failed(ctx:StudioExecutionContext,code:string,message:string):StudioOperationResult{
  const now=new Date().toISOString();return {operationId:ctx.operation.id,studioId:"film",status:"failed",summary:message,assets:[],quality:{passed:false,checks:[{name:code,passed:false,detail:message}]},error:{code,message,retryable:false},startedAt:now,finishedAt:now};
@@ -62,7 +62,7 @@ export function createFilmTimelineAdapter():StudioAdapter{
     const sourceIds=[...ids].slice(0,40);
     let sourceAssets:SourceAsset[]=[];
     if(sourceIds.length){
-     const rows=await client.from("nyx_project_assets").select("id,file_name,asset_type,mime_type,size_bytes,metadata")
+     const rows=await client.from("nyx_project_assets").select("id,file_name,asset_type,mime_type,size_bytes,studio_id,metadata")
       .in("id",sourceIds).eq("user_id",ctx.userId).eq("project_id",ctx.projectId);
      if(rows.error)return failed(ctx,"FILM_SOURCE_LOOKUP_FAILED","NYX could not load the selected Film source assets.");
      sourceAssets=rows.data||[];
@@ -88,7 +88,7 @@ export function createFilmTimelineAdapter():StudioAdapter{
      prompt:[ctx.intent.goal,"Soundtrack direction: "+timeline.soundtrackBrief,"Sound effects: "+timeline.soundEffects.join("; ")].join("\n"),
      audioSearchBrief:timeline.soundtrackBrief,title:timeline.title,targetDuration:timeline.durationSeconds,aspectRatio:timeline.aspectRatio,
      autoDirector:true,autoAudioWithEdit:true,preserveTimeline:false,sourceAssetIds:sourceIds,
-     audioAssetIds:modelAssets.filter(asset=>asset.kind==="audio").map(asset=>({assetId:asset.id,type:String(asset.metadata?.audioType||asset.metadata?.trackType||"music")})),
+     audioAssetIds:sourceAssets.filter(asset=>asset.asset_type==="audio").map(asset=>({assetId:asset.id,type:asset.studio_id==="voice"||asset.studio_id==="audiobooks"?"dialogue":String(asset.metadata?.audioType||asset.metadata?.trackType||"music")})),
      audioRequests:timeline.soundEffects.map(query=>({type:"sfx",query,startAt:0,preserveExact:false})),
      scenePlan:timeline.scenes,soundtrackBrief:timeline.soundtrackBrief,soundEffects:timeline.soundEffects,
      timelineProjectAssetId:saved.asset.id,timelineProject};
