@@ -71,6 +71,18 @@ test("one studio completes its work independently without collaboration",async()
  assert.equal(events.some(event=>event.type==="handoff_created"),false);
 });
 
+test("a completed status without a real saved downloadable asset fails the delivery gate",async()=>{
+ events=[];
+ const item=op("fake-download","books","books.manuscript","draft");
+ item.outputContract.requiredMetadata=["saved_asset","asset_id","download_reference"];
+ item.outputContract.requiredVerification=["storage_readback","file_integrity","download"];
+ const plan=work([item]);plan.executionWaves=[["fake-download"]];
+ const result=await executeWorkPlan(plan,{userId:"user",intent,signal:new AbortController().signal},hooks());
+ assert.equal(result.status,"failed");
+ assert.equal(result.operations[0].error.code,"DOWNLOADABLE_DELIVERABLE_MISSING");
+ assert.ok(result.operations[0].quality.checks.some(check=>check.name==="downloadable_deliverable_gate"&&!check.passed));
+});
+
 test("collaborating studios exchange an explicit completed handoff",async()=>{
  events=[];
  const a=op("book-source","books","books.manuscript","draft");
