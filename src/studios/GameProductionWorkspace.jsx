@@ -86,7 +86,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    if(!projectId){const reason="This game requires additional engine/platform capabilities and a NYX project to save its build specification. No playable build was claimed.";setStatus(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});return;}
    setBusy(true);setPreview(false);setError("");setStatus("Preparing the game production blueprint, player guide and publishing plan…");
    const is3D=buildAssessment.browser3DStarterAvailable;
-   const adaptationOptions={...next,brief:projectSpec.brief,sourceTitle:projectSpec.adaptation.sourceTitle,sourceType:projectSpec.adaptation.sourceType,adaptation:projectSpec.adaptation,rightsReviewRequired:projectSpec.adaptation.rightsReviewRequired,scenes:p.scenes||p.storyScenes||p.levels||p.story?.scenes||[],startSceneId:p.startSceneId||p.startScene||""};
+   const adaptationOptions={...next,brief:projectSpec.brief,sourceTitle:projectSpec.adaptation.sourceTitle,sourceType:projectSpec.adaptation.sourceType,adaptation:projectSpec.adaptation,rightsReviewRequired:projectSpec.adaptation.rightsReviewRequired,scenes:p.scenes||p.storyScenes||p.storyboard?.scenes||p.chapters||p.levels||p.story?.scenes||[],startSceneId:p.startSceneId||p.startScene||""};
    const prototypeHtml=isAdaptation?createGameAdaptationHtml(adaptationOptions):(is3D?createGame3DHtml(next):(buildAssessment.browser2DStarterAvailable?createGameHtml(next):""));
    const prototypeType=isAdaptation?"playable-html5-adaptation-prototype":(is3D?"playable-html5-3d-prototype":"playable-html5-game");
    const prototypeSuffix=isAdaptation?"-adaptation-prototype":(is3D?"-3d-prototype":"-2d-prototype");
@@ -99,7 +99,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    return;
   }
   const is3D=buildAssessment.browser3DStarterAvailable;
-  const adaptationOptions={...next,brief:projectSpec.brief,sourceTitle:projectSpec.adaptation.sourceTitle,sourceType:projectSpec.adaptation.sourceType,adaptation:projectSpec.adaptation,rightsReviewRequired:projectSpec.adaptation.rightsReviewRequired,scenes:p.scenes||p.storyScenes||p.levels||p.story?.scenes||[],startSceneId:p.startSceneId||p.startScene||""};
+  const adaptationOptions={...next,brief:projectSpec.brief,sourceTitle:projectSpec.adaptation.sourceTitle,sourceType:projectSpec.adaptation.sourceType,adaptation:projectSpec.adaptation,rightsReviewRequired:projectSpec.adaptation.rightsReviewRequired,scenes:p.scenes||p.storyScenes||p.storyboard?.scenes||p.chapters||p.levels||p.story?.scenes||[],startSceneId:p.startSceneId||p.startScene||""};
   const generated=isAdaptation?createGameAdaptationHtml(adaptationOptions):(is3D?createGame3DHtml(next):createGameHtml(next));setPreviewHtml(generated);setPreview(true);setStatus((is3D?"Playable 3D browser prototype":"Playable browser prototype")+" generated. Saving the game, player guide and publishing plan to NYX…");
   if(projectId){setBusy(true);const file=new File([generated],fileName(next.title)+(isAdaptation?"-adaptation-prototype.html":(is3D?"-3d-prototype.html":".html")),{type:"text/html;charset=utf-8"});
    Promise.all([
