@@ -30,7 +30,7 @@ export function inferGameRuntimeSystems(spec = {}) {
   const capabilities = spec.capabilities || {};
   const systems = ["world-state", "player-controller", "objectives-and-quests", "inventory-and-equipment", "save-and-restore"];
   if (has(/craft|build|resource|gather|harvest|survival/) || capabilities.simulation) systems.push("crafting");
-  if (has(/combat|fight|enemy|battle|damage|weapon|shooter/) || capabilities.combat) systems.push("health-and-combat");
+  if (has(/combat|fight|enemy|battle|damage|weapon|shooter|defend|protect.*from/) || capabilities.combat) systems.push("health-and-combat");
   if (has(/npc|villager|enemy|creature|companion|ally|character/) || capabilities.narrative || capabilities.openWorld) systems.push("npc-state-machines");
   if (has(/vehicle|car|truck|motorbike|drive|race|aircraft|boat|spaceship/) || capabilities.vehicles) systems.push("vehicle-kinematics");
   if (capabilities.threeDimensional || capabilities.openWorld) systems.push("rendering-and-assets");
@@ -75,8 +75,8 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     },
     movePlayer(dx, dz) {
       if (state.player.defeated) return { ok: false, reason: "player-defeated" };
-      const x = clamp(state.player.x + clamp(finite(dx), -1, 1), -radius, radius);
-      const z = clamp(state.player.z + clamp(finite(dz), -1, 1), -radius, radius);
+      const x = clamp(state.player.x + clamp(finite(dx), -10, 10), -radius, radius);
+      const z = clamp(state.player.z + clamp(finite(dz), -10, 10), -radius, radius);
       state.player.x = x; state.player.z = z;
       const region = api.getWorldRegion(x, z);
       if (!state.world.discoveredRegions.includes(region.id)) state.world.discoveredRegions.push(region.id);
