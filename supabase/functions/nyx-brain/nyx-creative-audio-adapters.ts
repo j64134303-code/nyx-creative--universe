@@ -4,29 +4,72 @@ import { saveVerifiedAsset } from "./deliverables.ts";
 import { researchForStudio, type ResearchDiscoveryService } from "./research-discovery.ts";
 
 type MusicModel = {
- generateMusicScore(input:{goal:string;constraints:unknown;researchEvidence?:unknown}):Promise<{title:string;tempo:number;durationSeconds:number;events:Array<{startSeconds:number;durationSeconds:number;frequencyHz:number;velocity:number;waveform:"sine"|"triangle"|"square"}>}>;
+ generateMusicScore(input:{goal:string;constraints:unknown;researchEvidence?:unknown}):Promise<{title:string;tempo:number;durationSeconds:number;events:Array<{startSeconds:number;durationSeconds:number;frequencyHz:number;velocity:number;waveform:"sine"|"triangle"|"square";instrument?:string;pan?:number}>}>;
 };
 function failure(ctx:StudioExecutionContext,code:string,message:string):StudioOperationResult{
  const now=new Date().toISOString();return {operationId:ctx.operation.id,studioId:"music",status:"failed",summary:message,assets:[],quality:{passed:false,checks:[{name:code,passed:false,detail:message}]},error:{code,message,retryable:false},startedAt:now,finishedAt:now};
 }
 export function renderMusicWav(score:Awaited<ReturnType<MusicModel["generateMusicScore"]>>):Uint8Array{
- const rate=22050,frames=Math.ceil(score.durationSeconds*rate),samples=new Float32Array(frames);
- for(const note of score.events){const start=Math.floor(note.startSeconds*rate),length=Math.min(frames-start,Math.floor(note.durationSeconds*rate)),omega=2*Math.PI*note.frequencyHz/rate;
-  for(let j=0;j<length;j++){const sine=Math.sin(omega*j),wave=note.waveform==="triangle"?(2/Math.PI)*Math.asin(sine):note.waveform==="square"?Math.sign(sine):sine;
-   const env=Math.min(1,j/(rate*.025), (length-j)/(rate*.09));samples[start+j]+=wave*note.velocity*env*.24;}}
- const dataBytes=frames*2,buffer=new ArrayBuffer(44+dataBytes),view=new DataView(buffer);
+ const rate=44100,frames=Math.ceil(score.durationSeconds*rate),left=new Float32Array(frames),right=new Float32Array(frames);
+ const profiles:Record<string,{partials:number[];attack:number;decay:number;sustain:number;release:number;pluck:number}>={
+  piano:{partials:[1,.52,.28,.16,.09,.04],attack:.008,decay:.28,sustain:.24,release:.22,pluck:1.7},
+  electric_piano:{partials:[1,.32,.55,.12,.08],attack:.012,decay:.5,sustain:.32,release:.28,pluck:.8},
+  acoustic_guitar:{partials:[1,.62,.28,.12,.05],attack:.004,decay:.24,sustain:.12,release:.18,pluck:2.8},
+  bass:{partials:[1,.18,.08,.03],attack:.015,decay:.3,sustain:.68,release:.12,pluck:.45},
+  strings:{partials:[1,.42,.24,.12,.08],attack:.22,decay:.3,sustain:.82,release:.32,pluck:.08},
+  flute:{partials:[1,.12,.04,.015],attack:.06,decay:.15,sustain:.86,release:.18,pluck:.03},
+  brass:{partials:[1,.68,.38,.18,.08],attack:.035,decay:.22,sustain:.7,release:.18,pluck:.05},
+  bell:{partials:[1,.7,.42,.28,.12,.07],attack:.002,decay:.9,sustain:.04,release:.3,pluck:3.8},
+  synth_pad:{partials:[1,.28,.16,.08,.04],attack:.32,decay:.4,sustain:.76,release:.55,pluck:.03},
+  pluck:{partials:[1,.48,.22,.1],attack:.002,decay:.2,sustain:.08,release:.12,pluck:3.2}
+ };
+ for(const note of score.events){
+  const start=Math.max(0,Math.floor(note.startSeconds*rate)),length=Math.min(frames-start,Math.max(1,Math.floor(note.durationSeconds*rate)));
+  const profile=profiles[note.instrument||"piano"]||profiles.piano,omega=2*Math.PI*note.frequencyHz/rate;
+  const pan=Math.max(-1,Math.min(1,Number(note.pan)||0)),gain=note.velocity*.16;
+  const leftGain=Math.cos((pan+1)*Math.PI/4),rightGain=Math.sin((pan+1)*Math.PI/4);
+  for(let j=0;j<length;j++){
+   const t=j/rate,remaining=(length-j)/rate;
+   const attack=Math.min(1,t/Math.max(.002,profile.attack));
+   const decayProgress=Math.min(1,Math.max(0,(t-profile.attack)/Math.max(.01,profile.decay)));
+   const decay=1-(1-profile.sustain)*decayProgress;
+   const release=Math.min(1,remaining/Math.max(.02,profile.release));
+   const pluck=profile.pluck>0?Math.exp(-profile.pluck*t):1;
+   const envelope=attack*decay*release*(profile.sustain<.15?pluck:1);
+   let wave=0,weight=0;
+   for(let partial=1;partial<=profile.partials.length;partial++){
+    const partialWeight=profile.partials[partial-1]/partial;
+    const phase=omega*j*partial;
+    let oscillator=Math.sin(phase);
+    if(partial===1&&note.waveform==="triangle")oscillator=(2/Math.PI)*Math.asin(Math.sin(phase));
+    if(partial===1&&note.waveform==="square")oscillator=Math.sign(Math.sin(phase));
+    wave+=oscillator*partialWeight;weight+=Math.abs(partialWeight);
+   }
+   const sample=wave/Math.max(1,weight)*gain*envelope,at=start+j;
+   left[at]+=sample*leftGain;right[at]+=sample*rightGain;
+  }
+ }
+ // A small stereo room tail adds depth without introducing external samples.
+ const delayA=Math.floor(rate*.071),delayB=Math.floor(rate*.113),delayC=Math.floor(rate*.173);
+ for(let i=frames-1;i>=delayA;i--){left[i]+=right[i-delayA]*.075;right[i]+=left[i-delayA]*.075;}
+ for(let i=frames-1;i>=delayB;i--){left[i]+=left[i-delayB]*.045;right[i]+=right[i-delayB]*.045;}
+ for(let i=frames-1;i>=delayC;i--){left[i]+=right[i-delayC]*.025;right[i]+=left[i-delayC]*.025;}
+ let peak=0;for(let i=0;i<frames;i++)peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));
+ const gain=peak>.88?.88/peak:1;
+ const dataBytes=frames*4,buffer=new ArrayBuffer(44+dataBytes),view=new DataView(buffer);
  const put=(offset:number,value:string)=>{for(let i=0;i<value.length;i++)view.setUint8(offset+i,value.charCodeAt(i));};
  put(0,"RIFF");view.setUint32(4,36+dataBytes,true);put(8,"WAVE");put(12,"fmt ");view.setUint32(16,16,true);
- view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,rate,true);view.setUint32(28,rate*2,true);
- view.setUint16(32,2,true);view.setUint16(34,16,true);put(36,"data");view.setUint32(40,dataBytes,true);
- for(let i=0;i<frames;i++)view.setInt16(44+i*2,Math.max(-1,Math.min(1,Math.tanh(samples[i]*1.8)))*32767,true);
+ view.setUint16(20,1,true);view.setUint16(22,2,true);view.setUint32(24,rate,true);view.setUint32(28,rate*4,true);
+ view.setUint16(32,4,true);view.setUint16(34,16,true);put(36,"data");view.setUint32(40,dataBytes,true);
+ for(let i=0;i<frames;i++){view.setInt16(44+i*4,Math.max(-1,Math.min(1,left[i]*gain))*.32767*1000|0,true);view.setInt16(46+i*4,Math.max(-1,Math.min(1,right[i]*gain))*.32767*1000|0,true);}
  return new Uint8Array(buffer);
 }
+
 export function createMusicCompositionAdapter():StudioAdapter{
  const charter=getStudioCapabilities("music").find(item=>item.id==="music.compose")!;
  const capability:StudioCapability={...charter,availability:"implemented",
   operationKinds:["compose","arrange","instrument","stem_render"],outputKinds:["music","audio"],
-  availabilityEvidence:"NYX composes original note events and renders a playable PCM WAV, then saves and verifies the actual audio file and download reference."};
+  availabilityEvidence:"NYX composes original note events with ten procedural instrument timbres, stereo panning, envelope shaping and a small stereo room tail, then renders, saves and verifies a PCM WAV. Timbres are synthesized, not sampled recordings."};
  return {studioId:"music",version:"1.0.0",capabilities:[capability],
   validate(op){const errors:string[]=[];if(op.studioId!=="music"||op.capabilityId!==capability.id)errors.push("Wrong Music capability.");if(!capability.operationKinds.includes(op.action))errors.push("Unsupported Music action.");if(!capability.outputKinds.includes(op.outputContract.kind))errors.push("Unsupported Music output kind.");return {valid:errors.length===0,errors};},
   async plan(){throw new Error("NYX Brain owns semantic planning.");},
@@ -50,7 +93,7 @@ export function createMusicCompositionAdapter():StudioAdapter{
    const bytes=renderMusicWav(score);if(bytes.length<44||String.fromCharCode(...bytes.slice(0,4))!=="RIFF"||String.fromCharCode(...bytes.slice(8,12))!=="WAVE")return failure(ctx,"MUSIC_RENDER_INVALID","NYX did not produce a valid WAV file.");
    const checks=[{name:"original_note_arrangement",passed:score.events.length>=8,detail:score.events.length+" note events rendered."},{name:"wav_file_signature",passed:true,detail:"Valid RIFF/WAVE PCM file."},{name:"duration",passed:score.durationSeconds>=5&&score.durationSeconds<=60,detail:score.durationSeconds+" seconds."}];
    const saved=await saveVerifiedAsset(ctx.services?.client,{userId:ctx.userId,projectId:ctx.projectId,runId:ctx.runId,operationId:ctx.operation.id,studioId:"music",kind:ctx.operation.outputContract.kind,title:score.title,fileName:"nyx-original-composition.wav",mimeType:"audio/wav",bytes,
-    metadata:{generator:"nyx-procedural-music-renderer",tempo:score.tempo,durationSeconds:score.durationSeconds,noteEvents:score.events.length,sampleRate:22050,encoding:"PCM16"},
+    metadata:{generator:"nyx-procedural-music-renderer",tempo:score.tempo,durationSeconds:score.durationSeconds,noteEvents:score.events.length,sampleRate:44100,channels:2,encoding:"PCM16"},
     provenance:{sourceOperationId:ctx.operation.id,studioId:"music",sourceType:"generated",checks:["original_composition","wav_render"]},verificationChecks:checks});
    const delivery={assetId:saved.asset.id,previewUrl:saved.previewUrl,downloadUrl:saved.downloadUrl,expiresAt:saved.expiresAt,import:saved.import};
    const quality=[...checks,{name:"storage_readback",passed:true,detail:"Saved WAV was reopened and hash-verified."},{name:"download_reference",passed:true,detail:"Signed audio download is available."}];
