@@ -1,6 +1,7 @@
 import type { PlannerModel, StudioOperationResult, WorkPlan, RunEvent, StudioId } from "./contracts.ts";
 import { listRuntimeCapabilities, getRuntimeCapability } from "./adapter-registry.ts";
 import { compileWorkPlan } from "./plan-graph.ts";
+import { assertValidIntentFrame } from "./intent-validation.ts";
 import { executeWorkPlan, type SchedulerResult } from "./scheduler.ts";
 import {
   appendRunEvent, ensureProjectForRun, persistRunPlan,
@@ -65,6 +66,7 @@ export async function prepareNYXPlan(input:{
     activeStudioId:input.activeStudioId
   });
   if(input.activeStudioId)intent.entryStudioId=input.activeStudioId;
+  assertValidIntentFrame(intent);
   let proposed=await input.model.plan({intent,capabilities});
   if(Array.isArray(proposed.operations))enforceDeliverableContract(proposed);
   if(!Array.isArray(proposed.operations)||proposed.operations.length===0){
