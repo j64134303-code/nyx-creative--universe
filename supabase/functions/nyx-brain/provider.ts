@@ -212,12 +212,12 @@ export class NYXReasoningModel implements PlannerModel {
     result.scenes.sort((a,b)=>a.startSeconds-b.startSeconds);
     let cursor=0;
     for(const scene of result.scenes){
-      if(scene.startSeconds>cursor+.25)scene.startSeconds=cursor;
-      scene.durationSeconds=Math.min(scene.durationSeconds,result.durationSeconds-scene.startSeconds);
-      cursor=Math.max(cursor,scene.startSeconds+scene.durationSeconds);
+      scene.startSeconds=cursor;
+      scene.durationSeconds=Math.max(.25,Math.min(scene.durationSeconds,result.durationSeconds-cursor));
+      cursor=scene.startSeconds+scene.durationSeconds;
     }
     const last=result.scenes[result.scenes.length-1];
-    if(last.startSeconds+last.durationSeconds<result.durationSeconds-.25)last.durationSeconds=result.durationSeconds-last.startSeconds;
+    if(last.startSeconds+last.durationSeconds<result.durationSeconds-.05)last.durationSeconds=result.durationSeconds-last.startSeconds;
     return result as {title:string;aspectRatio:"9:16"|"16:9"|"1:1";durationSeconds:number;scenes:Array<{id:string;startSeconds:number;durationSeconds:number;visualPrompt:string;sourceAssetId:string|null;shotType:string;transition:string;caption:string}>;soundtrackBrief:string;soundEffects:string[];editNotes:string[]};
   }
 
