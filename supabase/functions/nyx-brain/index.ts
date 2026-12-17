@@ -110,6 +110,35 @@ export async function handleNYXBrainRequest(req: Request): Promise<Response> {
     ];
     return json({success:true,engines,checkedAt:new Date().toISOString(),brainVersion:NYX_BRAIN_VERSION,executionEnabled:Deno.env.get("NYX_BRAIN_EXECUTION_ENABLED")==="true"},200,headers);
   }
+  if(body.action==="confirm_game_runtime"||body.action==="confirm_animation_runtime"){
+    const assetId=typeof body.assetId==="string"?body.assetId:"";
+    const report=body.report&&typeof body.report==="object"&&!Array.isArray(body.report)?body.report as Record<string,unknown>:{};
+    if(!assetId)return json({error:"A saved project asset is required for runtime verification."},400,headers);
+    const isGame=body.action==="confirm_game_runtime";
+    const required=isGame?["canvasReady","controlsReady","gameLoopReady","stateTransitions","restartWorks"]:["visualSurface","animationMechanism","visualChange"];
+    if(required.some(key=>typeof report[key]!=="boolean"))return json({error:"The browser runtime report is incomplete."},400,headers);
+    const asset=await supabase.from("nyx_project_assets").select("id,project_id,mime_type,asset_type,metadata")
+      .eq("id",assetId).eq("user_id",data.user.id).maybeSingle();
+    if(asset.error||!asset.data)return json({error:"NYX could not verify ownership of the saved runtime asset."},404,headers);
+    const metadata=asset.data.metadata||{};
+    const artifactMatches=isGame
+      ?metadata.artifactType==="playable_html"&&asset.data.mime_type==="text/html"
+      :metadata.generator==="nyx-animation-scene-engine"&&asset.data.mime_type==="text/html"&&["animated_html","rigged_3d_html"].includes(String(metadata.artifactType||""));
+    if(!artifactMatches)return json({error:"This asset does not match the requested Brain runtime verification type."},409,headers);
+    const runtimeVerification={passed:required.every(key=>report[key]===true),report,checkedAt:new Date().toISOString(),method:isGame?"sandboxed-browser-game-self-test":"sandboxed-browser-animation-frame-comparison"};
+    const deliverable=await supabase.from("nyx_brain_deliverables").select("id,verification")
+      .eq("project_asset_id",assetId).eq("user_id",data.user.id).maybeSingle();
+    if(deliverable.error||!deliverable.data)return json({error:"NYX could not find the Brain deliverable record for this asset."},404,headers);
+    const assetUpdate=await supabase.from("nyx_project_assets").update({metadata:{...metadata,runtimeVerification}})
+      .eq("id",assetId).eq("user_id",data.user.id);
+    if(assetUpdate.error)return json({error:"NYX could not save the browser runtime report to Project Files."},500,headers);
+    const previousVerification=deliverable.data.verification&&typeof deliverable.data.verification==="object"?deliverable.data.verification:{};
+    const deliverableUpdate=await supabase.from("nyx_brain_deliverables").update({
+      verification:{...previousVerification,runtime_browser_check:runtimeVerification}
+    }).eq("id",deliverable.data.id).eq("user_id",data.user.id);
+    if(deliverableUpdate.error)return json({error:"The runtime report was saved to Project Files but could not be attached to the Brain deliverable record."},500,headers);
+    return json({success:true,runtimeVerification},200,headers);
+  }
   if(body.action==="confirm_media_playback"){
     const assetId=typeof body.assetId==="string"?body.assetId:"";
     const runId=typeof body.runId==="string"?body.runId:"";
