@@ -41,6 +41,7 @@ function meshVertexCount(mesh) {
 
 function extractMeshVertices(mesh, normalizationMatrix) {
   const geometry = mesh.geometry;
+  if (mesh.isSkinnedMesh) mesh.skeleton?.update?.();
   const position = geometry?.getAttribute?.("position");
   if (!position) return null;
   const index = geometry.index;
@@ -157,7 +158,8 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
             vertices: encodeFloat32(vertices),
             animations: []
           };
-        }).filter(Boolean);
+        });
+        if (records.some(record => !record)) throw new Error("One or more model meshes do not contain triangle geometry.");
         const totalVertices = records.reduce((sum, mesh) => sum + mesh.vertexCount, 0);
         let remainingAnimationSamples = MAX_ANIMATION_VERTEX_SAMPLES;
         const clips = (parsed.animations || []).slice(0, MAX_ANIMATION_CLIPS);
