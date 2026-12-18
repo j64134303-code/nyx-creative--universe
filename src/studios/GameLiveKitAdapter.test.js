@@ -11,6 +11,7 @@ const events = {
 };
 class FakeRoom {
   constructor() {
+    FakeRoom.latest = this;
     this.handlers = new Map();
     this.remoteParticipants = new Map();
     this.localParticipant = {
@@ -23,6 +24,7 @@ class FakeRoom {
   async connect(url, token) { this.url = url; this.token = token; }
   async disconnect() { this.disconnected = true; this.handlers.get(events.Disconnected)?.(); }
 }
+globalThis.MediaStream = class FakeMediaStream { constructor(tracks) { this.tracks = tracks; } };
 const fakeSdk = {
   Room: FakeRoom,
   RoomEvent: events,
@@ -60,9 +62,16 @@ test("SFU adapter subscribes with viewer credentials and forwards subscribed med
     tokenProvider: async role => { requestedRole = role; return { token: "viewer-token" }; },
     livekitModule: fakeSdk
   });
-  await adapter.subscribe("host", { onStream: stream => { received = stream; } });
+  let receivedIdentity = "";
+  await adapter.subscribe("host", { onStream: (stream, identity) => { received = stream; receivedIdentity = identity; } });
   assert.equal(requestedRole, "viewer");
   assert.equal(adapter.connected, true);
+  assert.equal(received, null);
+  const mediaTrack = { id: "media-video", kind: "video" };
+  FakeRoom.latest.handlers.get(events.TrackSubscribed)({ sid: "track-1", mediaStreamTrack: mediaTrack }, {}, { identity: "host-user" });
+  assert.deepEqual(received.tracks, [mediaTrack]);
+  assert.equal(receivedIdentity, "host-user");
+  FakeRoom.latest.handlers.get(events.TrackUnsubscribed)({ sid: "track-1", mediaStreamTrack: mediaTrack }, {}, { identity: "host-user" });
   assert.equal(received, null);
   await adapter.stop();
 });
