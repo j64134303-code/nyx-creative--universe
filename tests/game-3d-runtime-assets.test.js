@@ -97,23 +97,20 @@ test("preview and rig editor connect shift-clicked mesh vertices to saved skin w
 });
 
 
-test("glTF animation clips are baked into offline vertex frames",async()=>{
+test("GLB animation clips are baked into offline vertex frames",async()=>{
   const values=new Float32Array([
     0,0,0, 1,0,0, 0,1,0,
     0,1,
     0,0,0, 0,1,0
   ]);
-  const bytes=new Uint8Array(values.buffer);
-  let binary="";
-  for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
-  const base64=btoa(binary);
+  const binBytes=new Uint8Array(values.buffer);
   const gltf={
     asset:{version:"2.0"},
     scene:0,
     scenes:[{nodes:[0]}],
     nodes:[{mesh:0}],
     meshes:[{primitives:[{attributes:{POSITION:0}}]}],
-    buffers:[{byteLength:bytes.length,uri:"data:application/octet-stream;base64,"+base64}],
+    buffers:[{byteLength:binBytes.length}],
     bufferViews:[
       {buffer:0,byteOffset:0,byteLength:36,target:34962},
       {buffer:0,byteOffset:36,byteLength:8},
@@ -126,8 +123,14 @@ test("glTF animation clips are baked into offline vertex frames",async()=>{
     ],
     animations:[{name:"Lift",samplers:[{input:1,output:2,interpolation:"LINEAR"}],channels:[{sampler:0,target:{node:0,path:"translation"}}]}]
   };
-  const file=makeNamedBlob("animated.gltf",JSON.stringify(gltf),"model/gltf+json");
-  const bundle=await compileGame3DRuntimeAssets([{id:"animated.gltf",filename:"animated.gltf",file}]);
+  const jsonBytes=new TextEncoder().encode(JSON.stringify(gltf));
+  const jsonLength=Math.ceil(jsonBytes.length/4)*4,binLength=Math.ceil(binBytes.length/4)*4;
+  const totalLength=12+8+jsonLength+8+binLength,glb=new ArrayBuffer(totalLength),view=new DataView(glb),bytes=new Uint8Array(glb);
+  view.setUint32(0,0x46546c67,true);view.setUint32(4,2,true);view.setUint32(8,totalLength,true);
+  view.setUint32(12,jsonLength,true);view.setUint32(16,0x4e4f534a,true);bytes.fill(0x20,20,20+jsonLength);bytes.set(jsonBytes,20);
+  const binHeader=20+jsonLength;view.setUint32(binHeader,binLength,true);view.setUint32(binHeader+4,0x004e4942,true);bytes.set(binBytes,binHeader+8);
+  const file=makeNamedBlob("animated.glb",glb,"model/gltf-binary");
+  const bundle=await compileGame3DRuntimeAssets([{id:"animated.glb",filename:"animated.glb",file}]);
   assert.equal(bundle.errors.length,0);
   assert.equal(bundle.assets[0].animated,true);
   assert.equal(bundle.assets[0].meshes[0].animations[0].name,"Lift");
