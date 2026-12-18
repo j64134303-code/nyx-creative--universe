@@ -87,3 +87,23 @@ test("large rosters are paginated and slots are reused without rebuilding a full
   assert.equal(room.leave("member-0"), true);
   assert.equal(room.join({ id: "replacement" }).player.slot, 1);
 });
+
+test("live infrastructure capacity is separate from creator-selected room size", () => {
+  const elastic = createMultiplayerSession({
+    roomCode: "hostcap",
+    hostId: "host",
+    config: { maxPlayers: null, infrastructureCapacity: 3 }
+  });
+  assert.equal(elastic.join({ id: "p1" }).ok, true);
+  assert.equal(elastic.join({ id: "p2" }).ok, true);
+  assert.equal(elastic.join({ id: "p3" }).code, "INFRASTRUCTURE_CAPACITY_REACHED");
+  assert.equal(elastic.config.maxPlayers, null);
+  assert.equal(elastic.config.infrastructureCapacity, 3);
+  const uncapped = createMultiplayerSession({
+    roomCode: "nocap",
+    hostId: "host",
+    config: { maxPlayers: null, infrastructureCapacity: null }
+  });
+  for (let i = 0; i < 1500; i++) assert.equal(uncapped.join({ id: "u" + i }).ok, true);
+  assert.equal(uncapped.size, 1501);
+});
