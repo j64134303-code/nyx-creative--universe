@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
 const twoD = await readFile(new URL("../src/studios/GameStudioEngine.js", import.meta.url), "utf8");
 const threeD = await readFile(new URL("../src/studios/Game3DEngine.js", import.meta.url), "utf8");
+const lanTransport = await readFile(new URL("../src/studios/GameLanMultiplayer.js", import.meta.url), "utf8");
 
 test("Game Studio exposes offline LAN offer/answer pairing without the online room server", () => {
   assert.match(workspace, /Create LAN host offer/);
