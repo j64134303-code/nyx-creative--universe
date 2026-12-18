@@ -23,6 +23,9 @@ on:
       - "src/studios/Game3DSystems.test.js"
       - "src/studios/Game3DAssetPipeline.js"
       - "src/studios/Game3DAssetPipeline.test.js"
+      - "src/studios/Game3DSkeletonSystem.js"
+      - "src/studios/Game3DSkeletonSystem.test.js"
+      - "src/studios/Game3DRigEditor.jsx"
       - "src/studios/GameProductionWorkspace.jsx"
       - "tests/game-studio-engine.test.js"
       - ".github/workflows/nyx-game-3d-check.yml"
@@ -64,5 +67,5 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - run: node --test tests/game-studio-engine.test.js tests/game-maturity-profile.test.js tests/game-maturity-gate.test.js tests/game-advanced-systems.test.js src/studios/GameMultiplayerRuntime.test.js src/studios/GameLiveStreaming.test.js src/studios/Game3DSystems.test.js src/studios/Game3DAssetPipeline.test.js
+      - run: node --test tests/game-studio-engine.test.js tests/game-maturity-profile.test.js tests/game-maturity-gate.test.js tests/game-advanced-systems.test.js src/studios/GameMultiplayerRuntime.test.js src/studios/GameLiveStreaming.test.js src/studios/Game3DSystems.test.js src/studios/Game3DAssetPipeline.test.js src/studios/Game3DSkeletonSystem.test.js
       - run: npm run build
