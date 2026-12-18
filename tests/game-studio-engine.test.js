@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
+import { createGameSceneBlueprint, addGameSceneObject, updateGameSceneObject, removeGameSceneObject, validateGameSceneBlueprint } from "../src/studios/GameSceneBuilder.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameHtml, buildGameFile, GAME_MODES } from "../src/studios/GameStudioEngine.js";
@@ -122,4 +123,48 @@ test("Game Studio exposes a selectable 3D world mode and routes previews through
   assert.match(workspace, /dimension==="3d"\?createGame3DHtml\(options\):createGameHtml\(options\)/);
   assert.match(workspace, /requires3D:dimension==="3d"/);
   assert.match(workspace, /Live input relay is wired to the standard 2D canvas and the 3D exploration starter/);
+});
+
+test("3D scene builder validates and edits reusable world objects", () => {
+  const initial = createGameSceneBlueprint({ biome: "volcanic", lighting: "night", objects: [{ id: "tree-a", type: "tree", x: 2, z: -4 }] });
+  assert.equal(initial.biome, "volcanic");
+  assert.equal(initial.lighting, "night");
+  const added = addGameSceneObject(initial, "crystal");
+  assert.equal(added.objects.length, 2);
+  const crystal = added.objects[1];
+  const moved = updateGameSceneObject(added, crystal.id, { x: 12, scaleY: 3 });
+  assert.equal(moved.objects[1].x, 12);
+  assert.equal(moved.objects[1].scaleY, 3);
+  const removed = removeGameSceneObject(moved, "tree-a");
+  assert.equal(removed.objects.length, 1);
+  assert.equal(validateGameSceneBlueprint(removed).valid, true);
+});
+
+test("3D standalone build embeds biome, lighting, gravity and editable scene objects", () => {
+  const html = createGame3DHtml({
+    title: "Scene Builder Test",
+    scene: { biome: "alien", lighting: "sunset", gravity: 12, objects: [
+      { id: "tree", type: "tree", x: 4, y: 0, z: -8, color: "#4b9b62" },
+      { id: "tower", type: "building", x: -5, y: 0, z: -12, scaleX: 2, scaleY: 3, scaleZ: 2 }
+    ] }
+  });
+  assert.match(html, /"biome":"alien"/);
+  assert.match(html, /"lighting":"sunset"/);
+  assert.match(html, /"gravity":12/);
+  assert.match(html, /drawSceneObject/);
+  assert.match(html, /C\.scene\.objects/);
+  assert.match(html, /C\.scene\.gravity/);
+  const start = html.indexOf("<script>") + 8;
+  const end = html.indexOf("</script>", start);
+  assert.doesNotThrow(() => new Function(html.slice(start, end)));
+});
+
+test("Game Studio exposes editable scene builder controls in 3D mode", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /3D scene builder/);
+  assert.match(workspace, /nyx-scene-biome/);
+  assert.match(workspace, /nyx-scene-lighting/);
+  assert.match(workspace, /Object library/);
+  assert.match(workspace, /updateGameSceneObject/);
+  assert.match(workspace, /buildGame3DFile/);
 });
