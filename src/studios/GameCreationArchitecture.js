@@ -22,7 +22,7 @@ export const GAME_GENRES = Object.freeze([...new Set([
   "survival", "horror", "stealth", "battle-arena", "racing", "sports", "simulation",
   "strategy", "city-builder", "sandbox", "platformer", "puzzle", "rhythm", "music",
   "interactive-drama", "episodic-series", "visual-novel", "educational", "party",
-  "multiplayer-social", "cooperative", "mystery", "detective", "life-simulation",
+  "multiplayer-social", "cooperative", "mystery", "detective", "thriller", "investigation", "life-simulation",
   "farming", "management", "flight", "space", "fighting", "tower-defense", "custom", "experimental", "creative-adaptation-and-imagination", ...GAME_GENRE_CATALOG
 ])]);
 
