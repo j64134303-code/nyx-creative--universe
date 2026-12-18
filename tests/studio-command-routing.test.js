@@ -119,6 +119,23 @@ test("NYX CORE applies natural-language control across every studio and project 
  assert.match(core,/Never tell the creator to rewrite a request to include a trigger word/);
 });
 
+test("all twelve studios receive the universal end-to-end production execution contract",()=>{
+ const engine=readFileSync(new URL("../src/studios/StudioEngine.js",import.meta.url),"utf8");
+ for(const requirement of [
+  "UNIVERSAL PRODUCTION EXECUTION — ALL TWELVE STUDIOS:",
+  "END-TO-END OWNERSHIP",
+  "STUDIO-SPECIFIC EXECUTION",
+  "QUALITY AND RECOVERY",
+  "HONEST COMPLETION",
+  "PROJECT CONTINUITY",
+  "COLLABORATION",
+  "NO TECHNICAL BURDEN",
+  "COST AND PERMISSIONS",
+  "ADAPTIVE SCOPE"
+ ]) assert.ok(engine.includes(requirement),"missing universal production rule: "+requirement);
+ assert.match(engine,/const universalProductionDirective = \[/);
+ assert.match(engine,/\\$\{universalProductionDirective\}/);
+});
 test("planner defines natural-language operations for every non-Film production studio",()=>{
  for(const operation of ["create_beat","write_song","create_lyrics","write_book","write_chapter","create_cover_brief","narrate_chapter","generate_voice","create_game","create_campaign","create_brand_asset_brief","generate_character","create_character_bible","create_sound_effect","create_animation","create_storyboard","write_sketch","research_web","create_research_report"]){
   assert.ok(core.includes(operation),"missing operation "+operation);
