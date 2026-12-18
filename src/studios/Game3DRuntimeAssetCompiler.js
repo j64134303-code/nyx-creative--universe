@@ -142,7 +142,7 @@ export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings =
   mesh.geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
   mesh.skeleton.update();
   warnings.push(mesh.name + ": custom rig weights applied to " + mappedVertices + " vertices; " + preservedVertices + " untouched vertices retained their imported skin weights before animation baking.");
-  return { applied: true, restApplied, mappedVertices, vertexCount: position.count };
+  return { applied: true, restApplied, mappedVertices, preservedVertices, vertexCount: position.count };
 }
 
 function createRetargetedAnimationClips(root, assetId, rigs = [], warnings = []) {
