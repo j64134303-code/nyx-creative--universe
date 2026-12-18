@@ -274,17 +274,50 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
           const frameCount = Math.max(2, Math.min(availableFrames, Math.ceil(duration * MAX_ANIMATION_FPS) + 1));
           const fps = (frameCount - 1) / duration;
           const framesByMesh = records.map(() => []);
-          const mixer = new THREE.AnimationMixer(root);
-          mixer.clipAction(clip).play();
+          root.updateMatrixWorld(true);
+          const animatable = [];
+          root.traverse(object => {
+            if (object?.position && object?.quaternion && object?.scale) animatable.push({
+              object,
+              position: object.position.clone(),
+              quaternion: object.quaternion.clone(),
+              scale: object.scale.clone(),
+              morph: Array.isArray(object.morphTargetInfluences) ? [...object.morphTargetInfluences] : null
+            });
+          });
+          const samplers = (clip.tracks || []).map(track => ({ track, interpolant: track.createInterpolant?.() })).filter(item => item.interpolant);
           for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
-            mixer.setTime(Math.min(duration, frameIndex / fps));
+            const sampleTime = Math.min(duration, frameIndex / fps);
+            for (const base of animatable) {
+              base.object.position.copy(base.position);
+              base.object.quaternion.copy(base.quaternion);
+              base.object.scale.copy(base.scale);
+              if (base.morph && base.object.morphTargetInfluences) base.object.morphTargetInfluences.splice(0, base.object.morphTargetInfluences.length, ...base.morph);
+            }
+            for (const sampler of samplers) {
+              const name = String(sampler.track.name || "");
+              const split = name.lastIndexOf(".");
+              if (split < 0) continue;
+              const objectName = name.slice(0, split);
+              const property = name.slice(split + 1);
+              const object = root.getObjectByName(objectName) || root.getObjectByProperty?.("uuid", objectName) || (!objectName ? root : null);
+              if (!object) continue;
+              const value = sampler.interpolant.evaluate(sampleTime);
+              if (property === "position") object.position.fromArray(value);
+              else if (property === "quaternion") object.quaternion.fromArray(value).normalize();
+              else if (property === "scale") object.scale.fromArray(value);
+              else {
+                const morph = property.match(/^morphTargetInfluences\[(\d+)\]$/);
+                if (morph && object.morphTargetInfluences) object.morphTargetInfluences[Number(morph[1])] = Number(value[0]);
+              }
+            }
             root.updateMatrixWorld(true);
+            for (const mesh of meshes) if (mesh.isSkinnedMesh) mesh.skeleton?.update?.();
             for (let meshIndex = 0; meshIndex < meshes.length; meshIndex++) {
               const vertices = extractMeshVertices(meshes[meshIndex], normalization);
               if (vertices && framesByMesh[meshIndex]) framesByMesh[meshIndex].push(encodeFloat32(vertices));
             }
           }
-          mixer.stopAllAction();
           for (let meshIndex = 0; meshIndex < records.length; meshIndex++) {
             if (framesByMesh[meshIndex].length > 1) records[meshIndex].animations.push({
               name: clean(clip.name || "Animation " + (clipIndex + 1), 120),
