@@ -167,8 +167,8 @@ export const GAME_WORLD_GENERATION_CAPABILITIES = Object.freeze([
 ]);
 
 /** Inline all generator dependencies into a standalone game export. */
-export function buildGameWorldGenerationScript() {
-  return [
+export function buildGameWorldGenerationScript({ includeSharedHelpers = true } = {}) {
+  const lines = [
     "const clamp = " + clamp.toString() + ";",
     "const finite = " + finite.toString() + ";",
     "const clean = " + clean.toString() + ";",
@@ -183,5 +183,6 @@ export function buildGameWorldGenerationScript() {
     "const generateGameWorld = " + generateGameWorld.toString() + ";",
     "const validateWorldBlueprint = " + validateWorldBlueprint.toString() + ";",
     "const GAME_WORLD_GENERATION_CAPABILITIES = " + JSON.stringify(GAME_WORLD_GENERATION_CAPABILITIES) + ";"
-  ].join("\n");
+  ];
+  return (includeSharedHelpers ? lines : lines.slice(3)).join("\n");
 }
