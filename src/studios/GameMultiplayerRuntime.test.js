@@ -107,3 +107,18 @@ test("live infrastructure capacity is separate from creator-selected room size",
   for (let i = 0; i < 1500; i++) assert.equal(uncapped.join({ id: "u" + i }).ok, true);
   assert.equal(uncapped.size, 1501);
 });
+
+test("late-join policy locks only after the host starts the session", () => {
+  const room = createMultiplayerSession({
+    roomCode: "lobby",
+    hostId: "host",
+    config: { maxPlayers: 8, allowLateJoin: false }
+  });
+  assert.equal(room.join({ id: "guest-before-start" }).ok, true);
+  assert.equal(room.start().ok, true);
+  assert.equal(room.isStarted, true);
+  assert.equal(room.join({ id: "guest-after-start" }).code, "LATE_JOIN_DISABLED");
+  assert.equal(room.stop().ok, true);
+  assert.equal(room.isStarted, false);
+  assert.equal(room.join({ id: "guest-after-stop" }).ok, true);
+});
