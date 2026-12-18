@@ -5,7 +5,7 @@ const DEFAULT_ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
  * Media travels directly from broadcaster to each viewer; Supabase carries
  * only authenticated SDP/ICE signalling. This is not an SFU or mass-audience CDN.
  */
-export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus = () => {}, iceServers = DEFAULT_ICE_SERVERS } = {}) {
+export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus = () => {}, iceServers = DEFAULT_ICE_SERVERS, maxViewers = 4 } = {}) {
   const peers = new Map();
   let localStream = null;
   let localUserId = "";
