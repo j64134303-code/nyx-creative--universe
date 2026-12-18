@@ -30,6 +30,8 @@ on:
       - "src/studios/GameAdaptationEngine.js"
       - "src/studios/GameMaturityGate.js"
       - "tests/game-maturity-profile.test.js"
+      - "src/studios/GameAdvancedSystems.js"
+      - "tests/game-advanced-systems.test.js"
       - "src/studios/GameRuntimeSystems.js"
       - "src/studios/GameMultiplayerRuntime.js"
       - "src/studios/GameMultiplayerRuntime.test.js"
