@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { listProjectAssets, updateProjectAssetMetadata } from "./ProjectAssets";
+import { listProjectAssets, refreshProjectAssetUrl, updateProjectAssetMetadata } from "./ProjectAssets";
 import { isPlayableGameAsset, isCompletedGameRelease } from "./PlayStationLibrary.js";
 import { createGameProgressRecord, normalizeGameProgress } from "./GameProgress.js";
 import { assessGameRelease, createGameReleaseMetadata, GAME_RELEASE_CHECKS } from "./GameReleaseGate.js";
