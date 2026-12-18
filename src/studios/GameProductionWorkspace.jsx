@@ -9,7 +9,7 @@ import { createGameProjectSpec, assessGameBuildRequirements, buildGameProduction
 import { GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
 import { createGameMultiplayerTransport } from "./GameMultiplayerTransport.js";
 import { createGameLiveStream } from "./GameLiveStreaming.js";
-import { createGame3DProfile } from "./Game3DSystems.js";
+import { createGame3DProfile, GAME_3D_SYSTEM_CATALOG } from "./Game3DSystems.js";
 import { inspectGame3DAsset, createGame3DAssetManifest } from "./Game3DAssetPipeline.js";
 import { applyGameMaturityGate } from "./GameMaturityGate.js";
 
@@ -24,6 +24,7 @@ async function saveGameSupportFiles({projectId,spec,assessment,execution,onProje
   {name:base+"-3d-scene-graph.json",content:JSON.stringify(spec.threeDSceneGraph||{},null,2),type:"application/json",deliverableType:"game-3d-scene-graph"},
   {name:base+"-3d-production-profile.json",content:JSON.stringify(spec.threeDProfile||{},null,2),type:"application/json",deliverableType:"game-3d-production-profile"},
   {name:base+"-3d-asset-manifest.json",content:JSON.stringify(spec.assetManifest||{},null,2),type:"application/json",deliverableType:"game-3d-asset-manifest"},
+  {name:base+"-3d-system-catalog.json",content:JSON.stringify(GAME_3D_SYSTEM_CATALOG,null,2),type:"application/json",deliverableType:"game-3d-system-catalog"},
   {name:base+"-production-blueprint.md",content:buildGameProductionPlan(spec,assessment),type:"text/markdown;charset=utf-8",deliverableType:"game-production-blueprint"},
   {name:base+"-player-guide.md",content:buildGamePlayerGuide(spec),type:"text/markdown;charset=utf-8",deliverableType:"game-player-guide"},
   {name:base+"-publishing-plan.md",content:buildGamePublishingPlan(spec),type:"text/markdown;charset=utf-8",deliverableType:"game-publishing-plan"}
