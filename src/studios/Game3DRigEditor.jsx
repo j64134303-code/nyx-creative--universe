@@ -29,7 +29,7 @@ export default function Game3DRigEditor({value=[],onChange=()=>{},importedAssets
  const updateRig=(next)=>onChange(rigs.map(r=>r.id===selected?.id?createGame3DSkeleton(next):r));
  const vertexIndex=Math.max(0,Math.min(99999,Math.floor(Number(weightVertex)||0)));
  const vertexWeights=selected?.skinWeights?.[vertexIndex]||[];
- const selectedWeightBone=weightBone||selected?.bones[0]?.id||"";
+ const selectedWeightBone=selected?.bones.some(b=>b.id===weightBone)?weightBone:selected?.bones[0]?.id||"";
  const setVertexWeights=(next)=>{if(!selected)return;const all=Array.from({length:Math.max(selected.skinWeights?.length||0,vertexIndex+1)},(_,i)=>selected.skinWeights?.[i]||[]);all[vertexIndex]=next;const normalized=normalizeGame3DSkinWeights(all,selected,4);updateRig({...selected,skinWeights:normalized.vertices.map(weights=>weights.map(item=>({boneId:selected.bones[item.boneIndex]?.id,weight:item.weight})).filter(item=>item.boneId))});};
  const paintInfluence=()=>{if(!selected||!selected.bones.some(b=>b.id===selectedWeightBone))return;const weight=Math.max(0,Math.min(1,Number(weightValue)||0));setVertexWeights([...vertexWeights.filter(item=>item.boneId!==selectedWeightBone),{boneId:selectedWeightBone,weight}]);};
  const createRig=()=>{const id="custom-rig-"+(rigs.length+1);const next=createGame3DSkeleton({id,name:"New Character Rig",bones:[{id:"root",name:"Root"}]});onChange([...rigs,next]);setSelectedId(id);};
