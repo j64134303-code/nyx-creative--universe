@@ -321,3 +321,18 @@ test("natural language recognizes niche genre families and combines hybrid reque
     assert.ok(spec.genres.includes(genre), "missing inferred genre: " + genre);
   }
 });
+
+
+test("specialist genre requests select their matching playable browser vertical slices", () => {
+  const cases = [
+    ["racing", "racing"], ["match-three", "puzzle"], ["tower-defense", "tower-defense"],
+    ["stealth", "stealth"], ["turn-based-strategy", "tactical"], ["rhythm", "rhythm"]
+  ];
+  for (const [genre, mode] of cases) {
+    const spec = createGameProjectSpec({ genre, platforms: ["browser"] });
+    const assessment = assessGameBuildRequirements(spec);
+    assert.equal(spec.gameMode, mode, genre + " should select " + mode);
+    assert.equal(assessment.browser2DStarterAvailable, true, genre + " should have a playable browser starter");
+    assert.equal(assessment.requiresEngineAdapter, false, genre + " should not be marked unsupported");
+  }
+});
