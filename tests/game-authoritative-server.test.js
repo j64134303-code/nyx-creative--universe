@@ -7,10 +7,13 @@ test("online player inputs pass through a server-side authoritative movement tra
  const server=await readFile(new URL("../supabase/functions/nyx-game-server/index.ts",import.meta.url),"utf8");
  assert.match(migration,/create table if not exists public\.nyx_game_room_player_state/);
  assert.match(migration,/create or replace function public\.nyx_game_room_simulate_input/);
+ assert.match(migration,/create or replace function public\.nyx_game_room_snapshot/);
+ assert.match(migration,/left join public\.nyx_game_room_player_state/);
  assert.match(migration,/p\.last_input_sequence<>p_sequence/);
  assert.match(migration,/least\(0\.1,greatest\(0\.016/);
  assert.match(migration,/jsonb_typeof\(p_input->'keys'\)='array'/);
  assert.match(server,/nyx_game_room_simulate_input/);
+ assert.match(server,/nyx_game_room_snapshot/);
  assert.match(server,/publish\(roomId, "game-state", authoritative\)/);
 });
 test("authoritative state is subscribed, forwarded to the 3D frame and reconciled",async()=>{
