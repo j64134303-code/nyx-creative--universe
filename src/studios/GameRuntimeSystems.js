@@ -45,7 +45,7 @@ export function inferGameRuntimeSystems(spec = {}) {
   const text = [spec.brief, spec.title, ...mechanics, ...genres, ...features].join(" ").toLowerCase();
   const has = pattern => pattern.test(text);
   const capabilities = spec.capabilities || {};
-  const systems = ["world-state", "player-controller", "objectives-and-quests", "inventory-and-equipment", "save-and-restore"];
+  const systems = ["world-state", "player-controller", "objectives-and-quests", "inventory-and-equipment", "destructible-world", "save-and-restore"];
   if (has(/dialogue|conversation|talk to|branching|choice|story|character relationship/) || capabilities.narrative) systems.push("dialogue-and-branching-choices", "world-flags-and-conditionals");
   if (has(/craft|resource|gather|harvest|mine|forage/)) systems.push("crafting");
   if (has(/combat|fight|enemy|battle|damage|weapon|shooter|defend|protect.*from/) || capabilities.combat) systems.push("health-and-combat");
