@@ -207,5 +207,5 @@ export function buildGamePhysicsScript({ includeSharedHelpers = true } = {}) {
     "const createPhysicsWorld = " + createPhysicsWorld.toString() + ";",
     "const GAME_PHYSICS_CAPABILITIES = " + JSON.stringify(GAME_PHYSICS_CAPABILITIES) + ";"
   ];
-  return (includeSharedHelpers ? lines : lines.slice(3)).join("\\n");
+  return (includeSharedHelpers ? lines : lines.slice(3)).join("\n");
 }
