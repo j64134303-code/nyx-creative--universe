@@ -121,7 +121,8 @@ export function createGameProjectManifest({title="Untitled NYX Game",prompt="",g
   const ids=[...new Set([...(Array.isArray(genreIds)?genreIds:[]),...inferred.genres])];
   const genres=ids.map(getGameGenre);
   const platforms=[...new Set((Array.isArray(targetPlatforms)?targetPlatforms:[]).map(x=>String(x).toLowerCase()).filter(Boolean))];
-  const multiplayer=players!=="single"||genres.some(g=>["multiplayer","mmo","co-op"].includes(g.id));\n  const multiplayerMode=["online","local-coop","local-versus"].includes(players)?players:(multiplayer?"planned":"single");
+  const multiplayer=players!=="single"||genres.some(g=>["multiplayer","mmo","co-op"].includes(g.id));
+  const multiplayerMode=["online","local-coop","local-versus"].includes(players)?players:(multiplayer?"planned":"single");
   return {
     schemaVersion:1,
     title:String(title||"Untitled NYX Game").trim().slice(0,120),
