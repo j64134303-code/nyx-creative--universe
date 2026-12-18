@@ -134,7 +134,7 @@ test("all twelve studios receive the universal end-to-end production execution c
   "ADAPTIVE SCOPE"
  ]) assert.ok(engine.includes(requirement),"missing universal production rule: "+requirement);
  assert.match(engine,/const universalProductionDirective = \[/);
- assert.match(engine,/\\$\{universalProductionDirective\}/);
+ assert.ok(engine.includes("${universalProductionDirective}"));
 });
 test("planner defines natural-language operations for every non-Film production studio",()=>{
  for(const operation of ["create_beat","write_song","create_lyrics","write_book","write_chapter","create_cover_brief","narrate_chapter","generate_voice","create_game","create_campaign","create_brand_asset_brief","generate_character","create_character_bible","create_sound_effect","create_animation","create_storyboard","write_sketch","research_web","create_research_report"]){
