@@ -81,5 +81,5 @@ test("investigation mode creates a playable case with locations, evidence, inter
   assert.match(html, /Question suspect/);
   assert.match(html, /Make final accusation/);
   assert.match(html, /CASE SOLVED/);
-  assert.match(html, /Restart case/);
+  assert.match(html, /Restart case/);\n  assert.match(html, /<canvas id="caseMap"/);\n  assert.match(html, /requestAnimationFrame\\(drawMap\\)/);\n  assert.match(html, /addEventListener\\("keydown"/);
 });
