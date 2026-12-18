@@ -27,8 +27,8 @@ test("LiveKit admin credentials remain server-only and missing infrastructure fa
 
 test("LiveKit moderation endpoint persists room bans and reports without requiring SFU credentials for reports", () => {
   assert.match(source, /nyx_game_room_moderate/);
-  assert.match(source, /action === "ban"/);
-  assert.match(source, /action === "report"/);
+  assert.match(source, /\["ban","unban","report","list_reports","review_report"\]/);
+  assert.match(source, /p_action: action/);
   assert.match(source, /Persistent room ban is active/);
   assert.match(source, /LIVEKIT_API_SECRET/);
 });
