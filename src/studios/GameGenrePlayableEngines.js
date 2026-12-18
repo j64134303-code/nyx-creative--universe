@@ -27,7 +27,7 @@ export function createSpecializedGameHtml({ title = "NYX Game", mode = "puzzle",
     title: escapeHtml(title) || "NYX Game",
     mode,
     instructions: escapeHtml(instructions) || "Use the on-screen controls or keyboard. Restart any time.",
-    localPlayers: normalizeGameLocalPlayerCount(localPlayers)
+    localPlayers: mode === "board" ? Math.min(2, normalizeGameLocalPlayerCount(localPlayers)) : normalizeGameLocalPlayerCount(localPlayers)
   };
   const json = JSON.stringify(config).replace(/</g, "\\u003c");
   return `<!doctype html>
