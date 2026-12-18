@@ -1,4 +1,5 @@
 import { buildGameRuntimeScript } from "./GameRuntimeSystems.js";
+import { createGameSceneBlueprint } from "./GameSceneBuilder.js";
 
 function cleanText(value, max = 160) {
   return String(value || "").replace(/[<>]/g, "").trim().slice(0, max);
@@ -9,14 +10,16 @@ export function createGame3DHtml({
   instructions = "Explore the 3D world. Move with WASD or the arrow keys, collect the glowing objective and avoid hazards.",
   playerColor = "#a78bfa",
   goalColor = "#fbbf24",
-  difficulty = "normal"
+  difficulty = "normal",
+  scene = {}
 } = {}) {
   const config = {
     title: cleanText(title) || "NYX 3D Adventure",
     instructions: cleanText(instructions, 500),
     playerColor: /^#[0-9a-f]{6}$/i.test(playerColor) ? playerColor : "#a78bfa",
     goalColor: /^#[0-9a-f]{6}$/i.test(goalColor) ? goalColor : "#fbbf24",
-    difficulty: ["easy", "normal", "hard"].includes(difficulty) ? difficulty : "normal"
+    difficulty: ["easy", "normal", "hard"].includes(difficulty) ? difficulty : "normal",
+    scene: createGameSceneBlueprint(scene)
   };
   const json = JSON.stringify(config).replace(/</g, "\\u003c");
   return [
