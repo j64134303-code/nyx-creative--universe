@@ -67,3 +67,12 @@ test("3D online movement uses the same six-unit server speed and world axes as a
   assert.match(html, /localPlayerId\?dz:dx\*Math\.sin\(cameraYaw\)\+dz\*Math\.cos\(cameraYaw\)/);
   assert.match(html, /NYX_GAME_REMOTE_STATE/);
 });
+
+test("3D streamed terrain supplies normal buffers and an identity model transform to the lit shader", () => {
+  const html = createGame3DHtml();
+  assert.match(html, /terrainNormalBuffer=gl\.createBuffer\(\)/);
+  assert.match(html, /normalBuffer:terrainNormalBuffer/);
+  assert.match(html, /gl\.vertexAttribPointer\(normal,3,gl\.FLOAT,false,0,0\)/);
+  assert.match(html, /modelLoc,false,new Float32Array\(\[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1\]\)/);
+  assert.match(html, /gl\.deleteBuffer\(mesh\.normalBuffer\)/);
+});
