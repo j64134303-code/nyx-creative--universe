@@ -6,6 +6,7 @@ import { createGame3DHtml } from "./Game3DEngine.js";
 import { createGameAdaptationHtml } from "./GameAdaptationEngine.js";
 import { createGameProjectSpec, assessGameBuildRequirements, buildGameProductionPlan, buildGamePlayerGuide, buildGamePublishingPlan } from "./GameCreationArchitecture.js";
 import { GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
+import { createGameMultiplayerTransport } from "./GameMultiplayerTransport.js";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function fileName(value){return String(value||"nyx-game").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,65)||"nyx-game";}
@@ -24,9 +25,18 @@ async function saveGameSupportFiles({projectId,spec,assessment,execution,onProje
 }
 export default function GameProductionWorkspace({projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
  const handledExecution=useRef("");
+ const multiplayerRef=useRef(null);
+ const [onlineStatus,setOnlineStatus]=useState("Offline"),[roomCode,setRoomCode]=useState(""),[joinCode,setJoinCode]=useState(""),[roomState,setRoomState]=useState(null),[roomCapacity,setRoomCapacity]=useState("12"),[elasticCapacity,setElasticCapacity]=useState(false),[onlineError,setOnlineError]=useState("");
  const [title,setTitle]=useState("My NYX Game"),[mode,setMode]=useState("collect"),[instructions,setInstructions]=useState("Move with arrow keys or WASD. Collect the glowing target and avoid hazards."),[difficulty,setDifficulty]=useState("normal"),[playerColor,setPlayerColor]=useState("#a78bfa"),[goalColor,setGoalColor]=useState("#fbbf24");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[preview,setPreview]=useState(false),[previewHtml,setPreviewHtml]=useState("");
  const options=useMemo(()=>({title,mode,instructions,difficulty,playerColor,goalColor}),[title,mode,instructions,difficulty,playerColor,goalColor]);
+ const ensureTransport=()=>{if(!multiplayerRef.current)multiplayerRef.current=createGameMultiplayerTransport({onStatus:setOnlineStatus,onEvent:event=>{if(event.type==="room-event"&&event.payload?.type==="session:started")setOnlineStatus("Game started");}});return multiplayerRef.current;};
+ useEffect(()=>()=>{multiplayerRef.current?.close();},[]);
+ const connectOnline=()=>{setOnlineError("");ensureTransport().connect();};
+ const createOnlineRoom=async()=>{try{setOnlineError("");const transport=ensureTransport();const result=await transport.createRoom({title,maxPlayers:Number(roomCapacity)||12,elastic:elasticCapacity,allowSpectators:true,teamCount:2});setRoomCode(result.roomCode);setRoomState(await transport.getState());setOnlineStatus("Room "+result.roomCode+" created");}catch(e){setOnlineError(e.message||"Could not create online room.");}};
+ const joinOnlineRoom=async()=>{try{setOnlineError("");const transport=ensureTransport();const result=await transport.joinRoom(joinCode);setRoomCode(joinCode.trim().toUpperCase());setRoomState(await transport.getState());setOnlineStatus("Joined room "+joinCode.trim().toUpperCase());}catch(e){setOnlineError(e.message||"Could not join online room.");}};
+ const startOnlineGame=async()=>{try{await ensureTransport().start();setRoomState(await ensureTransport().getState());setOnlineStatus("Game started");}catch(e){setOnlineError(e.message||"Could not start the game.");}};
+ const leaveOnlineRoom=async()=>{try{await ensureTransport().leave();setRoomCode("");setRoomState(null);setOnlineStatus("Left online room");}catch(e){setOnlineError(e.message||"Could not leave room.");}};
  const html=useMemo(()=>createGameHtml(options),[options]),name=fileName(title);
  useEffect(()=>{
   if(!execution?.id||execution.studioId!=="games"||handledExecution.current===execution.id)return;
@@ -123,6 +133,13 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
  .nyx-game-status{margin-top:9px;color:#b9edc9;font-size:11px}.nyx-game-error{margin-top:9px;color:#ffb4c5;font-size:11px}
  @media(max-width:390px){.nyx-game-grid{grid-template-columns:1fr}.nyx-game-preview{height:370px}}
  `}</style>
+ <h2>Online multiplayer server</h2><p>Authenticated game rooms with server-checked membership, player slots, teams, late-join rules and private live broadcasts. Online play requires an internet connection and a signed-in NYX account.</p>
+ <div className="nyx-game-grid"><div><label htmlFor="nyx-game-room-capacity">Room capacity</label><input id="nyx-game-room-capacity" type="number" min="2" value={roomCapacity} disabled={elasticCapacity} onChange={e=>setRoomCapacity(e.target.value)}/></div><div><label htmlFor="nyx-game-elastic">Capacity policy</label><select id="nyx-game-elastic" value={elasticCapacity?"elastic":"creator"} onChange={e=>setElasticCapacity(e.target.value==="elastic")}><option value="creator">Creator-defined</option><option value="elastic">Elastic (no NYX cap)</option></select></div></div>
+ <button type="button" onClick={connectOnline}>Connect online</button><button type="button" className="primary" onClick={createOnlineRoom}>Create room</button>
+ <label htmlFor="nyx-game-join-code">Join a room code</label><div className="nyx-game-grid"><input id="nyx-game-join-code" value={joinCode} onChange={e=>setJoinCode(e.target.value.toUpperCase())} placeholder="Enter room code"/><button type="button" onClick={joinOnlineRoom}>Join room</button></div>
+ {roomCode&&<><div className="nyx-game-status">Room code: <strong>{roomCode}</strong></div><button type="button" className="primary" onClick={startOnlineGame}>Host: start game</button><button type="button" onClick={leaveOnlineRoom}>Leave room</button></>}
+ <div className="nyx-game-status" role="status">{onlineStatus}</div>{roomState?.players&&<div className="nyx-game-status">Players connected: {roomState.players.filter(p=>p.connected&&p.role==="player").length} · Spectators: {roomState.players.filter(p=>p.role==="spectator").length} · Status: {roomState.status}</div>}{onlineError&&<div className="nyx-game-error" role="alert">{onlineError}</div>}
+ <div style={{height:1,background:"#49365f",margin:"14px 0"}}/>
  <h2>Game production &amp; build preview</h2><p>Give NYX the game idea in chat or voice. It plans the full experience, creates the project specification, player guide and publishing plan, then builds a playable browser prototype when the requested mechanics fit the connected engine. Advanced 3D, large-world, multiplayer and native releases stay clearly marked as requiring their production adapters.</p>
  <label htmlFor="nyx-game-title">Game title</label><input id="nyx-game-title" value={title} onChange={e=>setTitle(e.target.value)}/>
  <div className="nyx-game-grid"><div><label htmlFor="nyx-game-mode">Game style</label><select id="nyx-game-mode" value={mode} onChange={e=>setMode(e.target.value)}>{GAME_MODES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></div>
