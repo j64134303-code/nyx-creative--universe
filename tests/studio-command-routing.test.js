@@ -146,7 +146,7 @@ test("document-only operations have an owning studio route and a real Project Fi
  assert.match(core,/"operation": "exact operation id"/);
  assert.match(core,/books: write_book, write_chapter/);
  assert.match(core,/film: create_storyboard, develop_script, create_document, create_timeline/);
- assert.match(core,/make\("audiobooks", "narrate_chapter"/);
+ assert.match(core,/audiobooks: create_document for a saved audiobook-ready script, narrate_chapter for speech-provider narration, assemble_audiobook/);
  assert.match(core,/const requiredEngineOperations: Record<string, string\[\]> = \{/);
  assert.match(core,/audiobooks: \["narrate_chapter"/);
  assert.match(core,/const missingEngineOperations = completePlan\.executionPlan\.operations\.filter/);
