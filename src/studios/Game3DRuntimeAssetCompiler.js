@@ -67,13 +67,32 @@ export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings =
   if (!mesh?.isSkinnedMesh || !mesh.skeleton?.bones?.length) return { applied: false, reason: "MESH_NOT_SKINNED" };
   const rig = (Array.isArray(rigs) ? rigs : []).find(item =>
     item?.meshBinding?.assetId === assetId &&
-    (Number.isInteger(item.meshBinding.meshIndex) ? item.meshBinding.meshIndex === meshIndex : (!item.meshBinding.meshName || item.meshBinding.meshName === mesh.name || item.meshBinding.meshName === mesh.parent?.name || /\\.(gltf|glb)$/i.test(item.meshBinding.meshName)))
+    (Number.isInteger(item.meshBinding.meshIndex) ? item.meshBinding.meshIndex === meshIndex : (!item.meshBinding.meshName || item.meshBinding.meshName === mesh.name || item.meshBinding.meshName === mesh.parent?.name || /\.(gltf|glb)$/i.test(item.meshBinding.meshName)))
   );
-  if (!rig || !Array.isArray(rig.skinWeights) || !rig.skinWeights.length) return { applied: false, reason: "NO_CUSTOM_WEIGHTS" };
+  if (!rig) return { applied: false, reason: "NO_BOUND_RIG" };
   const position = mesh.geometry?.getAttribute?.("position");
   if (!position) return { applied: false, reason: "POSITION_ATTRIBUTE_MISSING" };
   const rigBoneNames = new Map((rig.bones || []).map(bone => [bone.id, String(bone.name || bone.id).toLowerCase()]));
+  const rigBonesByName = new Map((rig.bones || []).map(bone => [String(bone.name || bone.id).toLowerCase(), bone]));
   const meshBoneIndices = new Map(mesh.skeleton.bones.map((bone, index) => [String(bone.name || "").toLowerCase(), index]));
+  let restApplied = 0;
+  for (const bone of mesh.skeleton.bones) {
+    const source = rigBonesByName.get(String(bone.name || "").toLowerCase());
+    if (!source?.rest) continue;
+    const rest = source.rest;
+    if (rest.translation) bone.position.set(rest.translation.x, rest.translation.y, rest.translation.z);
+    if (rest.rotation) bone.quaternion.set(rest.rotation.x, rest.rotation.y, rest.rotation.z, rest.rotation.w);
+    if (rest.scale) bone.scale.set(rest.scale.x, rest.scale.y, rest.scale.z);
+    bone.updateMatrix();
+    restApplied++;
+  }
+  if (restApplied) {
+    mesh.updateWorldMatrix?.(true, true);
+    mesh.skeleton.calculateInverses();
+    mesh.skeleton.update();
+    warnings.push(mesh.name + ": " + restApplied + " creator rig rest transform(s) applied to the imported skeleton.");
+  }
+  if (!Array.isArray(rig.skinWeights) || !rig.skinWeights.length) return { applied: false, restApplied, reason: "NO_CUSTOM_WEIGHTS" };
   const indices = new Uint16Array(position.count * 4);
   const weights = new Float32Array(position.count * 4);
   let mappedVertices = 0;
@@ -93,13 +112,13 @@ export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings =
   }
   if (!mappedVertices) {
     warnings.push(mesh.name + ": custom rig weights did not match the imported skeleton bone names.");
-    return { applied: false, reason: "BONE_NAME_MAPPING_FAILED" };
+    return { applied: false, restApplied, reason: "BONE_NAME_MAPPING_FAILED" };
   }
   mesh.geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(indices, 4));
   mesh.geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
   mesh.skeleton.update();
   warnings.push(mesh.name + ": custom rig weights applied to " + mappedVertices + " of " + position.count + " mesh vertices before animation baking.");
-  return { applied: true, mappedVertices, vertexCount: position.count };
+  return { applied: true, restApplied, mappedVertices, vertexCount: position.count };
 }
 
 function createRetargetedAnimationClips(root, assetId, rigs = [], warnings = []) {
