@@ -16,7 +16,13 @@ function readCachedProjectGames(projectId, userId) {
 }
 function writeCachedProjectGames(projectId, userId, assets, projectTitle) {
   try {
-    const rows = assets.map(({ signedUrl, ...asset }) => ({ ...asset, projectId, projectTitle }));
+    const rows = assets.slice(0, 50).map(({ signedUrl, ...asset }) => {
+      const metadata = { ...(asset.metadata || {}) };
+      delete metadata.gameProgress;
+      delete metadata.qualityEvidence;
+      delete metadata.qualityChecks;
+      return { ...asset, metadata, projectId, projectTitle };
+    });
     window.localStorage.setItem(localLibraryKey(projectId, userId), JSON.stringify(rows));
   } catch { /* The live Project Files list remains the primary library. */ }
 }
