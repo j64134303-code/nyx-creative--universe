@@ -121,11 +121,10 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
   const openGame = async game => {
     setOpening(true);
     setOpenError("");
-    setSelected(game);
     const cloudProgress = normalizeGameProgress(game.metadata?.gameProgress);
     if (cloudProgress) cloudProgress.savedAt = game.metadata?.gameProgress?.savedAt || null;
     const localProgress = readLocalGameProgress(game.id);
-    const localIsNewer = Boolean(localProgress && (localProgress.pendingSync || !cloudProgress || Date.parse(localProgress.savedAt || "") > Date.parse(cloudProgress.savedAt || "")));
+    const localIsNewer = Boolean(localProgress && (localProgress.pendingSync || !cloudProgress || !cloudProgress.savedAt || Date.parse(localProgress.savedAt || "") > Date.parse(cloudProgress.savedAt || "")));
     const progressToRestore = localIsNewer ? localProgress : cloudProgress;
     progressRef.current = progressToRestore;
     localProgressPendingRef.current = Boolean(localIsNewer);
@@ -188,7 +187,8 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
       const normalized = normalizeGameProgress(event.data.payload);
       if (!normalized) return;
       progressRef.current = normalized;
-      setProgressStatus("Progress changed · saving automatically…");
+      try { window.localStorage.setItem(localProgressKey(selected.id), JSON.stringify({ ...createGameProgressRecord(normalized), pendingSync: true })); } catch { /* Project Files sync remains available. */ }
+      setProgressStatus("Progress backed up on this device · syncing to Project Files…");
       clearTimeout(progressTimerRef.current);
       progressTimerRef.current = window.setTimeout(() => { void persistGameProgress(selected); }, 4000);
     };
