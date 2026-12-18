@@ -103,12 +103,15 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     Promise.all(projects.map(async project => {
       try {
         const assets = await listProjectAssets({ projectId: project.id, studioId: "games" });
+        writeCachedProjectGames(project.id, user?.id, assets, project.title || "Untitled game project");
         return assets.map(asset => ({
           ...asset,
           projectTitle: project.title || "Untitled game project",
           projectId: project.id
         }));
       } catch (err) {
+        const cached = readCachedProjectGames(project.id, user?.id);
+        if (cached.length) return cached;
         return [{ loadError: err?.message || "Could not load this project's games.", projectId: project.id, projectTitle: project.title || "Untitled game project" }];
       }
     })).then(groups => {
