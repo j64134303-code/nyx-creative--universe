@@ -16,7 +16,7 @@ export function normalizeGameSceneBlueprint(input={}){
   const type=TYPES.includes(raw?.type)?raw.type:"crate";
   const color=/^#[0-9a-f]{6}$/i.test(raw?.color||"")?raw.color:COLORS[type];
   const n=(v,f)=>Number.isFinite(Number(v))?clamp(Number(v),-1000,1000):f;
-  return {id:clean(raw?.id||type+"-"+index,64),type,name:clean(raw?.name||type,80),x:n(raw?.x,0),y:n(raw?.y,0),z:n(raw?.z,-8-index*3),scaleX:clamp(n(raw?.scaleX,1),.1,30),scaleY:clamp(n(raw?.scaleY,1),.1,30),scaleZ:clamp(n(raw?.scaleZ,1),.1,30),color,solid:raw?.solid!==false,interactive:raw?.interactive===true||type==="crystal"||type==="collectible",assetId:type==="model"?clean(raw?.assetId,120):null,animationClip:type==="model"?clean(raw?.animationClip,120):""};
+  return {id:clean(raw?.id||type+"-"+index,64),type,name:clean(raw?.name||type,80),x:n(raw?.x,0),y:n(raw?.y,0),z:n(raw?.z,-8-index*3),scaleX:clamp(n(raw?.scaleX,1),.1,30),scaleY:clamp(n(raw?.scaleY,1),.1,30),scaleZ:clamp(n(raw?.scaleZ,1),.1,30),rotationX:clamp(n(raw?.rotationX,0),-3600,3600),rotationY:clamp(n(raw?.rotationY,0),-3600,3600),rotationZ:clamp(n(raw?.rotationZ,0),-3600,3600),color,solid:raw?.solid!==false,interactive:raw?.interactive===true||type==="crystal"||type==="collectible",assetId:type==="model"?clean(raw?.assetId,120):null,animationClip:type==="model"?clean(raw?.animationClip,120):""};
  }).filter(o=>o.id);
  return {version:1,biome,lighting:["daylight","sunset","night","storm"].includes(input.lighting)?input.lighting:"daylight",gravity:clamp(Number.isFinite(Number(input.gravity))?Number(input.gravity):9.81,0,50),objects};
 }
