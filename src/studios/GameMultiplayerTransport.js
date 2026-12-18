@@ -13,6 +13,7 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
   let roomCode = "";
   let roomRole = "player";
   let sequence = 0;
+  let userId = "";
   const pending = new Map();
 
   function status(value) { onStatus(value); }
@@ -45,9 +46,14 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
       ws.onmessage = async event => {
         let message;
         try { message = JSON.parse(event.data); } catch { return; }
+        if (message.type === "connected") { userId = message.userId || ""; onEvent(message); return; }
         if (message.type === "result" && message.requestId && pending.has(message.requestId)) {
           const task = pending.get(message.requestId);
           pending.delete(message.requestId);
+          if (message.action === "state" && Array.isArray(message.data?.players)) {
+            const ownPlayer = message.data.players.find(player => player.userId === userId);
+            sequence = Math.max(sequence, Number(ownPlayer?.lastInputSequence) || 0);
+          }
           task.resolve(message.data);
           if (message.data?.roomId && ["create", "join"].includes(message.action)) {
             roomCode = message.data.roomCode || roomCode;
