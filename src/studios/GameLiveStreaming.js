@@ -18,15 +18,27 @@ export function planGameStreamTopology({ audience = "private", requestedViewers 
  * Peer-to-peer fallback for small rooms. A mediaAdapter may provide an SFU
  * or CDN-backed implementation through publish/subscribe/stop methods.
  */
-export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus = () => {}, iceServers = DEFAULT_ICE_SERVERS, maxViewers = 4, mediaAdapter = null } = {}) {
+export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus = () => {}, onViewerChange = () => {}, onModeration = () => {}, iceServers = DEFAULT_ICE_SERVERS, maxViewers = 4, mediaAdapter = null } = {}) {
   const peers = new Map();
   const viewers = new Set();
+  const remoteStreams = new Map();
+  const blockedViewers = new Set();
+  const mutedViewers = new Set();
   let localStream = null;
   let localUserId = "";
   let closed = false;
   let adapterViewerCount = 0;
 
   const status = value => onStatus(value);
+  const notifyViewers = () => onViewerChange([...viewers]);
+  const acceptRemoteStream = (stream, userId) => {
+    const id = String(userId || "");
+    if (!stream || !id || blockedViewers.has(id)) { for (const track of stream?.getTracks?.() || []) track.stop(); return false; }
+    remoteStreams.set(id, stream);
+    if (mutedViewers.has(id)) for (const track of stream.getAudioTracks?.() || []) track.enabled = false;
+    onStream(stream, id);
+    return true;
+  };
   const signal = (targetUserId, payload) => Promise.resolve(sendSignal?.({ targetUserId, signal: payload }));
   function createPeer(userId, initiator) {
     let peer = peers.get(userId);
@@ -37,11 +49,11 @@ export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus
       if (event.candidate) signal(userId, { type: "ice", candidate: event.candidate.toJSON?.() || event.candidate }).catch(() => {});
     };
     peer.pc.onconnectionstatechange = () => {
-      if (["failed", "closed", "disconnected"].includes(peer.pc.connectionState)) status("Viewer connection " + peer.pc.connectionState);
+      if (["failed", "closed", "disconnected"].includes(peer.pc.connectionState)) { status("Viewer connection " + peer.pc.connectionState); if (peer.pc.connectionState !== "disconnected") { peers.delete(userId); viewers.delete(userId); remoteStreams.delete(userId); notifyViewers(); onStream(null, userId); } }
     };
     peer.pc.ontrack = event => {
       const stream = event.streams?.[0] || new MediaStream([event.track]);
-      onStream(stream, userId);
+      acceptRemoteStream(stream, userId);
       status("Live stream connected");
     };
     if (initiator && localStream) for (const track of localStream.getTracks()) peer.pc.addTrack(track, localStream);
@@ -73,7 +85,7 @@ export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus
     localUserId = String(userId || localUserId || "");
     if (!host || host === localUserId) throw new Error("INVALID_STREAM_HOST");
     if (mediaAdapter?.subscribe) {
-      await mediaAdapter.subscribe(host, { onStream, onStatus: status });
+      await mediaAdapter.subscribe(host, { onStream: (stream, remoteId = host) => acceptRemoteStream(stream, remoteId), onStatus: status });
       status("Watching through the connected media provider.");
       return true;
     }
@@ -85,6 +97,7 @@ export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus
   async function handleSignal(message) {
     if (closed || mediaAdapter || !message?.fromUserId || (message.targetUserId && message.targetUserId !== localUserId)) return false;
     const from = String(message.fromUserId), payload = message.signal || {};
+    if (blockedViewers.has(from)) return false;
     if (payload.type === "watch") {
       if (!localStream) return false;
       if (!viewers.has(from) && viewers.size >= Math.max(1, Number(maxViewers) || 4)) {
@@ -92,6 +105,7 @@ export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus
         return false;
       }
       viewers.add(from);
+      notifyViewers();
       const peer = createPeer(from, true);
       const offer = await peer.pc.createOffer();
       await peer.pc.setLocalDescription(offer);
@@ -120,21 +134,68 @@ export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus
     }
     return false;
   }
+  function muteViewer(userId, muted = true) {
+    const id = String(userId || ""), stream = remoteStreams.get(id);
+    if (!id || !stream) return false;
+    if (muted) mutedViewers.add(id); else mutedViewers.delete(id);
+    for (const track of stream.getAudioTracks?.() || []) track.enabled = !muted;
+    onModeration({ type: muted ? "muted" : "unmuted", userId: id });
+    return true;
+  }
+  async function removeViewer(userId) {
+    const id = String(userId || "");
+    if (!id) return false;
+    if (mediaAdapter?.removeParticipant) await mediaAdapter.removeParticipant(id);
+    const peer = peers.get(id);
+    if (peer) { peer.pc.close(); peers.delete(id); }
+    viewers.delete(id);
+    const stream = remoteStreams.get(id);
+    for (const track of stream?.getTracks?.() || []) track.stop();
+    remoteStreams.delete(id);
+    onStream(null, id);
+    notifyViewers();
+    return true;
+  }
+  async function blockViewer(userId) {
+    const id = String(userId || "");
+    if (!id) return false;
+    blockedViewers.add(id);
+    await removeViewer(id);
+    onModeration({ type: "blocked", userId: id });
+    return true;
+  }
+  function unblockViewer(userId) {
+    const id = String(userId || "");
+    const changed = blockedViewers.delete(id);
+    if (changed) onModeration({ type: "unblocked", userId: id });
+    return changed;
+  }
+  function reportViewer(userId, reason = "community report") {
+    const id = String(userId || "");
+    if (!id) return false;
+    onModeration({ type: "report", userId: id, reason: String(reason || "community report").slice(0, 240), reportedAt: new Date().toISOString() });
+    return true;
+  }
   function stop() {
     closed = true;
     try { void mediaAdapter?.stop?.(); } catch {}
     for (const peer of peers.values()) peer.pc.close();
     peers.clear();
     viewers.clear();
+    for (const [id, stream] of remoteStreams) { for (const track of stream.getTracks?.() || []) track.stop(); onStream(null, id); }
+    remoteStreams.clear();
+    notifyViewers();
     for (const track of localStream?.getTracks?.() || []) track.stop();
     localStream = null;
     onStream(null, "");
     status("Stream stopped");
   }
   return Object.freeze({
-    startBroadcast, watch, handleSignal, stop, close: stop,
+    startBroadcast, watch, handleSignal, muteViewer, removeViewer, blockViewer, unblockViewer, reportViewer, stop, close: stop,
     get viewerCount() { return mediaAdapter ? (Number.isFinite(Number(mediaAdapter.viewerCount)) ? Number(mediaAdapter.viewerCount) : adapterViewerCount) : (localStream ? viewers.size : peers.size); },
     get isBroadcasting() { return Boolean(localStream); },
+    get viewerIds() { return [...new Set([...viewers, ...remoteStreams.keys()])]; },
+    get blockedViewerIds() { return [...blockedViewers]; },
     get topology() { return mediaAdapter ? "provider" : "peer-mesh"; }
   });
 }
