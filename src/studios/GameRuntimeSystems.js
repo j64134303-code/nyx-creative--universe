@@ -1,4 +1,5 @@
-import { generateWorldCell, generateWorldChunk, generateGameWorld, validateWorldBlueprint } from "./GameWorldGeneration.js";
+import { generateWorldCell, generateWorldChunk, generateGameWorld, validateWorldBlueprint, buildGameWorldGenerationScript } from "./GameWorldGeneration.js";
+import { createCharacterBlueprint, validateCharacterBlueprint, sampleCharacterAnimation, buildGameCharacterBlueprintScript } from "./GameCharacterBlueprints.js";
 /**
  * NYX Game Runtime Systems — deterministic, engine-independent gameplay core.
  * Provides reusable game-state logic for browser/native renderer adapters.
@@ -71,6 +72,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     equipment: {},
     quests: {},
     npcs: {},
+    characters: {},
     vehicle: null,
     world: { radius, discoveredRegions: ["0:0"], flags: {} },
     events: [],
@@ -89,6 +91,24 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     generateWorldChunk(options = {}) { return generateWorldChunk({ seed: state.seed, ...options }); },
     generateWorld(options = {}) { return generateGameWorld({ seed: state.seed, ...options }); },
     validateWorldBlueprint(blueprint = {}) { return validateWorldBlueprint(blueprint); },
+    createCharacter(options = {}) {
+      const blueprint = createCharacterBlueprint(options);
+      const validation = validateCharacterBlueprint(blueprint);
+      if (!validation.valid) return { ok: false, reason: "invalid-character-blueprint", errors: validation.errors };
+      if (state.characters[blueprint.id]) return { ok: false, reason: "duplicate-character-id" };
+      state.characters[blueprint.id] = copy(blueprint);
+      emit("character-created", { id: blueprint.id, archetype: blueprint.archetype });
+      return { ok: true, character: copy(blueprint) };
+    },
+    getCharacter(id) {
+      const key = clean(id, 80);
+      return state.characters[key] ? copy(state.characters[key]) : null;
+    },
+    sampleCharacterAnimation(id, animationName = "idle", elapsedSeconds = 0) {
+      const key = clean(id, 80), character = state.characters[key];
+      if (!character) return { ok: false, reason: "character-not-found" };
+      return sampleCharacterAnimation(character, animationName, elapsedSeconds);
+    },
     getWorldRegion(x, z) {
       const gx = Math.floor(finite(x) / 16), gz = Math.floor(finite(z) / 16);
       const roll = hashSeed(state.seed, gx, gz);
@@ -388,6 +408,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
       state.equipment = record(restored.equipment) ? restored.equipment : {};
       state.quests = record(restored.quests) ? restored.quests : {};
       state.npcs = record(restored.npcs) ? restored.npcs : {};
+      state.characters = record(restored.characters) ? restored.characters : {};
       state.world = { radius, discoveredRegions: ["0:0"], flags: {}, ...(record(restored.world) ? restored.world : {}) };
       state.world.radius = radius;
       state.world.flags = record(state.world.flags) ? state.world.flags : {};
@@ -411,6 +432,8 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
 /** Inline the self-contained gameplay core into standalone HTML game exports. */
 export function buildGameRuntimeScript() {
   return [
+    buildGameWorldGenerationScript({ includeSharedHelpers: false }),
+    buildGameCharacterBlueprintScript({ includeSharedHelpers: false }),
     "const clamp = " + clamp.toString() + ";",
     "const finite = " + finite.toString() + ";",
     "const clean = " + clean.toString() + ";",
