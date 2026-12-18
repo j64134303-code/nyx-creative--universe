@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { inspectGame3DAsset, createGame3DAssetManifest, validateGame3DAssetReferences } from "./Game3DAssetPipeline.js";
+
+test("inspects glTF 2.0 geometry materials skins and animation metadata",()=>{
+ const result=inspectGame3DAsset({filename:"hero.gltf",text:JSON.stringify({asset:{version:"2.0"},nodes:[{}],meshes:[{}],materials:[{}],skins:[{}],animations:[{}],textures:[{}]})});
+ assert.equal(result.ok,true);assert.equal(result.format,"gltf2");assert.equal(result.features.skeletal,true);assert.equal(result.features.animated,true);assert.equal(result.needsRendererAdapter,true);
+});
+test("validates GLB v2 header and embedded JSON chunk",()=>{
+ const json=new TextEncoder().encode(JSON.stringify({asset:{version:"2.0"},meshes:[{}]}));
+ const paddedLength=Math.ceil(json.length/4)*4,bytes=new Uint8Array(20+paddedLength),view=new DataView(bytes.buffer);
+ view.setUint32(0,0x46546c67,true);view.setUint32(4,2,true);view.setUint32(8,bytes.length,true);view.setUint32(12,paddedLength,true);view.setUint32(16,0x4e4f534a,true);bytes.fill(0x20,20);bytes.set(json,20);
+ const result=inspectGame3DAsset({filename:"world.glb",bytes});assert.equal(result.ok,true);assert.equal(result.container,"glb");
+});
+test("rejects malformed glTF and unsupported asset formats",()=>{
+ assert.equal(inspectGame3DAsset({filename:"broken.gltf",text:"{"}).reason,"GLTF_JSON_INVALID");
+ assert.equal(inspectGame3DAsset({filename:"map.zip",text:"data"}).reason,"UNSUPPORTED_3D_ASSET_FORMAT");
+});
+test("inspects OBJ mesh geometry and reports missing geometry",()=>{
+ const good=inspectGame3DAsset({filename:"mesh.obj",text:"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3"});
+ assert.equal(good.ok,true);assert.equal(good.counts.faces,1);
+ assert.equal(inspectGame3DAsset({filename:"empty.obj",text:"# empty"}).ok,false);
+});
+test("asset manifests track renderer adapter needs and missing scene references",()=>{
+ const inspection={ok:true,format:"gltf2",sizeBytes:100,counts:{meshes:1},features:{skeletal:true},needsRendererAdapter:true};
+ const manifest=createGame3DAssetManifest([{id:"hero",filename:"hero.glb",inspection,license:"creator-owned"}]);
+ assert.equal(manifest.assetCount,1);assert.equal(manifest.unlicensedAssets.length,0);
+ assert.equal(validateGame3DAssetReferences({nodes:[{id:"player",components:{mesh:{assetId:"hero"}}}]},manifest).valid,true);
+ assert.equal(validateGame3DAssetReferences({nodes:[{id:"missing",components:{mesh:{assetId:"unknown"}}}]},manifest).valid,false);
+});
