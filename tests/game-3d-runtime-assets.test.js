@@ -86,10 +86,10 @@ test("preview and rig editor connect shift-clicked mesh vertices to saved skin w
   const preview=await readFile(new URL("../src/studios/Game3DAssetPreview.jsx",import.meta.url),"utf8");
   const rig=await readFile(new URL("../src/studios/Game3DRigEditor.jsx",import.meta.url),"utf8");
   const workspace=await readFile(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
-  assert.match(preview,/if\\(!event\\.shiftKey\\)return/);
-  assert.match(preview,/onVertexPick\\(selected\\)/);
+  assert.ok(preview.includes("if(!event.shiftKey)return"));
+  assert.ok(preview.includes("onVertexPick(selected)"));
   assert.match(rig,/selectedMeshVertex/);
-  assert.match(rig,/meshBinding:meshBinding/);
-  assert.match(workspace,/onVertexPick=\\{setSelectedMeshVertex\\}/);
-  assert.match(workspace,/compileGame3DRuntimeAssets\\(threeDAssets,\\{rigs:characterRigs\\}\\)/);
+  assert.ok(rig.includes("meshBinding:meshBinding"));
+  assert.ok(workspace.includes("onVertexPick={setSelectedMeshVertex}"));
+  assert.ok(workspace.includes("compileGame3DRuntimeAssets(threeDAssets,{rigs:characterRigs})"));
 });
