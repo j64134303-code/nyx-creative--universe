@@ -32,6 +32,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     }
     if (!projects.length) {
       setGames([]);
+      setProjectAssets([]);
       setLoading(false);
       return () => { alive = false; };
     }
