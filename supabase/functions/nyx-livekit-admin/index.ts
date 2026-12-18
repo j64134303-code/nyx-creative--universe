@@ -69,7 +69,7 @@ Deno.serve(async req => {
       p_reason: action === "review_report" ? String(body.reportId || "") : reason
     });
     if (error) {
-      const status = error.message?.includes("HOST_ONLY_ACTION") ? 403 : error.message?.includes("NOT_FOUND") ? 404 : 400;
+      const status = error.message?.includes("HOST_ONLY_ACTION") || error.message?.includes("ROOM_MEMBERSHIP_REQUIRED") ? 403 : error.message?.includes("NOT_FOUND") ? 404 : 400;
       return json({ error: error.message || "MODERATION_FAILED" }, status, origin);
     }
     if (action !== "ban") return json(data, 200, origin);
