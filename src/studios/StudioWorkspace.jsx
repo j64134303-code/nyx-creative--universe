@@ -2071,15 +2071,6 @@ export default function StudioWorkspace({
         executionPlan = plannerResult.executionPlan;
         plannedOperations = plannerResult.plannedOperations;
       }
-      // Persist the planner-selected owner for a universal project; the initial
-      // Film workspace is only a compatibility host and must not own other work.
-      const plannerLeadStudioId = getStudio(executionPlan?.leadStudio)?.id;
-      if (universalMode && plannerLeadStudioId && projectForRequest) {
-        const { error: leadStudioSaveError } = await supabase.from("nyx_projects")
-          .update({ lead_studio_id: plannerLeadStudioId })
-          .eq("id", projectForRequest);
-        if (leadStudioSaveError) throw new Error("NYX could not save the selected lead studio for this project: " + leadStudioSaveError.message);
-      }
       // A direct natural-language image request must reach Character Studio's real
       // Workers AI renderer even when the planner returns a prose-only roster.
       // This is a deterministic executor fallback, not a fake generated result.
@@ -2155,6 +2146,14 @@ export default function StudioWorkspace({
       const routedLeadStudioId = getStudio(executionPlan?.leadStudio)?.id || (universalMode ? "" : studioId);
       if (universalMode && (plannedOperations.length > 0 || ["create", "edit", "research", "handoff"].includes(executionPlan?.mode)) && !routedLeadStudioId) {
         throw new Error("NYX could not identify the responsible lead studio from your request. No production was started; please retry in ordinary language.");
+      }
+      // Save the semantic lead selected by NYX, after deterministic routing
+      // fallbacks have had a chance to correct the plan.
+      if (universalMode && routedLeadStudioId && projectForRequest) {
+        const { error: leadStudioSaveError } = await supabase.from("nyx_projects")
+          .update({ lead_studio_id: routedLeadStudioId })
+          .eq("id", projectForRequest);
+        if (leadStudioSaveError) throw new Error("NYX could not save the selected lead studio for this project: " + leadStudioSaveError.message);
       }
       if (routedLeadStudioId === "film" && isExplicitFilmVideoCreationRequest(finalCreatorMessage) && !hasFilmTimelineOperation) {
         const fallbackOperation = createLocalFilmVideoFallbackOperation(
