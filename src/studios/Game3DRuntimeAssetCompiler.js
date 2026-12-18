@@ -95,7 +95,10 @@ export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings =
   if (!Array.isArray(rig.skinWeights) || !rig.skinWeights.length) return { applied: false, restApplied, reason: "NO_CUSTOM_WEIGHTS" };
   const indices = new Uint16Array(position.count * 4);
   const weights = new Float32Array(position.count * 4);
+  const originalIndices = mesh.geometry.getAttribute("skinIndex");
+  const originalWeights = mesh.geometry.getAttribute("skinWeight");
   let mappedVertices = 0;
+  let preservedVertices = 0;
   for (let vertexIndex = 0; vertexIndex < position.count; vertexIndex++) {
     const influences = (rig.skinWeights[vertexIndex] || []).slice(0, 4);
     const valid = influences.map(item => ({
@@ -103,7 +106,28 @@ export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings =
       weight: Math.max(0, Number(item.weight) || 0)
     })).filter(item => Number.isInteger(item.boneIndex) && item.weight > 0);
     const total = valid.reduce((sum, item) => sum + item.weight, 0);
-    if (!total) continue;
+    if (!total) {
+      // A creator may paint only selected vertices. Keep the imported glTF/FBX
+      // influences everywhere else instead of silently making those vertices rigid.
+      if (originalIndices && originalWeights) {
+        let originalTotal = 0;
+        for (let influence = 0; influence < 4; influence++) {
+          const offset = vertexIndex * 4 + influence;
+          const boneIndex = Number(originalIndices.getComponent(vertexIndex, influence));
+          const weight = Math.max(0, Number(originalWeights.getComponent(vertexIndex, influence)) || 0);
+          if (Number.isInteger(boneIndex) && boneIndex >= 0 && boneIndex < mesh.skeleton.bones.length && weight > 0) {
+            indices[offset] = boneIndex;
+            weights[offset] = weight;
+            originalTotal += weight;
+          }
+        }
+        if (originalTotal > 0) {
+          for (let influence = 0; influence < 4; influence++) weights[vertexIndex * 4 + influence] /= originalTotal;
+          preservedVertices++;
+        }
+      }
+      continue;
+    }
     mappedVertices++;
     valid.forEach((item, index) => {
       indices[vertexIndex * 4 + index] = item.boneIndex;
@@ -117,7 +141,7 @@ export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings =
   mesh.geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(indices, 4));
   mesh.geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
   mesh.skeleton.update();
-  warnings.push(mesh.name + ": custom rig weights applied to " + mappedVertices + " of " + position.count + " mesh vertices before animation baking.");
+  warnings.push(mesh.name + ": custom rig weights applied to " + mappedVertices + " vertices; " + preservedVertices + " untouched vertices retained their imported skin weights before animation baking.");
   return { applied: true, restApplied, mappedVertices, vertexCount: position.count };
 }
 
