@@ -20,7 +20,15 @@ export function assessGameRelease({ gameAsset, projectAssets = [], checks = {} }
   if (!isPlayableGameAsset(gameAsset)) reasons.push("A saved, accessible standalone HTML5 game build is required.");
   if (gameAsset?.metadata?.prototypeOnly === true) reasons.push("This build is marked as a prototype and still needs its required engine or production work.");
   if (gameAsset?.metadata?.rightsReviewRequired === true && checks["assets-and-rights"] !== true) reasons.push("Source-material rights review must be cleared before release.");
-  const available = new Set(projectAssets.filter(asset => asset?.asset_type === "document").map(asset => asset.metadata?.deliverableType).filter(Boolean));
+  const fileBase = String(gameAsset?.file_name || "").replace(/\\.html?$/i, "").replace(/-(?:2d|3d|adaptation)-prototype$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const gameTitle = String(gameAsset?.metadata?.title || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const relevantDocuments = projectAssets.filter(asset => {
+    if (asset?.asset_type !== "document" || !asset.metadata?.deliverableType) return false;
+    const docTitle = String(asset.metadata?.title || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+    if (!docTitle) return true;
+    return docTitle === (gameTitle || fileBase);
+  });
+  const available = new Set(relevantDocuments.map(asset => asset.metadata?.deliverableType).filter(Boolean));
   const missingDocuments = GAME_RELEASE_REQUIRED_DOCUMENTS.filter(type => !available.has(type));
   if (missingDocuments.length) reasons.push("Required Game Studio documents are missing: " + missingDocuments.join(", ") + ".");
   const missingChecks = GAME_RELEASE_CHECKS.filter(item => checks[item.id] !== true).map(item => item.id);
