@@ -91,7 +91,7 @@ if(C.mode==="shooter"){
 }else if(C.mode==="survival"){
  for(const o of obstacles){const dx=player.x-o.x,dy=player.y-o.y,distance=Math.max(1,Math.hypot(dx,dy));o.x+=dx/distance*1.15*difficulty;o.y+=dy/distance*1.15*difficulty;}
  if(obstacles.some(o=>party.some(member=>hit(member,o)))&&frame-lastHitFrame>55){health--;lastHitFrame=frame;status.textContent="Health: "+health+" · Supplies: "+score;}
- if(hit(player,goal)){score++;goal.x=55+Math.random()*(W-110);goal.y=55+Math.random()*(H-110);if(score%2===0)obstacles.push({x:Math.random()*W,y:Math.random()*H,r:17,vx:0,vy:0});status.textContent="Health: "+health+" · Supplies: "+score;}
+ if(party.some(member=>hit(member,goal))){score++;goal.x=55+Math.random()*(W-110);goal.y=55+Math.random()*(H-110);if(score%2===0)obstacles.push({x:Math.random()*W,y:Math.random()*H,r:17,vx:0,vy:0});status.textContent="Health: "+health+" · Supplies: "+score;}
  if(health<=0){ended=true;status.textContent="Survival ended · Supplies: "+score+" · Press Restart";}
 }else{
  for(const o of obstacles){if(C.mode!=="runner"){o.x+=o.vx;o.y+=o.vy;if(o.x<o.r||o.x>W-o.r)o.vx*=-1;if(o.y<o.r||o.y>H-o.r)o.vy*=-1;}else{o.x-=o.vx*2;if(o.x<0)o.x=W+o.r;}}
