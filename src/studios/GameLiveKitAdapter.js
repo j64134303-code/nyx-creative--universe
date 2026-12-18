@@ -15,7 +15,17 @@ export function createGameLiveKitAdapter({
   let localTracks = [];
   let closed = false;
   const remoteTracks = new Map();
+  const remoteStreams = new Map();
   let streamCallback = () => {};
+  function emitParticipantStream(identity) {
+    const id = String(identity || "");
+    if (!id) return;
+    const tracks = [...remoteTracks.values()].filter(item => item.identity === id).map(item => item.track).filter(track => track?.readyState !== "ended");
+    if (!tracks.length) { remoteStreams.delete(id); streamCallback(null, id); return; }
+    const stream = new MediaStream(tracks);
+    remoteStreams.set(id, stream);
+    streamCallback(stream, id);
+  }
   const status = value => onStatus(value);
   const notifyParticipants = activeRoom => { const ids = [...(activeRoom?.remoteParticipants?.values?.() || [])].map(participant => String(participant.identity || "")).filter(Boolean); onViewerCount(ids.length); onViewerChange(ids); };
 
@@ -41,20 +51,25 @@ export function createGameLiveKitAdapter({
       const mediaTrack = track?.mediaStreamTrack;
       if (!mediaTrack) return;
       const id = String(track.sid || mediaTrack.id || publication?.trackSid || "remote-track");
-      remoteTracks.set(id, mediaTrack);
-      streamCallback(new MediaStream([...remoteTracks.values()]), participant?.identity || "");
+      remoteTracks.set(id, { track: mediaTrack, identity: String(participant?.identity || "") });
+      emitParticipantStream(participant?.identity);
       status("SFU stream connected");
     });
     activeRoom.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
       const id = String(track?.sid || track?.mediaStreamTrack?.id || publication?.trackSid || "");
       if (id) remoteTracks.delete(id);
-      streamCallback(remoteTracks.size ? new MediaStream([...remoteTracks.values()]) : null, participant?.identity || "");
+      emitParticipantStream(participant?.identity);
     });
     activeRoom.on(RoomEvent.ParticipantConnected, () => notifyParticipants(activeRoom));
-    activeRoom.on(RoomEvent.ParticipantDisconnected, () => notifyParticipants(activeRoom));
+    activeRoom.on(RoomEvent.ParticipantDisconnected, participant => {
+      for (const [trackId, item] of remoteTracks) if (item.identity === String(participant?.identity || "")) remoteTracks.delete(trackId);
+      emitParticipantStream(participant?.identity);
+      notifyParticipants(activeRoom);
+    });
     activeRoom.on(RoomEvent.Disconnected, () => {
       if (room === activeRoom) room = null;
       remoteTracks.clear();
+      remoteStreams.clear();
       onViewerCount(0);
       onViewerChange([]);
       streamCallback(null, "");
@@ -100,6 +115,7 @@ export function createGameLiveKitAdapter({
     const activeRoom = room;
     room = null;
     remoteTracks.clear();
+    remoteStreams.clear();
     for (const track of localTracks) {
       try { if (track.readyState === "live") track.stop(); } catch {}
     }
