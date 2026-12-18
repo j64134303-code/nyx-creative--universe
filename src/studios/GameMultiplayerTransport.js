@@ -17,9 +17,9 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
 
   function status(value) { onStatus(value); }
   async function subscribeRoom(roomId, accessToken) {
+    await supabase.realtime.setAuth(accessToken);
     if (channel && channelRoomId === roomId) return;
     if (channel) { await supabase.removeChannel(channel); channel = null; channelRoomId = ""; }
-    await supabase.realtime.setAuth(accessToken);
     channel = supabase.channel("nyx-game:" + roomId, { config: { private: true } })
       .on("broadcast", { event: "room-event" }, message => onEvent({ type: "room-event", payload: message.payload }))
       .on("broadcast", { event: "game-input" }, message => onEvent({ type: "game-input", payload: message.payload }))
