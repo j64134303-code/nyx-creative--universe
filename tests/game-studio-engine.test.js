@@ -260,3 +260,30 @@ test("3D rig editor exposes quaternion, scale and normalized vertex influence au
   assert.match(editor, /normalizeGame3DSkinWeights/);
   assert.match(skeleton, /skinWeights/);
 });
+
+
+test("2D and 3D standalone games emit resumable progress and accept restored snapshots", () => {
+  const twoD = createGameHtml({ mode: "topdown" });
+  const threeD = createGame3DHtml({ title: "Resume World" });
+  for (const html of [twoD, threeD]) {
+    assert.match(html, /NYX_GAME_PROGRESS/);
+    assert.match(html, /NYX_GAME_RESTORE_PROGRESS/);
+    const start = html.indexOf("<script>") + 8;
+    const end = html.indexOf("</script>", start);
+    assert.doesNotThrow(() => new Function(html.slice(start, end)));
+  }
+  assert.match(twoD, /dimension:"2d"/);
+  assert.match(threeD, /dimension:'3d'/);
+});
+
+test("Play Station saves progress to the private project asset and restores it on launch", async () => {
+  const station = await readFile(new URL("../src/studios/PlayStation.jsx", import.meta.url), "utf8");
+  const progress = await readFile(new URL("../src/studios/GameProgress.js", import.meta.url), "utf8");
+  assert.match(station, /updateProjectAssetMetadata\(\{ assetId: game.id, metadata: \{ gameProgress: record \} \}\)/);
+  assert.match(station, /NYX_GAME_PROGRESS/);
+  assert.match(station, /NYX_GAME_RESTORE_PROGRESS/);
+  assert.match(station, /onLoad=\{restoreGameProgress\}/);
+  assert.match(station, /void persistGameProgress\(selected\)/);
+  assert.match(progress, /MAX_PROGRESS_BYTES/);
+  assert.match(progress, /normalizeGameProgress/);
+});
