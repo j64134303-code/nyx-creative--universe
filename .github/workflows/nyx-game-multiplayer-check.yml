@@ -1,0 +1,28 @@
+name: NYX Game Multiplayer Check
+on:
+  push:
+    branches: [feat/nyx-advanced-game-creation]
+    paths:
+      - "src/studios/GameMultiplayerRuntime.js"
+      - "src/studios/GameMultiplayerRuntime.test.js"
+      - ".github/workflows/nyx-game-multiplayer-check.yml"
+  pull_request:
+    paths:
+      - "src/studios/GameMultiplayerRuntime.js"
+      - "src/studios/GameMultiplayerRuntime.test.js"
+      - ".github/workflows/nyx-game-multiplayer-check.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  multiplayer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: node --test src/studios/GameMultiplayerRuntime.test.js
+      - run: npm run build
