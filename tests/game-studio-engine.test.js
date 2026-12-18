@@ -34,12 +34,12 @@ test("invalid game mode falls back to safe default",()=>{
 test("runner and platformer use grounded jump physics and mobile touch jump controls",()=>{
  const html=createGameHtml({mode:"platformer"});
  assert.match(html,/actionQueued=false/);
- assert.match(html,/if\(actionQueued&&wasGrounded\)/);
+ assert.match(html,/if\(actionPressed&&wasGrounded\)/);
  assert.match(html,/p\.vy=Math\.min\(13,p\.vy\+\.42\*dt\)/);
- assert.match(html,/if\(k==="ArrowUp"\)actionQueued=true/);
+ assert.match(html,/if\(k==="w"\|\|k==="ArrowUp"\)actionQueued=true/);
  assert.doesNotMatch(html,/frame%70===0/);
  const runner=createGameHtml({mode:"runner"});
- assert.match(runner,/if\(actionQueued&&p\.y>=H-55\)/);
+ assert.match(runner,/if\(actionPressed&&p\.y>=H-55\)/);
 });
 
 test("arena, puzzle and racing have dedicated gameplay systems",()=>{
