@@ -29,7 +29,7 @@ export default function Game3DRigEditor({value=[],onChange=()=>{},importedAssets
  const validation=useMemo(()=>selected?validateGame3DSkeleton(selected):null,[selected]);
  const updateRig=(next)=>onChange(rigs.map(r=>r.id===selected?.id?createGame3DSkeleton(next):r));
  useEffect(()=>{setMeshBinding(selected?.meshBinding||null);},[selected?.id]);
- useEffect(()=>{if(selectedMeshVertex&&Number.isInteger(selectedMeshVertex.vertexIndex)){setWeightVertex(String(selectedMeshVertex.vertexIndex));setMeshBinding({assetId:String(selectedMeshVertex.assetId||""),meshName:String(selectedMeshVertex.meshName||""),vertexIndex:selectedMeshVertex.vertexIndex});}},[selectedMeshVertex]);
+ useEffect(()=>{if(selectedMeshVertex&&Number.isInteger(selectedMeshVertex.vertexIndex)){setWeightVertex(String(selectedMeshVertex.vertexIndex));setMeshBinding({assetId:String(selectedMeshVertex.assetId||""),meshName:String(selectedMeshVertex.meshName||""),meshIndex:Number.isInteger(selectedMeshVertex.meshIndex)?selectedMeshVertex.meshIndex:null,vertexIndex:selectedMeshVertex.vertexIndex});}},[selectedMeshVertex]);
  const vertexIndex=Math.max(0,Math.min(99999,Math.floor(Number(weightVertex)||0)));
  const vertexWeights=selected?.skinWeights?.[vertexIndex]||[];
  const selectedWeightBone=selected?.bones.some(b=>b.id===weightBone)?weightBone:selected?.bones[0]?.id||"";
