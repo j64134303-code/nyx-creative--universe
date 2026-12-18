@@ -18,7 +18,8 @@ on:
       - "src/studios/GameMultiplayerRuntime.test.js"
       - "src/studios/GameMultiplayerTransport.js"
       - "src/studios/GameLiveStreaming.js"
-      - "src/studios/GameLiveStreaming.test.js src/studios/Game3DSystems.test.js src/studios/Game3DSystems.test.js"
+      - "src/studios/GameLiveStreaming.test.js"
+      - "src/studios/Game3DSystems.js"
       - "src/studios/Game3DSystems.js"
       - "src/studios/Game3DSystems.test.js"
       - "src/studios/GameProductionWorkspace.jsx"
@@ -28,6 +29,8 @@ on:
     paths:
       - "src/studios/GameLiveStreaming.js"
       - "src/studios/GameLiveStreaming.test.js"
+      - "src/studios/Game3DSystems.js"
+      - "src/studios/Game3DSystems.test.js"
       - "src/studios/Game3DEngine.js"
       - "src/studios/GameSceneBuilder.js"
       - "src/studios/GameCreationArchitecture.js"
@@ -60,5 +63,5 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - run: node --test tests/game-studio-engine.test.js tests/game-maturity-profile.test.js tests/game-maturity-gate.test.js tests/game-advanced-systems.test.js src/studios/GameMultiplayerRuntime.test.js src/studios/GameLiveStreaming.test.js
+      - run: node --test tests/game-studio-engine.test.js tests/game-maturity-profile.test.js tests/game-maturity-gate.test.js tests/game-advanced-systems.test.js src/studios/GameMultiplayerRuntime.test.js src/studios/GameLiveStreaming.test.js src/studios/Game3DSystems.test.js
       - run: npm run build
