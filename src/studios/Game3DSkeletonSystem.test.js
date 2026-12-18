@@ -50,3 +50,19 @@ test("animation retargeting maps compatible bone names between different rigs",(
  assert.equal(result.ok,true);assert.deepEqual(result.mapping,{root:"hips",spine:"chest",head:"face"});
  assert.equal(result.clip.tracks.length,1);assert.deepEqual(result.unmappedSourceBones,["left-arm"]);
 });
+
+
+test("skeleton rigs preserve bounded vertex skin weights and normalize influence totals", () => {
+  const rig = createGame3DSkeleton({
+    id: "weighted-rig",
+    bones: [{ id: "root", name: "Root" }, { id: "arm", name: "Arm", parentId: "root" }],
+    skinWeights: [[{ boneId: "root", weight: 0.25 }, { boneId: "arm", weight: 0.75 }]]
+  });
+  assert.equal(rig.skinWeights.length, 1);
+  const normalized = normalizeGame3DSkinWeights(rig.skinWeights, rig, 4);
+  assert.equal(normalized.ok, true);
+  assert.equal(normalized.vertices[0].length, 2);
+  assert.equal(normalized.vertices[0].reduce((sum, item) => sum + item.weight, 0), 1);
+  const restored = createGame3DSkeleton(rig);
+  assert.equal(restored.skinWeights[0].length, 2);
+});
