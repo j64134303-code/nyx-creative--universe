@@ -28,14 +28,13 @@ export const GAME_RUNTIME_SYSTEMS = Object.freeze([
   { id: "physics-3d", label: "3D rigid-body collisions, raycasts and impulses", runtime: true },
   { id: "behaviour-trees", label: "Bounded sequence, selector and condition/action AI trees", runtime: true },
   { id: "advanced-physics", label: "Rigid bodies, joints, destruction and ragdolls", runtime: false },
-  { id: "online-authority", label: "Authoritative multiplayer, matchmaking and anti-cheat", runtime: false },
   { id: "vehicle-kinematics", label: "Arcade vehicle acceleration, steering and friction", runtime: true },
   { id: "economy-and-trading", label: "Currency, prices, buying and selling", runtime: true },
   { id: "building-and-placement", label: "Resource-cost structures and world placement", runtime: true },
   { id: "status-effects", label: "Timed player effects and periodic health changes", runtime: true },
   { id: "save-and-restore", label: "Versioned save, validation and restore", runtime: true },
   { id: "rendering-and-assets", label: "3D rendering, imported assets, rigging and animation", runtime: false },
-  { id: "rendering-and-assets", label: "3D rendering, imported assets, rigging and animation", runtime: false }
+
 ]);
 
 export function inferGameRuntimeSystems(spec = {}) {
