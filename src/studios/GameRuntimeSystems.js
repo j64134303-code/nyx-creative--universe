@@ -1,5 +1,6 @@
 import { generateWorldCell, generateWorldChunk, generateGameWorld, validateWorldBlueprint, buildGameWorldGenerationScript } from "./GameWorldGeneration.js";
 import { createCharacterBlueprint, validateCharacterBlueprint, sampleCharacterAnimation, buildGameCharacterBlueprintScript } from "./GameCharacterBlueprints.js";
+import { createPhysicsWorld, buildGamePhysicsScript } from "./GamePhysicsSystems.js";
 /**
  * NYX Game Runtime Systems — deterministic, engine-independent gameplay core.
  * Provides reusable game-state logic for browser/native renderer adapters.
@@ -91,6 +92,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     generateWorldChunk(options = {}) { return generateWorldChunk({ seed: state.seed, ...options }); },
     generateWorld(options = {}) { return generateGameWorld({ seed: state.seed, ...options }); },
     validateWorldBlueprint(blueprint = {}) { return validateWorldBlueprint(blueprint); },
+    createPhysicsWorld(options = {}) { return createPhysicsWorld(options); },
     createCharacter(options = {}) {
       const blueprint = createCharacterBlueprint(options);
       const validation = validateCharacterBlueprint(blueprint);
@@ -434,6 +436,7 @@ export function buildGameRuntimeScript() {
   return [
     buildGameWorldGenerationScript({ includeSharedHelpers: false }),
     buildGameCharacterBlueprintScript({ includeSharedHelpers: false }),
+    buildGamePhysicsScript({ includeSharedHelpers: false }),
     "const clamp = " + clamp.toString() + ";",
     "const finite = " + finite.toString() + ";",
     "const clean = " + clean.toString() + ";",
