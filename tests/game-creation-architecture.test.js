@@ -345,3 +345,11 @@ test("local co-op player count is preserved in the game spec and player guide", 
   assert.match(buildGamePlayerGuide(spec), /Player 1 uses WASD/);
   assert.match(buildGamePlayerGuide(spec), /browser Gamepad API/);
 });
+
+
+test("board-game local party configuration is normalized to its two-seat rules", () => {
+  const spec = createGameProjectSpec({ gameMode: "board", localPlayerCount: 8, platforms: ["browser"] });
+  assert.equal(spec.localPlayerCount, 2);
+  assert.equal(spec.localPlayMode, "same-device-local-co-op");
+  assert.match(buildGamePlayerGuide(spec), /Local co-op/);
+});
