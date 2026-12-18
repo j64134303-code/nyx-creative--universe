@@ -127,8 +127,9 @@ export function createGame3DWorldStreamer({maxResidentChunks=64}={}) {
   const key=clean(id,120);if(!key)return {ok:false,reason:"invalid-chunk-id"};
   if(chunks.has(key)){touch(key);return {ok:true,existing:true};}
   chunks.set(key,{id:key,data:copy(data),lastUsed:Date.now()});
-  while(chunks.size>limit){const oldest=chunks.keys().next().value;chunks.delete(oldest);pending.push(oldest);}
-  return {ok:true,evicted:pending.splice(0)};
+  const evicted=[];
+  while(chunks.size>limit){const oldest=chunks.keys().next().value;chunks.delete(oldest);pending.push(oldest);evicted.push(oldest);}
+  return {ok:true,evicted};
  }
  function get(id){return touch(id)?.data??null;}
  function unload(id){return chunks.delete(id);}
