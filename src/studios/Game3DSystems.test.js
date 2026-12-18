@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {
  createGame3DProfile, createGame3DSceneGraph, validateGame3DSceneGraph,
  addGame3DNode, updateGame3DNode, removeGame3DNode, computeGame3DWorldTransforms,
- selectGame3DLOD, createGame3DWorldStreamer, createGame3DAnimationMixer, createGame3DRenderBudget, findGame3DPath, computeGame3DAudioAttenuation
+ selectGame3DLOD, createGame3DWorldStreamer, createGame3DAnimationMixer, createGame3DRenderBudget, findGame3DPath, computeGame3DAudioAttenuation, createGame3DVehicleController, createGame3DCameraRig
 } from "./Game3DSystems.js";
 
 test("3D profile supports open-world production, camera and adaptive high-fidelity settings",()=>{
@@ -68,4 +68,16 @@ test("spatial audio computes distance falloff and stereo direction",()=>{
  const near=computeGame3DAudioAttenuation({x:0,y:0,z:0},{x:0,y:0,z:0});
  const far=computeGame3DAudioAttenuation({x:0,y:0,z:0},{x:20,y:0,z:0});
  assert.equal(near.volume,1);assert.ok(far.volume<1);assert.equal(far.pan,1);assert.equal(far.audible,true);
+});
+
+test("3D vehicle controller accelerates, brakes and steers deterministically",()=>{
+ const vehicle=createGame3DVehicleController({acceleration:20,maxSpeed:30});
+ const moving=vehicle.step({x:0,y:0,z:0,yaw:0,speed:0},{throttle:1,steer:1},.1);
+ assert.ok(moving.speed>0);assert.ok(moving.yaw>0);assert.ok(moving.z>0);
+ const stopped=vehicle.step(moving,{brake:1},.1);assert.ok(stopped.speed<moving.speed);
+});
+test("3D camera rig supports first-person and top-down viewpoints",()=>{
+ const first=createGame3DCameraRig({mode:"first-person"}).update({x:2,y:0,z:3});
+ const top=createGame3DCameraRig({mode:"top-down",distance:10}).update({x:2,y:0,z:3});
+ assert.equal(first.mode,"first-person");assert.equal(first.position.y,1.55);assert.ok(top.position.y>first.position.y);
 });
