@@ -219,7 +219,7 @@ export async function runStudioRequest({
     "The selected lead studio in the validated execution plan must control ownership, responsibilities and execution. Never force Film, Audio or any other studio to lead because of the compatibility host.",
     "Preserve the creator's requested genre, format, complexity and intent. Infer technical decisions and execute supported work; ask only an essential creative question.",
     "Apply this routing rule to every new project and every follow-up in this universal conversation. Do not require the creator to learn studio names or keywords."
-  ].join("\\n") : "";
+  ].join("\n") : "";
 
   const studioContext = `
 ${universalMode ? "UNIVERSAL CHAT — AUTOMATIC ROUTING ACROSS ALL STUDIOS" : "ACTIVE STUDIO: " + studio.name}
