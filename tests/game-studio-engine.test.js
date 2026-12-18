@@ -303,7 +303,7 @@ test("2D and 3D standalone engines support configurable offline local co-op seat
   assert.match(twoD, /localPlayers:normalizeGameLocalPlayerCount\(localPlayers\)/);
   assert.match(threeD, /normalizeGameLocalPlayerCount\(localPlayers\)/);
   assert.match(twoD, /ArrowLeft/);
-  assert.match(twoD, /IJKL/);
+  assert.match(twoD, /"j","J"/);
   assert.match(threeD, /TouchUp/);
 });
 
