@@ -287,3 +287,31 @@ test("Play Station saves progress to the private project asset and restores it o
   assert.match(progress, /MAX_PROGRESS_BYTES/);
   assert.match(progress, /normalizeGameProgress/);
 });
+
+
+test("2D and 3D standalone engines support configurable offline local co-op seats and gamepads", () => {
+  const twoD = createGameHtml({ mode: "topdown", localPlayers: 4 });
+  const threeD = createGame3DHtml({ title: "Local Party World", localPlayers: 4 });
+  for (const html of [twoD, threeD]) {
+    assert.match(html, /Offline local party: 4 player\(s\)/);
+    assert.match(html, /navigator\.getGamepads/);
+    assert.match(html, /localParty/);
+    const start = html.indexOf("<script>") + 8;
+    const end = html.indexOf("</script>", start);
+    assert.doesNotThrow(() => new Function(html.slice(start, end)));
+  }
+  assert.match(twoD, /localPlayers:normalizeGameLocalPlayerCount\(localPlayers\)/);
+  assert.match(threeD, /normalizeGameLocalPlayerCount\(localPlayers\)/);
+  assert.match(twoD, /ArrowLeft/);
+  assert.match(twoD, /IJKL/);
+  assert.match(threeD, /TouchUp/);
+});
+
+test("offline local co-op player positions are included in saved progress", () => {
+  const twoD = createGameHtml({ mode: "topdown", localPlayers: 3 });
+  const threeD = createGame3DHtml({ localPlayers: 3 });
+  assert.match(twoD, /localPlayers:localParty\.map/);
+  assert.match(threeD, /localPlayers:localParty\.map/);
+  assert.match(twoD, /p\.localPlayers\.slice/);
+  assert.match(threeD, /p\.localPlayers\.slice/);
+});
