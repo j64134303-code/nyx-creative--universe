@@ -7,6 +7,7 @@ const DEFAULT_ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
  */
 export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus = () => {}, iceServers = DEFAULT_ICE_SERVERS, maxViewers = 4 } = {}) {
   const peers = new Map();
+  const viewers = new Set();
   let localStream = null;
   let localUserId = "";
   let closed = false;
@@ -63,7 +64,8 @@ export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus
     const payload = message.signal || {};
     if (payload.type === "watch") {
       if (!localStream) return false;
-      if (!peers.has(from) && peers.size >= Math.max(1, Number(maxViewers) || 4)) { status("Viewer limit reached for this peer-to-peer broadcast."); return false; }
+      if (!viewers.has(from) && viewers.size >= Math.max(1, Number(maxViewers) || 4)) { status("Viewer limit reached for this peer-to-peer broadcast."); return false; }
+      viewers.add(from);
       const peer = createPeer(from, true);
       const offer = await peer.pc.createOffer();
       await peer.pc.setLocalDescription(offer);
@@ -96,10 +98,11 @@ export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus
     closed = true;
     for (const peer of peers.values()) peer.pc.close();
     peers.clear();
+    viewers.clear();
     for (const track of localStream?.getTracks?.() || []) track.stop();
     localStream = null;
     onStream(null, "");
     status("Stream stopped");
   }
-  return Object.freeze({ startBroadcast, watch, handleSignal, stop, close: stop, get viewerCount() { return peers.size; }, get isBroadcasting() { return Boolean(localStream); } });
+  return Object.freeze({ startBroadcast, watch, handleSignal, stop, close: stop, get viewerCount() { return localStream ? viewers.size : peers.size; }, get isBroadcasting() { return Boolean(localStream); } });
 }
