@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
+import { createGame3DSkeleton, sampleGame3DSkeletonClip } from "./Game3DSkeletonSystem.js";
 
 export const GAME_3D_RUNTIME_BUNDLE_LIMIT_BYTES = 12 * 1024 * 1024;
 const MAX_ASSET_BYTES = 256 * 1024 * 1024;
@@ -103,28 +104,36 @@ export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings =
 
 function createRetargetedAnimationClips(root, assetId, rigs = [], warnings = []) {
   const clips = [];
-  for (const rig of Array.isArray(rigs) ? rigs : []) {
-    if (rig?.meshBinding?.assetId !== assetId || !Array.isArray(rig.retargetedClips)) continue;
-    const boneNames = new Map((rig.bones || []).map(bone => [bone.id, bone.name || bone.id]));
+  for (const rawRig of Array.isArray(rigs) ? rigs : []) {
+    if (rawRig?.meshBinding?.assetId !== assetId || !Array.isArray(rawRig.retargetedClips)) continue;
+    const rig = createGame3DSkeleton(rawRig);
+    const boneNames = new Map(rig.bones.map(bone => [bone.id, bone.name || bone.id]));
     for (const source of rig.retargetedClips) {
+      const sourceTracks = Array.isArray(source.tracks) ? source.tracks : [];
+      const trackKeys = new Set(sourceTracks.map(track => (track.boneId || track.target) + ":" + track.property));
+      const duration = Math.max(0.0001, Math.min(12, Number(source.duration) || 1));
+      const frameCount = Math.max(2, Math.min(30, Math.ceil(duration * 15) + 1));
+      const fps = (frameCount - 1) / duration;
+      const times = Array.from({ length: frameCount }, (_, index) => index / fps);
+      const sampled = times.map(time => sampleGame3DSkeletonClip(rig, source, time).pose);
       const tracks = [];
-      for (const track of source.tracks || []) {
-        const boneName = boneNames.get(track.boneId || track.target);
-        if (!boneName || !root.getObjectByName(boneName)) continue;
-        const keys = (track.keys || []).filter(key => Number.isFinite(Number(key.time))).sort((a, b) => a.time - b.time);
-        if (!keys.length) continue;
-        const times = keys.map(key => Number(key.time));
-        const values = [];
-        for (const key of keys) {
-          const value = key.value || {};
-          if (track.property === "rotation") values.push(Number(value.x) || 0, Number(value.y) || 0, Number(value.z) || 0, Number(value.w) || 1);
-          else values.push(Number(value.x) || 0, Number(value.y) || 0, Number(value.z) || 0);
+      for (const bone of rig.bones) {
+        const node = root.getObjectByName(bone.name || bone.id);
+        if (!node) continue;
+        if (trackKeys.has(bone.id + ":translation")) {
+          const values = sampled.flatMap(pose => { const value = pose.bones[bone.id].translation; return [value.x, value.y, value.z]; });
+          tracks.push(new THREE.VectorKeyframeTrack((bone.name || bone.id) + ".position", times, values));
         }
-        if (track.property === "rotation") tracks.push(new THREE.QuaternionKeyframeTrack(boneName + ".quaternion", times, values));
-        else if (track.property === "translation") tracks.push(new THREE.VectorKeyframeTrack(boneName + ".position", times, values));
-        else if (track.property === "scale") tracks.push(new THREE.VectorKeyframeTrack(boneName + ".scale", times, values));
+        if (trackKeys.has(bone.id + ":rotation")) {
+          const values = sampled.flatMap(pose => { const value = pose.bones[bone.id].rotation; return [value.x, value.y, value.z, value.w]; });
+          tracks.push(new THREE.QuaternionKeyframeTrack((bone.name || bone.id) + ".quaternion", times, values));
+        }
+        if (trackKeys.has(bone.id + ":scale")) {
+          const values = sampled.flatMap(pose => { const value = pose.bones[bone.id].scale; return [value.x, value.y, value.z]; });
+          tracks.push(new THREE.VectorKeyframeTrack((bone.name || bone.id) + ".scale", times, values));
+        }
       }
-      if (tracks.length) clips.push(new THREE.AnimationClip(clean(source.name || source.id || "Retargeted Animation", 120), Number(source.duration) || 1, tracks));
+      if (tracks.length) clips.push(new THREE.AnimationClip(clean(source.name || source.id || "Retargeted Animation", 120), duration, tracks));
       else warnings.push((source.name || source.id || "Retargeted clip") + ": no target bones matched the imported model.");
     }
   }
