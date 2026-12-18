@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { createGame3DSkeleton, validateGame3DSkeleton } from "./Game3DSkeletonSystem.js";
+import { createGame3DSkeleton, validateGame3DSkeleton, normalizeGame3DSkinWeights } from "./Game3DSkeletonSystem.js";
 
 export const createDefaultGame3DRig=()=>createGame3DSkeleton({id:"humanoid-rig",name:"Humanoid Character",bones:[
  {id:"root",name:"Root"},
@@ -23,9 +23,14 @@ export const createDefaultGame3DRig=()=>createGame3DSkeleton({id:"humanoid-rig",
 export default function Game3DRigEditor({value=[],onChange=()=>{},importedAssets=[]}){
  const rigs=Array.isArray(value)?value:[];
  const [selectedId,setSelectedId]=useState(rigs[0]?.id||"");
+ const [weightVertex,setWeightVertex]=useState("0"),[weightBone,setWeightBone]=useState(""),[weightValue,setWeightValue]=useState("1");
  const selected=rigs.find(r=>r.id===selectedId)||rigs[0]||null;
  const validation=useMemo(()=>selected?validateGame3DSkeleton(selected):null,[selected]);
  const updateRig=(next)=>onChange(rigs.map(r=>r.id===selected?.id?createGame3DSkeleton(next):r));
+ const vertexIndex=Math.max(0,Math.min(99999,Math.floor(Number(weightVertex)||0)));
+ const vertexWeights=selected?.skinWeights?.[vertexIndex]||[];
+ const setVertexWeights=(next)=>{if(!selected)return;const all=Array.from({length:Math.max(selected.skinWeights?.length||0,vertexIndex+1)},(_,i)=>selected.skinWeights?.[i]||[]);all[vertexIndex]=next;const normalized=normalizeGame3DSkinWeights(all,selected,4);updateRig({...selected,skinWeights:normalized.vertices.map(weights=>weights.map(item=>({boneId:selected.bones[item.boneIndex]?.id,weight:item.weight})).filter(item=>item.boneId))});};
+ const paintInfluence=()=>{if(!selected||!selected.bones.some(b=>b.id===weightBone))return;const weight=Math.max(0,Math.min(1,Number(weightValue)||0));setVertexWeights([...vertexWeights.filter(item=>item.boneId!==weightBone),{boneId:weightBone,weight}]);};
  const createRig=()=>{const id="custom-rig-"+(rigs.length+1);const next=createGame3DSkeleton({id,name:"New Character Rig",bones:[{id:"root",name:"Root"}]});onChange([...rigs,next]);setSelectedId(id);};
  const addBone=()=>{if(!selected)return;const index=selected.bones.length+1,id="bone-"+index;updateRig({...selected,bones:[...selected.bones,{id,name:"New Bone "+index,parentId:selected.bones.at(-1)?.id||null}]});};
  const importRig=(asset,skin)=>{const id=(asset.id||asset.filename)+"-skin-"+skin.skinIndex;const rig=createGame3DSkeleton({id,name:skin.name||asset.filename+" Rig",bones:skin.bones||[]});if(!rig.bones.length)return;onChange([...rigs.filter(r=>r.id!==id),rig]);setSelectedId(id);};
@@ -50,6 +55,18 @@ export default function Game3DRigEditor({value=[],onChange=()=>{},importedAssets
      <div><label>&nbsp;</label><button type="button" disabled={selected.bones.length<=1} onClick={()=>updateRig({...selected,bones:selected.bones.filter(b=>b.id!==bone.id).map(b=>b.parentId===bone.id?{...b,parentId:bone.parentId}:b)})}>Remove bone</button></div>
     </div>
    </div>)}
+   <div style={{borderTop:"1px solid #49365f",paddingTop:10,marginTop:8}}>
+    <strong>Vertex skin-weight authoring</strong>
+    <p>Assign up to four normalized bone influences to a vertex index. This authors weight data in the rig; selecting or painting vertices directly on the imported mesh is still a separate mesh-binding tool.</p>
+    <div className="nyx-game-grid">
+     <div><label htmlFor="nyx-rig-weight-vertex">Vertex index</label><input id="nyx-rig-weight-vertex" type="number" min="0" max="99999" step="1" value={weightVertex} onChange={e=>setWeightVertex(e.target.value)}/></div>
+     <div><label htmlFor="nyx-rig-weight-bone">Influence bone</label><select id="nyx-rig-weight-bone" value={weightBone||selected.bones[0]?.id||""} onChange={e=>setWeightBone(e.target.value)}>{selected.bones.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
+     <div><label htmlFor="nyx-rig-weight-value">Weight (0–1)</label><input id="nyx-rig-weight-value" type="number" min="0" max="1" step=".05" value={weightValue} onChange={e=>setWeightValue(e.target.value)}/></div>
+     <div><label>&nbsp;</label><button type="button" onClick={paintInfluence}>Assign influence</button></div>
+    </div>
+    {vertexWeights.map((influence,index)=><div key={influence.boneId} className="nyx-game-grid"><span>{selected.bones.find(b=>b.id===influence.boneId)?.name||influence.boneId} · {influence.weight.toFixed(3)}</span><button type="button" onClick={()=>setVertexWeights(vertexWeights.filter((_,i)=>i!==index))}>Remove influence</button></div>)}
+    <div className="nyx-game-status">{selected.skinWeights?.length||0} vertex entries saved · up to 4 normalized influences per vertex.</div>
+   </div>
    {!validation?.valid&&<div className="nyx-game-status">Rig errors: {validation?.errors.map(e=>e.reason).join(", ")}</div>}
   </>}
  </section>;
