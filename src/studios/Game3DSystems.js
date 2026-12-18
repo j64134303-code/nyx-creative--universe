@@ -147,3 +147,28 @@ export function createGame3DRenderBudget(device={}) {
  const selected=budgets[tier],scale=mobile?.6:1;
  return Object.fromEntries(Object.entries(selected).map(([key,value])=>[key,Math.max(1,Math.floor(value*scale))]));
 }
+
+/** Bounded 3D grid A* pathfinder for NPCs and tactical navigation. */
+export function findGame3DPath({start={},goal={},blocked=[],maxVisited=5000}={}) {
+ const key=p=>[Math.round(Number(p.x)||0),Math.round(Number(p.y)||0),Math.round(Number(p.z)||0)].join(",");
+ const parse=k=>k.split(",").map(Number);
+ const source=key(start),target=key(goal),blockedSet=new Set(blocked.map(v=>typeof v==="string"?v:key(v)));
+ if(blockedSet.has(source)||blockedSet.has(target))return {ok:false,reason:"blocked-endpoint",path:[],visited:0};
+ const heuristic=(a,b)=>{const p=parse(a),q=parse(b);return Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1])+Math.abs(p[2]-q[2]);};
+ const open=[{id:source,g:0,f:heuristic(source,target)}],came=new Map(),cost=new Map([[source,0]]),closed=new Set();
+ const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+ let visited=0;
+ while(open.length&&visited<clamp(maxVisited,1,50000)){
+  open.sort((a,b)=>a.f-b.f);const current=open.shift();if(closed.has(current.id))continue;closed.add(current.id);visited++;
+  if(current.id===target){const path=[target];let cursor=target;while(came.has(cursor)){cursor=came.get(cursor);path.push(cursor);}return {ok:true,path:path.reverse().map(id=>{const [x,y,z]=parse(id);return {x,y,z};}),visited};}
+  const [x,y,z]=parse(current.id);
+  for(const [dx,dy,dz] of dirs){const next=key({x:x+dx,y:y+dy,z:z+dz});if(blockedSet.has(next)||closed.has(next))continue;const tentative=current.g+1;if(tentative<(cost.get(next)??Infinity)){came.set(next,current.id);cost.set(next,tentative);open.push({id:next,g:tentative,f:tentative+heuristic(next,target)});}}
+ }
+ return {ok:false,reason:visited>=maxVisited?"search-budget-exceeded":"no-path",path:[],visited};
+}
+export function computeGame3DAudioAttenuation(listener={},source={},options={}) {
+ const dx=(Number(source.x)||0)-(Number(listener.x)||0),dy=(Number(source.y)||0)-(Number(listener.y)||0),dz=(Number(source.z)||0)-(Number(listener.z)||0);
+ const distance=Math.hypot(dx,dy,dz),min=Math.max(.01,Number(options.minDistance)||1),max=Math.max(min+.01,Number(options.maxDistance)||30),rolloff=clamp(options.rolloff??1,0,4);
+ const normalized=clamp((distance-min)/(max-min),0,1);
+ return {distance,volume:distance<=min?1:Math.pow(1-normalized,rolloff),pan:distance===0?0:clamp(dx/Math.max(distance,.001),-1,1),audible:distance<=max};
+}
