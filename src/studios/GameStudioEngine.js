@@ -53,7 +53,7 @@ function setStatus(message){status.textContent=message;}
 function reset(){
  seed=(C.seed>>>0)||1;paused=false;actionQueued=false;
  const p=entity(C.mode==="platformer"?100:W/2,C.mode==="platformer"?H-65:H/2,16,{vx:0,vy:0,grounded:false,hp:3,invulnerable:0,angle:0,id:0});
- const players=Array.from({length:C.players},(_,i)=>i===0?p:entity(W/2+(i%2?1:-1)*(70+Math.floor(i/2)*45),H/2+(i%2?1:-1)*65,16,{vx:0,vy:0,grounded:false,hp:3,invulnerable:0,angle:0,id:i}));
+ const players=Array.from({length:C.players},(_,i)=>i===0?p:entity(C.mode==="platformer"?100+i*48:W/2+(i%2?1:-1)*(70+Math.floor(i/2)*45),C.mode==="platformer"?H-65:H/2+(i%2?1:-1)*65,16,{vx:0,vy:0,grounded:false,hp:3,invulnerable:0,angle:0,id:i}));
  state={player:p,players,score:0,level:1,lives:3,frame:0,lastPuzzleMove:0,time:0,ended:false,won:false,goal:null,enemies:[],obstacles:[],platforms:[],bullets:[],enemyBullets:[],particles:[],pickups:[],trackOffset:0,lap:0,checkpoint:0,moveCount:0};
  const count=C.mode==="collect"?4:C.mode==="runner"?5:C.mode==="arena"?5:3;
  state.obstacles=Array.from({length:count},(_,i)=>entity(110+i*145,100+(i*83)%330,13+(i%3)*4,{vx:(i%2?1:-1)*(.8+i%3)*difficulty,vy:(i%3?1:-1)*(.6+i%2)*difficulty}));
@@ -90,7 +90,7 @@ function movePlayer(dt,p=state.player,index=0){
  actionQueued=false;
 }
 function updateArena(dt){
- for(const p of state.players){const fire=C.groupMode==="online"?(p.id===localPlayerIndex?(keys.has(" ")||keys.has("Enter")):!!remoteInputs[p.id]?.action):(p.id===0?keys.has(" "):p.id===1?keys.has("Enter"):false);if(fire&&state.frame%9===0){const nearest=state.enemies.reduce((best,e)=>!best||distance(p,e)<distance(p,best)?e:best,null);const a=nearest?Math.atan2(nearest.y-p.y,nearest.x-p.x):p.angle;state.bullets.push(entity(p.x,p.y,5,{vx:Math.cos(a)*8,vy:Math.sin(a)*8,life:90,owner:p.id}));}}
+ for(const p of state.players){const fire=C.groupMode==="online"?(p.id===localPlayerIndex?(keys.has(" ")||keys.has("Enter")):!!remoteInputs[p.id]?.action):(p.id===0?keys.has(" "):p.id===1?keys.has("Enter"):p.id===2?keys.has("r"):keys.has("u"));if(fire&&state.frame%9===0){const nearest=state.enemies.reduce((best,e)=>!best||distance(p,e)<distance(p,best)?e:best,null);const a=nearest?Math.atan2(nearest.y-p.y,nearest.x-p.x):p.angle;state.bullets.push(entity(p.x,p.y,5,{vx:Math.cos(a)*8,vy:Math.sin(a)*8,life:90,owner:p.id}));}}
  for(const e of state.enemies){const target=state.players.filter(player=>player.hp>0).sort((a,b)=>distance(e,a)-distance(e,b))[0]||state.player;const dx=target.x-e.x,dy=target.y-e.y,d=Math.hypot(dx,dy)||1;e.x+=dx/d*e.speed*dt*.65;e.y+=dy/d*e.speed*dt*.65;e.fire-=dt;if(e.fire<=0){e.fire=100+random()*65;state.enemyBullets.push(entity(e.x,e.y,5,{vx:dx/d*3.2,vy:dy/d*3.2,life:160}));}for(const player of state.players)if(overlap(player,e))damagePlayer(player);}
  for(const b of state.bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;for(const e of state.enemies)if(e.hp>0&&overlap(b,e)){e.hp--;b.life=0;burst(e.x,e.y);if(e.hp<=0){state.score+=100;burst(e.x,e.y,"#fb7185",20);}}}
  for(const b of state.enemyBullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;for(const player of state.players)if(overlap(player,b)){b.life=0;damagePlayer(player);}}
