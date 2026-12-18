@@ -51,7 +51,7 @@ test("offline local group play creates two to four controllable player character
 });
 test("online mode exposes player-index assignment and realtime input relay hooks",()=>{
  const html=createGameHtml({mode:"arena",players:4,groupMode:"online"});
- for(const token of ["nyx-game-player-input","nyx-game-remote-input","nyx-game-set-player-index","remoteInputs","localPlayerIndex"])assert.ok(html.includes(token),token);
+ for(const token of ["nyx-game-player-input","nyx-game-remote-input","nyx-game-set-player-index","nyx-game-state-snapshot","nyx-game-apply-snapshot","remoteInputs","localPlayerIndex"])assert.ok(html.includes(token),token);
 });
 test("arena supports team players and remote action inputs",()=>{
  const html=createGameHtml({mode:"arena",players:4,groupMode:"online"});
