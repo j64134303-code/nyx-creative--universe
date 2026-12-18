@@ -1165,6 +1165,7 @@ export default function App() {
             <StudioWorkspace
               studioId={workspaceStudioId}
               chatOnly
+              universalMode={workspaceNewProject}
               newProjectOnStart={workspaceNewProject}
               initialConversationId={workspaceConversationId}
               onBack={() => setPage("studio")}
