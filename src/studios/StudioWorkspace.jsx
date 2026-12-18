@@ -303,6 +303,7 @@ export default function StudioWorkspace({
   onResult,
   onResearch,
   chatOnly = false,
+  universalMode = false,
   newProjectOnStart = false,
   initialConversationId = null
 }) {
@@ -1978,7 +1979,9 @@ export default function StudioWorkspace({
       }
 
       const workspaceContext = [
-        studio.purpose,
+        universalMode
+          ? "UNIVERSAL NYX CHAT: No studio has been selected by the creator. The current workspace is only a compatibility host. Infer the true lead studio from the complete ordinary-language request and route to any of the twelve studios. Add supporting studios only for concrete specialist work. Never assume Film is the lead merely because this workspace hosts the chat."
+          : studio.purpose,
         continuityBibleContext,
         sceneShotPlanContext,
         contextDraft ? "CREATOR-EDITED WORKSPACE CONTEXT:\n" + contextDraft : "",
@@ -2052,6 +2055,7 @@ export default function StudioWorkspace({
         const plannerResult = await (async () => {
           const coreFilmResponse = await runStudioRequest({
             studioId,
+            universalMode,
             message: finalCreatorMessage,
             attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
             history: projectHistoryMessages,
