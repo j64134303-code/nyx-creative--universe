@@ -22,9 +22,9 @@ test("inspects OBJ mesh geometry and reports missing geometry",()=>{
  assert.equal(inspectGame3DAsset({filename:"empty.obj",text:"# empty"}).ok,false);
 });
 test("asset manifests track renderer adapter needs and missing scene references",()=>{
- const inspection={ok:true,format:"gltf2",sizeBytes:100,counts:{meshes:1},features:{skeletal:true},needsRendererAdapter:true};
+ const inspection={ok:true,format:"gltf2",sizeBytes:100,counts:{meshes:1},features:{skeletal:true},skeletons:[{skinIndex:0,name:"HeroRig",boneCount:24}],needsRendererAdapter:true};
  const manifest=createGame3DAssetManifest([{id:"hero",filename:"hero.glb",inspection,license:"creator-owned"}]);
- assert.equal(manifest.assetCount,1);assert.equal(manifest.unlicensedAssets.length,0);
+ assert.equal(manifest.assetCount,1);assert.equal(manifest.unlicensedAssets.length,0);assert.equal(manifest.assets[0].skeletons[0].boneCount,24);
  assert.equal(validateGame3DAssetReferences({nodes:[{id:"player",components:{mesh:{assetId:"hero"}}}]},manifest).valid,true);
  assert.equal(validateGame3DAssetReferences({nodes:[{id:"missing",components:{mesh:{assetId:"unknown"}}}]},manifest).valid,false);
 });
