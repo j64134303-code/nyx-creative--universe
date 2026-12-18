@@ -244,7 +244,7 @@ export function createNPCPerceptionSystem(options={}) {
       while(agent.memory.size>maxMemory)agent.memory.delete(agent.memory.keys().next().value);
       observed.push({targetId,visible,audible,hostile,confidence:memory.confidence});
     }
-    return {ok:true,tick,observed,state:perceptionState(agent),memory:getMemory(agent.id)};
+    return {ok:true,tick,observed,state:perceptionState(agent.id),memory:getMemory(agent.id)};
   }
   function advance(steps=1) {
     const amount=clamp(Math.floor(finite(steps,1)),1,1000);
