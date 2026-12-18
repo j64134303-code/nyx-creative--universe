@@ -201,6 +201,7 @@ type NYXRequest = {
   history?: unknown;
   studioSelectionMode?: unknown;
   selectedStudios?: unknown;
+  universalMode?: unknown;
 };
 
 type NYXResponse = {
@@ -385,6 +386,7 @@ type RequestContext = {
   projectId: string | null;
   history: ChatMessage[];
   studioContext: string;
+  universalMode: boolean;
   selectionMode: StudioSelectionMode;
   selectedStudios: string[];
   attachments: NYXAttachment[];
@@ -850,6 +852,7 @@ function validateNYXRequest(
     projectId,
     history,
     studioContext,
+    universalMode: value.universalMode === true,
     selectionMode,
     selectedStudios,
     attachments
@@ -1666,13 +1669,28 @@ function buildOrchestrationFromExecutionPlan(
 ------------------------- */
 
 function formatOrchestrationContext(
-  orchestration: Orchestration
+  orchestration: Orchestration,
+  universalMode = false
 ): string {
+  if (universalMode) {
+    return [
+      "NYX CENTRAL STUDIO COORDINATION",
+      "",
+      "Selection mode: automatic",
+      "Lead studio: NOT PRESELECTED — choose the best-fit lead studio from all twelve based on the creator's complete request.",
+      "Compatibility host: " + (getStudio(orchestration.leadStudio)?.name || orchestration.leadStudio) + " (" + orchestration.leadStudio + "). This is an app implementation detail, NOT the creator's choice and NOT the project lead.",
+      "Available studios: " + STUDIOS.map(studio => studio.name + " (" + studio.id + ")").join(", "),
+      "Choose only one lead studio unless the request genuinely requires concrete specialist operations in other studios.",
+      "Do not assign a collaborator merely because it is listed as a dependency or could optionally help.",
+      "Each selected studio must receive a concrete executable operation or a clearly scoped written deliverable."
+    ].join("\n");
+  }
+
   const lines: string[] = [
     "NYX CENTRAL STUDIO COORDINATION",
     "",
     `Selection mode: ${orchestration.mode}`,
-    `Lead studio: ${orchestration.leadStudio}`,
+    `Lead studio: ${universalMode ? "AUTOMATIC — select the best-fit lead studio from all twelve using the creator's complete request" : orchestration.leadStudio}`,
     `Execution status: ${orchestration.executionStatus}`,
     "",
     "SELECTED STUDIOS"
@@ -4908,7 +4926,7 @@ function buildNYXContextPrompt(
   const researchInstructions =
     buildResearchInstructions(
       context.message,
-      context.studio
+      context.universalMode ? getStudio("research")! : context.studio
     );
 
   return [
@@ -4922,12 +4940,14 @@ function buildNYXContextPrompt(
     "--------------------------------",
     "MAIN STUDIO",
     "--------------------------------",
-    `${context.studio.name} (${context.studio.id})`,
+    context.universalMode
+      ? "UNIVERSAL NYX CHAT — no studio was selected by the creator. Choose the lead studio semantically from all twelve."
+      : `${context.studio.name} (${context.studio.id})`,
 
     "--------------------------------",
     "STUDIO ORCHESTRATION",
     "--------------------------------",
-    formatOrchestrationContext(orchestration),
+    formatOrchestrationContext(orchestration, context.universalMode),
 
     "--------------------------------",
     "RESEARCH INSTRUCTIONS",
@@ -5470,7 +5490,8 @@ function parseNYXOutput(
 ------------------------- */
 
 function buildStructuredOutputInstructions(
-  intent: ExplicitMemoryIntent
+  intent: ExplicitMemoryIntent,
+  universalMode = false
 ): string {
   return [
     "FINAL RESPONSE FORMAT",
@@ -5487,7 +5508,7 @@ function buildStructuredOutputInstructions(
     '  "productionStatus": "planning",',
     '  "memoryUpdate": null,',
     '  "projectCanon": null,',
-    '  "executionPlan": { "mode": "conversation", "leadStudio": "active studio id", "supportingStudios": [], "preserveExistingAssets": true, "researchRequired": false, "operations": [], "clarification": null }',
+    '  "executionPlan": { "mode": "conversation", "leadStudio": "planner-selected canonical studio id", "supportingStudios": [], "preserveExistingAssets": true, "researchRequired": false, "operations": [], "clarification": null }',
     "}",
     "",
     "DELIVERABLE RULES",
@@ -5511,7 +5532,9 @@ function buildStructuredOutputInstructions(
     "- Ask at most one focused clarification when an essential choice cannot be inferred. Use sensible reversible defaults for optional details and proceed; do not ask the creator to restate information already present.",
     "- Treat prohibitions, exclusions, privacy boundaries, licensing and preservation constraints as hard limits. Never interpret a quoted phrase, example, explanation or hypothetical as permission to perform the action it describes.",
     "- Treat prohibitions, exclusions, and preservation constraints as hard limits.",
-    "- Assign the active studio as leadStudio. supportingStudios contains only studios with concrete required work; never assign studios for optional ideas.",
+    universalMode
+      ? "- UNIVERSAL ROUTING: there is no creator-selected active studio. Choose executionPlan.leadStudio from all twelve canonical studios by understanding the complete ordinary-language request and conversation context. The app's initial studio ID is only a technical compatibility host and MUST NOT bias lead selection. Do not default to Film & Video. Set supportingStudios only for other studios with concrete, necessary, executable operations. A single-studio request stays with that studio; never force collaboration."
+      : "- Assign the active studio as leadStudio. supportingStudios contains only studios with concrete required work; never assign studios for optional ideas.",
     "- Each operation must be executable by its named studio and include structured parameters. Do not invent unsupported operations. If no concrete operation can be specified, return no operations and explain the limitation.",
     "- Except for Film, whose editor aggregates all assigned Film stages, assign at most one executable operation per studio in a plan. Other production workspaces dispatch one operation per studio; combine that studio’s requested sub-tasks and dependencies into the chosen operation’s structured parameters rather than emitting extra operations that the workspace would not execute. Do not drop requested work: if one connected operation cannot complete the combined request, state the missing capability clearly.",
     "- Do not require special command words, prefixes, slash commands, keywords or studio-specific syntax. Interpret ordinary typed language and voice transcription by intent and context. Route the request to the responsible studio automatically; only ask a question when an essential detail is genuinely missing.",
@@ -5932,9 +5955,10 @@ function buildDeterministicAudioFallback(
   context: RequestContext,
   semanticIntent: NYXExecutionPlan["mode"]
 ): NYXStructuredOutput | null {
-  // This recovery path is authorized by the planner's intent classification,
-  // never by matching action words or audio-related vocabulary in the message.
-  if (context.studio.id !== "audio" || semanticIntent !== "create") return null;
+  // This recovery path is authorized by the planner's semantic studio and
+  // intent classification, never by matching action words or audio vocabulary.
+  const audioIsSelected = context.studio.id === "audio" || context.universalMode;
+  if (!audioIsSelected || semanticIntent !== "create") return null;
   const message = String(context.message || "");
   const durationMatch = message.match(/\b(\d{1,3})\s*[- ]?\s*(?:seconds?|secs?)\b/i);
   const durationSeconds = Math.max(1, Math.min(180, Number(durationMatch?.[1]) || 30));
@@ -5995,7 +6019,7 @@ async function generateNYXStructuredResponse(
     "\n\n" +
     buildMemoryActionInstructions(intent) +
     "\n\n" +
-    buildStructuredOutputInstructions(intent) +
+    buildStructuredOutputInstructions(intent, context.universalMode) +
     (canonIntent !== "none"
       ? "\n\n" + buildProjectCanonInstructions(canonIntent)
       : "");
@@ -6011,11 +6035,13 @@ async function generateNYXStructuredResponse(
     role: "user",
     content: [
       "CURRENT EXECUTION INPUT — use this exact request and orchestration.",
-      "Lead studio: " + context.studio.name + " (" + context.studio.id + ")",
+      context.universalMode
+        ? "Lead studio: AUTOMATIC — choose the best-fit lead studio from all twelve. The app's initial studio is only a compatibility host."
+        : "Lead studio: " + context.studio.name + " (" + context.studio.id + ")",
       "Creator request:",
       context.message,
       "Selected studios and responsibilities:",
-      formatOrchestrationContext(orchestration),
+      formatOrchestrationContext(orchestration, context.universalMode),
       "Project-specific context and saved asset manifest:",
       String(context.studioContext || "No additional project context supplied.").slice(0, 5000)
     ].join("\n\n")
@@ -6113,7 +6139,7 @@ async function generateNYXStructuredResponse(
     parsed.deliverables.length > 0;
   if (
     plannerIdentifiesExecutableIntent &&
-    orchestration.selectedStudios.includes(context.studio.id) &&
+    (context.universalMode || orchestration.selectedStudios.includes(context.studio.id)) &&
     parsed.executionPlan.operations.length === 0
   ) {
     try {
@@ -6176,7 +6202,10 @@ async function generateNYXStructuredResponse(
 
   // Never strand an explicit Audio Production request because the AI returned
   // a roster/prose answer instead of the executable work-order JSON.
-  if (context.studio.id === "audio" && parsed.executionPlan.operations.length === 0) {
+  if (
+    (context.studio.id === "audio" || (context.universalMode && parsed.executionPlan.leadStudio === "audio")) &&
+    parsed.executionPlan.operations.length === 0
+  ) {
     const fallback = buildDeterministicAudioFallback(context, parsed.executionPlan.mode);
     if (fallback) {
       parsed = fallback;

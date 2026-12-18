@@ -1519,7 +1519,7 @@ export default function StudioWorkspace({
     event?.preventDefault?.();
     const creatorMessage = String(overrideMessage ?? message).trim();
     if ((!creatorMessage && stagedAttachments.length === 0) || loading) return;
-    if (studioId === "film" && filmEditCommand?.id && stagedAttachments.length === 0) {
+    if (!universalMode && studioId === "film" && filmEditCommand?.id && stagedAttachments.length === 0) {
       setError("NYX is still rendering your current edit. The finished video or the exact export error will appear here when rendering ends.");
       return;
     }
@@ -1567,7 +1567,7 @@ export default function StudioWorkspace({
       const explicitResumeRequest = (
         /^\s*(?:please\s+)?(?:continue|resume|pick\s+up|carry\s+on)\b/i.test(finalCreatorMessage) &&
         /\b(?:existing|saved|previous|interrupted|unfinished|last\s+run|where\s+we\s+left\s+off)\b/i.test(finalCreatorMessage)
-      ) || (studioId === "film" && shortContinuationAcknowledgement);
+      ) || (!universalMode && studioId === "film" && shortContinuationAcknowledgement);
       let projectForRequest = projectId;
       let createdProjectForRequest = false;
       if (!projectForRequest && !explicitResumeRequest) {
@@ -1779,7 +1779,7 @@ export default function StudioWorkspace({
         item.content.trim().length >= 80 &&
         /\b(video|film|production|story|scene|edit|create)\b/i.test(item.content)
       );
-      if (studioId === "film" && projectForRequest && !hasSubstantiveCurrentBrief) {
+      if (!universalMode && studioId === "film" && projectForRequest && !hasSubstantiveCurrentBrief) {
         const priorProjectConversations = conversations
           .filter(item => item.id !== threadId && item.project_id === projectForRequest)
           .sort((a, b) => new Date(b.updated_at || b.created_at || 0).getTime() - new Date(a.updated_at || a.created_at || 0).getTime())
@@ -1916,7 +1916,7 @@ export default function StudioWorkspace({
       let continuityBibleContext = "";
       let sceneShotPlanContext = "";
       let sceneShotPlanPrompt = "";
-      if (studioId === "film" && projectForRequest) {
+      if (!universalMode && studioId === "film" && projectForRequest) {
         const continuityAsset = requestAssets
           .filter(asset => asset.file_name === "nyx-film-continuity-bible.json" && asset.signedUrl)
           .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
@@ -2023,7 +2023,7 @@ export default function StudioWorkspace({
         // Discovery requests go straight to live research, not the production planner.
         // Keep media discovery separate from importing footage or creating a timeline.
         const { data: searchData, error: searchError } = await supabase.functions.invoke("nyx-core", {
-          body: { action: "studio_research", studioId, projectId: projectForRequest || null, message: finalCreatorMessage, searchType: directMediaSearchType }
+          body: { action: "studio_research", studioId: universalMode ? "research" : studioId, projectId: projectForRequest || null, message: finalCreatorMessage, searchType: directMediaSearchType }
         });
         if (searchError) throw await getFilmFunctionError(searchError, "NYX media search could not connect.");
         if (!searchData?.success) throw new Error(searchData?.error || "NYX media search did not return results.");
@@ -2050,7 +2050,7 @@ export default function StudioWorkspace({
           provider: "NYX Live Research",
           model: "Tavily + open video archives"
         };
-        executionPlan = { mode: "research", leadStudio: studioId, supportingStudios: ["research"], preserveExistingAssets: true, researchRequired: true, operations: [] };
+        executionPlan = { mode: "research", leadStudio: universalMode ? "research" : studioId, supportingStudios: [], preserveExistingAssets: true, researchRequired: true, operations: [] };
       } else {
         const plannerResult = await (async () => {
           const coreFilmResponse = await runStudioRequest({
@@ -2070,15 +2070,6 @@ export default function StudioWorkspace({
         coreFilmResponse = plannerResult.coreFilmResponse;
         executionPlan = plannerResult.executionPlan;
         plannedOperations = plannerResult.plannedOperations;
-      }
-      // Persist the planner-selected owner for a universal project; the initial
-      // Film workspace is only a compatibility host and must not own other work.
-      const plannerLeadStudioId = getStudio(executionPlan?.leadStudio)?.id;
-      if (universalMode && plannerLeadStudioId && projectForRequest) {
-        const { error: leadStudioSaveError } = await supabase.from("nyx_projects")
-          .update({ lead_studio_id: plannerLeadStudioId })
-          .eq("id", projectForRequest);
-        if (leadStudioSaveError) throw new Error("NYX could not save the selected lead studio for this project: " + leadStudioSaveError.message);
       }
       // A direct natural-language image request must reach Character Studio's real
       // Workers AI renderer even when the planner returns a prose-only roster.
@@ -2108,8 +2099,8 @@ export default function StudioWorkspace({
         plannedOperations = [imageOperation];
         executionPlan = {
           mode: "create",
-          leadStudio: studioId,
-          supportingStudios: ["characters"],
+          leadStudio: universalMode ? "characters" : studioId,
+          supportingStudios: universalMode ? [] : ["characters"],
           preserveExistingAssets: true,
           researchRequired: false,
           operations: plannedOperations
@@ -2152,7 +2143,19 @@ export default function StudioWorkspace({
       const hasFilmTimelineOperation = plannedOperations.some(operation =>
         operation?.studioId === "film" && ["create_timeline", "generate_video"].includes(operation.operation)
       );
-      if (studioId === "film" && isExplicitFilmVideoCreationRequest(finalCreatorMessage) && !hasFilmTimelineOperation) {
+      const routedLeadStudioId = getStudio(executionPlan?.leadStudio)?.id || (universalMode ? "" : studioId);
+      if (universalMode && (plannedOperations.length > 0 || ["create", "edit", "research", "handoff"].includes(executionPlan?.mode)) && !routedLeadStudioId) {
+        throw new Error("NYX could not identify the responsible lead studio from your request. No production was started; please retry in ordinary language.");
+      }
+      // Save the semantic lead selected by NYX, after deterministic routing
+      // fallbacks have had a chance to correct the plan.
+      if (universalMode && routedLeadStudioId && projectForRequest) {
+        const { error: leadStudioSaveError } = await supabase.from("nyx_projects")
+          .update({ lead_studio_id: routedLeadStudioId })
+          .eq("id", projectForRequest);
+        if (leadStudioSaveError) throw new Error("NYX could not save the selected lead studio for this project: " + leadStudioSaveError.message);
+      }
+      if (routedLeadStudioId === "film" && isExplicitFilmVideoCreationRequest(finalCreatorMessage) && !hasFilmTimelineOperation) {
         const fallbackOperation = createLocalFilmVideoFallbackOperation(
           originalFilmBrief || finalCreatorMessage,
           requestedBriefDuration || 30
@@ -2267,26 +2270,26 @@ export default function StudioWorkspace({
       // NYX CORE's structured plan is the sole authority for Film creation,
       // editing and research. Do not reconstruct jobs from regex/keyword guesses
       // or launch a second client-side research request.
-      const isVideoCreationRequest = studioId === "film" &&
+      const isVideoCreationRequest = routedLeadStudioId === "film" &&
         executionPlan?.mode === "create" &&
         plannedOperations.some(operation => operation.studioId === "film" && operation.operation === "generate_video");
-      const asksForRealMedia = studioId === "film" &&
+      const asksForRealMedia = routedLeadStudioId === "film" &&
         executionPlan?.researchRequired === true &&
         plannedOperations.some(operation => operation.studioId === "film" &&
           (operation.operation === "search_videos" ||
            operation.operation === "import_media" && operation.parameters?.mediaType === "video"));
-      const asksForAudioTrack = studioId === "film" &&
+      const asksForAudioTrack = routedLeadStudioId === "film" &&
         plannedOperations.some(operation => operation.studioId === "film" &&
           (operation.operation === "prepare_audio" ||
            operation.parameters?.mediaType === "audio" ||
            operation.parameters?.assetType === "audio"));
-      const isTextOnlyProductionRequest = studioId === "film" &&
+      const isTextOnlyProductionRequest = routedLeadStudioId === "film" &&
         plannedOperations.some(operation => operation.studioId === "film" &&
           ["develop_script", "create_storyboard", "create_document"].includes(operation.operation)) &&
         !asksForRealMedia;
       const isVagueFilmFeedback = executionPlan?.mode === "clarification";
       const isRealFootageOnlyRequest = asksForRealMedia && !isVideoCreationRequest;
-      const isRunwayConnectionQuestion = studioId === "film" &&
+      const isRunwayConnectionQuestion = routedLeadStudioId === "film" &&
         /(?:is\s+runway\s+connected|check\s+runway(?:'s)?\s+(?:connection|status|credentials)|runway\s+(?:connection|status|credentials)\s+(?:check|status))/i.test(creatorMessage);
 
       if (executionPlan?.mode === "create" && isVideoCreationRequest) {
@@ -2528,7 +2531,7 @@ export default function StudioWorkspace({
         // The shared planner already ran above for every studio. Reuse its
         // structured response rather than making a second, inconsistent AI call.
         output = output || coreFilmResponse;
-        if (studioId === "film" && asksForRealMedia && Array.isArray(output?.research?.sources)) {
+        if (routedLeadStudioId === "film" && asksForRealMedia && Array.isArray(output?.research?.sources)) {
           const candidates = output.research.sources.filter(source => {
             const platform = String(source.platform || "");
             const sourceUrl = String(source.url || "");
@@ -2582,7 +2585,7 @@ export default function StudioWorkspace({
 
       // Film chat visual research: find scene-matched still photographs and landmarks
       // in the same conversation as footage and written research.
-      const asksForFilmVisualResearch = studioId === "film" &&
+      const asksForFilmVisualResearch = routedLeadStudioId === "film" &&
         executionPlan?.mode === "research" && executionPlan?.researchRequired === true &&
         plannedOperations.some(operation => operation.studioId === "film" && operation.operation === "search_images");
       if (asksForFilmVisualResearch) {
@@ -2603,25 +2606,40 @@ export default function StudioWorkspace({
       // Save only deliverables owned by the active lead studio. Supporting
       // studios persist their own outputs through their real workspace callbacks;
       // copying every shared deliverable into Film would create false ownership.
+      const documentOwnerStudioId = universalMode ? routedLeadStudioId : studioId;
       const activeDocumentOperation = plannedOperations.some(operation =>
-        operation?.studioId === studioId && isStudioDocumentOperation(operation)
+        operation?.studioId === documentOwnerStudioId && isStudioDocumentOperation(operation)
       );
-      const studioDocumentDeliverables = studioId === "film" && !activeDocumentOperation && Array.isArray(output.deliverables)
-        ? output.deliverables.filter(item => {
-            if (typeof item?.content !== "string" || !item.content.trim()) return false;
-            if (item.studioId && item.studioId !== "film") return false;
-            const label = String(item.type || "") + " " + String(item.title || "");
-            const ownershipPattern = /storyboard|shot.?list|scene.?breakdown|director.?bible|continuity|film.?brief/i;
-            const filmOperationIds = plannedOperations.filter(operation => operation.studioId === "film").map(operation => operation.operation);
-            if (plannedOperations.length > 1) return item.studioId === "film" && filmOperationIds.includes(item.operation);
-            return item.studioId === "film" || ownershipPattern.test(label);
-          })
-        : [];
+      const studioDocumentDeliverables = universalMode
+        ? !activeDocumentOperation && Array.isArray(output.deliverables)
+          ? output.deliverables.filter(item => {
+              if (typeof item?.content !== "string" || !item.content.trim()) return false;
+              const owner = item.studioId ||
+                (plannedOperations.length === 1 ? plannedOperations[0].studioId :
+                  plannedOperations.length === 0 ? routedLeadStudioId : "");
+              if (owner !== routedLeadStudioId) return false;
+              if (item.operation && !plannedOperations.some(operation =>
+                operation.studioId === owner && operation.operation === item.operation
+              )) return false;
+              return true;
+            })
+          : []
+        : studioId === "film" && !activeDocumentOperation && Array.isArray(output.deliverables)
+          ? output.deliverables.filter(item => {
+              if (typeof item?.content !== "string" || !item.content.trim()) return false;
+              if (item.studioId && item.studioId !== "film") return false;
+              const label = String(item.type || "") + " " + String(item.title || "");
+              const ownershipPattern = /storyboard|shot.?list|scene.?breakdown|director.?bible|continuity|film.?brief/i;
+              const filmOperationIds = plannedOperations.filter(operation => operation.studioId === "film").map(operation => operation.operation);
+              if (plannedOperations.length > 1) return item.studioId === "film" && filmOperationIds.includes(item.operation);
+              return item.studioId === "film" || ownershipPattern.test(label);
+            })
+          : [];
       const shouldSaveStudioDocuments = Boolean(projectForRequest) && studioDocumentDeliverables.length > 0;
       const savedStudioAssets = [];
       if (shouldSaveStudioDocuments) {
         const docsToSave = studioDocumentDeliverables.map((item, index) => ({
-          name: String(item.title || "nyx-" + studioId + "-deliverable-" + (index + 1))
+          name: String(item.title || "nyx-" + documentOwnerStudioId + "-deliverable-" + (index + 1))
             .replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + ".md",
           content: item.content,
           type: item.type || "studio-document"
@@ -2634,10 +2652,10 @@ export default function StudioWorkspace({
             const file = new File([doc.content], doc.name, { type: "text/markdown;charset=utf-8" });
             const savedAsset = await saveProjectAsset({
               projectId: projectForRequest,
-              studioId,
+              studioId: documentOwnerStudioId,
               file,
               assetType: "document",
-              metadata: { createdBy: "nyx-studio-deliverable", studioId, deliverableType: doc.type }
+              metadata: { createdBy: "nyx-studio-deliverable", studioId: documentOwnerStudioId, deliverableType: doc.type }
             });
             if (savedAsset?.id) {
               savedStudioAssets.push(savedAsset);

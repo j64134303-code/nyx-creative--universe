@@ -318,6 +318,7 @@ STUDIO RULES:
         studioName: studio.name,
         studioId: studio.id,
         studioSelectionMode: "automatic",
+        universalMode,
         projectId,
 
         history: safeHistory,
