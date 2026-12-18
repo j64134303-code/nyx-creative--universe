@@ -13,7 +13,7 @@ function disposeObject(root){
  });
 }
 
-export default function Game3DAssetPreview({assets=[]}){
+export default function Game3DAssetPreview({assets=[],onVertexPick=()=>{}}){
  const hostRef=useRef(null),mixersRef=useRef([]);
  const [status,setStatus]=useState("Import a 3D model to preview its geometry, materials and animations.");
  const [playing,setPlaying]=useState(true),[speed,setSpeed]=useState(1);
@@ -29,7 +29,7 @@ export default function Game3DAssetPreview({assets=[]}){
   const key=new THREE.DirectionalLight(0xffffff,3);key.position.set(4,8,5);scene.add(key);
   const fill=new THREE.DirectionalLight(0x9c7bff,1.2);fill.position.set(-5,2,-4);scene.add(fill);
   const grid=new THREE.GridHelper(20,40,0x72558c,0x352644);scene.add(grid);
-  const loaded=[],mixers=[],urls=new Map();
+  const loaded=[],mixers=[],urls=new Map(),raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
   for(const item of assets){if(item?.file instanceof File&&!urls.has(item.file.name))urls.set(item.file.name,URL.createObjectURL(item.file));}
   const manager=new THREE.LoadingManager();
   manager.setURLModifier(url=>{
@@ -49,7 +49,7 @@ export default function Game3DAssetPreview({assets=[]}){
    }else if(ext==="obj")root=objLoader.parse(await file.text());
    else if(ext==="fbx"){root=fbxLoader.parse(await file.arrayBuffer(),"");animations=root.animations||[];}
    if(!root)return;
-   root.name=file.name;root.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true;if(object.material){const materials=Array.isArray(object.material)?object.material:[object.material];for(const material of materials){material.side=THREE.DoubleSide;material.needsUpdate=true;}}}});
+   root.name=file.name;root.traverse(object=>{object.userData.nyxAssetId=item.id;if(object.isMesh){object.userData.nyxAssetId=item.id;object.castShadow=true;object.receiveShadow=true;if(object.material){const materials=Array.isArray(object.material)?object.material:[object.material];for(const material of materials){material.side=THREE.DoubleSide;material.needsUpdate=true;}}}});
    const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
    root.position.x+=loaded.length*(Math.max(size.x,size.z,1)+2)-center.x;root.position.y-=bounds.min.y;root.position.z-=center.z;
    scene.add(root);loaded.push(root);
@@ -66,14 +66,36 @@ export default function Game3DAssetPreview({assets=[]}){
    const boneCount=loaded.reduce((sum,root)=>{let count=0;root.traverse(object=>{if(object.isBone)count++;});return sum+count;},0);
    setStatus(loaded.length+" model(s) rendered · "+boneCount+" skeleton bone(s) detected · "+mixers.length+" animated model(s).");
   }).catch(error=>{if(!disposed)setStatus("3D import error: "+(error?.message||"The selected model could not be rendered."));});
+  const pickVertex=event=>{
+   if(!event.shiftKey)return;
+   const rect=renderer.domElement.getBoundingClientRect();
+   pointer.x=((event.clientX-rect.left)/Math.max(1,rect.width))*2-1;
+   pointer.y=-((event.clientY-rect.top)/Math.max(1,rect.height))*2+1;
+   raycaster.setFromCamera(pointer,camera);
+   const hit=raycaster.intersectObjects(loaded,true)[0];
+   if(!hit?.object?.geometry?.getAttribute?.("position")||!hit.face)return;
+   const mesh=hit.object,position=mesh.geometry.getAttribute("position"),indices=[hit.face.a,hit.face.b,hit.face.c];
+   let bestIndex=indices[0],bestDistance=Infinity;
+   for(const index of indices){
+    const vertex=new THREE.Vector3();
+    if(mesh.isSkinnedMesh)mesh.getVertexPosition(index,vertex);else vertex.fromBufferAttribute(position,index);
+    vertex.applyMatrix4(mesh.matrixWorld);
+    const distance=vertex.distanceToSquared(hit.point);
+    if(distance<bestDistance){bestDistance=distance;bestIndex=index;}
+   }
+   const selected={assetId:mesh.userData.nyxAssetId||mesh.parent?.userData?.nyxAssetId||"",meshName:mesh.name||"Mesh",vertexIndex:bestIndex,position:{x:hit.point.x,y:hit.point.y,z:hit.point.z}};
+   setStatus("Selected "+selected.meshName+" vertex #"+selected.vertexIndex+" · use the rig editor to paint its bone influences.");
+   onVertexPick(selected);
+  };
+  renderer.domElement.addEventListener("pointerdown",pickVertex);
   const clock=new THREE.Clock();
   const animate=()=>{if(disposed)return;frame=requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),.05);for(const mixer of mixers)mixer.update(delta);controls.update();renderer.render(scene,camera);};
   animate();
-  return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener("resize",resize);controls.dispose();for(const root of loaded)disposeObject(root);for(const mixer of mixers)mixer.stopAllAction();mixersRef.current=[];for(const url of urls.values())URL.revokeObjectURL(url);renderer.dispose();renderer.domElement.remove();};
- },[assets]);
+  return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener("resize",resize);renderer.domElement.removeEventListener("pointerdown",pickVertex);controls.dispose();for(const root of loaded)disposeObject(root);for(const mixer of mixers)mixer.stopAllAction();mixersRef.current=[];for(const url of urls.values())URL.revokeObjectURL(url);renderer.dispose();renderer.domElement.remove();};
+ },[assets,onVertexPick]);
  return <section style={{margin:"12px 0",border:"1px solid #49365f",borderRadius:12,padding:12}}>
   <strong>Imported 3D model preview</strong>
-  <p>Real WebGL rendering through Three.js. GLB/glTF skeletal meshes and animation clips use the model’s actual skin and rig; OBJ and FBX use their compatible importers.</p>
+  <p>Real WebGL rendering through Three.js. Shift-click a point on an imported model to select its nearest vertex, then assign bone weights in the rig editor. GLB/glTF skeletal animations play in this preview.</p>
   <div ref={hostRef} style={{width:"100%",height:360,minHeight:240,overflow:"hidden",borderRadius:10,background:"#0b0712"}}/>
   <div className="nyx-game-grid" style={{marginTop:8}}>
    <div><label><input type="checkbox" checked={playing} onChange={e=>setPlaying(e.target.checked)}/> Play model animations</label></div>
