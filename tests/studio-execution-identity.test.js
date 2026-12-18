@@ -123,7 +123,7 @@ test("NYX CORE reports provider failures without fabricating production", async 
  const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
  assert.match(core, /if \(error\.status === 413\) return false/);
  assert.doesNotMatch(core, /if \(error\.status === 429/);
- assert.match(core, /NYX could not produce a valid semantic execution plan/);
+ assert.match(core, /NYX's AI planner responded, but its execution plan was invalid/);
  assert.match(core, /No studio work was started/);
  assert.doesNotMatch(core, /nyx-deterministic-work-order-v1/);
 });
