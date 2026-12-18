@@ -57,11 +57,13 @@ Deno.serve(async (req) => {
 
   socket.onopen = () => send(socket, { type: "connected", protocol: "nyx-game-v1", userId: auth.user.id });
   socket.onmessage = async (message) => {
+    let requestId: string | null = null;
     try {
       if (typeof message.data !== "string" || encoder.encode(message.data).byteLength > MAX_FRAME_BYTES) {
         send(socket, { type: "error", code: "FRAME_TOO_LARGE" }); return;
       }
       const msg = safeJson(JSON.parse(message.data));
+      requestId = typeof msg.requestId === "string" ? msg.requestId : null;
       const action = String(msg.action || "");
       const payload = safeJson(msg.payload);
       let result: any;
@@ -106,10 +108,10 @@ Deno.serve(async (req) => {
         if (action === "input") await publish(roomId, "game-input", data);
         if (action === "leave") { roomId = null; roomCodeValue = null; }
       }
-      send(socket, { type: "result", requestId: msg.requestId || null, action, data: result });
+      send(socket, { type: "result", requestId, action, data: result });
     } catch (error) {
       const message = error instanceof Error ? error.message : "GAME_SERVER_ERROR";
-      send(socket, { type: "error", requestId: msg.requestId || null, code: message.slice(0, 100) });
+      send(socket, { type: "error", requestId, code: message.slice(0, 100) });
     }
   };
   socket.onerror = () => { try { socket.close(1011, "Socket error"); } catch {} };
