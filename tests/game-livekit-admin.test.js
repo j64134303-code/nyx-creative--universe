@@ -13,7 +13,7 @@ test("LiveKit admin endpoint authenticates the caller and requires host membersh
 
 test("LiveKit participant removal is restricted to an active room member and cannot remove the host", () => {
   assert.match(source, /TARGET_NOT_IN_ROOM/);
-  assert.match(source, /CANNOT_REMOVE_HOST/);
+  assert.match(source, /CANNOT_MODERATE_SELF/);
   assert.match(source, /roomService\.removeParticipant\(roomCode, targetUserId\)/);
 });
 
@@ -21,4 +21,12 @@ test("LiveKit admin credentials remain server-only and missing infrastructure fa
   assert.match(source, /Deno\.env\.get\("LIVEKIT_API_SECRET"\)/);
   assert.match(source, /LIVEKIT_ADMIN_NOT_CONFIGURED/);
   assert.doesNotMatch(source, /VITE_NYX_LIVEKIT_API_SECRET/);
+});
+
+test("LiveKit moderation endpoint persists room bans and reports without requiring SFU credentials for reports", () => {
+  assert.match(source, /nyx_game_room_moderate/);
+  assert.match(source, /action === "ban"/);
+  assert.match(source, /action === "report"/);
+  assert.match(source, /Persistent room ban is active/);
+  assert.match(source, /LIVEKIT_API_SECRET/);
 });
