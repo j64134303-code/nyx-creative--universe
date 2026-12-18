@@ -249,3 +249,14 @@ test("3D standalone runtime streams deterministic terrain in bounded 16-cell chu
   const end = html.indexOf("</script>", start);
   assert.doesNotThrow(() => new Function(html.slice(start, end)), "chunk-streaming 3D runtime must parse");
 });
+
+
+test("3D rig editor exposes quaternion, scale and normalized vertex influence authoring", async () => {
+  const editor = await readFile(new URL("../src/studios/Game3DRigEditor.jsx", import.meta.url), "utf8");
+  const skeleton = await readFile(new URL("../src/studios/Game3DSkeletonSystem.js", import.meta.url), "utf8");
+  assert.match(editor, /Quaternion/);
+  assert.match(editor, /Rest scale/);
+  assert.match(editor, /Vertex skin-weight authoring/);
+  assert.match(editor, /normalizeGame3DSkinWeights/);
+  assert.match(skeleton, /skinWeights/);
+});
