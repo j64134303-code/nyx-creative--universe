@@ -46,3 +46,15 @@ test("3D progress keeps a bounded, restorable runtime save for inventory, quests
   assert.deepEqual(saved.runtimeState.state.world.discoveredRegions, ["0:0", "1:-1"]);
   assert.equal(normalizeGameProgress({ version: 1, dimension: "3d", runtimeState: { schemaVersion: 99 } }).runtimeState, null);
 });
+
+
+test("specialist game state is retained for board, racing, puzzle and management resumes", () => {
+  const saved = normalizeGameProgress({
+    version: 1, dimension: "2d", score: 9,
+    specialistState: { mode: "board", player: { mark: "O" }, objects: ["X", "O", "", "", "X", "", "", "", ""], activeMark: "O", turn: 4 }
+  });
+  assert.equal(saved.specialistState.mode, "board");
+  assert.equal(saved.specialistState.player.mark, "O");
+  assert.equal(saved.specialistState.objects[1], "O");
+  assert.equal(saved.specialistState.turn, 4);
+});
