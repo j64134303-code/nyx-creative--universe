@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const source = await readFile(new URL("../../supabase/functions/nyx-livekit-token/index.ts", import.meta.url), "utf8");
+const source = await readFile(new URL("../supabase/functions/nyx-livekit-token/index.ts", import.meta.url), "utf8");
 
 test("LiveKit token endpoint validates Supabase identity and room membership", () => {
   assert.match(source, /authClient\.auth\.getUser\(accessToken\)/);
