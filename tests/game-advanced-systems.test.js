@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPhysicsWorld3D, createBehaviourTree, GAME_ADVANCED_SYSTEM_CAPABILITIES } from "../src/studios/GameAdvancedSystems.js";
+import { createPhysicsWorld3D, createBehaviourTree, createDestructibleWorld, GAME_ADVANCED_SYSTEM_CAPABILITIES } from "../src/studios/GameAdvancedSystems.js";
 import { createGameRuntime, buildGameRuntimeScript, GAME_RUNTIME_SYSTEMS } from "../src/studios/GameRuntimeSystems.js";
 
 test("3D physics integrates gravity with bounded fixed substeps",()=>{
@@ -58,10 +58,41 @@ test("behaviour trees fail safely for missing handlers and enforce evaluation bu
  assert.ok(GAME_ADVANCED_SYSTEM_CAPABILITIES.includes("3d-raycasting"));
 });
 
+
+test("destructible environments apply resistance, damage, repair and deterministic debris",()=>{
+ const world=createDestructibleWorld({seed:"forest-level"});
+ assert.equal(world.add({id:"gate",type:"structure",maxHealth:100,resistance:2,fragments:3,drops:[{item:"wood",quantity:4}]}).ok,true);
+ const hit=world.damage("gate",80,"player");
+ assert.equal(hit.destroyed,false);
+ assert.equal(hit.health,60);
+ const broken=world.damage("gate",120,"explosion");
+ assert.equal(broken.destroyed,true);
+ assert.equal(broken.event.fragments.length,3);
+ assert.equal(broken.event.drops[0].item,"wood");
+ assert.equal(world.repair("gate",25).object.state,"intact");
+ assert.equal(world.get("gate").health,25);
+ const other=createDestructibleWorld({seed:"forest-level"});
+ other.add({id:"gate",maxHealth:100,fragments:3});
+ const same=other.damage("gate",100);
+ assert.deepEqual(broken.event.fragments.map(f=>[f.vx,f.vy,f.vz]),same.event.fragments.map(f=>[f.vx,f.vy,f.vz]));
+});
+test("destructible world area damage respects radius and object bounds",()=>{
+ const world=createDestructibleWorld();
+ world.add({id:"near",x:1,maxHealth:50});
+ world.add({id:"far",x:20,maxHealth:50});
+ const result=world.damageRadius({x:0,y:0,z:0},5,20);
+ assert.equal(result.results.length,1);
+ assert.equal(world.get("near").health,30);
+ assert.equal(world.get("far").health,50);
+});
+
 test("game runtime exposes 3D physics and behaviour-tree systems to every game project",()=>{
  const game=createGameRuntime({spec:{brief:"A 3D physics action game with intelligent enemy AI."}});
  assert.ok(game.systems.includes("physics-3d"));
  assert.ok(game.systems.includes("behaviour-trees"));
+ assert.ok(game.systems.includes("destructible-world"));
+ const destructibles=game.createDestructibleWorld();
+ assert.equal(destructibles.add({id:"crate"}).ok,true);
  const physics=game.createPhysicsWorld3D({gravityY:0});
  assert.equal(physics.addBody({id:"player"}).ok,true);
  assert.equal(game.createBehaviourTree({root:"root",nodes:{root:{type:"succeed"}}}).evaluate().status,"success");
@@ -70,5 +101,6 @@ test("game runtime exposes 3D physics and behaviour-tree systems to every game p
  const script=buildGameRuntimeScript();
  assert.ok(script.includes("const createPhysicsWorld3D="));
  assert.ok(script.includes("const createBehaviourTree="));
+ assert.ok(script.includes("const createDestructibleWorld="));
  assert.doesNotThrow(()=>new Function(script),"standalone runtime export must parse without duplicate declarations");
 });
