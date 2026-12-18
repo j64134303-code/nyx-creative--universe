@@ -16,7 +16,7 @@ export function normalizeGameProgress(input, expectedDimension = "") {
     version: 1,
     dimension: input.dimension,
     score: Math.max(0, Math.floor(finite(input.score, 0, 0, 100000000))),
-    health: Math.max(0, finite(input.health, 100, 0, 1000000)),
+    health: Math.max(0, finite(input.health, input.dimension === "2d" ? 3 : 100, 0, input.dimension === "2d" ? 3 : 100)),
     ended: input.ended === true,
     frame: Math.max(0, Math.floor(finite(input.frame, 0, 0, 1000000000))),
     player: point(input.player),
