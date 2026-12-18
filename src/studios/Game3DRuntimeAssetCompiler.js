@@ -62,11 +62,11 @@ function extractMeshVertices(mesh, normalizationMatrix) {
   return output;
 }
 
-export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings = []) {
+export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings = [], meshIndex = null) {
   if (!mesh?.isSkinnedMesh || !mesh.skeleton?.bones?.length) return { applied: false, reason: "MESH_NOT_SKINNED" };
   const rig = (Array.isArray(rigs) ? rigs : []).find(item =>
     item?.meshBinding?.assetId === assetId &&
-    (!item.meshBinding.meshName || item.meshBinding.meshName === mesh.name || item.meshBinding.meshName === mesh.parent?.name || item.meshBinding.meshName.endsWith(".gltf") || item.meshBinding.meshName.endsWith(".glb"))
+    (Number.isInteger(item.meshBinding.meshIndex) ? item.meshBinding.meshIndex === meshIndex : (!item.meshBinding.meshName || item.meshBinding.meshName === mesh.name || item.meshBinding.meshName === mesh.parent?.name || /\\.(gltf|glb)$/i.test(item.meshBinding.meshName)))
   );
   if (!rig || !Array.isArray(rig.skinWeights) || !rig.skinWeights.length) return { applied: false, reason: "NO_CUSTOM_WEIGHTS" };
   const position = mesh.geometry?.getAttribute?.("position");
@@ -212,7 +212,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
         root.traverse(object => {
           if (object?.isMesh && object.geometry?.getAttribute?.("position")) meshes.push(object);
         });
-        for (const mesh of meshes) applyGame3DRigWeightsToMesh(mesh, id, options.rigs || [], warnings);
+        for (let meshIndex = 0; meshIndex < meshes.length; meshIndex++) applyGame3DRigWeightsToMesh(meshes[meshIndex], id, options.rigs || [], warnings, meshIndex);
         if (!meshes.length) throw new Error("No renderable triangle meshes were found.");
         if (meshes.length > MAX_MESHES_PER_ASSET) throw new Error("The model contains too many separate meshes for a standalone browser build.");
         const vertexTotal = meshes.reduce((sum, mesh) => sum + meshVertexCount(mesh), 0);
