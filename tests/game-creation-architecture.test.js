@@ -353,3 +353,21 @@ test("board-game local party configuration is normalized to its two-seat rules",
   assert.equal(spec.localPlayMode, "same-device-local-co-op");
   assert.match(buildGamePlayerGuide(spec), /Local co-op/);
 });
+
+test("ordinary thriller case-solving language routes to a playable investigation engine", () => {
+  const spec = createGameProjectSpec({
+    title: "A Case in the Rain",
+    brief: "I want you to make a thriller game about solving a case",
+    platforms: ["browser"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  assert.ok(spec.genres.includes("thriller"));
+  assert.equal(spec.gameMode, "investigation");
+  assert.equal(assessment.browser2DStarterAvailable, true);
+  assert.equal(assessment.requiresEngineAdapter, false);
+});
+test("combined thriller and mystery genre labels route to investigation", () => {
+  const spec = createGameProjectSpec({ genre: "Thriller / Mystery", platforms: ["browser"] });
+  assert.equal(spec.gameMode, "investigation");
+  assert.equal(assessGameBuildRequirements(spec).browser2DStarterAvailable, true);
+});

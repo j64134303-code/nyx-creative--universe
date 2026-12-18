@@ -11,7 +11,8 @@ export const SPECIALIZED_GAME_MODES = Object.freeze([
   { id: "rhythm", label: "Rhythm & music", genreFamilies: ["rhythm", "rhythm-action", "dance", "karaoke"] },
   { id: "management", label: "Management & economy", genreFamilies: ["management", "tycoon", "city-builder", "business-simulation", "farming"] },
   { id: "board", label: "Board & turn-based games", genreFamilies: ["board-game", "tabletop", "dice-game", "turn-based"] },
-  { id: "fighting", label: "Fighting & duels", genreFamilies: ["fighting", "beat-em-up", "arena-combat"] }
+  { id: "fighting", label: "Fighting & duels", genreFamilies: ["fighting", "beat-em-up", "arena-combat"] },
+  { id: "investigation", label: "Mystery & case investigation", genreFamilies: ["mystery", "detective", "thriller", "thriller-mystery", "mystery-thriller", "detective-thriller", "investigation", "crime-thriller"] }
 ]);
 
 export const SPECIALIZED_GAME_MODE_IDS = Object.freeze(SPECIALIZED_GAME_MODES.map(mode => mode.id));
@@ -21,7 +22,56 @@ const escapeHtml = value => clean(value, 300).replace(/&/g, "&amp;").replace(/"/
 
 import { normalizeGameLocalPlayerCount } from "./GameLocalMultiplayer.js";
 
+
+function createInvestigationGameHtml({ title = "The Last Alibi", instructions = "" } = {}) {
+  const safeTitle = escapeHtml(title) || "The Last Alibi";
+  const safeInstructions = escapeHtml(instructions) || "Explore the case, collect evidence, question suspects and make your final deduction.";
+  const data = {
+    locations: [
+      { id:"crime", name:"The Crime Scene", intro:"A storm traps everyone inside Blackthorn Manor. The victim, Elias Vale, was found in his locked study.", clues:[
+        ["broken-watch","A stopped watch","The watch stopped at 9:20, but rainwater inside it suggests it was damaged earlier."],
+        ["muddy-print","A muddy footprint","The print is narrow and has a small crescent cut in the heel."],
+        ["torn-note","A torn note","Only the words 'north stair' and 'before the bell' remain."]
+      ]},
+      { id:"lab", name:"The Forensics Room", intro:"The first tests are ready. Small details are beginning to contradict the witnesses.", clues:[
+        ["ink","Blue-black ink","The note was written with archival ink used in the manor's private office."],
+        ["fiber","Silver thread","A silver thread caught on the study latch matches the lining of a formal coat."]
+      ]},
+      { id:"library", name:"The Old Library", intro:"A hidden panel behind the atlas reveals a route between the library and the study.", clues:[
+        ["hidden-key","A duplicate key","The key has fresh wax in its teeth and fits the study's old lock."],
+        ["ledger","A missing ledger page","A payment was made to erase a debt the night before the murder."]
+      ]}
+    ],
+    suspects: [
+      {id:"mara",name:"Mara Vale — the sister",statement:"I was in the conservatory from nine until the bell. I never entered the study.",detail:"She says she never entered the study, but her silver-threaded coat was repaired this morning."},
+      {id:"owen",name:"Owen Price — the solicitor",statement:"I was in the library reviewing the estate papers. Elias was alive when I left.",detail:"The ledger shows Owen had a financial reason to silence Elias. His shoes do not match the footprint."},
+      {id:"celia",name:"Celia Hart — the housekeeper",statement:"I locked the east corridor after serving tea. I heard the study clock chime.",detail:"Celia knows the old service passages, but the watch was already damaged before the chime."},
+      {id:"drake",name:"Dr. Drake — the physician",statement:"I was in the west wing. I examined the body only after it was discovered.",detail:"The medical notes establish the victim was unconscious before the final bell."},
+      {id:"silas",name:"Silas Reed — the groundskeeper",statement:"I was outside securing the gates during the storm.",detail:"Silas's boots are broad. The narrow print with the crescent heel cut belongs to someone else."}
+    ]
+  };
+  const payload = JSON.stringify({mode:"investigation",title:safeTitle,instructions:safeInstructions,...data}).replace(/</g,"\\u003c");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safeTitle}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0712;color:#f4edf8;font:15px system-ui;padding:16px}main{max-width:900px;margin:auto}h1{font-size:clamp(24px,5vw,38px);margin:0}p{color:#c4b5d0;line-height:1.5}.eyebrow{color:#c49be8;text-transform:uppercase;letter-spacing:.14em;font-size:11px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}.panel{background:#171021;border:1px solid #49365f;border-radius:12px;padding:13px;margin:10px 0}.actions{display:flex;flex-wrap:wrap;gap:8px}button,select{background:#30203e;color:#fff;border:1px solid #80619b;border-radius:9px;padding:11px 13px;min-height:44px;font:inherit}button:disabled{opacity:.45}.primary{background:#65378a}button:focus-visible,select:focus-visible{outline:3px solid #c49be8;outline-offset:2px}.clue{border-left:3px solid #b88be1;padding:8px 10px;margin:8px 0;background:#21172d}.muted{color:#a999b7}.status{font-weight:700;color:#e7c9ff}.hidden{display:none}
+</style></head><body><main><div class="eyebrow">NYX interactive case file</div><h1>${safeTitle}</h1><p id="instructions">${safeInstructions}</p><div class="panel"><div class="grid"><div><span class="muted">Case progress</span><div id="progress" class="status">0 / 7 clues</div></div><div><span class="muted">Investigation status</span><div id="status" class="status">Case open</div></div></div></div>
+<section class="panel"><h2>1. Choose where to investigate</h2><canvas id="caseMap" width="800" height="180" aria-label="Case location map" style="width:100%;height:auto;background:#100b18;border:1px solid #49365f;border-radius:10px"></canvas><p class="muted">Keyboard: press 1, 2 or 3 to visit a location.</p><div id="locations" class="actions"></div><p id="locationText"></p><div id="clues"></div></section>
+<section class="panel"><h2>2. Examine the suspects</h2><div id="suspects" class="grid"></div></section>
+<section class="panel"><h2>3. Build your deduction</h2><p>Use the evidence and witness statements. You need at least four clues before making an accusation.</p><label for="culprit">Who committed the murder?</label><br><select id="culprit"><option value="">Choose a suspect</option></select><br><label for="motive">What was the motive?</label><br><select id="motive"><option value="">Choose a motive</option><option value="inheritance">Inheritance and money</option><option value="blackmail">A secret being exposed</option><option value="revenge">Revenge</option></select><div class="actions"><button id="accuse" class="primary">Make final accusation</button><button id="restart">Restart case</button></div><p id="ending" class="status" aria-live="polite"></p></section>
+</main><script>
+(()=>{const D=${payload},found=new Set(),visited=new Set(),interviewed=new Set();const $=id=>document.getElementById(id);const locations=$("locations"),clues=$("clues"),suspects=$("suspects"),culprit=$("culprit"),map=$("caseMap"),ctx=map.getContext("2d");let ended=false;\nfunction drawMap(){ctx.clearRect(0,0,800,180);ctx.strokeStyle="#76518f";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(135,90);ctx.lineTo(400,90);ctx.lineTo(665,90);ctx.stroke();D.locations.forEach((loc,i)=>{const x=135+i*265;ctx.fillStyle=visited.has(loc.id)?"#b98be5":"#463253";ctx.beginPath();ctx.arc(x,90,24,0,Math.PI*2);ctx.fill();ctx.fillStyle="#fff";ctx.font="bold 16px system-ui";ctx.textAlign="center";ctx.fillText(String(i+1),x,96);ctx.font="13px system-ui";ctx.fillText(loc.name,x,145)});requestAnimationFrame(drawMap)};drawMap();document.addEventListener("keydown",e=>{if(["1","2","3"].includes(e.key))visit(D.locations[Number(e.key)-1]);});
+D.locations.forEach(loc=>{const b=document.createElement("button");b.textContent=loc.name;b.addEventListener("pointerdown",()=>{});b.onclick=()=>visit(loc);locations.appendChild(b)});
+D.suspects.forEach(s=>{const o=document.createElement("option");o.value=s.id;o.textContent=s.name;culprit.appendChild(o);const card=document.createElement("article");card.className="panel";const h=document.createElement("h3");h.textContent=s.name;const p=document.createElement("p");p.textContent=s.statement;const d=document.createElement("p");d.className="muted";d.textContent="Interview detail is locked until you question this suspect.";const b=document.createElement("button");b.textContent="Question suspect";b.onclick=()=>{interviewed.add(s.id);d.textContent=s.detail;b.disabled=true;b.textContent="Interview recorded";update()};card.append(h,p,d,b);suspects.appendChild(card)});
+function update(){$("progress").textContent=found.size+" / 7 clues";$("status").textContent=ended?"Case closed":found.size>=4?"Evidence ready for deduction":"Case open";$("accuse").disabled=found.size<4||ended}
+function visit(loc){if(ended)return;visited.add(loc.id);$("locationText").textContent=loc.intro;clues.replaceChildren();loc.clues.forEach(([id,name,desc])=>{const box=document.createElement("div");box.className="clue";const h=document.createElement("strong");h.textContent=name;const p=document.createElement("p");p.textContent=desc;const b=document.createElement("button");b.textContent=found.has(id)?"Evidence collected":"Collect evidence";b.disabled=found.has(id);b.onclick=()=>{found.add(id);b.textContent="Evidence collected";b.disabled=true;update()};box.append(h,p,b);clues.appendChild(box)});update()}
+$("accuse").onclick=()=>{if(found.size<4||ended)return;const who=culprit.value,motive=$("motive").value;ended=true;if(who==="mara"&&motive==="blackmail"&&found.has("fiber")&&found.has("hidden-key")){$("ending").textContent="CASE SOLVED — Mara used the hidden passage and duplicate key after Elias threatened to expose the secret. Your evidence supports the accusation."}else if(who==="owen"&&motive==="inheritance"){$("ending").textContent="WRONG ACCUSATION — The financial motive is real, but the physical evidence contradicts Owen's alibi. The case remains unresolved."}else{$("ending").textContent="INCONCLUSIVE — Your accusation does not fit the full evidence. Restart and compare the clues before deciding."}$("accuse").disabled=true;$("status").textContent="Case closed"};
+$("restart").onclick=()=>location.reload();visit(D.locations[0]);update();
+})();
+</script></body></html>`;
+}
+
 export function createSpecializedGameHtml({ title = "NYX Game", mode = "puzzle", instructions = "", localPlayers = 1 } = {}) {
+  if (mode === "investigation") return createInvestigationGameHtml({ title, instructions });
   if (!SPECIALIZED_GAME_MODE_IDS.includes(mode)) throw new Error("Unsupported specialized game mode: " + mode);
   const config = {
     title: escapeHtml(title) || "NYX Game",
