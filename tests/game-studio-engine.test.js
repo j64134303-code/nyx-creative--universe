@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
 import { createGameSceneBlueprint, addGameSceneObject, updateGameSceneObject, removeGameSceneObject, validateGameSceneBlueprint } from "../src/studios/GameSceneBuilder.js";
-import { createGameProjectSpec } from "../src/studios/GameCreationArchitecture.js";
+import { createGameProjectSpec, buildGamePublishingPlan } from "../src/studios/GameCreationArchitecture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameHtml, buildGameFile, GAME_MODES } from "../src/studios/GameStudioEngine.js";
@@ -362,4 +362,17 @@ test("Game Studio uses a host-authorized LiveKit admin endpoint for SFU particip
   assert.match(workspace, /Viewer removed from the SFU and hidden locally/);
   assert.match(admin, /HOST_ONLY_ACTION/);
   assert.match(admin, /roomService\.removeParticipant\(roomCode, targetUserId\)/);
+});
+
+test("Game Studio publishing targets and monetization selections feed the saved distribution plan", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  const spec = createGameProjectSpec({ title: "Cross Platform Quest", targetPlatforms: ["browser", "android", "windows"], monetization: ["premium purchase", "optional purchases"] });
+  const plan = buildGamePublishingPlan(spec);
+  assert.match(workspace, /nyx-game-publish-platforms/);
+  assert.match(workspace, /targetPlatforms,monetization/);
+  assert.match(plan, /itch\.io/);
+  assert.match(plan, /Google Play/);
+  assert.match(plan, /Steam/);
+  assert.match(plan, /premium purchase/);
+  assert.match(plan, /optional purchases/);
 });
