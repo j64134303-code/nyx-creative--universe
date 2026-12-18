@@ -257,13 +257,16 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
       clearTimeout(progressTimerRef.current);
       progressTimerRef.current = window.setTimeout(() => { void persistGameProgress(selected); }, 4000);
     };
+    const syncWhenOnline = () => { if (progressRef.current) void persistGameProgress(selected); };
     const flushWhenHidden = () => { if (document.visibilityState === "hidden") { clearTimeout(progressTimerRef.current); void persistGameProgress(selected); } };
     const flushOnPageHide = () => { clearTimeout(progressTimerRef.current); void persistGameProgress(selected); };
     window.addEventListener("message", receiveProgress);
+    window.addEventListener("online", syncWhenOnline);
     document.addEventListener("visibilitychange", flushWhenHidden);
     window.addEventListener("pagehide", flushOnPageHide);
     return () => {
       window.removeEventListener("message", receiveProgress);
+      window.removeEventListener("online", syncWhenOnline);
       document.removeEventListener("visibilitychange", flushWhenHidden);
       window.removeEventListener("pagehide", flushOnPageHide);
       clearTimeout(progressTimerRef.current);
