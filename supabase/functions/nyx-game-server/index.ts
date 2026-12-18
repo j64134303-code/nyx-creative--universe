@@ -1,11 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const corsHeaders = { "Access-Control-Allow-Origin": "https://nyx-creative--universe.pages.dev", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Vary": "Origin" };
 
-const URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const admin = createClient(URL, SERVICE, { auth: { autoRefreshToken: false, persistSession: false } });
-const authClient = createClient(URL, ANON, { auth: { autoRefreshToken: false, persistSession: false } });
+const admin = createClient(SUPABASE_URL, SERVICE, { auth: { autoRefreshToken: false, persistSession: false } });
+const authClient = createClient(SUPABASE_URL, ANON, { auth: { autoRefreshToken: false, persistSession: false } });
 const encoder = new TextEncoder();
 const MAX_FRAME_BYTES = 4096;
 
@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
   if (req.method === "GET" && new URL(req.url).pathname.endsWith("/health")) {
     return Response.json({ success: true, service: "nyx-game-server", status: "active", protocol: "nyx-game-v1", capabilities: ["authenticated-rooms", "persistent-membership", "private-realtime-broadcast", "validated-input-relay", "room-chat", "server-authoritative-player-movement"] }, { headers: { "Cache-Control": "no-store" } });
   }
-  if (!URL || !ANON || !SERVICE) return fail("Game server configuration is incomplete.", 503);
+  if (!SUPABASE_URL || !ANON || !SERVICE) return fail("Game server configuration is incomplete.", 503);
   const origin = req.headers.get("origin");
   const originAllowed = !origin || origin === "https://nyx-creative--universe.pages.dev" || origin === "https://nyx-creative-universe.pages.dev" || /^https:\/\/[a-z0-9-]+\.nyx-creative--universe\.pages\.dev$/i.test(origin);
   if (!originAllowed) return fail("Origin is not allowed.", 403);
