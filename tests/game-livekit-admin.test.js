@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("../supabase/functions/nyx-livekit-admin/index.ts", import.meta.url), "utf8");
+const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
 const migration = await readFile(new URL("../supabase/migrations/20261218190000_nyx_game_persistent_moderation.sql", import.meta.url), "utf8");
 
 test("LiveKit admin endpoint authenticates the caller and requires host membership", () => {
@@ -38,4 +39,11 @@ test("Persistent moderation migration blocks rejoining banned players and stores
   assert.match(migration, /nyx_game_reject_banned_member/);
   assert.match(migration, /ROOM_BANNED/);
   assert.match(migration, /HOST_ONLY_ACTION/);
+});
+
+test("Game Studio exposes persistent room bans and host report review controls", () => {
+  assert.match(workspace, /action:"ban"/);
+  assert.match(workspace, /action:"report"/);
+  assert.match(workspace, /action:"list_reports"/);
+  assert.match(workspace, /Mark reviewed/);
 });
