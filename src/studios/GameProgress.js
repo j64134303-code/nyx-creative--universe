@@ -73,7 +73,8 @@ export function normalizeGameProgress(input, expectedDimension = "") {
     })) : [],
     collected: Array.isArray(input.collected) ? [...new Set(input.collected.map(value => String(value).slice(0, 100)).filter(Boolean))].slice(0, MAX_COLLECTION_ITEMS) : [],
     localPlayers: Array.isArray(input.localPlayers) ? input.localPlayers.slice(0, 7).map(point).filter(Boolean) : [],
-    runtimeState: normalizeRuntimeSave(input.runtimeState)
+    runtimeState: normalizeRuntimeSave(input.runtimeState),
+    specialistState: isRecord(input.specialistState) ? (() => { try { return JSON.parse(JSON.stringify(input.specialistState)); } catch { return null; } })() : null
   };
   let serialized;
   try { serialized = JSON.stringify(progress); } catch { return null; }
