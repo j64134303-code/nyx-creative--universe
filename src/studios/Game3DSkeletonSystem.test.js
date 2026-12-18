@@ -71,7 +71,7 @@ test("skeleton rigs preserve bounded vertex skin weights and normalize influence
 test("skeletons preserve imported mesh bindings, joint constraints and retargeted clips",()=>{
  const source=createGame3DSkeleton({id:"bound-rig",bones:rig.bones,meshBinding:{assetId:"hero.glb",meshName:"HeroMesh",skinIndex:0},constraints:[{id:"head-limit",boneId:"head",type:"rotation-limit",min:{x:-30,y:-45,z:-20},max:{x:30,y:45,z:20}}],retargetedClips:[{id:"wave",duration:1,tracks:[]}]});
  const restored=createGame3DSkeleton(source);
- assert.deepEqual(restored.meshBinding,{assetId:"hero.glb",meshName:"HeroMesh",skinIndex:0});
+ assert.deepEqual(restored.meshBinding,{assetId:"hero.glb",meshName:"HeroMesh",skinIndex:0,meshIndex:null});
  assert.equal(restored.constraints.length,1);
  assert.equal(restored.retargetedClips[0].id,"wave");
  assert.equal(validateGame3DSkeleton(restored).valid,true);
