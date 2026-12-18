@@ -227,3 +227,13 @@ test("the core game runtime exposes the integrated simulation and standalone scr
   assert.equal(simulation.addBody({id:"runtime-player"}).ok,true);
   assert.match(buildGameRuntimeScript(),/const createGameSimulation=/);
 });
+
+test("2D and 3D games respond to Play Station pause, resume and restart controls",()=>{
+ const twoD=createGameHtml({mode:"topdown"});
+ const threeD=createGame3DHtml({title:"Play Station 3D"});
+ for(const html of [twoD,threeD]){
+  assert.match(html,/NYX_GAME_PAUSE/);
+  assert.match(html,/NYX_GAME_RESUME/);
+  assert.match(html,/NYX_GAME_RESTART/);
+ }
+});
