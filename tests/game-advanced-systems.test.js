@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createPhysicsWorld3D, createBehaviourTree, GAME_ADVANCED_SYSTEM_CAPABILITIES } from "../src/studios/GameAdvancedSystems.js";
+import { createGameRuntime, buildGameRuntimeScript, GAME_RUNTIME_SYSTEMS } from "../src/studios/GameRuntimeSystems.js";
 
 test("3D physics integrates gravity with bounded fixed substeps",()=>{
  const world=createPhysicsWorld3D({gravityY:-10,fixedStep:.1,maxSubsteps:3});
@@ -55,4 +56,18 @@ test("behaviour trees fail safely for missing handlers and enforce evaluation bu
  const bounded=createBehaviourTree({root:"root",maxSteps:2,nodes:{root:{type:"sequence",children:["a","b"]},a:{type:"succeed"},b:{type:"succeed"}}}).evaluate();
  assert.equal(bounded.reason,"step-budget-exceeded");
  assert.ok(GAME_ADVANCED_SYSTEM_CAPABILITIES.includes("3d-raycasting"));
+});
+
+test("game runtime exposes 3D physics and behaviour-tree systems to every game project",()=>{
+ const game=createGameRuntime({spec:{brief:"A 3D action game with intelligent enemy AI."}});
+ assert.ok(game.systems.includes("physics-3d"));
+ assert.ok(game.systems.includes("behaviour-trees"));
+ const physics=game.createPhysicsWorld3D({gravityY:0});
+ assert.equal(physics.addBody({id:"player"}).ok,true);
+ assert.equal(game.createBehaviourTree({root:"root",nodes:{root:{type:"succeed"}}}).evaluate().status,"success");
+ assert.ok(game.getAdvancedSystemCapabilities().includes("3d-raycasting"));
+ assert.ok(GAME_RUNTIME_SYSTEMS.some(item=>item.id==="physics-3d"&&item.runtime===true));
+ const script=buildGameRuntimeScript();
+ assert.ok(script.includes("const createPhysicsWorld3D="));
+ assert.ok(script.includes("const createBehaviourTree="));
 });
