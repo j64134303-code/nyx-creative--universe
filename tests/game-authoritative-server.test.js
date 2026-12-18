@@ -23,6 +23,7 @@ test("authoritative state is subscribed, forwarded to the 3D frame and reconcile
  assert.match(transport,/event: "game-state"/);
  assert.match(transport,/message\.data\?\.roomId && \["create", "join"\]\.includes\(message\.action\)/);
  assert.match(transport,/restoringRoom/);
+ assert.match(transport,/ownPlayer\?\.lastInputSequence/);
  assert.match(workspace,/NYX_GAME_REMOTE_STATE/);
  assert.match(engine,/NYX_GAME_REMOTE_STATE/);
  assert.match(engine,/runtime\.movePlayer\(x-player\.x,z-player\.z\)/);
