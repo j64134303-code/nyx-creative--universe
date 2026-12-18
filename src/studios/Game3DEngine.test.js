@@ -19,6 +19,19 @@ test("3D standalone export keeps mobile controls and a clear WebGL fallback", ()
   assert.match(html, /aria-label="Playable 3D game prototype"/);
 });
 
+test("imported 3D scene objects preserve creator-authored rotation in standalone runtime transforms", () => {
+  const html = createGame3DHtml({
+    scene: { objects: [{
+      id: "rotated-ship", type: "model", assetId: "ship",
+      x: 1, y: 2, z: 3, scaleX: 1, scaleY: 1, scaleZ: 1,
+      rotationX: 15, rotationY: 35, rotationZ: 5
+    }] },
+    runtimeAssets: { version: 1, assets: [{ id: "ship", meshes: [] }] }
+  });
+  assert.match(html, /function model\\(x,y,z,sx,sy,sz,rx=0,ry=0,rz=0\\)/);
+  assert.match(html, /model\\(o\\.x,o\\.y,o\\.z,o\\.scaleX,o\\.scaleY,o\\.scaleZ,o\\.rotationX\\|\\|0,o\\.rotationY\\|\\|0,o\\.rotationZ\\|\\|0\\)/);
+});
+
 test("generated 3D inline runtime is syntactically valid JavaScript", () => {
   const html = createGame3DHtml({ title: "Syntax Check" });
   const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
