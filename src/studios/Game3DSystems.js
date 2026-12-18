@@ -173,3 +173,39 @@ export function computeGame3DAudioAttenuation(listener={},source={},options={}) 
  const normalized=clamp((distance-min)/(max-min),0,1);
  return {distance,volume:distance<=min?1:Math.pow(1-normalized,rolloff),pan:distance===0?0:clamp(dx/Math.max(distance,.001),-1,1),audible:distance<=max};
 }
+
+/** Lightweight deterministic ground-vehicle controller for renderer/physics adapters. */
+export function createGame3DVehicleController(options={}) {
+ const config={mass:clamp(options.mass??1200,100,100000),acceleration:clamp(options.acceleration??18,.1,200),braking:clamp(options.braking??28,.1,300),maxSpeed:clamp(options.maxSpeed??55,1,500),steering:clamp(options.steering??2,.1,8),drag:clamp(options.drag??.8,0,20),reverseSpeed:clamp(options.reverseSpeed??10,1,100)};
+ function step(state={},input={},dt=1/60){
+  const delta=clamp(dt,0,.1),speed=Number(state.speed)||0,yaw=Number(state.yaw)||0;
+  const throttle=clamp(input.throttle??0,-1,1),brake=clamp(input.brake??0,0,1),steer=clamp(input.steer??0,-1,1);
+  let nextSpeed=speed;
+  if(throttle>=0)nextSpeed+=throttle*config.acceleration*delta;
+  else nextSpeed+=throttle*config.braking*delta;
+  if(brake>0)nextSpeed-=Math.sign(nextSpeed)*config.braking*brake*delta;
+  nextSpeed-=nextSpeed*config.drag*delta;
+  nextSpeed=clamp(nextSpeed,-config.reverseSpeed,config.maxSpeed);
+  const nextYaw=yaw+steer*config.steering*delta*(.25+Math.min(1,Math.abs(nextSpeed)/12));
+  return {x:(Number(state.x)||0)+Math.sin(nextYaw)*nextSpeed*delta,y:Number(state.y)||0,z:(Number(state.z)||0)+Math.cos(nextYaw)*nextSpeed*delta,yaw:nextYaw,speed:nextSpeed};
+ }
+ return Object.freeze({step,config:Object.freeze(config)});
+}
+/** Follow/orbit camera target solver with explicit modes and smoothing. */
+export function createGame3DCameraRig(options={}) {
+ const mode=["first-person","third-person","top-down","isometric","side","free","cinematic","vr"].includes(options.mode)?options.mode:"third-person";
+ const distance=clamp(options.distance??9,1,1000),height=clamp(options.height??3,0,500),smoothing=clamp(options.smoothing??8,.1,40);
+ let position=null,yaw=Number(options.yaw)||0,pitch=Number(options.pitch)||.35;
+ function update(target={},input={},dt=1/60){
+  yaw+=clamp(input.orbitX??0,-10,10);pitch=clamp(pitch+clamp(input.orbitY??0,-10,10),-.2,1.45);
+  const d=mode==="first-person"?1.2:mode==="top-down"?distance*1.4:distance;
+  const desired=mode==="first-person"?{x:(Number(target.x)||0),y:(Number(target.y)||0)+1.55,z:(Number(target.z)||0)}:
+   mode==="top-down"?{x:(Number(target.x)||0),y:(Number(target.y)||0)+d,z:(Number(target.z)||0)}:
+   mode==="side"?{x:(Number(target.x)||0)+d,y:(Number(target.y)||0)+height,z:(Number(target.z)||0)}:
+   {x:(Number(target.x)||0)-Math.sin(yaw)*Math.cos(pitch)*d,y:(Number(target.y)||0)+height+Math.sin(pitch)*d,z:(Number(target.z)||0)-Math.cos(yaw)*Math.cos(pitch)*d};
+  const alpha=1-Math.exp(-smoothing*clamp(dt,0,.25));
+  position=position?{x:position.x+(desired.x-position.x)*alpha,y:position.y+(desired.y-position.y)*alpha,z:position.z+(desired.z-position.z)*alpha}:desired;
+  return {mode,position:{...position},lookAt:{x:Number(target.x)||0,y:Number(target.y)||0,z:Number(target.z)||0},yaw,pitch};
+ }
+ return Object.freeze({update,get mode(){return mode;},reset:()=>{position=null;}});
+}
