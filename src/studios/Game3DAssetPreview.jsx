@@ -49,7 +49,7 @@ export default function Game3DAssetPreview({assets=[],onVertexPick=()=>{}}){
    }else if(ext==="obj")root=objLoader.parse(await file.text());
    else if(ext==="fbx"){root=fbxLoader.parse(await file.arrayBuffer(),"");animations=root.animations||[];}
    if(!root)return;
-   root.name=file.name;root.traverse(object=>{object.userData.nyxAssetId=item.id;if(object.isMesh){object.userData.nyxAssetId=item.id;object.castShadow=true;object.receiveShadow=true;if(object.material){const materials=Array.isArray(object.material)?object.material:[object.material];for(const material of materials){material.side=THREE.DoubleSide;material.needsUpdate=true;}}}});
+   root.name=file.name;let meshIndex=0;root.traverse(object=>{object.userData.nyxAssetId=item.id;if(object.isMesh){object.userData.nyxAssetId=item.id;object.userData.nyxMeshIndex=meshIndex++;object.castShadow=true;object.receiveShadow=true;if(object.material){const materials=Array.isArray(object.material)?object.material:[object.material];for(const material of materials){material.side=THREE.DoubleSide;material.needsUpdate=true;}}}});
    const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
    root.position.x+=loaded.length*(Math.max(size.x,size.z,1)+2)-center.x;root.position.y-=bounds.min.y;root.position.z-=center.z;
    scene.add(root);loaded.push(root);
@@ -83,7 +83,7 @@ export default function Game3DAssetPreview({assets=[],onVertexPick=()=>{}}){
     const distance=vertex.distanceToSquared(hit.point);
     if(distance<bestDistance){bestDistance=distance;bestIndex=index;}
    }
-   const selected={assetId:mesh.userData.nyxAssetId||mesh.parent?.userData?.nyxAssetId||"",meshName:mesh.name||"Mesh",vertexIndex:bestIndex,position:{x:hit.point.x,y:hit.point.y,z:hit.point.z}};
+   const selected={assetId:mesh.userData.nyxAssetId||mesh.parent?.userData?.nyxAssetId||"",meshName:mesh.name||mesh.parent?.name||"Mesh",meshIndex:mesh.userData.nyxMeshIndex,vertexIndex:bestIndex,position:{x:hit.point.x,y:hit.point.y,z:hit.point.z}};
    setStatus("Selected "+selected.meshName+" vertex #"+selected.vertexIndex+" · use the rig editor to paint its bone influences.");
    onVertexPick(selected);
   };
