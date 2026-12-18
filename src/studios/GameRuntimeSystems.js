@@ -34,7 +34,7 @@ export const GAME_RUNTIME_SYSTEMS = Object.freeze([
   { id: "status-effects", label: "Timed player effects and periodic health changes", runtime: true },
   { id: "save-and-restore", label: "Versioned save, validation and restore", runtime: true },
   { id: "rendering-and-assets", label: "3D rendering, imported assets, rigging and animation", runtime: false },
-
+  { id: "online-authority", label: "Authoritative multiplayer, matchmaking and anti-cheat", runtime: false }
 ]);
 
 export function inferGameRuntimeSystems(spec = {}) {
@@ -50,6 +50,8 @@ export function inferGameRuntimeSystems(spec = {}) {
   if (has(/combat|fight|enemy|battle|damage|weapon|shooter|defend|protect.*from/) || capabilities.combat) systems.push("health-and-combat");
   if (has(/npc|villager|enemy|creature|companion|ally|character|avatar|monster/) || capabilities.narrative || capabilities.openWorld) systems.push("npc-state-machines", "character-blueprints");
   if (capabilities.physics2D || spec.physics?.dimension === 2 || has(/2d platformer|2d physics|two-dimensional|platformer|top.?down 2d|2d collision/)) systems.push("physics-2d");
+  if (capabilities.physics3D || spec.physics?.dimension === 3 || has(/3d physics|three-dimensional physics|rigid.?body|raycast|3d collision/)) systems.push("physics-3d");
+  if (capabilities.behaviourTrees || capabilities.advancedAI || has(/behavio[u]?r tree|advanced ai|intelligent (?:enemy|npc|character) ai|tactical ai/)) systems.push("behaviour-trees");
   if (has(/vehicle|car|truck|motorbike|drive|race|aircraft|boat|spaceship/) || capabilities.vehicles) systems.push("vehicle-kinematics");
   if (has(/trade|trading|merchant|shop|economy|currency|buy|sell|market/)) systems.push("economy-and-trading");
   if (has(/base.?building|build structures|build a base|construct|construction|city.?builder|settlement|place structures/)) systems.push("building-and-placement");
