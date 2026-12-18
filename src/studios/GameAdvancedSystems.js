@@ -8,7 +8,7 @@ export function createPhysicsWorld3D(options={}) {
   const gravity={x:finite(options.gravityX,0),y:finite(options.gravityY,-9.81),z:finite(options.gravityZ,0)};
   const fixedStep=clamp(finite(options.fixedStep,1/60),1/240,1/10);
   const maxSubsteps=clamp(Math.floor(finite(options.maxSubsteps,8)),1,16);
-  const bodies=new Map(); let accumulator=0,tick=0,lastContacts=[];
+  const bodies=new Map(),joints=new Map(); let accumulator=0,tick=0,lastContacts=[];
   const extents=b=>({x:b.width/2,y:b.height/2,z:b.depth/2});
   const overlap=(a,b)=>Math.abs(a.x-b.x)<(a.width+b.width)/2&&Math.abs(a.y-b.y)<(a.height+b.height)/2&&Math.abs(a.z-b.z)<(a.depth+b.depth)/2;
   function addBody(spec={}) {
@@ -23,6 +23,33 @@ export function createPhysicsWorld3D(options={}) {
       gravityScale:clamp(finite(spec.gravityScale,1),-10,10),damping:clamp(finite(spec.damping,0),0,1)
     };
     bodies.set(id,body);return {ok:true,body:advancedClone({...body,mass:Number.isFinite(body.mass)?body.mass:null})};
+  }
+  function addJoint(spec={}) {
+    const id=clean(spec.id),aId=clean(spec.a),bId=clean(spec.b);
+    if(!id||joints.has(id)||aId===bId||!bodies.has(aId)||!bodies.has(bId))return {ok:false,reason:"invalid-joint-or-body"};
+    const type=["distance","spring","fixed"].includes(spec.type)?spec.type:"distance";
+    const a=bodies.get(aId),b=bodies.get(bId);
+    const restLength=clamp(finite(spec.restLength,Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z)),0,100000);
+    const joint={id,a:aId,b:bId,type,restLength,stiffness:clamp(finite(spec.stiffness,.8),0,1),damping:clamp(finite(spec.damping,.08),0,1),collideConnected:spec.collideConnected===true};
+    joints.set(id,joint);return {ok:true,joint:{...joint}};
+  }
+  function removeJoint(id){return joints.delete(clean(id));}
+  function solveJoints(dt) {
+    for(const joint of joints.values()){
+      const a=bodies.get(joint.a),b=bodies.get(joint.b);if(!a||!b)continue;
+      const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,length=Math.hypot(dx,dy,dz);if(length<1e-8)continue;
+      const ia=a.static?0:1/a.mass,ib=b.static?0:1/b.mass,total=ia+ib;if(!total)continue;
+      const error=length-joint.restLength,ratio=joint.type==="spring"?joint.stiffness*Math.min(1,dt*60):joint.stiffness;
+      if(joint.type==="fixed"||joint.type==="distance"||joint.type==="spring"){
+        const correction=error*ratio/total, nx=dx/length,ny=dy/length,nz=dz/length;
+        if(ia){a.x+=nx*correction*ia;a.y+=ny*correction*ia;a.z+=nz*correction*ia;}
+        if(ib){b.x-=nx*correction*ib;b.y-=ny*correction*ib;b.z-=nz*correction*ib;}
+        const relative=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny+(b.vz-a.vz)*nz;
+        const impulse=relative*joint.damping/total;
+        if(ia){a.vx+=nx*impulse*ia;a.vy+=ny*impulse*ia;a.vz+=nz*impulse*ia;}
+        if(ib){b.vx-=nx*impulse*ib;b.vy-=ny*impulse*ib;b.vz-=nz*impulse*ib;}
+      }
+    }
   }
   function stepOnce(dt) {
     for(const b of bodies.values()){
@@ -46,6 +73,7 @@ export function createPhysicsWorld3D(options={}) {
       const correction=Math.max(penetration-.001,0)*.8/total;
       if(ia)a[axis]-=correction*ia*sign;if(ib)b[axis]+=correction*ib*sign;
     }
+    solveJoints(dt);
     tick++;lastContacts=contacts;
   }
   function step(delta) {
@@ -70,8 +98,8 @@ export function createPhysicsWorld3D(options={}) {
     }
     return best;
   }
-  function snapshot(){return {tick,gravity:advancedClone(gravity),fixedStep,bodies:[...bodies.values()].map(b=>({...b,mass:Number.isFinite(b.mass)?b.mass:null})),contacts:advancedClone(lastContacts)};}
-  return Object.freeze({addBody,removeBody:id=>bodies.delete(clean(id)),applyImpulse,raycast,step,snapshot});
+  function snapshot(){return {tick,gravity:advancedClone(gravity),fixedStep,bodies:[...bodies.values()].map(b=>({...b,mass:Number.isFinite(b.mass)?b.mass:null})),joints:[...joints.values()].map(j=>({...j})),contacts:advancedClone(lastContacts)};}
+  return Object.freeze({addBody,removeBody:id=>{for(const [jointId,joint] of joints)if(joint.a===clean(id)||joint.b===clean(id))joints.delete(jointId);return bodies.delete(clean(id));},addJoint,removeJoint,applyImpulse,raycast,step,snapshot});
 }
 
 /** Deterministic destructible-world state for breakable props, structures and terrain cells. */
