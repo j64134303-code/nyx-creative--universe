@@ -104,7 +104,7 @@ Deno.serve(async (req) => {
         if (data.event) await publish(roomId, "room-event", data.event);
       } else {
         if (!roomId || !roomCodeValue) throw new Error("JOIN_OR_CREATE_ROOM_FIRST");
-        if (!["start", "leave", "input", "state", "signal"].includes(action)) throw new Error("UNKNOWN_ACTION");
+        if (!["start", "leave", "input", "state", "signal", "chat"].includes(action)) throw new Error("UNKNOWN_ACTION");
         if (action === "signal") {
           const targetUserId = String(payload.targetUserId || "");
           const signal = safeJson(payload.signal);
