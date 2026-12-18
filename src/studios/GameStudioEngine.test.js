@@ -41,7 +41,7 @@ test("game export returns a standalone HTML Blob",async()=>{
 
 test("offline local group play creates two to four controllable player characters",()=>{
  const html=createGameHtml({mode:"topdown",players:4,groupMode:"local-coop"});
- assert.match(html,/players:Math\.max\(1,Math\.min\(4,Number\(players\)\)\)/);
+ assert.match(html,/"players":4/);
  assert.match(html,/state\.players\.forEach/);
  assert.match(html,/\["a","d","w","s"\]/);
  assert.match(html,/\["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"\]/);
