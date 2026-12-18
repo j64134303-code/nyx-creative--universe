@@ -101,7 +101,7 @@ test("studio-specific chats retain their explicitly opened studio as lead", () =
 test("universal planner recovery is not blocked by the compatibility host", () => {
   assert.match(core, /context\.universalMode \|\| orchestration\.selectedStudios\.includes\(context\.studio\.id\)/);
   assert.match(core, /context\.universalMode && parsed\.executionPlan\.leadStudio === "audio"/);
-  assert.match(core, /function buildDeterministicAudioFallback\([\s\S]*?universalMode = false/);
+  assert.match(core, /function buildDeterministicAudioFallback\([\s\S]*?const audioIsSelected = context\.studio\.id === "audio" \|\| context\.universalMode/);
   assert.match(core, /const audioIsSelected = context\.studio\.id === "audio" \|\|/);
 });
 
