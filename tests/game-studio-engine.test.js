@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -112,4 +113,13 @@ test("2D game prototype exposes safe local controls and remote multiplayer avata
   const start = html.indexOf("<script>") + 8;
   const end = html.indexOf("</script>", start);
   assert.doesNotThrow(() => new Function(html.slice(start, end)), "2D multiplayer game script must parse");
+});
+
+test("Game Studio exposes a selectable 3D world mode and routes previews through WebGL", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /nyx-game-dimension/);
+  assert.match(workspace, /option value="3d">3D \/ WebGL/);
+  assert.match(workspace, /dimension==="3d"\?createGame3DHtml\(options\):createGameHtml\(options\)/);
+  assert.match(workspace, /requires3D:dimension==="3d"/);
+  assert.match(workspace, /Live input relay is wired to the standard 2D canvas and the 3D exploration starter/);
 });
