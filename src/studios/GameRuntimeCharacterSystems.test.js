@@ -55,3 +55,10 @@ test("runtime exposes physics worlds and standalone exports include physics depe
   const result = vm.runInNewContext(source + "\\ncreateGameRuntime().createPhysicsWorld({ gravityY: 0 }).addBody({ id: 'export-body' }).ok");
   assert.equal(result, true);
 });
+
+test("game intent routing selects character and 2D physics systems when required", async () => {
+  const { inferGameRuntimeSystems } = await import("./GameRuntimeSystems.js");
+  const systems = inferGameRuntimeSystems({ brief: "Create a 2D platformer with a hero, creatures and collision puzzles." });
+  assert.ok(systems.includes("character-blueprints"));
+  assert.ok(systems.includes("physics-2d"));
+});
