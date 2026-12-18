@@ -288,6 +288,11 @@ test("Play Station saves progress to the private project asset and restores it o
   assert.match(station, /window\.localStorage\.setItem/);
   assert.match(station, /pendingSync: true/);
   assert.match(station, /Local progress found/);
+  assert.match(station, /window\.indexedDB/);
+  assert.match(station, /cacheGameHtml/);
+  assert.match(station, /readCachedGameHtml/);
+  assert.match(station, /navigator\.onLine === false/);
+  assert.match(station, /window\.addEventListener\("online", syncWhenOnline\)/);
   assert.match(station, /fetch\(refreshedGame\.signedUrl\)/);
   assert.match(station, /onLoad=\{restoreGameProgress\}/);
   assert.match(station, /void persistGameProgress\(selected\)/);
