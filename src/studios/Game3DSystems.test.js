@@ -28,7 +28,7 @@ test("scene graph rejects hierarchy cycles and edits nodes safely",()=>{
 });
 test("scene graph node limit and duplicate IDs are guarded",()=>{
  const scene=createGame3DSceneGraph({nodes:[{id:"same"},{id:"same"},{id:"another"}]});assert.equal(scene.nodes.length,2);
- const full={nodes:Array.from({length:2000},(_,i)=>({id:"n"+i}))};assert.equal(addGame3DNode(full,{id:"extra"}).reason,"scene-node-budget-exceeded");
+ const full={nodes:Array.from({length:10000},(_,i)=>({id:"n"+i}))};assert.equal(addGame3DNode(full,{id:"extra"}).reason,"scene-node-budget-exceeded");
 });
 test("LOD selector selects progressively simpler distance levels",()=>{
  assert.equal(selectGame3DLOD(5,[20,60,140]),0);assert.equal(selectGame3DLOD(45,[20,60,140]),1);assert.equal(selectGame3DLOD(200,[20,60,140]),3);
