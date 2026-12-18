@@ -1,4 +1,6 @@
 import test from "node:test";
+import { createGame3DHtml } from "./Game3DEngine.js";
+import { createGameSceneBlueprint, GAME_3D_OBJECT_LIBRARY } from "./GameSceneBuilder.js";
 import assert from "node:assert/strict";
 import {
  createGame3DProfile, createGame3DSceneGraph, validateGame3DSceneGraph,
@@ -42,4 +44,14 @@ test("animation mixer interpolates clip tracks, supports pause and looping",()=>
 test("render budgets adapt to mobile and device performance tiers",()=>{
  const low=createGame3DRenderBudget({tier:"low"}),mobile=createGame3DRenderBudget({tier:"high",mobile:true}),ultra=createGame3DRenderBudget({tier:"ultra"});
  assert.ok(low.triangles<mobile.triangles);assert.ok(mobile.triangles<ultra.triangles);assert.ok(low.drawCalls>0);
+});
+
+test("3D browser build embeds selected camera and graphics profile",()=>{
+ const html=createGame3DHtml({title:"Profiled World",threeDProfile:{camera:"top-down",quality:"high",worldType:"open-world",targetFrameRate:120}});
+ assert.match(html,/"camera":"top-down"/);assert.match(html,/"quality":"high"/);assert.match(html,/"worldType":"open-world"/);assert.match(html,/qualityScale/);
+});
+test("3D scene object library includes world, vehicle and interactive prop categories",()=>{
+ const scene=createGameSceneBlueprint({objects:[{id:"car",type:"vehicle"},{id:"lake",type:"water"},{id:"gate",type:"portal"},{id:"path",type:"road"}]});
+ assert.deepEqual(scene.objects.map(o=>o.type),["vehicle","water","portal","road"]);
+ for(const type of ["vehicle","water","portal","road","character","foliage","particle","terrain","trigger"])assert.ok(GAME_3D_OBJECT_LIBRARY.some(item=>item.type===type));
 });
