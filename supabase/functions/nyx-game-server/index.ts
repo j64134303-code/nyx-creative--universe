@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { corsHeaders } from "../_shared/cors.ts";
+const corsHeaders = { "Access-Control-Allow-Origin": "https://nyx-creative--universe.pages.dev", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Vary": "Origin" };
 
 const URL = Deno.env.get("SUPABASE_URL") ?? "";
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -106,10 +106,10 @@ Deno.serve(async (req) => {
         if (action === "input") await publish(roomId, "game-input", data);
         if (action === "leave") { roomId = null; roomCodeValue = null; }
       }
-      send(socket, { type: "result", action, data: result });
+      send(socket, { type: "result", requestId: msg.requestId || null, action, data: result });
     } catch (error) {
       const message = error instanceof Error ? error.message : "GAME_SERVER_ERROR";
-      send(socket, { type: "error", code: message.slice(0, 100) });
+      send(socket, { type: "error", requestId: msg.requestId || null, code: message.slice(0, 100) });
     }
   };
   socket.onerror = () => { try { socket.close(1011, "Socket error"); } catch {} };
