@@ -13,7 +13,7 @@ test("Game Studio exposes offline LAN offer/answer pairing without the online ro
   assert.match(workspace, /Accept guest answer/);
   assert.match(workspace, /createGameLanHost/);
   assert.match(workspace, /createGameLanGuest/);
-  assert.match(lanTransport, /iceServers: \\[\\]/);
+  assert.match(lanTransport, /iceServers: \[\]/);
 });
 
 test("LAN remote input packets are understood by both standard 2D and 3D game runtimes", () => {
