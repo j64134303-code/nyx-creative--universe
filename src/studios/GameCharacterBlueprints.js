@@ -203,3 +203,23 @@ export const GAME_CHARACTER_CAPABILITIES = Object.freeze([
   "renderer-neutral-animation-clips", "sampleable-local-bone-poses",
   "custom-bone-hierarchies", "character-blueprint-validation"
 ]);
+
+/** Inline all rig and animation dependencies into a standalone game export. */
+export function buildGameCharacterBlueprintScript() {
+  return [
+    "const clamp = " + clamp.toString() + ";",
+    "const finite = " + finite.toString() + ";",
+    "const clean = " + clean.toString() + ";",
+    "const vec3 = " + vec3.toString() + ";",
+    "const bone = " + bone.toString() + ";",
+    "const RIGS = " + JSON.stringify(RIGS) + ";",
+    "const CLIP_LIBRARY = " + JSON.stringify(CLIP_LIBRARY) + ";",
+    "const defaultClips = " + defaultClips.toString() + ";",
+    "const createCharacterBlueprint = " + createCharacterBlueprint.toString() + ";",
+    "const validateCharacterBlueprint = " + validateCharacterBlueprint.toString() + ";",
+    "const interpolate = " + interpolate.toString() + ";",
+    "const easeInOut = " + easeInOut.toString() + ";",
+    "const sampleCharacterAnimation = " + sampleCharacterAnimation.toString() + ";",
+    "const GAME_CHARACTER_CAPABILITIES = " + JSON.stringify(GAME_CHARACTER_CAPABILITIES) + ";"
+  ].join("\\n");
+}
