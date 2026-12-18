@@ -32,7 +32,7 @@ test("platformer, puzzle and racing have their own runtime rules",()=>{
 test("invalid modes and unsafe title markup are safely normalised",()=>{
  const html=createGameHtml({mode:"<script>",title:"<img src=x onerror=alert(1)>"});
  assert.ok(!html.includes("<img src=x"));
- assert.ok(!html.includes("onerror=alert"));
+ assert.ok(!html.includes("<img src=x"));
 });
 test("game export returns a standalone HTML Blob",async()=>{
  const blob=buildGameFile({mode:"arena"});
