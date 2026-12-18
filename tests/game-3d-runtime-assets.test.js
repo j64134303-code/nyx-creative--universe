@@ -76,8 +76,8 @@ test("creator-authored rig weights bind to the imported skinned mesh before anim
   const bone=new THREE.Bone();bone.name="Root";
   const mesh=new THREE.SkinnedMesh(geometry,new THREE.MeshStandardMaterial());mesh.name="HeroMesh";mesh.add(bone);mesh.bind(new THREE.Skeleton([bone]));
   const warnings=[];
-  const rig={meshBinding:{assetId:"hero.glb",meshName:"HeroMesh"},bones:[{id:"root",name:"Root"}],skinWeights:[[{boneId:"root",weight:1}],[{boneId:"root",weight:.7}],[{boneId:"root",weight:.4}]]};
-  const result=applyGame3DRigWeightsToMesh(mesh,"hero.glb",[rig],warnings);
+  const rig={meshBinding:{assetId:"hero.glb",meshName:"HeroMesh",meshIndex:0},bones:[{id:"root",name:"Root"}],skinWeights:[[{boneId:"root",weight:1}],[{boneId:"root",weight:.7}],[{boneId:"root",weight:.4}]]};
+  const result=applyGame3DRigWeightsToMesh(mesh,"hero.glb",[rig],warnings,0);
   assert.equal(result.applied,true);
   assert.equal(result.mappedVertices,3);
   assert.equal(mesh.geometry.getAttribute("skinWeight").getX(1),1);
