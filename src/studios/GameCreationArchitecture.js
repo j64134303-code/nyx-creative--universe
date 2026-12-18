@@ -1,6 +1,7 @@
 import { inferGameAdaptation, buildGameAdaptationPlan } from "./GameCreativeAdaptation.js";
 import { inferGameRuntimeSystems, GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
 import { resolveGameGenreSystems, GAME_GENRE_CATALOG } from "./GameGenreSystems.js";
+import { SPECIALIZED_GAME_MODE_IDS } from "./GameGenrePlayableEngines.js";
 /**
  * NYX Game Creation Studio — broad, adaptable production architecture.
  *
@@ -19,7 +20,7 @@ export const GAME_GENRES = Object.freeze([...new Set([
   "farming", "management", "flight", "space", "fighting", "tower-defense", "custom", "experimental", "creative-adaptation-and-imagination", ...GAME_GENRE_CATALOG
 ])]);
 
-export const SUPPORTED_BROWSER_2D_MODES = Object.freeze(["collect", "runner", "topdown", "platformer", "shooter", "survival"]);
+export const SUPPORTED_BROWSER_2D_MODES = Object.freeze(["collect", "runner", "topdown", "platformer", "shooter", "survival", ...SPECIALIZED_GAME_MODE_IDS]);
 export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
   "casual": "collect",
   "runner": "runner",
@@ -29,7 +30,13 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
   "horror": "survival",
   "adventure": "topdown",
   "mystery": "topdown",
-  "detective": "topdown"
+  "detective": "topdown",
+  "racing": "racing", "kart-racing": "racing", "arcade-racing": "racing", "street-racing": "racing", "motorcycle-racing": "racing",
+  "puzzle": "puzzle", "logic-puzzle": "puzzle", "match-three": "puzzle", "tile-puzzle": "puzzle", "word-puzzle": "puzzle",
+  "tower-defense": "tower-defense", "tower-offense": "tower-defense",
+  "stealth": "stealth", "stealth-action": "stealth", "heist": "stealth", "immersive-sim": "stealth",
+  "tactical-strategy": "tactical", "turn-based-strategy": "tactical", "wargame": "tactical", "tactics": "tactical",
+  "rhythm": "rhythm", "rhythm-action": "rhythm", "dance": "rhythm", "karaoke": "rhythm"
 });
 
 const GENRE_HINTS = Object.freeze([
