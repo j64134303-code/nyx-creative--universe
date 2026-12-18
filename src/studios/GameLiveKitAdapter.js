@@ -8,6 +8,7 @@ export function createGameLiveKitAdapter({
   tokenProvider,
   onStatus = () => {},
   onViewerCount = () => {},
+  onViewerChange = () => {},
   livekitModule = null
 } = {}) {
   let room = null;
@@ -16,6 +17,7 @@ export function createGameLiveKitAdapter({
   const remoteTracks = new Map();
   let streamCallback = () => {};
   const status = value => onStatus(value);
+  const notifyParticipants = activeRoom => { const ids = [...(activeRoom?.remoteParticipants?.values?.() || [])].map(participant => String(participant.identity || "")).filter(Boolean); onViewerCount(ids.length); onViewerChange(ids); };
 
   async function sdk() {
     return livekitModule || await import("livekit-client");
@@ -48,17 +50,18 @@ export function createGameLiveKitAdapter({
       if (id) remoteTracks.delete(id);
       streamCallback(remoteTracks.size ? new MediaStream([...remoteTracks.values()]) : null, participant?.identity || "");
     });
-    activeRoom.on(RoomEvent.ParticipantConnected, () => onViewerCount(activeRoom.remoteParticipants.size));
-    activeRoom.on(RoomEvent.ParticipantDisconnected, () => onViewerCount(activeRoom.remoteParticipants.size));
+    activeRoom.on(RoomEvent.ParticipantConnected, () => notifyParticipants(activeRoom));
+    activeRoom.on(RoomEvent.ParticipantDisconnected, () => notifyParticipants(activeRoom));
     activeRoom.on(RoomEvent.Disconnected, () => {
       if (room === activeRoom) room = null;
       remoteTracks.clear();
       onViewerCount(0);
+      onViewerChange([]);
       streamCallback(null, "");
     });
     try {
       await activeRoom.connect(livekitUrl, token, { autoSubscribe: true });
-      onViewerCount(activeRoom.remoteParticipants.size);
+      notifyParticipants(activeRoom);
       status(role === "publisher" ? "Connected to the self-hosted SFU as broadcaster." : "Connected to the self-hosted SFU as viewer.");
       return activeRoom;
     } catch (error) {
@@ -106,6 +109,7 @@ export function createGameLiveKitAdapter({
       try { await activeRoom.disconnect(); } catch {}
     }
     onViewerCount(0);
+    onViewerChange([]);
     streamCallback(null, "");
     status("SFU stream disconnected");
   }
@@ -113,6 +117,7 @@ export function createGameLiveKitAdapter({
   return Object.freeze({
     publish, subscribe, stop,
     get viewerCount() { return room?.remoteParticipants?.size || 0; },
+    get viewerIds() { return [...(room?.remoteParticipants?.values?.() || [])].map(participant => String(participant.identity || "")).filter(Boolean); },
     get connected() { return Boolean(room); },
     get isClosed() { return closed; }
   });
