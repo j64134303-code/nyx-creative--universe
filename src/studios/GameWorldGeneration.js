@@ -112,8 +112,8 @@ export function generateWorldChunk(options = {}) {
 /** Build a compact world blueprint with deterministic spawn and landmark candidates. */
 export function generateGameWorld(options = {}) {
   const seed = clean(options.seed || "nyx-world", 120);
-  const radius = clamp(Math.floor(finite(options.radius, 4)), 1, 64);
-  const size = clamp(Math.floor(finite(options.chunkSize, 16)), 1, 128);
+  const radius = clamp(Math.floor(finite(options.radius, 4)), 1, 8);
+  const size = clamp(Math.floor(finite(options.chunkSize, 16)), 1, 32);
   const chunks = [];
   for (let z = -radius; z <= radius; z++) {
     for (let x = -radius; x <= radius; x++) {
@@ -154,8 +154,8 @@ export function validateWorldBlueprint(blueprint = {}) {
     if (biome?.hazard != null && (finite(biome.hazard, -1) < 0 || finite(biome.hazard, 2) > 1)) errors.push("Biome " + (id || index) + " hazard must be between 0 and 1.");
   }
   if (biomes.length && !biomes.some(item => finite(item?.weight, 0) > 0)) errors.push("At least one biome must have a positive selection weight.");
-  if (blueprint.radius != null && (!Number.isInteger(Number(blueprint.radius)) || Number(blueprint.radius) < 1 || Number(blueprint.radius) > 64)) errors.push("World radius must be an integer from 1 to 64 chunks.");
-  if (blueprint.chunkSize != null && (!Number.isInteger(Number(blueprint.chunkSize)) || Number(blueprint.chunkSize) < 1 || Number(blueprint.chunkSize) > 128)) errors.push("Chunk size must be an integer from 1 to 128 cells.");
+  if (blueprint.radius != null && (!Number.isInteger(Number(blueprint.radius)) || Number(blueprint.radius) < 1 || Number(blueprint.radius) > 8)) errors.push("World radius must be an integer from 1 to 8 chunks.");
+  if (blueprint.chunkSize != null && (!Number.isInteger(Number(blueprint.chunkSize)) || Number(blueprint.chunkSize) < 1 || Number(blueprint.chunkSize) > 32)) errors.push("Chunk size must be an integer from 1 to 32 cells for complete-world generation.");
   if (!biomes.length) warnings.push("No custom biomes supplied; the standard biome catalogue will be used.");
   return { valid: errors.length === 0, errors, warnings };
 }
