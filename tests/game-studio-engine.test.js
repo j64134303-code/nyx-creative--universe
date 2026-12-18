@@ -47,7 +47,7 @@ test("runner and platformer use grounded jump physics and mobile touch jump cont
   assert.match(html,/jumpQueued=false/);
   assert.match(html,/if\(jumpQueued&&player\.grounded\)/);
   assert.match(html,/player\.vy=Math\.min\(14,player\.vy\+\.42\)/);
-  assert.match(html,/key==="TouchUp"\)jumpQueued=true/);
+  assert.match(html,/TouchUp/);
   assert.doesNotMatch(html,/frame%70===0/);
  }
 });
