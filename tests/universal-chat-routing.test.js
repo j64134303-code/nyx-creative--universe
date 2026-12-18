@@ -97,3 +97,16 @@ test("universal mode reaches NYX CORE and overrides the active-host lead instruc
 test("studio-specific chats retain their explicitly opened studio as lead", () => {
   assert.match(core, /universalMode\s*\?\s*"[^"]*UNIVERSAL ROUTING[^"]*"\s*:\s*"[^"]*Assign the active studio as leadStudio/);
 });
+
+test("universal planner recovery is not blocked by the compatibility host", () => {
+  assert.match(core, /context\.universalMode \|\| orchestration\.selectedStudios\.includes\(context\.studio\.id\)/);
+  assert.match(core, /context\.universalMode && parsed\.executionPlan\.leadStudio === "audio"/);
+  assert.match(core, /function buildDeterministicAudioFallback\([\s\S]*?universalMode = false/);
+  assert.match(core, /const audioIsSelected = context\.studio\.id === "audio" \|\|/);
+});
+
+test("universal planner context does not present the compatibility host as a selected studio", () => {
+  assert.match(core, /Compatibility host:[\s\S]*?NOT the creator's choice and NOT the project lead/);
+  assert.match(core, /Available studios: .*STUDIOS\.map/);
+  assert.match(core, /Choose only one lead studio unless the request genuinely requires/);
+});
