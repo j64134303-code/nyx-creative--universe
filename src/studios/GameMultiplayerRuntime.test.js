@@ -1,14 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createMultiplayerSession, normalizeMultiplayerConfig, NYX_MULTIPLAYER_LIMITS } from "./GameMultiplayerRuntime.js";
+import { createMultiplayerSession, normalizeMultiplayerConfig, planMultiplayerTopology } from "./GameMultiplayerRuntime.js";
 
-test("defaults to twelve players and accepts creator-selected limits", () => {
+test("defaults to twelve but allows elastic capacity without a product ceiling", () => {
   assert.equal(normalizeMultiplayerConfig().maxPlayers, 12);
   assert.equal(normalizeMultiplayerConfig({ maxPlayers: 24 }).maxPlayers, 24);
-  assert.equal(normalizeMultiplayerConfig({ maxPlayers: 9999 }).maxPlayers, NYX_MULTIPLAYER_LIMITS.maxPlayers);
+  assert.equal(normalizeMultiplayerConfig({ maxPlayers: 999999 }).maxPlayers, 999999);
+  assert.equal(normalizeMultiplayerConfig({ maxPlayers: null }).maxPlayers, null);
+  assert.equal(normalizeMultiplayerConfig({ maxPlayers: "elastic" }).capacityPolicy, "infrastructure-managed-elastic");
 });
 
-test("assigns unique player slots and supports twelve players", () => {
+test("finite room policy is enforced only when the creator sets it", () => {
   const room = createMultiplayerSession({ roomCode: "nyx12", hostId: "p0", config: { maxPlayers: 12 } });
   for (let i = 1; i < 12; i++) assert.equal(room.join({ id: "p" + i }).ok, true);
   assert.equal(room.size, 12);
@@ -16,7 +18,14 @@ test("assigns unique player slots and supports twelve players", () => {
   assert.deepEqual(room.roster().players.map(p => p.slot), Array.from({ length: 12 }, (_, i) => i));
 });
 
-test("supports higher player counts and balanced default teams", () => {
+test("elastic room admits beyond the old 256-player ceiling", () => {
+  const room = createMultiplayerSession({ roomCode: "elastic", hostId: "host", config: { maxPlayers: null, mode: "teams", teamCount: 8 } });
+  for (let i = 1; i <= 1200; i++) assert.equal(room.join({ id: "player-" + i }).ok, true);
+  assert.equal(room.size, 1201);
+  assert.equal(new Set(room.roster().players.map(p => p.slot)).size, 1201);
+});
+
+test("finite large rooms assign balanced teams", () => {
   const room = createMultiplayerSession({ roomCode: "large", hostId: "host", config: { maxPlayers: 32, mode: "teams", teamCount: 4 } });
   for (let i = 1; i < 32; i++) assert.equal(room.join({ id: "p" + i }).ok, true);
   assert.equal(room.size, 32);
@@ -44,9 +53,23 @@ test("rejects invalid, stale and oversized input packets", () => {
   assert.equal(room.acceptInput({ playerId: "guest", sequence: 2, input: { payload: "x".repeat(3000) } }).code, "INPUT_TOO_LARGE");
 });
 
-test("spectator policy and room events are explicit", () => {
+test("spectator policy, reconnect and events are explicit", () => {
   const room = createMultiplayerSession({ roomCode: "spectate", hostId: "host", config: { allowSpectators: true, maxSpectators: 1 } });
   assert.equal(room.join({ id: "s1", role: "spectator" }).ok, true);
+  assert.equal(room.join({ id: "s1", role: "spectator" }).reconnected, true);
   assert.equal(room.join({ id: "s2", role: "spectator" }).code, "SPECTATOR_LIMIT_REACHED");
   assert.ok(room.getEvents().some(event => event.type === "spectator:joined"));
+  const elasticSpectators = createMultiplayerSession({ roomCode: "spectate2", hostId: "host", config: { allowSpectators: true, maxSpectators: null } });
+  for (let i = 0; i < 150; i++) assert.equal(elasticSpectators.join({ id: "viewer-" + i, role: "spectator" }).ok, true);
+  assert.equal(elasticSpectators.spectatorCount, 150);
+});
+
+test("topology planner scales architecture shape without imposing a player limit", () => {
+  assert.equal(planMultiplayerTopology({ expectedPlayers: 12 }).topology, "authoritative-room");
+  assert.equal(planMultiplayerTopology({ expectedPlayers: 500 }).topology, "sharded-authoritative-rooms");
+  const massive = planMultiplayerTopology({ expectedPlayers: 100000, persistentWorld: true, regions: ["africa", "europe"] });
+  assert.equal(massive.topology, "distributed-world-zones");
+  assert.equal(massive.capacity, "elastic-with-infrastructure-admission");
+  assert.equal(massive.requiresAutoscaling, true);
+  assert.equal(massive.regionStrategy, "regional-matchmaking-and-relay");
 });
