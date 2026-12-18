@@ -133,7 +133,7 @@ export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus
   }
   return Object.freeze({
     startBroadcast, watch, handleSignal, stop, close: stop,
-    get viewerCount() { return mediaAdapter ? (Number(mediaAdapter.viewerCount) || adapterViewerCount) : (localStream ? viewers.size : peers.size); },
+    get viewerCount() { return mediaAdapter ? (Number.isFinite(Number(mediaAdapter.viewerCount)) ? Number(mediaAdapter.viewerCount) : adapterViewerCount) : (localStream ? viewers.size : peers.size); },
     get isBroadcasting() { return Boolean(localStream); },
     get topology() { return mediaAdapter ? "provider" : "peer-mesh"; }
   });
