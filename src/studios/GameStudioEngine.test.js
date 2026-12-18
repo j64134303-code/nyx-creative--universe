@@ -32,10 +32,30 @@ test("platformer, puzzle and racing have their own runtime rules",()=>{
 test("invalid modes and unsafe title markup are safely normalised",()=>{
  const html=createGameHtml({mode:"<script>",title:"<img src=x onerror=alert(1)>"});
  assert.ok(!html.includes("<img src=x"));
- assert.ok(!html.includes("<img src=x"));
 });
 test("game export returns a standalone HTML Blob",async()=>{
  const blob=buildGameFile({mode:"arena"});
  assert.equal(blob.type,"text/html;charset=utf-8");
  assert.match(await blob.text(),/NYX Game/);
+});
+
+test("offline local group play creates two to four controllable player characters",()=>{
+ const html=createGameHtml({mode:"topdown",players:4,groupMode:"local-coop"});
+ assert.match(html,/players:Math\.max\(1,Math\.min\(4,Number\(players\)\)\)/);
+ assert.match(html,/state\.players\.forEach/);
+ assert.match(html,/\["a","d","w","s"\]/);
+ assert.match(html,/\["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"\]/);
+ assert.match(html,/\["f","h","t","g"\]/);
+ assert.match(html,/\["j","l","i","k"\]/);
+ assert.match(html,/P1 WASD/);
+});
+test("online mode exposes player-index assignment and realtime input relay hooks",()=>{
+ const html=createGameHtml({mode:"arena",players:4,groupMode:"online"});
+ for(const token of ["nyx-game-player-input","nyx-game-remote-input","nyx-game-set-player-index","remoteInputs","localPlayerIndex"])assert.ok(html.includes(token),token);
+});
+test("arena supports team players and remote action inputs",()=>{
+ const html=createGameHtml({mode:"arena",players:4,groupMode:"online"});
+ assert.match(html,/for\(const p of state\.players\)/);
+ assert.match(html,/remoteInputs\[p\.id\]/);
+ assert.match(html,/Team HP/);
 });
