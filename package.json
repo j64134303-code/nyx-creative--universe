@@ -19,7 +19,8 @@
     "@mediapipe/tasks-vision": "1.2.3",
     "onnxruntime-web": "1.22.0",
     "mediabunny": "1.66.5",
-    "three": "^0.180.0"
+    "three": "^0.180.0",
+    "livekit-client": "^2.15.6"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
