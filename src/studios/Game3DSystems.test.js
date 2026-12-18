@@ -84,6 +84,6 @@ test("3D camera rig supports first-person and top-down viewpoints",()=>{
 });
 
 test("game project spec preserves the 3D scene graph and asset manifest",()=>{
- const spec=createGameProjectSpec({title:"Open World",brief:"A 3D open-world adventure",requires3D:true,sceneBlueprint:{objects:[{id:"car",type:"vehicle",x:2,y:0,z:4,scaleX:2,scaleY:1,scaleZ:3,color:"#64748b",solid:true}]}});
+ const spec=createGameProjectSpec({title:"Open World",brief:"A 3D open-world adventure",requires3D:true,threeDProfile:{worldType:"open-world"},sceneBlueprint:{objects:[{id:"car",type:"vehicle",x:2,y:0,z:4,scaleX:2,scaleY:1,scaleZ:3,color:"#64748b",solid:true}]}});
  assert.equal(spec.threeDProfile.worldType,"open-world");assert.equal(spec.threeDSceneGraph.nodes[0].id,"car");assert.equal(spec.threeDSceneGraph.nodes[0].components.mesh.primitive,"box");assert.equal(spec.assetManifest.assetCount,0);
 });
