@@ -278,6 +278,7 @@ test("2D and 3D standalone games emit resumable progress and accept restored sna
 
 test("Play Station saves progress to the private project asset and restores it on launch", async () => {
   const station = await readFile(new URL("../src/studios/PlayStation.jsx", import.meta.url), "utf8");
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   const progress = await readFile(new URL("../src/studios/GameProgress.js", import.meta.url), "utf8");
   assert.match(station, /updateProjectAssetMetadata\(\{ assetId: game.id, metadata: \{ gameProgress: record \} \}\)/);
   assert.match(station, /NYX_GAME_PROGRESS/);
