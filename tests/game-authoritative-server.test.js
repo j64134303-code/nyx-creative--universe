@@ -39,3 +39,10 @@ test("online room actions wait for a single authenticated socket and reconnect s
   assert.match(transport, /async function getState\(\) \{ await connect\(\)/);
   assert.match(transport, /GAME_SERVER_CONNECTION_LOST/);
 });
+
+test("game server health routing uses the platform URL constructor without shadowing it", async () => {
+ const server = await readFile(new URL("../supabase/functions/nyx-game-server/index.ts", import.meta.url), "utf8");
+ assert.match(server, /const SUPABASE_URL = Deno\.env\.get\("SUPABASE_URL"\)/);
+ assert.match(server, /new URL\(req\.url\)\.pathname\.endsWith\("\/health"\)/);
+ assert.doesNotMatch(server, /const URL = Deno\.env\.get/);
+});
