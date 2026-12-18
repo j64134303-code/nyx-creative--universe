@@ -82,7 +82,7 @@ test("3D browser engine exports a standalone WebGL prototype with mobile control
   assert.match(html, /function drawPlayerCharacter/);
   assert.match(html, /runtime\.createCharacter/);
   assert.match(html, /runtime\.sampleCharacterAnimation/);
-  assert.match(html, /terrainCache\.size>512/);
+  assert.match(html, /terrainCache\.size>64/);
   assert.match(html, /cameraYaw/);
   assert.match(html, /cameraPitch/);
   assert.match(html, /cameraDistance/);
