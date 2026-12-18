@@ -5,6 +5,7 @@ import { resolveGameGenreSystems, GAME_GENRE_CATALOG } from "./GameGenreSystems.
 import { SPECIALIZED_GAME_MODE_IDS } from "./GameGenrePlayableEngines.js";
 import { createGameMaturityProfile } from "./GameMaturityProfile.js";
 import { createGame3DProfile, createGame3DSceneGraph } from "./Game3DSystems.js";
+import { createGame3DAssetManifest } from "./Game3DAssetPipeline.js";
 /**
  * NYX Game Creation Studio — broad, adaptable production architecture.
  *
@@ -276,6 +277,7 @@ export function createGameProjectSpec(input = {}) {
     sceneBlueprint: input.sceneBlueprint ? normalizeGameSceneBlueprint(input.sceneBlueprint) : null,
     threeDProfile,
     threeDSceneGraph,
+    assetManifest: createGame3DAssetManifest(input.assetManifest?.assets || input.assets || []),
     artDirection: clean(input.artDirection || input.artStyle || "derive from creator brief", 300),
     audience: clean(input.audience || input.targetAudience || "creator-defined", 160),
     playerMode: slug(input.playerMode || (multiplayer ? "multiplayer" : "single-player")),
