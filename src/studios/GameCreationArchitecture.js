@@ -1,3 +1,4 @@
+import { normalizeGameSceneBlueprint } from "./GameSceneBuilder.js";
 import { inferGameAdaptation, buildGameAdaptationPlan } from "./GameCreativeAdaptation.js";
 import { inferGameRuntimeSystems, GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
 import { resolveGameGenreSystems, GAME_GENRE_CATALOG } from "./GameGenreSystems.js";
@@ -262,6 +263,7 @@ export function createGameProjectSpec(input = {}) {
     gameMode: inferredMode,
     worldScale,
     camera: clean(input.camera || "choose-best-fit", 80),
+    sceneBlueprint: input.sceneBlueprint ? normalizeGameSceneBlueprint(input.sceneBlueprint) : null,
     artDirection: clean(input.artDirection || input.artStyle || "derive from creator brief", 300),
     audience: clean(input.audience || input.targetAudience || "creator-defined", 160),
     playerMode: slug(input.playerMode || (multiplayer ? "multiplayer" : "single-player")),
