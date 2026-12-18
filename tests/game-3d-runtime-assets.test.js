@@ -63,7 +63,9 @@ test("standalone 3D HTML embeds runtime model data and dispatches model scene ob
   assert.match(html, /"id":"hero\.glb"/);
   assert.match(html, /function drawRuntimeModel/);
   assert.match(html, /o\.rotationY\|\|0/);
-  assert.match(html, /rotation: \{ x: object\.rotationX/);
+  assert.match(html, /"rotationY":90/);
+  const engineSource=await readFile(new URL("../src/studios/Game3DEngine.js",import.meta.url),"utf8");
+  assert.ok(engineSource.includes("rotation: { x: object.rotationX*Math.PI/180"));
   assert.match(html, /o\.type==='model'/);
   assert.match(html, /prepareRuntimeAssets/);
   assert.match(html, /function drawTerrainChunk/);
@@ -111,7 +113,7 @@ test("GLB animation clips are baked into offline vertex frames",async()=>{
     asset:{version:"2.0"},
     scene:0,
     scenes:[{nodes:[0]}],
-    nodes:[{mesh:0}],
+    nodes:[{name:"AnimatedRoot",mesh:0}],
     meshes:[{primitives:[{attributes:{POSITION:0}}]}],
     buffers:[{byteLength:binBytes.length}],
     bufferViews:[
