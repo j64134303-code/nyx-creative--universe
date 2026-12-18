@@ -55,7 +55,7 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
 });
 
 const GENRE_HINTS = Object.freeze([
-  [/\\b(thriller|murder mystery|murder case|crime investigation|investigative mystery|solving a case|solve a case|solving cases|forensic investigation)\\b/i, "thriller"],
+  [/\b(thriller|murder mystery|murder case|crime investigation|investigative mystery|solving a case|solve a case|solving cases|forensic investigation)\b/i, "thriller"],
   [/\b(roguelike|roguelite|procedural dungeon|permadeath)\b/i, "role-playing"],
   [/\b(metroidvania)\b/i, "metroidvania"],
   [/\b(soulslike|souls-like)\b/i, "soulslike"],
