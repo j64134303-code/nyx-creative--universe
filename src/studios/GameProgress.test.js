@@ -20,3 +20,25 @@ test("creates a timestamped immutable-shape progress record", () => {
   assert.equal(record.savedAt, "2026-12-18T12:00:00.000Z");
   assert.equal(record.dimension, "3d");
 });
+
+
+test("3D progress keeps a bounded, restorable runtime save for inventory, quests and discovered world", () => {
+  const runtimeState = {
+    schemaVersion: 1,
+    state: {
+      version: 1, seed: "island-world", tick: 42,
+      player: { x: 4, z: -8, health: 75, maxHealth: 100, stamina: 80, level: 3, experience: 120, defeated: false },
+      inventory: { crystal: 4 }, equipment: { tool: "pickaxe" },
+      quests: { "find-signal": { status: "active", progress: 2 } },
+      npcs: { guide: { mood: "friendly" } }, characters: {},
+      vehicle: null,
+      world: { radius: 64, discoveredRegions: ["0:0", "1:-1"], flags: { gateOpen: true } },
+      events: [], dialogue: null, currency: 15, structures: [], statusEffects: {}
+    }
+  };
+  const saved = normalizeGameProgress({ version: 1, dimension: "3d", runtimeState });
+  assert.equal(saved.runtimeState.state.inventory.crystal, 4);
+  assert.equal(saved.runtimeState.state.quests["find-signal"].progress, 2);
+  assert.deepEqual(saved.runtimeState.state.world.discoveredRegions, ["0:0", "1:-1"]);
+  assert.equal(normalizeGameProgress({ version: 1, dimension: "3d", runtimeState: { schemaVersion: 99 } }).runtimeState, null);
+});
