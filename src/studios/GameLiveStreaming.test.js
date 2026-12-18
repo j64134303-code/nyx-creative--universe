@@ -39,7 +39,7 @@ test("host creates an offer for an authenticated room viewer", async () => {
 test("broadcast enforces its configured peer-to-peer viewer bound", async () => {
   const statuses = [];
   const manager = createGameLiveStream({ sendSignal: async () => {}, onStatus: value => statuses.push(value), maxViewers: 1 });
-  const track = { kind: "video" };
+  const track = { kind: "video", stop() {} };
   await manager.startBroadcast({ getVideoTracks: () => [track], getTracks: () => [track] }, "host");
   await manager.handleSignal({ fromUserId: "viewer-1", targetUserId: "host", signal: { type: "watch" } });
   assert.equal(await manager.handleSignal({ fromUserId: "viewer-2", targetUserId: "host", signal: { type: "watch" } }), false);
@@ -109,7 +109,7 @@ test("SFU viewer count reports zero after the last viewer disconnects", async ()
     stop: async () => {}
   };
   const manager = createGameLiveStream({ mediaAdapter: adapter });
-  const track = { kind: "video" };
+  const track = { kind: "video", stop() {} };
   await manager.startBroadcast({ getVideoTracks: () => [track], getTracks: () => [track] }, "host");
   assert.equal(manager.viewerCount, 3);
   count = 0;
