@@ -76,3 +76,10 @@ test("3D streamed terrain supplies normal buffers and an identity model transfor
   assert.match(html, /modelLoc,false,new Float32Array\(\[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1\]\)/);
   assert.match(html, /gl\.deleteBuffer\(mesh\.normalBuffer\)/);
 });
+
+test("3D remote player snapshots interpolate toward authoritative server positions", () => {
+  const html = createGame3DHtml();
+  assert.match(html, /existing\.targetX=x;existing\.targetZ=z/);
+  assert.match(html, /p\.x\+\=\(p\.targetX-p\.x\)\*\.28/);
+  assert.match(html, /p\.z\+\=\(p\.targetZ-p\.z\)\*\.28/);
+});
