@@ -98,3 +98,21 @@ test("media provider adapter publishes and subscribes without peer mesh viewer c
  assert.deepEqual(calls.slice(0,2),["publish","subscribe:host-user"]);
  manager.stop();assert.equal(calls.at(-1),"stop");
 });
+
+
+test("SFU viewer count reports zero after the last viewer disconnects", async () => {
+  let count = 3;
+  const adapter = {
+    get viewerCount() { return count; },
+    publish: async (_stream, callbacks) => callbacks.onViewerCount(count),
+    subscribe: async () => true,
+    stop: async () => {}
+  };
+  const manager = createGameLiveStream({ mediaAdapter: adapter });
+  const track = { kind: "video" };
+  await manager.startBroadcast({ getVideoTracks: () => [track], getTracks: () => [track] }, "host");
+  assert.equal(manager.viewerCount, 3);
+  count = 0;
+  assert.equal(manager.viewerCount, 0);
+  manager.stop();
+});
