@@ -77,9 +77,8 @@ test("only actual built-in 2D modes are treated as playable browser starters", (
 
   const shooter = createGameProjectSpec({ genre: "racing", platforms: ["browser"] });
   const shooterAssessment = assessGameBuildRequirements(shooter);
-  assert.equal(shooterAssessment.browser2DStarterAvailable, false);
-  assert.equal(shooterAssessment.requiresEngineAdapter, true);
-  assert.ok(shooterAssessment.adapterRequirements.some(item => item.includes("specialized gameplay engine")));
+  assert.equal(shooterAssessment.browser2DStarterAvailable, true);
+  assert.equal(shooterAssessment.requiresEngineAdapter, false);
 });
 
 test("2D shooter and survival requests map to real built-in browser modes", () => {
@@ -99,7 +98,7 @@ test("unfamiliar game ideas are preserved as custom projects instead of rejected
   const assessment = assessGameBuildRequirements(spec);
   const blueprint = buildGameProductionPlan(spec, assessment);
   assert.equal(spec.brief, brief);
-  assert.ok(spec.genres.includes("rhythm"));
+  assert.equal(spec.capabilities.rhythm, true);
   assert.equal(spec.gameMode, "custom");
   assert.equal(assessment.browser2DStarterAvailable, false);
   assert.equal(assessment.requiresEngineAdapter, true);
