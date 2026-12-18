@@ -52,7 +52,8 @@ test("runtime exposes physics worlds and standalone exports include physics depe
   assert.equal(physics.addBody({ id: "player" }).ok, true);
   const source = buildGameRuntimeScript();
   assert.ok(source.includes("const createPhysicsWorld ="));
-  const result = vm.runInNewContext(source + "\\ncreateGameRuntime().createPhysicsWorld({ gravityY: 0 }).addBody({ id: 'export-body' }).ok");
+  const runtimeScript = source + String.fromCharCode(10) + "createGameRuntime().createPhysicsWorld({ gravityY: 0 }).addBody({ id: 'export-body' }).ok";
+  const result = new vm.Script(runtimeScript).runInNewContext();
   assert.equal(result, true);
 });
 
