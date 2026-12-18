@@ -37,7 +37,7 @@ test("asset manifest normalization preserves prior inspection metadata",()=>{
 });
 
 test("glTF skin inspection extracts joint hierarchy and animation channel bindings",()=>{
- const result=inspectGame3DAsset({filename:"rigged.gltf",text:JSON.stringify({asset:{version:"2.0"},nodes:[{name:"Root",children:[1]},{name:"Spine",children:[2]},{name:"Head"}],skins:[{name:"HeroRig",joints:[0,1,2],skeleton:0,inverseBindMatrices:4}],animations:[{channels:[{target:{node:1,path:"rotation"}},{target:{node:2,path:"translation"}}]}]})});
+ const result=inspectGame3DAsset({filename:"rigged.gltf",text:JSON.stringify({asset:{version:"2.0"},nodes:[{name:"Root",children:[1]},{name:"Spine",children:[2],translation:[0,1,0]},{name:"Head"}],skins:[{name:"HeroRig",joints:[0,1,2],skeleton:0,inverseBindMatrices:4}],animations:[{channels:[{target:{node:1,path:"rotation"}},{target:{node:2,path:"translation"}}]}]})});
  assert.equal(result.ok,true);assert.equal(result.skeletons.length,1);assert.equal(result.skeletons[0].boneCount,3);
  assert.equal(result.skeletons[0].bones[1].parentId,"node-0");assert.equal(result.skeletons[0].animatedBoneCount,2);
  assert.equal(result.skeletons[0].inverseBindMatricesAccessor,4);assert.equal(result.skeletons[0].rendererBindingRequired,true);const rig=validateGame3DSkeleton({id:"imported-hero",bones:result.skeletons[0].bones});assert.equal(rig.valid,true);assert.equal(rig.boneCount,3);assert.deepEqual(rig.skeleton.bones[1].rest.translation,{x:0,y:1,z:0});
