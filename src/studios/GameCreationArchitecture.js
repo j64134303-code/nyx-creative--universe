@@ -36,7 +36,10 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
   "tower-defense": "tower-defense", "tower-offense": "tower-defense",
   "stealth": "stealth", "stealth-action": "stealth", "heist": "stealth", "immersive-sim": "stealth",
   "tactical-strategy": "tactical", "turn-based-strategy": "tactical", "wargame": "tactical", "tactics": "tactical",
-  "rhythm": "rhythm", "rhythm-action": "rhythm", "dance": "rhythm", "karaoke": "rhythm"
+  "rhythm": "rhythm", "rhythm-action": "rhythm", "dance": "rhythm", "karaoke": "rhythm",
+  "management": "management", "tycoon": "management", "city-builder": "management", "business-simulation": "management", "farming": "management",
+  "board-game": "board", "tabletop": "board", "dice-game": "board", "turn-based": "board",
+  "fighting": "fighting", "beat-em-up": "fighting", "arena-combat": "fighting"
 });
 
 const GENRE_HINTS = Object.freeze([
