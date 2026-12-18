@@ -1,24 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { listProjectAssets } from "./ProjectAssets";
+import { isPlayableGameAsset, isCompletedGameRelease } from "./PlayStationLibrary.js";
 import { Gamepad2, Play, RotateCcw, Maximize2, Search, Trophy, MonitorPlay } from "lucide-react";
-
-const PLAYABLE_TYPES = new Set([
-  "playable-html5-game",
-  "playable-html5-3d-prototype",
-  "playable-html5-adaptation-prototype"
-]);
-
-export function isPlayableGameAsset(asset) {
-  return asset?.asset_type === "document" &&
-    PLAYABLE_TYPES.has(asset.metadata?.deliverableType) &&
-    Boolean(asset.signedUrl) &&
-    /\.html?$/i.test(String(asset.file_name || ""));
-}
-
-export function isCompletedGameRelease(asset) {
-  return asset?.metadata?.productionComplete === true ||
-    asset?.metadata?.releaseStatus === "complete";
-}
 
 export default function PlayStation({ user, projects = [], activeProjectId = "", onNavigate }) {
   const [games, setGames] = useState([]);
