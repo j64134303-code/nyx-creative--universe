@@ -12,7 +12,7 @@ test("normalizes and bounds a saved 2D progress snapshot", () => {
 test("rejects unknown versions, wrong dimensions and oversized snapshots", () => {
   assert.equal(normalizeGameProgress({ version: 2, dimension: "2d" }), null);
   assert.equal(normalizeGameProgress({ version: 1, dimension: "3d" }, "2d"), null);
-  assert.equal(normalizeGameProgress({ version: 1, dimension: "2d", collected: Array(2000).fill("x".repeat(100)) }), null);
+  assert.equal(normalizeGameProgress({ version: 1, dimension: "2d", collected: Array.from({ length: 1000 }, (_, index) => "x".repeat(95) + index) }), null);
 });
 
 test("creates a timestamped immutable-shape progress record", () => {
