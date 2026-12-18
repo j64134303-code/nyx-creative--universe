@@ -57,7 +57,7 @@ function reset(){
  state.goal=entity(C.mode==="platformer"?850:W*.76,C.mode==="platformer"?H-160:H*.5,14);
  if(C.mode==="platformer")state.platforms=[{x:35,y:470,w:205},{x:275,y:395,w:170},{x:490,y:325,w:170},{x:700,y:250,w:200},{x:0,y:520,w:960}];
  if(C.mode==="arena")state.enemies=Array.from({length:count},(_,i)=>entity(130+i*145,100+(i%2)*300,15,{hp:2, speed:(.8+random())*difficulty,fire:80+Math.floor(random()*100)}));
- if(C.mode==="puzzle"){state.goal=null;state.grid={cols:12,rows:7,cell:54,ox:156,oy:81,tiles:Array.from({length:84},()=>random()<.19?1:0)};state.grid.tiles[36]=0;state.grid.tiles[47]=0;p.x=183;p.y=108;p.r=17;state.puzzleTarget=entity(777,405,17);}
+ if(C.mode==="puzzle"){state.goal=null;state.grid={cols:12,rows:7,cell:54,ox:156,oy:81,tiles:Array.from({length:84},()=>random()<.19?1:0)};state.grid.tiles[0]=0;state.grid.tiles[36]=0;state.grid.tiles[47]=0;p.x=183;p.y=108;p.r=17;state.puzzleTarget=entity(777,405,17);}
  if(C.mode==="racing"){p.x=480;p.y=430;p.r=13;p.angle=-Math.PI/2;state.obstacles=Array.from({length:8},(_,i)=>entity(250+(i%4)*150,70+Math.floor(i/4)*190,18,{vx:0,vy:0}));state.goal=entity(480,75,22);}
  if(C.mode==="runner"){p.x=160;p.y=H-80;p.r=17;state.goal=entity(W+500,H-80,12);state.obstacles=Array.from({length:5},(_,i)=>entity(W+160+i*190,H-45-(i%2)*40,16,{vx:0,vy:0}));}
  updateHud();
@@ -70,8 +70,7 @@ function damagePlayer(){const p=state.player;if(p.invulnerable>0)return;p.hp--;p
 function movePlayer(dt){
  const p=state.player,v=moveVector(),speed=(C.mode==="runner"?0:C.mode==="racing"?3.7:4.1)*difficulty;
  if(C.mode==="platformer"){
-  p.vx=v.x*speed;p.x+=p.vx;const wasY=p.y;p.grounded=false;p.vy=Math.min(13,p.vy+.42*dt);p.y+=p.vy*dt;
-  if(actionQueued&&p.grounded){p.vy=-10.5;p.grounded=false;} 
+  p.vx=v.x*speed;p.x+=p.vx;const wasY=p.y,wasGrounded=p.grounded;if(actionQueued&&wasGrounded){p.vy=-10.5;p.grounded=false;}p.grounded=false;p.vy=Math.min(13,p.vy+.42*dt);p.y+=p.vy*dt; 
   for(const q of state.platforms)if(p.vy>=0&&p.x+p.r>q.x&&p.x-p.r<q.x+q.w&&wasY+p.r<=q.y&&p.y+p.r>=q.y){p.y=q.y-p.r;p.vy=0;p.grounded=true;}
   if(p.y>H+50)damagePlayer();
  }else if(C.mode==="runner"){
