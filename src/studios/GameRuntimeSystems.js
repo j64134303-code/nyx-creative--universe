@@ -1,7 +1,7 @@
 import { generateWorldCell, generateWorldChunk, generateGameWorld, validateWorldBlueprint, buildGameWorldGenerationScript } from "./GameWorldGeneration.js";
 import { createCharacterBlueprint, validateCharacterBlueprint, sampleCharacterAnimation, buildGameCharacterBlueprintScript } from "./GameCharacterBlueprints.js";
 import { createPhysicsWorld, buildGamePhysicsScript } from "./GamePhysicsSystems.js";
-import { createPhysicsWorld3D, createBehaviourTree, createDestructibleWorld, GAME_ADVANCED_SYSTEM_CAPABILITIES, buildGameAdvancedSystemsScript } from "./GameAdvancedSystems.js";
+import { createPhysicsWorld3D, createBehaviourTree, createDestructibleWorld, createNPCPerceptionSystem, GAME_ADVANCED_SYSTEM_CAPABILITIES, buildGameAdvancedSystemsScript } from "./GameAdvancedSystems.js";
 /**
  * NYX Game Runtime Systems — deterministic, engine-independent gameplay core.
  * Provides reusable game-state logic for browser/native renderer adapters.
@@ -23,6 +23,7 @@ export const GAME_RUNTIME_SYSTEMS = Object.freeze([
   { id: "crafting", label: "Recipe validation and resource crafting", runtime: true },
   { id: "health-and-combat", label: "Health, damage, defeat and recovery", runtime: true },
   { id: "npc-state-machines", label: "NPC perception and finite-state behaviour", runtime: true },
+  { id: "npc-perception-memory", label: "NPC vision, hearing and decaying last-known-position memory", runtime: true },
   { id: "character-blueprints", label: "Renderer-neutral character rigs and animation poses", runtime: true },
   { id: "physics-2d", label: "Fixed-step 2D rigid-body collisions and triggers", runtime: true },
   { id: "physics-3d", label: "3D rigid-body collisions, raycasts and impulses", runtime: true },
@@ -49,7 +50,7 @@ export function inferGameRuntimeSystems(spec = {}) {
   if (has(/dialogue|conversation|talk to|branching|choice|story|character relationship/) || capabilities.narrative) systems.push("dialogue-and-branching-choices", "world-flags-and-conditionals");
   if (has(/craft|resource|gather|harvest|mine|forage/)) systems.push("crafting");
   if (has(/combat|fight|enemy|battle|damage|weapon|shooter|defend|protect.*from/) || capabilities.combat) systems.push("health-and-combat");
-  if (has(/npc|villager|enemy|creature|companion|ally|character|avatar|monster/) || capabilities.narrative || capabilities.openWorld) systems.push("npc-state-machines", "character-blueprints");
+  if (has(/npc|villager|enemy|creature|companion|ally|character|avatar|monster/) || capabilities.narrative || capabilities.openWorld) systems.push("npc-state-machines", "npc-perception-memory", "character-blueprints");
   if (capabilities.physics2D || spec.physics?.dimension === 2 || has(/2d platformer|2d physics|two-dimensional|platformer|top.?down 2d|2d collision/)) systems.push("physics-2d");
   if (capabilities.physics3D || spec.physics?.dimension === 3 || has(/3d physics|three-dimensional physics|rigid.?body|raycast|3d collision/)) systems.push("physics-3d");
   if (capabilities.destructibleWorld || has(/destructible|breakable|demolish|destroy(?:able)? (?:world|environment|terrain|building|prop)|damageable (?:environment|structure)/)) systems.push("destructible-world");
@@ -106,6 +107,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     createPhysicsWorld3D(options = {}) { return createPhysicsWorld3D(options); },
     createBehaviourTree(options = {}) { return createBehaviourTree(options); },
     createDestructibleWorld(options = {}) { return createDestructibleWorld(options); },
+    createNPCPerceptionSystem(options = {}) { return createNPCPerceptionSystem(options); },
     getAdvancedSystemCapabilities() { return [...GAME_ADVANCED_SYSTEM_CAPABILITIES]; },
     createCharacter(options = {}) {
       const blueprint = createCharacterBlueprint(options);
