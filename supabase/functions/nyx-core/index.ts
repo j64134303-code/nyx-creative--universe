@@ -1683,7 +1683,7 @@ function formatOrchestrationContext(
       "Choose only one lead studio unless the request genuinely requires concrete specialist operations in other studios.",
       "Do not assign a collaborator merely because it is listed as a dependency or could optionally help.",
       "Each selected studio must receive a concrete executable operation or a clearly scoped written deliverable."
-    ].join("\\n");
+    ].join("\n");
   }
 
   const lines: string[] = [
