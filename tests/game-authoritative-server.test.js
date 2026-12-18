@@ -1,0 +1,24 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+test("online player inputs pass through a server-side authoritative movement transaction",async()=>{
+ const migration=await readFile(new URL("../supabase/migrations/20261218130000_nyx_game_authoritative_player_state.sql",import.meta.url),"utf8");
+ const server=await readFile(new URL("../supabase/functions/nyx-game-server/index.ts",import.meta.url),"utf8");
+ assert.match(migration,/create table if not exists public\.nyx_game_room_player_state/);
+ assert.match(migration,/create or replace function public\.nyx_game_room_simulate_input/);
+ assert.match(migration,/p\.last_input_sequence<>p_sequence/);
+ assert.match(migration,/least\(0\.1,greatest\(0\.016/);
+ assert.match(migration,/jsonb_typeof\(p_input->'keys'\)='array'/);
+ assert.match(server,/nyx_game_room_simulate_input/);
+ assert.match(server,/publish\(roomId, "game-state", authoritative\)/);
+});
+test("authoritative state is subscribed, forwarded to the 3D frame and reconciled",async()=>{
+ const transport=await readFile(new URL("../src/studios/GameMultiplayerTransport.js",import.meta.url),"utf8");
+ const workspace=await readFile(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
+ const engine=await readFile(new URL("../src/studios/Game3DEngine.js",import.meta.url),"utf8");
+ assert.match(transport,/event: "game-state"/);
+ assert.match(workspace,/NYX_GAME_REMOTE_STATE/);
+ assert.match(engine,/NYX_GAME_REMOTE_STATE/);
+ assert.match(engine,/runtime\.movePlayer\(x-player\.x,z-player\.z\)/);
+});
