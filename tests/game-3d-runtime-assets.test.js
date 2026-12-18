@@ -37,9 +37,10 @@ test("OBJ uploads compile into embedded triangle meshes for standalone 3D games"
 });
 
 test("scene blueprints preserve imported model references and reject missing asset IDs", () => {
-  const scene = createGameSceneBlueprint({ objects: [{ id: "hero-model", type: "model", assetId: "hero.glb", x: 2, z: -4 }] });
+  const scene = createGameSceneBlueprint({ objects: [{ id: "hero-model", type: "model", assetId: "hero.glb", x: 2, z: -4, rotationY: 90 }] });
   assert.equal(scene.objects[0].type, "model");
   assert.equal(scene.objects[0].assetId, "hero.glb");
+  assert.equal(scene.objects[0].rotationY, 90);
   assert.equal(validateGameSceneBlueprint(scene).valid, true);
   const invalid = createGameSceneBlueprint({ objects: [{ id: "missing-model", type: "model" }] });
   assert.equal(validateGameSceneBlueprint(invalid).valid, false);
@@ -56,11 +57,13 @@ test("standalone 3D HTML embeds runtime model data and dispatches model scene ob
   };
   const html = createGame3DHtml({
     title: "Imported Hero",
-    scene: { objects: [{ id: "hero", type: "model", assetId: "hero.glb", x: 0, y: 0, z: -4, scaleX: 1, scaleY: 1, scaleZ: 1 }] },
+    scene: { objects: [{ id: "hero", type: "model", assetId: "hero.glb", x: 0, y: 0, z: -4, scaleX: 1, scaleY: 1, scaleZ: 1, rotationY: 90 }] },
     runtimeAssets
   });
   assert.match(html, /"id":"hero\.glb"/);
   assert.match(html, /function drawRuntimeModel/);
+  assert.match(html, /o\.rotationY\|\|0/);
+  assert.match(html, /rotation: \{ x: object\.rotationX/);
   assert.match(html, /o\.type==='model'/);
   assert.match(html, /prepareRuntimeAssets/);
   assert.match(html, /function drawTerrainChunk/);
