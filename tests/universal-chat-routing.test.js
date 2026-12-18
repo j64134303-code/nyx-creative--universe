@@ -67,7 +67,10 @@ test("new home chats activate universal natural-language routing across all twel
   const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
   const workspace = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const engine = readFileSync(new URL("../src/studios/StudioEngine.js", import.meta.url), "utf8");
-  assert.match(app, /universalMode=\{workspaceNewProject\}/);
+  assert.match(app, /universalMode=\{workspaceUniversalMode\}/);
+  assert.match(app, /setWorkspaceUniversalMode\(true\)/);
+  assert.match(app, /conversation\.context\?\.routingMode === "universal"/);
+  assert.match(workspace, /routingMode: universalMode \? "universal" : "studio"/);
   assert.match(workspace, /universalMode = false/);
   assert.match(workspace, /universalMode,\s*message: finalCreatorMessage/);
   assert.match(workspace, /No studio has been selected by the creator/);
