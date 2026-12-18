@@ -1,7 +1,7 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const finite=(v,f=0)=>Number.isFinite(Number(v))?Number(v):f;
 const clean=(v,n=80)=>String(v??"").replace(/[\u0000-\u001f<>]/g," ").trim().slice(0,n);
-const clone=v=>JSON.parse(JSON.stringify(v));
+const advancedClone=v=>JSON.parse(JSON.stringify(v));
 
 /** Deterministic fixed-step 3D AABB physics for browser/native renderer adapters. */
 export function createPhysicsWorld3D(options={}) {
@@ -22,7 +22,7 @@ export function createPhysicsWorld3D(options={}) {
       restitution:clamp(finite(spec.restitution,.05),0,1),friction:clamp(finite(spec.friction,.35),0,1),
       gravityScale:clamp(finite(spec.gravityScale,1),-10,10),damping:clamp(finite(spec.damping,0),0,1)
     };
-    bodies.set(id,body);return {ok:true,body:clone({...body,mass:Number.isFinite(body.mass)?body.mass:null})};
+    bodies.set(id,body);return {ok:true,body:advancedClone({...body,mass:Number.isFinite(body.mass)?body.mass:null})};
   }
   function stepOnce(dt) {
     for(const b of bodies.values()){
@@ -51,7 +51,7 @@ export function createPhysicsWorld3D(options={}) {
   function step(delta) {
     accumulator=Math.min(accumulator+clamp(finite(delta),0,.25),fixedStep*maxSubsteps);
     let substeps=0;while(accumulator>=fixedStep&&substeps<maxSubsteps){stepOnce(fixedStep);accumulator-=fixedStep;substeps++;}
-    return {ok:true,tick,substeps,contacts:clone(lastContacts)};
+    return {ok:true,tick,substeps,contacts:advancedClone(lastContacts)};
   }
   function applyImpulse(id,x,y,z){const b=bodies.get(clean(id));if(!b)return {ok:false,reason:"body-not-found"};if(b.static||b.sensor)return {ok:false,reason:"body-is-not-dynamic"};b.vx+=finite(x)/b.mass;b.vy+=finite(y)/b.mass;b.vz+=finite(z)/b.mass;return {ok:true,velocity:{x:b.vx,y:b.vy,z:b.vz}};}
   function raycast(origin,direction,maxDistance=1000){
@@ -70,7 +70,7 @@ export function createPhysicsWorld3D(options={}) {
     }
     return best;
   }
-  function snapshot(){return {tick,gravity:clone(gravity),fixedStep,bodies:[...bodies.values()].map(b=>({...b,mass:Number.isFinite(b.mass)?b.mass:null})),contacts:clone(lastContacts)};}
+  function snapshot(){return {tick,gravity:advancedClone(gravity),fixedStep,bodies:[...bodies.values()].map(b=>({...b,mass:Number.isFinite(b.mass)?b.mass:null})),contacts:advancedClone(lastContacts)};}
   return Object.freeze({addBody,removeBody:id=>bodies.delete(clean(id)),applyImpulse,raycast,step,snapshot});
 }
 
@@ -115,7 +115,7 @@ export function buildGameAdvancedSystemsScript(){
     "const clamp="+clamp.toString()+";",
     "const finite="+finite.toString()+";",
     "const clean="+clean.toString()+";",
-    "const clone="+clone.toString()+";",
+    "const advancedClone="+advancedClone.toString()+";",
     "const createPhysicsWorld3D="+createPhysicsWorld3D.toString()+";",
     "const createBehaviourTree="+createBehaviourTree.toString()+";",
     "const GAME_ADVANCED_SYSTEM_CAPABILITIES="+JSON.stringify(GAME_ADVANCED_SYSTEM_CAPABILITIES)+";"
