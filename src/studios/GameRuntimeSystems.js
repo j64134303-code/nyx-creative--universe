@@ -1,7 +1,7 @@
 import { generateWorldCell, generateWorldChunk, generateGameWorld, validateWorldBlueprint, buildGameWorldGenerationScript } from "./GameWorldGeneration.js";
 import { createCharacterBlueprint, validateCharacterBlueprint, sampleCharacterAnimation, buildGameCharacterBlueprintScript } from "./GameCharacterBlueprints.js";
 import { createPhysicsWorld, buildGamePhysicsScript } from "./GamePhysicsSystems.js";
-import { createPhysicsWorld3D, createBehaviourTree, createDestructibleWorld, createNPCPerceptionSystem, GAME_ADVANCED_SYSTEM_CAPABILITIES, buildGameAdvancedSystemsScript } from "./GameAdvancedSystems.js";
+import { createPhysicsWorld3D, createBehaviourTree, createDestructibleWorld, createNPCPerceptionSystem, createGameSimulation, GAME_ADVANCED_SYSTEM_CAPABILITIES, buildGameAdvancedSystemsScript } from "./GameAdvancedSystems.js";
 /**
  * NYX Game Runtime Systems — deterministic, engine-independent gameplay core.
  * Provides reusable game-state logic for browser/native renderer adapters.
@@ -108,6 +108,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     createBehaviourTree(options = {}) { return createBehaviourTree(options); },
     createDestructibleWorld(options = {}) { return createDestructibleWorld(options); },
     createNPCPerceptionSystem(options = {}) { return createNPCPerceptionSystem(options); },
+    createSimulation(options = {}) { return createGameSimulation({ seed: state.seed, ...options }); },
     getAdvancedSystemCapabilities() { return [...GAME_ADVANCED_SYSTEM_CAPABILITIES]; },
     createCharacter(options = {}) {
       const blueprint = createCharacterBlueprint(options);
