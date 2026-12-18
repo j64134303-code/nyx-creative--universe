@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { listProjectAssets, updateProjectAssetMetadata } from "./ProjectAssets";
 import { isPlayableGameAsset, isCompletedGameRelease } from "./PlayStationLibrary.js";
+import { createGameProgressRecord, normalizeGameProgress } from "./GameProgress.js";
 import { assessGameRelease, createGameReleaseMetadata, GAME_RELEASE_CHECKS } from "./GameReleaseGate.js";
 import { Gamepad2, Play, RotateCcw, Maximize2, Search, Trophy, MonitorPlay } from "lucide-react";
 
@@ -20,6 +21,10 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState("");
   const [sessionKey, setSessionKey] = useState(0);
+  const [progressStatus, setProgressStatus] = useState("");
+  const progressRef = useRef(null);
+  const progressTimerRef = useRef(null);
+  const progressSaveRef = useRef(null);
 
   useEffect(() => {
     let alive = true;
@@ -119,6 +124,48 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     } finally {
       setOpening(false);
     }
+  };
+
+  const persistGameProgress = async (game = selected) => {
+    const snapshot = progressRef.current;
+    if (!game?.id || !snapshot) return;
+    if (progressSaveRef.current) return progressSaveRef.current;
+    const record = createGameProgressRecord(snapshot);
+    const pending = updateProjectAssetMetadata({ assetId: game.id, metadata: { gameProgress: record } })
+      .then(saved => {
+        const patch = { ...game, ...saved, signedUrl: game.signedUrl, metadata: { ...(game.metadata || {}), ...(saved.metadata || {}), gameProgress: record } };
+        setGames(previous => previous.map(item => item.id === game.id ? { ...item, ...patch } : item));
+        setProjectAssets(previous => previous.map(item => item.id === game.id ? { ...item, ...patch } : item));
+        setSelected(previous => previous?.id === game.id ? { ...previous, ...patch } : previous);
+        setProgressStatus("Progress saved to NYX Project Files.");
+      })
+      .catch(err => setProgressStatus("Progress could not be saved: " + (err?.message || "storage error")))
+      .finally(() => { progressSaveRef.current = null; });
+    progressSaveRef.current = pending;
+    return pending;
+  };
+
+  useEffect(() => {
+    if (!selected) return undefined;
+    const receiveProgress = event => {
+      if (event.source !== document.getElementById("nyx-play-frame")?.contentWindow || event.data?.type !== "NYX_GAME_PROGRESS") return;
+      const normalized = normalizeGameProgress(event.data.payload);
+      if (!normalized) return;
+      progressRef.current = normalized;
+      setProgressStatus("Progress changed · saving automatically…");
+      clearTimeout(progressTimerRef.current);
+      progressTimerRef.current = window.setTimeout(() => { void persistGameProgress(selected); }, 4000);
+    };
+    window.addEventListener("message", receiveProgress);
+    return () => {
+      window.removeEventListener("message", receiveProgress);
+      clearTimeout(progressTimerRef.current);
+    };
+  }, [selected]);
+
+  const restoreGameProgress = () => {
+    const progress = normalizeGameProgress(selected?.metadata?.gameProgress);
+    if (progress) document.getElementById("nyx-play-frame")?.contentWindow?.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload: progress }, "*");
   };
 
   const closeGame = () => {
@@ -226,7 +273,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
         </header>
         {opening && <div className="nyx-play-empty">Opening game…</div>}
         {openError && <div className="nyx-play-error" role="alert">{openError}</div>}
-        {source && <iframe id="nyx-play-frame" key={sessionKey} className="nyx-play-frame" title={"NYX game: " + selected.file_name} srcDoc={source} sandbox="allow-scripts allow-pointer-lock allow-forms allow-modals" allow="fullscreen; gamepad" />}
+        {source && <iframe id="nyx-play-frame" key={sessionKey} className="nyx-play-frame" title={"NYX game: " + selected.file_name} srcDoc={source} onLoad={restoreGameProgress} sandbox="allow-scripts allow-pointer-lock allow-forms allow-modals" allow="fullscreen; gamepad" />}
       </div>}
     </section>
   );
