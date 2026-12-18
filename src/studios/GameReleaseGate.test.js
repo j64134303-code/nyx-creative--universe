@@ -29,10 +29,10 @@ test("release gate requires every creator verification and a valid standalone ga
 });
 
 test("commercial adaptation rights must be cleared before release", () => {
-  const adaptation = { ...game, metadata: { ...game.metadata, rightsReviewRequired: true } };
+  const adaptation = { ...game, metadata: { ...game.metadata, rightsReviewRequired: true, rightsReviewStatus: "pending" } };
   assert.equal(assessGameRelease({ gameAsset: adaptation, projectAssets: docs, checks: allChecks }).ready, false);
-  const cleared = { ...allChecks, "assets-and-rights": true };
-  assert.equal(assessGameRelease({ gameAsset: adaptation, projectAssets: docs, checks: cleared }).ready, true);
+  const cleared = { ...adaptation, metadata: { ...adaptation.metadata, rightsReviewStatus: "cleared" } };
+  assert.equal(assessGameRelease({ gameAsset: cleared, projectAssets: docs, checks: allChecks }).ready, true);
 });
 
 test("release metadata records an explicit creator checklist and completion state", () => {
