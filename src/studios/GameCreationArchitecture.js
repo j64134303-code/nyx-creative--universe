@@ -4,7 +4,7 @@ import { inferGameRuntimeSystems, GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSyst
 import { resolveGameGenreSystems, GAME_GENRE_CATALOG } from "./GameGenreSystems.js";
 import { SPECIALIZED_GAME_MODE_IDS } from "./GameGenrePlayableEngines.js";
 import { createGameMaturityProfile } from "./GameMaturityProfile.js";
-import { createGame3DProfile } from "./Game3DSystems.js";
+import { createGame3DProfile, createGame3DSceneGraph } from "./Game3DSystems.js";
 /**
  * NYX Game Creation Studio — broad, adaptable production architecture.
  *
@@ -258,6 +258,12 @@ export function createGameProjectSpec(input = {}) {
   const multiplayer = capabilities.multiplayer;
   const maturity = createGameMaturityProfile(input);
   const threeDProfile = createGame3DProfile({ ...input.threeDProfile, camera: input.threeDProfile?.camera || input.camera, worldType: input.threeDProfile?.worldType || (["massive","planetary","persistent"].includes(worldScale) ? "open-world" : undefined), features: input.threeDProfile?.features || input.features });
+  const graphNodes = input.sceneGraph?.nodes || (input.sceneBlueprint?.objects || []).map(object => ({
+    id: object.id, name: object.name, type: ["water","foliage","particle","light","terrain","trigger","portal","vehicle","character","spawn"].includes(object.type) ? object.type : "mesh",
+    transform: { position: { x: object.x, y: object.y, z: object.z }, scale: { x: object.scaleX, y: object.scaleY, z: object.scaleZ } },
+    components: { mesh: ["light","trigger","spawn","water","foliage","particle"].includes(object.type) ? null : { primitive: "box" }, material: { baseColor: object.color }, collider: object.solid ? { shape: "box" } : null }
+  }));
+  const threeDSceneGraph = createGame3DSceneGraph({ name: input.title || "NYX 3D Scene", nodes: graphNodes });
   return {
     schemaVersion: 1,
     title: clean(input.title || "Untitled NYX Game", 140),
@@ -269,6 +275,7 @@ export function createGameProjectSpec(input = {}) {
     camera: clean(input.camera || "choose-best-fit", 80),
     sceneBlueprint: input.sceneBlueprint ? normalizeGameSceneBlueprint(input.sceneBlueprint) : null,
     threeDProfile,
+    threeDSceneGraph,
     artDirection: clean(input.artDirection || input.artStyle || "derive from creator brief", 300),
     audience: clean(input.audience || input.targetAudience || "creator-defined", 160),
     playerMode: slug(input.playerMode || (multiplayer ? "multiplayer" : "single-player")),
