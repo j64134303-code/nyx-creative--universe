@@ -81,3 +81,19 @@ test("new home chats activate universal natural-language routing across all twel
   assert.match(engine, /without requiring keywords, studio names, commands, technical terms or manual routing/);
   assert.match(engine, /studioSelectionMode: "automatic"/);
 });
+
+
+test("universal mode reaches NYX CORE and overrides the active-host lead instruction", () => {
+  const engine = readFileSync(new URL("../src/studios/StudioEngine.js", import.meta.url), "utf8");
+  assert.match(engine, /studioSelectionMode: "automatic",[\s\S]*?universalMode,/);
+  assert.match(core, /universalMode: value\.universalMode === true/);
+  assert.match(core, /function buildStructuredOutputInstructions\([\s\S]*?universalMode = false/);
+  assert.match(core, /UNIVERSAL ROUTING: there is no creator-selected active studio/);
+  assert.match(core, /Do not default to Film & Video/);
+  assert.match(core, /formatOrchestrationContext\(orchestration, context\.universalMode\)/);
+  assert.match(core, /Lead studio: AUTOMATIC — choose the best-fit lead studio from all twelve/);
+});
+
+test("studio-specific chats retain their explicitly opened studio as lead", () => {
+  assert.match(core, /universalMode\s*\?\s*"[^"]*UNIVERSAL ROUTING[^"]*"\s*:\s*"[^"]*Assign the active studio as leadStudio/);
+});
