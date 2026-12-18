@@ -31,7 +31,8 @@ export function createGameMaturityProfile(input = {}) {
   const explicitMatureFlag = input.matureContent === true || input.adultGame === true;
   const requires18Plus = input.adultGame === true || categories.some(value => ["nudity", "sexual-themes"].includes(value));
   const resolvedAgeRating = requires18Plus ? "18+" : (ageRating !== "unrated" ? (["everyone", "10+", "13+"].includes(ageRating) && (explicitMatureFlag || categories.length) ? "16+" : ageRating) : (categories.length || explicitMatureFlag ? "16+" : "unrated"));
-  const mature = explicitMatureFlag || categories.length > 0 || ["16+", "18+"].includes(resolvedAgeRating);
+  const sceneMature = Array.isArray(input.scenes) && input.scenes.some(scene => scene?.mature === true || ["16+", "18+"].includes(slug(scene?.ageRating)) || (Array.isArray(scene?.contentDescriptors) && scene.contentDescriptors.length > 0));
+  const mature = explicitMatureFlag || categories.length > 0 || ["16+", "18+"].includes(resolvedAgeRating) || sceneMature;
   const scenes = (Array.isArray(input.scenes) ? input.scenes : []).slice(0, 500).map((scene, index) => {
     const descriptors = [...new Set((Array.isArray(scene?.contentDescriptors) ? scene.contentDescriptors : scene?.contentDescriptors ? [scene.contentDescriptors] : [])
       .map(slug).filter(value => GAME_MATURITY_CATEGORIES.includes(value)))];
