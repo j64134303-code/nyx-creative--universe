@@ -62,3 +62,19 @@ test("voice generation retries only brief transient provider throttles and never
   assert.match(core, /retryAfterSeconds <= 3/);
   assert.match(core, /if \(audioChunks\.length === 0\)/);
 });
+
+test("new home chats activate universal natural-language routing across all twelve studios", () => {
+  const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  const workspace = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  const engine = readFileSync(new URL("../src/studios/StudioEngine.js", import.meta.url), "utf8");
+  assert.match(app, /universalMode=\{workspaceNewProject\}/);
+  assert.match(workspace, /universalMode = false/);
+  assert.match(workspace, /universalMode,\s*message: finalCreatorMessage/);
+  assert.match(workspace, /No studio has been selected by the creator/);
+  assert.match(engine, /UNIVERSAL NYX ROUTING — ALL TWELVE STUDIOS/);
+  for (const studio of ["Film & Video", "Music", "Books & Writing", "Storytelling & Voice", "Game Creation", "Marketing", "Character Studio", "Audio Production", "Animation", "Comedy & Entertainment", "Audiobook Production", "Research & Discovery"]) {
+    assert.ok(engine.includes(studio), `universal routing includes ${studio}`);
+  }
+  assert.match(engine, /without requiring keywords, studio names, commands, technical terms or manual routing/);
+  assert.match(engine, /studioSelectionMode: "automatic"/);
+});
