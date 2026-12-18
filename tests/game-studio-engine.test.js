@@ -282,6 +282,8 @@ test("Play Station saves progress to the private project asset and restores it o
   assert.match(station, /updateProjectAssetMetadata\(\{ assetId: game.id, metadata: \{ gameProgress: record \} \}\)/);
   assert.match(station, /NYX_GAME_PROGRESS/);
   assert.match(station, /NYX_GAME_RESTORE_PROGRESS/);
+  assert.match(station, /pagehide/);
+  assert.match(station, /Continue/);
   assert.match(station, /onLoad=\{restoreGameProgress\}/);
   assert.match(station, /void persistGameProgress\(selected\)/);
   assert.match(progress, /MAX_PROGRESS_BYTES/);
