@@ -335,6 +335,9 @@ test("specialist board games support two local human players instead of forcing 
   const html = createGameHtml({ mode: "board", localPlayers: 2 });
   assert.match(html, /Local seats: 2/);
   assert.match(html, /activeMark/);
+  assert.match(html, /NYX_GAME_PROGRESS/);
+  assert.match(html, /NYX_GAME_RESTORE_PROGRESS/);
+  assert.match(html, /specialistState/);
   assert.match(html, /C\.localPlayers>=2/);
   assert.match(html, /Player \"\+\(activeMark===\"X\"\?1:2\)/);
   const start = html.indexOf("<script>") + 8;
