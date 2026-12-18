@@ -8,4 +8,5 @@ test("authenticated game server permits the room chat action handled below", asy
   assert.match(source, /if \(action === "chat"\)/);
   assert.match(source, /CHAT_RATE_LIMITED/);
   assert.match(source, /publish\(roomId, "stream-chat"/);
+  assert.match(source, /"room-chat"/);
 });
