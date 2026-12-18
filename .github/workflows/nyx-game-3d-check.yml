@@ -5,7 +5,6 @@ on:
     paths:
       - "src/studios/Game3DEngine.js"
       - "src/studios/GameSceneBuilder.js"
-      - "src/studios/GameSceneBuilder.js"
       - "src/studios/GameMultiplayerRuntime.js"
       - "src/studios/GameMultiplayerRuntime.test.js"
       - "src/studios/GameMultiplayerTransport.js"
@@ -15,6 +14,7 @@ on:
   pull_request:
     paths:
       - "src/studios/Game3DEngine.js"
+      - "src/studios/GameSceneBuilder.js"
       - "src/studios/GameMultiplayerRuntime.js"
       - "src/studios/GameMultiplayerRuntime.test.js"
       - "src/studios/GameMultiplayerTransport.js"
