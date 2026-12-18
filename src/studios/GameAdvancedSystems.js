@@ -6,7 +6,7 @@ const advancedClone=v=>JSON.parse(JSON.stringify(v));
 /** Deterministic fixed-step 3D AABB physics for browser/native renderer adapters. */
 export function createPhysicsWorld3D(options={}) {
   const gravity={x:finite(options.gravityX,0),y:finite(options.gravityY,-9.81),z:finite(options.gravityZ,0)};
-  const fixedStep=clamp(finite(options.fixedStep,1/60),1/240,1/30);
+  const fixedStep=clamp(finite(options.fixedStep,1/60),1/240,1/10);
   const maxSubsteps=clamp(Math.floor(finite(options.maxSubsteps,8)),1,16);
   const bodies=new Map(); let accumulator=0,tick=0,lastContacts=[];
   const extents=b=>({x:b.width/2,y:b.height/2,z:b.depth/2});
