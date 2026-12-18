@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { NYXGameRuntime, createGameEntity, intersectsAabb } from "./GameRuntime.js";
+import { NYXGameRuntime as IntegratedNYXGameRuntime, NYX_GAME_RUNTIME_CAPABILITIES } from "./GameStudioEngine.js";
 
 test("entities normalize safe dimensions and reject missing ids", () => {
   assert.throws(() => createGameEntity({}), /id/);
@@ -81,4 +82,10 @@ test("pause prevents simulation and input actions are stateful", () => {
   assert.equal(runtime.isPressed("jump"), false);
   runtime.step();
   assert.equal(runtime.tick, 1);
+});
+
+test("central Game Studio engine exposes the tested runtime adapter", () => {
+  assert.equal(IntegratedNYXGameRuntime, NYXGameRuntime);
+  assert.ok(NYX_GAME_RUNTIME_CAPABILITIES.includes("fixed-timestep-simulation"));
+  assert.ok(NYX_GAME_RUNTIME_CAPABILITIES.includes("versioned-save-and-restore"));
 });
