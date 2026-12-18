@@ -31,7 +31,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[preview,setPreview]=useState(false),[previewHtml,setPreviewHtml]=useState("");
  const options=useMemo(()=>({title,mode,instructions,difficulty,playerColor,goalColor}),[title,mode,instructions,difficulty,playerColor,goalColor]);
  const ensureTransport=()=>{if(!multiplayerRef.current)multiplayerRef.current=createGameMultiplayerTransport({onStatus:setOnlineStatus,onEvent:event=>{if(event.type==="room-event"&&event.payload?.type==="session:started")setOnlineStatus("Game started");}});return multiplayerRef.current;};
- useEffect(()=>()=>{multiplayerRef.current?.close();},[]);
+ useEffect(()=>()=>{void multiplayerRef.current?.close();},[]);
  const connectOnline=()=>{setOnlineError("");ensureTransport().connect();};
  const createOnlineRoom=async()=>{try{setOnlineError("");const transport=ensureTransport();const result=await transport.createRoom({title,maxPlayers:Number(roomCapacity)||12,elastic:elasticCapacity,allowSpectators:true,teamCount:2});setRoomCode(result.roomCode);setRoomState(await transport.getState());setOnlineStatus("Room "+result.roomCode+" created");}catch(e){setOnlineError(e.message||"Could not create online room.");}};
  const joinOnlineRoom=async()=>{try{setOnlineError("");const transport=ensureTransport();const result=await transport.joinRoom(joinCode);setRoomCode(joinCode.trim().toUpperCase());setRoomState(await transport.getState());setOnlineStatus("Joined room "+joinCode.trim().toUpperCase());}catch(e){setOnlineError(e.message||"Could not join online room.");}};
