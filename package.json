@@ -18,7 +18,8 @@
     "remark-gfm": "^4.0.1",
     "@mediapipe/tasks-vision": "1.2.3",
     "onnxruntime-web": "1.22.0",
-    "mediabunny": "1.66.5"
+    "mediabunny": "1.66.5",
+    "three": "^0.180.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
