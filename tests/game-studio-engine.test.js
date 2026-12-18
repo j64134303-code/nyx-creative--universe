@@ -315,3 +315,15 @@ test("offline local co-op player positions are included in saved progress", () =
   assert.match(twoD, /p\.localPlayers\.slice/);
   assert.match(threeD, /p\.localPlayers\.slice/);
 });
+
+
+test("specialist board games support two local human players instead of forcing an AI rival", () => {
+  const html = createGameHtml({ mode: "board", localPlayers: 2 });
+  assert.match(html, /Local seats: 2/);
+  assert.match(html, /activeMark/);
+  assert.match(html, /C\.localPlayers>=2/);
+  assert.match(html, /Player \"\+\(activeMark===\"X\"\?1:2\)/);
+  const start = html.indexOf("<script>") + 8;
+  const end = html.indexOf("</script>", start);
+  assert.doesNotThrow(() => new Function(html.slice(start, end)));
+});
