@@ -44,3 +44,12 @@ test("game project specification preserves adult content metadata and publishing
   assert.match(publishing, /age rating/i);
   assert.match(publishing, /mature content/i);
 });
+
+test("adult games and sexual content cannot be mislabeled as general-audience",()=>{
+ const adult=createGameMaturityProfile({adultGame:true,ageRating:"everyone"});
+ const sexual=createGameMaturityProfile({ageRating:"13+",contentDescriptors:["sexual-themes"]});
+ assert.equal(adult.ageRating,"18+");
+ assert.equal(sexual.ageRating,"18+");
+ assert.equal(adult.ageGateRequired,true);
+ assert.equal(sexual.ageGateRequired,true);
+});
