@@ -76,7 +76,7 @@ export function createMultiplayerSession({ roomCode, hostId, config = {}, now = 
   const events = [];
   const freeSlots = [];
   let nextSlot = 1;
-  const teamCounts = Array.from({ length: rules.teamCount }, (_, index) => index === 0 ? 1 : 0);
+  const teamCounts = new Map([[0, 1]]);
   const emit = (type, detail = {}) => {
     revision += 1;
     events.push(Object.freeze({ revision, type, at: now(), ...detail }));
@@ -121,10 +121,14 @@ export function createMultiplayerSession({ roomCode, hostId, config = {}, now = 
     if (!rules.allowLateJoin && players.size > 0) return { ok: false, code: "LATE_JOIN_DISABLED" };
     if (rules.maxPlayers !== null && players.size >= rules.maxPlayers) return { ok: false, code: "ROOM_FULL" };
     const slot = freeSlots.length ? freeSlots.pop() : nextSlot++;
-    const assignedTeam = Number.isInteger(team) && team >= 0 && team < rules.teamCount
-      ? team
-      : teamCounts.indexOf(Math.min(...teamCounts));
-    teamCounts[assignedTeam] += 1;
+    let assignedTeam = Number.isInteger(team) && team >= 0 && team < rules.teamCount ? team : 0;
+    if (!(Number.isInteger(team) && team >= 0 && team < rules.teamCount)) {
+      let lowestCount = Infinity;
+      for (const [teamId, count] of teamCounts) {
+        if (count < lowestCount) { lowestCount = count; assignedTeam = teamId; }
+      }
+    }
+    teamCounts.set(assignedTeam, (teamCounts.get(assignedTeam) || 0) + 1);
     const record = { id: playerId, name: clean(name, 40) || "Player " + (slot + 1), role: "player", slot, team: assignedTeam, connected: true, joinedAt: now(), lastInputSequence: 0 };
     players.set(playerId, record);
     emit("player:joined", { playerId, slot, team: assignedTeam });
@@ -135,7 +139,7 @@ export function createMultiplayerSession({ roomCode, hostId, config = {}, now = 
     const leavingPlayer = players.get(playerId);
     const wasPlayer = players.delete(playerId);
     const wasSpectator = spectators.delete(playerId);
-    if (leavingPlayer) { freeSlots.push(leavingPlayer.slot); teamCounts[leavingPlayer.team] = Math.max(0, teamCounts[leavingPlayer.team] - 1); }
+    if (leavingPlayer) { freeSlots.push(leavingPlayer.slot); teamCounts.set(leavingPlayer.team, Math.max(0, (teamCounts.get(leavingPlayer.team) || 0) - 1)); }
     if (wasPlayer || wasSpectator) emit("member:left", { playerId, role: wasPlayer ? "player" : "spectator" });
     return wasPlayer || wasSpectator;
   }
