@@ -5,10 +5,53 @@ import { createGameProgressRecord, normalizeGameProgress } from "./GameProgress.
 import { assessGameRelease, createGameReleaseMetadata, GAME_RELEASE_CHECKS } from "./GameReleaseGate.js";
 import { Gamepad2, Play, RotateCcw, Maximize2, Search, Trophy, MonitorPlay } from "lucide-react";
 
-const localProgressKey = assetId => "nyx-game-progress:" + String(assetId || "");
-function readLocalGameProgress(assetId) {
+const localProgressKey = (assetId, userId) => "nyx-game-progress:" + String(userId || "guest") + ":" + String(assetId || "");
+const localLibraryKey = (projectId, userId) => "nyx-play-station-library:" + String(userId || "guest") + ":" + String(projectId || "");
+const localGameCacheId = (assetId, userId) => String(userId || "guest") + ":" + String(assetId || "");
+function readCachedProjectGames(projectId, userId) {
   try {
-    const raw = window.localStorage.getItem(localProgressKey(assetId));
+    const rows = JSON.parse(window.localStorage.getItem(localLibraryKey(projectId, userId)) || "[]");
+    return Array.isArray(rows) ? rows.map(asset => ({ ...asset, signedUrl: null, projectId, projectTitle: asset.projectTitle || "Untitled game project" })) : [];
+  } catch { return []; }
+}
+function writeCachedProjectGames(projectId, userId, assets, projectTitle) {
+  try {
+    const rows = assets.map(({ signedUrl, ...asset }) => ({ ...asset, projectId, projectTitle }));
+    window.localStorage.setItem(localLibraryKey(projectId, userId), JSON.stringify(rows));
+  } catch { /* The live Project Files list remains the primary library. */ }
+}
+function openGameCache() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error("Offline game storage is unavailable in this browser.")); return; }
+    const request = window.indexedDB.open("nyx-play-station-cache", 1);
+    request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains("games")) request.result.createObjectStore("games"); };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Could not open offline game storage."));
+  });
+}
+async function cacheGameHtml(assetId, userId, html) {
+  const db = await openGameCache();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("games", "readwrite");
+      tx.objectStore("games").put(String(html), localGameCacheId(assetId, userId));
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error || new Error("Offline game cache write failed.")); tx.onabort = () => reject(tx.error || new Error("Offline game cache write was aborted."));
+    });
+  } finally { db.close(); }
+}
+async function readCachedGameHtml(assetId, userId) {
+  const db = await openGameCache();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction("games", "readonly"), request = tx.objectStore("games").get(localGameCacheId(assetId, userId));
+      request.onsuccess = () => resolve(typeof request.result === "string" ? request.result : null);
+      request.onerror = () => reject(request.error || new Error("Offline game cache read failed."));
+    });
+  } finally { db.close(); }
+}
+function readLocalGameProgress(assetId, userId) {
+  try {
+    const raw = window.localStorage.getItem(localProgressKey(assetId, userId));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     const normalized = normalizeGameProgress(parsed);
@@ -123,7 +166,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     setOpenError("");
     const cloudProgress = normalizeGameProgress(game.metadata?.gameProgress);
     if (cloudProgress) cloudProgress.savedAt = game.metadata?.gameProgress?.savedAt || null;
-    const localProgress = readLocalGameProgress(game.id);
+    const localProgress = readLocalGameProgress(game.id, user?.id);
     const localIsNewer = Boolean(localProgress && (localProgress.pendingSync || !cloudProgress || !cloudProgress.savedAt || Date.parse(localProgress.savedAt || "") > Date.parse(cloudProgress.savedAt || "")));
     const progressToRestore = localIsNewer ? localProgress : cloudProgress;
     progressRef.current = progressToRestore;
@@ -158,7 +201,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     if (progressSaveRef.current) return progressSaveRef.current;
     const record = createGameProgressRecord(snapshot);
     const localRecord = { ...record, pendingSync: true };
-    try { window.localStorage.setItem(localProgressKey(game.id), JSON.stringify(localRecord)); } catch { /* Cloud save can still succeed if local storage is unavailable. */ }
+    try { window.localStorage.setItem(localProgressKey(game.id, user?.id), JSON.stringify(localRecord)); } catch { /* Cloud save can still succeed if local storage is unavailable. */ }
     const snapshotKey = JSON.stringify(snapshot);
     const pending = updateProjectAssetMetadata({ assetId: game.id, metadata: { gameProgress: record } })
       .then(saved => {
@@ -187,7 +230,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
       const normalized = normalizeGameProgress(event.data.payload);
       if (!normalized) return;
       progressRef.current = normalized;
-      try { window.localStorage.setItem(localProgressKey(selected.id), JSON.stringify({ ...createGameProgressRecord(normalized), pendingSync: true })); } catch { /* Project Files sync remains available. */ }
+      try { window.localStorage.setItem(localProgressKey(selected.id, user?.id), JSON.stringify({ ...createGameProgressRecord(normalized), pendingSync: true })); } catch { /* Project Files sync remains available. */ }
       setProgressStatus("Progress backed up on this device · syncing to Project Files…");
       clearTimeout(progressTimerRef.current);
       progressTimerRef.current = window.setTimeout(() => { void persistGameProgress(selected); }, 4000);
