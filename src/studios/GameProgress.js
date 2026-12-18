@@ -26,7 +26,8 @@ export function normalizeGameProgress(input, expectedDimension = "") {
       r: finite(item?.r, 0, 0, 1000), size: finite(item?.size, 0, 0, 1000),
       vx: finite(item?.vx), vy: finite(item?.vy), vz: finite(item?.vz)
     })) : [],
-    collected: Array.isArray(input.collected) ? [...new Set(input.collected.map(value => String(value).slice(0, 100)).filter(Boolean))].slice(0, MAX_COLLECTION_ITEMS) : []
+    collected: Array.isArray(input.collected) ? [...new Set(input.collected.map(value => String(value).slice(0, 100)).filter(Boolean))].slice(0, MAX_COLLECTION_ITEMS) : [],
+    localPlayers: Array.isArray(input.localPlayers) ? input.localPlayers.slice(0, 7).map(point).filter(Boolean) : []
   };
   const serialized = JSON.stringify(progress);
   if (new TextEncoder().encode(serialized).byteLength > MAX_PROGRESS_BYTES) return null;
