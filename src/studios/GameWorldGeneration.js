@@ -63,7 +63,7 @@ function normalizeCatalog(input, fallback, kind) {
       })
     });
   }
-  return result.length ? result : fallback;
+  return result.length && result.some(item => item.weight > 0) ? result : fallback;
 }
 
 /** Generate a single deterministic world cell at integer grid coordinates. */
