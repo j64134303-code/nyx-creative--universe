@@ -1,0 +1,123 @@
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const finite=(v,f=0)=>Number.isFinite(Number(v))?Number(v):f;
+const clean=(v,n=80)=>String(v??"").replace(/[\u0000-\u001f<>]/g," ").trim().slice(0,n);
+const clone=v=>JSON.parse(JSON.stringify(v));
+
+/** Deterministic fixed-step 3D AABB physics for browser/native renderer adapters. */
+export function createPhysicsWorld3D(options={}) {
+  const gravity={x:finite(options.gravityX,0),y:finite(options.gravityY,-9.81),z:finite(options.gravityZ,0)};
+  const fixedStep=clamp(finite(options.fixedStep,1/60),1/240,1/30);
+  const maxSubsteps=clamp(Math.floor(finite(options.maxSubsteps,8)),1,16);
+  const bodies=new Map(); let accumulator=0,tick=0,lastContacts=[];
+  const extents=b=>({x:b.width/2,y:b.height/2,z:b.depth/2});
+  const overlap=(a,b)=>Math.abs(a.x-b.x)<(a.width+b.width)/2&&Math.abs(a.y-b.y)<(a.height+b.height)/2&&Math.abs(a.z-b.z)<(a.depth+b.depth)/2;
+  function addBody(spec={}) {
+    const id=clean(spec.id);
+    if(!id||bodies.has(id))return {ok:false,reason:"invalid-or-duplicate-body-id"};
+    const isStatic=Boolean(spec.static), body={
+      id,x:finite(spec.x),y:finite(spec.y),z:finite(spec.z),
+      vx:finite(spec.vx),vy:finite(spec.vy),vz:finite(spec.vz),
+      width:clamp(finite(spec.width,1),.01,10000),height:clamp(finite(spec.height,1),.01,10000),depth:clamp(finite(spec.depth,1),.01,10000),
+      mass:isStatic?Infinity:clamp(finite(spec.mass,1),.001,1e6),static:isStatic,sensor:Boolean(spec.sensor),
+      restitution:clamp(finite(spec.restitution,.05),0,1),friction:clamp(finite(spec.friction,.35),0,1),
+      gravityScale:clamp(finite(spec.gravityScale,1),-10,10),damping:clamp(finite(spec.damping,0),0,1)
+    };
+    bodies.set(id,body);return {ok:true,body:clone({...body,mass:Number.isFinite(body.mass)?body.mass:null})};
+  }
+  function stepOnce(dt) {
+    for(const b of bodies.values()){
+      if(b.static||b.sensor)continue;
+      b.vx+=gravity.x*b.gravityScale*dt;b.vy+=gravity.y*b.gravityScale*dt;b.vz+=gravity.z*b.gravityScale*dt;
+      const damp=Math.pow(1-b.damping,dt*60);b.vx*=damp;b.vy*=damp;b.vz*=damp;
+      b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
+    }
+    const items=[...bodies.values()],contacts=[];
+    for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+      const a=items[i],b=items[j];if(a.static&&b.static||!overlap(a,b))continue;
+      const ox=(a.width+b.width)/2-Math.abs(a.x-b.x),oy=(a.height+b.height)/2-Math.abs(a.y-b.y),oz=(a.depth+b.depth)/2-Math.abs(a.z-b.z);
+      const axis=ox<=oy&&ox<=oz?"x":oy<=oz?"y":"z",penetration=Math.min(ox,oy,oz),sign=Math.sign(b[axis]-a[axis])||1;
+      const normal={x:axis==="x"?sign:0,y:axis==="y"?sign:0,z:axis==="z"?sign:0};
+      contacts.push({a:a.id,b:b.id,normal,penetration,sensor:a.sensor||b.sensor});
+      if(a.sensor||b.sensor)continue;
+      const ia=a.static?0:1/a.mass,ib=b.static?0:1/b.mass,total=ia+ib;if(!total)continue;
+      const relative=(b["v"+axis]-a["v"+axis])*sign;
+      if(relative<0){const impulse=-(1+Math.min(a.restitution,b.restitution))*relative/total;
+        if(ia)a["v"+axis]-=impulse*sign*ia;if(ib)b["v"+axis]+=impulse*sign*ib;}
+      const correction=Math.max(penetration-.001,0)*.8/total;
+      if(ia)a[axis]-=correction*ia*sign;if(ib)b[axis]+=correction*ib*sign;
+    }
+    tick++;lastContacts=contacts;
+  }
+  function step(delta) {
+    accumulator=Math.min(accumulator+clamp(finite(delta),0,.25),fixedStep*maxSubsteps);
+    let substeps=0;while(accumulator>=fixedStep&&substeps<maxSubsteps){stepOnce(fixedStep);accumulator-=fixedStep;substeps++;}
+    return {ok:true,tick,substeps,contacts:clone(lastContacts)};
+  }
+  function applyImpulse(id,x,y,z){const b=bodies.get(clean(id));if(!b)return {ok:false,reason:"body-not-found"};if(b.static||b.sensor)return {ok:false,reason:"body-is-not-dynamic"};b.vx+=finite(x)/b.mass;b.vy+=finite(y)/b.mass;b.vz+=finite(z)/b.mass;return {ok:true,velocity:{x:b.vx,y:b.vy,z:b.vz}};}
+  function raycast(origin,direction,maxDistance=1000){
+    const o={x:finite(origin?.x),y:finite(origin?.y),z:finite(origin?.z)},d={x:finite(direction?.x),y:finite(direction?.y),z:finite(direction?.z)};
+    const len=Math.hypot(d.x,d.y,d.z);if(!len)return null;d.x/=len;d.y/=len;d.z/=len;
+    let best=null;
+    for(const b of bodies.values()){
+      let near=0,far=clamp(finite(maxDistance,1000),0,1e7),normal=null,valid=true;
+      for(const axis of ["x","y","z"]){const half=b[axis==="x"?"width":axis==="y"?"height":"depth"]/2,min=b[axis]-half,max=b[axis]+half;
+        if(Math.abs(d[axis])<1e-9){if(o[axis]<min||o[axis]>max){valid=false;break;}continue;}
+        let t1=(min-o[axis])/d[axis],t2=(max-o[axis])/d[axis],sign=-Math.sign(d[axis]);
+        if(t1>t2){const tmp=t1;t1=t2;t2=tmp;sign=-sign;}
+        if(t1>near){near=t1;normal={x:0,y:0,z:0};normal[axis]=sign;}far=Math.min(far,t2);if(near>far){valid=false;break;}
+      }
+      if(valid&&far>=0&&near<=maxDistance&&(!best||near<best.distance))best={bodyId:b.id,distance:Math.max(0,near),point:{x:o.x+d.x*Math.max(0,near),y:o.y+d.y*Math.max(0,near),z:o.z+d.z*Math.max(0,near)},normal};
+    }
+    return best;
+  }
+  function snapshot(){return {tick,gravity:clone(gravity),fixedStep,bodies:[...bodies.values()].map(b=>({...b,mass:Number.isFinite(b.mass)?b.mass:null})),contacts:clone(lastContacts)};}
+  return Object.freeze({addBody,removeBody:id=>bodies.delete(clean(id)),applyImpulse,raycast,step,snapshot});
+}
+
+/** Bounded behaviour-tree evaluator. Conditions/actions are registered by key, never eval'd. */
+export function createBehaviourTree({root,nodes,maxSteps=128}={}) {
+  const registry=nodes&&typeof nodes==="object"?nodes:{},limit=clamp(Math.floor(finite(maxSteps,128)),1,1024);
+  function evaluate(context={},handlers={}) {
+    let steps=0;
+    function visit(id){
+      if(++steps>limit)return {status:"failure",reason:"step-budget-exceeded"};
+      const node=registry[id];if(!node||typeof node!=="object")return {status:"failure",reason:"node-not-found",nodeId:id};
+      const type=node.type;
+      if(type==="sequence"){
+        for(const child of Array.isArray(node.children)?node.children:[]){const result=visit(child);if(result.status!=="success")return result;}return {status:"success"};
+      }
+      if(type==="selector"){
+        for(const child of Array.isArray(node.children)?node.children:[]){const result=visit(child);if(result.status!=="failure")return result;}return {status:"failure"};
+      }
+      if(type==="condition"||type==="action"){
+        const handler=handlers[clean(node.key,80)];if(typeof handler!=="function")return {status:"failure",reason:"handler-not-registered",key:node.key};
+        try{const result=handler(context,node.params||{});return type==="condition"?{status:result?"success":"failure"}:{status:result===false?"failure":result===null?"running":"success",result:result===undefined?null:result};}
+        catch(error){return {status:"failure",reason:"handler-error",message:String(error?.message||error).slice(0,160)};}
+      }
+      if(type==="invert"){const result=visit(node.child);return {status:result.status==="success"?"failure":result.status==="failure"?"success":"running"};}
+      if(type==="succeed")return {status:"success"};
+      if(type==="fail")return {status:"failure"};
+      return {status:"failure",reason:"unsupported-node-type",nodeType:type};
+    }
+    const result=visit(root);return {...result,steps};
+  }
+  return Object.freeze({evaluate});
+}
+
+export const GAME_ADVANCED_SYSTEM_CAPABILITIES=Object.freeze([
+ "3d-fixed-timestep-physics","3d-aabb-collision-response","3d-gravity-and-damping",
+ "3d-impulse-controls","3d-raycasting","bounded-behaviour-tree-ai",
+ "sequence-selector-condition-action-inverter"
+]);
+
+export function buildGameAdvancedSystemsScript(){
+  return [
+    "const clamp="+clamp.toString()+";",
+    "const finite="+finite.toString()+";",
+    "const clean="+clean.toString()+";",
+    "const clone="+clone.toString()+";",
+    "const createPhysicsWorld3D="+createPhysicsWorld3D.toString()+";",
+    "const createBehaviourTree="+createBehaviourTree.toString()+";",
+    "const GAME_ADVANCED_SYSTEM_CAPABILITIES="+JSON.stringify(GAME_ADVANCED_SYSTEM_CAPABILITIES)+";"
+  ].join("\n");
+}
