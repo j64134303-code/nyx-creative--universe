@@ -17,6 +17,8 @@ on:
       - "src/studios/GameMultiplayerRuntime.js"
       - "src/studios/GameMultiplayerRuntime.test.js"
       - "src/studios/GameMultiplayerTransport.js"
+      - "src/studios/GameLiveStreaming.js"
+      - "src/studios/GameLiveStreaming.test.js"
       - "src/studios/GameProductionWorkspace.jsx"
       - "tests/game-studio-engine.test.js"
       - ".github/workflows/nyx-game-3d-check.yml"
@@ -54,5 +56,5 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - run: node --test tests/game-studio-engine.test.js tests/game-maturity-profile.test.js tests/game-maturity-gate.test.js tests/game-advanced-systems.test.js src/studios/GameMultiplayerRuntime.test.js
+      - run: node --test tests/game-studio-engine.test.js tests/game-maturity-profile.test.js tests/game-maturity-gate.test.js tests/game-advanced-systems.test.js src/studios/GameMultiplayerRuntime.test.js src/studios/GameLiveStreaming.test.js
       - run: npm run build
