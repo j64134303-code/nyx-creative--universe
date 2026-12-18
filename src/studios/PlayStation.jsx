@@ -108,6 +108,8 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     setOpening(true);
     setOpenError("");
     setSelected(game);
+    progressRef.current = normalizeGameProgress(game.metadata?.gameProgress);
+    setProgressStatus(progressRef.current ? "Saved progress found · restoring…" : "New game session");
     setSource("");
     try {
       const response = await fetch(game.signedUrl);
@@ -169,6 +171,8 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
   };
 
   const closeGame = () => {
+    clearTimeout(progressTimerRef.current);
+    void persistGameProgress(selected);
     setSelected(null);
     setSource("");
     setOpenError("");
