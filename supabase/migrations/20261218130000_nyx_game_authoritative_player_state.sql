@@ -96,6 +96,7 @@ begin
     'players',(select coalesce(jsonb_agg(jsonb_build_object(
       'userId',p.user_id,'displayName',p.display_name,'role',p.role,
       'slot',p.player_slot,'team',p.team_id,'connected',p.connected,
+      'lastInputSequence',p.last_input_sequence,
       'state',case when s.user_id is null then null else jsonb_build_object('x',s.x,'y',s.y,'z',s.z,'yaw',s.yaw,'tick',s.tick) end
     ) order by p.player_slot nulls last,p.joined_at),'[]'::jsonb)
     from public.nyx_game_room_players p
