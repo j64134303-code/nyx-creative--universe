@@ -44,8 +44,8 @@ export const GAME_GENRES = Object.freeze([
   ["idle","Idle / incremental","Automation, upgrades and long-term progression.","simulation","planned"],
   ["educational","Educational","Learning objectives, practice and feedback loops.","narrative","planned"],
   ["party","Party game","Short competitive or cooperative mini-games.","arena","planned"],
-  ["co-op","Cooperative","Shared objectives, roles and team coordination.","topdown","planned"],
-  ["multiplayer","Multiplayer","Synchronous or asynchronous multi-player interaction.","networked","planned"],
+  ["co-op","Cooperative","Shared objectives, roles and team coordination.","topdown","prototype"],
+  ["multiplayer","Multiplayer","Synchronous or asynchronous multi-player interaction.","networked","prototype"],
   ["mmo","Massively multiplayer","Persistent shared worlds and server-authoritative systems.","networked","planned"],
   ["experimental","Experimental","Novel mechanics that do not fit established genres.","custom","planned"]
 ].map(([id,label,description,archetype,status]) => Object.freeze({id,label,description,archetype,status})));
@@ -66,7 +66,7 @@ export const GAME_RUNTIME_ARCHETYPES = Object.freeze([
   {id:"rhythm",label:"Rhythm",runtime:"Audio-synchronised",status:"planned"},
   {id:"card",label:"Card battler",runtime:"UI / rules engine",status:"planned"},
   
-  {id:"networked",label:"Networked multiplayer",runtime:"Client + server",status:"planned"},
+  {id:"networked",label:"Networked multiplayer",runtime:"Supabase Realtime input relay",status:"prototype"},
   {id:"custom",label:"Custom mechanics",runtime:"Adaptive runtime",status:"planned"}
 ].map(item=>Object.freeze(item)));
 
@@ -121,7 +121,7 @@ export function createGameProjectManifest({title="Untitled NYX Game",prompt="",g
   const ids=[...new Set([...(Array.isArray(genreIds)?genreIds:[]),...inferred.genres])];
   const genres=ids.map(getGameGenre);
   const platforms=[...new Set((Array.isArray(targetPlatforms)?targetPlatforms:[]).map(x=>String(x).toLowerCase()).filter(Boolean))];
-  const multiplayer=players!=="single"||genres.some(g=>["multiplayer","mmo","co-op"].includes(g.id));
+  const multiplayer=players!=="single"||genres.some(g=>["multiplayer","mmo","co-op"].includes(g.id));\n  const multiplayerMode=["online","local-coop","local-versus"].includes(players)?players:(multiplayer?"planned":"single");
   return {
     schemaVersion:1,
     title:String(title||"Untitled NYX Game").trim().slice(0,120),
@@ -129,9 +129,9 @@ export function createGameProjectManifest({title="Untitled NYX Game",prompt="",g
     genres:genres.map(g=>({id:g.id,label:g.label,archetype:g.archetype,capabilityStatus:g.status})),
     runtimeArchetypes:[...new Set(genres.map(g=>g.archetype))],
     targetPlatforms:platforms.length?platforms:["web"],
-    multiplayer:{requested:multiplayer,implementationStatus:multiplayer?"planned":"not-requested"},
+    multiplayer:{requested:multiplayer,mode:multiplayerMode,maxPlayers:multiplayerMode==="online"||multiplayerMode==="local-coop"||multiplayerMode==="local-versus"?4:1,implementationStatus:multiplayerMode==="online"?"online-realtime-input-prototype":multiplayerMode==="local-coop"||multiplayerMode==="local-versus"?"local-multiplayer-playable":multiplayer?"planned":"not-requested"},
     scope:["prototype","vertical-slice","full-production"].includes(scope)?scope:"prototype",
     production:{designBrief:"ready",playableRuntime:"prototype-only",worldEditor:"planned",assetPipeline:"planned",automatedQa:"planned",publishing:"planned"},
-    capabilityNotice:"Genre recognition and production planning do not imply that every genre has a dedicated playable runtime yet."
+    capabilityNotice:"Offline local co-op supports up to four players. Online rooms use realtime input relay in the NYX Game Studio workspace; this is a prototype, not a server-authoritative competitive netcode service. Standalone HTML exports retain offline play."
   };
 }
