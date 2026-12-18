@@ -10,16 +10,15 @@ const clean = (value, max = 80) => String(value ?? "").replace(/[\u0000-\u001f<>
 const integer = (value, fallback) => Number.isSafeInteger(Number(value)) && Number(value) >= 0 ? Number(value) : fallback;
 
 export const NYX_MULTIPLAYER_LIMITS = Object.freeze({
-  defaultPlayers: 12,
   maxRoomCodeLength: 16,
   maxInputBytes: 2048,
   eventHistory: 200
 });
 
 export function normalizeMultiplayerConfig(input = {}) {
-  const requested = input.maxPlayers === null || input.maxPlayers === "elastic"
+  const requested = input.maxPlayers == null || input.maxPlayers === "elastic"
     ? null
-    : integer(input.maxPlayers, NYX_MULTIPLAYER_LIMITS.defaultPlayers);
+    : integer(input.maxPlayers, null);
   const maxPlayers = requested === null ? null : Math.max(2, requested);
   const mode = ["co-op", "versus", "teams", "free-for-all", "asymmetric"].includes(input.mode) ? input.mode : "co-op";
   const requestedTeams = Math.max(2, integer(input.teamCount, 2));
