@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGame3DSkeleton, validateGame3DSkeleton, normalizeGame3DSkinWeights, createGame3DPose, computeGame3DSkinMatrices, sampleGame3DSkeletonClip, retargetGame3DSkeletonClip } from "./Game3DSkeletonSystem.js";
+import { createGame3DSkeleton, validateGame3DSkeleton, normalizeGame3DSkinWeights, createGame3DPose, computeGame3DSkinMatrices, sampleGame3DSkeletonClip, retargetGame3DSkeletonClip, applyGame3DSkeletonConstraints } from "./Game3DSkeletonSystem.js";
 
 const rig={id:"humanoid",name:"Humanoid",bones:[
  {id:"root",name:"Root"},
@@ -65,4 +65,30 @@ test("skeleton rigs preserve bounded vertex skin weights and normalize influence
   assert.equal(normalized.vertices[0].reduce((sum, item) => sum + item.weight, 0), 1);
   const restored = createGame3DSkeleton(rig);
   assert.equal(restored.skinWeights[0].length, 2);
+});
+
+
+test("skeletons preserve imported mesh bindings, joint constraints and retargeted clips",()=>{
+ const source=createGame3DSkeleton({id:"bound-rig",bones:rig.bones,meshBinding:{assetId:"hero.glb",meshName:"HeroMesh",skinIndex:0},constraints:[{id:"head-limit",boneId:"head",type:"rotation-limit",min:{x:-30,y:-45,z:-20},max:{x:30,y:45,z:20}}],retargetedClips:[{id:"wave",duration:1,tracks:[]}]});
+ const restored=createGame3DSkeleton(source);
+ assert.deepEqual(restored.meshBinding,{assetId:"hero.glb",meshName:"HeroMesh",skinIndex:0});
+ assert.equal(restored.constraints.length,1);
+ assert.equal(restored.retargetedClips[0].id,"wave");
+ assert.equal(validateGame3DSkeleton(restored).valid,true);
+});
+
+test("joint rotation constraints clamp sampled poses before skin matrices are composed",()=>{
+ const constrainedRig=createGame3DSkeleton({id:"limited",bones:rig.bones,constraints:[{id:"head-limit",boneId:"head",type:"rotation-limit",min:{x:-10,y:-10,z:-10},max:{x:10,y:10,z:10}}]});
+ const pose=createGame3DPose(constrainedRig,{head:{rotation:{x:0,y:0,z:0.70710678,w:0.70710678}}});
+ const constrained=applyGame3DSkeletonConstraints(constrainedRig,pose);
+ const matrix=computeGame3DSkinMatrices(constrainedRig,pose);
+ assert.equal(matrix.ok,true);
+ assert.ok(Math.abs(constrained.bones.head.rotation.z)<0.2);
+});
+
+test("joint translation constraints clamp local bone movement",()=>{
+ const constrainedRig=createGame3DSkeleton({id:"translation-limited",bones:rig.bones,constraints:[{id:"head-translation",boneId:"head",type:"translation-limit",min:{x:-.1,y:.5,z:-.1},max:{x:.1,y:1.2,z:.1}}]});
+ const pose=createGame3DPose(constrainedRig,{head:{translation:{x:5,y:9,z:5}}});
+ const constrained=applyGame3DSkeletonConstraints(constrainedRig,pose);
+ assert.deepEqual(constrained.bones.head.translation,{x:.1,y:1.2,z:.1});
 });
