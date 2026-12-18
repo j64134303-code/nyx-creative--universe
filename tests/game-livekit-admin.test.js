@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("../supabase/functions/nyx-livekit-admin/index.ts", import.meta.url), "utf8");
 const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
-const migration = await readFile(new URL("../supabase/migrations/20261218190000_nyx_game_persistent_moderation.sql", import.meta.url), "utf8");
+const migration = await readFile(new URL("../supabase/migrations/20261218180430_nyx_game_persistent_moderation.sql", import.meta.url), "utf8");
 
 test("LiveKit admin endpoint authenticates the caller and requires host membership", () => {
   assert.match(source, /authClient\.auth\.getUser\(accessToken\)/);

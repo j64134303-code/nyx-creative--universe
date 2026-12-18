@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 test("online player inputs pass through a server-side authoritative movement transaction",async()=>{
- const migration=await readFile(new URL("../supabase/migrations/20261218130000_nyx_game_authoritative_player_state.sql",import.meta.url),"utf8");
+ const migration=await readFile(new URL("../supabase/migrations/20261218173943_nyx_game_authoritative_player_state.sql",import.meta.url),"utf8");
  const server=await readFile(new URL("../supabase/functions/nyx-game-server/index.ts",import.meta.url),"utf8");
  assert.match(migration,/create table if not exists public\.nyx_game_room_player_state/);
  assert.match(migration,/create or replace function public\.nyx_game_room_simulate_input/);

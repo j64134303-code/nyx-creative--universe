@@ -1,5 +1,3 @@
--- Add covering indexes for foreign keys identified by the Supabase performance advisor.
--- These indexes reduce scans during project cleanup, ownership checks and ledger/task joins.
 create index if not exists conversations_project_id_idx on public.conversations (project_id);
 create index if not exists conversations_user_id_idx on public.conversations (user_id);
 create index if not exists messages_conversation_id_idx on public.messages (conversation_id);
