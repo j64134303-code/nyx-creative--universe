@@ -101,6 +101,36 @@ export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings =
   return { applied: true, mappedVertices, vertexCount: position.count };
 }
 
+function createRetargetedAnimationClips(root, assetId, rigs = [], warnings = []) {
+  const clips = [];
+  for (const rig of Array.isArray(rigs) ? rigs : []) {
+    if (rig?.meshBinding?.assetId !== assetId || !Array.isArray(rig.retargetedClips)) continue;
+    const boneNames = new Map((rig.bones || []).map(bone => [bone.id, bone.name || bone.id]));
+    for (const source of rig.retargetedClips) {
+      const tracks = [];
+      for (const track of source.tracks || []) {
+        const boneName = boneNames.get(track.boneId || track.target);
+        if (!boneName || !root.getObjectByName(boneName)) continue;
+        const keys = (track.keys || []).filter(key => Number.isFinite(Number(key.time))).sort((a, b) => a.time - b.time);
+        if (!keys.length) continue;
+        const times = keys.map(key => Number(key.time));
+        const values = [];
+        for (const key of keys) {
+          const value = key.value || {};
+          if (track.property === "rotation") values.push(Number(value.x) || 0, Number(value.y) || 0, Number(value.z) || 0, Number(value.w) || 1);
+          else values.push(Number(value.x) || 0, Number(value.y) || 0, Number(value.z) || 0);
+        }
+        if (track.property === "rotation") tracks.push(new THREE.QuaternionKeyframeTrack(boneName + ".quaternion", times, values));
+        else if (track.property === "translation") tracks.push(new THREE.VectorKeyframeTrack(boneName + ".position", times, values));
+        else if (track.property === "scale") tracks.push(new THREE.VectorKeyframeTrack(boneName + ".scale", times, values));
+      }
+      if (tracks.length) clips.push(new THREE.AnimationClip(clean(source.name || source.id || "Retargeted Animation", 120), Number(source.duration) || 1, tracks));
+      else warnings.push((source.name || source.id || "Retargeted clip") + ": no target bones matched the imported model.");
+    }
+  }
+  return clips;
+}
+
 function createNormalizationMatrix(root) {
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root);
@@ -202,7 +232,8 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
         if (records.some(record => !record)) throw new Error("One or more model meshes do not contain triangle geometry.");
         const totalVertices = records.reduce((sum, mesh) => sum + mesh.vertexCount, 0);
         let remainingAnimationSamples = MAX_ANIMATION_VERTEX_SAMPLES;
-        const clips = (parsed.animations || []).slice(0, MAX_ANIMATION_CLIPS);
+        const retargetedClips = createRetargetedAnimationClips(root, id, options.rigs || [], warnings);
+        const clips = [...(parsed.animations || []), ...retargetedClips].slice(0, MAX_ANIMATION_CLIPS);
         for (let clipIndex = 0; clipIndex < clips.length; clipIndex++) {
           const clip = clips[clipIndex];
           if (!clip || !Number.isFinite(Number(clip.duration)) || clip.duration <= 0) continue;
