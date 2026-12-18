@@ -139,6 +139,8 @@ test("3D scene builder validates and edits reusable world objects", () => {
   assert.equal(moved.objects[1].scaleY, 3);
   const removed = removeGameSceneObject(moved, "tree-a");
   assert.equal(removed.objects.length, 1);
+  const readded = addGameSceneObject(removed, "crystal");
+  assert.notEqual(readded.objects[0].id, readded.objects[1].id);
   assert.equal(validateGameSceneBlueprint(removed).valid, true);
 });
 
