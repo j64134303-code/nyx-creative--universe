@@ -1,16 +1,20 @@
+import { SPECIALIZED_GAME_MODES, SPECIALIZED_GAME_MODE_IDS, createSpecializedGameHtml } from "./GameGenrePlayableEngines.js";
+
 export const GAME_MODES = [
   { id:"collect", label:"Collect & avoid" },
   { id:"runner", label:"Endless runner" },
   { id:"topdown", label:"Top-down explorer" },
   { id:"platformer", label:"Platform jumper" },
   { id:"shooter", label:"2D arcade shooter" },
-  { id:"survival", label:"2D survival" }
+  { id:"survival", label:"2D survival" },
+  ...SPECIALIZED_GAME_MODES
 ];
 
 function safeText(value,max=100){return String(value||"").replace(/[<>]/g,"").trim().slice(0,max);}
 function escapeHtml(value){return safeText(value,300).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
 
 export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal"}={}){
+  if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions });
   const config={
     title:escapeHtml(title)||"NYX Game",
     mode:GAME_MODES.some(item=>item.id===mode)?mode:"collect",
