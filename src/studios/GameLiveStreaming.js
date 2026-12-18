@@ -48,8 +48,9 @@ export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus
     status("Broadcast ready. Waiting for viewers.");
     return true;
   }
-  async function watch(hostUserId) {
+  async function watch(hostUserId, userId = "") {
     const host = String(hostUserId || "");
+    localUserId = String(userId || localUserId || "");
     if (!host || host === localUserId) throw new Error("INVALID_STREAM_HOST");
     const peer = createPeer(host, false);
     await signal(host, { type: "watch" });
@@ -62,6 +63,7 @@ export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus
     const payload = message.signal || {};
     if (payload.type === "watch") {
       if (!localStream) return false;
+      if (!peers.has(from) && peers.size >= Math.max(1, Number(maxViewers) || 4)) { status("Viewer limit reached for this peer-to-peer broadcast."); return false; }
       const peer = createPeer(from, true);
       const offer = await peer.pc.createOffer();
       await peer.pc.setLocalDescription(offer);
