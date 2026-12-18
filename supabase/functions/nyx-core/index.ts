@@ -5953,11 +5953,14 @@ function buildCompactStudioExecutorContract(): string {
 
 function buildDeterministicAudioFallback(
   context: RequestContext,
-  semanticIntent: NYXExecutionPlan["mode"]
+  semanticIntent: NYXExecutionPlan["mode"],
+  universalMode = false
 ): NYXStructuredOutput | null {
-  // This recovery path is authorized by the planner's intent classification,
-  // never by matching action words or audio-related vocabulary in the message.
-  if (context.studio.id !== "audio" || semanticIntent !== "create") return null;
+  // This recovery path is authorized by the planner's semantic studio and
+  // intent classification, never by matching action words or audio vocabulary.
+  const audioIsSelected = context.studio.id === "audio" ||
+    (universalMode && context.universalMode);
+  if (!audioIsSelected || semanticIntent !== "create") return null;
   const message = String(context.message || "");
   const durationMatch = message.match(/\b(\d{1,3})\s*[- ]?\s*(?:seconds?|secs?)\b/i);
   const durationSeconds = Math.max(1, Math.min(180, Number(durationMatch?.[1]) || 30));
@@ -6138,7 +6141,7 @@ async function generateNYXStructuredResponse(
     parsed.deliverables.length > 0;
   if (
     plannerIdentifiesExecutableIntent &&
-    orchestration.selectedStudios.includes(context.studio.id) &&
+    (context.universalMode || orchestration.selectedStudios.includes(context.studio.id)) &&
     parsed.executionPlan.operations.length === 0
   ) {
     try {
@@ -6201,8 +6204,11 @@ async function generateNYXStructuredResponse(
 
   // Never strand an explicit Audio Production request because the AI returned
   // a roster/prose answer instead of the executable work-order JSON.
-  if (context.studio.id === "audio" && parsed.executionPlan.operations.length === 0) {
-    const fallback = buildDeterministicAudioFallback(context, parsed.executionPlan.mode);
+  if (
+    (context.studio.id === "audio" || (context.universalMode && parsed.executionPlan.leadStudio === "audio")) &&
+    parsed.executionPlan.operations.length === 0
+  ) {
+    const fallback = buildDeterministicAudioFallback(context, parsed.executionPlan.mode, context.universalMode);
     if (fallback) {
       parsed = fallback;
       result = { ...result, content: JSON.stringify(fallback) };
