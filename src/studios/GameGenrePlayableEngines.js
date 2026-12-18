@@ -42,7 +42,7 @@ canvas{width:100%;aspect-ratio:16/9;background:#171021;border:1px solid #654a7d;
 <script>
 (()=> {
 const C=${json}, canvas=document.getElementById("game"), ctx=canvas.getContext("2d"), status=document.getElementById("status"), controls=document.getElementById("controls");
-const W=canvas.width,H=canvas.height, keys=new Set(); let frame=0,score=0,ended=false,player,objects=[],shots=[],health=3,combo=0,lastBeat=-999,turn=0,alert=0,placed=[],activeMark="X";
+const W=canvas.width,H=canvas.height, keys=new Set(); let frame=0,score=0,ended=false,player,objects=[],shots=[],health=3,combo=0,lastBeat=-999,turn=0,alert=0,placed=[],activeMark="X",lastProgressFrame=0,initialising=true;
 const button=(label,fn,cmd)=>{const b=document.createElement("button");b.textContent=label;if(cmd)b.dataset.cmd=cmd;b.addEventListener("click",fn);controls.appendChild(b);return b;};
 const win=mark=>[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]].some(line=>line.every(i=>objects[i]===mark));
 const rand=(a,b)=>a+Math.random()*(b-a), hit=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<(a.r||12)+(b.r||12);
@@ -73,7 +73,8 @@ function draw(){
  if(C.mode==="fighting"){ctx.fillStyle="#fb7185";ctx.fillRect(180,120,player.hp*2.4,18);ctx.fillStyle="#a78bfa";ctx.fillRect(600,120,objects[0].hp*2.4,18);ctx.fillStyle="#a78bfa";ctx.beginPath();ctx.arc(320,330,55,0,7);ctx.fill();ctx.fillStyle="#fb7185";ctx.beginPath();ctx.arc(650,330,55,0,7);ctx.fill();ctx.fillStyle="#fff";ctx.font="20px system-ui";ctx.fillText("PLAYER "+player.hp+" HP",210,105);ctx.fillText("RIVAL "+objects[0].hp+" HP",630,105);}
  if(C.mode==="rhythm"){ctx.fillStyle="#30243b";for(let i=0;i<4;i++)ctx.fillRect(300+i*90,0,5,H);ctx.fillStyle="#a78bfa";ctx.fillRect(290,465,380,8);objects.forEach(n=>{ctx.fillStyle="#fbbf24";ctx.beginPath();ctx.arc(n.x,n.y,13,0,7);ctx.fill();});ctx.fillStyle="#fff";ctx.font="18px system-ui";ctx.fillText("HIT LINE",450,450);}
 }
-function finish(message){ended=true;status.textContent=message+" · Final score: "+score+" · Restart to play again";}
+function emitProgress(force=false){if(initialising||(!force&&frame-lastProgressFrame<120))return;lastProgressFrame=frame;window.parent.postMessage({type:"NYX_GAME_PROGRESS",payload:{version:1,dimension:"2d",score,health,ended,frame,player:{x:Number(player?.x)||0,y:Number(player?.y)||0},specialistState:{mode:C.mode,player,objects,shots,health,combo,lastBeat,turn,alert,placed,activeMark}}},"*");}
+function finish(message){ended=true;status.textContent=message+" · Final score: "+score+" · Restart to play again";emitProgress(true);}
 function tick(){
  frame++;if(!ended){
   if(C.mode==="racing"){if(keys.has("ArrowLeft")||keys.has("a"))player.x-=5;if(keys.has("ArrowRight")||keys.has("d"))player.x+=5;if(keys.has("ArrowUp")||keys.has("w"))player.speed=Math.min(10,player.speed+.12);else player.speed=Math.max(2,player.speed-.035);player.x=Math.max(255,Math.min(705,player.x));objects.forEach(o=>{o.y+=o.v+player.speed*.45;if(o.y>H+30){o.y=-rand(100,600);o.x=rand(270,690);score++;}if(Math.abs(o.x-player.x)<26&&Math.abs(o.y-player.y)<35){health--;o.y=-100;if(health<=0)finish("Race over");}});}
@@ -106,7 +107,7 @@ if(C.mode==="management"){button("Plant crop",()=>action({target:{dataset:{cmd:"
 if(C.mode==="fighting"){button("Attack",()=>action({target:{dataset:{cmd:"attack"}}}),"attack");button("Guard",()=>action({target:{dataset:{cmd:"guard"}}}),"guard");button("Dodge",()=>action({target:{dataset:{cmd:"dodge"}}}),"dodge");}
 if(C.mode==="racing"){button("←",()=>player.x=Math.max(255,player.x-35));button("→",()=>player.x=Math.min(705,player.x+35));}
 if(C.mode==="stealth"){button("↑",()=>player.y-=35);button("↓",()=>player.y+=35);button("←",()=>player.x-=35);button("→",()=>player.x+=35);}
-document.getElementById("restart").addEventListener("click",reset);reset();requestAnimationFrame(tick);
+document.getElementById("restart").addEventListener("click",reset);reset();initialising=false;requestAnimationFrame(tick);
 })();
 </script></body></html>`;
 }
