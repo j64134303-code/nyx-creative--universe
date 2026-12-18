@@ -2071,6 +2071,15 @@ export default function StudioWorkspace({
         executionPlan = plannerResult.executionPlan;
         plannedOperations = plannerResult.plannedOperations;
       }
+      // Persist the planner-selected owner for a universal project; the initial
+      // Film workspace is only a compatibility host and must not own other work.
+      const plannerLeadStudioId = getStudio(executionPlan?.leadStudio)?.id;
+      if (universalMode && plannerLeadStudioId && projectForRequest) {
+        const { error: leadStudioSaveError } = await supabase.from("nyx_projects")
+          .update({ lead_studio_id: plannerLeadStudioId })
+          .eq("id", projectForRequest);
+        if (leadStudioSaveError) throw new Error("NYX could not save the selected lead studio for this project: " + leadStudioSaveError.message);
+      }
       // A direct natural-language image request must reach Character Studio's real
       // Workers AI renderer even when the planner returns a prose-only roster.
       // This is a deterministic executor fallback, not a fake generated result.
