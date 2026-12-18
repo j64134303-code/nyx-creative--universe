@@ -71,11 +71,11 @@ function moveVector(index=0){if(C.groupMode==="online"&&index!==localPlayerIndex
 function spawnLevel(){state.level++;state.obstacles=Array.from({length:Math.min(14,3+state.level*2)},()=>entity(45+random()*(W-90),55+random()*(H-110),10+random()*9,{vx:(random()-.5)*3*difficulty,vy:(random()-.5)*3*difficulty}));state.goal=entity(60+random()*(W-120),60+random()*(H-120),14);state.enemies=C.mode==="arena"?Array.from({length:Math.min(12,3+state.level)},()=>entity(60+random()*(W-120),60+random()*(H-120),15,{hp:2+Math.floor(state.level/3),speed:(.8+random())*difficulty,fire:60+random()*100})):state.enemies;burst(state.goal.x,state.goal.y,"#a78bfa",28);updateHud();}
 function damagePlayer(p=state.player){if(p.invulnerable>0||p.hp<=0)return;p.hp--;p.invulnerable=90;burst(p.x,p.y,"#fb7185",18);if(state.players.every(player=>player.hp<=0)){state.ended=true;setStatus("Team defeated · Score "+state.score+" · Press Restart");}else updateHud();}
 function movePlayer(dt,p=state.player,index=0){
- const v=moveVector(index),speed=(C.mode==="runner"?0:C.mode==="racing"?3.7:4.1)*difficulty;
+ const v=moveVector(index),actionPressed=C.groupMode==="online"?(index===localPlayerIndex?(actionQueued||keys.has(" ")||keys.has("Enter")):!!remoteInputs[index]?.action):(index===0?(actionQueued||keys.has(" ")):index===1?keys.has("Enter"):index===2?keys.has("r"):keys.has("u")),speed=(C.mode==="runner"?0:C.mode==="racing"?3.7:4.1)*difficulty;
  if(C.mode==="platformer"){
   p.vx=v.x*speed;p.x+=p.vx;const wasY=p.y,wasGrounded=p.grounded;if(actionPressed&&wasGrounded){p.vy=-10.5;p.grounded=false;}p.grounded=false;p.vy=Math.min(13,p.vy+.42*dt);p.y+=p.vy*dt; 
   for(const q of state.platforms)if(p.vy>=0&&p.x+p.r>q.x&&p.x-p.r<q.x+q.w&&wasY+p.r<=q.y&&p.y+p.r>=q.y){p.y=q.y-p.r;p.vy=0;p.grounded=true;}
-  if(p.y>H+50)damagePlayer();
+  if(p.y>H+50)damagePlayer(p);
  }else if(C.mode==="runner"){
   p.y+=v.y*speed*dt;p.x=160+Math.sin(state.time*.001)*15;
   if(actionPressed&&p.y>=H-55){p.vy=-11;}p.vy=Math.min(12,p.vy+.48*dt);p.y+=p.vy*dt;if(p.y>H-38){p.y=H-38;p.vy=0;}
@@ -90,8 +90,7 @@ function movePlayer(dt,p=state.player,index=0){
  actionQueued=false;
 }
 function updateArena(dt){
- const p=state.player;
- if(keys.has(" ")||keys.has("Enter")){if(state.frame%9===0){const nearest=state.enemies.reduce((best,e)=>!best||distance(p,e)<distance(p,best)?e:best,null);const a=nearest?Math.atan2(nearest.y-p.y,nearest.x-p.x):p.angle;state.bullets.push(entity(p.x,p.y,5,{vx:Math.cos(a)*8,vy:Math.sin(a)*8,life:90}));}}
+ for(const p of state.players){const fire=C.groupMode==="online"?(p.id===localPlayerIndex?(keys.has(" ")||keys.has("Enter")):!!remoteInputs[p.id]?.action):(p.id===0?keys.has(" "):p.id===1?keys.has("Enter"):false);if(fire&&state.frame%9===0){const nearest=state.enemies.reduce((best,e)=>!best||distance(p,e)<distance(p,best)?e:best,null);const a=nearest?Math.atan2(nearest.y-p.y,nearest.x-p.x):p.angle;state.bullets.push(entity(p.x,p.y,5,{vx:Math.cos(a)*8,vy:Math.sin(a)*8,life:90,owner:p.id}));}}
  for(const e of state.enemies){const target=state.players.filter(player=>player.hp>0).sort((a,b)=>distance(e,a)-distance(e,b))[0]||state.player;const dx=target.x-e.x,dy=target.y-e.y,d=Math.hypot(dx,dy)||1;e.x+=dx/d*e.speed*dt*.65;e.y+=dy/d*e.speed*dt*.65;e.fire-=dt;if(e.fire<=0){e.fire=100+random()*65;state.enemyBullets.push(entity(e.x,e.y,5,{vx:dx/d*3.2,vy:dy/d*3.2,life:160}));}for(const player of state.players)if(overlap(player,e))damagePlayer(player);}
  for(const b of state.bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;for(const e of state.enemies)if(e.hp>0&&overlap(b,e)){e.hp--;b.life=0;burst(e.x,e.y);if(e.hp<=0){state.score+=100;burst(e.x,e.y,"#fb7185",20);}}}
  for(const b of state.enemyBullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;for(const player of state.players)if(overlap(player,b)){b.life=0;damagePlayer(player);}}
@@ -140,7 +139,8 @@ function draw(){
 function frameLoop(now){raf=requestAnimationFrame(frameLoop);if(C.groupMode==="online"&&state.frame%3<1){const v=moveVector(0);window.parent.postMessage({type:"nyx-game-player-input",x:v.x,y:v.y,action:actionQueued||keys.has(" ")||keys.has("Enter")},"*");}if(!previous)previous=now;const elapsed=Math.min(.05,(now-previous)/1000);previous=now;if(!paused&&!state.ended){accumulator+=elapsed*60;while(accumulator>=1){update(1);accumulator-=1;}}draw();}
 function togglePause(){if(state.ended)return;paused=!paused;updateHud();}
 window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if((e.key===" "||e.key==="Enter")&&!keys.has(e.key))actionQueued=true;if(e.key.toLowerCase()==="p")togglePause();keys.add(e.key);});
-window.addEventListener("keyup",e=>keys.delete(e.key));\nwindow.addEventListener("message",event=>{const data=event.data||{};if(data.type==="nyx-game-set-player-index"&&Number.isInteger(data.playerIndex))localPlayerIndex=clamp(data.playerIndex,0,C.players-1);if(data.type==="nyx-game-remote-input"&&Number.isInteger(data.playerIndex)&&data.playerIndex!==localPlayerIndex)remoteInputs[data.playerIndex]={x:clamp(Number(data.x)||0,-1,1),y:clamp(Number(data.y)||0,-1,1),action:!!data.action};});
+window.addEventListener("keyup",e=>keys.delete(e.key));
+window.addEventListener("message",event=>{const data=event.data||{};if(data.type==="nyx-game-set-player-index"&&Number.isInteger(data.playerIndex))localPlayerIndex=clamp(data.playerIndex,0,C.players-1);if(data.type==="nyx-game-remote-input"&&Number.isInteger(data.playerIndex)&&data.playerIndex!==localPlayerIndex)remoteInputs[data.playerIndex]={x:clamp(Number(data.x)||0,-1,1),y:clamp(Number(data.y)||0,-1,1),action:!!data.action};});
 document.querySelectorAll("[data-key]").forEach(b=>{const k=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();keys.add(k);if(k==="ArrowUp")actionQueued=true;});["pointerup","pointerleave","pointercancel"].forEach(n=>b.addEventListener(n,()=>keys.delete(k)));});
 document.getElementById("restart").addEventListener("click",()=>{reset();});document.getElementById("pause").addEventListener("click",togglePause);
 hint.textContent=C.mode==="arena"?"Move: WASD / arrows · Fire: Space / Enter · Pause: P":C.mode==="platformer"?"Move: WASD / arrows · Jump: Up / Space · Pause: P":"Move: WASD / arrows · Action: Space · Pause: P";
