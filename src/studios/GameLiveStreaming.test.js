@@ -13,6 +13,8 @@ class FakePeerConnection {
   close() { this.connectionState = "closed"; }
 }
 
+globalThis.RTCPeerConnection = FakePeerConnection;
+
 test("broadcast requires a video track", async () => {
   const manager = createGameLiveStream();
   await assert.rejects(manager.startBroadcast({ getVideoTracks: () => [] }, "host"), /SCREEN_VIDEO_TRACK_REQUIRED/);
