@@ -112,7 +112,11 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     setProgressStatus(progressRef.current ? "Saved progress found · restoring…" : "New game session");
     setSource("");
     try {
-      const response = await fetch(game.signedUrl);
+      const refreshedGame = await refreshProjectAssetUrl(game);
+      setSelected(refreshedGame);
+      setGames(previous => previous.map(item => item.id === game.id ? { ...item, ...refreshedGame } : item));
+      setProjectAssets(previous => previous.map(item => item.id === game.id ? { ...item, ...refreshedGame } : item));
+      const response = await fetch(refreshedGame.signedUrl);
       if (!response.ok) throw new Error("NYX could not retrieve this saved game. Refresh the library and try again.");
       const html = await response.text();
       const trimmed = html.trim().toLowerCase();
