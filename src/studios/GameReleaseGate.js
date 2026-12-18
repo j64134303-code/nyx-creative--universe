@@ -32,7 +32,8 @@ export function assessGameRelease({ gameAsset, projectAssets = [], checks = {} }
   const available = new Set(relevantDocuments.map(asset => asset.metadata?.deliverableType).filter(Boolean));
   const missingDocuments = GAME_RELEASE_REQUIRED_DOCUMENTS.filter(type => !available.has(type));
   if (missingDocuments.length) reasons.push("Required Game Studio documents are missing: " + missingDocuments.join(", ") + ".");
-  const missingChecks = GAME_RELEASE_CHECKS.filter(item => checks[item.id] !== true).map(item => item.id);
+  const requiredChecks = GAME_RELEASE_CHECKS.filter(item => item.id !== "rights-review-cleared" || gameAsset?.metadata?.rightsReviewRequired === true);
+  const missingChecks = requiredChecks.filter(item => checks[item.id] !== true).map(item => item.id);
   if (missingChecks.length) reasons.push("Creator release checks are not complete.");
   return {
     ready: reasons.length === 0,
