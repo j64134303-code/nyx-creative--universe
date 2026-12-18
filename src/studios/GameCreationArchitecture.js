@@ -4,6 +4,7 @@ import { inferGameRuntimeSystems, GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSyst
 import { resolveGameGenreSystems, GAME_GENRE_CATALOG } from "./GameGenreSystems.js";
 import { SPECIALIZED_GAME_MODE_IDS } from "./GameGenrePlayableEngines.js";
 import { createGameMaturityProfile } from "./GameMaturityProfile.js";
+import { createGame3DProfile } from "./Game3DSystems.js";
 /**
  * NYX Game Creation Studio — broad, adaptable production architecture.
  *
@@ -256,6 +257,7 @@ export function createGameProjectSpec(input = {}) {
   const worldScale = slug(input.worldScale || input.scale || inferredScale);
   const multiplayer = capabilities.multiplayer;
   const maturity = createGameMaturityProfile(input);
+  const threeDProfile = createGame3DProfile({ ...input.threeDProfile, camera: input.threeDProfile?.camera || input.camera, worldType: input.threeDProfile?.worldType || (["massive","planetary","persistent"].includes(worldScale) ? "open-world" : undefined), features: input.threeDProfile?.features || input.features });
   return {
     schemaVersion: 1,
     title: clean(input.title || "Untitled NYX Game", 140),
@@ -266,6 +268,7 @@ export function createGameProjectSpec(input = {}) {
     worldScale,
     camera: clean(input.camera || "choose-best-fit", 80),
     sceneBlueprint: input.sceneBlueprint ? normalizeGameSceneBlueprint(input.sceneBlueprint) : null,
+    threeDProfile,
     artDirection: clean(input.artDirection || input.artStyle || "derive from creator brief", 300),
     audience: clean(input.audience || input.targetAudience || "creator-defined", 160),
     playerMode: slug(input.playerMode || (multiplayer ? "multiplayer" : "single-player")),
