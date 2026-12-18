@@ -159,9 +159,15 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
       clearTimeout(progressTimerRef.current);
       progressTimerRef.current = window.setTimeout(() => { void persistGameProgress(selected); }, 4000);
     };
+    const flushWhenHidden = () => { if (document.visibilityState === "hidden") { clearTimeout(progressTimerRef.current); void persistGameProgress(selected); } };
+    const flushOnPageHide = () => { clearTimeout(progressTimerRef.current); void persistGameProgress(selected); };
     window.addEventListener("message", receiveProgress);
+    document.addEventListener("visibilitychange", flushWhenHidden);
+    window.addEventListener("pagehide", flushOnPageHide);
     return () => {
       window.removeEventListener("message", receiveProgress);
+      document.removeEventListener("visibilitychange", flushWhenHidden);
+      window.removeEventListener("pagehide", flushOnPageHide);
       clearTimeout(progressTimerRef.current);
     };
   }, [selected]);
@@ -237,7 +243,8 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
                   <strong>{String(game.file_name || "NYX game").replace(/\.html?$/i, "")}</strong>
                   <small>{game.projectTitle}</small>
                   <small>{Array.isArray(game.metadata?.genres) ? game.metadata.genres.join(" · ") : game.metadata?.engine || "HTML5"}</small>
-                  <button type="button" onClick={() => openGame(game)}><Play size={15} fill="currentColor"/> Play</button>
+                  {game.metadata?.gameProgress?.savedAt && <small>Progress saved: {new Date(game.metadata.gameProgress.savedAt).toLocaleString()}</small>}
+                  <button type="button" onClick={() => openGame(game)}><Play size={15} fill="currentColor"/> {game.metadata?.gameProgress ? "Continue" : "Play"}</button>
                   {!isCompletedGameRelease(game) && <button type="button" onClick={() => beginReleaseChecklist(game)}>Release checklist</button>}
                 </article>;
               })}
