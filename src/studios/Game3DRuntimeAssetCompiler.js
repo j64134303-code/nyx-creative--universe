@@ -171,7 +171,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
             warnings.push(filename + ": animation baking stopped at the safe vertex-frame budget.");
             break;
           }
-          const duration = Math.min(MAX_ANIMATION_SECONDS, Number(clip.duration));
+          const duration = Math.min(MAX_ANIMATION_SECONDS, Number(clip.duration), (availableFrames - 1) / MAX_ANIMATION_FPS);
           const frameCount = Math.max(2, Math.min(availableFrames, Math.ceil(duration * MAX_ANIMATION_FPS) + 1));
           const fps = (frameCount - 1) / duration;
           const framesByMesh = records.map(() => []);
