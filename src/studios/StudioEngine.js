@@ -67,6 +67,7 @@ export function getStudioWorkflow(studioId) {
 
 export async function runStudioRequest({
   studioId,
+  universalMode = false,
   message,
   history = [],
   projectId = null,
@@ -138,7 +139,7 @@ export async function runStudioRequest({
     "- Avoid defaulting to generic fantasy tropes. Make each character internally coherent, distinctive and specific to the creator's world."
   ].join("\n") : "";
 
-  const filmProductionDirective = studio.id === "film" ? [
+  const filmProductionDirective = studio.id === "film" && !universalMode ? [
     "FILM & VIDEO PRODUCTION DIRECTIVE:",
     "- NON-NEGOTIABLE INTERACTION: the creator makes films and performs every edit by typing in chat or speaking through voice dictation. Never require the creator to drag clips, arrange a timeline, move layers, adjust sliders, configure export panels, or operate manual editing controls. Treat the editor as an internal production engine and execute supported changes from natural-language instructions.",
     "- DEFAULT EXPERIENCE: act as an automatic, command-led filmmaker and editor. Understand conversational requests, infer sensible professional defaults, coordinate the studios and available engines, perform the work, and return the result in chat. Ask one essential question only when the work genuinely cannot proceed without it.",
@@ -209,29 +210,42 @@ export async function runStudioRequest({
     "- Ask only one essential creative question at a time. Preserve existing project work and approved decisions; label new creative suggestions as proposals."
   ].join("\n") : "";
 
+  const universalRoutingDirective = universalMode ? [
+    "UNIVERSAL NYX ROUTING — ALL TWELVE STUDIOS:",
+    "This is a creator-facing universal chat, not a Film chat. The studio ID supplied by the app is only a technical compatibility host, not a creator selection or routing instruction.",
+    "Understand the creator's complete ordinary-language intent without requiring keywords, studio names, commands, technical terms or manual routing.",
+    "Choose the true lead studio from the full request across Film & Video, Music, Books & Writing, Storytelling & Voice, Game Creation, Marketing, Character Studio, Audio Production, Animation, Comedy & Entertainment, Audiobook Production and Research & Discovery.",
+    "Keep work in one lead studio when it can complete the request. Add another studio only when the request genuinely needs that specialist contribution, and assign each studio concrete executable work.",
+    "The selected lead studio in the validated execution plan must control ownership, responsibilities and execution. Never force Film, Audio or any other studio to lead because of the compatibility host.",
+    "Preserve the creator's requested genre, format, complexity and intent. Infer technical decisions and execute supported work; ask only an essential creative question.",
+    "Apply this routing rule to every new project and every follow-up in this universal conversation. Do not require the creator to learn studio names or keywords."
+  ].join("\n") : "";
+
   const studioContext = `
-ACTIVE STUDIO:
-${studio.name}
+${universalMode ? "UNIVERSAL CHAT — AUTOMATIC ROUTING ACROSS ALL STUDIOS" : "ACTIVE STUDIO: " + studio.name}
+${universalMode ? "" : studio.name}
 
 CATEGORY:
-${studio.category}
+${universalMode ? "Automatic cross-studio routing" : studio.category}
 
 PURPOSE:
-${studio.purpose}
+${universalMode ? "Understand the creator's intent and select the correct lead studio from all twelve NYX studios. The current workspace is not a studio selection." : studio.purpose}
 
 CAPABILITIES:
-${studio.capabilities.map(item => `- ${item}`).join("\n")}
+${universalMode ? "Use the full registered capabilities and production engines of all twelve studios. Select the capabilities that match the creator's request." : studio.capabilities.map(item => `- ${item}`).join("\n")}
 
 RESEARCH AND DISCOVERY:
-${studio.research.map(item => `- ${item}`).join("\n")}
+${universalMode ? "Route research to Research & Discovery only when the task genuinely requires current facts, sources or references." : studio.research.map(item => `- ${item}`).join("\n")}
 
 POTENTIAL COLLABORATORS:
-${collaborators.map(item =>
+${universalMode ? "Choose only the specialist studios required by the validated plan; do not use a fixed collaborator list." : collaborators.map(item =>
   `- ${item.name}: ${item.purpose}`
 ).join("\n")}
 
 PRODUCTION CONNECTION:
-${studio.production}
+${universalMode ? "Use the actual production connection and registered execution engine belonging to the planner-selected lead studio and any assigned specialists." : studio.production}
+
+${universalRoutingDirective}
 
 ${genreScopeDirective}
 
@@ -242,6 +256,8 @@ ${universalProductionDirective}
 ${filmProductionDirective}
 
 ${characterCreationDirective}
+
+${universalMode ? "UNIVERSAL ROUTING OVERRIDE: The compatibility host is not the lead studio. Ignore host-specific instructions unless the validated plan selects that studio as lead. In particular, apply Film-specific production rules only when Film & Video is the planner-selected lead; otherwise execute the actual selected studio's registered workflow. The planner-selected lead and concrete operations govern ownership and execution across all twelve studios." : ""}
 
 STUDIO RULES:
 - Work as a specialist within this studio.
@@ -301,6 +317,7 @@ STUDIO RULES:
 
         studioName: studio.name,
         studioId: studio.id,
+        studioSelectionMode: "automatic",
         projectId,
 
         history: safeHistory,

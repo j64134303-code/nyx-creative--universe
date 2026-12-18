@@ -303,6 +303,7 @@ export default function StudioWorkspace({
   onResult,
   onResearch,
   chatOnly = false,
+  universalMode = false,
   newProjectOnStart = false,
   initialConversationId = null
 }) {
@@ -1491,7 +1492,7 @@ export default function StudioWorkspace({
     if (!activeConversationId || contextSaving) return;
     setContextSaving(true);
     try {
-      const context = { notes: contextDraft };
+      const context = { notes: contextDraft, routingMode: universalMode ? "universal" : "studio" };
       await updateStudioConversationContext({ conversationId: activeConversationId, context });
       setConversations(items => items.map(item => item.id === activeConversationId ? { ...item, context } : item));
       setError("");
@@ -1571,8 +1572,8 @@ export default function StudioWorkspace({
       let createdProjectForRequest = false;
       if (!projectForRequest && !explicitResumeRequest) {
         const quickProject = await createUserProject({
-          title: studio.name + " — " + new Date().toLocaleDateString(),
-          leadStudioId: studioId
+          title: (universalMode ? "NYX Creative Project" : studio.name) + " — " + new Date().toLocaleDateString(),
+          leadStudioId: universalMode ? null : studioId
         });
         projectForRequest = quickProject.id;
         pendingProjectId = quickProject.id;
@@ -1751,7 +1752,7 @@ export default function StudioWorkspace({
           projectId: projectForRequest || null,
           title: conversationType === "task" ? "New task" : "New conversation",
           conversationType,
-          context: { notes: contextDraft }
+          context: { notes: contextDraft, routingMode: universalMode ? "universal" : "studio" }
         });
         threadId = row.id;
         activeTitle = row.title;
@@ -1978,7 +1979,9 @@ export default function StudioWorkspace({
       }
 
       const workspaceContext = [
-        studio.purpose,
+        universalMode
+          ? "UNIVERSAL NYX CHAT: No studio has been selected by the creator. The current workspace is only a compatibility host. Infer the true lead studio from the complete ordinary-language request and route to any of the twelve studios. Add supporting studios only for concrete specialist work. Never assume Film is the lead merely because this workspace hosts the chat."
+          : studio.purpose,
         continuityBibleContext,
         sceneShotPlanContext,
         contextDraft ? "CREATOR-EDITED WORKSPACE CONTEXT:\n" + contextDraft : "",
@@ -2052,6 +2055,7 @@ export default function StudioWorkspace({
         const plannerResult = await (async () => {
           const coreFilmResponse = await runStudioRequest({
             studioId,
+            universalMode,
             message: finalCreatorMessage,
             attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
             history: projectHistoryMessages,
@@ -2066,6 +2070,15 @@ export default function StudioWorkspace({
         coreFilmResponse = plannerResult.coreFilmResponse;
         executionPlan = plannerResult.executionPlan;
         plannedOperations = plannerResult.plannedOperations;
+      }
+      // Persist the planner-selected owner for a universal project; the initial
+      // Film workspace is only a compatibility host and must not own other work.
+      const plannerLeadStudioId = getStudio(executionPlan?.leadStudio)?.id;
+      if (universalMode && plannerLeadStudioId && projectForRequest) {
+        const { error: leadStudioSaveError } = await supabase.from("nyx_projects")
+          .update({ lead_studio_id: plannerLeadStudioId })
+          .eq("id", projectForRequest);
+        if (leadStudioSaveError) throw new Error("NYX could not save the selected lead studio for this project: " + leadStudioSaveError.message);
       }
       // A direct natural-language image request must reach Character Studio's real
       // Workers AI renderer even when the planner returns a prose-only roster.

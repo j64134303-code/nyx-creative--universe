@@ -310,6 +310,7 @@ export default function App() {
   const [activeStudio, setActiveStudio] = useState(null);
   const [workspaceStudioId, setWorkspaceStudioId] = useState(null);
   const [workspaceNewProject, setWorkspaceNewProject] = useState(false);
+  const [workspaceUniversalMode, setWorkspaceUniversalMode] = useState(false);
   const [workspaceConversationId, setWorkspaceConversationId] = useState(null);
 
   const [page, setPage] = useState("home");
@@ -542,6 +543,7 @@ export default function App() {
     if (!studio) return;
     setWorkspaceStudioId(studio.id);
     setWorkspaceNewProject(true);
+    setWorkspaceUniversalMode(true);
     setWorkspaceConversationId(null);
     setActiveStudio(studio);
     setChatSearch("");
@@ -553,6 +555,7 @@ export default function App() {
     if (!studio) return;
 
     setWorkspaceNewProject(false);
+    setWorkspaceUniversalMode(false);
     setWorkspaceConversationId(null);
     setWorkspaceStudioId(studio.id);
     setActiveStudio(studio);
@@ -563,6 +566,7 @@ export default function App() {
     const studio = findStudio(conversation?.studio_id) || STUDIOS[0];
     if (!conversation?.id) return;
     setWorkspaceNewProject(false);
+    setWorkspaceUniversalMode(conversation.context?.routingMode === "universal");
     setWorkspaceConversationId(conversation.id);
     setWorkspaceStudioId(studio.id);
     setActiveStudio(studio);
@@ -573,6 +577,7 @@ export default function App() {
     const studio = findStudio(conversation.studioId) || STUDIOS[0];
 
     setActiveStudio(studio);
+    setWorkspaceUniversalMode(false);
     setActiveConversation(conversation.id);
     setChatSearch("");
     setChatSearchOpen(false);
@@ -1165,6 +1170,7 @@ export default function App() {
             <StudioWorkspace
               studioId={workspaceStudioId}
               chatOnly
+              universalMode={workspaceUniversalMode}
               newProjectOnStart={workspaceNewProject}
               initialConversationId={workspaceConversationId}
               onBack={() => setPage("studio")}
