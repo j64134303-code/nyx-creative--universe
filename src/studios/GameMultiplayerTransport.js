@@ -103,7 +103,12 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
     if (channel) { await supabase.removeChannel(channel); channel = null; }
     return result;
   }
-  function sendChat(text) {\n    const message = String(text || "").trim().slice(0, 500);\n    if (!message) return Promise.reject(new Error("CHAT_MESSAGE_EMPTY"));\n    return sendCommand("chat", { text: message });\n  }\n  function sendSignal(signal) {
+  function sendChat(text) {
+    const message = String(text || "").trim().slice(0, 500);
+    if (!message) return Promise.reject(new Error("CHAT_MESSAGE_EMPTY"));
+    return sendCommand("chat", { text: message });
+  }
+  function sendSignal(signal) {
     if (!signal || typeof signal !== "object") return Promise.reject(new Error("INVALID_STREAM_SIGNAL"));
     return sendCommand("signal", signal);
   }
