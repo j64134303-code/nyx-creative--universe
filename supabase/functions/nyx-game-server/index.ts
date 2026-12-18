@@ -111,6 +111,13 @@ Deno.serve(async (req) => {
           if (!targetUserId || targetUserId === auth.user.id || JSON.stringify(signal).length > 12000) throw new Error("INVALID_STREAM_SIGNAL");
           await publish(roomId, "stream-signal", { fromUserId: auth.user.id, targetUserId, signal });
           result = { delivered: true };
+        } else if (action === "state") {
+          const { data, error } = await admin.rpc("nyx_game_room_snapshot", {
+            p_room_code: roomCodeValue,
+            p_user_id: auth.user.id
+          });
+          if (error) throw new Error(error.message);
+          result = data;
         } else if (action === "chat") {
           const text = String(payload.text || "").replace(/<[^>]*>/g, "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 500);
           if (!text) throw new Error("CHAT_MESSAGE_EMPTY");
