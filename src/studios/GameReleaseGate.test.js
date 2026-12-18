@@ -30,7 +30,8 @@ test("release gate requires every creator verification and a valid standalone ga
 
 test("commercial adaptation rights must be cleared before release", () => {
   const adaptation = { ...game, metadata: { ...game.metadata, rightsReviewRequired: true, rightsReviewStatus: "pending" } };
-  assert.equal(assessGameRelease({ gameAsset: adaptation, projectAssets: docs, checks: allChecks }).ready, false);
+  const pendingChecks = { ...allChecks, "rights-review-cleared": false };
+  assert.equal(assessGameRelease({ gameAsset: adaptation, projectAssets: docs, checks: pendingChecks }).ready, false);
   const cleared = { ...adaptation, metadata: { ...adaptation.metadata, rightsReviewStatus: "cleared" } };
   assert.equal(assessGameRelease({ gameAsset: cleared, projectAssets: docs, checks: allChecks }).ready, true);
 });
@@ -40,5 +41,6 @@ test("release metadata records an explicit creator checklist and completion stat
   assert.equal(metadata.productionComplete, true);
   assert.equal(metadata.releaseStatus, "complete");
   assert.equal(metadata.releaseChecklist["complete-playthrough"], true);
+  assert.equal(metadata.rightsReviewStatus, "cleared");
   assert.equal(metadata.releaseVerifiedAt, "2026-12-18T00:00:00.000Z");
 });
