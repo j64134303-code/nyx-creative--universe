@@ -50,7 +50,7 @@ function createInvestigationGameHtml({ title = "The Last Alibi", instructions = 
       {id:"silas",name:"Silas Reed — the groundskeeper",statement:"I was outside securing the gates during the storm.",detail:"Silas's boots are broad. The narrow print with the crescent heel cut belongs to someone else."}
     ]
   };
-  const payload = JSON.stringify({title:safeTitle,instructions:safeInstructions,...data}).replace(/</g,"\\u003c");
+  const payload = JSON.stringify({mode:"investigation",title:safeTitle,instructions:safeInstructions,...data}).replace(/</g,"\\u003c");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safeTitle}</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b0712;color:#f4edf8;font:15px system-ui;padding:16px}main{max-width:900px;margin:auto}h1{font-size:clamp(24px,5vw,38px);margin:0}p{color:#c4b5d0;line-height:1.5}.eyebrow{color:#c49be8;text-transform:uppercase;letter-spacing:.14em;font-size:11px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}.panel{background:#171021;border:1px solid #49365f;border-radius:12px;padding:13px;margin:10px 0}.actions{display:flex;flex-wrap:wrap;gap:8px}button,select{background:#30203e;color:#fff;border:1px solid #80619b;border-radius:9px;padding:11px 13px;min-height:44px;font:inherit}button:disabled{opacity:.45}.primary{background:#65378a}button:focus-visible,select:focus-visible{outline:3px solid #c49be8;outline-offset:2px}.clue{border-left:3px solid #b88be1;padding:8px 10px;margin:8px 0;background:#21172d}.muted{color:#a999b7}.status{font-weight:700;color:#e7c9ff}.hidden{display:none}
