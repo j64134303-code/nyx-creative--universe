@@ -39,7 +39,7 @@ button{border:1px solid #73558c;background:#281b37;color:white;border-radius:10p
 <script>
 (()=>{const C=${json},canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),status=document.getElementById("status");
 const W=canvas.width,H=canvas.height,keys=new Set(),difficulty=C.difficulty==="easy"?0.75:C.difficulty==="hard"?1.5:1;
-let player,goal,score,ended,obstacles,platforms,frame,jumpQueued=false,shootQueued=false,bullets=[],health=3,lastHitFrame=0;const remotePlayers=new Map();let localNetworkId="";
+let player,goal,score,ended,obstacles,platforms,frame,jumpQueued=false,shootQueued=false,bullets=[],health=3,lastHitFrame=0,paused=false;const remotePlayers=new Map();let localNetworkId="";
 function reset(){player={x:C.mode==="platformer"?195:W/2,y:C.mode==="runner"||C.mode==="platformer"?H-35:H/2,r:19,vx:0,vy:0,grounded:true};jumpQueued=false;shootQueued=false;bullets=[];health=3;lastHitFrame=0;platforms=C.mode==="platformer"?[{x:100,y:445,width:190,height:16},{x:335,y:365,width:180,height:16},{x:560,y:285,width:180,height:16},{x:770,y:215,width:150,height:16}]:[];goal={x:C.mode==="platformer"?850:W*.75,y:C.mode==="platformer"?190:C.mode==="runner"?H-145:H*.5,r:13};score=0;ended=false;frame=0;obstacles=Array.from({length:C.mode==="collect"?3:6},(_,i)=>({x:100+i*130,y:C.mode==="shooter"?40+(i*48)%220:90+(i*79)%350,r:13+((i*7)%10),vx:(i%2?1:-1)*difficulty*(1+i%3),vy:(i%3?1:-1)*difficulty}));status.textContent=C.mode==="shooter"||C.mode==="survival"?"Health: 3 · Score: 0":"Score: 0";}
 function move(){
 let x=0,y=0;
@@ -73,7 +73,7 @@ ctx.fillStyle=C.playerColor;ctx.beginPath();ctx.arc(player.x,player.y,player.r,0
 ctx.fillStyle=C.mode==="survival"?"#ef4444":"#fb7185";for(const o of obstacles){ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill();}
 ctx.fillStyle=C.goalColor;for(const b of bullets){ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();}
 ctx.fillStyle="#fff";ctx.font="20px system-ui";ctx.fillText(C.mode==="shooter"?"Move and fire upward to stop incoming enemies.":C.mode==="survival"?"Collect supplies and avoid the creatures.":"Collect the glowing target. Avoid hazards.",22,34);}
-function loop(){frame++;if(!ended){move();moveRemotePlayers();const hit=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<a.r+b.r;
+function loop(){if(paused){draw();requestAnimationFrame(loop);return;}frame++;if(!ended){move();moveRemotePlayers();const hit=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<a.r+b.r;
 if(C.mode==="shooter"){
  if(shootQueued){bullets.push({x:player.x,y:player.y-player.r,r:5});shootQueued=false;}
  for(const o of obstacles)o.y+=2.1*difficulty;
@@ -96,7 +96,7 @@ if(C.mode==="shooter"){
  if(obstacles.some(o=>hit(player,o))){ended=true;status.textContent="Game over · Score: "+score+" · Press Restart";}
 }}
 draw();requestAnimationFrame(loop);}
-window.addEventListener("message",e=>{if(e.source!==window.parent||!e.data)return;const m=e.data;if(m.type==="NYX_GAME_SET_LOCAL_ID"){localNetworkId=String(m.userId||"");return;}if(m.type==="NYX_GAME_REMOTE_LEAVE"){remotePlayers.delete(String(m.userId||""));return;}if(m.type==="NYX_GAME_REMOTE_INPUT"){const p=m.payload||{},id=String(p.userId||"");if(!id||id===localNetworkId)return;let remote=remotePlayers.get(id);if(!remote){remote={x:W*.25+remotePlayers.size*35,y:H*.5,r:16,keys:new Set(),color:["#38bdf8","#fb7185","#a3e635","#f59e0b","#c084fc"][remotePlayers.size%5]};remotePlayers.set(id,remote);}const input=p.input||{};if(Array.isArray(input.keys))remote.keys=new Set(input.keys.map(String));else if(input.key){if(input.pressed)remote.keys.add(input.key);else remote.keys.delete(input.key);}}});
+window.addEventListener("message",e=>{if(e.source!==window.parent||!e.data)return;const m=e.data;if(m.type==="NYX_GAME_PAUSE"){paused=true;return;}if(m.type==="NYX_GAME_RESUME"){paused=false;return;}if(m.type==="NYX_GAME_RESTART"){reset();return;}if(m.type==="NYX_GAME_SET_LOCAL_ID"){localNetworkId=String(m.userId||"");return;}if(m.type==="NYX_GAME_REMOTE_LEAVE"){remotePlayers.delete(String(m.userId||""));return;}if(m.type==="NYX_GAME_REMOTE_INPUT"){const p=m.payload||{},id=String(p.userId||"");if(!id||id===localNetworkId)return;let remote=remotePlayers.get(id);if(!remote){remote={x:W*.25+remotePlayers.size*35,y:H*.5,r:16,keys:new Set(),color:["#38bdf8","#fb7185","#a3e635","#f59e0b","#c084fc"][remotePlayers.size%5]};remotePlayers.set(id,remote);}const input=p.input||{};if(Array.isArray(input.keys))remote.keys=new Set(input.keys.map(String));else if(input.key){if(input.pressed)remote.keys.add(input.key);else remote.keys.delete(input.key);}}});
 function emitNetworkKey(key,pressed){window.parent.postMessage({type:"NYX_GAME_LOCAL_INPUT",key,pressed},"*");}
 window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if(e.key===" "&&!keys.has(e.key)){if(C.mode==="shooter")shootQueued=true;else jumpQueued=true;}if(["ArrowUp","w","W"].includes(e.key)&&!keys.has(e.key)&&C.mode!=="shooter")jumpQueued=true;keys.add(e.key);emitNetworkKey(e.key,true);});
 window.addEventListener("keyup",e=>{keys.delete(e.key);emitNetworkKey(e.key,false);});
