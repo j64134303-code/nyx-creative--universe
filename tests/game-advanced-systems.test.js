@@ -59,7 +59,7 @@ test("behaviour trees fail safely for missing handlers and enforce evaluation bu
 });
 
 test("game runtime exposes 3D physics and behaviour-tree systems to every game project",()=>{
- const game=createGameRuntime({spec:{brief:"A 3D action game with intelligent enemy AI."}});
+ const game=createGameRuntime({spec:{brief:"A 3D physics action game with intelligent enemy AI."}});
  assert.ok(game.systems.includes("physics-3d"));
  assert.ok(game.systems.includes("behaviour-trees"));
  const physics=game.createPhysicsWorld3D({gravityY:0});
