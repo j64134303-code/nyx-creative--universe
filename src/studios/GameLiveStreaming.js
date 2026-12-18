@@ -33,7 +33,9 @@ export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus
   const notifyViewers = () => onViewerChange([...viewers]);
   const acceptRemoteStream = (stream, userId) => {
     const id = String(userId || "");
-    if (!stream || !id || blockedViewers.has(id)) { for (const track of stream?.getTracks?.() || []) track.stop(); return false; }
+    if (!id) return false;
+    if (!stream) { remoteStreams.delete(id); onStream(null, id); return false; }
+    if (blockedViewers.has(id)) { for (const track of stream.getTracks?.() || []) track.stop(); remoteStreams.delete(id); onStream(null, id); return false; }
     remoteStreams.set(id, stream);
     if (mutedViewers.has(id)) for (const track of stream.getAudioTracks?.() || []) track.enabled = false;
     onStream(stream, id);
