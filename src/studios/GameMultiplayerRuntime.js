@@ -80,6 +80,7 @@ export function createMultiplayerSession({ roomCode, hostId, config = {}, now = 
   const spectators = new Map();
   let revision = 0;
   let inputSequence = 0;
+  let started = false;
   const events = [];
   const freeSlots = [];
   let nextSlot = 1;
@@ -125,7 +126,7 @@ export function createMultiplayerSession({ roomCode, hostId, config = {}, now = 
       emit("spectator:joined", { playerId });
       return { ok: true, player: { ...record }, revision };
     }
-    if (!rules.allowLateJoin && players.size > 0) return { ok: false, code: "LATE_JOIN_DISABLED" };
+    if (!rules.allowLateJoin && started) return { ok: false, code: "LATE_JOIN_DISABLED" };
     if (rules.maxPlayers !== null && players.size >= rules.maxPlayers) return { ok: false, code: "ROOM_FULL" };
     if (rules.infrastructureCapacity !== null && players.size >= rules.infrastructureCapacity) return { ok: false, code: "INFRASTRUCTURE_CAPACITY_REACHED" };
     const slot = freeSlots.length ? freeSlots.pop() : nextSlot++;
@@ -182,12 +183,25 @@ export function createMultiplayerSession({ roomCode, hostId, config = {}, now = 
     const nextCursor = page.length === pageSize ? page[page.length - 1].slot : null;
     return { roomCode: code, hostId: host, revision, players: page.map(player => ({ ...player })), nextCursor, totalPlayers: players.size };
   }
+  function start() {
+    if (started) return { ok: false, code: "ALREADY_STARTED" };
+    started = true;
+    emit("session:started");
+    return { ok: true, revision };
+  }
+  function stop() {
+    if (!started) return { ok: false, code: "NOT_STARTED" };
+    started = false;
+    emit("session:stopped");
+    return { ok: true, revision };
+  }
   function getEvents(afterRevision = 0) {
     return events.filter(event => event.revision > Math.max(0, integer(afterRevision, 0))).map(event => ({ ...event }));
   }
   return Object.freeze({
     roomCode: code, hostId: host, config: rules, join, leave, setConnected,
-    acceptInput, roster, getRosterPage, getEvents,
+    acceptInput, roster, getRosterPage, getEvents, start, stop,
+    get isStarted() { return started; },
     get size() { return players.size; },
     get spectatorCount() { return spectators.size; },
     get revision() { return revision; }
