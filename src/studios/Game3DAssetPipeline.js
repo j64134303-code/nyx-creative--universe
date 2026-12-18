@@ -9,7 +9,7 @@ function inspectGLTFSkeletons(json) {
   const skin=skins[skinIndex]||{},joints=Array.isArray(skin.joints)?skin.joints:[];
   const jointSet=new Set(joints),bones=joints.map((nodeIndex,index)=>{
    const node=nodes[nodeIndex]||{},parentIndex=nodes.findIndex((candidate,candidateIndex)=>candidateIndex!==nodeIndex&&Array.isArray(candidate.children)&&candidate.children.includes(nodeIndex)&&jointSet.has(candidateIndex));
-   return {id:"node-"+nodeIndex,name:String(node.name||"Bone "+nodeIndex).slice(0,96),parentId:parentIndex>=0?"node-"+parentIndex:null,nodeIndex,rest:{translation:node.translation||{x:0,y:0,z:0},rotation:node.rotation?{x:node.rotation[0],y:node.rotation[1],z:node.rotation[2],w:node.rotation[3]}:undefined,scale:node.scale?{x:node.scale[0],y:node.scale[1],z:node.scale[2]}:undefined}};
+   return {id:"node-"+nodeIndex,name:String(node.name||"Bone "+nodeIndex).slice(0,96),parentId:parentIndex>=0?"node-"+parentIndex:null,nodeIndex,rest:{translation:Array.isArray(node.translation)?{x:node.translation[0],y:node.translation[1],z:node.translation[2]}:node.translation||{x:0,y:0,z:0},rotation:node.rotation?{x:node.rotation[0],y:node.rotation[1],z:node.rotation[2],w:node.rotation[3]}:undefined,scale:Array.isArray(node.scale)?{x:node.scale[0],y:node.scale[1],z:node.scale[2]}:node.scale||{x:1,y:1,z:1}}};
   });
   const jointIndices=joints.filter(index=>!Number.isInteger(index)||index<0||index>=nodes.length);
   if(jointIndices.length)errors.push({skinIndex,reason:"SKIN_JOINT_NODE_INDEX_INVALID",indices:jointIndices});
