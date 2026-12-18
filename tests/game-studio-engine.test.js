@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
 import { createGameSceneBlueprint, addGameSceneObject, updateGameSceneObject, removeGameSceneObject, validateGameSceneBlueprint } from "../src/studios/GameSceneBuilder.js";
 import { createGameProjectSpec, buildGamePublishingPlan } from "../src/studios/GameCreationArchitecture.js";
+import { planGameStreamTopology } from "../src/studios/GameLiveStreaming.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameHtml, buildGameFile, GAME_MODES } from "../src/studios/GameStudioEngine.js";
@@ -382,4 +383,16 @@ test("LiveKit client code is lazy-loaded only when a live stream is started", as
   assert.doesNotMatch(workspace, /import \{ createGameLiveKitAdapter \} from/);
   assert.match(workspace, /await import\("\.\/GameLiveKitAdapter\.js"\)/);
   assert.match(workspace, /liveStreamSetupRef/);
+});
+
+test("streaming audience targets select SFU infrastructure instead of imposing a four-viewer product cap", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  const twelveWithoutSfu = planGameStreamTopology({ audience: "private", requestedViewers: 12, sfuAvailable: false });
+  const twelveWithSfu = planGameStreamTopology({ audience: "private", requestedViewers: 12, sfuAvailable: true });
+  assert.equal(twelveWithoutSfu.mode, "infrastructure-required");
+  assert.deepEqual(twelveWithoutSfu.required, ["SFU"]);
+  assert.equal(twelveWithSfu.mode, "sfu");
+  assert.match(workspace, /nyx-game-stream-viewers/);
+  assert.match(workspace, /streamPlan\.requiresInfrastructure/);
+  assert.match(workspace, /NYX has no fixed viewer ceiling/);
 });
