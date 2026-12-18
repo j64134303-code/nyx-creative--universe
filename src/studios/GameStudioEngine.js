@@ -29,7 +29,7 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   difficulty:["easy","normal","hard"].includes(difficulty)?difficulty:"normal",
   seed:Number.isFinite(Number(seed))?Number(seed):1,
   players:Math.max(1,Math.min(4,Number(players)||1)),
-  groupMode:["solo","local-coop","local-versus"].includes(groupMode)?groupMode:"solo"
+  groupMode:["solo","local-coop","online"].includes(groupMode)?groupMode:"solo"
  };
  const json=JSON.stringify(config).replace(/</g,"\\u003c");
  return `<!doctype html>
@@ -136,7 +136,7 @@ function draw(){
  ctx.fillStyle="#fff";ctx.font="16px system-ui";ctx.fillText(C.mode==="arena"?"SPACE: fire · Defeat all enemies":C.mode==="platformer"?"WASD / arrows: move · UP / SPACE: jump":C.mode==="puzzle"?"Move one tile at a time toward the glowing goal":C.mode==="racing"?"Steer around the track and avoid traffic":"Collect goals, avoid hazards and survive",18,27);
  if(paused||state.ended){ctx.fillStyle="#09060dcc";ctx.fillRect(0,0,W,H);ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 38px system-ui";ctx.fillText(state.ended?"GAME OVER":"PAUSED",W/2,H/2);ctx.font="18px system-ui";ctx.fillText("Press "+(state.ended?"Restart":"P or Pause to resume"),W/2,H/2+34);ctx.textAlign="left";}
 }
-function frameLoop(now){raf=requestAnimationFrame(frameLoop);if(C.groupMode==="online"&&(state.frame%3<1||actionQueued)){const v=moveVector(localPlayerIndex);window.parent.postMessage({type:"nyx-game-player-input",x:v.x,y:v.y,action:actionQueued||keys.has(" ")||keys.has("Enter")},"*");}if(C.groupMode==="online"&&localPlayerIndex===0&&state.frame%6<1){const snapshot={frame:state.frame,time:state.time,score:state.score,level:state.level,ended:state.ended,players:state.players,enemies:state.enemies,obstacles:state.obstacles,bullets:state.bullets,enemyBullets:state.enemyBullets,goal:state.goal,puzzleTarget:state.puzzleTarget,lap:state.lap,moveCount:state.moveCount};window.parent.postMessage({type:"nyx-game-state-snapshot",snapshot},"*");}if(!previous)previous=now;const elapsed=Math.min(.05,(now-previous)/1000);previous=now;if(!paused&&!state.ended){accumulator+=elapsed*60;while(accumulator>=1){update(1);accumulator-=1;}}draw();}
+function frameLoop(now){raf=requestAnimationFrame(frameLoop);if(C.groupMode==="online"&&(state.frame%12<1||actionQueued)){const v=moveVector(localPlayerIndex);window.parent.postMessage({type:"nyx-game-player-input",x:v.x,y:v.y,action:actionQueued||keys.has(" ")||keys.has("Enter")},"*");}if(C.groupMode==="online"&&localPlayerIndex===0&&state.frame%30<1){const snapshot={frame:state.frame,time:state.time,score:state.score,level:state.level,ended:state.ended,players:state.players,enemies:state.enemies,obstacles:state.obstacles,bullets:state.bullets,enemyBullets:state.enemyBullets,goal:state.goal,puzzleTarget:state.puzzleTarget,lap:state.lap,moveCount:state.moveCount};window.parent.postMessage({type:"nyx-game-state-snapshot",snapshot},"*");}if(!previous)previous=now;const elapsed=Math.min(.05,(now-previous)/1000);previous=now;if(!paused&&!state.ended){accumulator+=elapsed*60;while(accumulator>=1){update(1);accumulator-=1;}}draw();}
 function togglePause(){if(state.ended)return;paused=!paused;updateHud();}
 window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if((e.key===" "||e.key==="Enter")&&!keys.has(e.key))actionQueued=true;if(e.key.toLowerCase()==="p")togglePause();keys.add(e.key);});
 window.addEventListener("keyup",e=>keys.delete(e.key));
