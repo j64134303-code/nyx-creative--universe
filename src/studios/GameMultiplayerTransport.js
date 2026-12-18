@@ -94,6 +94,7 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
     return sendCommand("join", { roomCode: normalized, role, displayName: "Player" });
   }
   function start() { return sendCommand("start"); }
+  function getState() { return sendCommand("state"); }
   async function leave() {
     const result = await sendCommand("leave");
     roomCode = "";
@@ -115,5 +116,5 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
     roomCode = "";
     status("Offline");
   }
-  return { connect, createRoom, joinRoom, start, leave, sendInput, close, get roomCode() { return roomCode; } };
+  return { connect, createRoom, joinRoom, start, getState, leave, sendInput, close, get roomCode() { return roomCode; } };
 }
