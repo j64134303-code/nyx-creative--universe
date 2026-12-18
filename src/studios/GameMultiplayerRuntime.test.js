@@ -29,8 +29,8 @@ test("finite large rooms assign balanced teams", () => {
   const room = createMultiplayerSession({ roomCode: "large", hostId: "host", config: { maxPlayers: 32, mode: "teams", teamCount: 4 } });
   for (let i = 1; i < 32; i++) assert.equal(room.join({ id: "p" + i }).ok, true);
   assert.equal(room.size, 32);
-  assert.equal(room.roster().players[4].team, 0);
-  assert.equal(room.roster().players[5].team, 1);
+  const teamCounts = room.roster().players.reduce((counts, player) => { counts[player.team] = (counts[player.team] || 0) + 1; return counts; }, {});
+  assert.deepEqual(Object.values(teamCounts).sort((a, b) => a - b), [8, 8, 8, 8]);
 });
 
 test("reconnect preserves player slot; leaving frees the slot", () => {
