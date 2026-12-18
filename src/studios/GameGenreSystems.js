@@ -30,6 +30,7 @@ export const GAME_GENRE_CATALOG = Object.freeze([
 const aliases={"endless-runner":"runner",rpg:"role-playing",football:"sports",soccer:"sports",basketball:"sports",music:"rhythm",song:"rhythm","interactive-movie":"creative-adaptation-and-imagination","interactive-series":"creative-adaptation-and-imagination","documentary-game":"creative-adaptation-and-imagination",sandbox:"open-world","fps":"first-person-shooter","tps":"third-person-shooter","jrpg":"role-playing","mmorpg":"massively-multiplayer-online","moba":"moba","4x":"4x-strategy","visual-novel":"visual-novel","point-and-click-adventure":"point-and-click","match-3":"match-three","battle-royale":"battle-royale","tower-defence":"tower-defense","real-time-strategy":"real-time-strategy"};
 const clean=value=>String(value??"").trim().toLowerCase().replaceAll("_","-").replaceAll(" ","-");
 const list=value=>(Array.isArray(value)?value:value==null?[]:[value]).map(clean).filter(Boolean);
+const authoredList=value=>(Array.isArray(value)?value:value==null?[]:[value]).map(item=>String(item??"").trim()).filter(Boolean);
 export function resolveGameGenreSystems({genres=[],brief="",mechanics=[],features=[],gameMode=""}={}){
  const source=clean([brief,...list(mechanics),...list(features),gameMode].join(" "));
  const requested=[...list(genres),clean(gameMode)].filter(Boolean).map(value=>aliases[value]||value);
@@ -41,6 +42,6 @@ export function resolveGameGenreSystems({genres=[],brief="",mechanics=[],feature
  const profiles=selected.map(genre=>GAME_GENRE_SYSTEMS[genre]
    ? ({genre,...GAME_GENRE_SYSTEMS[genre]})
    : ({genre,loop:["interpret the creator's rules","generate the genre-specific player loop","play, evaluate and adapt","progress through creator-defined goals"],mechanics:["creator-defined rules","genre-specific objectives","custom progression","adaptive challenge"],state:["custom game state","player progress","world or match state"],inputs:["creator-defined player actions"],needs:["custom-gameplay-systems"]}));
- const creatorDefinedMechanics=[...new Set([...list(mechanics),...list(features)])];
+ const creatorDefinedMechanics=[...new Set([...authoredList(mechanics),...authoredList(features)])];
  return {version:1,genres:selected,profiles,combinedLoop:[...new Set(profiles.flatMap(p=>p.loop))],requiredMechanics:[...new Set(profiles.flatMap(p=>p.mechanics))],stateModel:[...new Set(profiles.flatMap(p=>p.state))],inputActions:[...new Set(profiles.flatMap(p=>p.inputs))],specialistAdapters:[...new Set(profiles.flatMap(p=>p.needs))],creatorDefinedMechanics,extensible:selected.some(genre=>!GAME_GENRE_SYSTEMS[genre])||selected.includes("custom")||selected.includes("experimental")};
 }
