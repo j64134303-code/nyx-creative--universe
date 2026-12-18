@@ -51,7 +51,7 @@ const GENRE_HINTS = Object.freeze([
   [/\b(visual novel|otome|dating sim|romance sim)\b/i, "visual-novel"],
   [/\b(point.?and.?click|hidden object|escape room)\b/i, "point-and-click"],
   [/\b(match.?three|match.?3|tile matching)\b/i, "match-three"],
-  [/\b(card battler|deck.?builder|collectible card)\b/i, "deck-builder"],
+  [/\b(card battler|deck.?build(?:er|ing)|collectible card)\b/i, "deck-builder"],
   [/\b(battle royale)\b/i, "battle-royale"],
   [/\b(moba|multiplayer online battle arena)\b/i, "moba"],
   [/\b(auto.?battler|auto chess)\b/i, "auto-battler"],
@@ -105,7 +105,7 @@ const GENRE_HINTS = Object.freeze([
   [/\b(mystery|detective|investigat|solve the case)\b/i, "mystery"],
   [/\b(platform|jump|side.?scroll)\b/i, "platformer"],
   [/\b(run|runner|endless)\b/i, "runner"],
-  [/\b(music|song|rhythm|dance|beat)\b/i, "rhythm"],
+  [/\b(rhythm game|rhythm-action|beat.?matching|dance game|karaoke)\b/i, "rhythm"],
   [/\b(movie|film|series|documentary|song|music video|imagination|imagined world|dream|podcast|novel|comic)\b/i, "creative-adaptation-and-imagination"]
 ]);
 
