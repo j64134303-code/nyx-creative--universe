@@ -1,10 +1,16 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { listProjectAssets } from "./ProjectAssets";
+import { listProjectAssets, updateProjectAssetMetadata } from "./ProjectAssets";
 import { isPlayableGameAsset, isCompletedGameRelease } from "./PlayStationLibrary.js";
+import { assessGameRelease, createGameReleaseMetadata, GAME_RELEASE_CHECKS } from "./GameReleaseGate.js";
 import { Gamepad2, Play, RotateCcw, Maximize2, Search, Trophy, MonitorPlay } from "lucide-react";
 
 export default function PlayStation({ user, projects = [], activeProjectId = "", onNavigate }) {
   const [games, setGames] = useState([]);
+  const [projectAssets, setProjectAssets] = useState([]);
+  const [releaseTarget, setReleaseTarget] = useState(null);
+  const [releaseChecks, setReleaseChecks] = useState({});
+  const [releaseSaving, setReleaseSaving] = useState(false);
+  const [releaseError, setReleaseError] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -19,6 +25,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     let alive = true;
     if (!user) {
       setGames([]);
+      setProjectAssets([]);
       setLoading(false);
       setError("");
       return () => { alive = false; };
@@ -33,7 +40,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     Promise.all(projects.map(async project => {
       try {
         const assets = await listProjectAssets({ projectId: project.id, studioId: "games" });
-        return assets.filter(isPlayableGameAsset).map(asset => ({
+        return assets.map(asset => ({
           ...asset,
           projectTitle: project.title || "Untitled game project",
           projectId: project.id
@@ -45,9 +52,11 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
       if (!alive) return;
       const rows = groups.flat().filter(item => !item.loadError)
         .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+      setProjectAssets(rows);
+      const playableRows = rows.filter(isPlayableGameAsset);
       const failures = groups.flat().filter(item => item.loadError);
-      setGames(rows);
-      if (failures.length && !rows.length) setError(failures[0].loadError);
+      setGames(playableRows);
+      if (failures.length && !playableRows.length) setError(failures[0].loadError);
       else if (failures.length) setError("Some projects could not be checked. Showing the games NYX could load.");
     }).catch(err => {
       if (alive) setError(err?.message || "NYX could not load your game library.");
@@ -56,6 +65,32 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     });
     return () => { alive = false; };
   }, [user, projects]);
+
+  const releaseProjectAssets = releaseTarget ? projectAssets.filter(asset => asset.projectId === releaseTarget.projectId) : [];
+  const releaseAssessment = releaseTarget ? assessGameRelease({ gameAsset: releaseTarget, projectAssets: releaseProjectAssets, checks: releaseChecks }) : null;
+
+  const beginReleaseChecklist = game => {
+    setReleaseTarget(game);
+    setReleaseChecks({});
+    setReleaseError("");
+  };
+
+  const completeRelease = async () => {
+    if (!releaseTarget || !releaseAssessment?.ready || releaseSaving) return;
+    setReleaseSaving(true);
+    setReleaseError("");
+    try {
+      const metadata = createGameReleaseMetadata(releaseChecks);
+      const saved = await updateProjectAssetMetadata({ assetId: releaseTarget.id, metadata });
+      setGames(previous => previous.map(game => game.id === saved.id ? { ...game, ...saved, signedUrl: game.signedUrl } : game));
+      setProjectAssets(previous => previous.map(asset => asset.id === saved.id ? { ...asset, ...saved, signedUrl: asset.signedUrl } : asset));
+      setReleaseTarget(null);
+    } catch (err) {
+      setReleaseError(err?.message || "NYX could not save the release status.");
+    } finally {
+      setReleaseSaving(false);
+    }
+  };
 
   const visibleGames = useMemo(() => games.filter(game => {
     if (releasedOnly && !isCompletedGameRelease(game)) return false;
@@ -115,6 +150,14 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
         .nyx-play-frame{width:100%;height:100%;border:0;background:#050505;flex:1}
         .nyx-play-empty{padding:22px;border:1px dashed #59466d;border-radius:14px;color:#c9bdd8;text-align:center}
         .nyx-play-error{color:#ffb4c5;background:#28131f;padding:10px;border-radius:10px;margin:10px 0}
+        .nyx-release-overlay{position:fixed;inset:0;z-index:1100;background:rgba(5,3,9,.88);display:grid;place-items:center;padding:16px}
+        .nyx-release-panel{width:min(560px,100%);max-height:88vh;overflow:auto;background:#171020;border:1px solid #59436f;border-radius:16px;padding:18px;color:#f5efff}
+        .nyx-release-panel h2{margin:0 0 8px}.nyx-release-panel p{color:#c9bdd8;line-height:1.5}
+        .nyx-release-check{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #30243d;font-size:13px}
+        .nyx-release-check input{margin-top:2px;accent-color:#a78bfa}
+        .nyx-release-reasons{margin:12px 0;padding:10px;background:#241622;border-radius:10px;color:#f4c2d2;font-size:12px}
+        .nyx-release-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+        .nyx-release-actions button:disabled{opacity:.45;cursor:not-allowed}
         @media(max-width:520px){.nyx-play-stage header{align-items:flex-start}.nyx-play-stage header strong{max-width:38vw}.nyx-play-actions button span{display:none}}
       `}</style>
 
@@ -142,6 +185,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
                   <small>{game.projectTitle}</small>
                   <small>{Array.isArray(game.metadata?.genres) ? game.metadata.genres.join(" · ") : game.metadata?.engine || "HTML5"}</small>
                   <button type="button" onClick={() => openGame(game)}><Play size={15} fill="currentColor"/> Play</button>
+                  {!isCompletedGameRelease(game) && <button type="button" onClick={() => beginReleaseChecklist(game)}>Release checklist</button>}
                 </article>;
               })}
             </div> : <div className="nyx-play-empty">
@@ -152,6 +196,23 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
             </div>}
         </>
       )}
+
+      {releaseTarget && <div className="nyx-release-overlay" role="dialog" aria-modal="true" aria-label="Game release checklist">
+        <div className="nyx-release-panel">
+          <h2>Complete game release checks</h2>
+          <p>Only mark a game complete after you have personally verified the finished build. This updates its NYX library status; it does not publish the game to an external store.</p>
+          {GAME_RELEASE_CHECKS.map(item => <label className="nyx-release-check" key={item.id}>
+            <input type="checkbox" checked={releaseChecks[item.id] === true} onChange={event => setReleaseChecks(previous => ({ ...previous, [item.id]: event.target.checked }))}/>
+            <span>{item.label}</span>
+          </label>)}
+          {releaseAssessment?.reasons?.length > 0 && <div className="nyx-release-reasons">{releaseAssessment.reasons.map((reason,index) => <div key={index}>• {reason}</div>)}</div>}
+          {releaseError && <div className="nyx-play-error" role="alert">{releaseError}</div>}
+          <div className="nyx-release-actions">
+            <button type="button" disabled={!releaseAssessment?.ready || releaseSaving} onClick={completeRelease}>{releaseSaving ? "Saving…" : "Mark game complete"}</button>
+            <button type="button" onClick={() => setReleaseTarget(null)} disabled={releaseSaving}>Cancel</button>
+          </div>
+        </div>
+      </div>}
 
       {selected && <div className="nyx-play-stage" role="dialog" aria-modal="true" aria-label={"Playing " + selected.file_name}>
         <header>
