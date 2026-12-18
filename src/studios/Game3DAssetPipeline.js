@@ -3,7 +3,7 @@ const MAX_ASSET_BYTES=256*1024*1024;
 const extOf=name=>(String(name||"").split(".").pop()||"").toLowerCase();
 
 function parseGLTF(json) {
- if(!json||typeof json!=="object"||json.asset?.version?.split(".")[0]!=="2")return {ok:false,reason:"GLTF_2_REQUIRED"};
+ if(!json||typeof json!=="object"||String(json.asset?.version||"").split(".")[0]!=="2")return {ok:false,reason:"GLTF_2_REQUIRED"};
  const counts={nodes:Array.isArray(json.nodes)?json.nodes.length:0,meshes:Array.isArray(json.meshes)?json.meshes.length:0,materials:Array.isArray(json.materials)?json.materials.length:0,textures:Array.isArray(json.textures)?json.textures.length:0,images:Array.isArray(json.images)?json.images.length:0,skins:Array.isArray(json.skins)?json.skins.length:0,animations:Array.isArray(json.animations)?json.animations.length:0,scenes:Array.isArray(json.scenes)?json.scenes.length:0};
  const errors=[];
  for(const [key,collection] of [["nodes",json.nodes],["meshes",json.meshes],["materials",json.materials],["skins",json.skins],["animations",json.animations]])if(Array.isArray(collection))collection.forEach((item,index)=>{if(!item||typeof item!=="object")errors.push(key+"["+index+"] is invalid");});
