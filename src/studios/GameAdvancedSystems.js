@@ -170,9 +170,80 @@ export function createBehaviourTree({root,nodes,maxSteps=128}={}) {
   return Object.freeze({evaluate});
 }
 
+
+/**
+ * Integrated Level-5 simulation coordinator.
+ * Composes deterministic 3D physics, destructible objects, NPC perception
+ * and bounded behaviour trees behind one fixed-step simulation API.
+ */
+export function createGameSimulation(options={}) {
+  const seed=clean(options.seed||"nyx-simulation",120);
+  const physics=createPhysicsWorld3D({
+    gravityX:options.gravityX,gravityY:options.gravityY,gravityZ:options.gravityZ,
+    fixedStep:options.fixedStep,maxSubsteps:options.maxSubsteps
+  });
+  const destruction=createDestructibleWorld({seed,maxObjects:options.maxDestructibleObjects});
+  const perception=createNPCPerceptionSystem({maxAgents:options.maxAgents,maxMemory:options.maxMemory});
+  const behaviourTrees=new Map();
+  const events=[]; let simulationTick=0;
+  const emit=(type,detail={})=>{
+    events.push({tick:simulationTick,type,detail:advancedClone(detail)});
+    if(events.length>500)events.shift();
+  };
+  function registerBehaviour(id,definition={}) {
+    const key=clean(id,80);
+    if(!key||behaviourTrees.has(key))return {ok:false,reason:"invalid-or-duplicate-behaviour-id"};
+    if(!definition.root||!definition.nodes||typeof definition.nodes!=="object")return {ok:false,reason:"invalid-behaviour-definition"};
+    const tree=createBehaviourTree(definition);
+    behaviourTrees.set(key,tree);return {ok:true,id:key};
+  }
+  function runBehaviour(id,context={},handlers={}) {
+    const tree=behaviourTrees.get(clean(id,80));
+    if(!tree)return {ok:false,reason:"behaviour-tree-not-found"};
+    const result=tree.evaluate(context,handlers);
+    emit("behaviour-evaluated",{id:clean(id,80),status:result.status,steps:result.steps});
+    return {ok:true,...result};
+  }
+  function step(delta,stimuliByAgent={}) {
+    const physicsResult=physics.step(delta);
+    simulationTick+=physicsResult.substeps;
+    const observations=[];
+    for(const [agentId,stimuli] of Object.entries(stimuliByAgent||{})){
+      const result=perception.observe(agentId,stimuli);
+      if(result.ok)observations.push({agentId,observed:result.observed,state:result.state});
+    }
+    if(physicsResult.substeps)perception.advance(physicsResult.substeps);
+    if(physicsResult.contacts.length)emit("physics-contacts",{contacts:physicsResult.contacts});
+    if(observations.length)emit("npc-observations",{observations});
+    return {ok:true,tick:simulationTick,substeps:physicsResult.substeps,contacts:physicsResult.contacts,observations};
+  }
+  function damageObject(id,amount,source="gameplay") {
+    const result=destruction.damage(id,amount,source);
+    if(result.ok)emit(result.destroyed?"world-object-destroyed":"world-object-damaged",{id:clean(id,100),health:result.health,event:result.event});
+    return result;
+  }
+  function repairObject(id,amount) {
+    const result=destruction.repair(id,amount);
+    if(result.ok)emit("world-object-repaired",{id:clean(id,100),health:result.object.health});
+    return result;
+  }
+  function snapshot() {
+    return {schemaVersion:1,seed,tick:simulationTick,physics:physics.snapshot(),destructibleWorld:destruction.snapshot(),npcPerception:perception.snapshot(),behaviourIds:[...behaviourTrees.keys()],events:advancedClone(events)};
+  }
+  return Object.freeze({
+    physics,destruction,perception,
+    addBody:physics.addBody,removeBody:physics.removeBody,applyImpulse:physics.applyImpulse,raycast:physics.raycast,
+    addDestructible:destruction.add,damageObject,repairObject,damageRadius:destruction.damageRadius,
+    addAgent:perception.addAgent,updateAgent:perception.updateAgent,observeAgent:perception.observe,
+    getAgentMemory:perception.getMemory,getAgentState:perception.getState,removeAgent:perception.removeAgent,
+    registerBehaviour,runBehaviour,step,snapshot,
+    getEvents:()=>advancedClone(events)
+  });
+}
+
 export const GAME_ADVANCED_SYSTEM_CAPABILITIES=Object.freeze([
  "3d-fixed-timestep-physics","3d-aabb-collision-response","3d-gravity-and-damping",
- "3d-impulse-controls","3d-raycasting","destructible-world-state","damage-falloff-and-repair","bounded-behaviour-tree-ai",
+ "3d-impulse-controls","3d-raycasting","integrated-fixed-step-game-simulation","simulation-event-journal","destructible-world-state","damage-falloff-and-repair","bounded-behaviour-tree-ai",
  "sequence-selector-condition-action-inverter","npc-vision-cones","npc-hearing-and-memory","bounded-perception-memory"
 ]);
 
@@ -295,6 +366,7 @@ export function buildGameAdvancedSystemsScript({includeSharedHelpers=true}={}){
     "const createDestructibleWorld="+createDestructibleWorld.toString()+";",
     "const createBehaviourTree="+createBehaviourTree.toString()+";",
     "const createNPCPerceptionSystem="+createNPCPerceptionSystem.toString()+";",
+    "const createGameSimulation="+createGameSimulation.toString()+";",
     "const GAME_ADVANCED_SYSTEM_CAPABILITIES="+JSON.stringify(GAME_ADVANCED_SYSTEM_CAPABILITIES)+";"
   ].join("\n");
 }
