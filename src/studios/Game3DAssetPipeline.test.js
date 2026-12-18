@@ -28,3 +28,9 @@ test("asset manifests track renderer adapter needs and missing scene references"
  assert.equal(validateGame3DAssetReferences({nodes:[{id:"player",components:{mesh:{assetId:"hero"}}}]},manifest).valid,true);
  assert.equal(validateGame3DAssetReferences({nodes:[{id:"missing",components:{mesh:{assetId:"unknown"}}}]},manifest).valid,false);
 });
+
+test("asset manifest normalization preserves prior inspection metadata",()=>{
+ const first=createGame3DAssetManifest([{id:"model",filename:"model.glb",inspection:{ok:true,format:"gltf2",sizeBytes:4096,counts:{meshes:3},features:{skeletal:true},needsRendererAdapter:true},license:"licensed"}]);
+ const second=createGame3DAssetManifest(first.assets);
+ assert.equal(second.assets[0].status,"inspected");assert.equal(second.assets[0].sizeBytes,4096);assert.equal(second.assets[0].counts.meshes,3);assert.equal(second.assets[0].rendererAdapterRequired,true);
+});
