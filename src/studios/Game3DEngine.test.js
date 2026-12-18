@@ -59,3 +59,11 @@ test("3D online player one can relay gamepad movement and jump while keeping loc
   assert.match(html, /source==='keyboard'&&C\.localPlayers>1/);
   assert.match(html, /emitNetworkKey\(k,true,'touch'\)/);
 });
+
+test("3D online movement uses the same six-unit server speed and world axes as authoritative simulation", () => {
+  const html = createGame3DHtml();
+  assert.match(html, /const speed=\(localPlayerId\?0\.1:0\.17\)\*factor/);
+  assert.match(html, /localPlayerId\?dx:dx\*Math\.cos\(cameraYaw\)-dz\*Math\.sin\(cameraYaw\)/);
+  assert.match(html, /localPlayerId\?dz:dx\*Math\.sin\(cameraYaw\)\+dz\*Math\.cos\(cameraYaw\)/);
+  assert.match(html, /NYX_GAME_REMOTE_STATE/);
+});
