@@ -17,7 +17,7 @@ function safeText(value,max=100){return String(value||"").replace(/[<>]/g,"").tr
 function escapeHtml(value){return safeText(value,300).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
 
 export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal",localPlayers=1}={}){
-  if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions });
+  if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions, localPlayers });
   const config={
     title:escapeHtml(title)||"NYX Game",
     mode:GAME_MODES.some(item=>item.id===mode)?mode:"collect",
