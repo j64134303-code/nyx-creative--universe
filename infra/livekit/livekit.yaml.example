@@ -1,0 +1,15 @@
+# Copy this file to livekit.yaml and replace both placeholders with
+# generated values. Never commit the real secret-bearing livekit.yaml.
+port: 7880
+
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 60000
+  use_external_ip: true
+
+keys:
+  REPLACE_WITH_RANDOM_API_KEY: REPLACE_WITH_LONG_RANDOM_API_SECRET
+
+logging:
+  level: info
