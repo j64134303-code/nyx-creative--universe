@@ -63,6 +63,8 @@ test("standalone 3D HTML embeds runtime model data and dispatches model scene ob
   assert.match(html, /function drawRuntimeModel/);
   assert.match(html, /o\.type==='model'/);
   assert.match(html, /prepareRuntimeAssets/);
+  assert.match(html, /function drawTerrainChunk/);
+  assert.match(html, /lodStep=distance<=1\?1:distance<=2\?2:4/);
 });
 
 
@@ -92,4 +94,45 @@ test("preview and rig editor connect shift-clicked mesh vertices to saved skin w
   assert.ok(rig.includes("meshBinding:meshBinding"));
   assert.ok(workspace.includes("onVertexPick={setSelectedMeshVertex}"));
   assert.ok(workspace.includes("compileGame3DRuntimeAssets(threeDAssets,{rigs:characterRigs})"));
+});
+
+
+test("glTF animation clips are baked into offline vertex frames",async()=>{
+  const values=new Float32Array([
+    0,0,0, 1,0,0, 0,1,0,
+    0,1,
+    0,0,0, 0,1,0
+  ]);
+  const bytes=new Uint8Array(values.buffer);
+  let binary="";
+  for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
+  const base64=btoa(binary);
+  const gltf={
+    asset:{version:"2.0"},
+    scene:0,
+    scenes:[{nodes:[0]}],
+    nodes:[{mesh:0}],
+    meshes:[{primitives:[{attributes:{POSITION:0}}]}],
+    buffers:[{byteLength:bytes.length,uri:"data:application/octet-stream;base64,"+base64}],
+    bufferViews:[
+      {buffer:0,byteOffset:0,byteLength:36,target:34962},
+      {buffer:0,byteOffset:36,byteLength:8},
+      {buffer:0,byteOffset:44,byteLength:24}
+    ],
+    accessors:[
+      {bufferView:0,componentType:5126,count:3,type:"VEC3",min:[0,0,0],max:[1,1,0]},
+      {bufferView:1,componentType:5126,count:2,type:"SCALAR",min:[0],max:[1]},
+      {bufferView:2,componentType:5126,count:2,type:"VEC3"}
+    ],
+    animations:[{name:"Lift",samplers:[{input:1,output:2,interpolation:"LINEAR"}],channels:[{sampler:0,target:{node:0,path:"translation"}}]}]
+  };
+  const file=makeNamedBlob("animated.gltf",JSON.stringify(gltf),"model/gltf+json");
+  const bundle=await compileGame3DRuntimeAssets([{id:"animated.gltf",filename:"animated.gltf",file}]);
+  assert.equal(bundle.errors.length,0);
+  assert.equal(bundle.assets[0].animated,true);
+  assert.equal(bundle.assets[0].meshes[0].animations[0].name,"Lift");
+  const frames=bundle.assets[0].meshes[0].animations[0].frames;
+  assert.ok(frames.length>=2);
+  const first=decodeFloat32(frames[0]),last=decodeFloat32(frames.at(-1));
+  assert.notDeepEqual(Array.from(first),Array.from(last));
 });
