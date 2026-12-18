@@ -70,4 +70,5 @@ test("game runtime exposes 3D physics and behaviour-tree systems to every game p
  const script=buildGameRuntimeScript();
  assert.ok(script.includes("const createPhysicsWorld3D="));
  assert.ok(script.includes("const createBehaviourTree="));
+ assert.doesNotThrow(()=>new Function(script),"standalone runtime export must parse without duplicate declarations");
 });
