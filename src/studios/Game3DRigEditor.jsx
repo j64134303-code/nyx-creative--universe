@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { createGame3DSkeleton, validateGame3DSkeleton, normalizeGame3DSkinWeights } from "./Game3DSkeletonSystem.js";
 
 export const createDefaultGame3DRig=()=>createGame3DSkeleton({id:"humanoid-rig",name:"Humanoid Character",bones:[
@@ -20,24 +20,26 @@ export const createDefaultGame3DRig=()=>createGame3DSkeleton({id:"humanoid-rig",
  {id:"right-shin",name:"Right Shin",parentId:"right-thigh",rest:{translation:{x:0,y:-.45,z:0}}}
 ]});
 
-export default function Game3DRigEditor({value=[],onChange=()=>{},importedAssets=[]}){
+export default function Game3DRigEditor({value=[],onChange=()=>{},importedAssets=[],selectedMeshVertex=null}){
  const rigs=Array.isArray(value)?value:[];
  const [selectedId,setSelectedId]=useState(rigs[0]?.id||"");
- const [weightVertex,setWeightVertex]=useState("0"),[weightBone,setWeightBone]=useState(""),[weightValue,setWeightValue]=useState("1");
+ const [weightVertex,setWeightVertex]=useState("0"),[weightBone,setWeightBone]=useState(""),[weightValue,setWeightValue]=useState("1"),[meshBinding,setMeshBinding]=useState(null);
  const selected=rigs.find(r=>r.id===selectedId)||rigs[0]||null;
  const validation=useMemo(()=>selected?validateGame3DSkeleton(selected):null,[selected]);
  const updateRig=(next)=>onChange(rigs.map(r=>r.id===selected?.id?createGame3DSkeleton(next):r));
+ useEffect(()=>{if(selectedMeshVertex&&Number.isInteger(selectedMeshVertex.vertexIndex)){setWeightVertex(String(selectedMeshVertex.vertexIndex));setMeshBinding({assetId:String(selectedMeshVertex.assetId||""),meshName:String(selectedMeshVertex.meshName||""),vertexIndex:selectedMeshVertex.vertexIndex});}},[selectedMeshVertex?.assetId,selectedMeshVertex?.meshName,selectedMeshVertex?.vertexIndex]);
+ useEffect(()=>{setMeshBinding(selected?.meshBinding||null);},[selected?.id]);
  const vertexIndex=Math.max(0,Math.min(99999,Math.floor(Number(weightVertex)||0)));
  const vertexWeights=selected?.skinWeights?.[vertexIndex]||[];
  const selectedWeightBone=selected?.bones.some(b=>b.id===weightBone)?weightBone:selected?.bones[0]?.id||"";
- const setVertexWeights=(next)=>{if(!selected)return;const all=Array.from({length:Math.max(selected.skinWeights?.length||0,vertexIndex+1)},(_,i)=>selected.skinWeights?.[i]||[]);all[vertexIndex]=next;const normalized=normalizeGame3DSkinWeights(all,selected,4);updateRig({...selected,skinWeights:normalized.vertices.map(weights=>weights.map(item=>({boneId:selected.bones[item.boneIndex]?.id,weight:item.weight})).filter(item=>item.boneId))});};
+ const setVertexWeights=(next)=>{if(!selected)return;const all=Array.from({length:Math.max(selected.skinWeights?.length||0,vertexIndex+1)},(_,i)=>selected.skinWeights?.[i]||[]);all[vertexIndex]=next;const normalized=normalizeGame3DSkinWeights(all,selected,4);updateRig({...selected,meshBinding:meshBinding||selected.meshBinding||null,skinWeights:normalized.vertices.map(weights=>weights.map(item=>({boneId:selected.bones[item.boneIndex]?.id,weight:item.weight})).filter(item=>item.boneId))});};
  const paintInfluence=()=>{if(!selected||!selected.bones.some(b=>b.id===selectedWeightBone))return;const weight=Math.max(0,Math.min(1,Number(weightValue)||0));setVertexWeights([...vertexWeights.filter(item=>item.boneId!==selectedWeightBone),{boneId:selectedWeightBone,weight}]);};
  const createRig=()=>{const id="custom-rig-"+(rigs.length+1);const next=createGame3DSkeleton({id,name:"New Character Rig",bones:[{id:"root",name:"Root"}]});onChange([...rigs,next]);setSelectedId(id);};
  const addBone=()=>{if(!selected)return;const index=selected.bones.length+1,id="bone-"+index;updateRig({...selected,bones:[...selected.bones,{id,name:"New Bone "+index,parentId:selected.bones.at(-1)?.id||null}]});};
- const importRig=(asset,skin)=>{const id=(asset.id||asset.filename)+"-skin-"+skin.skinIndex;const rig=createGame3DSkeleton({id,name:skin.name||asset.filename+" Rig",bones:skin.bones||[]});if(!rig.bones.length)return;onChange([...rigs.filter(r=>r.id!==id),rig]);setSelectedId(id);};
+ const importRig=(asset,skin)=>{const id=(asset.id||asset.filename)+"-skin-"+skin.skinIndex;const rig=createGame3DSkeleton({id,name:skin.name||asset.filename+" Rig",bones:skin.bones||[],meshBinding:{assetId:asset.id,skinIndex:skin.skinIndex,meshName:asset.filename}});if(!rig.bones.length)return;onChange([...rigs.filter(r=>r.id!==id),rig]);setSelectedId(id);};
  return <section style={{margin:"12px 0",padding:"12px",border:"1px solid #49365f",borderRadius:12}}>
   <strong>Character skeleton &amp; rig editor</strong>
-  <p>Build a bone hierarchy, edit rest translation, quaternion rotation and scale, and import rig structures detected in glTF files. These transforms are saved as rig data; imported mesh deformation and vertex-weight painting still need the renderer binding stage.</p>
+  <p>Build a bone hierarchy, edit rest translation, quaternion rotation and scale, and import rig structures detected in glTF files. Imported GLB/glTF animations are baked into standalone playable meshes. Shift-click a model vertex in the preview to select it here and save up to four normalized bone influences; custom rig deformation still requires a validated mesh-to-skeleton binding before it can replace the source animation.</p>
   <div className="nyx-game-grid">
    <div><label htmlFor="nyx-rig-select">Character rig</label><select id="nyx-rig-select" value={selected?.id||""} onChange={e=>setSelectedId(e.target.value)}><option value="">Choose a rig</option>{rigs.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
    <div><label>&nbsp;</label><button type="button" onClick={createRig}>Create rig</button></div>
@@ -58,7 +60,8 @@ export default function Game3DRigEditor({value=[],onChange=()=>{},importedAssets
    </div>)}
    <div style={{borderTop:"1px solid #49365f",paddingTop:10,marginTop:8}}>
     <strong>Vertex skin-weight authoring</strong>
-    <p>Assign up to four normalized bone influences to a vertex index. This authors weight data in the rig; selecting or painting vertices directly on the imported mesh is still a separate mesh-binding tool.</p>
+    <p>Assign up to four normalized bone influences to the vertex selected in the 3D preview, or enter an index manually. The selected mesh binding and weight data are saved with the rig; custom deformation is not applied to exported models until the rig binding is validated.</p>
+    <div className="nyx-game-status">{meshBinding?.assetId?"Bound selection: "+meshBinding.assetId+" · "+(meshBinding.meshName||"mesh"):"Shift-click a model vertex in the preview to select it."}</div>
     <div className="nyx-game-grid">
      <div><label htmlFor="nyx-rig-weight-vertex">Vertex index</label><input id="nyx-rig-weight-vertex" type="number" min="0" max="99999" step="1" value={weightVertex} onChange={e=>setWeightVertex(e.target.value)}/></div>
      <div><label htmlFor="nyx-rig-weight-bone">Influence bone</label><select id="nyx-rig-weight-bone" value={selectedWeightBone} onChange={e=>setWeightBone(e.target.value)}>{selected.bones.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
