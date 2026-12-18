@@ -32,4 +32,5 @@ jobs:
       - name: Run complete repository test suite
         run: npm test
       - name: Build production frontend
+        if: always()
         run: npm run build
