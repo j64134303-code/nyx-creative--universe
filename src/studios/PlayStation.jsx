@@ -133,6 +133,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     if (!game?.id || !snapshot) return;
     if (progressSaveRef.current) return progressSaveRef.current;
     const record = createGameProgressRecord(snapshot);
+    const snapshotKey = JSON.stringify(snapshot);
     const pending = updateProjectAssetMetadata({ assetId: game.id, metadata: { gameProgress: record } })
       .then(saved => {
         const patch = { ...game, ...saved, signedUrl: game.signedUrl, metadata: { ...(game.metadata || {}), ...(saved.metadata || {}), gameProgress: record } };
@@ -142,7 +143,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
         setProgressStatus("Progress saved to NYX Project Files.");
       })
       .catch(err => setProgressStatus("Progress could not be saved: " + (err?.message || "storage error")))
-      .finally(() => { progressSaveRef.current = null; });
+      .finally(() => { progressSaveRef.current = null; if (progressRef.current && JSON.stringify(progressRef.current) !== snapshotKey && selected?.id === game.id) { clearTimeout(progressTimerRef.current); progressTimerRef.current = window.setTimeout(() => { void persistGameProgress(game); }, 500); } });
     progressSaveRef.current = pending;
     return pending;
   };
