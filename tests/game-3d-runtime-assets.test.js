@@ -46,7 +46,7 @@ test("scene blueprints preserve imported model references and reject missing ass
   assert.equal(validateGameSceneBlueprint(invalid).valid, false);
 });
 
-test("standalone 3D HTML embeds runtime model data and dispatches model scene objects", () => {
+test("standalone 3D HTML embeds runtime model data and dispatches model scene objects", async () => {
   const runtimeAssets = {
     version: 1,
     assets: [{
