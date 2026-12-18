@@ -75,7 +75,8 @@ export function normalizeGameProgress(input, expectedDimension = "") {
     localPlayers: Array.isArray(input.localPlayers) ? input.localPlayers.slice(0, 7).map(point).filter(Boolean) : [],
     runtimeState: normalizeRuntimeSave(input.runtimeState)
   };
-  const serialized = JSON.stringify(progress);
+  let serialized;
+  try { serialized = JSON.stringify(progress); } catch { return null; }
   if (new TextEncoder().encode(serialized).byteLength > MAX_PROGRESS_BYTES) return null;
   return progress;
 }
