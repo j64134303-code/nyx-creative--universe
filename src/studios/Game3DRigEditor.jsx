@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { createGame3DSkeleton, validateGame3DSkeleton, normalizeGame3DSkinWeights } from "./Game3DSkeletonSystem.js";
+import { createGame3DSkeleton, validateGame3DSkeleton, normalizeGame3DSkinWeights, retargetGame3DSkeletonClip } from "./Game3DSkeletonSystem.js";
 
 export const createDefaultGame3DRig=()=>createGame3DSkeleton({id:"humanoid-rig",name:"Humanoid Character",bones:[
  {id:"root",name:"Root"},
@@ -24,6 +24,7 @@ export default function Game3DRigEditor({value=[],onChange=()=>{},importedAssets
  const rigs=Array.isArray(value)?value:[];
  const [selectedId,setSelectedId]=useState(rigs[0]?.id||"");
  const [weightVertex,setWeightVertex]=useState("0"),[weightBone,setWeightBone]=useState(""),[weightValue,setWeightValue]=useState("1"),[meshBinding,setMeshBinding]=useState(null);
+ const [constraintBone,setConstraintBone]=useState(""),[retargetSourceId,setRetargetSourceId]=useState(""),[retargetClipData,setRetargetClipData]=useState(null),[retargetStatus,setRetargetStatus]=useState("");
  const selected=rigs.find(r=>r.id===selectedId)||rigs[0]||null;
  const validation=useMemo(()=>selected?validateGame3DSkeleton(selected):null,[selected]);
  const updateRig=(next)=>onChange(rigs.map(r=>r.id===selected?.id?createGame3DSkeleton(next):r));
@@ -34,6 +35,8 @@ export default function Game3DRigEditor({value=[],onChange=()=>{},importedAssets
  const selectedWeightBone=selected?.bones.some(b=>b.id===weightBone)?weightBone:selected?.bones[0]?.id||"";
  const setVertexWeights=(next)=>{if(!selected)return;const all=Array.from({length:Math.max(selected.skinWeights?.length||0,vertexIndex+1)},(_,i)=>selected.skinWeights?.[i]||[]);all[vertexIndex]=next;const normalized=normalizeGame3DSkinWeights(all,selected,4);updateRig({...selected,meshBinding:meshBinding||selected.meshBinding||null,skinWeights:normalized.vertices.map(weights=>weights.map(item=>({boneId:selected.bones[item.boneIndex]?.id,weight:item.weight})).filter(item=>item.boneId))});};
  const paintInfluence=()=>{if(!selected||!selected.bones.some(b=>b.id===selectedWeightBone))return;const weight=Math.max(0,Math.min(1,Number(weightValue)||0));setVertexWeights([...vertexWeights.filter(item=>item.boneId!==selectedWeightBone),{boneId:selectedWeightBone,weight}]);};
+ const addRotationLimit=()=>{if(!selected)return;const boneId=selected.bones.some(b=>b.id===constraintBone)?constraintBone:selected.bones[0]?.id;if(!boneId)return;updateRig({...selected,constraints:[...(selected.constraints||[]),{id:"rotation-limit-"+((selected.constraints||[]).length+1),boneId,type:"rotation-limit",min:{x:-90,y:-90,z:-90},max:{x:90,y:90,z:90}}]});};
+ const runRetargetClip=()=>{const source=rigs.find(r=>r.id===retargetSourceId);if(!source||!selected||!retargetClipData)return;const result=retargetGame3DSkeletonClip(source,selected,retargetClipData);if(!result.ok){setRetargetStatus("No animation tracks matched the target rig bone names.");return;}updateRig({...selected,retargetedClips:[...(selected.retargetedClips||[]),result.clip]});setRetargetStatus(result.matchedBoneCount+" bone(s) mapped · "+result.unmappedSourceBones.length+" source bone(s) and "+result.unmappedTargetBones.length+" target bone(s) remain unmapped.");};
  const createRig=()=>{const id="custom-rig-"+(rigs.length+1);const next=createGame3DSkeleton({id,name:"New Character Rig",bones:[{id:"root",name:"Root"}]});onChange([...rigs,next]);setSelectedId(id);};
  const addBone=()=>{if(!selected)return;const index=selected.bones.length+1,id="bone-"+index;updateRig({...selected,bones:[...selected.bones,{id,name:"New Bone "+index,parentId:selected.bones.at(-1)?.id||null}]});};
  const importRig=(asset,skin)=>{const id=(asset.id||asset.filename)+"-skin-"+skin.skinIndex;const rig=createGame3DSkeleton({id,name:skin.name||asset.filename+" Rig",bones:skin.bones||[],meshBinding:{assetId:asset.id,skinIndex:skin.skinIndex,meshName:asset.filename}});if(!rig.bones.length)return;onChange([...rigs.filter(r=>r.id!==id),rig]);setSelectedId(id);};
@@ -58,6 +61,30 @@ export default function Game3DRigEditor({value=[],onChange=()=>{},importedAssets
      <div><label>&nbsp;</label><button type="button" disabled={selected.bones.length<=1} onClick={()=>updateRig({...selected,bones:selected.bones.filter(b=>b.id!==bone.id).map(b=>b.parentId===bone.id?{...b,parentId:bone.parentId}:b)})}>Remove bone</button></div>
     </div>
    </div>)}
+   <div style={{borderTop:"1px solid #49365f",paddingTop:10,marginTop:8}}>
+    <strong>Joint constraints</strong>
+    <p>Rotation and translation limits are applied by the skeleton pose solver before skin matrices are calculated.</p>
+    <div className="nyx-game-grid">
+     <div><label htmlFor="nyx-rig-constraint-bone">Constrained bone</label><select id="nyx-rig-constraint-bone" value={constraintBone||selected.bones[0]?.id||""} onChange={e=>setConstraintBone(e.target.value)}>{selected.bones.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
+     <div><label>&nbsp;</label><button type="button" onClick={addRotationLimit}>Add ±90° rotation limit</button></div>
+    </div>
+    {(selected.constraints||[]).map((constraint,index)=><div key={constraint.id} className="nyx-game-grid" style={{borderTop:"1px solid #49365f",padding:"8px 0"}}>
+     <strong>{constraint.type} · {selected.bones.find(b=>b.id===constraint.boneId)?.name||constraint.boneId}</strong>
+     {["x","y","z"].map(axis=><div key={axis}><label htmlFor={"constraint-"+constraint.id+"-min-"+axis}>Min {axis.toUpperCase()}</label><input id={"constraint-"+constraint.id+"-min-"+axis} type="number" value={constraint.min?.[axis]??-90} onChange={e=>updateRig({...selected,constraints:selected.constraints.map(item=>item.id===constraint.id?{...item,min:{...item.min,[axis]:Number(e.target.value)}}:item)})}/></div>)}
+     {["x","y","z"].map(axis=><div key={"max-"+axis}><label htmlFor={"constraint-"+constraint.id+"-max-"+axis}>Max {axis.toUpperCase()}</label><input id={"constraint-"+constraint.id+"-max-"+axis} type="number" value={constraint.max?.[axis]??90} onChange={e=>updateRig({...selected,constraints:selected.constraints.map(item=>item.id===constraint.id?{...item,max:{...item.max,[axis]:Number(e.target.value)}}:item)})}/></div>)}
+     <button type="button" onClick={()=>updateRig({...selected,constraints:selected.constraints.filter(item=>item.id!==constraint.id)})}>Remove constraint</button>
+    </div>)}
+   </div>
+   <div style={{borderTop:"1px solid #49365f",paddingTop:10,marginTop:8}}>
+    <strong>Animation retargeting</strong>
+    <p>Load a skeletal animation clip JSON, choose its source rig and retarget tracks to the selected target rig by bone names. Retargeted clips are saved with this rig.</p>
+    <div className="nyx-game-grid">
+     <div><label htmlFor="nyx-rig-retarget-source">Source rig</label><select id="nyx-rig-retarget-source" value={retargetSourceId} onChange={e=>setRetargetSourceId(e.target.value)}><option value="">Choose source rig</option>{rigs.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
+     <div><label htmlFor="nyx-rig-retarget-file">Animation clip JSON</label><input id="nyx-rig-retarget-file" type="file" accept=".json,application/json" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{const parsed=JSON.parse(await file.text());if(!Array.isArray(parsed.tracks)||!Number.isFinite(Number(parsed.duration)))throw new Error("Clip JSON must include duration and tracks.");setRetargetClipData(parsed);setRetargetStatus("Loaded "+parsed.tracks.length+" animation track(s).");}catch(error){setRetargetClipData(null);setRetargetStatus(error.message||"Animation clip could not be read.");}e.target.value="";}}/></div>
+     <div><label>&nbsp;</label><button type="button" disabled={!retargetClipData||!retargetSourceId} onClick={runRetargetClip}>Retarget to selected rig</button></div>
+    </div>
+    <div className="nyx-game-status">{retargetStatus||((selected.retargetedClips||[]).length+" retargeted clip(s) saved.")}</div>
+   </div>
    <div style={{borderTop:"1px solid #49365f",paddingTop:10,marginTop:8}}>
     <strong>Vertex skin-weight authoring</strong>
     <p>Assign up to four normalized bone influences to the vertex selected in the 3D preview, or enter an index manually. The selected mesh binding and weight data are saved with the rig; custom deformation is not applied to exported models until the rig binding is validated.</p>
