@@ -81,7 +81,7 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
     closedByUser = false;
     connectSocket();
   }
-  async function createRoom({ title, maxPlayers = 12, elastic = false, allowSpectators = true, teamCount = 2 } = {}) {
+  async function createRoom({ title, maxPlayers = null, elastic = true, allowSpectators = true, teamCount = 2 } = {}) {
     roomRole = "player";
     const config = { maxPlayers: elastic ? null : Math.max(2, Number(maxPlayers) || 12), infrastructureCapacity: null, allowLateJoin: true, allowSpectators, teamCount };
     return sendCommand("create", { title, config });
