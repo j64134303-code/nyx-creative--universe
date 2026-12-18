@@ -354,3 +354,12 @@ test("2D online player one relays gamepad input and preserves touch controls in 
   assert.match(html, /source==="keyboard"&&C\.localPlayers>1/);
   assert.match(html, /emitNetworkKey\(key,true,"touch"\)/);
 });
+
+test("Game Studio uses a host-authorized LiveKit admin endpoint for SFU participant removal", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  const admin = await readFile(new URL("../supabase/functions/nyx-livekit-admin/index.ts", import.meta.url), "utf8");
+  assert.match(workspace, /supabase\.functions\.invoke\("nyx-livekit-admin"/);
+  assert.match(workspace, /Viewer removed from the SFU and hidden locally/);
+  assert.match(admin, /HOST_ONLY_ACTION/);
+  assert.match(admin, /roomService\.removeParticipant\(roomCode, targetUserId\)/);
+});
