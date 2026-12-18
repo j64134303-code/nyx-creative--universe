@@ -15,6 +15,15 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
   let sequence = 0;
   let userId = "";
   const pending = new Map();
+  let connectPromise = null;
+  let resolveConnect = null;
+  let rejectConnect = null;
+  function settleConnect(error = null) {
+    if (!connectPromise) return;
+    const resolve = resolveConnect, reject = rejectConnect;
+    connectPromise = null; resolveConnect = null; rejectConnect = null;
+    if (error) reject?.(error); else resolve?.(true);
+  }
 
   function status(value) { onStatus(value); }
   async function subscribeRoom(roomId, accessToken) {
@@ -32,15 +41,17 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
     channelRoomId = roomId;
   }
   function connectSocket() {
-    if (closedByUser) return;
+    if (closedByUser || (socket && [WebSocket.CONNECTING, WebSocket.OPEN].includes(socket.readyState))) return;
     supabase.auth.getSession().then(({ data, error }) => {
+      if (closedByUser) return;
       const token = data?.session?.access_token;
-      if (error || !token) { status("Sign in to NYX to play online."); return; }
+      if (error || !token) { status("Sign in to NYX to play online."); settleConnect(new Error("NYX_SESSION_REQUIRED")); return; }
       const ws = new WebSocket(ENDPOINT, ["nyx-game-v1", "nyx-jwt." + token]);
       socket = ws;
       ws.onopen = () => {
         retryDelay = 800;
         status("Secure game server connected");
+        settleConnect();
         if (roomCode) { restoringRoom = true; sendCommand("join", { roomCode, role: roomRole, displayName: "Player" }).catch(() => { restoringRoom = false; }); }
       };
       ws.onmessage = async event => {
@@ -71,14 +82,16 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
           onEvent(message);
         } else onEvent(message);
       };
-      ws.onerror = () => status("Game server connection error");
+      ws.onerror = () => { status("Game server connection error"); settleConnect(new Error("GAME_SERVER_CONNECTION_ERROR")); };
       ws.onclose = () => {
-        if (closedByUser) return;
+        if (socket === ws) socket = null;
+        if (closedByUser) { settleConnect(new Error("TRANSPORT_CLOSED")); return; }
+        settleConnect(new Error("GAME_SERVER_CONNECTION_LOST"));
         status("Connection lost. Reconnecting…");
         retryTimer = setTimeout(connectSocket, retryDelay);
         retryDelay = Math.min(10000, Math.round(retryDelay * 1.8));
       };
-    });
+    }).catch(error => { settleConnect(error instanceof Error ? error : new Error("GAME_SERVER_CONNECTION_ERROR")); status("Game server connection error"); });
   }
   function sendCommand(action, payload = {}) {
     return new Promise((resolve, reject) => {
@@ -96,35 +109,45 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
   }
   function connect() {
     closedByUser = false;
+    clearTimeout(retryTimer);
+    if (socket?.readyState === WebSocket.OPEN) return Promise.resolve(true);
+    if (connectPromise) return connectPromise;
+    connectPromise = new Promise((resolve, reject) => { resolveConnect = resolve; rejectConnect = reject; });
     connectSocket();
+    return connectPromise;
   }
   async function createRoom({ title, maxPlayers = null, elastic = true, allowSpectators = true, teamCount = 2 } = {}) {
+    await connect();
     roomRole = "player";
     const config = { maxPlayers: elastic ? null : Math.max(2, Number(maxPlayers) || 12), infrastructureCapacity: null, allowLateJoin: true, allowSpectators, teamCount };
     return sendCommand("create", { title, config });
   }
   async function joinRoom(code, role = "player") {
+    await connect();
     roomRole = role;
     const normalized = String(code || "").trim().toUpperCase();
     if (!normalized) throw new Error("ENTER_ROOM_CODE");
     roomCode = normalized;
     return sendCommand("join", { roomCode: normalized, role, displayName: "Player" });
   }
-  function start() { return sendCommand("start"); }
-  function getState() { return sendCommand("state"); }
+  async function start() { await connect(); return sendCommand("start"); }
+  async function getState() { await connect(); return sendCommand("state"); }
   async function leave() {
+    await connect();
     const result = await sendCommand("leave");
     roomCode = "";
     if (channel) { await supabase.removeChannel(channel); channel = null; channelRoomId = ""; }
     return result;
   }
-  function sendChat(text) {
+  async function sendChat(text) {
     const message = String(text || "").trim().slice(0, 500);
-    if (!message) return Promise.reject(new Error("CHAT_MESSAGE_EMPTY"));
+    if (!message) throw new Error("CHAT_MESSAGE_EMPTY");
+    await connect();
     return sendCommand("chat", { text: message });
   }
-  function sendSignal(signal) {
-    if (!signal || typeof signal !== "object") return Promise.reject(new Error("INVALID_STREAM_SIGNAL"));
+  async function sendSignal(signal) {
+    if (!signal || typeof signal !== "object") throw new Error("INVALID_STREAM_SIGNAL");
+    await connect();
     return sendCommand("signal", signal);
   }
   function sendInput(input) {
@@ -135,6 +158,7 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
   }
   async function close() {
     closedByUser = true;
+    settleConnect(new Error("TRANSPORT_CLOSED"));
     clearTimeout(retryTimer);
     for (const task of pending.values()) task.reject(new Error("TRANSPORT_CLOSED"));
     pending.clear();
