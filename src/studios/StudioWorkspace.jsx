@@ -1492,7 +1492,7 @@ export default function StudioWorkspace({
     if (!activeConversationId || contextSaving) return;
     setContextSaving(true);
     try {
-      const context = { notes: contextDraft };
+      const context = { notes: contextDraft, routingMode: universalMode ? "universal" : "studio" };
       await updateStudioConversationContext({ conversationId: activeConversationId, context });
       setConversations(items => items.map(item => item.id === activeConversationId ? { ...item, context } : item));
       setError("");
@@ -1752,7 +1752,7 @@ export default function StudioWorkspace({
           projectId: projectForRequest || null,
           title: conversationType === "task" ? "New task" : "New conversation",
           conversationType,
-          context: { notes: contextDraft }
+          context: { notes: contextDraft, routingMode: universalMode ? "universal" : "studio" }
         });
         threadId = row.id;
         activeTitle = row.title;
