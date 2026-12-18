@@ -22,7 +22,7 @@ export default function Game3DAssetPreview({assets=[]}){
   const host=hostRef.current;if(!host)return;
   let disposed=false,frame=0;const scene=new THREE.Scene();scene.background=new THREE.Color("#0b0712");
   const camera=new THREE.PerspectiveCamera(48,1,.01,5000);camera.position.set(4,3.2,6);
-  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});
+  let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:"high-performance"});}catch(error){setStatus("WebGL is unavailable on this device: "+(error?.message||"Use a browser with WebGL support."));return ()=>{disposed=true;};}
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;host.appendChild(renderer.domElement);
   const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,1,0);
   scene.add(new THREE.HemisphereLight(0xe6dcff,0x292038,2));
