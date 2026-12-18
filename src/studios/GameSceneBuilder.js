@@ -12,7 +12,7 @@ export function createGameSceneBlueprint(input={}){
 export function normalizeGameSceneBlueprint(input={}){
  const biome=BIOMES.includes(input.biome)?input.biome:"plains";
  const source=Array.isArray(input.objects)?input.objects:[];
- const objects=source.slice(0,500).map((raw,index)=>{
+ const objects=source.slice(0,5000).map((raw,index)=>{
   const type=TYPES.includes(raw?.type)?raw.type:"crate";
   const color=/^#[0-9a-f]{6}$/i.test(raw?.color||"")?raw.color:COLORS[type];
   const n=(v,f)=>Number.isFinite(Number(v))?clamp(Number(v),-1000,1000):f;
@@ -38,7 +38,7 @@ export function removeGameSceneObject(scene,id){
 export function validateGameSceneBlueprint(scene={}){
  const blueprint=normalizeGameSceneBlueprint(scene),errors=[];
  if(!BIOMES.includes(scene.biome))errors.push("Unknown biome; a safe default will be used.");
- if(Array.isArray(scene.objects)&&scene.objects.length>500)errors.push("Scene object count exceeds the 500-object editor limit.");
+ if(Array.isArray(scene.objects)&&scene.objects.length>500)errors.push("Scene object count exceeds the 5,000-object scene blueprint budget.");
  if(new Set(blueprint.objects.map(o=>o.id)).size!==blueprint.objects.length)errors.push("Scene object IDs must be unique.");
  return {valid:errors.length===0,errors,objectCount:blueprint.objects.length,blueprint};
 }
