@@ -67,6 +67,7 @@ export function getStudioWorkflow(studioId) {
 
 export async function runStudioRequest({
   studioId,
+  universalMode = false,
   message,
   history = [],
   projectId = null,
@@ -209,9 +210,20 @@ export async function runStudioRequest({
     "- Ask only one essential creative question at a time. Preserve existing project work and approved decisions; label new creative suggestions as proposals."
   ].join("\n") : "";
 
+  const universalRoutingDirective = universalMode ? [
+    "UNIVERSAL NYX ROUTING — ALL TWELVE STUDIOS:",
+    "This is a creator-facing universal chat, not a Film chat. The studio ID supplied by the app is only a technical compatibility host, not a creator selection or routing instruction.",
+    "Understand the creator's complete ordinary-language intent without requiring keywords, studio names, commands, technical terms or manual routing.",
+    "Choose the true lead studio from the full request across Film & Video, Music, Books & Writing, Storytelling & Voice, Game Creation, Marketing, Character Studio, Audio Production, Animation, Comedy & Entertainment, Audiobook Production and Research & Discovery.",
+    "Keep work in one lead studio when it can complete the request. Add another studio only when the request genuinely needs that specialist contribution, and assign each studio concrete executable work.",
+    "The selected lead studio in the validated execution plan must control ownership, responsibilities and execution. Never force Film, Audio or any other studio to lead because of the compatibility host.",
+    "Preserve the creator's requested genre, format, complexity and intent. Infer technical decisions and execute supported work; ask only an essential creative question.",
+    "Apply this routing rule to every new project and every follow-up in this universal conversation. Do not require the creator to learn studio names or keywords."
+  ].join("\\n") : "";
+
   const studioContext = `
-ACTIVE STUDIO:
-${studio.name}
+${universalMode ? "UNIVERSAL CHAT — AUTOMATIC ROUTING ACROSS ALL STUDIOS" : "ACTIVE STUDIO: " + studio.name}
+${universalMode ? "" : studio.name}
 
 CATEGORY:
 ${studio.category}
@@ -232,6 +244,8 @@ ${collaborators.map(item =>
 
 PRODUCTION CONNECTION:
 ${studio.production}
+
+${universalRoutingDirective}
 
 ${genreScopeDirective}
 
@@ -301,6 +315,7 @@ STUDIO RULES:
 
         studioName: studio.name,
         studioId: studio.id,
+        studioSelectionMode: "automatic",
         projectId,
 
         history: safeHistory,
