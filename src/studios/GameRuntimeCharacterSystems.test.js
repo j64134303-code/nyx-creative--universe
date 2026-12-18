@@ -45,3 +45,13 @@ test("standalone game runtime export includes world and character dependencies",
   const result = vm.runInNewContext(source + "\ncreateGameRuntime({ seed: 'standalone' }).createCharacter({ id: 'exported', archetype: 'aquatic' }).ok");
   assert.equal(result, true);
 });
+
+test("runtime exposes physics worlds and standalone exports include physics dependencies", () => {
+  const runtime = createGameRuntime();
+  const physics = runtime.createPhysicsWorld({ gravityY: 0 });
+  assert.equal(physics.addBody({ id: "player" }).ok, true);
+  const source = buildGameRuntimeScript();
+  assert.ok(source.includes("const createPhysicsWorld ="));
+  const result = vm.runInNewContext(source + "\\ncreateGameRuntime().createPhysicsWorld({ gravityY: 0 }).addBody({ id: 'export-body' }).ok");
+  assert.equal(result, true);
+});
