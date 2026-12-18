@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compileGame3DRuntimeAssets } from "../src/studios/Game3DRuntimeAssetCompiler.js";
+import * as THREE from "three";
+import { compileGame3DRuntimeAssets, applyGame3DRigWeightsToMesh } from "../src/studios/Game3DRuntimeAssetCompiler.js";
+import { readFile } from "node:fs/promises";
 import { createGameSceneBlueprint, validateGameSceneBlueprint } from "../src/studios/GameSceneBuilder.js";
 import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
 
@@ -61,4 +63,33 @@ test("standalone 3D HTML embeds runtime model data and dispatches model scene ob
   assert.match(html, /function drawRuntimeModel/);
   assert.match(html, /o\.type==='model'/);
   assert.match(html, /prepareRuntimeAssets/);
+});
+
+
+test("creator-authored rig weights bind to the imported skinned mesh before animation baking",()=>{
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute("position",new THREE.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3));
+  geometry.setAttribute("skinIndex",new THREE.Uint16BufferAttribute([0,0,0,0,0,0,0,0,0,0,0,0],4));
+  geometry.setAttribute("skinWeight",new THREE.Float32BufferAttribute([1,0,0,0,1,0,0,0,1,0,0,0],4));
+  const bone=new THREE.Bone();bone.name="Root";
+  const mesh=new THREE.SkinnedMesh(geometry,new THREE.MeshStandardMaterial());mesh.name="HeroMesh";mesh.add(bone);mesh.bind(new THREE.Skeleton([bone]));
+  const warnings=[];
+  const rig={meshBinding:{assetId:"hero.glb",meshName:"HeroMesh"},bones:[{id:"root",name:"Root"}],skinWeights:[[{boneId:"root",weight:1}],[{boneId:"root",weight:.7}],[{boneId:"root",weight:.4}]]};
+  const result=applyGame3DRigWeightsToMesh(mesh,"hero.glb",[rig],warnings);
+  assert.equal(result.applied,true);
+  assert.equal(result.mappedVertices,3);
+  assert.equal(mesh.geometry.getAttribute("skinWeight").getX(1),1);
+  assert.ok(warnings[0].includes("custom rig weights applied"));
+});
+
+test("preview and rig editor connect shift-clicked mesh vertices to saved skin weights",async()=>{
+  const preview=await readFile(new URL("../src/studios/Game3DAssetPreview.jsx",import.meta.url),"utf8");
+  const rig=await readFile(new URL("../src/studios/Game3DRigEditor.jsx",import.meta.url),"utf8");
+  const workspace=await readFile(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
+  assert.match(preview,/if\\(!event\\.shiftKey\\)return/);
+  assert.match(preview,/onVertexPick\\(selected\\)/);
+  assert.match(rig,/selectedMeshVertex/);
+  assert.match(rig,/meshBinding:meshBinding/);
+  assert.match(workspace,/onVertexPick=\\{setSelectedMeshVertex\\}/);
+  assert.match(workspace,/compileGame3DRuntimeAssets\\(threeDAssets,\\{rigs:characterRigs\\}\\)/);
 });
