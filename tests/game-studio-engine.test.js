@@ -5,6 +5,8 @@ import { createGameProjectSpec } from "../src/studios/GameCreationArchitecture.j
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameHtml, buildGameFile, GAME_MODES } from "../src/studios/GameStudioEngine.js";
+import { createGameSimulation } from "../src/studios/GameAdvancedSystems.js";
+import { createGameRuntime, buildGameRuntimeScript } from "../src/studios/GameRuntimeSystems.js";
 
 test("game engine exports a playable standalone HTML5 canvas game", async () => {
   const html=createGameHtml({title:"NYX Adventure",mode:"topdown",instructions:"Explore the world"});
@@ -187,4 +189,34 @@ test("3D prototype includes scene collision and collectible interaction logic", 
   assert.match(html, /collectedSceneObjects/);
   assert.match(html, /object\.type==='crystal'\?'crystal-shard'/);
   assert.match(html, /runtime\.collect\(/);
+});
+
+
+test("integrated game simulation coordinates physics, destructible worlds, NPC perception and bounded AI", () => {
+  const simulation=createGameSimulation({seed:"level-five-test",gravityY:0,fixedStep:1/60});
+  assert.equal(simulation.addBody({id:"player",x:0,y:1,z:0}).ok,true);
+  assert.equal(simulation.addBody({id:"wall",x:0,y:0,z:0,static:true}).ok,true);
+  assert.equal(simulation.addDestructible({id:"gate",maxHealth:20,fragments:2}).ok,true);
+  assert.equal(simulation.addAgent({id:"guard",position:{x:0,y:0,z:0},faction:"enemy"}).ok,true);
+  assert.equal(simulation.registerBehaviour("guard-brain",{root:"root",nodes:{root:{type:"condition",key:"hasTarget"}}}).ok,true);
+  const ai=simulation.runBehaviour("guard-brain",{target:true},{hasTarget:context=>context.target});
+  assert.equal(ai.status,"success");
+  const damage=simulation.damageObject("gate",25,"player");
+  assert.equal(damage.destroyed,true);
+  const frame=simulation.step(1/60,{guard:[{id:"player",position:{x:0,y:0,z:4},hostile:true}]});
+  assert.equal(frame.ok,true);
+  assert.equal(frame.tick,1);
+  assert.equal(frame.observations[0].state,"alert");
+  const snapshot=simulation.snapshot();
+  assert.equal(snapshot.schemaVersion,1);
+  assert.equal(snapshot.destructibleWorld.objects[0].state,"destroyed");
+  assert.ok(snapshot.physics.bodies.some(body=>body.id==="player"));
+  assert.ok(simulation.getEvents().some(event=>event.type==="world-object-destroyed"));
+});
+
+test("the core game runtime exposes the integrated simulation and standalone script", () => {
+  const runtime=createGameRuntime({seed:"runtime-simulation"});
+  const simulation=runtime.createSimulation({gravityY:0});
+  assert.equal(simulation.addBody({id:"runtime-player"}).ok,true);
+  assert.match(buildGameRuntimeScript(),/const createGameSimulation=/);
 });
