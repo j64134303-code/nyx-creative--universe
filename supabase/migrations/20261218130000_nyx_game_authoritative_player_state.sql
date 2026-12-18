@@ -75,3 +75,34 @@ end;
 $$;
 revoke all on function public.nyx_game_room_simulate_input(text,uuid,bigint,jsonb) from public,anon,authenticated;
 grant execute on function public.nyx_game_room_simulate_input(text,uuid,bigint,jsonb) to service_role;
+
+create or replace function public.nyx_game_room_snapshot(p_room_code text,p_user_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path=''
+as $$
+declare
+  r public.nyx_game_rooms%rowtype;
+begin
+  select * into r from public.nyx_game_rooms where room_code=upper(p_room_code);
+  if not found then raise exception 'ROOM_NOT_FOUND' using errcode='P0002'; end if;
+  if not exists(select 1 from public.nyx_game_room_players where room_id=r.id and user_id=p_user_id) then
+    raise exception 'NOT_A_ROOM_MEMBER' using errcode='42501';
+  end if;
+  return jsonb_build_object(
+    'ok',true,'roomId',r.id,'roomCode',r.room_code,'hostId',r.host_user_id,
+    'status',r.status,'revision',r.revision,'config',r.config,
+    'players',(select coalesce(jsonb_agg(jsonb_build_object(
+      'userId',p.user_id,'displayName',p.display_name,'role',p.role,
+      'slot',p.player_slot,'team',p.team_id,'connected',p.connected,
+      'state',case when s.user_id is null then null else jsonb_build_object('x',s.x,'y',s.y,'z',s.z,'yaw',s.yaw,'tick',s.tick) end
+    ) order by p.player_slot nulls last,p.joined_at),'[]'::jsonb)
+    from public.nyx_game_room_players p
+    left join public.nyx_game_room_player_state s on s.room_id=p.room_id and s.user_id=p.user_id
+    where p.room_id=r.id)
+  );
+end;
+$$;
+revoke all on function public.nyx_game_room_snapshot(text,uuid) from public,anon,authenticated;
+grant execute on function public.nyx_game_room_snapshot(text,uuid) to service_role;
