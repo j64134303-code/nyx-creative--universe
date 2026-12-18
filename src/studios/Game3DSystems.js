@@ -66,7 +66,7 @@ function normalizeNode(raw,index) {
 export function createGame3DSceneGraph(input={}) {
  const source=Array.isArray(input.nodes)?input.nodes:[];
  const ids=new Set();
- const nodes=source.slice(0,2000).map(normalizeNode).filter(node=>node.id&&!ids.has(node.id)&&ids.add(node.id));
+ const nodes=source.slice(0,10000).map(normalizeNode).filter(node=>node.id&&!ids.has(node.id)&&ids.add(node.id));
  const known=new Set(nodes.map(n=>n.id));
  for(const node of nodes)if(node.parentId&&!known.has(node.parentId))node.parentId=null;
  return {version:1,name:clean(input.name||"NYX 3D Scene",120),nodes};
@@ -82,7 +82,7 @@ export function validateGame3DSceneGraph(graph={}) {
 export function addGame3DNode(graph,node={}) {
  const scene=createGame3DSceneGraph(graph),id=clean(node.id||node.name||"node-"+(scene.nodes.length+1));
  if(scene.nodes.some(n=>n.id===id))return {ok:false,reason:"duplicate-node-id",scene};
- if(scene.nodes.length>=2000)return {ok:false,reason:"scene-node-budget-exceeded",scene};
+ if(scene.nodes.length>=10000)return {ok:false,reason:"scene-node-budget-exceeded",scene};
  const next=createGame3DSceneGraph({...scene,nodes:[...scene.nodes,{...node,id}]});
  const validation=validateGame3DSceneGraph(next);
  return validation.valid?{ok:true,node:next.nodes.find(n=>n.id===id),scene:next}:{ok:false,reason:"invalid-hierarchy",scene};
