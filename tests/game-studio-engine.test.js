@@ -345,3 +345,12 @@ test("specialist board games support two local human players instead of forcing 
   const end = html.indexOf("</script>", start);
   assert.doesNotThrow(() => new Function(html.slice(start, end)));
 });
+
+test("2D online player one relays gamepad input and preserves touch controls in local co-op", () => {
+  const html = createGameHtml({ mode: "topdown", localPlayers: 4 });
+  assert.match(html, /const gamepadNetworkKeys=new Set\(\)/);
+  assert.match(html, /emitNetworkKey\(key,true,"gamepad"\)/);
+  assert.match(html, /emitNetworkKey\(key,false,"gamepad"\)/);
+  assert.match(html, /source==="keyboard"&&C\.localPlayers>1/);
+  assert.match(html, /emitNetworkKey\(key,true,"touch"\)/);
+});
