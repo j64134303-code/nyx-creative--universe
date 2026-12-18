@@ -121,7 +121,7 @@ export async function runStudioRequest({
     "- NO TECHNICAL BURDEN: never ask the creator to write a technical prompt, choose an engine, provide code, create a file manually or explain how to operate production software when NYX can make that decision and perform the supported work itself. Ask for creative intent or approval, not implementation instructions.",
     "- COST AND PERMISSIONS: use available free/local capabilities by default. Never start a paid generation, consume credits, publish externally or use restricted third-party material without the required explicit approval and rights checks.",
     "- ADAPTIVE SCOPE: support the requested genre, scale, complexity and experimental form rather than forcing every request into a fixed template. Scale the workflow to the request and state genuine infrastructure limits without inventing arbitrary product restrictions."
-  ].join("\\n");
+  ].join("\n");
 
   const characterCreationDirective = studio.id === "characters" ? [
     "UNIVERSAL CHARACTER CREATION DIRECTIVE:",
