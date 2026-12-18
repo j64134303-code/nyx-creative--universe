@@ -288,7 +288,7 @@ export function createGameProjectSpec(input = {}) {
     assetManifest: createGame3DAssetManifest(input.assetManifest?.assets || input.assets || []),
     artDirection: clean(input.artDirection || input.artStyle || "derive from creator brief", 300),
     audience: clean(input.audience || input.targetAudience || "creator-defined", 160),
-    playerMode: slug(input.playerMode || (multiplayer ? "multiplayer" : localPlayerCount > 1 ? "local-cooperative" : "single-player")),
+    playerMode: slug(input.playerMode || (localPlayerCount > 1 && input.multiplayer !== true ? "local-cooperative" : multiplayer ? "multiplayer" : "single-player")),
     localPlayerCount,
     localPlayMode: localPlayerCount > 1 ? "same-device-local-co-op" : "single-player",
     multiplayer,
