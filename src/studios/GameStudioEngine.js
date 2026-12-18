@@ -3,7 +3,7 @@
  * Self-contained browser runtime: fixed-step simulation, input abstraction,
  * collision helpers, enemy steering, projectiles, pickups, particles,
  * progression, pause/restart, responsive canvas and touch controls.
- * This is a 2D runtime; it does not claim 3D or networked capabilities.
+ * This is a 2D runtime with prototype realtime room input/state sync; it does not claim 3D or competitive-grade server authority.
  */
 export const GAME_MODES = [
   { id:"collect", label:"Collect & avoid" },
@@ -105,7 +105,7 @@ function update(dt){
   const p=state.player;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle);ctx.fillStyle=C.playerColor;ctx.fillRect(-17,-10,34,20);ctx.fillStyle="#fff";ctx.fillRect(4,-7,7,14);ctx.restore();
   for(const o of state.obstacles){o.y+=3.2*difficulty*dt;if(o.y>H+25){o.y=-25;o.x=240+random()*480;state.score+=10;}}
   if(state.frame%120<dt){state.lap++;updateHud();}
-  if(state.obstacles.some(o=>overlap(p,o)))damagePlayer();
+  for(const player of state.players)if(state.obstacles.some(o=>overlap(player,o)))damagePlayer(player);
  }else if(C.mode==="puzzle"){
   if(actionQueued)state.moveCount++;
   if(state.players.some(player=>overlap(player,state.puzzleTarget))){state.score+=100;state.puzzleTarget.x=state.grid.ox+Math.floor(random()*12)*54;state.puzzleTarget.y=state.grid.oy+Math.floor(random()*7)*54;updateHud();}
@@ -136,11 +136,11 @@ function draw(){
  ctx.fillStyle="#fff";ctx.font="16px system-ui";ctx.fillText(C.mode==="arena"?"SPACE: fire · Defeat all enemies":C.mode==="platformer"?"WASD / arrows: move · UP / SPACE: jump":C.mode==="puzzle"?"Move one tile at a time toward the glowing goal":C.mode==="racing"?"Steer around the track and avoid traffic":"Collect goals, avoid hazards and survive",18,27);
  if(paused||state.ended){ctx.fillStyle="#09060dcc";ctx.fillRect(0,0,W,H);ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 38px system-ui";ctx.fillText(state.ended?"GAME OVER":"PAUSED",W/2,H/2);ctx.font="18px system-ui";ctx.fillText("Press "+(state.ended?"Restart":"P or Pause to resume"),W/2,H/2+34);ctx.textAlign="left";}
 }
-function frameLoop(now){raf=requestAnimationFrame(frameLoop);if(C.groupMode==="online"&&(state.frame%3<1||actionQueued)){const v=moveVector(localPlayerIndex);window.parent.postMessage({type:"nyx-game-player-input",x:v.x,y:v.y,action:actionQueued||keys.has(" ")||keys.has("Enter")},"*");}if(!previous)previous=now;const elapsed=Math.min(.05,(now-previous)/1000);previous=now;if(!paused&&!state.ended){accumulator+=elapsed*60;while(accumulator>=1){update(1);accumulator-=1;}}draw();}
+function frameLoop(now){raf=requestAnimationFrame(frameLoop);if(C.groupMode==="online"&&(state.frame%3<1||actionQueued)){const v=moveVector(localPlayerIndex);window.parent.postMessage({type:"nyx-game-player-input",x:v.x,y:v.y,action:actionQueued||keys.has(" ")||keys.has("Enter")},"*");}if(C.groupMode==="online"&&localPlayerIndex===0&&state.frame%6<1){const snapshot={frame:state.frame,time:state.time,score:state.score,level:state.level,ended:state.ended,players:state.players,enemies:state.enemies,obstacles:state.obstacles,bullets:state.bullets,enemyBullets:state.enemyBullets,goal:state.goal,puzzleTarget:state.puzzleTarget,lap:state.lap,moveCount:state.moveCount};window.parent.postMessage({type:"nyx-game-state-snapshot",snapshot},"*");}if(!previous)previous=now;const elapsed=Math.min(.05,(now-previous)/1000);previous=now;if(!paused&&!state.ended){accumulator+=elapsed*60;while(accumulator>=1){update(1);accumulator-=1;}}draw();}
 function togglePause(){if(state.ended)return;paused=!paused;updateHud();}
 window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if((e.key===" "||e.key==="Enter")&&!keys.has(e.key))actionQueued=true;if(e.key.toLowerCase()==="p")togglePause();keys.add(e.key);});
 window.addEventListener("keyup",e=>keys.delete(e.key));
-window.addEventListener("message",event=>{if(event.source!==window.parent)return;const data=event.data||{};if(data.type==="nyx-game-set-player-index"&&Number.isInteger(data.playerIndex))localPlayerIndex=clamp(data.playerIndex,0,C.players-1);if(data.type==="nyx-game-remote-input"&&Number.isInteger(data.playerIndex)&&data.playerIndex!==localPlayerIndex)remoteInputs[data.playerIndex]={x:clamp(Number(data.x)||0,-1,1),y:clamp(Number(data.y)||0,-1,1),action:!!data.action};});
+window.addEventListener("message",event=>{if(event.source!==window.parent)return;const data=event.data||{};if(data.type==="nyx-game-set-player-index"&&Number.isInteger(data.playerIndex))localPlayerIndex=clamp(data.playerIndex,0,C.players-1);if(data.type==="nyx-game-remote-input"&&Number.isInteger(data.playerIndex)&&data.playerIndex!==localPlayerIndex)remoteInputs[data.playerIndex]={x:clamp(Number(data.x)||0,-1,1),y:clamp(Number(data.y)||0,-1,1),action:!!data.action};if(data.type==="nyx-game-apply-snapshot"&&data.snapshot&&C.groupMode==="online"){const snapshot=data.snapshot;Object.assign(state,snapshot);if(Array.isArray(snapshot.players))state.player=state.players[0]||state.player;updateHud();}});
 document.querySelectorAll("[data-key]").forEach(b=>{const k=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();keys.add(k);if(k==="w"||k==="ArrowUp")actionQueued=true;});["pointerup","pointerleave","pointercancel"].forEach(n=>b.addEventListener(n,()=>keys.delete(k)));});
 document.getElementById("restart").addEventListener("click",()=>{reset();});document.getElementById("pause").addEventListener("click",togglePause);
 hint.textContent=C.mode==="arena"?"Move: WASD / arrows · Fire: Space / Enter · Pause: P":C.mode==="platformer"?"Move: WASD / arrows · Jump: Up / Space · Pause: P":"Move: WASD / arrows · Action: Space · Pause: P";
