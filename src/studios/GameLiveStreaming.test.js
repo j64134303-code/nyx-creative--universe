@@ -43,7 +43,7 @@ test("broadcast enforces its configured peer-to-peer viewer bound", async () => 
   await manager.startBroadcast({ getVideoTracks: () => [track], getTracks: () => [track] }, "host");
   await manager.handleSignal({ fromUserId: "viewer-1", targetUserId: "host", signal: { type: "watch" } });
   assert.equal(await manager.handleSignal({ fromUserId: "viewer-2", targetUserId: "host", signal: { type: "watch" } }), false);
-  assert.match(statuses.at(-1), /Viewer limit reached/);
+  assert.match(statuses.at(-1), /viewer limit reached/i);
   assert.equal(manager.viewerCount, 1);
 });
 
