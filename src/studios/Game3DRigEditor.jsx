@@ -42,7 +42,7 @@ export default function Game3DRigEditor({value=[],onChange=()=>{},importedAssets
  const importRig=(asset,skin)=>{const id=(asset.id||asset.filename)+"-skin-"+skin.skinIndex;const rig=createGame3DSkeleton({id,name:skin.name||asset.filename+" Rig",bones:skin.bones||[],meshBinding:{assetId:asset.id,skinIndex:skin.skinIndex,meshName:asset.filename}});if(!rig.bones.length)return;onChange([...rigs.filter(r=>r.id!==id),rig]);setSelectedId(id);};
  return <section style={{margin:"12px 0",padding:"12px",border:"1px solid #49365f",borderRadius:12}}>
   <strong>Character skeleton &amp; rig editor</strong>
-  <p>Build a bone hierarchy, edit rest translation, quaternion rotation and scale, and import rig structures detected in glTF files. Imported GLB/glTF animations are baked into standalone playable meshes. Shift-click a model vertex in the preview to select it here and save up to four normalized bone influences; custom rig deformation still requires a validated mesh-to-skeleton binding before it can replace the source animation.</p>
+  <p>Build a bone hierarchy, edit rest translation, quaternion rotation and scale, and import rig structures detected in glTF files. Imported GLB/glTF animations are baked into standalone playable meshes. Shift-click a model vertex in the preview to select it and save up to four normalized bone influences. Bound custom weights are applied to the matching imported skinned mesh when the offline game bundle is compiled.</p>
   <div className="nyx-game-grid">
    <div><label htmlFor="nyx-rig-select">Character rig</label><select id="nyx-rig-select" value={selected?.id||""} onChange={e=>setSelectedId(e.target.value)}><option value="">Choose a rig</option>{rigs.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
    <div><label>&nbsp;</label><button type="button" onClick={createRig}>Create rig</button></div>
@@ -87,7 +87,7 @@ export default function Game3DRigEditor({value=[],onChange=()=>{},importedAssets
    </div>
    <div style={{borderTop:"1px solid #49365f",paddingTop:10,marginTop:8}}>
     <strong>Vertex skin-weight authoring</strong>
-    <p>Assign up to four normalized bone influences to the vertex selected in the 3D preview, or enter an index manually. The selected mesh binding and weight data are saved with the rig; custom deformation is not applied to exported models until the rig binding is validated.</p>
+    <p>Assign up to four normalized bone influences to the vertex selected in the 3D preview, or enter an index manually. The selected mesh binding and weight data are saved with the rig and applied to the matching imported skinned mesh during standalone compilation.</p>
     <div className="nyx-game-status">{meshBinding?.assetId?"Bound selection: "+meshBinding.assetId+" · "+(meshBinding.meshName||"mesh"):"Shift-click a model vertex in the preview to select it."}</div>
     <div className="nyx-game-grid">
      <div><label htmlFor="nyx-rig-weight-vertex">Vertex index</label><input id="nyx-rig-weight-vertex" type="number" min="0" max="99999" step="1" value={weightVertex} onChange={e=>setWeightVertex(e.target.value)}/></div>
