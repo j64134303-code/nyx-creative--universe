@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { createGame3DSkeleton, validateGame3DSkeleton } from "./Game3DSkeletonSystem.js";
 
-const makeDefaultRig=()=>createGame3DSkeleton({id:"humanoid-rig",name:"Humanoid Character",bones:[
+export const createDefaultGame3DRig=()=>createGame3DSkeleton({id:"humanoid-rig",name:"Humanoid Character",bones:[
  {id:"root",name:"Root"},
  {id:"hips",name:"Hips",parentId:"root",rest:{translation:{x:0,y:1,z:0}}},
  {id:"spine",name:"Spine",parentId:"hips",rest:{translation:{x:0,y:.45,z:0}}},
