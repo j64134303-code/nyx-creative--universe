@@ -58,7 +58,7 @@ test("blueprint validation reports invalid dimensions and duplicate biomes", () 
   assert.equal(result.valid, false);
   assert.ok(result.errors.some(error => error.includes("duplicated")));
   assert.ok(result.errors.some(error => error.includes("radius")));
-  assert.ok(result.errors.some(error => error.includes("chunk size")));
+  assert.ok(result.errors.some(error => error.toLowerCase().includes("chunk size")));
   assert.ok(result.errors.some(error => error.includes("hazard")));
 });
 
