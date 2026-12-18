@@ -28,3 +28,14 @@ test("authoritative state is subscribed, forwarded to the 3D frame and reconcile
  assert.match(engine,/NYX_GAME_REMOTE_STATE/);
  assert.match(engine,/runtime\.movePlayer\(x-player\.x,z-player\.z\)/);
 });
+
+
+test("online room actions wait for a single authenticated socket and reconnect safely", async () => {
+  const transport = await readFile(new URL("../src/studios/GameMultiplayerTransport.js", import.meta.url), "utf8");
+  assert.match(transport, /let connectPromise = null/);
+  assert.match(transport, /WebSocket\.CONNECTING, WebSocket\.OPEN/);
+  assert.match(transport, /async function createRoom[\s\S]*?await connect\(\)/);
+  assert.match(transport, /async function joinRoom[\s\S]*?await connect\(\)/);
+  assert.match(transport, /async function getState\(\) \{ await connect\(\)/);
+  assert.match(transport, /GAME_SERVER_CONNECTION_LOST/);
+});
