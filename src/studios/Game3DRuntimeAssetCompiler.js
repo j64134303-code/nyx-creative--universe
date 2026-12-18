@@ -1,0 +1,233 @@
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
+import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
+
+export const GAME_3D_RUNTIME_BUNDLE_LIMIT_BYTES = 12 * 1024 * 1024;
+const MAX_ASSET_BYTES = 256 * 1024 * 1024;
+const MAX_MESHES_PER_ASSET = 32;
+const MAX_VERTICES_PER_ASSET = 100000;
+const MAX_ANIMATION_CLIPS = 4;
+const MAX_ANIMATION_FRAMES = 30;
+const MAX_ANIMATION_VERTEX_SAMPLES = 220000;
+const MAX_ANIMATION_SECONDS = 12;
+const MAX_ANIMATION_FPS = 15;
+
+const clean = (value, max = 160) => String(value ?? "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, max);
+const extensionOf = name => (String(name || "").split(".").pop() || "").toLowerCase();
+
+function encodeFloat32(values) {
+  const bytes = new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(bytes.length, offset + chunkSize)));
+  }
+  return btoa(binary);
+}
+
+function materialColor(mesh) {
+  const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+  if (material?.color?.isColor) return "#" + material.color.getHexString();
+  return "#b8a0d8";
+}
+
+function meshVertexCount(mesh) {
+  const position = mesh.geometry?.getAttribute?.("position");
+  if (!position) return 0;
+  const index = mesh.geometry.index;
+  return index ? index.count : position.count;
+}
+
+function extractMeshVertices(mesh, normalizationMatrix) {
+  const geometry = mesh.geometry;
+  const position = geometry?.getAttribute?.("position");
+  if (!position) return null;
+  const index = geometry.index;
+  const count = index ? index.count : position.count;
+  const triangleCount = count - (count % 3);
+  if (!triangleCount) return null;
+  const output = new Float32Array(triangleCount * 3);
+  const vertex = new THREE.Vector3();
+  for (let offset = 0; offset < triangleCount; offset++) {
+    const vertexIndex = index ? index.getX(offset) : offset;
+    if (typeof mesh.getVertexPosition === "function") mesh.getVertexPosition(vertexIndex, vertex);
+    else vertex.fromBufferAttribute(position, vertexIndex);
+    vertex.applyMatrix4(mesh.matrixWorld).applyMatrix4(normalizationMatrix);
+    output[offset * 3] = vertex.x;
+    output[offset * 3 + 1] = vertex.y;
+    output[offset * 3 + 2] = vertex.z;
+  }
+  return output;
+}
+
+function createNormalizationMatrix(root) {
+  root.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(root);
+  if (bounds.isEmpty()) return new THREE.Matrix4();
+  const size = bounds.getSize(new THREE.Vector3());
+  const center = bounds.getCenter(new THREE.Vector3());
+  const scale = 2 / Math.max(size.x, size.y, size.z, 0.0001);
+  return new THREE.Matrix4()
+    .makeScale(scale, scale, scale)
+    .multiply(new THREE.Matrix4().makeTranslation(-center.x, -bounds.min.y, -center.z));
+}
+
+function makeAssetURLMap(assets) {
+  const urls = new Map();
+  for (const item of assets) {
+    const file = item?.file;
+    if (!file || typeof file.name !== "string" || typeof URL?.createObjectURL !== "function") continue;
+    if (!urls.has(file.name)) urls.set(file.name, URL.createObjectURL(file));
+  }
+  return urls;
+}
+
+async function parseAssetRoot(item, manager) {
+  const file = item?.file;
+  if (!file || typeof file.arrayBuffer !== "function") throw new Error("The original uploaded file is unavailable.");
+  if (Number(file.size || 0) > MAX_ASSET_BYTES) throw new Error("The model exceeds the 256 MB importer limit.");
+  const extension = extensionOf(file.name || item.filename);
+  const buffer = await file.arrayBuffer();
+  if (extension === "glb" || extension === "gltf") {
+    const loader = new GLTFLoader(manager);
+    const gltf = await new Promise((resolve, reject) => loader.parse(buffer, "", resolve, reject));
+    return { root: gltf.scene, animations: gltf.animations || [], format: extension };
+  }
+  if (extension === "obj") {
+    const loader = new OBJLoader(manager);
+    const text = typeof file.text === "function" ? await file.text() : new TextDecoder().decode(buffer);
+    return { root: loader.parse(text), animations: [], format: extension };
+  }
+  if (extension === "fbx") {
+    const root = new FBXLoader(manager).parse(buffer, "");
+    return { root, animations: root.animations || [], format: extension };
+  }
+  throw new Error("Standalone 3D exports currently support GLB, glTF, OBJ and FBX source files.");
+}
+
+/**
+ * Converts creator-imported 3D assets into a compact, self-contained mesh bundle.
+ * Geometry is transformed to a normalized local space and skeletal/morph
+ * animation is baked into vertex frames so the exported HTML game has no CDN,
+ * remote asset or runtime importer dependency.
+ */
+export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
+  const source = Array.isArray(assets) ? assets : [];
+  const bundleLimit = Math.max(1024 * 1024, Math.min(GAME_3D_RUNTIME_BUNDLE_LIMIT_BYTES, Number(options.maxBundleBytes) || GAME_3D_RUNTIME_BUNDLE_LIMIT_BYTES));
+  const urls = makeAssetURLMap(source);
+  const manager = new THREE.LoadingManager();
+  manager.setURLModifier(url => {
+    if (/^(data:|blob:|https?:)/i.test(url)) return url;
+    const name = decodeURIComponent(url.split(/[?#]/)[0].split("/").pop() || "");
+    return urls.get(name) || url;
+  });
+  const output = [];
+  const errors = [];
+  const warnings = [];
+  let estimatedBytes = 0;
+
+  try {
+    for (const item of source) {
+      const file = item?.file;
+      if (!file) continue;
+      const filename = clean(item.filename || file.name || "model", 240);
+      const id = clean(item.id || filename, 120);
+      try {
+        const parsed = await parseAssetRoot(item, manager);
+        const root = parsed.root;
+        if (!root) throw new Error("The importer returned no scene.");
+        root.updateMatrixWorld(true);
+        const meshes = [];
+        root.traverse(object => {
+          if (object?.isMesh && object.geometry?.getAttribute?.("position")) meshes.push(object);
+        });
+        if (!meshes.length) throw new Error("No renderable triangle meshes were found.");
+        if (meshes.length > MAX_MESHES_PER_ASSET) throw new Error("The model contains too many separate meshes for a standalone browser build.");
+        const vertexTotal = meshes.reduce((sum, mesh) => sum + meshVertexCount(mesh), 0);
+        if (vertexTotal > MAX_VERTICES_PER_ASSET) throw new Error("The model exceeds the 100,000-vertex standalone export budget. Reduce its polygon count and re-import.");
+        const normalization = createNormalizationMatrix(root);
+        const records = meshes.map((mesh, index) => {
+          const vertices = extractMeshVertices(mesh, normalization);
+          if (!vertices) return null;
+          return {
+            name: clean(mesh.name || "Mesh " + (index + 1), 120),
+            vertexCount: vertices.length / 3,
+            color: materialColor(mesh),
+            vertices: encodeFloat32(vertices),
+            animations: []
+          };
+        }).filter(Boolean);
+        const totalVertices = records.reduce((sum, mesh) => sum + mesh.vertexCount, 0);
+        let remainingAnimationSamples = MAX_ANIMATION_VERTEX_SAMPLES;
+        const clips = (parsed.animations || []).slice(0, MAX_ANIMATION_CLIPS);
+        for (const clip of clips) {
+          if (!clip || !Number.isFinite(Number(clip.duration)) || clip.duration <= 0) continue;
+          const availableFrames = Math.min(MAX_ANIMATION_FRAMES, Math.floor(remainingAnimationSamples / Math.max(1, totalVertices)));
+          if (availableFrames < 2) {
+            warnings.push(filename + ": animation baking stopped at the safe vertex-frame budget.");
+            break;
+          }
+          const duration = Math.min(MAX_ANIMATION_SECONDS, Number(clip.duration));
+          const frameCount = Math.max(2, Math.min(availableFrames, Math.ceil(duration * MAX_ANIMATION_FPS) + 1));
+          const fps = (frameCount - 1) / duration;
+          const mixer = new THREE.AnimationMixer(root);
+          mixer.clipAction(clip).play();
+          for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
+            mixer.setTime(Math.min(duration, frameIndex / fps));
+            root.updateMatrixWorld(true);
+            for (let meshIndex = 0; meshIndex < meshes.length; meshIndex++) {
+              const vertices = extractMeshVertices(meshes[meshIndex], normalization);
+              if (vertices && records[meshIndex]) records[meshIndex].animations.push({
+                frame: frameIndex,
+                data: encodeFloat32(vertices)
+              });
+            }
+          }
+          mixer.stopAllAction();
+          for (const record of records) {
+            if (record.animations.length) record.animations = [{
+              name: clean(clip.name || "Animation " + (record.animations.length + 1), 120),
+              duration,
+              fps,
+              frames: record.animations.map(frame => frame.data)
+            }];
+          }
+          remainingAnimationSamples -= frameCount * totalVertices;
+        }
+        const asset = {
+          id,
+          filename,
+          format: parsed.format,
+          vertexCount: totalVertices,
+          meshCount: records.length,
+          animated: records.some(mesh => mesh.animations.length > 0),
+          meshes: records
+        };
+        const serializedSize = records.reduce((sum, mesh) => sum + mesh.vertices.length + mesh.animations.reduce((n, animation) => n + animation.frames.reduce((m, frame) => m + frame.length, 0), 0), 0);
+        estimatedBytes += Math.ceil(serializedSize * 0.75);
+        if (estimatedBytes > bundleLimit) throw new Error("The combined standalone model bundle exceeds " + Math.round(bundleLimit / (1024 * 1024)) + " MB. Reduce model detail or export fewer models.");
+        output.push(asset);
+        const hasTextures = meshes.some(mesh => {
+          const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          return materials.some(material => material?.map || material?.normalMap || material?.roughnessMap || material?.metalnessMap);
+        });
+        if (hasTextures) warnings.push(filename + ": texture maps are simplified to material base colours in the standalone runtime; the editor preview retains the full materials.");
+      } catch (error) {
+        errors.push({ id, filename, reason: String(error?.message || error || "Model compilation failed.").slice(0, 400) });
+      }
+    }
+  } finally {
+    for (const url of urls.values()) URL.revokeObjectURL(url);
+  }
+
+  return {
+    version: 1,
+    assets: output,
+    assetCount: output.length,
+    errors,
+    warnings,
+    estimatedBytes,
+    ready: output.length > 0 && errors.length === 0
+  };
+}
