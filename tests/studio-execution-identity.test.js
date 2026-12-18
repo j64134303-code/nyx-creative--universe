@@ -153,7 +153,7 @@ test("a plain Film chat confirmation resumes an unfinished saved run instead of 
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /shortContinuationAcknowledgement = \/\^\(\?:ok\(\?:ay\)\?/);
-  assert.match(workspace, /explicitResumeRequest = \([\s\S]*?\) \|\| \(studioId === "film" && shortContinuationAcknowledgement\)/);
+  assert.match(workspace, /explicitResumeRequest = \([\s\S]*?\) \|\| \(!universalMode && studioId === "film" && shortContinuationAcknowledgement\)/);
   assert.ok(workspace.includes(String.raw`^\s*(?:please\s+)?(?:continue|resume|pick\s+up|carry\s+on)\b`));
  assert.match(workspace,/if \(explicitResumeRequest\)/);
   assert.match(workspace, /NYX did not create a new run/);
