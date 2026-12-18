@@ -1,7 +1,7 @@
 import { generateWorldCell, generateWorldChunk, generateGameWorld, validateWorldBlueprint, buildGameWorldGenerationScript } from "./GameWorldGeneration.js";
 import { createCharacterBlueprint, validateCharacterBlueprint, sampleCharacterAnimation, buildGameCharacterBlueprintScript } from "./GameCharacterBlueprints.js";
 import { createPhysicsWorld, buildGamePhysicsScript } from "./GamePhysicsSystems.js";
-import { createPhysicsWorld3D, createBehaviourTree, GAME_ADVANCED_SYSTEM_CAPABILITIES, buildGameAdvancedSystemsScript } from "./GameAdvancedSystems.js";
+import { createPhysicsWorld3D, createBehaviourTree, createDestructibleWorld, GAME_ADVANCED_SYSTEM_CAPABILITIES, buildGameAdvancedSystemsScript } from "./GameAdvancedSystems.js";
 /**
  * NYX Game Runtime Systems — deterministic, engine-independent gameplay core.
  * Provides reusable game-state logic for browser/native renderer adapters.
@@ -26,6 +26,7 @@ export const GAME_RUNTIME_SYSTEMS = Object.freeze([
   { id: "character-blueprints", label: "Renderer-neutral character rigs and animation poses", runtime: true },
   { id: "physics-2d", label: "Fixed-step 2D rigid-body collisions and triggers", runtime: true },
   { id: "physics-3d", label: "3D rigid-body collisions, raycasts and impulses", runtime: true },
+  { id: "destructible-world", label: "Damageable props, structures, terrain and repair", runtime: true },
   { id: "behaviour-trees", label: "Bounded sequence, selector and condition/action AI trees", runtime: true },
   { id: "advanced-physics", label: "Rigid bodies, joints, destruction and ragdolls", runtime: false },
   { id: "vehicle-kinematics", label: "Arcade vehicle acceleration, steering and friction", runtime: true },
@@ -51,6 +52,7 @@ export function inferGameRuntimeSystems(spec = {}) {
   if (has(/npc|villager|enemy|creature|companion|ally|character|avatar|monster/) || capabilities.narrative || capabilities.openWorld) systems.push("npc-state-machines", "character-blueprints");
   if (capabilities.physics2D || spec.physics?.dimension === 2 || has(/2d platformer|2d physics|two-dimensional|platformer|top.?down 2d|2d collision/)) systems.push("physics-2d");
   if (capabilities.physics3D || spec.physics?.dimension === 3 || has(/3d physics|three-dimensional physics|rigid.?body|raycast|3d collision/)) systems.push("physics-3d");
+  if (capabilities.destructibleWorld || has(/destructible|breakable|demolish|destroy(?:able)? (?:world|environment|terrain|building|prop)|damageable (?:environment|structure)/)) systems.push("destructible-world");
   if (capabilities.behaviourTrees || capabilities.advancedAI || has(/behavio[u]?r tree|advanced ai|intelligent (?:enemy|npc|character) ai|tactical ai/)) systems.push("behaviour-trees");
   if (has(/vehicle|car|truck|motorbike|drive|race|aircraft|boat|spaceship/) || capabilities.vehicles) systems.push("vehicle-kinematics");
   if (has(/trade|trading|merchant|shop|economy|currency|buy|sell|market/)) systems.push("economy-and-trading");
@@ -103,6 +105,7 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     createPhysicsWorld(options = {}) { return createPhysicsWorld(options); },
     createPhysicsWorld3D(options = {}) { return createPhysicsWorld3D(options); },
     createBehaviourTree(options = {}) { return createBehaviourTree(options); },
+    createDestructibleWorld(options = {}) { return createDestructibleWorld(options); },
     getAdvancedSystemCapabilities() { return [...GAME_ADVANCED_SYSTEM_CAPABILITIES]; },
     createCharacter(options = {}) {
       const blueprint = createCharacterBlueprint(options);
