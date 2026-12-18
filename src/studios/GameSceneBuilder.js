@@ -23,7 +23,8 @@ export function normalizeGameSceneBlueprint(input={}){
 export function addGameSceneObject(scene,type,overrides={}){
  const blueprint=normalizeGameSceneBlueprint(scene),safeType=TYPES.includes(type)?type:"crate";
  const index=blueprint.objects.length;
- const object=normalizeGameSceneBlueprint({ ...blueprint,objects:[...blueprint.objects,{id:safeType+"-"+(index+1),type:safeType,name:safeType,x:0,y:0,z:-8-index*3,color:COLORS[safeType],...overrides}]}).objects.at(-1);
+ const ids=new Set(blueprint.objects.map(item=>item.id));let suffix=index+1;while(ids.has(safeType+"-"+suffix))suffix++;
+ const object=normalizeGameSceneBlueprint({ ...blueprint,objects:[...blueprint.objects,{id:safeType+"-"+suffix,type:safeType,name:safeType,x:0,y:0,z:-8-index*3,color:COLORS[safeType],...overrides}]}).objects.at(-1);
  return normalizeGameSceneBlueprint({...blueprint,objects:[...blueprint.objects,object]});
 }
 export function updateGameSceneObject(scene,id,patch={}){
