@@ -109,3 +109,45 @@ test("advanced standalone system bundle parses independently without duplicate s
  const script=buildGameAdvancedSystemsScript({includeSharedHelpers:false});
  assert.doesNotThrow(()=>new Function(script),script);
 });
+
+
+test("3D physics supports stable distance, spring and fixed constraints",()=>{
+ const world=createPhysicsWorld3D({gravityY:0,fixedStep:1/120,maxSubsteps:16});
+ world.addBody({id:"anchor",static:true,x:0,y:0,z:0});
+ world.addBody({id:"weight",x:4,y:0,z:0});
+ assert.equal(world.addJoint({id:"rope",a:"anchor",b:"weight",type:"distance",restLength:2,stiffness:1,damping:.2}).ok,true);
+ world.step(1/30);
+ const distanceState=world.snapshot();
+ const weight=distanceState.bodies.find(body=>body.id==="weight");
+ assert.ok(Math.abs(weight.x-2)<.05);
+ assert.equal(distanceState.joints.length,1);
+ assert.equal(world.removeJoint("rope"),true);
+ assert.equal(world.snapshot().joints.length,0);
+
+ const spring=createPhysicsWorld3D({gravityY:0});
+ spring.addBody({id:"fixed",static:true});
+ spring.addBody({id:"bob",x:4});
+ spring.addJoint({id:"spring",a:"fixed",b:"bob",type:"spring",restLength:2,stiffness:.5});
+ spring.step(1/60);
+ assert.ok(spring.snapshot().bodies.find(body=>body.id==="bob").x<4);
+
+ const fixed=createPhysicsWorld3D({gravityY:0});
+ fixed.addBody({id:"base",static:true,x:0,y:0,z:0});
+ fixed.addBody({id:"limb",x:1,y:0,z:0});
+ fixed.addJoint({id:"weld",a:"base",b:"limb",type:"fixed",stiffness:1,damping:1});
+ fixed.applyImpulse("limb",0,10,0);
+ fixed.step(1/60);
+ const limb=fixed.snapshot().bodies.find(body=>body.id==="limb");
+ assert.ok(Math.abs(limb.x-1)<.01);
+ assert.ok(Math.abs(limb.y)<.01);
+});
+
+test("3D physics removes dependent joints when a connected body is removed",()=>{
+ const world=createPhysicsWorld3D({gravityY:0});
+ world.addBody({id:"a",static:true});
+ world.addBody({id:"b",x:1});
+ world.addJoint({id:"link",a:"a",b:"b"});
+ assert.equal(world.removeBody("a"),true);
+ assert.equal(world.snapshot().joints.length,0);
+ assert.equal(world.removeBody("missing"),false);
+});
