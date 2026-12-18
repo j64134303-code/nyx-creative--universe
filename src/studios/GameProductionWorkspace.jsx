@@ -26,7 +26,7 @@ async function saveGameSupportFiles({projectId,spec,assessment,execution,onProje
 export default function GameProductionWorkspace({projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
  const handledExecution=useRef("");
  const multiplayerRef=useRef(null),gameFrameRef=useRef(null),pressedKeysRef=useRef(new Set());
- const [onlineStatus,setOnlineStatus]=useState("Offline"),[roomCode,setRoomCode]=useState(""),[joinCode,setJoinCode]=useState(""),[roomState,setRoomState]=useState(null),[roomCapacity,setRoomCapacity]=useState("12"),[elasticCapacity,setElasticCapacity]=useState(false),[onlineError,setOnlineError]=useState(""),[networkUserId,setNetworkUserId]=useState("");
+ const [onlineStatus,setOnlineStatus]=useState("Offline"),[roomCode,setRoomCode]=useState(""),[joinCode,setJoinCode]=useState(""),[roomState,setRoomState]=useState(null),[roomCapacity,setRoomCapacity]=useState("12"),[elasticCapacity,setElasticCapacity]=useState(true),[onlineError,setOnlineError]=useState(""),[networkUserId,setNetworkUserId]=useState("");
  const [title,setTitle]=useState("My NYX Game"),[mode,setMode]=useState("collect"),[instructions,setInstructions]=useState("Move with arrow keys or WASD. Collect the glowing target and avoid hazards."),[difficulty,setDifficulty]=useState("normal"),[playerColor,setPlayerColor]=useState("#a78bfa"),[goalColor,setGoalColor]=useState("#fbbf24");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState(""),[preview,setPreview]=useState(false),[previewHtml,setPreviewHtml]=useState("");
  const options=useMemo(()=>({title,mode,instructions,difficulty,playerColor,goalColor}),[title,mode,instructions,difficulty,playerColor,goalColor]);
