@@ -13,7 +13,7 @@ test("3D browser prototype renders deterministic biome tiles from the world gene
 
 test("3D standalone export keeps mobile controls and a clear WebGL fallback", () => {
   const html = createGame3DHtml();
-  assert.match(html, /data-key="ArrowUp"/);
+  assert.match(html, /data-key="TouchUp"/);
   assert.match(html, /pointerdown/);
   assert.match(html, /WebGL is not available/);
   assert.match(html, /aria-label="Playable 3D game prototype"/);
