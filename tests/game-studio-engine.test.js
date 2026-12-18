@@ -185,5 +185,6 @@ test("3D prototype includes scene collision and collectible interaction logic", 
   const html = createGame3DHtml({ scene: { objects: [{ id: "wall", type: "building", x: 0, z: -4, solid: true }, { id: "gem", type: "crystal", x: 2, z: -8 }] } });
   assert.match(html, /function collidesAt/);
   assert.match(html, /collectedSceneObjects/);
-  assert.match(html, /object\.type==='crystal'\?'crystal-shard'/);\n  assert.match(html, /runtime\.collect\(/);
+  assert.match(html, /object\.type==='crystal'\?'crystal-shard'/);
+  assert.match(html, /runtime\.collect\(/);
 });
