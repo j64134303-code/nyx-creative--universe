@@ -165,3 +165,23 @@ export const GAME_WORLD_GENERATION_CAPABILITIES = Object.freeze([
   "hazard-and-elevation-fields", "points-of-interest", "safe-spawn-selection",
   "streamable-chunk-data", "creator-blueprint-validation"
 ]);
+
+/** Inline all generator dependencies into a standalone game export. */
+export function buildGameWorldGenerationScript() {
+  return [
+    "const clamp = " + clamp.toString() + ";",
+    "const finite = " + finite.toString() + ";",
+    "const clean = " + clean.toString() + ";",
+    "const DEFAULT_BIOMES = " + JSON.stringify(DEFAULT_BIOMES) + ";",
+    "const DEFAULT_POI = " + JSON.stringify(DEFAULT_POI) + ";",
+    "const hash32 = " + hash32.toString() + ";",
+    "const randomAt = " + randomAt.toString() + ";",
+    "const weightedPick = " + weightedPick.toString() + ";",
+    "const normalizeCatalog = " + normalizeCatalog.toString() + ";",
+    "const generateWorldCell = " + generateWorldCell.toString() + ";",
+    "const generateWorldChunk = " + generateWorldChunk.toString() + ";",
+    "const generateGameWorld = " + generateGameWorld.toString() + ";",
+    "const validateWorldBlueprint = " + validateWorldBlueprint.toString() + ";",
+    "const GAME_WORLD_GENERATION_CAPABILITIES = " + JSON.stringify(GAME_WORLD_GENERATION_CAPABILITIES) + ";"
+  ].join("\n");
+}
