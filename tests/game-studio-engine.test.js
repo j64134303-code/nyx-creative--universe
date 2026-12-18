@@ -376,3 +376,10 @@ test("Game Studio publishing targets and monetization selections feed the saved 
   assert.match(plan, /premium purchase/);
   assert.match(plan, /optional purchases/);
 });
+
+test("LiveKit client code is lazy-loaded only when a live stream is started", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.doesNotMatch(workspace, /import \{ createGameLiveKitAdapter \} from/);
+  assert.match(workspace, /await import\("\.\/GameLiveKitAdapter\.js"\)/);
+  assert.match(workspace, /liveStreamSetupRef/);
+});
