@@ -63,15 +63,15 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    })();
    return;
   }
-  const requestedPlayers=Math.max(1,Math.min(4,Number(p.players)||1)); const requestedGroupMode=["solo","local-coop","local-versus","online"].includes(p.groupMode)?p.groupMode:(requestedPlayers>1?"local-coop":"solo"); const next={title:String(p.title||title),mode:String(p.mode||p.gameMode||mode),instructions:String(p.instructions||p.mechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor,players:requestedPlayers,groupMode:requestedGroupMode};
+  const requestedPlayers=Math.max(1,Math.min(4,Number(p.players)||1)); const requestedGroupMode=["solo","local-coop","online"].includes(p.groupMode)?p.groupMode:(requestedPlayers>1?"local-coop":"solo"); const next={title:String(p.title||title),mode:String(p.mode||p.gameMode||mode),instructions:String(p.instructions||p.mechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor,players:requestedPlayers,groupMode:requestedGroupMode};
   const executionGenre=GAME_GENRES.some(item=>item.id===p.genre)?p.genre:genre;
   if(executionGenre!==genre)setGenre(executionGenre);
   const executionManifest=createGameProjectManifest({title:next.title,prompt:next.instructions,genreIds:[executionGenre],targetPlatforms:["web"],players:next.groupMode==="solo"?"single":next.groupMode,scope:"prototype"});
   const validMode=GAME_MODES.some(item=>item.id===next.mode)?next.mode:"collect";
   next.mode=validMode;setTitle(next.title);setMode(next.mode);setInstructions(next.instructions);setDifficulty(next.difficulty);setPlayers(next.players);setGroupMode(next.groupMode);
-  const generated=buildGameFile(next);setPreviewHtml(generated);setPreview(true);setStatus("Playable game generated from your chat instruction. Saving it to NYX…");
+  const exportGroupMode=next.groupMode==="online"?"local-coop":next.groupMode;const generated=buildGameFile({...next,groupMode:exportGroupMode});setPreviewHtml(generated);setPreview(true);setStatus(next.groupMode==="online"?"Offline co-op build saved. Start an online room below to play across devices.":"Playable game generated from your chat instruction. Saving it to NYX…");
   if(projectId){setBusy(true);const file=new File([generated],fileName(next.title)+".html",{type:"text/html;charset=utf-8"});
-   saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"playable-html5-game",gameMode:next.mode,gameGenre:executionGenre,gameManifest:executionManifest,difficulty:next.difficulty,players:next.players,groupMode:next.groupMode,engine:"NYX Canvas 2D",standalone:true,createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}})
+   saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"playable-html5-game",gameMode:next.mode,gameGenre:executionGenre,gameManifest:executionManifest,difficulty:next.difficulty,players:next.players,groupMode:exportGroupMode,onlineRoomPrototype:next.groupMode==="online",engine:"NYX Canvas 2D",standalone:true,createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}})
     .then(async asset=>{await confirmStudioAssetHandoff(onProjectSaved, asset,execution.id);setStatus("Playable game generated from chat and saved to NYX Project Files.");})
     .catch(err=>{const reason=err.message||"Game generated but could not be saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .finally(()=>setBusy(false));
