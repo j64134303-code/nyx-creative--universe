@@ -103,7 +103,9 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
   }
   function sendInput(input) {
     sequence += 1;
-    return sendCommand("input", { sequence, input });
+    if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+    socket.send(JSON.stringify({ action: "input", payload: { sequence, input } }));
+    return true;
   }
   async function close() {
     closedByUser = true;
