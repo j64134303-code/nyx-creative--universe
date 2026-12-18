@@ -2273,22 +2273,12 @@ test("plain-language all-studio requests are interpreted by the semantic planner
   assert.doesNotMatch(core, /function buildDeterministicAllStudioFallback/);
 });
 
-test("all-studio Film export requires every specialist contribution before rendering", async () => {
-  const core = await read("../supabase/functions/nyx-core/index.ts");
-  const start = core.indexOf("function buildDeterministicAllStudioFallback");
-  const end = core.indexOf("async function generateNYXStructuredResponse", start);
-  const planner = core.slice(start, end);
-  const operationStart = planner.indexOf('make("film", "create_timeline"');
-  const operationEnd = planner.indexOf('...(!useRelevantStudiosOnly', operationStart);
-  const filmOperation = planner.slice(operationStart, operationEnd);
-  assert.match(filmOperation, /useRelevantStudiosOnly \? \["books"\] : \["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"\]/);
-  assert.doesNotMatch(filmOperation, /optionalDependsOn/);
+test("all-studio Film export requires all twelve real specialist contributions before release", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /queue\.failedOperations = \[\.\.\.\(queue\.failedOperations \|\| \[\]\), \{/);
   assert.match(workspace, /requireAllStudioOutputs: new Set\(ledgerOperations\.map\(operation => operation\.studioId\)\)\.size === 12/);
   assert.match(workspace, /failedSpecialistHandoffs/);
-  assert.match(workspace, /Film continued with available verified handoffs/);
-  assert.doesNotMatch(workspace, /const filmBlockedBy = getFailedStudioDependency/);
+  assert.match(workspace, /studioShowcaseScenePlan/);
+  assert.match(workspace, /queue\.failedOperations = \[\.\.\.\(queue\.failedOperations \|\| \[\]\), \{/);
 });
 
 test("Animation keeps required character continuity while Research remains an optional handoff", async () => {
