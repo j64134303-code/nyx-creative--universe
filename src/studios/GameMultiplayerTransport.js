@@ -20,7 +20,7 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
     channel = supabase.channel("nyx-game:" + roomId, { config: { private: true } })
       .on("broadcast", { event: "room-event" }, message => onEvent({ type: "room-event", payload: message.payload }))
       .on("broadcast", { event: "game-input" }, message => onEvent({ type: "game-input", payload: message.payload }))
-      .on("broadcast", { event: "room-created" }, message => onEvent({ type: "room-created", payload: message.payload }))
+      .on("broadcast", { event: "room-created" }, message => onEvent({ type: "room-created", payload: message.payload }))\n      .on("broadcast", { event: "stream-signal" }, message => onEvent({ type: "stream-signal", payload: message.payload }))
       .subscribe(state => status(state === "SUBSCRIBED" ? "Online room connected" : "Realtime: " + state));
   }
   function connectSocket() {
@@ -101,7 +101,7 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
     if (channel) { await supabase.removeChannel(channel); channel = null; }
     return result;
   }
-  function sendInput(input) {
+  function sendSignal(signal) {\n    if (!signal || typeof signal !== "object") return Promise.reject(new Error("INVALID_STREAM_SIGNAL"));\n    return sendCommand("signal", signal);\n  }\n  function sendInput(input) {
     sequence += 1;
     if (!socket || socket.readyState !== WebSocket.OPEN) return false;
     socket.send(JSON.stringify({ action: "input", payload: { sequence, input } }));
@@ -118,5 +118,5 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
     roomCode = "";
     status("Offline");
   }
-  return { connect, createRoom, joinRoom, start, getState, leave, sendInput, close, get roomCode() { return roomCode; } };
+  return { connect, createRoom, joinRoom, start, getState, leave, sendInput, sendSignal, close, get roomCode() { return roomCode; } };
 }
