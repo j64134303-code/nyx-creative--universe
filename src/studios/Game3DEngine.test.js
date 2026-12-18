@@ -38,3 +38,15 @@ test("generated 3D inline runtime is syntactically valid JavaScript", () => {
   assert.ok(script, "standalone game should contain an inline runtime script");
   assert.doesNotThrow(() => new Function(script));
 });
+
+test("3D renderer computes face normals and applies directional lighting to boxes and imported meshes", () => {
+  const html = createGame3DHtml({
+    runtimeAssets: { version: 1, assets: [{ id: "lit-model", meshes: [{ vertices: "AAAAAA==", vertexCount: 3, color: "#ffffff" }] }] }
+  });
+  assert.match(html, /attribute vec3 aNormal/);
+  assert.match(html, /uniform mat4 uModel/);
+  assert.match(html, /function buildFlatNormals\(vertices\)/);
+  assert.match(html, /diffuse=max\(dot\(n,lightDir\),0\.0\)/);
+  assert.match(html, /modelNormalBuffer/);
+  assert.match(html, /buildFlatNormals\(vertices\),gl\.DYNAMIC_DRAW/);
+});
