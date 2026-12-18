@@ -335,3 +335,13 @@ test("specialist genre requests select their matching playable browser vertical 
     assert.equal(assessment.requiresEngineAdapter, false, genre + " should not be marked unsupported");
   }
 });
+
+
+test("local co-op player count is preserved in the game spec and player guide", () => {
+  const spec = createGameProjectSpec({ title: "Couch Co-op Quest", brief: "A local co-op adventure", localPlayerCount: 4, platforms: ["browser"] });
+  assert.equal(spec.localPlayerCount, 4);
+  assert.equal(spec.localPlayMode, "same-device-local-co-op");
+  assert.equal(spec.playerMode, "local-cooperative");
+  assert.match(buildGamePlayerGuide(spec), /Player 1 uses WASD/);
+  assert.match(buildGamePlayerGuide(spec), /browser Gamepad API/);
+});
