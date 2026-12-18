@@ -36,7 +36,7 @@ test("runner and platformer use grounded jump physics and mobile touch jump cont
  assert.match(html,/actionQueued=false/);
  assert.match(html,/if\(actionPressed&&wasGrounded\)/);
  assert.match(html,/p\.vy=Math\.min\(13,p\.vy\+\.42\*dt\)/);
- assert.match(html,/if\(k==="w"\|\|k===" " \)actionQueued=true/);
+ assert.match(html,/if\(k==="w"\|\|k===" "\)actionQueued=true/);
  assert.doesNotMatch(html,/frame%70===0/);
  const runner=createGameHtml({mode:"runner"});
  assert.match(runner,/if\(actionPressed&&p\.y>=H-55\)/);
