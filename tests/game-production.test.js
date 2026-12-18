@@ -15,5 +15,5 @@ test("runner goals remain reachable by jumping and other modes retain keyboard/t
  const html=createGameHtml({mode:"runner"});
  assert.match(html,/goal\.y=C\.mode==="runner"\?H-145/);
  assert.match(html,/jumpQueued=true/);
- assert.match(html,/data-key="ArrowUp"/);
+ assert.match(html,/data-key="TouchUp"/);
 });

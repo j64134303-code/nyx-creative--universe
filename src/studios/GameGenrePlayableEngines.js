@@ -1,0 +1,114 @@
+/**
+ * NYX genre-specific playable browser engines.
+ * These are real small vertical slices, not claims of full commercial genre engines.
+ */
+export const SPECIALIZED_GAME_MODES = Object.freeze([
+  { id: "racing", label: "Racing & driving", genreFamilies: ["racing", "kart-racing", "street-racing", "vehicle-simulation"] },
+  { id: "puzzle", label: "Puzzle & logic", genreFamilies: ["puzzle", "logic-puzzle", "match-three", "tile-puzzle"] },
+  { id: "tower-defense", label: "Tower defense", genreFamilies: ["tower-defense", "tower-offense", "strategy"] },
+  { id: "stealth", label: "Stealth & infiltration", genreFamilies: ["stealth", "heist", "immersive-sim"] },
+  { id: "tactical", label: "Turn-based tactics", genreFamilies: ["tactical-strategy", "turn-based-strategy", "wargame"] },
+  { id: "rhythm", label: "Rhythm & music", genreFamilies: ["rhythm", "rhythm-action", "dance", "karaoke"] },
+  { id: "management", label: "Management & economy", genreFamilies: ["management", "tycoon", "city-builder", "business-simulation", "farming"] },
+  { id: "board", label: "Board & turn-based games", genreFamilies: ["board-game", "tabletop", "dice-game", "turn-based"] },
+  { id: "fighting", label: "Fighting & duels", genreFamilies: ["fighting", "beat-em-up", "arena-combat"] }
+]);
+
+export const SPECIALIZED_GAME_MODE_IDS = Object.freeze(SPECIALIZED_GAME_MODES.map(mode => mode.id));
+
+const clean = (value, max = 100) => String(value ?? "").replace(/[<>\u0000-\u001f]/g, "").trim().slice(0, max);
+const escapeHtml = value => clean(value, 300).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+import { normalizeGameLocalPlayerCount } from "./GameLocalMultiplayer.js";
+
+export function createSpecializedGameHtml({ title = "NYX Game", mode = "puzzle", instructions = "", localPlayers = 1 } = {}) {
+  if (!SPECIALIZED_GAME_MODE_IDS.includes(mode)) throw new Error("Unsupported specialized game mode: " + mode);
+  const config = {
+    title: escapeHtml(title) || "NYX Game",
+    mode,
+    instructions: escapeHtml(instructions) || "Use the on-screen controls or keyboard. Restart any time.",
+    localPlayers: mode === "board" ? Math.min(2, normalizeGameLocalPlayerCount(localPlayers)) : normalizeGameLocalPlayerCount(localPlayers)
+  };
+  const json = JSON.stringify(config).replace(/</g, "\\u003c");
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${config.title}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0b0712;color:#f5eafa;font:15px system-ui;display:grid;place-items:center;padding:16px}
+main{width:min(100%,760px);text-align:center}h1{margin:0 0 6px;font-size:clamp(22px,5vw,36px)}p{color:#c4b4d1;margin:0 0 12px}
+canvas{width:100%;aspect-ratio:16/9;background:#171021;border:1px solid #654a7d;border-radius:14px;display:block;touch-action:none}
+#status{font-weight:700;min-height:28px;margin:10px}button{background:#30203e;color:#fff;border:1px solid #80619b;border-radius:9px;padding:11px 15px;margin:4px;min-height:44px;font-size:15px}
+.controls{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+</style></head><body><main><h1>${config.title}</h1><p>${config.instructions}</p><canvas id="game" width="960" height="540" aria-label="Playable ${mode} game"></canvas><div id="party" role="status">Local seats: ${config.localPlayers}</div><div id="status" role="status"></div><div class="controls" id="controls"></div><button id="restart">Restart</button></main>
+<script>
+(()=> {
+const C=${json}, canvas=document.getElementById("game"), ctx=canvas.getContext("2d"), status=document.getElementById("status"), controls=document.getElementById("controls");
+const W=canvas.width,H=canvas.height, keys=new Set(); let frame=0,score=0,ended=false,player,objects=[],shots=[],health=3,combo=0,lastBeat=-999,turn=0,alert=0,placed=[],activeMark="X",lastProgressFrame=0,initialising=true;
+const button=(label,fn,cmd)=>{const b=document.createElement("button");b.textContent=label;if(cmd)b.dataset.cmd=cmd;b.addEventListener("click",fn);controls.appendChild(b);return b;};
+const win=mark=>[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]].some(line=>line.every(i=>objects[i]===mark));
+const rand=(a,b)=>a+Math.random()*(b-a), hit=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<(a.r||12)+(b.r||12);
+function reset(){
+ frame=0;score=0;ended=false;health=3;combo=0;turn=0;alert=0;shots=[];placed=[];objects=[];activeMark="X";
+ player={x:120,y:270,r:17,vx:0,vy:0};
+ if(C.mode==="racing"){player.x=480;player.y=440;player.angle=-Math.PI/2;player.speed=0;objects=Array.from({length:9},()=>({x:rand(270,690),y:rand(-900,100),r:15,v:rand(2,5)}));}
+ if(C.mode==="puzzle"){player={x:0,y:0,r:0};objects=Array.from({length:15},(_,i)=>({v:i+1}));objects.push({v:0});for(let i=objects.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[objects[i],objects[j]]=[objects[j],objects[i]];}}
+ if(C.mode==="tower-defense"){objects=Array.from({length:5},(_,i)=>({x:-25-i*125,y:115+(i%2)*240,r:15,hp:1,v:1.1}));}
+ if(C.mode==="stealth"){player={x:70,y:270,r:13};objects=[{x:270,y:140,r:18,range:155,angle:0},{x:500,y:390,r:18,range:175,angle:Math.PI},{x:740,y:170,r:18,range:145,angle:Math.PI/2}];}
+ if(C.mode==="tactical"){player={x:1,y:4,r:18};objects=[{x:6,y:1,r:18,hp:2},{x:6,y:3,r:18,hp:2},{x:4,y:0,r:18,hp:1}];}
+ if(C.mode==="rhythm"){player={x:480,y:470,r:20};objects=[];}
+ if(C.mode==="management"){player={coins:12,energy:8,crops:0,buildings:0};objects=[];}
+ if(C.mode==="board"){player={mark:"X"};objects=Array(9).fill("");}
+ if(C.mode==="fighting"){player={hp:100,guard:false};objects=[{hp:100,guard:false}];}
+ updateStatus();draw();if(!initialising)emitProgress(true);
+}
+function updateStatus(){if(ended)return;if(C.mode==="racing")status.textContent="Laps: "+Math.floor(score/5)+" · Passed cars: "+score+" · Speed: "+Math.round(player.speed||0);else if(C.mode==="puzzle")status.textContent="Moves: "+score+" · Arrange tiles from 1 to 15";else if(C.mode==="tower-defense")status.textContent="Wave: "+(1+Math.floor(frame/1800))+" · Escaped: "+(3-health)+" · Defeated: "+score;else if(C.mode==="stealth")status.textContent="Evidence: "+score+" · Detection: "+Math.round(alert)+"%";else if(C.mode==="tactical")status.textContent="Turn: "+(turn+1)+" · Enemy units: "+objects.length+" · Captures: "+score;else if(C.mode==="management")status.textContent="Coins: "+player.coins+" · Energy: "+player.energy+" · Crops: "+player.crops+" · Buildings: "+player.buildings;else if(C.mode==="board")status.textContent=C.localPlayers>=2?"Player "+(activeMark==="X"?1:2)+" turn: "+activeMark+" · Local 2-player board":"Your move: X · Rival: O · Tap a square";else if(C.mode==="fighting")status.textContent="Your health: "+player.hp+" · Rival health: "+(objects[0]?.hp||0);else status.textContent="Score: "+score+" · Combo: "+combo+" · Hit SPACE / TAP on the beat";}
+function draw(){
+ ctx.clearRect(0,0,W,H);ctx.fillStyle="#1b1325";ctx.fillRect(0,0,W,H);
+ if(C.mode==="racing"){ctx.fillStyle="#34303a";ctx.fillRect(235,0,490,H);ctx.strokeStyle="#f5e7a0";ctx.setLineDash([30,24]);ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(480,0);ctx.lineTo(480,H);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#a78bfa";ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);ctx.fillRect(-14,-24,28,48);ctx.restore();ctx.fillStyle="#f87171";objects.forEach(o=>ctx.fillRect(o.x-12,o.y-20,24,40));}
+ if(C.mode==="puzzle"){for(let i=0;i<16;i++){const x=240+(i%4)*120,y=30+Math.floor(i/4)*120,v=objects[i]?.v||0;ctx.fillStyle=v?"#654783":"#241a2d";ctx.fillRect(x+4,y+4,108,108);if(v){ctx.fillStyle="#fff";ctx.font="bold 36px system-ui";ctx.textAlign="center";ctx.fillText(v,x+58,y+69);}}}
+ if(C.mode==="tower-defense"){ctx.strokeStyle="#8d6b43";ctx.lineWidth=22;ctx.beginPath();ctx.moveTo(0,270);ctx.lineTo(960,270);ctx.stroke();objects.forEach(o=>{ctx.fillStyle="#fb7185";ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,7);ctx.fill();});placed.forEach(t=>{ctx.fillStyle="#a78bfa";ctx.fillRect(t.x-15,t.y-15,30,30);ctx.strokeStyle="#a78bfa";ctx.beginPath();ctx.arc(t.x,t.y,85,0,7);ctx.stroke();});}
+ if(C.mode==="stealth"){ctx.fillStyle="#2d2540";ctx.fillRect(0,0,W,H);ctx.fillStyle="#4b3c5b";ctx.fillRect(0,0,960,24);ctx.fillRect(0,516,960,24);objects.forEach(g=>{ctx.fillStyle="rgba(248,113,113,.14)";ctx.beginPath();ctx.moveTo(g.x,g.y);ctx.arc(g.x,g.y,g.range,g.angle-.48,g.angle+.48);ctx.closePath();ctx.fill();ctx.fillStyle="#fb7185";ctx.beginPath();ctx.arc(g.x,g.y,15,0,7);ctx.fill();});ctx.fillStyle="#a78bfa";ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,7);ctx.fill();ctx.fillStyle="#fbbf24";ctx.fillRect(860,235,35,70);}
+ if(C.mode==="tactical"){for(let y=0;y<5;y++)for(let x=0;x<8;x++){ctx.fillStyle=(x+y)%2?"#30243b":"#3a2b47";ctx.fillRect(150+x*82,60+y*82,78,78);}ctx.fillStyle="#a78bfa";ctx.fillRect(150+player.x*82+17,60+player.y*82+17,44,44);objects.forEach(o=>{ctx.fillStyle="#fb7185";ctx.fillRect(150+o.x*82+17,60+o.y*82+17,44,44);});}
+ if(C.mode==="management"){ctx.fillStyle="#29452f";ctx.fillRect(120,80,720,380);ctx.fillStyle="#a3d977";ctx.font="bold 28px system-ui";ctx.fillText("YOUR GROWING SETTLEMENT",290,125);ctx.fillStyle="#fbbf24";ctx.fillText("Coins: "+player.coins+"   Energy: "+player.energy+"   Crops: "+player.crops+"   Buildings: "+player.buildings,185,190);ctx.fillStyle="#7cbd63";for(let i=0;i<player.crops;i++)ctx.fillRect(180+(i%10)*58,260+Math.floor(i/10)*45,28,28);ctx.fillStyle="#a78bfa";for(let i=0;i<player.buildings;i++)ctx.fillRect(180+(i%8)*75,365,45,45);}
+ if(C.mode==="board"){for(let i=0;i<9;i++){const x=300+(i%3)*120,y=90+Math.floor(i/3)*120;ctx.fillStyle="#49365a";ctx.fillRect(x+4,y+4,108,108);ctx.fillStyle=objects[i]==="X"?"#a78bfa":"#fbbf24";ctx.font="bold 64px system-ui";ctx.textAlign="center";ctx.fillText(objects[i],x+58,y+78);}}
+ if(C.mode==="fighting"){ctx.fillStyle="#fb7185";ctx.fillRect(180,120,player.hp*2.4,18);ctx.fillStyle="#a78bfa";ctx.fillRect(600,120,objects[0].hp*2.4,18);ctx.fillStyle="#a78bfa";ctx.beginPath();ctx.arc(320,330,55,0,7);ctx.fill();ctx.fillStyle="#fb7185";ctx.beginPath();ctx.arc(650,330,55,0,7);ctx.fill();ctx.fillStyle="#fff";ctx.font="20px system-ui";ctx.fillText("PLAYER "+player.hp+" HP",210,105);ctx.fillText("RIVAL "+objects[0].hp+" HP",630,105);}
+ if(C.mode==="rhythm"){ctx.fillStyle="#30243b";for(let i=0;i<4;i++)ctx.fillRect(300+i*90,0,5,H);ctx.fillStyle="#a78bfa";ctx.fillRect(290,465,380,8);objects.forEach(n=>{ctx.fillStyle="#fbbf24";ctx.beginPath();ctx.arc(n.x,n.y,13,0,7);ctx.fill();});ctx.fillStyle="#fff";ctx.font="18px system-ui";ctx.fillText("HIT LINE",450,450);}
+}
+function emitProgress(force=false){if(initialising||(!force&&frame-lastProgressFrame<120))return;lastProgressFrame=frame;window.parent.postMessage({type:"NYX_GAME_PROGRESS",payload:{version:1,dimension:"2d",score,health,ended,frame,player:{x:Number(player?.x)||0,y:Number(player?.y)||0},specialistState:{mode:C.mode,player,objects,shots,health,combo,lastBeat,turn,alert,placed,activeMark}}},"*");}
+function finish(message){ended=true;status.textContent=message+" · Final score: "+score+" · Restart to play again";emitProgress(true);}
+function tick(){
+ frame++;if(!ended){
+  if(C.mode==="racing"){if(keys.has("ArrowLeft")||keys.has("a"))player.x-=5;if(keys.has("ArrowRight")||keys.has("d"))player.x+=5;if(keys.has("ArrowUp")||keys.has("w"))player.speed=Math.min(10,player.speed+.12);else player.speed=Math.max(2,player.speed-.035);player.x=Math.max(255,Math.min(705,player.x));objects.forEach(o=>{o.y+=o.v+player.speed*.45;if(o.y>H+30){o.y=-rand(100,600);o.x=rand(270,690);score++;}if(Math.abs(o.x-player.x)<26&&Math.abs(o.y-player.y)<35){health--;o.y=-100;if(health<=0)finish("Race over");}});}
+  if(C.mode==="puzzle"){if(frame===1){status.textContent="Tap a tile beside the empty square to slide it. Solve the board.";}}
+  if(C.mode==="tower-defense"){objects.forEach(o=>{o.x+=o.v;if(o.x>960){o.x=-30;o.y=rand(100,440);health--;if(health<=0)finish("Base overrun");}});placed.forEach(t=>{t.cool=(t.cool||0)+1;const target=objects.find(o=>Math.hypot(o.x-t.x,o.y-t.y)<85);if(target&&t.cool>28){target.hp--;t.cool=0;if(target.hp<=0){objects.splice(objects.indexOf(target),1);score++;}}});if(objects.length===0)objects.push({x:-20,y:rand(100,440),r:15,hp:1,v:1.1+Math.floor(frame/1800)*.15});}
+  if(C.mode==="stealth"){const dx=(keys.has("ArrowRight")||keys.has("d")?1:0)-(keys.has("ArrowLeft")||keys.has("a")?1:0),dy=(keys.has("ArrowDown")||keys.has("s")?1:0)-(keys.has("ArrowUp")||keys.has("w")?1:0);player.x+=dx*3;player.y+=dy*3;player.x=Math.max(25,Math.min(900,player.x));player.y=Math.max(35,Math.min(505,player.y));objects.forEach(g=>{g.angle+=.003;const a=Math.atan2(player.y-g.y,player.x-g.x),d=Math.hypot(player.x-g.x,player.y-g.y);if(d<g.range&&Math.abs(Math.atan2(Math.sin(a-g.angle),Math.cos(a-g.angle)))<.48)alert=Math.min(100,alert+.7);});alert=Math.max(0,alert-.12);if(alert>=100)finish("Detected");if(player.x>845&&player.y>220&&player.y<320)finish("Infiltration complete");if(frame%240===0)score++;}
+  if(C.mode==="tactical"){if(frame%150===0){turn++;objects.forEach(e=>{if(Math.abs(e.x-player.x)+Math.abs(e.y-player.y)<4){e.hp--;if(e.hp<=0){objects.splice(objects.indexOf(e),1);score++;}}});if(objects.length===0)finish("Mission secured");}}
+  if(C.mode==="management"){if(frame%600===0)player.energy=Math.min(12,player.energy+1);}
+  if(C.mode==="fighting"&&frame%90===0&&objects[0]?.hp>0){player.hp=Math.max(0,player.hp-(player.guard?3:8));player.guard=false;if(player.hp===0)finish("Duel lost");}
+  if(C.mode==="rhythm"){if(frame%42===0)objects.push({x:345+Math.floor(Math.random()*4)*90,y:0,r:13});objects.forEach(n=>n.y+=5);objects=objects.filter(n=>{if(n.y>490){combo=0;return false;}return true;});}
+  updateStatus();
+ }emitProgress();draw();requestAnimationFrame(tick);
+}
+function action(e={}){if(ended)return;
+ if(C.mode==="puzzle"){const rect=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-rect.left)/rect.width*960),y=Math.floor((e.clientY-rect.top)/rect.height*540),col=Math.floor((x-240)/120),row=Math.floor((y-30)/120),i=row*4+col,empty=objects.findIndex(t=>t.v===0);if(col<0||col>3||row<0||row>3||i<0||i>15)return;if(Math.abs(i%4-empty%4)+Math.abs(Math.floor(i/4)-Math.floor(empty/4))===1){[objects[i],objects[empty]]=[objects[empty],objects[i]];score++;if(objects.every((t,j)=>t.v===(j===15?0:j+1)))finish("Puzzle solved");}}
+ if(C.mode==="tower-defense"){const rect=canvas.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width*960,y=(event.clientY-rect.top)/rect.height*540;if(y>45&&y<495)placed.push({x,y,cool:0});}
+ if(C.mode==="tactical"){const dirs=[[1,0],[-1,0],[0,1],[0,-1]],d=dirs[turn%4];player.x=Math.max(0,Math.min(7,player.x+d[0]));player.y=Math.max(0,Math.min(4,player.y+d[1]));}
+ if(C.mode==="management"){const cmd=e.target?.dataset?.cmd;if(cmd==="plant"&&player.coins>=2&&player.energy>=1){player.coins-=2;player.energy--;player.crops++;}else if(cmd==="harvest"&&player.crops>0){player.coins+=player.crops*3;score+=player.crops;player.crops=0;}else if(cmd==="build"&&player.coins>=8){player.coins-=8;player.buildings++;}else if(cmd==="rest"){player.energy=Math.min(12,player.energy+3);}}
+ if(C.mode==="board"){const rect=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-rect.left)/rect.width*960),y=Math.floor((e.clientY-rect.top)/rect.height*540),col=Math.floor((x-300)/120),row=Math.floor((y-90)/120),i=row*3+col;if(col<0||col>2||row<0||row>2||i<0||i>8||objects[i])return;objects[i]=activeMark;if(win(activeMark)){score++;finish(activeMark==="X"?"You won the board game · Player 1":"Player 2 won the board game");}else if(objects.every(Boolean)){finish("Board game draw");}else if(C.localPlayers>=2){activeMark=activeMark==="X"?"O":"X";}else{const empty=objects.map((v,j)=>v?null:j).filter(v=>v!==null);objects[empty[Math.floor(Math.random()*empty.length)]]="O";if(win("O"))finish("Rival won");}}
+ if(C.mode==="fighting"){const cmd=e.target?.dataset?.cmd;if(cmd==="guard"){player.guard=true;}else if(cmd==="attack"){objects[0].hp=Math.max(0,objects[0].hp-(objects[0].guard?5:14));objects[0].guard=false;if(objects[0].hp===0){score=1;finish("Duel won");}}else if(cmd==="dodge"){player.hp=Math.min(100,player.hp+3);}}
+ if(C.mode==="rhythm"){const nearest=objects.reduce((best,n)=>!best||Math.abs(n.y-465)<Math.abs(best.y-465)?n:best,null);if(nearest&&Math.abs(nearest.y-465)<35){objects.splice(objects.indexOf(nearest),1);score+=10;combo++;}else combo=0;}
+ updateStatus();draw();emitProgress(true);
+}
+window.addEventListener("message",e=>{if(e.source!==window.parent||!e.data)return;const m=e.data;if(m.type!=="NYX_GAME_RESTORE_PROGRESS")return;const p=m.payload,s=p?.specialistState;if(p?.version!==1||p.dimension!=="2d"||s?.mode!==C.mode)return;if(s.player&&typeof s.player==="object")player={...player,...s.player};if(Array.isArray(s.objects))objects=s.objects.slice(0,200);if(Array.isArray(s.shots))shots=s.shots.slice(0,200);if(Array.isArray(s.placed))placed=s.placed.slice(0,200);health=Math.max(0,Math.min(100000,Number(s.health)||0));combo=Math.max(0,Number(s.combo)||0);lastBeat=Number.isFinite(Number(s.lastBeat))?Number(s.lastBeat):-999;turn=Math.max(0,Number(s.turn)||0);alert=Math.max(0,Math.min(100,Number(s.alert)||0));activeMark=s.activeMark==="O"?"O":"X";score=Math.max(0,Number(p.score)||0);frame=Math.max(0,Number(p.frame)||0);ended=p.ended===true;lastProgressFrame=frame;if(ended)status.textContent="Restored · Completed · Score: "+score;else updateStatus();draw();emitProgress(true);});
+canvas.addEventListener("pointerdown",action);window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();keys.add(e.key);if(e.key===" "||e.key==="Enter")action(e);});window.addEventListener("keyup",e=>keys.delete(e.key));
+if(C.mode==="tower-defense")button("Place tower",()=>{placed.push({x:rand(300,650),y:rand(80,460),cool:0});});
+if(C.mode==="rhythm")button("HIT / TAP",action);
+if(C.mode==="tactical")button("Move / End turn",action);
+if(C.mode==="puzzle")button("Shuffle",reset);
+if(C.mode==="management"){button("Plant crop",()=>action({target:{dataset:{cmd:"plant"}}}),"plant");button("Harvest",()=>action({target:{dataset:{cmd:"harvest"}}}),"harvest");button("Build",()=>action({target:{dataset:{cmd:"build"}}}),"build");button("Rest",()=>action({target:{dataset:{cmd:"rest"}}}),"rest");}
+if(C.mode==="fighting"){button("Attack",()=>action({target:{dataset:{cmd:"attack"}}}),"attack");button("Guard",()=>action({target:{dataset:{cmd:"guard"}}}),"guard");button("Dodge",()=>action({target:{dataset:{cmd:"dodge"}}}),"dodge");}
+if(C.mode==="racing"){button("←",()=>player.x=Math.max(255,player.x-35));button("→",()=>player.x=Math.min(705,player.x+35));}
+if(C.mode==="stealth"){button("↑",()=>player.y-=35);button("↓",()=>player.y+=35);button("←",()=>player.x-=35);button("→",()=>player.x+=35);}
+document.getElementById("restart").addEventListener("click",reset);reset();initialising=false;requestAnimationFrame(tick);
+})();
+</script></body></html>`;
+}

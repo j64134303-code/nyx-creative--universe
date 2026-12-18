@@ -1,0 +1,85 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createGame3DHtml } from "./Game3DEngine.js";
+
+test("3D browser prototype renders deterministic biome tiles from the world generator", () => {
+  const html = createGame3DHtml({ title: "Procedural Frontier", instructions: "Explore a changing world." });
+  assert.match(html, /runtime\.generateWorldCell\(\{x,z\}\)/);
+  assert.match(html, /terrainPalette/);
+  assert.match(html, /cell\.pointOfInterest/);
+  assert.match(html, /cell\.resource/);
+  assert.match(html, /for\(let z=cz-3;z<=cz\+3;z\+\+\)/);
+});
+
+test("3D standalone export keeps mobile controls and a clear WebGL fallback", () => {
+  const html = createGame3DHtml();
+  assert.match(html, /data-key="TouchUp"/);
+  assert.match(html, /pointerdown/);
+  assert.match(html, /WebGL is not available/);
+  assert.match(html, /aria-label="Playable 3D game prototype"/);
+});
+
+test("imported 3D scene objects preserve creator-authored rotation in standalone runtime transforms", () => {
+  const html = createGame3DHtml({
+    scene: { objects: [{
+      id: "rotated-ship", type: "model", assetId: "ship",
+      x: 1, y: 2, z: 3, scaleX: 1, scaleY: 1, scaleZ: 1,
+      rotationX: 15, rotationY: 35, rotationZ: 5
+    }] },
+    runtimeAssets: { version: 1, assets: [{ id: "ship", meshes: [] }] }
+  });
+  assert.match(html, /function model\(x,y,z,sx,sy,sz,rx=0,ry=0,rz=0\)/);
+  assert.match(html, /model\(o\.x,o\.y,o\.z,o\.scaleX,o\.scaleY,o\.scaleZ,o\.rotationX\|\|0,o\.rotationY\|\|0,o\.rotationZ\|\|0\)/);
+});
+
+test("generated 3D inline runtime is syntactically valid JavaScript", () => {
+  const html = createGame3DHtml({ title: "Syntax Check" });
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(script, "standalone game should contain an inline runtime script");
+  assert.doesNotThrow(() => new Function(script));
+});
+
+test("3D renderer computes face normals and applies directional lighting to boxes and imported meshes", () => {
+  const html = createGame3DHtml({
+    runtimeAssets: { version: 1, assets: [{ id: "lit-model", meshes: [{ vertices: "AAAAAA==", vertexCount: 3, color: "#ffffff" }] }] }
+  });
+  assert.match(html, /attribute vec3 aNormal/);
+  assert.match(html, /uniform mat4 uModel/);
+  assert.match(html, /function buildFlatNormals\(vertices\)/);
+  assert.match(html, /diffuse=max\(dot\(n,lightDir\),0\.0\)/);
+  assert.match(html, /modelNormalBuffer/);
+  assert.match(html, /buildFlatNormals\(vertices\),gl\.DYNAMIC_DRAW/);
+});
+
+test("3D online player one can relay gamepad movement and jump while keeping local player keymaps isolated", () => {
+  const html = createGame3DHtml({ localPlayers: 4 });
+  assert.match(html, /const gamepadNetworkKeys=new Set\(\)/);
+  assert.match(html, /emitNetworkKey\(key,true,'gamepad'\)/);
+  assert.match(html, /emitNetworkKey\(key,false,'gamepad'\)/);
+  assert.match(html, /source==='keyboard'&&C\.localPlayers>1/);
+  assert.match(html, /emitNetworkKey\(k,true,'touch'\)/);
+});
+
+test("3D online movement uses the same six-unit server speed and world axes as authoritative simulation", () => {
+  const html = createGame3DHtml();
+  assert.match(html, /const speed=\(localPlayerId\?0\.1:0\.17\)\*factor/);
+  assert.match(html, /localPlayerId\?dx:dx\*Math\.cos\(cameraYaw\)-dz\*Math\.sin\(cameraYaw\)/);
+  assert.match(html, /localPlayerId\?dz:dx\*Math\.sin\(cameraYaw\)\+dz\*Math\.cos\(cameraYaw\)/);
+  assert.match(html, /NYX_GAME_REMOTE_STATE/);
+});
+
+test("3D streamed terrain supplies normal buffers and an identity model transform to the lit shader", () => {
+  const html = createGame3DHtml();
+  assert.match(html, /terrainNormalBuffer=gl\.createBuffer\(\)/);
+  assert.match(html, /normalBuffer:terrainNormalBuffer/);
+  assert.match(html, /gl\.vertexAttribPointer\(normal,3,gl\.FLOAT,false,0,0\)/);
+  assert.match(html, /modelLoc,false,new Float32Array\(\[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1\]\)/);
+  assert.match(html, /gl\.deleteBuffer\(mesh\.normalBuffer\)/);
+});
+
+test("3D remote player snapshots interpolate toward authoritative server positions", () => {
+  const html = createGame3DHtml();
+  assert.match(html, /existing\.targetX=x;existing\.targetZ=z/);
+  assert.match(html, /p\.x\+\=\(p\.targetX-p\.x\)\*\.28/);
+  assert.match(html, /p\.z\+\=\(p\.targetZ-p\.z\)\*\.28/);
+});

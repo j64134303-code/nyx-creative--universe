@@ -1,0 +1,355 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  GAME_GENRES, GAME_EXPERIENCE_TYPES, GAME_CREATIVE_DOMAINS,
+  createGameProjectSpec, assessGameBuildRequirements,
+  buildGamePlayerGuide, buildGamePublishingPlan, buildGameProductionPlan, inferGameCapabilities, resolveGameEnginePlan
+} from "../src/studios/GameCreationArchitecture.js";
+
+test("studio exposes a broad genre, experience and creative asset vocabulary", () => {
+  assert.ok(GAME_GENRES.length >= 30);
+  assert.ok(GAME_GENRES.includes("creative-adaptation-and-imagination"));
+  assert.ok(GAME_EXPERIENCE_TYPES.includes("creative-adaptation-and-imagination"));
+  assert.ok(GAME_EXPERIENCE_TYPES.includes("fictional-universe-adaptation"));
+  assert.ok(GAME_EXPERIENCE_TYPES.includes("song-driven-experience"));
+  assert.ok(GAME_CREATIVE_DOMAINS.includes("fictional-weapons-and-equipment"));
+  assert.ok(GAME_CREATIVE_DOMAINS.includes("vehicles-and-transport"));
+  assert.ok(GAME_CREATIVE_DOMAINS.includes("npc-ai-and-behaviour"));
+});
+
+test("project brief normalizes new concepts without requiring fixed genre keywords", () => {
+  const spec = createGameProjectSpec({
+    title: "The Town After Dark",
+    brief: "A cooperative survival game in a mysterious town with intelligent night creatures",
+    experienceType: "interactive-series",
+    platforms: ["browser", "android"],
+    multiplayer: true,
+    mechanics: ["shelter", "exploration", "branching decisions"]
+  });
+  assert.equal(spec.title, "The Town After Dark");
+  assert.equal(spec.experienceType, "interactive-series");
+  assert.equal(spec.multiplayer, true);
+  assert.deepEqual(spec.targetPlatforms, ["browser", "android"]);
+  assert.ok(spec.creativeDomains.includes("worlds-and-levels"));
+});
+
+test("build assessment does not claim unsupported 3D, multiplayer or native targets", () => {
+  const spec = createGameProjectSpec({
+    brief: "A massive 3D open-world multiplayer action game",
+    platforms: ["windows", "android"],
+    multiplayer: true
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(assessment.browser2DStarterAvailable, false);
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.ok(assessment.adapterRequirements.some(item => item.includes("3D engine")));
+  assert.ok(assessment.adapterRequirements.some(item => item.includes("networking")));
+  assert.ok(assessment.adapterRequirements.some(item => item.includes("platform SDK")));
+});
+
+test("adaptation publishing is held until rights are documented", () => {
+  const spec = createGameProjectSpec({
+    title: "Town Mystery",
+    sourceUniverse: "A protected television series",
+    rightsStatus: "unknown",
+    platforms: ["browser"]
+  });
+  assert.match(buildGamePublishingPlan(spec), /HOLD: adaptation rights are not confirmed/);
+});
+
+test("every game gets a useful player guide and publishing checklist", () => {
+  const spec = createGameProjectSpec({ title: "Skybound", platforms: ["browser", "windows"] });
+  const guide = buildGamePlayerGuide(spec);
+  const plan = buildGamePublishingPlan(spec);
+  assert.match(guide, /Where to play/);
+  assert.match(guide, /Keyboard/);
+  assert.match(guide, /Touch/);
+  assert.match(plan, /Steam/);
+  assert.match(plan, /pricing model/);
+  assert.match(plan, /actual revenue/);
+});
+
+test("only actual built-in 2D modes are treated as playable browser starters", () => {
+  const platformer = createGameProjectSpec({ genre: "platformer", platforms: ["browser"] });
+  const platformerAssessment = assessGameBuildRequirements(platformer);
+  assert.equal(platformer.gameMode, "platformer");
+  assert.equal(platformerAssessment.browser2DStarterAvailable, true);
+
+  const shooter = createGameProjectSpec({ genre: "racing", platforms: ["browser"] });
+  const shooterAssessment = assessGameBuildRequirements(shooter);
+  assert.equal(shooterAssessment.browser2DStarterAvailable, true);
+  assert.equal(shooterAssessment.requiresEngineAdapter, false);
+});
+
+test("2D shooter and survival requests map to real built-in browser modes", () => {
+  const shooter = createGameProjectSpec({ genre: "shooter", platforms: ["browser"] });
+  const survival = createGameProjectSpec({ genre: "horror", platforms: ["browser"] });
+  assert.equal(shooter.gameMode, "shooter");
+  assert.equal(survival.gameMode, "survival");
+  assert.equal(assessGameBuildRequirements(shooter).browser2DStarterAvailable, true);
+  assert.equal(assessGameBuildRequirements(survival).browser2DStarterAvailable, true);
+  assert.match(buildGamePlayerGuide(shooter), /Fire: Space/);
+  assert.match(buildGamePlayerGuide(shooter), /Tap Fire \/ Action to shoot/);
+});
+
+test("unfamiliar game ideas are preserved as custom projects instead of rejected or forced into a casual template", () => {
+  const brief = "A dreamlike game where players grow floating cities, negotiate with living constellations, and reshape time through music.";
+  const spec = createGameProjectSpec({ title: "The Constellation Garden", brief, platforms: ["browser"] });
+  const assessment = assessGameBuildRequirements(spec);
+  const blueprint = buildGameProductionPlan(spec, assessment);
+  assert.equal(spec.brief, brief);
+  assert.equal(spec.capabilities.rhythm, true);
+  assert.equal(spec.gameMode, "custom");
+  assert.equal(assessment.browser2DStarterAvailable, false);
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.match(blueprint, /Do not reject a novel game idea/);
+  assert.match(blueprint, /living constellations/);
+  assert.match(blueprint, /Build a playable vertical slice/);
+});
+
+test("natural-language game briefs infer multiple systems without requiring fixed genre keywords", () => {
+  const spec = createGameProjectSpec({
+    brief: "Drive customizable cars through a massive open world, fight rival crews, and play story episodes with friends."
+  });
+  assert.ok(spec.genres.includes("open-world"));
+  assert.ok(spec.genres.includes("racing"));
+  assert.ok(spec.capabilities.threeDimensional);
+  assert.equal(spec.capabilities.vehicles, true);
+  assert.equal(spec.capabilities.combat, true);
+  assert.equal(spec.capabilities.narrative, true);
+  assert.equal(spec.multiplayer, true);
+  assert.ok(inferGameCapabilities(spec.brief).openWorld);
+});
+
+test("massive 3D worlds get a playable vertical slice while full streaming remains gated", () => {
+  const starter = createGameProjectSpec({ brief: "A 3D third-person adventure with a character exploring a strange island." });
+  const starterAssessment = assessGameBuildRequirements(starter);
+  assert.equal(starterAssessment.browser3DStarterAvailable, true);
+  assert.equal(starterAssessment.browser2DStarterAvailable, false);
+  const massive = createGameProjectSpec({ brief: "A massive 3D open-world adventure", worldScale: "massive" });
+  assert.equal(assessGameBuildRequirements(massive).browser3DStarterAvailable, true);
+  assert.equal(assessGameBuildRequirements(massive).requiresEngineAdapter, true);
+});
+
+test("engine planning selects extensible adapters from inferred game systems", () => {
+  const spec = createGameProjectSpec({
+    brief: "A 3D open-world racing adventure with intelligent enemies, story cutscenes and co-op with friends.",
+    platforms: ["browser", "windows"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  const plan = resolveGameEnginePlan(spec, assessment);
+  const ids = plan.map(adapter => adapter.id);
+  assert.ok(ids.includes("webgl-3d-engine"));
+  assert.ok(ids.includes("physics-and-vehicles"));
+  assert.ok(ids.includes("multiplayer-services"));
+  assert.ok(ids.includes("native-platform-builds"));
+  assert.ok(plan.some(adapter => adapter.id === "webgl-3d-engine" && adapter.ready));
+});
+
+test("GTA-style references infer an original open-world 3D game system set", () => {
+  const spec = createGameProjectSpec({
+    brief: "Create a GTA-style city game with vehicles, rival gangs, weapons and story missions."
+  });
+  assert.ok(spec.genres.includes("open-world"));
+  assert.equal(spec.capabilities.threeDimensional, true);
+  assert.equal(spec.capabilities.openWorld, true);
+  assert.equal(spec.capabilities.vehicles, true);
+  assert.equal(spec.capabilities.combat, true);
+  assert.equal(spec.capabilities.narrative, true);
+  assert.match(buildGameProductionPlan(spec), /original characters, maps, missions/);
+});
+
+test("multiplayer game concepts can get an offline 2D vertical slice without claiming online play", () => {
+  const spec = createGameProjectSpec({ genre: "shooter", multiplayer: true, platforms: ["browser"] });
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(assessment.browser2DStarterAvailable, true);
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.ok(assessment.adapterRequirements.some(item => item.includes("networking")));
+});
+
+test("massive open-world language is preserved as a vertical slice with streaming-world requirements", () => {
+  const spec = createGameProjectSpec({ brief: "Build a massive 3D open-world adventure across a huge city." });
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(spec.worldScale, "massive");
+  assert.equal(assessment.browser3DStarterAvailable, true);
+  assert.equal(assessment.requiresEngineAdapter, true);
+  assert.ok(assessment.adapterRequirements.some(item => item.includes("streaming world architecture")));
+});
+
+
+test("movies, series, songs and documentaries become interactive game projects", () => {
+  const movie = createGameProjectSpec({ brief: "Turn this movie into a playable survival adventure where players make different choices." });
+  const song = createGameProjectSpec({ brief: "Turn this song into a playable world that follows its emotions and lyrics." });
+  const documentary = createGameProjectSpec({ brief: "Turn this documentary about ocean conservation into an exploration and discovery game." });
+  assert.equal(movie.adaptation.sourceType, "movie");
+  assert.ok(movie.genres.includes("creative-adaptation-and-imagination"));
+  assert.equal(movie.experienceType, "creative-adaptation-and-imagination");
+  assert.equal(movie.adaptation.direction, "survive-the-world-and-its-rules");
+  assert.equal(song.adaptation.sourceType, "song");
+  assert.ok(song.genres.includes("creative-adaptation-and-imagination"));
+  assert.equal(song.adaptation.direction, "rhythm-and-music-driven");
+  assert.equal(documentary.adaptation.sourceType, "documentary");
+  assert.equal(documentary.adaptation.direction, "investigate-and-discover");
+});
+
+test("imagination and dreams are treated as original playable worlds, not rejected", () => {
+  const spec = createGameProjectSpec({
+    brief: "Build the world I imagined: floating cities, living shadows and a sky that changes its rules every night."
+  });
+  assert.equal(spec.adaptation.sourceType, "personal-imagination");
+  assert.equal(spec.experienceType, "creative-adaptation-and-imagination");
+  assert.ok(spec.genres.includes("creative-adaptation-and-imagination"));
+  assert.equal(spec.adaptation.direction, "inspired-original-world");
+  assert.equal(spec.adaptation.rightsReviewRequired, false);
+  assert.match(buildGameProductionPlan(spec), /Transform source into gameplay/);
+  assert.match(buildGameProductionPlan(spec), /floating cities/);
+});
+
+test("protected source material triggers a commercial rights gate without blocking an original inspired-by game", () => {
+  const spec = createGameProjectSpec({
+    brief: "Make a game inspired by a famous television series where players survive its strange creatures.",
+    sourceTitle: "A protected series"
+  });
+  assert.equal(spec.adaptation.sourceType, "television-series");
+  assert.equal(spec.adaptation.rightsReviewRequired, true);
+  const blueprint = buildGameProductionPlan(spec);
+  assert.match(blueprint, /HOLD use of protected names/);
+  assert.match(blueprint, /original inspired-by version/);
+});
+
+test("adaptation player guides describe choice controls and replay objectives", () => {
+  const spec = createGameProjectSpec({ brief: "Turn this documentary into a playable investigation.", platforms: ["browser"] });
+  const guide = buildGamePlayerGuide(spec);
+  assert.match(guide, /Tap a story choice/);
+  assert.match(guide, /different choices and consequences/);
+});
+
+test("source-title-only protected adaptations still hold commercial publishing", () => {
+  const spec = createGameProjectSpec({
+    brief: "Turn a movie into a playable adventure.",
+    sourceTitle: "A protected film",
+    platforms: ["browser"]
+  });
+  assert.equal(spec.adaptation.rightsReviewRequired, true);
+  assert.match(buildGamePublishingPlan(spec), /HOLD: adaptation rights are not confirmed/);
+});
+
+test("3D prototype player guide explains the actual starter quest and health hazards", () => {
+  const spec = createGameProjectSpec({ brief: "A third-person 3D adventure with exploration and hostile creatures." });
+  const guide = buildGamePlayerGuide(spec);
+  assert.match(guide, /Collect glowing objectives/);
+  assert.match(guide, /red hazards/);
+  assert.match(guide, /first three objectives/);
+});
+
+test("every game plan includes the connected modular gameplay runtime", () => {
+  const spec = createGameProjectSpec({ brief: "A strange original adventure with branching dialogue." });
+  const plan = resolveGameEnginePlan(spec, assessGameBuildRequirements(spec));
+  const runtime = plan.find(adapter => adapter.id === "nyx-gameplay-runtime");
+  assert.ok(runtime);
+  assert.equal(runtime.ready, true);
+  assert.ok(runtime.capabilities.includes("conditional-dialogue"));
+  assert.ok(runtime.capabilities.includes("save-restore"));
+});
+
+
+test("genre resolver authors distinct gameplay loops for racing, rhythm and detective games", () => {
+  const racing = createGameProjectSpec({ genre: "racing", brief: "Build a competitive racing game with drift and boost." });
+  const rhythm = createGameProjectSpec({ genre: "rhythm", brief: "A music rhythm game with beat charts and combo scoring." });
+  const detective = createGameProjectSpec({ genre: "detective", brief: "Investigate clues, connect evidence and solve a mystery." });
+  assert.ok(racing.genreSystems.requiredMechanics.includes("vehicle handling"));
+  assert.ok(racing.genreSystems.inputActions.includes("accelerate"));
+  assert.ok(rhythm.genreSystems.requiredMechanics.includes("timing windows"));
+  assert.ok(rhythm.genreSystems.stateModel.includes("accuracy"));
+  assert.ok(detective.genreSystems.requiredMechanics.includes("evidence graph"));
+  assert.ok(detective.genreSystems.inputActions.includes("link clues"));
+});
+
+test("genre architecture is included in saved production blueprint and preserves creator mechanics", () => {
+  const spec = createGameProjectSpec({
+    genre: ["farming", "simulation"],
+    brief: "A living farm simulation with changing seasons.",
+    mechanics: ["cross-breed magical crops", "trade with travelling merchants"]
+  });
+  const plan = buildGameProductionPlan(spec);
+  assert.ok(spec.genreSystems.genres.includes("farming"));
+  assert.ok(spec.genreSystems.genres.includes("simulation"));
+  assert.ok(spec.genreSystems.creatorDefinedMechanics.includes("cross-breed magical crops"));
+  assert.match(plan, /Genre-specific gameplay architecture/);
+  assert.match(plan, /cross-breed magical crops/);
+  assert.match(plan, /calendar-simulation/);
+});
+
+test("genre resolver leaves experimental concepts extensible instead of forcing a known profile", () => {
+  const spec = createGameProjectSpec({
+    genre: "experimental",
+    brief: "Players compose gravity sculptures by negotiating with memories."
+  });
+  assert.equal(spec.genreSystems.extensible, true);
+  assert.ok(spec.genreSystems.creatorDefinedMechanics.length >= 0);
+  assert.equal(spec.gameMode, "custom");
+});
+
+
+test("the genre catalogue spans specialist, hybrid, niche and emerging game forms", () => {
+  assert.ok(GAME_GENRES.length >= 100);
+  for (const genre of ["metroidvania","soulslike","bullet-hell","deck-builder","social-deduction","immersive-sim","cozy","kart-racing","survival-horror","4x-strategy","music-creation","walking-simulator"]) {
+    assert.ok(GAME_GENRES.includes(genre), "missing genre: " + genre);
+  }
+});
+
+test("unlisted and newly invented genres are never discarded or forced into a known genre", () => {
+  const spec = createGameProjectSpec({
+    genre: ["underwater-kingdom-politics", "dream-cartography"],
+    brief: "Players map dreams and negotiate treaties between underwater kingdoms."
+  });
+  assert.ok(spec.genres.includes("underwater-kingdom-politics"));
+  assert.ok(spec.genres.includes("dream-cartography"));
+  assert.ok(spec.genreSystems.profiles.some(profile => profile.genre === "underwater-kingdom-politics"));
+  assert.ok(spec.genreSystems.profiles.some(profile => profile.genre === "dream-cartography"));
+  assert.ok(spec.genreSystems.extensible);
+  assert.ok(spec.genreSystems.specialistAdapters.includes("custom-gameplay-systems"));
+  assert.equal(spec.gameMode, "custom");
+});
+
+test("natural language recognizes niche genre families and combines hybrid requests", () => {
+  const spec = createGameProjectSpec({
+    brief: "A cozy metroidvania with roguelite dungeon runs, deck-building combat and social deduction between missions."
+  });
+  for (const genre of ["cozy","metroidvania","role-playing","deck-builder","social-deduction"]) {
+    assert.ok(spec.genres.includes(genre), "missing inferred genre: " + genre);
+  }
+});
+
+
+test("specialist genre requests select their matching playable browser vertical slices", () => {
+  const cases = [
+    ["racing", "racing"], ["match-three", "puzzle"], ["tower-defense", "tower-defense"],
+    ["stealth", "stealth"], ["turn-based-strategy", "tactical"], ["rhythm", "rhythm"]
+  ];
+  for (const [genre, mode] of cases) {
+    const spec = createGameProjectSpec({ genre, platforms: ["browser"] });
+    const assessment = assessGameBuildRequirements(spec);
+    assert.equal(spec.gameMode, mode, genre + " should select " + mode);
+    assert.equal(assessment.browser2DStarterAvailable, true, genre + " should have a playable browser starter");
+    assert.equal(assessment.requiresEngineAdapter, false, genre + " should not be marked unsupported");
+  }
+});
+
+
+test("local co-op player count is preserved in the game spec and player guide", () => {
+  const spec = createGameProjectSpec({ title: "Couch Co-op Quest", brief: "A local co-op adventure", localPlayerCount: 4, platforms: ["browser"] });
+  assert.equal(spec.localPlayerCount, 4);
+  assert.equal(spec.localPlayMode, "same-device-local-co-op");
+  assert.equal(spec.playerMode, "local-cooperative");
+  assert.match(buildGamePlayerGuide(spec), /Player 1 uses WASD/);
+  assert.match(buildGamePlayerGuide(spec), /browser Gamepad API/);
+});
+
+
+test("board-game local party configuration is normalized to its two-seat rules", () => {
+  const spec = createGameProjectSpec({ gameMode: "board", localPlayerCount: 8, platforms: ["browser"] });
+  assert.equal(spec.localPlayerCount, 2);
+  assert.equal(spec.localPlayMode, "same-device-local-co-op");
+  assert.match(buildGamePlayerGuide(spec), /Local co-op/);
+});

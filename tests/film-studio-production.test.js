@@ -189,15 +189,17 @@ test("Film Studio chat commands can split and reorder timeline clips", async () 
   assert.match(editor, /nyx-auto-split-/);
 });
 
-test("deterministic twelve-studio work orders declare optional Film handoffs and real upstream dependencies", async () => {
+test("twelve-studio planning is semantic and optional handoffs are normalized without fabricated work orders", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.ok(core.includes("optionalDependsOn: string[] = []"));
-  assert.ok(core.includes('make("film", "create_timeline"'));
-  assert.match(core, /useRelevantStudiosOnly \? \["books"\] : \["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"\], useRelevantStudiosOnly \? \["research", "characters", "voice", "music", "audio"\] : \[\]/);
-  assert.ok(core.includes('make("voice", "generate_voice"'));
-  assert.ok(core.includes('make("audio", "create_sound_effect"'));
-  assert.ok(core.includes('make("animation", "create_animation"'));
-  assert.ok(core.includes('make("research", "research_web"'));
+  const pipeline = await read("../src/studios/StudioExecutionPipeline.js");
+  const start = core.indexOf("function completeExplicitAllStudioExecutionPlan");
+  const end = core.indexOf("async function generateNYXStructuredResponse", start);
+  assert.match(core, /function completeExplicitAllStudioExecutionPlan\(/);
+  assert.match(core, /parsed = completeExplicitAllStudioExecutionPlan\(context, parsed\)/);
+  assert.match(core.slice(start, end), /return parsed/);
+  assert.doesNotMatch(core, /function buildDeterministicAllStudioFallback/);
+  assert.match(pipeline, /optionalDependsOn/);
+  assert.match(pipeline, /operation.studioId === "audio" && operation.operation === "mix_audio"/);
 });
 
 test("Research failures cannot block the validated operation plan, and generic text handoffs are not dispatched", async () => {
@@ -2117,14 +2119,15 @@ test("studio handoffs run in production order and cannot complete without a save
 });
 
 
-test("all-studio film requests use AI planning without substituting a deterministic Film work order", async () => {
+test("all-studio Film requests use the semantic AI planner and never fabricate a Film work order", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  const planner = core.slice(core.indexOf("async function generateNYXStructuredResponse"), core.indexOf("function buildNYXResponseData("));
  assert.match(core, /type AIProvider = "groq" \| "openrouter" \| "local"/);
  assert.match(planner, /runNYXIntelligence\(/);
- assert.match(planner, /NYX could not produce a valid semantic execution plan/);
+ assert.match(planner, /parseNYXOutput\(result\.content\)/);
+ assert.match(planner, /No studio work was started/);
  assert.doesNotMatch(planner, /buildDeterministicAllStudioFallback/);
- assert.doesNotMatch(core, /make\("research", "research_web"/);
+ assert.doesNotMatch(core, /function buildDeterministicAllStudioFallback/);
 });
 
 test("Character Studio falls back to a saved local PNG when Cloudflare image authentication fails", async () => {
@@ -2220,19 +2223,16 @@ test("studio operations are durably recorded with explicit dispatch, completion,
   assert.match(migration, /unique \(project_id, execution_id\)/);
 });
 
-test("all-studio production requests accept every-studio language and create a story-specific scene plan", async () => {
+test("all-studio production intent is described to the semantic planner without inventing a default story", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
-  assert.match(planner, /every|each/);
-  assert.match(planner, /demonstration|showcase/);
-  assert.match(planner, /NYX — Twelve Studios at Work/);
-  assert.match(planner, /scenePlan/);
-  assert.match(planner, /parsed\.deliverables = deterministicDeliverables/);
-  assert.match(planner, /outputs are pending/);
-  assert.match(planner, /const narrationScript/);
-  assert.match(planner, /useCharacterReference: true/);
-  assert.doesNotMatch(planner, /studioShowcaseSegments/);
-  assert.match(planner, /optional/);
+  const start = core.indexOf("function buildCompactStudioExecutorContract");
+  const end = core.indexOf("function buildDeterministicAudioFallback", start);
+  const contract = core.slice(start, end);
+  assert.match(contract, /explicitly asks all 12 studios to collaborate/);
+  assert.match(contract, /assign concrete work to all 12/);
+  assert.match(contract, /otherwise choose only relevant studios/);
+  assert.doesNotMatch(core, /NYX — Twelve Studios at Work/);
+  assert.doesNotMatch(core, /function buildDeterministicAllStudioFallback/);
 });
 
 test("optional studio handoffs are awaited and shared with Film without blocking its render on failure", async () => {
@@ -2247,17 +2247,14 @@ test("optional studio handoffs are awaited and shared with Film without blocking
   assert.doesNotMatch(editor, /setClips\(showcaseClips\)/);
 });
 
-test("twelve-studio Film showcase requires every specialist output before export", async () => {
+test("Film showcase uses only real specialist handoffs and keeps incomplete outputs out of release", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
-  const filmStart = planner.indexOf('make("film", "create_timeline"');
-  const filmEnd = planner.indexOf('...(!useRelevantStudiosOnly', filmStart);
-  const filmOperation = planner.slice(filmStart, filmEnd);
-  assert.match(filmOperation, /useRelevantStudiosOnly \? \["books"\] : \["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"\]/);
-  assert.doesNotMatch(filmOperation, /optionalDependsOn/);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /queue\.failedOperations = \[\.\.\.\(queue\.failedOperations \|\| \[\]\), \{/);
+  assert.doesNotMatch(core, /function buildDeterministicAllStudioFallback/);
   assert.match(workspace, /studioShowcaseScenePlan/);
+  assert.match(workspace, /queue\.failedOperations = \[\.\.\.\(queue\.failedOperations \|\| \[\]\), \{/);
+  assert.match(workspace, /requireAllStudioOutputs/);
+  assert.match(workspace, /failedSpecialistHandoffs/);
 });
 
 test("Film plan parameter validation preserves the showcase scene manifest from the approved work order", async () => {
@@ -2268,37 +2265,28 @@ test("Film plan parameter validation preserves the showcase scene manifest from 
   assert.match(workspace, /productionRunId: existingMetadata\.productionRunId \|\| \(active \? queue\?\.id : null\)/);
 });
 
-test("the plain phrase every studio triggers the universal showcase path", async () => {
+test("plain-language all-studio requests are interpreted by the semantic planner, not keyword fallback", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
-  assert.match(planner, /every\|each/);
-  assert.match(planner, /studio\(\?:s\)\?/);
+  assert.match(core, /SEMANTIC UNDERSTANDING AND ROUTING PROTOCOL/);
+  assert.match(core, /Do not use the presence or absence of particular words as a gate/);
+  assert.match(core, /If the creator explicitly asks all 12 studios to collaborate/);
+  assert.doesNotMatch(core, /function buildDeterministicAllStudioFallback/);
 });
 
-test("all-studio Film export requires every specialist contribution before rendering", async () => {
-  const core = await read("../supabase/functions/nyx-core/index.ts");
-  const start = core.indexOf("function buildDeterministicAllStudioFallback");
-  const end = core.indexOf("async function generateNYXStructuredResponse", start);
-  const planner = core.slice(start, end);
-  const operationStart = planner.indexOf('make("film", "create_timeline"');
-  const operationEnd = planner.indexOf('...(!useRelevantStudiosOnly', operationStart);
-  const filmOperation = planner.slice(operationStart, operationEnd);
-  assert.match(filmOperation, /useRelevantStudiosOnly \? \["books"\] : \["research", "characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing"\]/);
-  assert.doesNotMatch(filmOperation, /optionalDependsOn/);
+test("all-studio Film export requires all twelve real specialist contributions before release", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /queue\.failedOperations = \[\.\.\.\(queue\.failedOperations \|\| \[\]\), \{/);
   assert.match(workspace, /requireAllStudioOutputs: new Set\(ledgerOperations\.map\(operation => operation\.studioId\)\)\.size === 12/);
   assert.match(workspace, /failedSpecialistHandoffs/);
-  assert.match(workspace, /Film continued with available verified handoffs/);
-  assert.doesNotMatch(workspace, /const filmBlockedBy = getFailedStudioDependency/);
+  assert.match(workspace, /studioShowcaseScenePlan/);
+  assert.match(workspace, /queue\.failedOperations = \[\.\.\.\(queue\.failedOperations \|\| \[\]\), \{/);
 });
 
-test("Animation keeps its character continuity requirement but not its Research requirement", async () => {
-  const core = await read("../supabase/functions/nyx-core/index.ts");
-  const planner = core.slice(core.indexOf("function buildDeterministicAllStudioFallback"), core.indexOf("async function generateNYXStructuredResponse"));
-  assert.ok(planner.includes('make("animation", "create_animation", { durationSeconds: Math.min(10, targetDuration), preset: "character-slide", useCharacterReference: true, characterName: leadCharacterName, title: title + " — Character Motion" }, ["characters"], ["research"])'));
-  const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /canUseLocalAnimationFallback/);
+test("Animation keeps required character continuity while Research remains an optional handoff", async () => {
+  const operations = normalizeStudioOperationDependencies([
+    { studioId: "animation", operation: "create_animation", parameters: { useCharacterReference: true }, dependsOn: ["characters", "research"] }
+  ]);
+  assert.deepEqual(operations[0].dependsOn, ["characters"]);
+  assert.deepEqual(operations[0].optionalDependsOn, ["research"]);
 });
 
 test("Film MP4 export verifies a later seeked frame and actual playback before success", async () => {

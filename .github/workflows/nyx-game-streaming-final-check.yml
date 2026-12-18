@@ -1,0 +1,35 @@
+name: NYX Game Streaming Final Check
+
+on:
+  push:
+    branches:
+      - feat/nyx-advanced-game-creation
+  pull_request:
+    branches:
+      - main
+      - feat/nyx-advanced-game-creation
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nyx-game-streaming-final
+  cancel-in-progress: false
+
+jobs:
+  streaming-final:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Test SFU, peer fallback and token authorization
+        run: node --test src/studios/GameLiveStreaming.test.js src/studios/GameLiveKitAdapter.test.js tests/game-livekit-token.test.js
+      - name: Build production frontend
+        run: npm run build

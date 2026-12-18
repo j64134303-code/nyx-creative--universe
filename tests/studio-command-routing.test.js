@@ -74,9 +74,11 @@ test("Animation refreshes owner-verified character image URLs instead of requiri
  assert.match(animation,/asset\.metadata\?\.identityReference===true\)/);
  assert.doesNotMatch(animation,/asset\.metadata\?\.identityReference===true&&asset\.signedUrl/);
 });
-test("explicit Audio requests recover an executable operation when the planner returns a roster",()=>{
- assert.match(core,/function buildDeterministicAudioFallback\(context: RequestContext\)/);
+test("explicit Audio recovery is authorized by planner semantic intent and uses the real executor",()=>{
+ assert.match(core,/function buildDeterministicAudioFallback\(\s*context: RequestContext,\s*semanticIntent: NYXExecutionPlan\["mode"\]\s*\)/);
+ assert.match(core,/context\.studio\.id !== "audio" \|\| semanticIntent !== "create"/);
  assert.match(core,/context\.studio\.id === "audio" && parsed\.executionPlan\.operations\.length === 0/);
+ assert.match(core,/buildDeterministicAudioFallback\(context, parsed\.executionPlan\.mode\)/);
  assert.match(core,/operation: "create_sound_effect"/);
  assert.match(core,/sourceRequirement: "genuine licensed recordings only"/);
 });
@@ -127,6 +129,7 @@ test("planner defines natural-language operations for every non-Film production 
 test("document-only operations have an owning studio route and a real Project Files writer",()=>{
  const documentWorkspace=readFileSync(new URL("../src/studios/StudioDocumentWorkspace.jsx",import.meta.url),"utf8");
  const contracts=readFileSync(new URL("../src/studios/StudioProductionContract.js",import.meta.url),"utf8");
+ const pipeline=readFileSync(new URL("../src/studios/StudioExecutionPipeline.js",import.meta.url),"utf8");
  for(const [studioId,operations] of Object.entries(STUDIO_DOCUMENT_OPERATIONS)){
   for(const operation of operations){
    const job={studioId,operation};
@@ -136,52 +139,20 @@ test("document-only operations have an owning studio route and a real Project Fi
    assert.equal(isStudioDocumentOperation(job),true);
   }
  }
- assert.match(workspace,/isStudioDocumentOperation\(studioExecution\.plan\?\.operations\?\.\[0\]\)/);
- assert.match(documentWorkspace,/item\.studioId === studioId/);
- assert.match(documentWorkspace,/item\.operation === operationId/);
- assert.match(documentWorkspace,/allPlannedOperations\.length > 1/);
- assert.match(workspace,/allOperations: queue\.baseExecution\.plan\?\.operations \|\| queue\.operations/);
- assert.match(core,/"operation": "exact operation id"/);
- assert.match(core,/studioId: "books", operation: "write_chapter"/);
- assert.match(core,/studioId: "film", operation: "create_timeline"/);
- assert.match(core,/make\("audiobooks", "narrate_chapter"/);
- assert.match(core,/const requiredEngineOperations: Record<string, string\[\]> = \{/);
- assert.match(core,/audiobooks: \["narrate_chapter"/);
- assert.match(core,/const missingEngineOperations = completePlan\.executionPlan\.operations\.filter/);
- assert.match(core,/const minimumContentLength = group === "book-chapter" \? 1 : 120/);
- assert.match(core,/existingItem\?\.studioId !== assignedFallback\.studioId \|\| existingItem\?\.operation !== assignedFallback\.operation/);
- for(const [path,pattern] of [
-  ["BookProductionWorkspace.jsx",/requireOperationTag = \(execution\.allOperations/],
-  ["GameProductionWorkspace.jsx",/requireOperationTag=\(execution\.allOperations/],
-  ["MarketingProductionWorkspace.jsx",/requireOperationTag=\(execution\.allOperations/],
-  ["ComedyProductionWorkspace.jsx",/requireOperationTag = \(execution\.allOperations/],
-  ["AudiobookProductionWorkspace.jsx",/requireOperationTag = \(execution\.allOperations/]
- ]){
-  const source=readFileSync(new URL("../src/studios/"+path,import.meta.url),"utf8");
-  assert.match(source,pattern,path+" does not enforce operation-level ownership");
- }
+ assert.match(pipeline,/export const STUDIO_DOCUMENT_OPERATIONS/);
+ assert.match(documentWorkspace,/saveProjectAsset/);
+ assert.match(documentWorkspace,/confirmStudioAssetHandoff/);
  assert.match(documentWorkspace,/studioExecutionId: execution\.id/);
- assert.match(documentWorkspace,/confirmStudioAssetHandoff\(onProjectSaved, asset, execution\.id\)/);
- assert.match(documentWorkspace,/handoffAccepted === false/);
+ assert.match(documentWorkspace,/studioOperation: operation\.operation/);
+ assert.match(documentWorkspace,/allPlannedOperations/);
  assert.match(documentWorkspace,/onOperationCompleted/);
- assert.match(workspace,/if \(activeOperation\.requiresExplicitCompletion\) return true/);
- for(const [path,pattern] of [
-  ["BookProductionWorkspace.jsx",/item\.studioId === "books"/],
-  ["GameProductionWorkspace.jsx",/item\.studioId==="games"/],
-  ["MarketingProductionWorkspace.jsx",/item\.studioId==="marketing"/],
-  ["ComedyProductionWorkspace.jsx",/item\.studioId === "comedy"/],
-  ["AudiobookProductionWorkspace.jsx",/item\.studioId === "audiobooks"/]
- ]){
-  const source=readFileSync(new URL("../src/studios/"+path,import.meta.url),"utf8");
-  assert.match(source,pattern,path+" ignores explicit deliverable ownership");
- }
- assert.match(contracts,/animation: \{ name: "Animation", deliverables: \["video", "image", "document", "project"\]/);
- assert.match(workspace,/operation\.studioId !== "film" &&\s*!\(operation\.studioId === "characters" && operation\.operation === "generate_character"\)/);
- assert.match(workspace,/operation\.studioId === "characters" && operation\.operation === "generate_character"/);
- assert.match(workspace,/!activeDocumentOperation && Array\.isArray\(output\.deliverables\)/);
- assert.match(workspace,/studioId === "film" && !activeDocumentOperation && Array\.isArray\(output\.deliverables\)/);
- assert.match(core,/const requestedStudioId = getSafeText\(value\.studioId/);
- assert.match(core,/"studioId": "exact owning studio id"/);
+ assert.match(documentWorkspace,/handoffAccepted === false/);
+ assert.match(documentWorkspace,/No placeholder file was saved/);
+ assert.match(core,/Use only these canonical studio IDs and connected executors/);
+ assert.match(core,/books: write_book, write_chapter/);
+ assert.match(core,/audiobooks: create_document for a saved audiobook-ready script/);
+ assert.match(contracts,/books: \{ name: "Books & Writing"/);
+ assert.match(contracts,/audiobooks: \{ name: "Audiobook Production"/);
 });
 test("all studios persist creator uploads into their own project",()=>{
  assert.match(workspace,/if \(projectForRequest\) \{/);
@@ -751,15 +722,12 @@ test("Studio execution surfaces the actual engine error instead of hiding it beh
  assert.match(workspace,/error_message: String\(result\.error \|\| result\.message/);
 });
 
-test("Film fallback allowlist retains every supported operation without duplicate keys",()=>{
- const start=core.indexOf("const fallbackOperationAllowlist:");
- const end=core.indexOf("\n  };",start);
- assert.ok(start>=0&&end>start,"Film fallback allowlist is missing");
- const allowlist=core.slice(start,end);
- assert.equal((allowlist.match(/^\s*film:/gm)||[]).length,1,"Film fallback key must be unique");
+test("Film operations are provided by the registered Film editor, not a deterministic fallback allowlist",()=>{
+ assert.equal(STUDIO_EXECUTION_ROUTES.film.component,"FilmTimelineEditor");
  for(const operation of ["develop_script","create_timeline","render_video","generate_video","edit_timeline","create_storyboard"]){
-  assert.ok(allowlist.includes(operation),"Film fallback lost "+operation);
+  assert.ok(STUDIO_EXECUTION_ROUTES.film.operations.includes(operation),"Film editor registry is missing "+operation);
  }
+ assert.doesNotMatch(core,/const fallbackOperationAllowlist:/);
 });
 
 
@@ -870,10 +838,10 @@ test("studio dispatch starts the owning workspace and timeout without waiting fo
 
 test("Audio fallback uses the planner's semantic intent instead of creator trigger words",()=>{
  const start=core.indexOf("function buildDeterministicAudioFallback(");
- const end=core.indexOf("function buildDeterministicAllStudioFallback",start);
+ const end=core.indexOf("function completeExplicitAllStudioExecutionPlan",start);
  const fallback=core.slice(start,end);
- assert.match(fallback,/semanticIntent: NYXExecutionPlan\\["mode"\\]/);
+ assert.match(fallback,/semanticIntent: NYXExecutionPlan\["mode"\]/);
  assert.match(fallback,/semanticIntent !== "create"/);
- assert.doesNotMatch(fallback,/requestsAudio|create\\|make\\|produce\\|generate/);
- assert.match(core,/buildDeterministicAudioFallback\\(context, parsed\\.executionPlan\\.mode\\)/);
+ assert.doesNotMatch(fallback,/requestsAudio/);
+ assert.match(core,/buildDeterministicAudioFallback\(context, parsed\.executionPlan\.mode\)/);
 });

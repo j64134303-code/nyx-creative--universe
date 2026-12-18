@@ -1,21 +1,28 @@
+import { readFile } from "node:fs/promises";
+import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
+import { createGameSceneBlueprint, addGameSceneObject, updateGameSceneObject, removeGameSceneObject, validateGameSceneBlueprint } from "../src/studios/GameSceneBuilder.js";
+import { createGameProjectSpec, buildGamePublishingPlan } from "../src/studios/GameCreationArchitecture.js";
+import { planGameStreamTopology } from "../src/studios/GameLiveStreaming.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameHtml, buildGameFile, GAME_MODES } from "../src/studios/GameStudioEngine.js";
+import { createGameSimulation } from "../src/studios/GameAdvancedSystems.js";
+import { createGameRuntime, buildGameRuntimeScript } from "../src/studios/GameRuntimeSystems.js";
 
 test("game engine exports a playable standalone HTML5 canvas game", async () => {
   const html=createGameHtml({title:"NYX Adventure",mode:"topdown",instructions:"Explore the world"});
   assert.match(html,/<!doctype html>/i);
   assert.match(html,/<canvas id="game"/);
   assert.match(html,/requestAnimationFrame\(loop\)/);
-  assert.match(html,/data-key="ArrowUp"/);
+  assert.match(html,/data-key="TouchUp"/);
   assert.match(html,/id="restart"/);
   const file=buildGameFile({title:"NYX Adventure"});
   assert.equal(file.type,"text/html;charset=utf-8");
   assert.match(await file.text(),/NYX Adventure/);
 });
 
-test("game engine includes four supported game templates", () => {
-  assert.deepEqual(GAME_MODES.map(item=>item.id),["collect","runner","topdown","platformer"]);
+test("game engine includes core and specialist playable browser modes", () => {
+  for(const id of ["collect","runner","topdown","platformer","shooter","survival","racing","puzzle","tower-defense","stealth","tactical","rhythm","management","board","fighting"]) assert.ok(GAME_MODES.some(item=>item.id===id));
   for(const mode of GAME_MODES){
     const html=createGameHtml({mode:mode.id});
     assert.ok(html.includes('mode:"'+mode.id+'"') || html.includes('"mode":"'+mode.id+'"'));
@@ -41,7 +48,351 @@ test("runner and platformer use grounded jump physics and mobile touch jump cont
   assert.match(html,/jumpQueued=false/);
   assert.match(html,/if\(jumpQueued&&player\.grounded\)/);
   assert.match(html,/player\.vy=Math\.min\(14,player\.vy\+\.42\)/);
-  assert.match(html,/if\(key==="ArrowUp"\)jumpQueued=true/);
+  assert.match(html,/TouchUp/);
   assert.doesNotMatch(html,/frame%70===0/);
  }
+});
+
+test("2D shooter is a playable browser mode with firing and enemy waves", () => {
+  const html = createGameHtml({ mode: "shooter" });
+  assert.match(html, /shootQueued/);
+  assert.match(html, /bullets\.push/);
+  assert.match(html, /Enemies stopped/);
+  assert.match(html, /Fire \/ Action/);
+});
+
+test("2D survival is a playable browser mode with pursuing enemies and health", () => {
+  const html = createGameHtml({ mode: "survival" });
+  assert.match(html, /distance=Math\.max/);
+  assert.match(html, /Health: /);
+  assert.match(html, /Survival ended/);
+});
+
+test("3D browser engine exports a standalone WebGL prototype with mobile controls", () => {
+  const html = createGame3DHtml({ title: "NYX 3D Quest" });
+  assert.match(html, /getContext\('webgl'/);
+  assert.match(html, /Playable 3D game prototype/);
+  assert.match(html, /perspective\(/);
+  assert.match(html, /requestAnimationFrame\(tick\)/);
+  assert.match(html, /data-key="TouchUp"/);
+  assert.match(html, /id="restart"/);
+  assert.match(html, /new Float32Array\(\[/);
+  const cube = html.match(/const cube=new Float32Array\(\[([^\]]+)\]\)/);
+  assert.equal(cube?.[1].split(",").length, 108, "3D cube must contain 36 triangle vertices");
+  assert.match(html, /drawArrays\(gl\.TRIANGLES,0,36\)/);
+  assert.match(html, /function drawPlayerCharacter/);
+  assert.match(html, /runtime\.createCharacter/);
+  assert.match(html, /runtime\.sampleCharacterAnimation/);
+  assert.match(html, /terrainCache\.size>64/);
+  assert.match(html, /cameraYaw/);
+  assert.match(html, /cameraPitch/);
+  assert.match(html, /cameraDistance/);
+  assert.match(html, /canvas\.addEventListener\('pointermove'/);
+  assert.match(html, /createPhysicsWorld3D/);
+  assert.match(html, /physics3D\.setBodyState/);
+  assert.match(html, /physics3D\.applyImpulse/);
+  assert.match(html, /physics3D\.step\(1\/60\)/);
+  assert.match(html, /NYX_GAME_LOCAL_INPUT/);
+  assert.match(html, /NYX_GAME_REMOTE_INPUT/);
+  assert.match(html, /NYX_GAME_REMOTE_LEAVE/);
+  assert.match(html, /Drag the world to orbit the camera/);
+
+  const scriptStart = html.indexOf("<script>") + 8;
+  const scriptEnd = html.indexOf("</script>", scriptStart);
+  const script = html.slice(scriptStart, scriptEnd);
+  assert.ok(scriptStart >= 8 && scriptEnd > scriptStart, "standalone 3D HTML must contain its game script");
+  assert.doesNotThrow(() => new Function(script), "generated WebGL game script must parse");
+});
+
+test("3D prototype embeds the reusable runtime for quest progression, inventory, health and NPC behaviour", () => {
+  const html = createGame3DHtml({ title: "NYX Living World", instructions: "Explore, defend the village and collect signals." });
+  assert.match(html, /const createGameRuntime = function createGameRuntime/);
+  assert.match(html, /runtime\.movePlayer/);
+  assert.match(html, /runtime\.collect\('signal-shard'/);
+  assert.match(html, /runtime\.completeQuest\('collect-signals'/);
+  assert.match(html, /runtime\.spawnNpc/);
+  assert.match(html, /runtime\.damagePlayer/);
+  assert.match(html, /Quest: /);
+});
+
+test("2D game prototype exposes safe local controls and remote multiplayer avatars", () => {
+  const html = createGameHtml({ mode: "topdown" });
+  assert.match(html, /NYX_GAME_LOCAL_INPUT/);
+  assert.match(html, /NYX_GAME_REMOTE_INPUT/);
+  assert.match(html, /NYX_GAME_REMOTE_LEAVE/);
+  assert.match(html, /moveRemotePlayers/);
+  assert.match(html, /remotePlayers\.set/);
+  const start = html.indexOf("<script>") + 8;
+  const end = html.indexOf("</script>", start);
+  assert.doesNotThrow(() => new Function(html.slice(start, end)), "2D multiplayer game script must parse");
+});
+
+test("Game Studio exposes a selectable 3D world mode and routes previews through WebGL", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /nyx-game-dimension/);
+  assert.match(workspace, /option value="3d">3D \/ WebGL/);
+  assert.match(workspace, /dimension==="3d"\?createGame3DHtml\(options\):createGameHtml\(options\)/);
+  assert.match(workspace, /requires3D:dimension==="3d"/);
+  assert.match(workspace, /Live input relay is wired to the standard 2D canvas and the 3D exploration starter/);
+});
+
+test("3D scene builder validates and edits reusable world objects", () => {
+  const initial = createGameSceneBlueprint({ biome: "volcanic", lighting: "night", objects: [{ id: "tree-a", type: "tree", x: 2, z: -4 }] });
+  assert.equal(initial.biome, "volcanic");
+  assert.equal(initial.lighting, "night");
+  const added = addGameSceneObject(initial, "crystal");
+  assert.equal(added.objects.length, 2);
+  assert.equal(added.objects[1].interactive, true);
+  const crystal = added.objects[1];
+  const moved = updateGameSceneObject(added, crystal.id, { x: 12, scaleY: 3 });
+  assert.equal(moved.objects[1].x, 12);
+  assert.equal(moved.objects[1].scaleY, 3);
+  const removed = removeGameSceneObject(moved, "tree-a");
+  assert.equal(removed.objects.length, 1);
+  const readded = addGameSceneObject(removed, "crystal");
+  assert.notEqual(readded.objects[0].id, readded.objects[1].id);
+  assert.equal(validateGameSceneBlueprint(removed).valid, true);
+});
+
+test("3D standalone build embeds biome, lighting, gravity and editable scene objects", () => {
+  const html = createGame3DHtml({
+    title: "Scene Builder Test",
+    scene: { biome: "alien", lighting: "sunset", gravity: 12, objects: [
+      { id: "tree", type: "tree", x: 4, y: 0, z: -8, color: "#4b9b62" },
+      { id: "tower", type: "building", x: -5, y: 0, z: -12, scaleX: 2, scaleY: 3, scaleZ: 2 }
+    ] }
+  });
+  assert.match(html, /"biome":"alien"/);
+  assert.match(html, /"lighting":"sunset"/);
+  assert.match(html, /"gravity":12/);
+  assert.match(html, /drawSceneObject/);
+  assert.match(html, /C\.scene\.objects/);
+  assert.match(html, /C\.scene\.gravity/);
+  const start = html.indexOf("<script>") + 8;
+  const end = html.indexOf("</script>", start);
+  assert.doesNotThrow(() => new Function(html.slice(start, end)));
+});
+
+test("Game Studio exposes editable scene builder controls in 3D mode", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /3D scene builder/);
+  assert.match(workspace, /nyx-scene-biome/);
+  assert.match(workspace, /nyx-scene-lighting/);
+  assert.match(workspace, /Object library/);
+  assert.match(workspace, /updateGameSceneObject/);
+  assert.match(workspace, /buildGame3DFile/);
+});
+
+test("3D game project specification preserves its editable scene blueprint", () => {
+  const scene = createGameSceneBlueprint({ biome: "desert", lighting: "night", objects: [{ id: "lamp-a", type: "lamp", x: 3, z: -7 }] });
+  const spec = createGameProjectSpec({ title: "Dune Quest", brief: "A 3D exploration game", requires3D: true, sceneBlueprint: scene });
+  assert.equal(spec.sceneBlueprint.biome, "desert");
+  assert.equal(spec.sceneBlueprint.lighting, "night");
+  assert.equal(spec.sceneBlueprint.objects[0].id, "lamp-a");
+});
+
+test("3D prototype includes scene collision and collectible interaction logic", () => {
+  const html = createGame3DHtml({ scene: { objects: [{ id: "wall", type: "building", x: 0, z: -4, solid: true }, { id: "gem", type: "crystal", x: 2, z: -8 }] } });
+  assert.match(html, /function collidesAt/);
+  assert.match(html, /collectedSceneObjects/);
+  assert.match(html, /object\.type==='crystal'\?'crystal-shard'/);
+  assert.match(html, /runtime\.collect\(/);
+});
+
+
+test("integrated game simulation coordinates physics, destructible worlds, NPC perception and bounded AI", () => {
+  const simulation=createGameSimulation({seed:"level-five-test",gravityY:0,fixedStep:1/60});
+  assert.equal(simulation.addBody({id:"player",x:0,y:1,z:0}).ok,true);
+  assert.equal(simulation.addBody({id:"wall",x:0,y:0,z:0,static:true}).ok,true);
+  assert.equal(simulation.addDestructible({id:"gate",maxHealth:20,fragments:2}).ok,true);
+  assert.equal(simulation.addAgent({id:"guard",position:{x:0,y:0,z:0},faction:"enemy"}).ok,true);
+  assert.equal(simulation.registerBehaviour("guard-brain",{root:"root",nodes:{root:{type:"condition",key:"hasTarget"}}}).ok,true);
+  const ai=simulation.runBehaviour("guard-brain",{target:true},{hasTarget:context=>context.target});
+  assert.equal(ai.status,"success");
+  const damage=simulation.damageObject("gate",25,"player");
+  assert.equal(damage.destroyed,true);
+  const frame=simulation.step(1/60,{guard:[{id:"player",position:{x:0,y:0,z:4},hostile:true}]});
+  assert.equal(frame.ok,true);
+  assert.equal(frame.tick,1);
+  assert.equal(frame.observations[0].state,"alert");
+  const snapshot=simulation.snapshot();
+  assert.equal(snapshot.schemaVersion,1);
+  assert.equal(snapshot.destructibleWorld.objects[0].state,"destroyed");
+  assert.ok(snapshot.physics.bodies.some(body=>body.id==="player"));
+  assert.ok(simulation.getEvents().some(event=>event.type==="world-object-destroyed"));
+});
+
+test("the core game runtime exposes the integrated simulation and standalone script", () => {
+  const runtime=createGameRuntime({seed:"runtime-simulation"});
+  const simulation=runtime.createSimulation({gravityY:0});
+  assert.equal(simulation.addBody({id:"runtime-player"}).ok,true);
+  assert.match(buildGameRuntimeScript(),/const createGameSimulation=/);
+});
+
+test("2D and 3D games respond to Play Station pause, resume and restart controls",()=>{
+ const twoD=createGameHtml({mode:"topdown"});
+ const threeD=createGame3DHtml({title:"Play Station 3D"});
+ for(const html of [twoD,threeD]){
+  assert.match(html,/NYX_GAME_PAUSE/);
+  assert.match(html,/NYX_GAME_RESUME/);
+  assert.match(html,/NYX_GAME_RESTART/);
+ }
+});
+
+
+test("3D standalone runtime streams deterministic terrain in bounded 16-cell chunks", () => {
+  const html = createGame3DHtml({ title: "Chunk Stream Test" });
+  assert.match(html, /runtime\.generateWorldChunk\(\{chunkX,chunkZ,size:chunkSize\}\)/);
+  assert.match(html, /chunkSize=16/);
+  assert.match(html, /terrainCache\.size>64/);
+  assert.match(html, /localZ\*chunk\.size\+localX/);
+  const start = html.indexOf("<script>") + 8;
+  const end = html.indexOf("</script>", start);
+  assert.doesNotThrow(() => new Function(html.slice(start, end)), "chunk-streaming 3D runtime must parse");
+});
+
+
+test("3D rig editor exposes quaternion, scale and normalized vertex influence authoring", async () => {
+  const editor = await readFile(new URL("../src/studios/Game3DRigEditor.jsx", import.meta.url), "utf8");
+  const skeleton = await readFile(new URL("../src/studios/Game3DSkeletonSystem.js", import.meta.url), "utf8");
+  assert.match(editor, /Quaternion/);
+  assert.match(editor, /Rest scale/);
+  assert.match(editor, /Vertex skin-weight authoring/);
+  assert.match(editor, /normalizeGame3DSkinWeights/);
+  assert.match(skeleton, /skinWeights/);
+});
+
+
+test("2D and 3D standalone games emit resumable progress and accept restored snapshots", () => {
+  const twoD = createGameHtml({ mode: "topdown" });
+  const threeD = createGame3DHtml({ title: "Resume World" });
+  for (const html of [twoD, threeD]) {
+    assert.match(html, /NYX_GAME_PROGRESS/);
+    assert.match(html, /NYX_GAME_RESTORE_PROGRESS/);
+    const start = html.indexOf("<script>") + 8;
+    const end = html.indexOf("</script>", start);
+    assert.doesNotThrow(() => new Function(html.slice(start, end)));
+  }
+  assert.match(twoD, /dimension:"2d"/);
+  assert.match(threeD, /dimension:'3d'/);
+});
+
+test("Play Station saves progress to the private project asset and restores it on launch", async () => {
+  const station = await readFile(new URL("../src/studios/PlayStation.jsx", import.meta.url), "utf8");
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  const progress = await readFile(new URL("../src/studios/GameProgress.js", import.meta.url), "utf8");
+  assert.match(station, /updateProjectAssetMetadata\(\{ assetId: game.id, metadata: \{ gameProgress: record \} \}\)/);
+  assert.match(station, /NYX_GAME_PROGRESS/);
+  assert.match(station, /NYX_GAME_RESTORE_PROGRESS/);
+  assert.match(station, /pagehide/);
+  assert.match(station, /Continue/);
+  assert.match(station, /refreshProjectAssetUrl/);
+  assert.match(station, /window\.localStorage\.setItem/);
+  assert.match(station, /pendingSync: true/);
+  assert.match(station, /Local progress found/);
+  assert.match(station, /window\.indexedDB/);
+  assert.match(station, /cacheGameHtml/);
+  assert.match(station, /readCachedGameHtml/);
+  assert.match(station, /navigator\.onLine === false/);
+  assert.match(station, /window\.addEventListener\("online", syncWhenOnline\)/);
+  assert.match(station, /fetch\(launchGame\.signedUrl\)/);
+  assert.match(station, /onLoad=\{restoreGameProgress\}/);
+  assert.match(station, /void persistGameProgress\(selected\)/);
+  assert.match(progress, /MAX_PROGRESS_BYTES/);
+  assert.match(progress, /normalizeGameProgress/);
+});
+
+
+test("2D and 3D standalone engines support configurable offline local co-op seats and gamepads", () => {
+  const twoD = createGameHtml({ mode: "topdown", localPlayers: 4 });
+  const threeD = createGame3DHtml({ title: "Local Party World", localPlayers: 4 });
+  for (const html of [twoD, threeD]) {
+    assert.match(html, /Offline local party: 4 player\(s\)/);
+    assert.match(html, /navigator\.getGamepads/);
+    assert.match(html, /localParty/);
+    const start = html.indexOf("<script>") + 8;
+    const end = html.indexOf("</script>", start);
+    assert.doesNotThrow(() => new Function(html.slice(start, end)));
+  }
+  assert.match(twoD, /"localPlayers":4/);
+  assert.match(threeD, /"localPlayers":4/);
+  assert.match(twoD, /ArrowLeft/);
+  assert.match(twoD, /"j","J"/);
+  assert.match(threeD, /TouchUp/);
+});
+
+test("offline local co-op player positions are included in saved progress", () => {
+  const twoD = createGameHtml({ mode: "topdown", localPlayers: 3 });
+  const threeD = createGame3DHtml({ localPlayers: 3 });
+  assert.match(twoD, /localPlayers:localParty\.map/);
+  assert.match(threeD, /localPlayers:localParty\.map/);
+  assert.match(threeD, /runtimeState:runtime\.save\(\)/);
+  assert.match(threeD, /runtime\.load\(p\.runtimeState\)/);
+  assert.match(twoD, /p\.localPlayers\.slice/);
+  assert.match(threeD, /p\.localPlayers\.slice/);
+});
+
+
+test("specialist board games support two local human players instead of forcing an AI rival", () => {
+  const html = createGameHtml({ mode: "board", localPlayers: 2 });
+  assert.match(html, /Local seats: 2/);
+  assert.match(html, /activeMark/);
+  assert.match(html, /NYX_GAME_PROGRESS/);
+  assert.match(html, /NYX_GAME_RESTORE_PROGRESS/);
+  assert.match(html, /specialistState/);
+  assert.match(html, /C\.localPlayers>=2/);
+  assert.match(html, /Player \"\+\(activeMark===\"X\"\?1:2\)/);
+  const start = html.indexOf("<script>") + 8;
+  const end = html.indexOf("</script>", start);
+  assert.doesNotThrow(() => new Function(html.slice(start, end)));
+});
+
+test("2D online player one relays gamepad input and preserves touch controls in local co-op", () => {
+  const html = createGameHtml({ mode: "topdown", localPlayers: 4 });
+  assert.match(html, /const gamepadNetworkKeys=new Set\(\)/);
+  assert.match(html, /emitNetworkKey\(key,true,"gamepad"\)/);
+  assert.match(html, /emitNetworkKey\(key,false,"gamepad"\)/);
+  assert.match(html, /source==="keyboard"&&C\.localPlayers>1/);
+  assert.match(html, /emitNetworkKey\(key,true,"touch"\)/);
+});
+
+test("Game Studio uses a host-authorized LiveKit admin endpoint for SFU participant removal", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  const admin = await readFile(new URL("../supabase/functions/nyx-livekit-admin/index.ts", import.meta.url), "utf8");
+  assert.match(workspace, /supabase\.functions\.invoke\("nyx-livekit-admin"/);
+  assert.match(workspace, /Viewer removed from the SFU and hidden locally/);
+  assert.match(admin, /HOST_ONLY_ACTION/);
+  assert.match(admin, /roomService\.removeParticipant\(roomCode, targetUserId\)/);
+});
+
+test("Game Studio publishing targets and monetization selections feed the saved distribution plan", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  const spec = createGameProjectSpec({ title: "Cross Platform Quest", targetPlatforms: ["browser", "android", "windows"], monetization: ["premium purchase", "optional purchases"] });
+  const plan = buildGamePublishingPlan(spec);
+  assert.match(workspace, /nyx-game-publish-platforms/);
+  assert.match(workspace, /targetPlatforms,monetization/);
+  assert.match(plan, /itch\.io/);
+  assert.match(plan, /Google Play/);
+  assert.match(plan, /Steam/);
+  assert.match(plan, /premium purchase/);
+  assert.match(plan, /optional purchases/);
+});
+
+test("LiveKit client code is lazy-loaded only when a live stream is started", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.doesNotMatch(workspace, /import \{ createGameLiveKitAdapter \} from/);
+  assert.match(workspace, /await import\("\.\/GameLiveKitAdapter\.js"\)/);
+  assert.match(workspace, /liveStreamSetupRef/);
+});
+
+test("streaming audience targets select SFU infrastructure instead of imposing a four-viewer product cap", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  const twelveWithoutSfu = planGameStreamTopology({ audience: "private", requestedViewers: 12, sfuAvailable: false });
+  const twelveWithSfu = planGameStreamTopology({ audience: "private", requestedViewers: 12, sfuAvailable: true });
+  assert.equal(twelveWithoutSfu.mode, "infrastructure-required");
+  assert.deepEqual(twelveWithoutSfu.required, ["SFU"]);
+  assert.equal(twelveWithSfu.mode, "sfu");
+  assert.match(workspace, /nyx-game-stream-viewers/);
+  assert.match(workspace, /streamPlan\.requiresInfrastructure/);
+  assert.match(workspace, /NYX has no fixed viewer ceiling/);
 });

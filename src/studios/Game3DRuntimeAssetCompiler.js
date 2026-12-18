@@ -1,0 +1,390 @@
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { OBJLoader } from "three/examples/jsm/loaders/OBJLoader.js";
+import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
+import { createGame3DSkeleton, sampleGame3DSkeletonClip } from "./Game3DSkeletonSystem.js";
+
+export const GAME_3D_RUNTIME_BUNDLE_LIMIT_BYTES = 12 * 1024 * 1024;
+const MAX_ASSET_BYTES = 256 * 1024 * 1024;
+const MAX_MESHES_PER_ASSET = 32;
+const MAX_VERTICES_PER_ASSET = 100000;
+const MAX_ANIMATION_CLIPS = 4;
+const MAX_ANIMATION_FRAMES = 30;
+const MAX_ANIMATION_VERTEX_SAMPLES = 220000;
+const MAX_ANIMATION_SECONDS = 12;
+const MAX_ANIMATION_FPS = 15;
+
+const clean = (value, max = 160) => String(value ?? "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, max);
+const extensionOf = name => (String(name || "").split(".").pop() || "").toLowerCase();
+
+function encodeFloat32(values) {
+  const bytes = new Uint8Array(values.buffer, values.byteOffset, values.byteLength);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(bytes.length, offset + chunkSize)));
+  }
+  return btoa(binary);
+}
+
+function materialColor(mesh) {
+  const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+  if (material?.color?.isColor) return "#" + material.color.getHexString();
+  return "#b8a0d8";
+}
+
+function meshVertexCount(mesh) {
+  const position = mesh.geometry?.getAttribute?.("position");
+  if (!position) return 0;
+  const index = mesh.geometry.index;
+  return index ? index.count : position.count;
+}
+
+function extractMeshVertices(mesh, normalizationMatrix) {
+  const geometry = mesh.geometry;
+  if (mesh.isSkinnedMesh) mesh.skeleton?.update?.();
+  const position = geometry?.getAttribute?.("position");
+  if (!position) return null;
+  const index = geometry.index;
+  const count = index ? index.count : position.count;
+  const triangleCount = count - (count % 3);
+  if (!triangleCount) return null;
+  const output = new Float32Array(triangleCount * 3);
+  const vertex = new THREE.Vector3();
+  for (let offset = 0; offset < triangleCount; offset++) {
+    const vertexIndex = index ? index.getX(offset) : offset;
+    if (typeof mesh.getVertexPosition === "function") mesh.getVertexPosition(vertexIndex, vertex);
+    else vertex.fromBufferAttribute(position, vertexIndex);
+    vertex.applyMatrix4(mesh.matrixWorld).applyMatrix4(normalizationMatrix);
+    output[offset * 3] = vertex.x;
+    output[offset * 3 + 1] = vertex.y;
+    output[offset * 3 + 2] = vertex.z;
+  }
+  return output;
+}
+
+export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings = [], meshIndex = null) {
+  if (!mesh?.isSkinnedMesh || !mesh.skeleton?.bones?.length) return { applied: false, reason: "MESH_NOT_SKINNED" };
+  const rig = (Array.isArray(rigs) ? rigs : []).find(item =>
+    item?.meshBinding?.assetId === assetId &&
+    (Number.isInteger(item.meshBinding.meshIndex) ? item.meshBinding.meshIndex === meshIndex : (!item.meshBinding.meshName || item.meshBinding.meshName === mesh.name || item.meshBinding.meshName === mesh.parent?.name || /\.(gltf|glb)$/i.test(item.meshBinding.meshName)))
+  );
+  if (!rig) return { applied: false, reason: "NO_BOUND_RIG" };
+  const position = mesh.geometry?.getAttribute?.("position");
+  if (!position) return { applied: false, reason: "POSITION_ATTRIBUTE_MISSING" };
+  const rigBoneNames = new Map((rig.bones || []).map(bone => [bone.id, String(bone.name || bone.id).toLowerCase()]));
+  const rigBonesByName = new Map((rig.bones || []).map(bone => [String(bone.name || bone.id).toLowerCase(), bone]));
+  const meshBoneIndices = new Map(mesh.skeleton.bones.map((bone, index) => [String(bone.name || "").toLowerCase(), index]));
+  let restApplied = 0;
+  for (const bone of mesh.skeleton.bones) {
+    const source = rigBonesByName.get(String(bone.name || "").toLowerCase());
+    if (!source?.rest) continue;
+    const rest = source.rest;
+    if (rest.translation) bone.position.set(rest.translation.x, rest.translation.y, rest.translation.z);
+    if (rest.rotation) bone.quaternion.set(rest.rotation.x, rest.rotation.y, rest.rotation.z, rest.rotation.w);
+    if (rest.scale) bone.scale.set(rest.scale.x, rest.scale.y, rest.scale.z);
+    bone.updateMatrix();
+    restApplied++;
+  }
+  if (restApplied) {
+    mesh.updateWorldMatrix?.(true, true);
+    mesh.skeleton.calculateInverses();
+    mesh.skeleton.update();
+    warnings.push(mesh.name + ": " + restApplied + " creator rig rest transform(s) applied to the imported skeleton.");
+  }
+  if (!Array.isArray(rig.skinWeights) || !rig.skinWeights.length) return { applied: false, restApplied, reason: "NO_CUSTOM_WEIGHTS" };
+  const indices = new Uint16Array(position.count * 4);
+  const weights = new Float32Array(position.count * 4);
+  const originalIndices = mesh.geometry.getAttribute("skinIndex");
+  const originalWeights = mesh.geometry.getAttribute("skinWeight");
+  let mappedVertices = 0;
+  let preservedVertices = 0;
+  for (let vertexIndex = 0; vertexIndex < position.count; vertexIndex++) {
+    const influences = (rig.skinWeights[vertexIndex] || []).slice(0, 4);
+    const valid = influences.map(item => ({
+      boneIndex: meshBoneIndices.get(rigBoneNames.get(item.boneId) || String(item.boneId || "").toLowerCase()),
+      weight: Math.max(0, Number(item.weight) || 0)
+    })).filter(item => Number.isInteger(item.boneIndex) && item.weight > 0);
+    const total = valid.reduce((sum, item) => sum + item.weight, 0);
+    if (!total) {
+      // A creator may paint only selected vertices. Keep the imported glTF/FBX
+      // influences everywhere else instead of silently making those vertices rigid.
+      if (originalIndices && originalWeights) {
+        let originalTotal = 0;
+        for (let influence = 0; influence < 4; influence++) {
+          const offset = vertexIndex * 4 + influence;
+          const boneIndex = Number(originalIndices.getComponent(vertexIndex, influence));
+          const weight = Math.max(0, Number(originalWeights.getComponent(vertexIndex, influence)) || 0);
+          if (Number.isInteger(boneIndex) && boneIndex >= 0 && boneIndex < mesh.skeleton.bones.length && weight > 0) {
+            indices[offset] = boneIndex;
+            weights[offset] = weight;
+            originalTotal += weight;
+          }
+        }
+        if (originalTotal > 0) {
+          for (let influence = 0; influence < 4; influence++) weights[vertexIndex * 4 + influence] /= originalTotal;
+          preservedVertices++;
+        }
+      }
+      continue;
+    }
+    mappedVertices++;
+    valid.forEach((item, index) => {
+      indices[vertexIndex * 4 + index] = item.boneIndex;
+      weights[vertexIndex * 4 + index] = item.weight / total;
+    });
+  }
+  if (!mappedVertices) {
+    warnings.push(mesh.name + ": custom rig weights did not match the imported skeleton bone names.");
+    return { applied: false, restApplied, reason: "BONE_NAME_MAPPING_FAILED" };
+  }
+  mesh.geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(indices, 4));
+  mesh.geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
+  mesh.skeleton.update();
+  warnings.push(mesh.name + ": custom rig weights applied to " + mappedVertices + " vertices; " + preservedVertices + " untouched vertices retained their imported skin weights before animation baking.");
+  return { applied: true, restApplied, mappedVertices, preservedVertices, vertexCount: position.count };
+}
+
+function createRetargetedAnimationClips(root, assetId, rigs = [], warnings = []) {
+  const clips = [];
+  for (const rawRig of Array.isArray(rigs) ? rigs : []) {
+    if (rawRig?.meshBinding?.assetId !== assetId || !Array.isArray(rawRig.retargetedClips)) continue;
+    const rig = createGame3DSkeleton(rawRig);
+    const boneNames = new Map(rig.bones.map(bone => [bone.id, bone.name || bone.id]));
+    for (const source of rig.retargetedClips) {
+      const sourceTracks = Array.isArray(source.tracks) ? source.tracks : [];
+      const trackKeys = new Set(sourceTracks.map(track => (track.boneId || track.target) + ":" + track.property));
+      const duration = Math.max(0.0001, Math.min(12, Number(source.duration) || 1));
+      const frameCount = Math.max(2, Math.min(30, Math.ceil(duration * 15) + 1));
+      const fps = (frameCount - 1) / duration;
+      const times = Array.from({ length: frameCount }, (_, index) => index / fps);
+      const sampled = times.map(time => sampleGame3DSkeletonClip(rig, source, time).pose);
+      const tracks = [];
+      for (const bone of rig.bones) {
+        const node = root.getObjectByName(bone.name || bone.id);
+        if (!node) continue;
+        if (trackKeys.has(bone.id + ":translation")) {
+          const values = sampled.flatMap(pose => { const value = pose.bones[bone.id].translation; return [value.x, value.y, value.z]; });
+          tracks.push(new THREE.VectorKeyframeTrack((bone.name || bone.id) + ".position", times, values));
+        }
+        if (trackKeys.has(bone.id + ":rotation")) {
+          const values = sampled.flatMap(pose => { const value = pose.bones[bone.id].rotation; return [value.x, value.y, value.z, value.w]; });
+          tracks.push(new THREE.QuaternionKeyframeTrack((bone.name || bone.id) + ".quaternion", times, values));
+        }
+        if (trackKeys.has(bone.id + ":scale")) {
+          const values = sampled.flatMap(pose => { const value = pose.bones[bone.id].scale; return [value.x, value.y, value.z]; });
+          tracks.push(new THREE.VectorKeyframeTrack((bone.name || bone.id) + ".scale", times, values));
+        }
+      }
+      if (tracks.length) clips.push(new THREE.AnimationClip(clean(source.name || source.id || "Retargeted Animation", 120), duration, tracks));
+      else warnings.push((source.name || source.id || "Retargeted clip") + ": no target bones matched the imported model.");
+    }
+  }
+  return clips;
+}
+
+function createNormalizationMatrix(root) {
+  root.updateMatrixWorld(true);
+  const bounds = new THREE.Box3().setFromObject(root);
+  if (bounds.isEmpty()) return new THREE.Matrix4();
+  const size = bounds.getSize(new THREE.Vector3());
+  const center = bounds.getCenter(new THREE.Vector3());
+  const scale = 2 / Math.max(size.x, size.y, size.z, 0.0001);
+  return new THREE.Matrix4()
+    .makeScale(scale, scale, scale)
+    .multiply(new THREE.Matrix4().makeTranslation(-center.x, -bounds.min.y, -center.z));
+}
+
+function makeAssetURLMap(assets) {
+  const urls = new Map();
+  for (const item of assets) {
+    const file = item?.file;
+    if (!file || typeof file.name !== "string" || typeof URL?.createObjectURL !== "function") continue;
+    if (!urls.has(file.name)) urls.set(file.name, URL.createObjectURL(file));
+  }
+  return urls;
+}
+
+async function parseAssetRoot(item, manager) {
+  const file = item?.file;
+  if (!file || typeof file.arrayBuffer !== "function") throw new Error("The original uploaded file is unavailable.");
+  if (Number(file.size || 0) > MAX_ASSET_BYTES) throw new Error("The model exceeds the 256 MB importer limit.");
+  const extension = extensionOf(file.name || item.filename);
+  const buffer = await file.arrayBuffer();
+  if (extension === "glb" || extension === "gltf") {
+    const loader = new GLTFLoader(manager);
+    const gltf = await new Promise((resolve, reject) => loader.parse(buffer, "", resolve, reject));
+    return { root: gltf.scene, animations: gltf.animations || [], format: extension };
+  }
+  if (extension === "obj") {
+    const loader = new OBJLoader(manager);
+    const text = typeof file.text === "function" ? await file.text() : new TextDecoder().decode(buffer);
+    return { root: loader.parse(text), animations: [], format: extension };
+  }
+  if (extension === "fbx") {
+    const root = new FBXLoader(manager).parse(buffer, "");
+    return { root, animations: root.animations || [], format: extension };
+  }
+  throw new Error("Standalone 3D exports currently support GLB, glTF, OBJ and FBX source files.");
+}
+
+/**
+ * Converts creator-imported 3D assets into a compact, self-contained mesh bundle.
+ * Geometry is transformed to a normalized local space and skeletal/morph
+ * animation is baked into vertex frames so the exported HTML game has no CDN,
+ * remote asset or runtime importer dependency.
+ */
+export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
+  const source = Array.isArray(assets) ? assets : [];
+  const bundleLimit = Math.max(1024 * 1024, Math.min(GAME_3D_RUNTIME_BUNDLE_LIMIT_BYTES, Number(options.maxBundleBytes) || GAME_3D_RUNTIME_BUNDLE_LIMIT_BYTES));
+  const urls = makeAssetURLMap(source);
+  const manager = new THREE.LoadingManager();
+  manager.setURLModifier(url => {
+    if (/^(data:|blob:|https?:)/i.test(url)) return url;
+    const name = decodeURIComponent(url.split(/[?#]/)[0].split("/").pop() || "");
+    return urls.get(name) || url;
+  });
+  const output = [];
+  const errors = [];
+  const warnings = [];
+  let estimatedBytes = 0;
+
+  try {
+    for (const item of source) {
+      const file = item?.file;
+      if (!file) continue;
+      const filename = clean(item.filename || file.name || "model", 240);
+      const id = clean(item.id || filename, 120);
+      try {
+        const parsed = await parseAssetRoot(item, manager);
+        const root = parsed.root;
+        if (!root) throw new Error("The importer returned no scene.");
+        root.updateMatrixWorld(true);
+        const meshes = [];
+        root.traverse(object => {
+          if (object?.isMesh && object.geometry?.getAttribute?.("position")) meshes.push(object);
+        });
+        for (let meshIndex = 0; meshIndex < meshes.length; meshIndex++) applyGame3DRigWeightsToMesh(meshes[meshIndex], id, options.rigs || [], warnings, meshIndex);
+        if (!meshes.length) throw new Error("No renderable triangle meshes were found.");
+        if (meshes.length > MAX_MESHES_PER_ASSET) throw new Error("The model contains too many separate meshes for a standalone browser build.");
+        const vertexTotal = meshes.reduce((sum, mesh) => sum + meshVertexCount(mesh), 0);
+        if (vertexTotal > MAX_VERTICES_PER_ASSET) throw new Error("The model exceeds the 100,000-vertex standalone export budget. Reduce its polygon count and re-import.");
+        const normalization = createNormalizationMatrix(root);
+        const records = meshes.map((mesh, index) => {
+          const vertices = extractMeshVertices(mesh, normalization);
+          if (!vertices) return null;
+          return {
+            name: clean(mesh.name || "Mesh " + (index + 1), 120),
+            vertexCount: vertices.length / 3,
+            color: materialColor(mesh),
+            vertices: encodeFloat32(vertices),
+            animations: []
+          };
+        });
+        if (records.some(record => !record)) throw new Error("One or more model meshes do not contain triangle geometry.");
+        const totalVertices = records.reduce((sum, mesh) => sum + mesh.vertexCount, 0);
+        let remainingAnimationSamples = MAX_ANIMATION_VERTEX_SAMPLES;
+        const retargetedClips = createRetargetedAnimationClips(root, id, options.rigs || [], warnings);
+        const clips = [...(parsed.animations || []), ...retargetedClips].slice(0, MAX_ANIMATION_CLIPS);
+        for (let clipIndex = 0; clipIndex < clips.length; clipIndex++) {
+          const clip = clips[clipIndex];
+          if (!clip || !Number.isFinite(Number(clip.duration)) || clip.duration <= 0) continue;
+          const availableFrames = Math.min(MAX_ANIMATION_FRAMES, Math.floor(remainingAnimationSamples / Math.max(1, totalVertices)));
+          if (availableFrames < 2) {
+            warnings.push(filename + ": animation baking stopped at the safe vertex-frame budget.");
+            break;
+          }
+          const duration = Math.min(MAX_ANIMATION_SECONDS, Number(clip.duration), (availableFrames - 1) / MAX_ANIMATION_FPS);
+          const frameCount = Math.max(2, Math.min(availableFrames, Math.ceil(duration * MAX_ANIMATION_FPS) + 1));
+          const fps = (frameCount - 1) / duration;
+          const framesByMesh = records.map(() => []);
+          root.updateMatrixWorld(true);
+          const animatable = [];
+          root.traverse(object => {
+            if (object?.position && object?.quaternion && object?.scale) animatable.push({
+              object,
+              position: object.position.clone(),
+              quaternion: object.quaternion.clone(),
+              scale: object.scale.clone(),
+              morph: Array.isArray(object.morphTargetInfluences) ? [...object.morphTargetInfluences] : null
+            });
+          });
+          const samplers = (clip.tracks || []).map(track => ({ track, interpolant: track.createInterpolant?.() })).filter(item => item.interpolant);
+          for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
+            const sampleTime = Math.min(duration, frameIndex / fps);
+            for (const base of animatable) {
+              base.object.position.copy(base.position);
+              base.object.quaternion.copy(base.quaternion);
+              base.object.scale.copy(base.scale);
+              if (base.morph && base.object.morphTargetInfluences) base.object.morphTargetInfluences.splice(0, base.object.morphTargetInfluences.length, ...base.morph);
+            }
+            for (const sampler of samplers) {
+              const name = String(sampler.track.name || "");
+              const split = name.lastIndexOf(".");
+              if (split < 0) continue;
+              const objectName = name.slice(0, split);
+              const property = name.slice(split + 1);
+              const object = root.getObjectByName(objectName) || root.getObjectByProperty?.("uuid", objectName) || (!objectName ? root : null);
+              if (!object) continue;
+              const value = sampler.interpolant.evaluate(sampleTime);
+              if (property === "position") object.position.fromArray(value);
+              else if (property === "quaternion") object.quaternion.fromArray(value).normalize();
+              else if (property === "scale") object.scale.fromArray(value);
+              else {
+                const morph = property.match(/^morphTargetInfluences\[(\d+)\]$/);
+                if (morph && object.morphTargetInfluences) object.morphTargetInfluences[Number(morph[1])] = Number(value[0]);
+              }
+            }
+            root.updateMatrixWorld(true);
+            for (const mesh of meshes) if (mesh.isSkinnedMesh) mesh.skeleton?.update?.();
+            for (let meshIndex = 0; meshIndex < meshes.length; meshIndex++) {
+              const vertices = extractMeshVertices(meshes[meshIndex], normalization);
+              if (vertices && framesByMesh[meshIndex]) framesByMesh[meshIndex].push(encodeFloat32(vertices));
+            }
+          }
+          for (let meshIndex = 0; meshIndex < records.length; meshIndex++) {
+            if (framesByMesh[meshIndex].length > 1) records[meshIndex].animations.push({
+              name: clean(clip.name || "Animation " + (clipIndex + 1), 120),
+              duration,
+              fps,
+              frames: framesByMesh[meshIndex]
+            });
+          }
+          remainingAnimationSamples -= frameCount * totalVertices;
+        }
+        const asset = {
+          id,
+          filename,
+          format: parsed.format,
+          vertexCount: totalVertices,
+          meshCount: records.length,
+          animated: records.some(mesh => mesh.animations.length > 0),
+          meshes: records
+        };
+        const serializedSize = records.reduce((sum, mesh) => sum + mesh.vertices.length + mesh.animations.reduce((n, animation) => n + animation.frames.reduce((m, frame) => m + frame.length, 0), 0), 0);
+        estimatedBytes += Math.ceil(serializedSize * 0.75);
+        if (estimatedBytes > bundleLimit) throw new Error("The combined standalone model bundle exceeds " + Math.round(bundleLimit / (1024 * 1024)) + " MB. Reduce model detail or export fewer models.");
+        output.push(asset);
+        const hasTextures = meshes.some(mesh => {
+          const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          return materials.some(material => material?.map || material?.normalMap || material?.roughnessMap || material?.metalnessMap);
+        });
+        if (hasTextures) warnings.push(filename + ": texture maps are simplified to material base colours in the standalone runtime; the editor preview retains the full materials.");
+      } catch (error) {
+        errors.push({ id, filename, reason: String(error?.message || error || "Model compilation failed.").slice(0, 400) });
+      }
+    }
+  } finally {
+    for (const url of urls.values()) URL.revokeObjectURL(url);
+  }
+
+  return {
+    version: 1,
+    assets: output,
+    assetCount: output.length,
+    errors,
+    warnings,
+    estimatedBytes,
+    ready: output.length > 0 && errors.length === 0
+  };
+}

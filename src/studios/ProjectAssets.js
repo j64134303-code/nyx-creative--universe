@@ -114,8 +114,8 @@ export async function saveProjectAsset({
   return data;
 }
 
-/** Create a fresh short-lived URL for a private project asset by its saved record ID. */
-export async function refreshProjectAssetSignedUrl(asset) {
+/** Create a fresh short-lived URL for any private project asset by its saved record ID. */
+export async function refreshProjectAssetUrl(asset) {
   if (!asset?.id) throw new Error("A saved project asset is required to refresh its secure URL.");
   const user = await getOwner();
   const { data: record, error: lookupError } = await supabase
@@ -124,16 +124,21 @@ export async function refreshProjectAssetSignedUrl(asset) {
     .eq("id", asset.id)
     .eq("user_id", user.id)
     .maybeSingle();
-  if (lookupError || !record) throw new Error("NYX could not verify the saved character reference in Project Files.");
+  if (lookupError || !record) throw new Error("NYX could not verify access to this saved project asset.");
   await assertProjectOwner(record.project_id, user.id);
-  if (record.asset_type !== "image") throw new Error("The selected character reference is not a saved image.");
   const { data: signed, error: signedError } = await supabase.storage
     .from(record.storage_bucket || BUCKET)
     .createSignedUrl(record.storage_path, 60 * 10);
   if (signedError || !signed?.signedUrl) {
-    throw new Error("NYX could not create a fresh secure URL for the saved character image: " + (signedError?.message || "signed URL unavailable"));
+    throw new Error("NYX could not create a fresh secure URL for this saved project asset: " + (signedError?.message || "signed URL unavailable"));
   }
   return { ...record, signedUrl: signed.signedUrl };
+}
+
+export async function refreshProjectAssetSignedUrl(asset) {
+  const refreshed = await refreshProjectAssetUrl(asset);
+  if (refreshed.asset_type !== "image") throw new Error("The selected character reference is not a saved image.");
+  return refreshed;
 }
 
 export async function listProjectAssets({ projectId, studioId } = {}) {
@@ -382,3 +387,35 @@ export async function verifyPlayableVideoBlob(blob) {
   finally { URL.revokeObjectURL(url); }
 }
 
+
+
+/** Update metadata on an existing private project asset after verifying ownership. */
+export async function updateProjectAssetMetadata({ assetId, metadata = {} } = {}) {
+  if (!assetId || !metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
+    throw new Error("A saved asset and valid metadata update are required.");
+  }
+  const user = await getOwner();
+  const { data: existing, error: lookupError } = await supabase
+    .from("nyx_project_assets")
+    .select("id, project_id, metadata")
+    .eq("id", assetId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (lookupError || !existing) {
+    throw new Error("NYX could not verify access to this saved game.");
+  }
+  await assertProjectOwner(existing.project_id, user.id);
+  const nextMetadata = { ...(existing.metadata || {}), ...metadata };
+  const { data, error } = await supabase
+    .from("nyx_project_assets")
+    .update({ metadata: nextMetadata })
+    .eq("id", assetId)
+    .eq("project_id", existing.project_id)
+    .eq("user_id", user.id)
+    .select("*")
+    .single();
+  if (error || !data) {
+    throw new Error(error?.message || "NYX could not save the game release status.");
+  }
+  return data;
+}

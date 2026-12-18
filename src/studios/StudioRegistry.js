@@ -100,24 +100,32 @@ export const STUDIO_REGISTRY = [
     id: "games",
     name: "Game Development Studio",
     category: "Interactive Production",
-    purpose: "Design and develop interactive games and experiences.",
+    purpose: "Lead end-to-end creation of games and interactive entertainment across genres, scales, worlds and platforms. Turn movies, television series, songs, music videos, documentaries, books, real histories, dreams and original imaginations into playable experiences. Accept natural-language ideas, invent missing mechanics and coordinate specialist studios only when the project genuinely needs them.",
     capabilities: [
-      "Game concepts",
-      "Game mechanics",
-      "Level design",
-      "Character development",
-      "Dialogue and quests",
-      "Development planning"
+      "Broad genre creation: action, adventure, open-world, RPG, shooter, tactical combat, survival, horror, stealth, racing, sports, simulation, strategy, sandbox, puzzle, rhythm, music, mystery, detective, fighting, management, life simulation, cooperative and multiplayer",
+      "Creative Adaptation & Imagination: transform movies, television series, songs, music videos, documentaries, books, comics, podcasts, historical events, artwork, dreams and creator imaginations into playable games",
+      "Adaptation directions: interactive retellings, expanded universes, alternate timelines, play-as-character, survival under source-world rules, investigations, rhythm experiences, educational simulations and original inspired-by worlds",
+      "Translate source themes, tone, emotional arcs, facts and creator intent into player roles, world rules, scenes, choices, objectives, mechanics and multiple endings",
+      "Interactive entertainment: cinematic games, interactive films, episodic series, song-driven experiences, fictional-universe adaptations and experimental formats",
+      "World and level design: cities, interiors, landscapes, islands, planets, dungeons, arenas, streaming worlds and interactive ecosystems",
+      "Characters and creatures: player characters, NPCs, animals, monsters, aliens, personalities, relationships, AI behaviours and progression",
+      "Creative assets: fictional weapons, equipment, vehicles, aircraft, ships, props, architecture, clothing, UI, effects, 2D art, 3D models, materials, rigging and animation",
+      "Game systems: movement, combat, stealth, survival, crafting, physics, destruction, dialogue, branching choices, quests, missions, inventory, economies, save systems and accessibility",
+      "Engineering: game architecture, engine selection, scripting, rendering, input, physics, AI, networking, optimization, automated checks and platform packaging",
+      "Delivery: separate playable preview, keyboard/touch/controller instructions, installation guide, release notes, project files and platform-specific export",
+      "Commercialization: store research, publishing checklists, store-page copy, screenshots, trailers, pricing models, DLC planning, launch campaigns and verified sales analytics"
     ],
     research: [
-      "Game genres",
-      "Player audiences",
-      "Gameplay references",
-      "Market trends",
-      "Technical requirements"
+      "Genre conventions and player expectations",
+      "Game engines, rendering and platform requirements",
+      "Audience and market research",
+      "Comparable releases and current storefront requirements",
+      "Licensing, third-party assets and adaptation permissions",
+      "Source-specific research and fact checks for documentaries and history; theme and mood analysis for songs; adaptation-rights checks for protected movies, series, books and music",
+      "Accessibility, age ratings, privacy and monetization rules"
     ],
-    collaborators: ["characters", "animation", "music", "audio"],
-    production: "Includes a playable 2D HTML5 Canvas starter-game engine with touch/keyboard controls, four templates, standalone HTML export and project storage. Complex 3D games, large worlds and store builds require a compatible game engine."
+    collaborators: ["characters", "animation", "music", "audio", "books", "voice", "film", "marketing", "research"],
+    production: "Owns the full game project from concept through testing, playable delivery and publishing preparation. The built-in HTML5 Canvas path can create browser prototypes; 3D, large-world, online multiplayer, native mobile/desktop and console releases require compatible engine adapters, SDKs, infrastructure and verified builds. Never label a design document or 2D prototype as a finished 3D/native release. Every deliverable includes player instructions and a publishing handoff; actual marketplace submission requires creator authorization and platform accounts."
   },
   {
     id: "marketing",

@@ -34,6 +34,7 @@ import EngineConnectionsPanel from "./components/EngineConnectionsPanel";
 import AttachmentPicker from "./components/AttachmentPicker";
 import { uploadMessageAttachments, attachmentDisplay } from "./lib/MessageAttachments";
 import { saveProjectAsset, importDirectVideoUrl } from "./studios/ProjectAssets";
+import PlayStation from "./studios/PlayStation";
 
 class StudioWorkspaceErrorBoundary extends React.Component {
   constructor(props) {
@@ -89,6 +90,7 @@ const NAVIGATION = [
   { name: "Home", page: "home", icon: House },
   { name: "Reels", page: "reels", icon: Film },
   { name: "Studios", page: "studio", icon: MenuIcon },
+  { name: "Play", page: "play", icon: Gamepad2 },
   { name: "Account", page: "account", icon: CircleUserRound }
 ];
 
@@ -1475,6 +1477,13 @@ export default function App() {
             ))}
           </div>
         </section>
+      ) : page === "play" ? (
+        <PlayStation
+          user={user}
+          projects={savedProjects}
+          activeProjectId={activeSharedProjectId}
+          onNavigate={navigate}
+        />
       ) : page === "reels" ? (
         <section className="nyx-page-content">
           <div className="nyx-page-title">
