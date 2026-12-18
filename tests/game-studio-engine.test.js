@@ -74,6 +74,16 @@ test("3D browser engine exports a standalone WebGL prototype with mobile control
   const cube = html.match(/const cube=new Float32Array\(\[([^\]]+)\]\)/);
   assert.equal(cube?.[1].split(",").length, 108, "3D cube must contain 36 triangle vertices");
   assert.match(html, /drawArrays\(gl\.TRIANGLES,0,36\)/);
+  assert.match(html, /cameraYaw/);
+  assert.match(html, /cameraPitch/);
+  assert.match(html, /cameraDistance/);
+  assert.match(html, /canvas\.addEventListener\('pointermove'/);
+  assert.match(html, /playerVelocityY/);
+  assert.match(html, /NYX_GAME_LOCAL_INPUT/);
+  assert.match(html, /NYX_GAME_REMOTE_INPUT/);
+  assert.match(html, /NYX_GAME_REMOTE_LEAVE/);
+  assert.match(html, /Drag the world to orbit the camera/);
+
   const scriptStart = html.indexOf("<script>") + 8;
   const scriptEnd = html.indexOf("</script>", scriptStart);
   const script = html.slice(scriptStart, scriptEnd);
