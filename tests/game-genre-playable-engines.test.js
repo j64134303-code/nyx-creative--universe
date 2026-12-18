@@ -4,10 +4,10 @@ import { GAME_MODES, createGameHtml } from "../src/studios/GameStudioEngine.js";
 import { SPECIALIZED_GAME_MODES, createSpecializedGameHtml } from "../src/studios/GameGenrePlayableEngines.js";
 
 test("specialist genres are exposed as selectable playable game modes", () => {
-  for (const id of ["racing", "puzzle", "tower-defense", "stealth", "tactical", "rhythm"]) {
+  for (const id of ["racing", "puzzle", "tower-defense", "stealth", "tactical", "rhythm", "investigation"]) {
     assert.ok(GAME_MODES.some(mode => mode.id === id), "missing playable mode " + id);
   }
-  assert.equal(SPECIALIZED_GAME_MODES.length, 9);
+  assert.equal(SPECIALIZED_GAME_MODES.length, 10);
 });
 
 test("racing mode exports a standalone driving game with steering, acceleration and lap scoring", () => {
@@ -71,4 +71,15 @@ test("management, board and fighting engines expose playable state and actions",
   assert.match(fighting, /Attack/);
   assert.match(fighting, /Guard/);
   assert.match(fighting, /Duel won/);
+});
+
+test("investigation mode creates a playable case with locations, evidence, interviews and deductions", () => {
+  const html = createGameHtml({ title: "A Case in the Rain", mode: "investigation", instructions: "Solve the murder." });
+  assert.match(html, /<!doctype html>/i);
+  assert.match(html, /The Crime Scene/);
+  assert.match(html, /Collect evidence/);
+  assert.match(html, /Question suspect/);
+  assert.match(html, /Make final accusation/);
+  assert.match(html, /CASE SOLVED/);
+  assert.match(html, /Restart case/);
 });
