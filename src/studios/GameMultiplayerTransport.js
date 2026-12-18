@@ -22,6 +22,7 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
       .on("broadcast", { event: "game-input" }, message => onEvent({ type: "game-input", payload: message.payload }))
       .on("broadcast", { event: "room-created" }, message => onEvent({ type: "room-created", payload: message.payload }))
       .on("broadcast", { event: "stream-signal" }, message => onEvent({ type: "stream-signal", payload: message.payload }))
+      .on("broadcast", { event: "stream-chat" }, message => onEvent({ type: "stream-chat", payload: message.payload }))
       .subscribe(state => status(state === "SUBSCRIBED" ? "Online room connected" : "Realtime: " + state));
   }
   function connectSocket() {
@@ -102,7 +103,7 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
     if (channel) { await supabase.removeChannel(channel); channel = null; }
     return result;
   }
-  function sendSignal(signal) {
+  function sendChat(text) {\n    const message = String(text || "").trim().slice(0, 500);\n    if (!message) return Promise.reject(new Error("CHAT_MESSAGE_EMPTY"));\n    return sendCommand("chat", { text: message });\n  }\n  function sendSignal(signal) {
     if (!signal || typeof signal !== "object") return Promise.reject(new Error("INVALID_STREAM_SIGNAL"));
     return sendCommand("signal", signal);
   }
@@ -123,5 +124,5 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
     roomCode = "";
     status("Offline");
   }
-  return { connect, createRoom, joinRoom, start, getState, leave, sendInput, sendSignal, close, get roomCode() { return roomCode; } };
+  return { connect, createRoom, joinRoom, start, getState, leave, sendInput, sendSignal, sendChat, close, get roomCode() { return roomCode; } };
 }
