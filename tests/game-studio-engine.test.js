@@ -360,9 +360,9 @@ test("Game Studio uses a host-authorized LiveKit admin endpoint for SFU particip
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   const admin = await readFile(new URL("../supabase/functions/nyx-livekit-admin/index.ts", import.meta.url), "utf8");
   assert.match(workspace, /supabase\.functions\.invoke\("nyx-livekit-admin"/);
-  assert.match(workspace, /Viewer removed from the SFU and hidden locally/);
+  assert.match(workspace, /Viewer persistently banned from this room/);
   assert.match(admin, /HOST_ONLY_ACTION/);
-  assert.match(admin, /roomService\.removeParticipant\(roomCode, targetUserId\)/);
+  assert.match(admin, /makeRoomService\(\)\.removeParticipant\(roomCode, targetUserId\)/);
 });
 
 test("Game Studio publishing targets and monetization selections feed the saved distribution plan", async () => {

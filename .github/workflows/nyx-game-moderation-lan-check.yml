@@ -1,0 +1,25 @@
+name: NYX Game Moderation and LAN Check
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feat/nyx-game-moderation-lan]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nyx-game-moderation-lan-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  moderation-and-lan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: node --test tests/game-livekit-admin.test.js src/studios/GameLanMultiplayer.test.js tests/game-lan-workspace.test.js
+      - run: npm test
+      - run: npm run build
