@@ -1,6 +1,6 @@
 const BIOMES = ["plains","forest","highlands","wetlands","desert","snowfield","volcanic","alien"];
-const TYPES = ["crate","tree","rock","crystal","lamp","platform","spawn","enemy","collectible","building"];
-const COLORS = { crate:"#a8794f", tree:"#4b9b62", rock:"#87909d", crystal:"#63d9ed", lamp:"#f7c66b", platform:"#8c78ad", spawn:"#78a7ff", enemy:"#e35d75", collectible:"#f4d35e", building:"#9c86b8" };
+const TYPES = ["crate","tree","rock","crystal","lamp","platform","spawn","enemy","collectible","building","vehicle","character","water","foliage","particle","light","terrain","trigger","portal","bridge","road"];
+const COLORS = { crate:"#a8794f", tree:"#4b9b62", rock:"#87909d", crystal:"#63d9ed", lamp:"#f7c66b", platform:"#8c78ad", spawn:"#78a7ff", enemy:"#e35d75", collectible:"#f4d35e", building:"#9c86b8",vehicle:"#64748b",character:"#c4a7e7",water:"#3b82c4",foliage:"#4b9b62",particle:"#f8d477",light:"#ffe08a",terrain:"#7b8a65",trigger:"#c084fc",portal:"#45d9e8",bridge:"#8a7767",road:"#50515b" };
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const clean=(v,max=80)=>String(v??"").replace(/[\u0000-\u001f<>]/g," ").trim().slice(0,max);
 export const GAME_3D_OBJECT_LIBRARY=Object.freeze(TYPES.map(type=>({type,label:type[0].toUpperCase()+type.slice(1),defaultColor:COLORS[type]})));
