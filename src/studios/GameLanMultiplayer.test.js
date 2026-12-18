@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createGameLanHost, createGameLanGuest } from "./GameLanMultiplayer.js";
 
 class FakeChannel {
-  readyState = "open";
+  readyState = "connecting";
   sent = [];
   send(value) { this.sent.push(value); }
   close() { this.readyState = "closed"; }
