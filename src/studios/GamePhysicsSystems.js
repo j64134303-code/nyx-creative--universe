@@ -189,3 +189,23 @@ export const GAME_PHYSICS_CAPABILITIES = Object.freeze([
   "restitution-and-friction", "dynamic-and-static-bodies", "sensor-bodies",
   "trigger-zones", "impulse-controls", "bounded-substeps"
 ]);
+
+/** Inline all 2D physics dependencies into a standalone game export. */
+export function buildGamePhysicsScript({ includeSharedHelpers = true } = {}) {
+  const lines = [
+    "const clamp = " + clamp.toString() + ";",
+    "const finite = " + finite.toString() + ";",
+    "const clean = " + clean.toString() + ";",
+    "const clone = " + clone.toString() + ";",
+    "const bounds = " + bounds.toString() + ";",
+    "const aabbOverlap = " + aabbOverlap.toString() + ";",
+    "const circleCircle = " + circleCircle.toString() + ";",
+    "const boxBox = " + boxBox.toString() + ";",
+    "const circleBox = " + circleBox.toString() + ";",
+    "const contactFor = " + contactFor.toString() + ";",
+    "const inverseMass = " + inverseMass.toString() + ";",
+    "const createPhysicsWorld = " + createPhysicsWorld.toString() + ";",
+    "const GAME_PHYSICS_CAPABILITIES = " + JSON.stringify(GAME_PHYSICS_CAPABILITIES) + ";"
+  ];
+  return (includeSharedHelpers ? lines : lines.slice(3)).join("\\n");
+}
