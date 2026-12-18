@@ -228,7 +228,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     const pending = updateProjectAssetMetadata({ assetId: game.id, metadata: { gameProgress: record } })
       .then(saved => {
         const syncedRecord = { ...record, pendingSync: false };
-        try { window.localStorage.setItem(localProgressKey(game.id), JSON.stringify(syncedRecord)); } catch { /* Project Files remains the durable copy. */ }
+        try { window.localStorage.setItem(localProgressKey(game.id, user?.id), JSON.stringify(syncedRecord)); } catch { /* Project Files remains the durable copy. */ }
         const patch = { ...game, ...saved, signedUrl: game.signedUrl, metadata: { ...(game.metadata || {}), ...(saved.metadata || {}), gameProgress: syncedRecord } };
         setGames(previous => previous.map(item => item.id === game.id ? { ...item, ...patch } : item));
         setProjectAssets(previous => previous.map(item => item.id === game.id ? { ...item, ...patch } : item));
