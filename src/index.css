@@ -2872,3 +2872,162 @@ p { color: var(--muted); line-height: 1.7; }
   color: var(--nyx-muted, #a69bb5);
   font-size: 11px;
 }
+
+
+/* Mobile studio workspace repair: keep the studio identity readable and the
+   composer clear of the fixed bottom navigation on narrow Android screens. */
+.nyx-chat-header,
+.nyx-chat-brand {
+  min-width: 0;
+}
+.nyx-chat-brand {
+  flex: 1 1 auto;
+  gap: 10px;
+}
+.nyx-chat-brand > * {
+  min-width: 0;
+}
+.nyx-chat-brand strong {
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: normal;
+}
+.nyx-chat-brand small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nyx-chat-welcome {
+  width: min(100%, 620px);
+  margin: auto;
+  padding: clamp(18px, 4vh, 34px) 14px;
+}
+.nyx-chat-welcome h1,
+.nyx-chat-welcome h2 {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.18;
+}
+.nyx-chat-welcome > p {
+  max-width: 58ch;
+  margin: 8px auto 0;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.nyx-quick-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  margin: 18px auto 0;
+}
+.nyx-quick-ideas button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.nyx-chat-composer {
+  flex-shrink: 0;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px) + 72px);
+}
+.nyx-chat-composer form {
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+}
+.nyx-chat-composer form > * {
+  min-width: 0;
+}
+.nyx-chat-composer textarea {
+  flex: 1 1 auto;
+  width: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.nyx-chat-action {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+}
+@media (max-width: 480px) {
+  .nyx-chat-page {
+    width: calc(100% - 14px);
+    min-height: calc(100dvh - 76px);
+    padding-bottom: 0;
+  }
+  .nyx-chat-header {
+    gap: 8px;
+    min-height: 58px;
+  }
+  .nyx-chat-brand {
+    gap: 8px;
+  }
+  .nyx-chat-brand-icon {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+  }
+  .nyx-chat-brand strong {
+    font-size: 12px;
+    letter-spacing: .02em;
+  }
+  .nyx-chat-brand small {
+    font-size: 10px;
+  }
+  .nyx-chat-scroll {
+    padding: 12px 10px 18px;
+  }
+  .nyx-chat-welcome {
+    padding: 16px 8px;
+  }
+  .nyx-chat-welcome h1,
+  .nyx-chat-welcome h2 {
+    font-size: clamp(23px, 6.2vw, 30px);
+  }
+  .nyx-chat-welcome > p {
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .nyx-quick-ideas {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-top: 15px;
+  }
+  .nyx-quick-ideas button {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 13px;
+    text-align: center;
+  }
+  .nyx-chat-composer {
+    padding: 9px 9px calc(12px + env(safe-area-inset-bottom, 0px) + 72px);
+  }
+  .nyx-chat-composer form {
+    gap: 6px;
+  }
+  .nyx-chat-action {
+    flex-basis: 40px;
+    width: 40px;
+    height: 42px;
+  }
+  .nyx-chat-composer textarea {
+    min-height: 42px;
+    max-height: 110px;
+    padding: 10px 8px;
+    font-size: 13px;
+  }
+  .nyx-chat-hint {
+    font-size: 9px;
+    line-height: 1.35;
+  }
+}
+@media (max-width: 360px) {
+  .nyx-chat-brand strong { font-size: 11px; }
+  .nyx-chat-action { flex-basis: 36px; width: 36px; }
+  .nyx-chat-composer form { gap: 5px; }
+}
