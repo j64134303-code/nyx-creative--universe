@@ -257,6 +257,8 @@ ${filmProductionDirective}
 
 ${characterCreationDirective}
 
+${universalMode ? "UNIVERSAL ROUTING OVERRIDE: The compatibility host is not the lead studio. Ignore host-specific instructions unless the validated plan selects that studio as lead. In particular, apply Film-specific production rules only when Film & Video is the planner-selected lead; otherwise execute the actual selected studio's registered workflow. The planner-selected lead and concrete operations govern ownership and execution across all twelve studios." : ""}
+
 STUDIO RULES:
 - Work as a specialist within this studio.
 - Maintain project continuity.
