@@ -56,6 +56,7 @@ Deno.serve(async (req) => {
   const { socket, response } = Deno.upgradeWebSocket(req, { protocol: "nyx-game-v1", idleTimeout: 0 });
   let roomId: string | null = null;
   let roomCodeValue: string | null = null;
+  let lastChatAt = 0;
   let closedResolve!: () => void;
   const closed = new Promise<void>(resolve => { closedResolve = resolve; });
   // @ts-ignore Supabase Edge Runtime keeps the worker alive for the socket lifetime.
@@ -110,6 +111,13 @@ Deno.serve(async (req) => {
           if (!targetUserId || targetUserId === auth.user.id || JSON.stringify(signal).length > 12000) throw new Error("INVALID_STREAM_SIGNAL");
           await publish(roomId, "stream-signal", { fromUserId: auth.user.id, targetUserId, signal });
           result = { delivered: true };
+        } else if (action === "chat") {
+          const text = String(payload.text || "").replace(/<[^>]*>/g, "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 500);
+          if (!text) throw new Error("CHAT_MESSAGE_EMPTY");
+          if (Date.now() - lastChatAt < 750) throw new Error("CHAT_RATE_LIMITED");
+          lastChatAt = Date.now();
+          result = { sent: true };
+          await publish(roomId, "stream-chat", { userId: auth.user.id, text, createdAt: new Date().toISOString() });
         } else {
           const { data, error } = await admin.rpc("nyx_game_room_action", {
             p_action: action, p_room_code: roomCodeValue, p_user_id: auth.user.id,
