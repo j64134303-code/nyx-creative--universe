@@ -61,13 +61,13 @@ export default function Game3DAssetPreview({assets=[]}){
   setStatus(assets.length?"Loading imported 3D assets…":"3D preview ready · add a GLB, glTF, OBJ or FBX model.");
   Promise.all(assets.map(loadOne)).then(()=>{
    if(disposed)return;
-   mixersRef.current=mixers;
+   mixersRef.current=mixers;for(const mixer of mixers)mixer.timeScale=playing?speed:0;
    if(loaded.length){const bounds=new THREE.Box3();for(const root of loaded)bounds.expandByObject(root);const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3()),radius=Math.max(size.x,size.y,size.z,2);controls.target.copy(center);camera.position.set(center.x+radius*1.3,center.y+radius*.8,center.z+radius*1.7);camera.near=Math.max(.01,radius/1000);camera.far=radius*100;camera.updateProjectionMatrix();controls.update();}
    const boneCount=loaded.reduce((sum,root)=>{let count=0;root.traverse(object=>{if(object.isBone)count++;});return sum+count;},0);
    setStatus(loaded.length+" model(s) rendered · "+boneCount+" skeleton bone(s) detected · "+mixers.length+" animated model(s).");
   }).catch(error=>{if(!disposed)setStatus("3D import error: "+(error?.message||"The selected model could not be rendered."));});
   const clock=new THREE.Clock();
-  const animate=()=>{if(disposed)return;frame=requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),.05);for(const mixer of mixers)mixer.update(delta*(playing?speed:0));controls.update();renderer.render(scene,camera);};
+  const animate=()=>{if(disposed)return;frame=requestAnimationFrame(animate);const delta=Math.min(clock.getDelta(),.05);for(const mixer of mixers)mixer.update(delta);controls.update();renderer.render(scene,camera);};
   animate();
   return ()=>{disposed=true;cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener("resize",resize);controls.dispose();for(const root of loaded)disposeObject(root);for(const mixer of mixers)mixer.stopAllAction();mixersRef.current=[];for(const url of urls.values())URL.revokeObjectURL(url);renderer.dispose();renderer.domElement.remove();};
  },[assets]);
