@@ -176,6 +176,112 @@ export const GAME_ADVANCED_SYSTEM_CAPABILITIES=Object.freeze([
  "sequence-selector-condition-action-inverter"
 ]);
 
+
+/** Bounded NPC sight/hearing perception with decaying last-known-position memory. */
+export function createNPCPerceptionSystem(options={}) {
+  const maxAgents=clamp(Math.floor(finite(options.maxAgents,128)),1,1024);
+  const maxMemory=clamp(Math.floor(finite(options.maxMemory,64)),1,256);
+  const agents=new Map(); let tick=0;
+  const vector=value=>({x:finite(value?.x),y:finite(value?.y),z:finite(value?.z)});
+  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
+  const cleanAngle=value=>((value%360)+540)%360-180;
+  function addAgent(spec={}) {
+    const id=clean(spec.id);
+    if(!id||agents.has(id))return {ok:false,reason:"invalid-or-duplicate-agent-id"};
+    if(agents.size>=maxAgents)return {ok:false,reason:"agent-capacity-reached"};
+    const agent={
+      id,position:vector(spec.position||spec),heading:finite(spec.heading),
+      visionRange:clamp(finite(spec.visionRange,18),0,10000),
+      visionAngle:clamp(finite(spec.visionAngle,110),0,360),
+      hearingRange:clamp(finite(spec.hearingRange,12),0,10000),
+      hearingThreshold:clamp(finite(spec.hearingThreshold,.1),0,1),
+      memoryDuration:clamp(Math.floor(finite(spec.memoryDuration,20)),1,100000),
+      faction:clean(spec.faction,64),memory:new Map()
+    };
+    agents.set(id,agent);
+    return {ok:true,agent:snapshotAgent(agent)};
+  }
+  function snapshotAgent(agent) {
+    return {id:agent.id,position:advancedClone(agent.position),heading:agent.heading,visionRange:agent.visionRange,visionAngle:agent.visionAngle,hearingRange:agent.hearingRange,hearingThreshold:agent.hearingThreshold,memoryDuration:agent.memoryDuration,faction:agent.faction};
+  }
+  function updateAgent(id,patch={}) {
+    const agent=agents.get(clean(id));
+    if(!agent)return {ok:false,reason:"agent-not-found"};
+    if(patch.position)agent.position=vector(patch.position);
+    if(Number.isFinite(Number(patch.heading)))agent.heading=finite(patch.heading);
+    return {ok:true,agent:snapshotAgent(agent)};
+  }
+  function observe(id,stimuli=[],settings={}) {
+    const agent=agents.get(clean(id));
+    if(!agent)return {ok:false,reason:"agent-not-found"};
+    const observed=[];
+    for(const stimulus of (Array.isArray(stimuli)?stimuli:[]).slice(0,256)){
+      const targetId=clean(stimulus?.id);
+      if(!targetId||targetId===agent.id)continue;
+      const position=vector(stimulus.position||stimulus),dx=position.x-agent.position.x,dz=position.z-agent.position.z;
+      const range=distance(agent.position,position);
+      const bearing=Math.atan2(dx,dz)*180/Math.PI;
+      const angle=Math.abs(cleanAngle(bearing-agent.heading));
+      const clearSight=typeof settings.lineOfSight==="function"?settings.lineOfSight(snapshotAgent(agent),advancedClone(stimulus))!==false:stimulus.lineOfSight!==false;
+      const visible=!stimulus.hidden&&clearSight&&range<=agent.visionRange&&angle<=agent.visionAngle/2;
+      const noise=clamp(finite(stimulus.noiseLevel,0),0,1);
+      const audible=!stimulus.silent&&noise>=agent.hearingThreshold&&range<=agent.hearingRange;
+      if(!visible&&!audible)continue;
+      const previous=agent.memory.get(targetId)||{targetId,firstContactTick:tick,lastSeenTick:-1,lastHeardTick:-1,confidence:0};
+      const hostile=stimulus.hostile===true||(Boolean(agent.faction)&&Boolean(stimulus.faction)&&agent.faction!==clean(stimulus.faction,64));
+      const memory={
+        ...previous,targetId,position:visible?position:(previous.position||position),
+        lastKnownPosition:visible?position:(previous.lastKnownPosition||position),
+        lastSeenTick:visible?tick:previous.lastSeenTick,
+        lastHeardTick:audible?tick:previous.lastHeardTick,
+        lastContactTick:tick,visible,audible,hostile,
+        label:clean(stimulus.label||stimulus.name||targetId,100),
+        confidence:visible?1:Math.max(previous.confidence||0,.55),
+        stimulusType:clean(stimulus.type||"actor",40)
+      };
+      agent.memory.delete(targetId);
+      agent.memory.set(targetId,memory);
+      while(agent.memory.size>maxMemory)agent.memory.delete(agent.memory.keys().next().value);
+      observed.push({targetId,visible,audible,hostile,confidence:memory.confidence});
+    }
+    return {ok:true,tick,observed,state:perceptionState(agent),memory:getMemory(agent.id)};
+  }
+  function advance(steps=1) {
+    const amount=clamp(Math.floor(finite(steps,1)),1,1000);
+    tick+=amount;
+    for(const agent of agents.values()){
+      for(const [targetId,memory] of agent.memory){
+        const age=tick-memory.lastContactTick;
+        if(age>agent.memoryDuration){agent.memory.delete(targetId);continue;}
+        memory.visible=memory.lastSeenTick===tick;
+        memory.audible=memory.lastHeardTick===tick;
+        memory.confidence=clamp(1-age/agent.memoryDuration,0,1);
+      }
+    }
+    return {ok:true,tick,agents:agents.size};
+  }
+  function getMemory(id) {
+    const agent=agents.get(clean(id));
+    if(!agent)return [];
+    return [...agent.memory.values()].map(item=>advancedClone(item)).sort((a,b)=>b.confidence-a.confidence||a.targetId.localeCompare(b.targetId));
+  }
+  function perceptionState(id) {
+    const memories=getMemory(id);
+    if(memories.some(item=>item.hostile&&item.visible))return "alert";
+    if(memories.some(item=>item.hostile))return "searching";
+    if(memories.length)return "aware";
+    return "idle";
+  }
+  function forget(agentId,targetId) {
+    const agent=agents.get(clean(agentId));
+    if(!agent)return {ok:false,reason:"agent-not-found"};
+    return {ok:agent.memory.delete(clean(targetId))};
+  }
+  function removeAgent(id){return {ok:agents.delete(clean(id))};}
+  function snapshot(){return {tick,agents:[...agents.values()].map(agent=>({...snapshotAgent(agent),memory:getMemory(agent.id),state:perceptionState(agent.id)}))};}
+  return {addAgent,updateAgent,observe,advance,getMemory,getState:perceptionState,forget,removeAgent,snapshot};
+}
+
 export function buildGameAdvancedSystemsScript({includeSharedHelpers=true}={}){
   const shared=includeSharedHelpers?[
     "const clamp="+clamp.toString()+";",
