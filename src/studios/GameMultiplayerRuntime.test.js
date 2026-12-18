@@ -2,12 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createMultiplayerSession, normalizeMultiplayerConfig, planMultiplayerTopology } from "./GameMultiplayerRuntime.js";
 
-test("defaults to twelve but allows elastic capacity without a product ceiling", () => {
-  assert.equal(normalizeMultiplayerConfig().maxPlayers, 12);
+test("defaults to elastic capacity and allows creator-defined rooms without a product ceiling", () => {
+  assert.equal(normalizeMultiplayerConfig().maxPlayers, null);
+  assert.equal(normalizeMultiplayerConfig().capacityPolicy, "infrastructure-managed-elastic");
   assert.equal(normalizeMultiplayerConfig({ maxPlayers: 24 }).maxPlayers, 24);
   assert.equal(normalizeMultiplayerConfig({ maxPlayers: 999999 }).maxPlayers, 999999);
   assert.equal(normalizeMultiplayerConfig({ maxPlayers: null }).maxPlayers, null);
   assert.equal(normalizeMultiplayerConfig({ maxPlayers: "elastic" }).capacityPolicy, "infrastructure-managed-elastic");
+  const defaultRoom = createMultiplayerSession({ roomCode: "default-elastic", hostId: "host" });
+  for (let i = 0; i < 1200; i++) assert.equal(defaultRoom.join({ id: "default-" + i }).ok, true);
+  assert.equal(defaultRoom.size, 1201);
 });
 
 test("finite room policy is enforced only when the creator sets it", () => {
