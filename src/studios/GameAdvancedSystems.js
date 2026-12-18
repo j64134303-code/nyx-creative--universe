@@ -33,6 +33,12 @@ export function createPhysicsWorld3D(options={}) {
     const joint={id,a:aId,b:bId,type,restLength,restOffset:{x:b.x-a.x,y:b.y-a.y,z:b.z-a.z},stiffness:clamp(finite(spec.stiffness,.8),0,1),damping:clamp(finite(spec.damping,.08),0,1),collideConnected:spec.collideConnected===true};
     joints.set(id,joint);return {ok:true,joint:{...joint}};
   }
+  function setBodyState(id,patch={}) {
+    const body=bodies.get(clean(id));if(!body)return {ok:false,reason:"body-not-found"};
+    for(const axis of ["x","y","z","vx","vy","vz"])if(Number.isFinite(Number(patch[axis])))body[axis]=finite(patch[axis]);
+    return {ok:true,body:advancedClone({...body,mass:Number.isFinite(body.mass)?body.mass:null})};
+  }
+  function getBody(id){const body=bodies.get(clean(id));return body?advancedClone({...body,mass:Number.isFinite(body.mass)?body.mass:null}):null;}
   function removeJoint(id){return joints.delete(clean(id));}
   function solveJoints(dt) {
     for(const joint of joints.values()){
@@ -105,7 +111,7 @@ export function createPhysicsWorld3D(options={}) {
     return best;
   }
   function snapshot(){return {tick,gravity:advancedClone(gravity),fixedStep,bodies:[...bodies.values()].map(b=>({...b,mass:Number.isFinite(b.mass)?b.mass:null})),joints:[...joints.values()].map(j=>({...j})),contacts:advancedClone(lastContacts)};}
-  return Object.freeze({addBody,removeBody:id=>{for(const [jointId,joint] of joints)if(joint.a===clean(id)||joint.b===clean(id))joints.delete(jointId);return bodies.delete(clean(id));},addJoint,removeJoint,applyImpulse,raycast,step,snapshot});
+  return Object.freeze({addBody,removeBody:id=>{for(const [jointId,joint] of joints)if(joint.a===clean(id)||joint.b===clean(id))joints.delete(jointId);return bodies.delete(clean(id));},getBody,setBodyState,addJoint,removeJoint,applyImpulse,raycast,step,snapshot});
 }
 
 /** Deterministic destructible-world state for breakable props, structures and terrain cells. */
