@@ -259,7 +259,8 @@ export function createGameProjectSpec(input = {}) {
         : "project-defined";
   const worldScale = slug(input.worldScale || input.scale || inferredScale);
   const multiplayer = capabilities.multiplayer;
-  const localPlayerCount = normalizeGameLocalPlayerCount(input.localPlayerCount ?? input.localPlayers ?? 1);
+  const requestedLocalPlayerCount = normalizeGameLocalPlayerCount(input.localPlayerCount ?? input.localPlayers ?? 1);
+  const localPlayerCount = inferredMode === "board" ? Math.min(2, requestedLocalPlayerCount) : requestedLocalPlayerCount;
   const maturity = createGameMaturityProfile(input);
   const threeDProfile = createGame3DProfile({ ...input.threeDProfile, camera: input.threeDProfile?.camera || input.camera, worldType: input.threeDProfile?.worldType || (["massive","planetary","persistent"].includes(worldScale) ? "open-world" : undefined), features: input.threeDProfile?.features || input.features });
   const graphNodes = input.sceneGraph?.nodes || (input.sceneBlueprint?.objects || []).map(object => ({
