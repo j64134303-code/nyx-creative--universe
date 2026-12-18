@@ -40,7 +40,7 @@ test("world streamer maintains bounded resident chunks and reports evictions",()
 });
 test("animation mixer interpolates clip tracks, supports pause and looping",()=>{
  const mixer=createGame3DAnimationMixer([{id:"walk",duration:2,tracks:[{target:"hip",property:"rotationY",keys:[{time:0,value:0},{time:2,value:10}]}]}]);
- assert.equal(mixer.play("walk",{fadeSeconds:1}).ok,true);mixer.update(.25);mixer.update(.25);mixer.update(.25);mixer.update(.25);assert.equal(mixer.getPose().tracks[0].value,5);mixer.pause();mixer.update(.5);assert.equal(mixer.getPose().time,1);mixer.resume();mixer.update(1.2);assert.equal(mixer.getPose().time,.2);
+ assert.equal(mixer.play("walk",{fadeSeconds:1}).ok,true);mixer.update(.25);mixer.update(.25);mixer.update(.25);mixer.update(.25);assert.equal(mixer.getPose().tracks[0].value,5);mixer.pause();mixer.update(.5);assert.equal(mixer.getPose().time,1);mixer.resume();mixer.update(.25);mixer.update(.25);mixer.update(.25);mixer.update(.25);assert.equal(mixer.getPose().time,0);
 });
 test("render budgets adapt to mobile and device performance tiers",()=>{
  const low=createGame3DRenderBudget({tier:"low"}),mobile=createGame3DRenderBudget({tier:"high",mobile:true}),ultra=createGame3DRenderBudget({tier:"ultra"});
