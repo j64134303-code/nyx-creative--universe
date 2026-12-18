@@ -19,12 +19,15 @@ export const SPECIALIZED_GAME_MODE_IDS = Object.freeze(SPECIALIZED_GAME_MODES.ma
 const clean = (value, max = 100) => String(value ?? "").replace(/[<>\u0000-\u001f]/g, "").trim().slice(0, max);
 const escapeHtml = value => clean(value, 300).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-export function createSpecializedGameHtml({ title = "NYX Game", mode = "puzzle", instructions = "" } = {}) {
+import { normalizeGameLocalPlayerCount } from "./GameLocalMultiplayer.js";
+
+export function createSpecializedGameHtml({ title = "NYX Game", mode = "puzzle", instructions = "", localPlayers = 1 } = {}) {
   if (!SPECIALIZED_GAME_MODE_IDS.includes(mode)) throw new Error("Unsupported specialized game mode: " + mode);
   const config = {
     title: escapeHtml(title) || "NYX Game",
     mode,
-    instructions: escapeHtml(instructions) || "Use the on-screen controls or keyboard. Restart any time."
+    instructions: escapeHtml(instructions) || "Use the on-screen controls or keyboard. Restart any time.",
+    localPlayers: normalizeGameLocalPlayerCount(localPlayers)
   };
   const json = JSON.stringify(config).replace(/</g, "\\u003c");
   return `<!doctype html>
@@ -35,16 +38,16 @@ main{width:min(100%,760px);text-align:center}h1{margin:0 0 6px;font-size:clamp(2
 canvas{width:100%;aspect-ratio:16/9;background:#171021;border:1px solid #654a7d;border-radius:14px;display:block;touch-action:none}
 #status{font-weight:700;min-height:28px;margin:10px}button{background:#30203e;color:#fff;border:1px solid #80619b;border-radius:9px;padding:11px 15px;margin:4px;min-height:44px;font-size:15px}
 .controls{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
-</style></head><body><main><h1>${config.title}</h1><p>${config.instructions}</p><canvas id="game" width="960" height="540" aria-label="Playable ${mode} game"></canvas><div id="status" role="status"></div><div class="controls" id="controls"></div><button id="restart">Restart</button></main>
+</style></head><body><main><h1>${config.title}</h1><p>${config.instructions}</p><canvas id="game" width="960" height="540" aria-label="Playable ${mode} game"></canvas><div id="party" role="status">Local seats: ${config.localPlayers}</div><div id="status" role="status"></div><div class="controls" id="controls"></div><button id="restart">Restart</button></main>
 <script>
 (()=> {
 const C=${json}, canvas=document.getElementById("game"), ctx=canvas.getContext("2d"), status=document.getElementById("status"), controls=document.getElementById("controls");
-const W=canvas.width,H=canvas.height, keys=new Set(); let frame=0,score=0,ended=false,player,objects=[],shots=[],health=3,combo=0,lastBeat=-999,turn=0,alert=0,placed=[];
+const W=canvas.width,H=canvas.height, keys=new Set(); let frame=0,score=0,ended=false,player,objects=[],shots=[],health=3,combo=0,lastBeat=-999,turn=0,alert=0,placed=[],activeMark="X";
 const button=(label,fn,cmd)=>{const b=document.createElement("button");b.textContent=label;if(cmd)b.dataset.cmd=cmd;b.addEventListener("click",fn);controls.appendChild(b);return b;};
 const win=mark=>[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]].some(line=>line.every(i=>objects[i]===mark));
 const rand=(a,b)=>a+Math.random()*(b-a), hit=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<(a.r||12)+(b.r||12);
 function reset(){
- frame=0;score=0;ended=false;health=3;combo=0;turn=0;alert=0;shots=[];placed=[];objects=[];
+ frame=0;score=0;ended=false;health=3;combo=0;turn=0;alert=0;shots=[];placed=[];objects=[];activeMark="X";
  player={x:120,y:270,r:17,vx:0,vy:0};
  if(C.mode==="racing"){player.x=480;player.y=440;player.angle=-Math.PI/2;player.speed=0;objects=Array.from({length:9},()=>({x:rand(270,690),y:rand(-900,100),r:15,v:rand(2,5)}));}
  if(C.mode==="puzzle"){player={x:0,y:0,r:0};objects=Array.from({length:15},(_,i)=>({v:i+1}));objects.push({v:0});for(let i=objects.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[objects[i],objects[j]]=[objects[j],objects[i]];}}
@@ -57,7 +60,7 @@ function reset(){
  if(C.mode==="fighting"){player={hp:100,guard:false};objects=[{hp:100,guard:false}];}
  updateStatus();draw();
 }
-function updateStatus(){if(ended)return;if(C.mode==="racing")status.textContent="Laps: "+Math.floor(score/5)+" · Passed cars: "+score+" · Speed: "+Math.round(player.speed||0);else if(C.mode==="puzzle")status.textContent="Moves: "+score+" · Arrange tiles from 1 to 15";else if(C.mode==="tower-defense")status.textContent="Wave: "+(1+Math.floor(frame/1800))+" · Escaped: "+(3-health)+" · Defeated: "+score;else if(C.mode==="stealth")status.textContent="Evidence: "+score+" · Detection: "+Math.round(alert)+"%";else if(C.mode==="tactical")status.textContent="Turn: "+(turn+1)+" · Enemy units: "+objects.length+" · Captures: "+score;else if(C.mode==="management")status.textContent="Coins: "+player.coins+" · Energy: "+player.energy+" · Crops: "+player.crops+" · Buildings: "+player.buildings;else if(C.mode==="board")status.textContent="Your move: X · Rival: O · Tap a square";else if(C.mode==="fighting")status.textContent="Your health: "+player.hp+" · Rival health: "+(objects[0]?.hp||0);else status.textContent="Score: "+score+" · Combo: "+combo+" · Hit SPACE / TAP on the beat";}
+function updateStatus(){if(ended)return;if(C.mode==="racing")status.textContent="Laps: "+Math.floor(score/5)+" · Passed cars: "+score+" · Speed: "+Math.round(player.speed||0);else if(C.mode==="puzzle")status.textContent="Moves: "+score+" · Arrange tiles from 1 to 15";else if(C.mode==="tower-defense")status.textContent="Wave: "+(1+Math.floor(frame/1800))+" · Escaped: "+(3-health)+" · Defeated: "+score;else if(C.mode==="stealth")status.textContent="Evidence: "+score+" · Detection: "+Math.round(alert)+"%";else if(C.mode==="tactical")status.textContent="Turn: "+(turn+1)+" · Enemy units: "+objects.length+" · Captures: "+score;else if(C.mode==="management")status.textContent="Coins: "+player.coins+" · Energy: "+player.energy+" · Crops: "+player.crops+" · Buildings: "+player.buildings;else if(C.mode==="board")status.textContent=C.localPlayers>=2?"Player "+(activeMark==="X"?1:2)+" turn: "+activeMark+" · Local 2-player board":"Your move: X · Rival: O · Tap a square";else if(C.mode==="fighting")status.textContent="Your health: "+player.hp+" · Rival health: "+(objects[0]?.hp||0);else status.textContent="Score: "+score+" · Combo: "+combo+" · Hit SPACE / TAP on the beat";}
 function draw(){
  ctx.clearRect(0,0,W,H);ctx.fillStyle="#1b1325";ctx.fillRect(0,0,W,H);
  if(C.mode==="racing"){ctx.fillStyle="#34303a";ctx.fillRect(235,0,490,H);ctx.strokeStyle="#f5e7a0";ctx.setLineDash([30,24]);ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(480,0);ctx.lineTo(480,H);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#a78bfa";ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);ctx.fillRect(-14,-24,28,48);ctx.restore();ctx.fillStyle="#f87171";objects.forEach(o=>ctx.fillRect(o.x-12,o.y-20,24,40));}
@@ -89,7 +92,7 @@ function action(e={}){if(ended)return;
  if(C.mode==="tower-defense"){const rect=canvas.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width*960,y=(event.clientY-rect.top)/rect.height*540;if(y>45&&y<495)placed.push({x,y,cool:0});}
  if(C.mode==="tactical"){const dirs=[[1,0],[-1,0],[0,1],[0,-1]],d=dirs[turn%4];player.x=Math.max(0,Math.min(7,player.x+d[0]));player.y=Math.max(0,Math.min(4,player.y+d[1]));}
  if(C.mode==="management"){const cmd=e.target?.dataset?.cmd;if(cmd==="plant"&&player.coins>=2&&player.energy>=1){player.coins-=2;player.energy--;player.crops++;}else if(cmd==="harvest"&&player.crops>0){player.coins+=player.crops*3;score+=player.crops;player.crops=0;}else if(cmd==="build"&&player.coins>=8){player.coins-=8;player.buildings++;}else if(cmd==="rest"){player.energy=Math.min(12,player.energy+3);}}
- if(C.mode==="board"){const rect=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-rect.left)/rect.width*960),y=Math.floor((e.clientY-rect.top)/rect.height*540),col=Math.floor((x-300)/120),row=Math.floor((y-90)/120),i=row*3+col;if(col<0||col>2||row<0||row>2||i<0||i>8||objects[i])return;objects[i]="X";if(win("X")){score++;finish("You won the board game");}else if(objects.every(Boolean)){finish("Board game draw");}else{const empty=objects.map((v,j)=>v?null:j).filter(v=>v!==null);objects[empty[Math.floor(Math.random()*empty.length)]]="O";if(win("O"))finish("Rival won");}}
+ if(C.mode==="board"){const rect=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-rect.left)/rect.width*960),y=Math.floor((e.clientY-rect.top)/rect.height*540),col=Math.floor((x-300)/120),row=Math.floor((y-90)/120),i=row*3+col;if(col<0||col>2||row<0||row>2||i<0||i>8||objects[i])return;objects[i]=activeMark;if(win(activeMark)){score++;finish("Player "+(activeMark==="X"?1:2)+" won the board game");}else if(objects.every(Boolean)){finish("Board game draw");}else if(C.localPlayers>=2){activeMark=activeMark==="X"?"O":"X";}else{const empty=objects.map((v,j)=>v?null:j).filter(v=>v!==null);objects[empty[Math.floor(Math.random()*empty.length)]]="O";if(win("O"))finish("Rival won");}}
  if(C.mode==="fighting"){const cmd=e.target?.dataset?.cmd;if(cmd==="guard"){player.guard=true;}else if(cmd==="attack"){objects[0].hp=Math.max(0,objects[0].hp-(objects[0].guard?5:14));objects[0].guard=false;if(objects[0].hp===0){score=1;finish("Duel won");}}else if(cmd==="dodge"){player.hp=Math.min(100,player.hp+3);}}
  if(C.mode==="rhythm"){const nearest=objects.reduce((best,n)=>!best||Math.abs(n.y-465)<Math.abs(best.y-465)?n:best,null);if(nearest&&Math.abs(nearest.y-465)<35){objects.splice(objects.indexOf(nearest),1);score+=10;combo++;}else combo=0;}
  updateStatus();draw();
