@@ -22,6 +22,8 @@ export const GAME_RUNTIME_SYSTEMS = Object.freeze([
   { id: "crafting", label: "Recipe validation and resource crafting", runtime: true },
   { id: "health-and-combat", label: "Health, damage, defeat and recovery", runtime: true },
   { id: "npc-state-machines", label: "NPC perception and finite-state behaviour", runtime: true },
+  { id: "character-blueprints", label: "Renderer-neutral character rigs and animation poses", runtime: true },
+  { id: "physics-2d", label: "Fixed-step 2D rigid-body collisions and triggers", runtime: true },
   { id: "vehicle-kinematics", label: "Arcade vehicle acceleration, steering and friction", runtime: true },
   { id: "economy-and-trading", label: "Currency, prices, buying and selling", runtime: true },
   { id: "building-and-placement", label: "Resource-cost structures and world placement", runtime: true },
@@ -43,7 +45,8 @@ export function inferGameRuntimeSystems(spec = {}) {
   if (has(/dialogue|conversation|talk to|branching|choice|story|character relationship/) || capabilities.narrative) systems.push("dialogue-and-branching-choices", "world-flags-and-conditionals");
   if (has(/craft|resource|gather|harvest|mine|forage/)) systems.push("crafting");
   if (has(/combat|fight|enemy|battle|damage|weapon|shooter|defend|protect.*from/) || capabilities.combat) systems.push("health-and-combat");
-  if (has(/npc|villager|enemy|creature|companion|ally|character/) || capabilities.narrative || capabilities.openWorld) systems.push("npc-state-machines");
+  if (has(/npc|villager|enemy|creature|companion|ally|character|avatar|monster/) || capabilities.narrative || capabilities.openWorld) systems.push("npc-state-machines", "character-blueprints");
+  if (capabilities.physics2D || spec.physics?.dimension === 2 || has(/2d platformer|2d physics|two-dimensional|platformer|top.?down 2d|2d collision/)) systems.push("physics-2d");
   if (has(/vehicle|car|truck|motorbike|drive|race|aircraft|boat|spaceship/) || capabilities.vehicles) systems.push("vehicle-kinematics");
   if (has(/trade|trading|merchant|shop|economy|currency|buy|sell|market/)) systems.push("economy-and-trading");
   if (has(/base.?building|build structures|build a base|construct|construction|city.?builder|settlement|place structures/)) systems.push("building-and-placement");
