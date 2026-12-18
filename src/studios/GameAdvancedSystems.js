@@ -41,9 +41,10 @@ export function createPhysicsWorld3D(options={}) {
       const ratio=joint.type==="spring"?joint.stiffness*Math.min(1,dt*60):joint.stiffness;
       if(joint.type==="fixed"){
         for(const axis of ["x","y","z"]){
-          const error=(b[axis]-a[axis])-joint.restOffset[axis],correction=error*ratio/total;
-          if(ia){a[axis]+=correction*ia;a["v"+axis]+=(b["v"+axis]-a["v"+axis])*joint.damping*ia/total;}
-          if(ib){b[axis]-=correction*ib;b["v"+axis]-=(b["v"+axis]-a["v"+axis])*joint.damping*ib/total;}
+          const relativeVelocity=b["v"+axis]-a["v"+axis];
+          const error=(b[axis]-a[axis])-joint.restOffset[axis],correction=error*ratio/total,velocityCorrection=relativeVelocity*joint.damping/total;
+          if(ia){a[axis]+=correction*ia;a["v"+axis]+=velocityCorrection*ia;}
+          if(ib){b[axis]-=correction*ib;b["v"+axis]-=velocityCorrection*ib;}
         }
         continue;
       }
