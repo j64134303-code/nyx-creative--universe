@@ -72,14 +72,14 @@ function tick(){
   updateStatus();
  }draw();requestAnimationFrame(tick);
 }
-function action(){if(ended)return;
- if(C.mode==="puzzle"){const rect=canvas.getBoundingClientRect(),x=Math.floor((event.clientX-rect.left)/rect.width*960),y=Math.floor((event.clientY-rect.top)/rect.height*540),col=Math.floor((x-240)/120),row=Math.floor((y-30)/120),i=row*4+col,empty=objects.findIndex(t=>t.v===0);if(col<0||col>3||row<0||row>3||i<0||i>15)return;if(Math.abs(i%4-empty%4)+Math.abs(Math.floor(i/4)-Math.floor(empty/4))===1){[objects[i],objects[empty]]=[objects[empty],objects[i]];score++;if(objects.every((t,j)=>t.v===(j===15?0:j+1)))finish("Puzzle solved");}}
+function action(e={}){if(ended)return;
+ if(C.mode==="puzzle"){const rect=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-rect.left)/rect.width*960),y=Math.floor((e.clientY-rect.top)/rect.height*540),col=Math.floor((x-240)/120),row=Math.floor((y-30)/120),i=row*4+col,empty=objects.findIndex(t=>t.v===0);if(col<0||col>3||row<0||row>3||i<0||i>15)return;if(Math.abs(i%4-empty%4)+Math.abs(Math.floor(i/4)-Math.floor(empty/4))===1){[objects[i],objects[empty]]=[objects[empty],objects[i]];score++;if(objects.every((t,j)=>t.v===(j===15?0:j+1)))finish("Puzzle solved");}}
  if(C.mode==="tower-defense"){const rect=canvas.getBoundingClientRect(),x=(event.clientX-rect.left)/rect.width*960,y=(event.clientY-rect.top)/rect.height*540;if(y>45&&y<495)placed.push({x,y,cool:0});}
  if(C.mode==="tactical"){const dirs=[[1,0],[-1,0],[0,1],[0,-1]],d=dirs[turn%4];player.x=Math.max(0,Math.min(7,player.x+d[0]));player.y=Math.max(0,Math.min(4,player.y+d[1]));}
  if(C.mode==="rhythm"){const nearest=objects.reduce((best,n)=>!best||Math.abs(n.y-465)<Math.abs(best.y-465)?n:best,null);if(nearest&&Math.abs(nearest.y-465)<35){objects.splice(objects.indexOf(nearest),1);score+=10;combo++;}else combo=0;}
  updateStatus();draw();
 }
-canvas.addEventListener("pointerdown",action);window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();keys.add(e.key);if(e.key===" "||e.key==="Enter")action();});window.addEventListener("keyup",e=>keys.delete(e.key));
+canvas.addEventListener("pointerdown",action);window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();keys.add(e.key);if(e.key===" "||e.key==="Enter")action(e);});window.addEventListener("keyup",e=>keys.delete(e.key));
 if(C.mode==="tower-defense")button("Place tower",()=>{placed.push({x:rand(300,650),y:rand(80,460),cool:0});});
 if(C.mode==="rhythm")button("HIT / TAP",action);
 if(C.mode==="tactical")button("Move / End turn",action);
