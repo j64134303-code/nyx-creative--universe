@@ -186,7 +186,8 @@ export function sampleCharacterAnimation(blueprint, animationName = "idle", elap
         for (const axis of ["x", "y", "z"]) {
           if (Number.isFinite(Number(track[channel]?.[axis]))) {
             const target = Number(track[channel][axis]);
-            const wave = clip.loop ? Math.sin(phase) : Math.sin(Math.PI * time / duration);
+            const rawWave = clip.loop ? Math.sin(phase) : Math.sin(Math.PI * time / duration);
+            const wave = Math.abs(rawWave) < 1e-10 ? 0 : rawWave;
             transform[channel][axis] = interpolate(transform[channel][axis], target * wave, clip.loop ? 1 : blend);
           }
         }
