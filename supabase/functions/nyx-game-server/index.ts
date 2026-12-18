@@ -118,6 +118,14 @@ Deno.serve(async (req) => {
     }
   };
   socket.onerror = () => { try { socket.close(1011, "Socket error"); } catch {} };
-  socket.onclose = () => { closedResolve(); };
+  socket.onclose = () => {
+    if (!roomCodeValue || !roomId) { closedResolve(); return; }
+    const closingRoom = roomId;
+    const closingCode = roomCodeValue;
+    void admin.rpc("nyx_game_room_action", { p_action: "leave", p_room_code: closingCode, p_user_id: auth.user.id, p_payload: {} })
+      .then(async ({ data, error }) => { if (!error && data?.event) await publish(closingRoom, "room-event", data.event); })
+      .catch(error => console.warn("Unable to mark disconnected game player", error))
+      .finally(closedResolve);
+  };
   return response;
 });
