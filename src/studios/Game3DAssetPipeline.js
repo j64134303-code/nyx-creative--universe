@@ -58,7 +58,7 @@ export function createGame3DAssetManifest(assets=[]) {
  const ids=new Set(),items=[];
  for(const raw of Array.isArray(assets)?assets:[]){
   const id=clean(raw?.id||raw?.filename,120);if(!id||ids.has(id))continue;ids.add(id);
-  const inspection=raw.inspection||(raw.format?{ok:raw.status==="inspected",format:raw.format,sizeBytes:raw.sizeBytes||0,counts:raw.counts||{},features:raw.features||{},needsRendererAdapter:raw.rendererAdapterRequired===true}:inspectGame3DAsset(raw));
+  const inspection=raw.inspection||(raw.format?{ok:raw.status==="inspected",format:raw.format,sizeBytes:raw.sizeBytes||0,counts:raw.counts||{},features:raw.features||{},skeletons:raw.skeletons||[],needsRendererAdapter:raw.rendererAdapterRequired===true}:inspectGame3DAsset(raw));
   items.push({id,filename:clean(raw.filename||id,240),format:inspection.format||null,status:inspection.ok?"inspected":"needs-review",sizeBytes:inspection.sizeBytes||0,counts:inspection.counts||{},features:inspection.features||{},skeletons:Array.isArray(inspection.skeletons)?inspection.skeletons:[],rendererAdapterRequired:Boolean(inspection.needsRendererAdapter||inspection.needsImporterAdapter),license:clean(raw.license||"unspecified",160),source:clean(raw.source||"creator-upload",160)});
  }
  return {version:1,assets:items,assetCount:items.length,unlicensedAssets:items.filter(item=>item.license==="unspecified").map(item=>item.id)};
