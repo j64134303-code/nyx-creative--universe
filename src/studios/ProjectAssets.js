@@ -382,3 +382,35 @@ export async function verifyPlayableVideoBlob(blob) {
   finally { URL.revokeObjectURL(url); }
 }
 
+
+
+/** Update metadata on an existing private project asset after verifying ownership. */
+export async function updateProjectAssetMetadata({ assetId, metadata = {} } = {}) {
+  if (!assetId || !metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
+    throw new Error("A saved asset and valid metadata update are required.");
+  }
+  const user = await getOwner();
+  const { data: existing, error: lookupError } = await supabase
+    .from("nyx_project_assets")
+    .select("id, project_id, metadata")
+    .eq("id", assetId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (lookupError || !existing) {
+    throw new Error("NYX could not verify access to this saved game.");
+  }
+  await assertProjectOwner(existing.project_id, user.id);
+  const nextMetadata = { ...(existing.metadata || {}), ...metadata };
+  const { data, error } = await supabase
+    .from("nyx_project_assets")
+    .update({ metadata: nextMetadata })
+    .eq("id", assetId)
+    .eq("project_id", existing.project_id)
+    .eq("user_id", user.id)
+    .select("*")
+    .single();
+  if (error || !data) {
+    throw new Error(error?.message || "NYX could not save the game release status.");
+  }
+  return data;
+}
