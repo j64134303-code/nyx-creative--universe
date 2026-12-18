@@ -20,7 +20,7 @@ export const GAME_AGE_RATINGS = Object.freeze([
   "unrated", "everyone", "10+", "13+", "16+", "18+"
 ]);
 
-const clean = (value, max = 120) => String(value ?? "").replace(/[\\u0000-\\u001F\\u007F]/g, "").trim().slice(0, max);
+const clean = (value, max = 120) => String(value ?? "").replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, max);
 const slug = value => clean(value).toLowerCase().replace(/[^a-z0-9+]+/g, "-").replace(/^-|-$/g, "");
 
 export function createGameMaturityProfile(input = {}) {
