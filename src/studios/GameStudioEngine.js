@@ -51,7 +51,7 @@ function setStatus(message){status.textContent=message;}
 function reset(){
  seed=(C.seed>>>0)||1;paused=false;actionQueued=false;
  const p=entity(C.mode==="platformer"?100:W/2,C.mode==="platformer"?H-65:H/2,16,{vx:0,vy:0,grounded:false,hp:3,invulnerable:0,angle:0});
- state={player:p,score:0,level:1,lives:3,frame:0,time:0,ended:false,won:false,goal:null,enemies:[],obstacles:[],platforms:[],bullets:[],enemyBullets:[],particles:[],pickups:[],trackOffset:0,lap:0,checkpoint:0,moveCount:0};
+ state={player:p,score:0,level:1,lives:3,frame:0,lastPuzzleMove:0,time:0,ended:false,won:false,goal:null,enemies:[],obstacles:[],platforms:[],bullets:[],enemyBullets:[],particles:[],pickups:[],trackOffset:0,lap:0,checkpoint:0,moveCount:0};
  const count=C.mode==="collect"?4:C.mode==="runner"?5:C.mode==="arena"?5:3;
  state.obstacles=Array.from({length:count},(_,i)=>entity(110+i*145,100+(i*83)%330,13+(i%3)*4,{vx:(i%2?1:-1)*(.8+i%3)*difficulty,vy:(i%3?1:-1)*(.6+i%2)*difficulty}));
  state.goal=entity(C.mode==="platformer"?850:W*.76,C.mode==="platformer"?H-160:H*.5,14);
