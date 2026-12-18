@@ -19,7 +19,9 @@ async function saveGameSupportFiles({projectId,spec,assessment,execution,onProje
  const records=[
   {name:base+"-project-spec.json",content:JSON.stringify({spec,buildAssessment:assessment},null,2),type:"application/json",deliverableType:"game-project-spec"},
   {name:base+"-runtime-systems.json",content:JSON.stringify({runtimeSystems:spec.runtimeSystems||[],catalog:GAME_RUNTIME_SYSTEMS},null,2),type:"application/json",deliverableType:"game-runtime-systems"},
-  {name:base+"-scene-blueprint.json",content:JSON.stringify(spec.sceneBlueprint||{},null,2),type:"application/json",deliverableType:"game-scene-blueprint"},\n  {name:base+"-3d-scene-graph.json",content:JSON.stringify(spec.threeDSceneGraph||{},null,2),type:"application/json",deliverableType:"game-3d-scene-graph"},\n  {name:base+"-3d-production-profile.json",content:JSON.stringify(spec.threeDProfile||{},null,2),type:"application/json",deliverableType:"game-3d-production-profile"},
+  {name:base+"-scene-blueprint.json",content:JSON.stringify(spec.sceneBlueprint||{},null,2),type:"application/json",deliverableType:"game-scene-blueprint"},
+  {name:base+"-3d-scene-graph.json",content:JSON.stringify(spec.threeDSceneGraph||{},null,2),type:"application/json",deliverableType:"game-3d-scene-graph"},
+  {name:base+"-3d-production-profile.json",content:JSON.stringify(spec.threeDProfile||{},null,2),type:"application/json",deliverableType:"game-3d-production-profile"},
   {name:base+"-production-blueprint.md",content:buildGameProductionPlan(spec,assessment),type:"text/markdown;charset=utf-8",deliverableType:"game-production-blueprint"},
   {name:base+"-player-guide.md",content:buildGamePlayerGuide(spec),type:"text/markdown;charset=utf-8",deliverableType:"game-player-guide"},
   {name:base+"-publishing-plan.md",content:buildGamePublishingPlan(spec),type:"text/markdown;charset=utf-8",deliverableType:"game-publishing-plan"}
