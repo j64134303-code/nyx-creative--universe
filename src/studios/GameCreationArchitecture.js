@@ -6,6 +6,7 @@ import { SPECIALIZED_GAME_MODE_IDS } from "./GameGenrePlayableEngines.js";
 import { createGameMaturityProfile } from "./GameMaturityProfile.js";
 import { createGame3DProfile, createGame3DSceneGraph } from "./Game3DSystems.js";
 import { createGame3DAssetManifest } from "./Game3DAssetPipeline.js";
+import { createGame3DSkeleton, validateGame3DSkeleton } from "./Game3DSkeletonSystem.js";
 /**
  * NYX Game Creation Studio — broad, adaptable production architecture.
  *
@@ -265,6 +266,8 @@ export function createGameProjectSpec(input = {}) {
     components: { mesh: ["light","trigger","spawn","water","foliage","particle"].includes(object.type) ? null : { primitive: "box" }, material: { baseColor: object.color }, collider: object.solid ? { shape: "box" } : null }
   }));
   const threeDSceneGraph = createGame3DSceneGraph({ name: input.title || "NYX 3D Scene", nodes: graphNodes });
+  const skeletons = (Array.isArray(input.skeletons) ? input.skeletons : []).slice(0,128).map(raw => createGame3DSkeleton(raw));
+  const skeletonValidation = skeletons.map(skeleton => ({ skeletonId: skeleton.id, ...validateGame3DSkeleton(skeleton) }));
   return {
     schemaVersion: 1,
     title: clean(input.title || "Untitled NYX Game", 140),
@@ -277,6 +280,8 @@ export function createGameProjectSpec(input = {}) {
     sceneBlueprint: input.sceneBlueprint ? normalizeGameSceneBlueprint(input.sceneBlueprint) : null,
     threeDProfile,
     threeDSceneGraph,
+    skeletons,
+    skeletonValidation,
     assetManifest: createGame3DAssetManifest(input.assetManifest?.assets || input.assets || []),
     artDirection: clean(input.artDirection || input.artStyle || "derive from creator brief", 300),
     audience: clean(input.audience || input.targetAudience || "creator-defined", 160),
