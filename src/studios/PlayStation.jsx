@@ -5,6 +5,19 @@ import { createGameProgressRecord, normalizeGameProgress } from "./GameProgress.
 import { assessGameRelease, createGameReleaseMetadata, GAME_RELEASE_CHECKS } from "./GameReleaseGate.js";
 import { Gamepad2, Play, RotateCcw, Maximize2, Search, Trophy, MonitorPlay } from "lucide-react";
 
+const localProgressKey = assetId => "nyx-game-progress:" + String(assetId || "");
+function readLocalGameProgress(assetId) {
+  try {
+    const raw = window.localStorage.getItem(localProgressKey(assetId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const normalized = normalizeGameProgress(parsed);
+    return normalized ? { ...normalized, savedAt: parsed.savedAt || null, pendingSync: parsed.pendingSync === true } : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function PlayStation({ user, projects = [], activeProjectId = "", onNavigate }) {
   const [games, setGames] = useState([]);
   const [projectAssets, setProjectAssets] = useState([]);
@@ -25,6 +38,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
   const progressRef = useRef(null);
   const progressTimerRef = useRef(null);
   const progressSaveRef = useRef(null);
+  const localProgressPendingRef = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -108,15 +122,22 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     setOpening(true);
     setOpenError("");
     setSelected(game);
-    progressRef.current = normalizeGameProgress(game.metadata?.gameProgress);
-    setProgressStatus(progressRef.current ? "Saved progress found · restoring…" : "New game session");
+    const cloudProgress = normalizeGameProgress(game.metadata?.gameProgress);
+    if (cloudProgress) cloudProgress.savedAt = game.metadata?.gameProgress?.savedAt || null;
+    const localProgress = readLocalGameProgress(game.id);
+    const localIsNewer = Boolean(localProgress && (localProgress.pendingSync || !cloudProgress || Date.parse(localProgress.savedAt || "") > Date.parse(cloudProgress.savedAt || "")));
+    const progressToRestore = localIsNewer ? localProgress : cloudProgress;
+    progressRef.current = progressToRestore;
+    localProgressPendingRef.current = Boolean(localIsNewer);
+    setProgressStatus(progressToRestore ? (localProgressPendingRef.current ? "Local progress found · syncing and restoring…" : "Saved progress found · restoring…") : "New game session");
     setSource("");
     try {
       const refreshedGame = await refreshProjectAssetUrl(game);
-      setSelected(refreshedGame);
-      setGames(previous => previous.map(item => item.id === game.id ? { ...item, ...refreshedGame } : item));
-      setProjectAssets(previous => previous.map(item => item.id === game.id ? { ...item, ...refreshedGame } : item));
-      const response = await fetch(refreshedGame.signedUrl);
+      const launchGame = progressToRestore ? { ...refreshedGame, metadata: { ...(refreshedGame.metadata || {}), gameProgress: progressToRestore } } : refreshedGame;
+      setSelected(launchGame);
+      setGames(previous => previous.map(item => item.id === game.id ? { ...item, ...launchGame } : item));
+      setProjectAssets(previous => previous.map(item => item.id === game.id ? { ...item, ...launchGame } : item));
+      const response = await fetch(launchGame.signedUrl);
       if (!response.ok) throw new Error("NYX could not retrieve this saved game. Refresh the library and try again.");
       const html = await response.text();
       const trimmed = html.trim().toLowerCase();
@@ -137,16 +158,20 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     if (!game?.id || !snapshot) return;
     if (progressSaveRef.current) return progressSaveRef.current;
     const record = createGameProgressRecord(snapshot);
+    const localRecord = { ...record, pendingSync: true };
+    try { window.localStorage.setItem(localProgressKey(game.id), JSON.stringify(localRecord)); } catch { /* Cloud save can still succeed if local storage is unavailable. */ }
     const snapshotKey = JSON.stringify(snapshot);
     const pending = updateProjectAssetMetadata({ assetId: game.id, metadata: { gameProgress: record } })
       .then(saved => {
-        const patch = { ...game, ...saved, signedUrl: game.signedUrl, metadata: { ...(game.metadata || {}), ...(saved.metadata || {}), gameProgress: record } };
+        const syncedRecord = { ...record, pendingSync: false };
+        try { window.localStorage.setItem(localProgressKey(game.id), JSON.stringify(syncedRecord)); } catch { /* Project Files remains the durable copy. */ }
+        const patch = { ...game, ...saved, signedUrl: game.signedUrl, metadata: { ...(game.metadata || {}), ...(saved.metadata || {}), gameProgress: syncedRecord } };
         setGames(previous => previous.map(item => item.id === game.id ? { ...item, ...patch } : item));
         setProjectAssets(previous => previous.map(item => item.id === game.id ? { ...item, ...patch } : item));
         setSelected(previous => previous?.id === game.id ? { ...previous, ...patch } : previous);
-        setProgressStatus("Progress saved to NYX Project Files.");
+        setProgressStatus("Progress saved to NYX Project Files and this device.");
       })
-      .catch(err => setProgressStatus("Progress could not be saved: " + (err?.message || "storage error")))
+      .catch(err => setProgressStatus("Progress saved on this device; cloud sync pending: " + (err?.message || "storage unavailable")))
       .finally(() => { progressSaveRef.current = null; if (progressRef.current && JSON.stringify(progressRef.current) !== snapshotKey && selected?.id === game.id) { clearTimeout(progressTimerRef.current); progressTimerRef.current = window.setTimeout(() => { void persistGameProgress(game); }, 500); } });
     progressSaveRef.current = pending;
     return pending;
@@ -154,6 +179,10 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
 
   useEffect(() => {
     if (!selected) return undefined;
+    if (localProgressPendingRef.current) {
+      localProgressPendingRef.current = false;
+      progressTimerRef.current = window.setTimeout(() => { void persistGameProgress(selected); }, 1000);
+    }
     const receiveProgress = event => {
       if (event.source !== document.getElementById("nyx-play-frame")?.contentWindow || event.data?.type !== "NYX_GAME_PROGRESS") return;
       const normalized = normalizeGameProgress(event.data.payload);
