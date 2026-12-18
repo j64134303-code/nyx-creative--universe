@@ -275,6 +275,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
             <button type="button" onClick={closeGame} title="Close game">Close</button>
           </div>
         </header>
+        {progressStatus && <div className="nyx-play-error" role="status">{progressStatus}</div>}
         {opening && <div className="nyx-play-empty">Opening game…</div>}
         {openError && <div className="nyx-play-error" role="alert">{openError}</div>}
         {source && <iframe id="nyx-play-frame" key={sessionKey} className="nyx-play-frame" title={"NYX game: " + selected.file_name} srcDoc={source} onLoad={restoreGameProgress} sandbox="allow-scripts allow-pointer-lock allow-forms allow-modals" allow="fullscreen; gamepad" />}
