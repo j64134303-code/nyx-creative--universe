@@ -1,0 +1,2 @@
+-- Applied migration: nyx_game_authoritative_room_foundation
+-- See migration version 20261218111921 in Supabase.
