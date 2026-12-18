@@ -290,3 +290,34 @@ test("genre resolver leaves experimental concepts extensible instead of forcing 
   assert.ok(spec.genreSystems.creatorDefinedMechanics.length >= 0);
   assert.equal(spec.gameMode, "custom");
 });
+
+
+test("the genre catalogue spans specialist, hybrid, niche and emerging game forms", () => {
+  assert.ok(GAME_GENRES.length >= 100);
+  for (const genre of ["metroidvania","soulslike","bullet-hell","deck-builder","social-deduction","immersive-sim","cozy","kart-racing","survival-horror","4x-strategy","music-creation","walking-simulator"]) {
+    assert.ok(GAME_GENRES.includes(genre), "missing genre: " + genre);
+  }
+});
+
+test("unlisted and newly invented genres are never discarded or forced into a known genre", () => {
+  const spec = createGameProjectSpec({
+    genre: ["underwater-kingdom-politics", "dream-cartography"],
+    brief: "Players map dreams and negotiate treaties between underwater kingdoms."
+  });
+  assert.ok(spec.genres.includes("underwater-kingdom-politics"));
+  assert.ok(spec.genres.includes("dream-cartography"));
+  assert.ok(spec.genreSystems.profiles.some(profile => profile.genre === "underwater-kingdom-politics"));
+  assert.ok(spec.genreSystems.profiles.some(profile => profile.genre === "dream-cartography"));
+  assert.ok(spec.genreSystems.extensible);
+  assert.ok(spec.genreSystems.specialistAdapters.includes("custom-gameplay-systems"));
+  assert.equal(spec.gameMode, "custom");
+});
+
+test("natural language recognizes niche genre families and combines hybrid requests", () => {
+  const spec = createGameProjectSpec({
+    brief: "A cozy metroidvania with roguelite dungeon runs, deck-building combat and social deduction between missions."
+  });
+  for (const genre of ["cozy","metroidvania","role-playing","deck-builder","social-deduction"]) {
+    assert.ok(spec.genres.includes(genre), "missing inferred genre: " + genre);
+  }
+});
