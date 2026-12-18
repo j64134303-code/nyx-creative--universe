@@ -3,6 +3,7 @@ import { inferGameAdaptation, buildGameAdaptationPlan } from "./GameCreativeAdap
 import { inferGameRuntimeSystems, GAME_RUNTIME_SYSTEMS } from "./GameRuntimeSystems.js";
 import { resolveGameGenreSystems, GAME_GENRE_CATALOG } from "./GameGenreSystems.js";
 import { SPECIALIZED_GAME_MODE_IDS } from "./GameGenrePlayableEngines.js";
+import { createGameMaturityProfile } from "./GameMaturityProfile.js";
 /**
  * NYX Game Creation Studio — broad, adaptable production architecture.
  *
@@ -254,6 +255,7 @@ export function createGameProjectSpec(input = {}) {
         : "project-defined";
   const worldScale = slug(input.worldScale || input.scale || inferredScale);
   const multiplayer = capabilities.multiplayer;
+  const maturity = createGameMaturityProfile(input);
   return {
     schemaVersion: 1,
     title: clean(input.title || "Untitled NYX Game", 140),
@@ -278,6 +280,7 @@ export function createGameProjectSpec(input = {}) {
     sourceUniverse: sourceUniverse || null,
     rightsStatus,
     adaptation,
+    maturity,
     monetization: stringList(input.monetization || input.businessModel || ["premium", "free-to-play", "downloadable-content"]),
     accessibility: stringList(input.accessibility || ["remappable controls", "subtitles", "readable interface"]),
     successCriteria: stringList(input.successCriteria || ["playable build", "tested core loop", "player instructions", "export and publishing handoff"])
@@ -478,6 +481,7 @@ export function buildGamePublishingPlan(spec = {}) {
     "- Produce and reopen the release build; test installation, startup, controls, save behaviour and performance on target devices.",
     "- Prepare the store capsule, screenshots, gameplay trailer, short description, full description, tags and accessibility notes.",
     "- Set an age rating and disclose online interaction, user-generated content, purchases and data collection accurately.",
+    ...(spec.maturity?.mature ? ["- MATURE CONTENT: disclose the configured rating (" + clean(spec.maturity.ageRating || "unrated", 20) + "), scene-level descriptors and age gate; verify the destination store accepts this content before submission."] : ["- Confirm whether any scene needs a maturity rating or content warning before release."]),
     "- Prepare privacy policy, support contact, refund information and required legal notices.",
     "- Confirm ownership or permission for every character, story, song, image, font, voice, sound and other third-party asset.",
     "- Creator's requested monetization direction: " + (stringList(spec.monetization).join(", ") || "choose after audience and cost research") + ".",
