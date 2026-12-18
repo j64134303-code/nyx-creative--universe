@@ -34,12 +34,12 @@ test("LOD selector selects progressively simpler distance levels",()=>{
  assert.equal(selectGame3DLOD(5,[20,60,140]),0);assert.equal(selectGame3DLOD(45,[20,60,140]),1);assert.equal(selectGame3DLOD(200,[20,60,140]),3);
 });
 test("world streamer maintains bounded resident chunks and reports evictions",()=>{
- const stream=createGame3DWorldStreamer({maxResidentChunks:2});stream.load("a",{terrain:1});stream.load("b",{terrain:2});stream.load("c",{terrain:3});
- assert.equal(stream.size,2);assert.equal(stream.has("a"),false);assert.deepEqual(stream.drainEvicted(),["a"]);assert.deepEqual(stream.get("b"),{terrain:2});
+ const stream=createGame3DWorldStreamer({maxResidentChunks:2});stream.load("a",{terrain:1});stream.load("b",{terrain:2});const third=stream.load("c",{terrain:3});
+ assert.equal(stream.size,2);assert.equal(stream.has("a"),false);assert.deepEqual(third.evicted,["a"]);assert.deepEqual(stream.drainEvicted(),["a"]);assert.deepEqual(stream.get("b"),{terrain:2});
 });
 test("animation mixer interpolates clip tracks, supports pause and looping",()=>{
  const mixer=createGame3DAnimationMixer([{id:"walk",duration:2,tracks:[{target:"hip",property:"rotationY",keys:[{time:0,value:0},{time:2,value:10}]}]}]);
- assert.equal(mixer.play("walk",{fadeSeconds:1}).ok,true);mixer.update(1);assert.equal(mixer.getPose().tracks[0].value,5);mixer.pause();mixer.update(.5);assert.equal(mixer.getPose().time,1);mixer.resume();mixer.update(1.2);assert.equal(mixer.getPose().time,.2);
+ assert.equal(mixer.play("walk",{fadeSeconds:1}).ok,true);mixer.update(.25);mixer.update(.25);mixer.update(.25);mixer.update(.25);assert.equal(mixer.getPose().tracks[0].value,5);mixer.pause();mixer.update(.5);assert.equal(mixer.getPose().time,1);mixer.resume();mixer.update(1.2);assert.equal(mixer.getPose().time,.2);
 });
 test("render budgets adapt to mobile and device performance tiers",()=>{
  const low=createGame3DRenderBudget({tier:"low"}),mobile=createGame3DRenderBudget({tier:"high",mobile:true}),ultra=createGame3DRenderBudget({tier:"ultra"});
