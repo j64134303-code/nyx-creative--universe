@@ -126,7 +126,18 @@ Deno.serve(async (req) => {
           if (error) throw new Error(error.message);
           result = data;
           if (data.event) await publish(roomId, "room-event", data.event);
-          if (action === "input") await publish(roomId, "game-input", data);
+          if (action === "input") {
+            await publish(roomId, "game-input", data);
+            const { data: authoritative, error: simulationError } = await admin.rpc("nyx_game_room_simulate_input", {
+              p_room_code: roomCodeValue,
+              p_user_id: auth.user.id,
+              p_sequence: data.sequence,
+              p_input: data.input
+            });
+            if (simulationError) throw new Error(simulationError.message);
+            result = { ...data, authoritativeState: authoritative?.state || null };
+            await publish(roomId, "game-state", authoritative);
+          }
           if (action === "leave") { roomId = null; roomCodeValue = null; }
         }
       }
