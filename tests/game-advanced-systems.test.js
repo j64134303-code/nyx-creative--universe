@@ -151,3 +151,16 @@ test("3D physics removes dependent joints when a connected body is removed",()=>
  assert.equal(world.snapshot().joints.length,0);
  assert.equal(world.removeBody("missing"),false);
 });
+
+
+test("3D physics supports validated runtime body transforms and lookup",()=>{
+ const world=createPhysicsWorld3D({gravityY:0});
+ assert.equal(world.setBodyState("player",{x:4}).reason,"body-not-found");
+ world.addBody({id:"player"});
+ assert.equal(world.setBodyState("player",{x:4,y:2,z:-3,vx:1}).ok,true);
+ assert.deepEqual(
+  (({x,y,z,vx})=>({x,y,z,vx}))(world.getBody("player")),
+  {x:4,y:2,z:-3,vx:1}
+ );
+ assert.equal(world.getBody("missing"),null);
+});
