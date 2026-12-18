@@ -6,6 +6,8 @@ on:
       - "src/studios/Game3DEngine.js"
       - "src/studios/GameSceneBuilder.js"
       - "src/studios/GameCreationArchitecture.js"
+      - "src/studios/GameMaturityProfile.js"
+      - "tests/game-maturity-profile.test.js"
       - "src/studios/GameRuntimeSystems.js"
       - "src/studios/GameMultiplayerRuntime.js"
       - "src/studios/GameMultiplayerRuntime.test.js"
@@ -18,6 +20,8 @@ on:
       - "src/studios/Game3DEngine.js"
       - "src/studios/GameSceneBuilder.js"
       - "src/studios/GameCreationArchitecture.js"
+      - "src/studios/GameMaturityProfile.js"
+      - "tests/game-maturity-profile.test.js"
       - "src/studios/GameRuntimeSystems.js"
       - "src/studios/GameMultiplayerRuntime.js"
       - "src/studios/GameMultiplayerRuntime.test.js"
@@ -40,5 +44,5 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - run: node --test tests/game-studio-engine.test.js src/studios/GameMultiplayerRuntime.test.js
+      - run: node --test tests/game-studio-engine.test.js tests/game-maturity-profile.test.js src/studios/GameMultiplayerRuntime.test.js
       - run: npm run build
