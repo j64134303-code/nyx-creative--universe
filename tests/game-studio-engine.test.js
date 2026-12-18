@@ -15,8 +15,8 @@ test("game engine exports a playable standalone HTML5 canvas game", async () => 
   assert.match(await file.text(),/NYX Adventure/);
 });
 
-test("game engine includes six supported playable browser modes", () => {
-  assert.deepEqual(GAME_MODES.map(item=>item.id),["collect","runner","topdown","platformer","shooter","survival"]);
+test("game engine includes core and specialist playable browser modes", () => {
+  for(const id of ["collect","runner","topdown","platformer","shooter","survival","racing","puzzle","tower-defense","stealth","tactical","rhythm","management","board","fighting"]) assert.ok(GAME_MODES.some(item=>item.id===id));
   for(const mode of GAME_MODES){
     const html=createGameHtml({mode:mode.id});
     assert.ok(html.includes('mode:"'+mode.id+'"') || html.includes('"mode":"'+mode.id+'"'));
