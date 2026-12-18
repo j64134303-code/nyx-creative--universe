@@ -1,75 +1,150 @@
+/**
+ * NYX HTML5 Game Runtime — Level 1 engine foundation.
+ * Self-contained browser runtime: fixed-step simulation, input abstraction,
+ * collision helpers, enemy steering, projectiles, pickups, particles,
+ * progression, pause/restart, responsive canvas and touch controls.
+ * This is a 2D runtime; it does not claim 3D or networked capabilities.
+ */
 export const GAME_MODES = [
   { id:"collect", label:"Collect & avoid" },
   { id:"runner", label:"Endless runner" },
   { id:"topdown", label:"Top-down explorer" },
-  { id:"platformer", label:"Platform jumper" }
+  { id:"platformer", label:"Platform jumper" },
+  { id:"arena", label:"Arena combat" },
+  { id:"puzzle", label:"Grid puzzle" },
+  { id:"racing", label:"Top-down racing" }
 ];
 
-function safeText(value,max=100){return String(value||"").replace(/[<>]/g,"").trim().slice(0,max);}
-function escapeHtml(value){return safeText(value,300).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
+const safeText=(value,max=120)=>String(value??"").replace(/[<>]/g,"").trim().slice(0,max);
+const escapeHtml=value=>safeText(value,300).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 
-export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal"}={}){
-  const config={
-    title:escapeHtml(title)||"NYX Game",
-    mode:GAME_MODES.some(item=>item.id===mode)?mode:"collect",
-    instructions:escapeHtml(instructions)||"Move with arrow keys or WASD. On touch screens, use the controls below.",
-    playerColor:/^#[0-9a-f]{6}$/i.test(playerColor)?playerColor:"#a78bfa",
-    goalColor:/^#[0-9a-f]{6}$/i.test(goalColor)?goalColor:"#fbbf24",
-    difficulty:["easy","normal","hard"].includes(difficulty)?difficulty:"normal"
-  };
-  const json=JSON.stringify(config).replace(/</g,"\\u003c");
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${config.title}</title>
+export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal",seed=1}={}) {
+ const config={
+  title:escapeHtml(title)||"NYX Game",
+  mode:GAME_MODES.some(item=>item.id===mode)?mode:"collect",
+  instructions:escapeHtml(instructions)||"Explore, complete objectives and avoid danger.",
+  playerColor:/^#[0-9a-f]{6}$/i.test(playerColor)?playerColor:"#a78bfa",
+  goalColor:/^#[0-9a-f]{6}$/i.test(goalColor)?goalColor:"#fbbf24",
+  difficulty:["easy","normal","hard"].includes(difficulty)?difficulty:"normal",
+  seed:Number.isFinite(Number(seed))?Number(seed):1
+ };
+ const json=JSON.stringify(config).replace(/</g,"\\u003c");
+ return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#0b0712"><title>${config.title}</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0b0712;color:#f5eafa;font:15px system-ui;display:grid;min-height:100vh;place-items:center;padding:18px}
-main{width:min(100%,760px);text-align:center}h1{font-size:clamp(22px,5vw,38px);margin:0 0 6px}p{color:#bcaacb;margin:0 0 12px}
-canvas{width:100%;max-width:720px;aspect-ratio:16/9;background:#171021;border:1px solid #63477a;border-radius:16px;display:block;touch-action:none}
-#status{margin:12px 0;font-weight:700}.controls{display:grid;grid-template-columns:repeat(3,58px);gap:6px;justify-content:center;margin:12px auto}
-button{border:1px solid #73558c;background:#281b37;color:white;border-radius:10px;padding:12px;min-height:44px;font-size:16px}button:active{background:#65408b}
-</style></head><body><main><h1>${config.title}</h1><p>${config.instructions}</p><canvas id="game" width="960" height="540" aria-label="Playable game"></canvas><div id="status" role="status">Score: 0</div>
-<div class="controls"><span></span><button data-key="ArrowUp">↑</button><span></span><button data-key="ArrowLeft">←</button><button data-key="ArrowDown">↓</button><button data-key="ArrowRight">→</button></div><button id="restart">Restart</button></main>
+*{box-sizing:border-box}body{margin:0;background:#0b0712;color:#f5eafa;font:15px system-ui;display:grid;min-height:100vh;place-items:center;padding:14px}main{width:min(100%,900px);text-align:center}h1{font-size:clamp(22px,5vw,38px);margin:0 0 5px}p{color:#bcaacb;margin:0 0 10px}canvas{width:100%;aspect-ratio:16/9;background:#171021;border:1px solid #63477a;border-radius:14px;display:block;touch-action:none}#status{margin:10px 0;font-weight:700;min-height:24px}.bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.controls{display:grid;grid-template-columns:repeat(3,54px);gap:5px;justify-content:center;margin:10px auto}.controls button,button{border:1px solid #73558c;background:#281b37;color:white;border-radius:10px;padding:10px;min-height:42px;font-size:15px;touch-action:none}.controls button:active,button:active{background:#65408b}.hint{font-size:12px;color:#9e8cab}
+</style></head><body><main><h1>${config.title}</h1><p>${config.instructions}</p><canvas id="game" width="960" height="540" aria-label="Playable NYX game"></canvas><div id="status" role="status" aria-live="polite">Loading game…</div>
+<div class="bar"><button id="pause">Pause</button><button id="restart">Restart</button></div>
+<div class="controls" aria-label="Touch controls"><span></span><button data-key="ArrowUp">↑</button><span></span><button data-key="ArrowLeft">←</button><button data-key="ArrowDown">↓</button><button data-key="ArrowRight">→</button></div><p class="hint" id="hint">Move: WASD / arrows · Action: Space · Pause: P</p></main>
 <script>
-(()=>{const C=${json},canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),status=document.getElementById("status");
-const W=canvas.width,H=canvas.height,keys=new Set(),difficulty=C.difficulty==="easy"?0.75:C.difficulty==="hard"?1.5:1;
-let player,goal,score,ended,obstacles,platforms,frame,jumpQueued=false;
-function reset(){player={x:C.mode==="platformer"?195:W/2,y:C.mode==="runner"||C.mode==="platformer"?H-35:H/2,r:19,vx:0,vy:0,grounded:true};jumpQueued=false;platforms=C.mode==="platformer"?[{x:100,y:445,width:190,height:16},{x:335,y:365,width:180,height:16},{x:560,y:285,width:180,height:16},{x:770,y:215,width:150,height:16}]:[];goal={x:C.mode==="platformer"?850:W*.75,y:C.mode==="platformer"?190:C.mode==="runner"?H-145:H*.5,r:13};score=0;ended=false;frame=0;obstacles=Array.from({length:C.mode==="collect"?3:6},(_,i)=>({x:100+i*130,y:90+(i*79)%350,r:13+((i*7)%10),vx:(i%2?1:-1)*difficulty*(1+i%3),vy:(i%3?1:-1)*difficulty}));status.textContent="Score: 0";}
-function move(){
-let x=0,y=0;
-if(keys.has("ArrowLeft")||keys.has("a")||keys.has("A"))x--;
-if(keys.has("ArrowRight")||keys.has("d")||keys.has("D"))x++;
-if(keys.has("ArrowUp")||keys.has("w")||keys.has("W"))y--;
-if(keys.has("ArrowDown")||keys.has("s")||keys.has("S"))y++;
-const speed=C.mode==="runner"?5.8:4.6;
-if(C.mode==="runner"||C.mode==="platformer"){
- player.vx=C.mode==="runner"?0:x*speed;
- if(C.mode==="runner"){player.x+=speed*.65;if(player.x>W+20)player.x=-20;}
- else player.x+=player.vx;
- if(jumpQueued&&player.grounded){player.vy=-10;player.grounded=false;}
- jumpQueued=false;
- const previousY=player.y;player.grounded=false;
- player.vy=Math.min(14,player.vy+.42);
- player.y+=player.vy;
- if(C.mode==="platformer"&&player.vy>=0){for(const platform of platforms){const overlaps=player.x+player.r>platform.x&&player.x-player.r<platform.x+platform.width;if(overlaps&&previousY+player.r<=platform.y&&player.y+player.r>=platform.y){player.y=platform.y-player.r;player.vy=0;player.grounded=true;break;}}}
- if(player.y>H-35){player.y=H-35;player.vy=0;player.grounded=true;}
-}else{
- player.vx=x*speed;player.vy=y*speed;player.x+=player.vx;player.y+=player.vy;
+(()=>{"use strict";
+const C=${json},canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),status=document.getElementById("status"),hint=document.getElementById("hint");
+const W=canvas.width,H=canvas.height,keys=new Set(),TAU=Math.PI*2;
+const difficulty=C.difficulty==="easy"?.78:C.difficulty==="hard"?1.35:1;
+let state,previous=0,accumulator=0,raf=0,paused=false,actionQueued=false,seed=(C.seed>>>0)||1;
+function random(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;}
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const overlap=(a,b)=>distance(a,b)<(a.r||0)+(b.r||0);
+function entity(x,y,r,extra={}){return {x,y,r,...extra};}
+function setStatus(message){status.textContent=message;}
+function reset(){
+ seed=(C.seed>>>0)||1;paused=false;actionQueued=false;
+ const p=entity(C.mode==="platformer"?100:W/2,C.mode==="platformer"?H-65:H/2,16,{vx:0,vy:0,grounded:false,hp:3,invulnerable:0,angle:0});
+ state={player:p,score:0,level:1,lives:3,frame:0,time:0,ended:false,won:false,goal:null,enemies:[],obstacles:[],platforms:[],bullets:[],enemyBullets:[],particles:[],pickups:[],trackOffset:0,lap:0,checkpoint:0,moveCount:0};
+ const count=C.mode==="collect"?4:C.mode==="runner"?5:C.mode==="arena"?5:3;
+ state.obstacles=Array.from({length:count},(_,i)=>entity(110+i*145,100+(i*83)%330,13+(i%3)*4,{vx:(i%2?1:-1)*(.8+i%3)*difficulty,vy:(i%3?1:-1)*(.6+i%2)*difficulty}));
+ state.goal=entity(C.mode==="platformer"?850:W*.76,C.mode==="platformer"?H-160:H*.5,14);
+ if(C.mode==="platformer")state.platforms=[{x:35,y:470,w:205},{x:275,y:395,w:170},{x:490,y:325,w:170},{x:700,y:250,w:200},{x:0,y:520,w:960}];
+ if(C.mode==="arena")state.enemies=Array.from({length:count},(_,i)=>entity(130+i*145,100+(i%2)*300,15,{hp:2, speed:(.8+random())*difficulty,fire:80+Math.floor(random()*100)}));
+ if(C.mode==="puzzle"){state.goal=null;state.grid={cols:12,rows:7,cell:54,ox:156,oy:81,tiles:Array.from({length:84},()=>random()<.19?1:0)};state.grid.tiles[36]=0;state.grid.tiles[47]=0;p.x=183;p.y=108;p.r=17;state.puzzleTarget=entity(777,405,17);}
+ if(C.mode==="racing"){p.x=480;p.y=430;p.r=13;p.angle=-Math.PI/2;state.obstacles=Array.from({length:8},(_,i)=>entity(250+(i%4)*150,70+Math.floor(i/4)*190,18,{vx:0,vy:0}));state.goal=entity(480,75,22);}
+ if(C.mode==="runner"){p.x=160;p.y=H-80;p.r=17;state.goal=entity(W+500,H-80,12);state.obstacles=Array.from({length:5},(_,i)=>entity(W+160+i*190,H-45-(i%2)*40,16,{vx:0,vy:0}));}
+ updateHud();
 }
-player.x=Math.max(player.r,Math.min(W-player.r,player.x));
-player.y=Math.max(player.r,Math.min(H-player.r,player.y));
+function updateHud(){const extra=C.mode==="arena"?" · HP "+state.player.hp:C.mode==="racing"?" · Laps "+state.lap:"";setStatus("Score: "+state.score+" · Level "+state.level+extra+(paused?" · Paused":""));}
+function burst(x,y,color="#fbbf24",n=12){for(let i=0;i<n;i++){const a=random()*TAU,s=1+random()*4;state.particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:22+random()*20,color});}}
+function moveVector(){let x=0,y=0;if(keys.has("ArrowLeft")||keys.has("a")||keys.has("A"))x--;if(keys.has("ArrowRight")||keys.has("d")||keys.has("D"))x++;if(keys.has("ArrowUp")||keys.has("w")||keys.has("W"))y--;if(keys.has("ArrowDown")||keys.has("s")||keys.has("S"))y++;const l=Math.hypot(x,y)||1;return{x:x/l,y:y/l};}
+function spawnLevel(){state.level++;state.obstacles=Array.from({length:Math.min(14,3+state.level*2)},()=>entity(45+random()*(W-90),55+random()*(H-110),10+random()*9,{vx:(random()-.5)*3*difficulty,vy:(random()-.5)*3*difficulty}));state.goal=entity(60+random()*(W-120),60+random()*(H-120),14);state.enemies=C.mode==="arena"?Array.from({length:Math.min(12,3+state.level)},()=>entity(60+random()*(W-120),60+random()*(H-120),15,{hp:2+Math.floor(state.level/3),speed:(.8+random())*difficulty,fire:60+random()*100})):state.enemies;burst(state.goal.x,state.goal.y,"#a78bfa",28);updateHud();}
+function damagePlayer(){const p=state.player;if(p.invulnerable>0)return;p.hp--;p.invulnerable=90;burst(p.x,p.y,"#fb7185",18);if(p.hp<=0){state.ended=true;setStatus("Game over · Score "+state.score+" · Press Restart");}else updateHud();}
+function movePlayer(dt){
+ const p=state.player,v=moveVector(),speed=(C.mode==="runner"?0:C.mode==="racing"?3.7:4.1)*difficulty;
+ if(C.mode==="platformer"){
+  p.vx=v.x*speed;p.x+=p.vx;const wasY=p.y;p.grounded=false;p.vy=Math.min(13,p.vy+.42*dt);p.y+=p.vy*dt;
+  if(actionQueued&&p.grounded){p.vy=-10.5;p.grounded=false;} 
+  for(const q of state.platforms)if(p.vy>=0&&p.x+p.r>q.x&&p.x-p.r<q.x+q.w&&wasY+p.r<=q.y&&p.y+p.r>=q.y){p.y=q.y-p.r;p.vy=0;p.grounded=true;}
+  if(p.y>H+50)damagePlayer();
+ }else if(C.mode==="runner"){
+  p.y+=v.y*speed*dt;p.x=160+Math.sin(state.time*.001)*15;
+  if(actionQueued&&p.y>=H-55){p.vy=-11;}p.vy=Math.min(12,p.vy+.48*dt);p.y+=p.vy*dt;if(p.y>H-38){p.y=H-38;p.vy=0;}
+ }else if(C.mode==="racing"){
+  if(v.x||v.y){p.angle=Math.atan2(v.y,v.x);p.x+=v.x*speed*dt;p.y+=v.y*speed*dt;}
+  p.x=clamp(p.x,190,770);p.y=clamp(p.y,25,H-25);
+ }else if(C.mode==="puzzle"){
+  if(actionQueued&&state.frame%7===0){const cell=54,g=state.grid;let gx=Math.round((p.x-g.ox)/cell),gy=Math.round((p.y-g.oy)/cell);gx=clamp(gx,0,g.cols-1);gy=clamp(gy,0,g.rows-1);const dir=moveVector();gx=clamp(gx+Math.round(dir.x),0,g.cols-1);gy=clamp(gy+Math.round(dir.y),0,g.rows-1);if(!g.tiles[gy*g.cols+gx]){p.x=g.ox+gx*cell;p.y=g.oy+gy*cell;state.moveCount++;}}
+ }else{p.x+=v.x*speed*dt;p.y+=v.y*speed*dt;}
+ if(C.mode!=="platformer"&&C.mode!=="runner"&&C.mode!=="racing"&&C.mode!=="puzzle"){p.x=clamp(p.x,p.r,W-p.r);p.y=clamp(p.y,p.r,H-p.r);}
+ if(p.invulnerable>0)p.invulnerable-=dt;
+ actionQueued=false;
 }
-function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle="#21172c";ctx.fillRect(0,0,W,H);ctx.strokeStyle="#352641";for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
-if(C.mode==="platformer"){ctx.fillStyle="#5b426d";for(const platform of platforms){ctx.fillRect(platform.x,platform.y,platform.width,platform.height);ctx.fillStyle="#b68ae8";ctx.fillRect(platform.x,platform.y,platform.width,4);ctx.fillStyle="#5b426d";}}ctx.fillStyle=C.goalColor;ctx.beginPath();ctx.arc(goal.x,goal.y,goal.r,0,Math.PI*2);ctx.fill();ctx.fillStyle=C.playerColor;ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();
-ctx.fillStyle="#fb7185";for(const o of obstacles){ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill();}
-ctx.fillStyle="#fff";ctx.font="20px system-ui";ctx.fillText("Collect the glowing target. Avoid hazards.",22,34);}
-function loop(){frame++;if(!ended){move();for(const o of obstacles){if(C.mode!=="runner"){o.x+=o.vx;o.y+=o.vy;if(o.x<o.r||o.x>W-o.r)o.vx*=-1;if(o.y<o.r||o.y>H-o.r)o.vy*=-1;}else{o.x-=o.vx*2;if(o.x<0)o.x=W+o.r;}}
-const hit=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<a.r+b.r;
-if(hit(player,goal)){score++;status.textContent="Score: "+score;if(C.mode==="platformer"){const platform=platforms[Math.floor(Math.random()*platforms.length)];goal.x=platform.x+25+Math.random()*Math.max(1,platform.width-50);goal.y=platform.y-25;}else{goal.x=60+Math.random()*(W-120);goal.y=C.mode==="runner"?H-145:60+Math.random()*(H-120);}if(score%3===0)obstacles.push({x:Math.random()*W,y:Math.random()*H,r:14,vx:2*difficulty,vy:-2*difficulty});}
-if(obstacles.some(o=>hit(player,o))){ended=true;status.textContent="Game over · Score: "+score+" · Press Restart";}}
-draw();requestAnimationFrame(loop);}
-window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if(["ArrowUp","w","W"," "].includes(e.key)&&!keys.has(e.key))jumpQueued=true;keys.add(e.key);});
+function updateArena(dt){
+ const p=state.player;
+ if(keys.has(" ")||keys.has("Enter")){if(state.frame%9===0){const nearest=state.enemies.reduce((best,e)=>!best||distance(p,e)<distance(p,best)?e:best,null);const a=nearest?Math.atan2(nearest.y-p.y,nearest.x-p.x):p.angle;state.bullets.push(entity(p.x,p.y,5,{vx:Math.cos(a)*8,vy:Math.sin(a)*8,life:90}));}}
+ for(const e of state.enemies){const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy)||1;e.x+=dx/d*e.speed*dt*.65;e.y+=dy/d*e.speed*dt*.65;e.fire-=dt;if(e.fire<=0){e.fire=100+random()*65;state.enemyBullets.push(entity(e.x,e.y,5,{vx:dx/d*3.2,vy:dy/d*3.2,life:160}));}if(overlap(p,e))damagePlayer();}
+ for(const b of state.bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;for(const e of state.enemies)if(e.hp>0&&overlap(b,e)){e.hp--;b.life=0;burst(e.x,e.y);if(e.hp<=0){state.score+=100;burst(e.x,e.y,"#fb7185",20);}}}
+ for(const b of state.enemyBullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(overlap(p,b)){b.life=0;damagePlayer();}}
+ state.bullets=state.bullets.filter(b=>b.life>0&&b.x>-20&&b.x<W+20&&b.y>-20&&b.y<H+20);state.enemyBullets=state.enemyBullets.filter(b=>b.life>0&&b.x>-20&&b.x<W+20&&b.y>-20&&b.y<H+20);state.enemies=state.enemies.filter(e=>e.hp>0);
+ if(!state.enemies.length&&!state.ended){state.score+=250;spawnLevel();}
+}
+function update(dt){
+ state.frame+=dt;state.time+=dt*16.67;movePlayer(dt);
+ if(C.mode==="arena")updateArena(dt);
+ if(C.mode==="runner"){for(const o of state.obstacles){o.x-=5.2*difficulty*dt;if(o.x<-30){o.x=W+random()*300;o.y=H-38-random()*90;}if(overlap(state.player,o))damagePlayer();}state.score+=Math.floor(dt*2);}
+ else if(C.mode==="racing"){
+  const p=state.player;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle);ctx.fillStyle=C.playerColor;ctx.fillRect(-17,-10,34,20);ctx.fillStyle="#fff";ctx.fillRect(4,-7,7,14);ctx.restore();
+  for(const o of state.obstacles){o.y+=3.2*difficulty*dt;if(o.y>H+25){o.y=-25;o.x=240+random()*480;state.score+=10;}}
+  if(state.frame%120<dt){state.lap++;updateHud();}
+  if(state.obstacles.some(o=>overlap(p,o)))damagePlayer();
+ }else if(C.mode==="puzzle"){
+  if(actionQueued)state.moveCount++;
+  if(overlap(state.player,state.puzzleTarget)){state.score+=100;state.puzzleTarget.x=state.grid.ox+Math.floor(random()*12)*54;state.puzzleTarget.y=state.grid.oy+Math.floor(random()*7)*54;updateHud();}
+ }else if(C.mode!=="arena"){
+  for(const o of state.obstacles){o.x+=o.vx*dt;o.y+=o.vy*dt;if(o.x<o.r||o.x>W-o.r)o.vx*=-1;if(o.y<o.r||o.y>H-o.r)o.vy*=-1;if(overlap(state.player,o))damagePlayer();}
+  if(state.goal&&overlap(state.player,state.goal)){state.score+=100;burst(state.goal.x,state.goal.y);spawnLevel();}
+ }
+ for(const q of state.pickups)if(overlap(state.player,q)){q.taken=true;state.score+=25;burst(q.x,q.y);}
+ state.pickups=state.pickups.filter(q=>!q.taken);
+ for(const p of state.particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}
+ state.particles=state.particles.filter(p=>p.life>0);
+ if(state.frame%10<dt)updateHud();
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);ctx.fillStyle="#171021";ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle="#30233c";ctx.lineWidth=1;for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+ if(C.mode==="platformer"){for(const q of state.platforms){ctx.fillStyle="#614777";ctx.fillRect(q.x,q.y,q.w,13);ctx.fillStyle="#b68ae8";ctx.fillRect(q.x,q.y,q.w,3);}}
+ if(C.mode==="puzzle"){const g=state.grid;for(let y=0;y<g.rows;y++)for(let x=0;x<g.cols;x++){ctx.fillStyle=g.tiles[y*g.cols+x]?"#4a365d":"#241a30";ctx.fillRect(g.ox+x*54,g.oy+y*54,49,49);}}
+ if(C.mode==="racing"){ctx.fillStyle="#292334";ctx.fillRect(175,0,610,H);ctx.strokeStyle="#e8d59a";ctx.setLineDash([28,24]);ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(480,0);ctx.lineTo(480,H);ctx.stroke();ctx.setLineDash([]);for(const o of state.obstacles){ctx.fillStyle="#fb7185";ctx.fillRect(o.x-15,o.y-20,30,40);}}
+ if(state.goal){ctx.fillStyle=C.goalColor;ctx.beginPath();ctx.arc(state.goal.x,state.goal.y,state.goal.r,0,TAU);ctx.fill();}
+ if(state.puzzleTarget){ctx.fillStyle=C.goalColor;ctx.fillRect(state.puzzleTarget.x-12,state.puzzleTarget.y-12,24,24);}
+ for(const o of state.obstacles){if(C.mode==="racing")continue;ctx.fillStyle="#fb7185";ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,TAU);ctx.fill();}
+ for(const e of state.enemies){ctx.fillStyle="#f97316";ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,TAU);ctx.fill();ctx.fillStyle="#fff";ctx.fillRect(e.x-10,e.y-e.r-9,20,3);ctx.fillStyle="#86efac";ctx.fillRect(e.x-10,e.y-e.r-9,20*Math.max(0,e.hp/3),3);}
+ for(const b of [...state.bullets,...state.enemyBullets]){ctx.fillStyle=state.bullets.includes(b)?"#fde68a":"#fb7185";ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,TAU);ctx.fill();}
+ for(const q of state.pickups){ctx.fillStyle="#86efac";ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,TAU);ctx.fill();}
+ for(const p of state.particles){ctx.globalAlpha=Math.max(0,p.life/35);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4);}ctx.globalAlpha=1;
+ if(C.mode!=="racing"){const p=state.player;ctx.globalAlpha=p.invulnerable>0&&Math.floor(state.frame/5)%2===0?.35:1;ctx.fillStyle=C.playerColor;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,TAU);ctx.fill();ctx.globalAlpha=1;}
+ ctx.fillStyle="#fff";ctx.font="16px system-ui";ctx.fillText(C.mode==="arena"?"SPACE: fire · Defeat all enemies":C.mode==="platformer"?"WASD / arrows: move · UP / SPACE: jump":C.mode==="puzzle"?"Move one tile at a time toward the glowing goal":C.mode==="racing"?"Steer around the track and avoid traffic":"Collect goals, avoid hazards and survive",18,27);
+ if(paused||state.ended){ctx.fillStyle="#09060dcc";ctx.fillRect(0,0,W,H);ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 38px system-ui";ctx.fillText(state.ended?"GAME OVER":"PAUSED",W/2,H/2);ctx.font="18px system-ui";ctx.fillText("Press "+(state.ended?"Restart":"P or Pause to resume"),W/2,H/2+34);ctx.textAlign="left";}
+}
+function frameLoop(now){raf=requestAnimationFrame(frameLoop);if(!previous)previous=now;const elapsed=Math.min(.05,(now-previous)/1000);previous=now;if(!paused&&!state.ended){accumulator+=elapsed*60;while(accumulator>=1){update(1);accumulator-=1;}}draw();}
+function togglePause(){if(state.ended)return;paused=!paused;updateHud();}
+window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if((e.key===" "||e.key==="Enter")&&!keys.has(e.key))actionQueued=true;if(e.key.toLowerCase()==="p")togglePause();keys.add(e.key);});
 window.addEventListener("keyup",e=>keys.delete(e.key));
-document.querySelectorAll("[data-key]").forEach(b=>{const key=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();if(key==="ArrowUp")jumpQueued=true;keys.add(key);});["pointerup","pointerleave","pointercancel"].forEach(n=>b.addEventListener(n,()=>keys.delete(key)));});
-document.getElementById("restart").onclick=reset;reset();loop();})();
+document.querySelectorAll("[data-key]").forEach(b=>{const k=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();keys.add(k);if(k==="ArrowUp")actionQueued=true;});["pointerup","pointerleave","pointercancel"].forEach(n=>b.addEventListener(n,()=>keys.delete(k)));});
+document.getElementById("restart").addEventListener("click",()=>{reset();});document.getElementById("pause").addEventListener("click",togglePause);
+hint.textContent=C.mode==="arena"?"Move: WASD / arrows · Fire: Space / Enter · Pause: P":C.mode==="platformer"?"Move: WASD / arrows · Jump: Up / Space · Pause: P":"Move: WASD / arrows · Action: Space · Pause: P";
+reset();raf=requestAnimationFrame(frameLoop);
+window.addEventListener("beforeunload",()=>cancelAnimationFrame(raf));
+})();
 </script></body></html>`;
 }
 
