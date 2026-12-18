@@ -1572,8 +1572,8 @@ export default function StudioWorkspace({
       let createdProjectForRequest = false;
       if (!projectForRequest && !explicitResumeRequest) {
         const quickProject = await createUserProject({
-          title: studio.name + " — " + new Date().toLocaleDateString(),
-          leadStudioId: studioId
+          title: (universalMode ? "NYX Creative Project" : studio.name) + " — " + new Date().toLocaleDateString(),
+          leadStudioId: universalMode ? null : studioId
         });
         projectForRequest = quickProject.id;
         pendingProjectId = quickProject.id;
