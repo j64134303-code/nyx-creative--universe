@@ -75,3 +75,11 @@ test("invalid all-zero biome weights safely fall back to the standard catalogue"
   assert.notEqual(cell.biome, "disabled");
   assert.ok(cell.biome);
 });
+
+test("complete-world generation clamps excessive dimensions to a bounded workload", () => {
+  const world = generateGameWorld({ seed: "bounded-world", radius: 999, chunkSize: 999 });
+  assert.equal(world.radius, 8);
+  assert.equal(world.chunkSize, 32);
+  assert.equal(world.chunks.length, 289);
+  assert.equal(world.dimensions.cells, 289 * 32 * 32);
+});
