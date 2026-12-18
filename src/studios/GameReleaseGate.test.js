@@ -28,6 +28,11 @@ test("release gate requires every creator verification and a valid standalone ga
   assert.equal(assessGameRelease({ gameAsset: game, projectAssets: docs, checks: partial }).ready, false);
 });
 
+test("original games do not require the adaptation-only rights clearance check", () => {
+  const checks = { ...allChecks, "rights-review-cleared": false };
+  assert.equal(assessGameRelease({ gameAsset: game, projectAssets: docs, checks }).ready, true);
+});
+
 test("commercial adaptation rights must be cleared before release", () => {
   const adaptation = { ...game, metadata: { ...game.metadata, rightsReviewRequired: true, rightsReviewStatus: "pending" } };
   const pendingChecks = { ...allChecks, "rights-review-cleared": false };
