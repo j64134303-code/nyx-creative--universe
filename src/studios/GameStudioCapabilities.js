@@ -101,7 +101,7 @@ export function classifyGameConcept(prompt) {
   for(const [genre,terms] of Object.entries(aliases)) if(terms.some(term=>text.includes(term))) matches.push(genre);
   const sourceTypes=[];
   if(/movie|film|scene|cinematic/.test(text))sourceTypes.push("film");
-  if(/song|music video|\\bmusic\\b|album|audio/.test(text))sourceTypes.push("music");
+  if(/song|music video|\bmusic\b|album|audio/.test(text))sourceTypes.push("music");
   if(/documentary|historical|history|real event/.test(text))sourceTypes.push("documentary");
   if(/book|novel|chapter|story/.test(text))sourceTypes.push("written-story");
   if(/photo|picture|image|artwork/.test(text))sourceTypes.push("visual-art");
