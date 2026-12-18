@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {
  createGame3DProfile, createGame3DSceneGraph, validateGame3DSceneGraph,
  addGame3DNode, updateGame3DNode, removeGame3DNode, computeGame3DWorldTransforms,
- selectGame3DLOD, createGame3DWorldStreamer, createGame3DAnimationMixer, createGame3DRenderBudget
+ selectGame3DLOD, createGame3DWorldStreamer, createGame3DAnimationMixer, createGame3DRenderBudget, findGame3DPath, computeGame3DAudioAttenuation
 } from "./Game3DSystems.js";
 
 test("3D profile supports open-world production, camera and adaptive high-fidelity settings",()=>{
