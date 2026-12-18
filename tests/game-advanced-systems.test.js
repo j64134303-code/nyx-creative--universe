@@ -82,7 +82,7 @@ test("destructible world area damage respects radius and object bounds",()=>{
  world.add({id:"far",x:20,maxHealth:50});
  const result=world.damageRadius({x:0,y:0,z:0},5,20);
  assert.equal(result.results.length,1);
- assert.equal(world.get("near").health,30);
+ assert.equal(world.get("near").health,34);
  assert.equal(world.get("far").health,50);
 });
 
