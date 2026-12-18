@@ -11,7 +11,7 @@ test("planner failures never become an unrelated deterministic Film production",
  const planner = core.slice(start, end);
  assert.match(planner, /result = await runNYXIntelligence/);
  assert.match(planner, /parseNYXOutput\(result\.content\)/);
- assert.match(planner, /NYX could not produce a valid semantic execution plan/);
+ assert.match(core, /NYX could not prepare a valid structured work order/);
  assert.match(planner, /No studio work was started/);
  assert.doesNotMatch(planner, /nyx-deterministic-work-order-v1/);
  assert.doesNotMatch(planner, /buildDeterministicAllStudioFallback\(context\)/);
