@@ -83,5 +83,5 @@ export function normalizeGameProgress(input, expectedDimension = "") {
 export function createGameProgressRecord(input, savedAt = new Date().toISOString()) {
   const progress = normalizeGameProgress(input);
   if (!progress) throw new TypeError("A valid NYX game progress snapshot is required.");
-  return { ...progress, savedAt: String(savedAt).slice(0, 40) };
+  return { ...progress, pendingSync: false, savedAt: String(savedAt).slice(0, 40) };
 }
