@@ -8,14 +8,14 @@ const PLAYABLE_TYPES = new Set([
   "playable-html5-adaptation-prototype"
 ]);
 
-function isPlayableAsset(asset) {
+export function isPlayableGameAsset(asset) {
   return asset?.asset_type === "document" &&
     PLAYABLE_TYPES.has(asset.metadata?.deliverableType) &&
     Boolean(asset.signedUrl) &&
     /\.html?$/i.test(String(asset.file_name || ""));
 }
 
-function isReleased(asset) {
+export function isCompletedGameRelease(asset) {
   return asset?.metadata?.productionComplete === true ||
     asset?.metadata?.releaseStatus === "complete";
 }
@@ -50,7 +50,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     Promise.all(projects.map(async project => {
       try {
         const assets = await listProjectAssets({ projectId: project.id, studioId: "games" });
-        return assets.filter(isPlayableAsset).map(asset => ({
+        return assets.filter(isPlayableGameAsset).map(asset => ({
           ...asset,
           projectTitle: project.title || "Untitled game project",
           projectId: project.id
@@ -75,7 +75,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
   }, [user, projects]);
 
   const visibleGames = useMemo(() => games.filter(game => {
-    if (releasedOnly && !isReleased(game)) return false;
+    if (releasedOnly && !isCompletedGameRelease(game)) return false;
     const text = [game.file_name, game.projectTitle, ...(game.metadata?.genres || [])].join(" ").toLowerCase();
     return text.includes(query.toLowerCase());
   }), [games, query, releasedOnly]);
@@ -152,7 +152,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
           {loading ? <div className="nyx-play-empty">Loading your saved games…</div> :
             visibleGames.length ? <div className="nyx-play-grid">
               {visibleGames.map(game => {
-                const label = game.metadata?.deliverableType === "playable-html5-game" && !game.metadata?.prototypeOnly ? "Browser game" : isReleased(game) ? "Released game" : "Playable prototype";
+                const label = game.metadata?.deliverableType === "playable-html5-game" && !game.metadata?.prototypeOnly ? "Browser game" : isCompletedGameRelease(game) ? "Released game" : "Playable prototype";
                 return <article className="nyx-play-card" key={game.id}>
                   <span className="nyx-play-tag">{label}</span>
                   <strong>{String(game.file_name || "NYX game").replace(/\.html?$/i, "")}</strong>
