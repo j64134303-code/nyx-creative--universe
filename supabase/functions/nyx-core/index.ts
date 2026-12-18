@@ -1672,6 +1672,20 @@ function formatOrchestrationContext(
   orchestration: Orchestration,
   universalMode = false
 ): string {
+  if (universalMode) {
+    return [
+      "NYX CENTRAL STUDIO COORDINATION",
+      "",
+      "Selection mode: automatic",
+      "Lead studio: NOT PRESELECTED — choose the best-fit lead studio from all twelve based on the creator's complete request.",
+      "Compatibility host: " + (getStudio(orchestration.leadStudio)?.name || orchestration.leadStudio) + " (" + orchestration.leadStudio + "). This is an app implementation detail, NOT the creator's choice and NOT the project lead.",
+      "Available studios: " + STUDIOS.map(studio => studio.name + " (" + studio.id + ")").join(", "),
+      "Choose only one lead studio unless the request genuinely requires concrete specialist operations in other studios.",
+      "Do not assign a collaborator merely because it is listed as a dependency or could optionally help.",
+      "Each selected studio must receive a concrete executable operation or a clearly scoped written deliverable."
+    ].join("\\n");
+  }
+
   const lines: string[] = [
     "NYX CENTRAL STUDIO COORDINATION",
     "",
@@ -4912,7 +4926,7 @@ function buildNYXContextPrompt(
   const researchInstructions =
     buildResearchInstructions(
       context.message,
-      context.studio
+      context.universalMode ? getStudio("research")! : context.studio
     );
 
   return [
