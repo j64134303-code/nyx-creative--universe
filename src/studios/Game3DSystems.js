@@ -38,7 +38,7 @@ export function createGame3DProfile(input={}) {
 }
 
 function normalizeTransform(t={}) {
- const vec=(v,def)=>({x:clamp(v?.x??def,-1e7,1e7),y:clamp(v?.y??def,-1e7,1e7),z:clamp(v?.z??def,-1e7,1e7)});
+ const vec=(v,def)=>({x:clamp(v?.x??def.x,-1e7,1e7),y:clamp(v?.y??def.y,-1e7,1e7),z:clamp(v?.z??def.z,-1e7,1e7)});
  const scale=vec(t.scale,{x:1,y:1,z:1});
  return {position:vec(t.position,{x:0,y:0,z:0}),rotation:vec(t.rotation,{x:0,y:0,z:0}),scale:{x:clamp(scale.x,.001,1e4),y:clamp(scale.y,.001,1e4),z:clamp(scale.z,.001,1e4)}};
 }
