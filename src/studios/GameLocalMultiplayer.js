@@ -1,7 +1,7 @@
 export const GAME_LOCAL_PLAYER_MAX = 8;
 
 export const GAME_LOCAL_KEYMAPS = Object.freeze([
-  Object.freeze({ left: ["a", "A", "ArrowLeft"], right: ["d", "D", "ArrowRight"], up: ["w", "W", "ArrowUp"], down: ["s", "S", "ArrowDown"], action: [" ", "Enter"] }),
+  Object.freeze({ left: ["a", "A", "ArrowLeft", "TouchLeft"], right: ["d", "D", "ArrowRight", "TouchRight"], up: ["w", "W", "ArrowUp", "TouchUp"], down: ["s", "S", "ArrowDown", "TouchDown"], action: [" ", "Enter", "TouchAction"] }),
   Object.freeze({ left: ["ArrowLeft"], right: ["ArrowRight"], up: ["ArrowUp"], down: ["ArrowDown"], action: ["Enter"] }),
   Object.freeze({ left: ["j", "J"], right: ["l", "L"], up: ["i", "I"], down: ["k", "K"], action: ["u", "U"] }),
   Object.freeze({ left: ["f", "F"], right: ["h", "H"], up: ["t", "T"], down: ["g", "G"], action: ["y", "Y"] })
