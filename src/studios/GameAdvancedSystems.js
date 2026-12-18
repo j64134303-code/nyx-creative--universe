@@ -173,7 +173,7 @@ export function createBehaviourTree({root,nodes,maxSteps=128}={}) {
 export const GAME_ADVANCED_SYSTEM_CAPABILITIES=Object.freeze([
  "3d-fixed-timestep-physics","3d-aabb-collision-response","3d-gravity-and-damping",
  "3d-impulse-controls","3d-raycasting","destructible-world-state","damage-falloff-and-repair","bounded-behaviour-tree-ai",
- "sequence-selector-condition-action-inverter"
+ "sequence-selector-condition-action-inverter","npc-vision-cones","npc-hearing-and-memory","bounded-perception-memory"
 ]);
 
 
@@ -294,6 +294,7 @@ export function buildGameAdvancedSystemsScript({includeSharedHelpers=true}={}){
     "const createPhysicsWorld3D="+createPhysicsWorld3D.toString()+";",
     "const createDestructibleWorld="+createDestructibleWorld.toString()+";",
     "const createBehaviourTree="+createBehaviourTree.toString()+";",
+    "const createNPCPerceptionSystem="+createNPCPerceptionSystem.toString()+";",
     "const GAME_ADVANCED_SYSTEM_CAPABILITIES="+JSON.stringify(GAME_ADVANCED_SYSTEM_CAPABILITIES)+";"
   ].join("\n");
 }
