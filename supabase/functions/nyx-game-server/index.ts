@@ -1,0 +1,118 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { corsHeaders } from "../_shared/cors.ts";
+
+const URL = Deno.env.get("SUPABASE_URL") ?? "";
+const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const admin = createClient(URL, SERVICE, { auth: { autoRefreshToken: false, persistSession: false } });
+const authClient = createClient(URL, ANON, { auth: { autoRefreshToken: false, persistSession: false } });
+const encoder = new TextEncoder();
+const MAX_FRAME_BYTES = 4096;
+
+function send(socket: WebSocket, value: unknown) {
+  if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(value));
+}
+function fail(message: string, status = 400) {
+  return new Response(message, { status });
+}
+function roomCode() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return Array.from(bytes, b => alphabet[b % alphabet.length]).join("");
+}
+async function publish(roomId: string, event: string, payload: unknown) {
+  const channel = admin.channel("nyx-game:" + roomId, { config: { private: true } });
+  try {
+    const result = await channel.httpSend(event, payload);
+    if (result !== "ok") console.warn("Realtime broadcast was not acknowledged", result);
+  } finally {
+    await admin.removeChannel(channel);
+  }
+}
+function safeJson(data: unknown) {
+  return data && typeof data === "object" && !Array.isArray(data) ? data as Record<string, unknown> : {};
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (!URL || !ANON || !SERVICE) return fail("Game server configuration is incomplete.", 503);
+  if ((req.headers.get("upgrade") || "").toLowerCase() !== "websocket") return fail("WebSocket upgrade required.", 426);
+
+  // Browser WebSockets cannot set Authorization headers. Carry the short-lived
+  // Supabase access token in a dedicated subprotocol and validate it here.
+  const requestedProtocols = (req.headers.get("sec-websocket-protocol") || "").split(",").map(v => v.trim()).filter(Boolean);
+  const jwtProtocol = requestedProtocols.find(v => v.startsWith("nyx-jwt."));
+  const token = jwtProtocol?.slice("nyx-jwt.".length);
+  if (!token) return fail("Sign in to NYX before connecting.", 401);
+  const { data: auth, error: authError } = await authClient.auth.getUser(token);
+  if (authError || !auth.user) return fail("Invalid or expired NYX session.", 401);
+
+  const { socket, response } = Deno.upgradeWebSocket(req, { protocol: "nyx-game-v1", idleTimeout: 0 });
+  let roomId: string | null = null;
+  let roomCodeValue: string | null = null;
+  let closedResolve!: () => void;
+  const closed = new Promise<void>(resolve => { closedResolve = resolve; });
+  // @ts-ignore Supabase Edge Runtime keeps the worker alive for the socket lifetime.
+  EdgeRuntime.waitUntil(closed);
+
+  socket.onopen = () => send(socket, { type: "connected", protocol: "nyx-game-v1", userId: auth.user.id });
+  socket.onmessage = async (message) => {
+    try {
+      if (typeof message.data !== "string" || encoder.encode(message.data).byteLength > MAX_FRAME_BYTES) {
+        send(socket, { type: "error", code: "FRAME_TOO_LARGE" }); return;
+      }
+      const msg = safeJson(JSON.parse(message.data));
+      const action = String(msg.action || "");
+      const payload = safeJson(msg.payload);
+      let result: any;
+
+      if (action === "create") {
+        if (roomId) throw new Error("ALREADY_IN_ROOM");
+        const code = roomCode();
+        const config = safeJson(payload.config);
+        const { data, error } = await admin.rpc("nyx_game_room_create", {
+          p_room_code: code,
+          p_host_user_id: auth.user.id,
+          p_title: String(payload.title || "NYX Game Room").slice(0, 100),
+          p_config: config
+        });
+        if (error) throw new Error(error.message);
+        result = data;
+        roomId = String(data.roomId);
+        roomCodeValue = code;
+        await publish(roomId, "room-created", { roomId, roomCode: code, hostId: auth.user.id, revision: data.revision });
+      } else if (action === "join") {
+        if (roomId) throw new Error("ALREADY_IN_ROOM");
+        const code = String(payload.roomCode || "").toUpperCase();
+        const { data, error } = await admin.rpc("nyx_game_room_action", {
+          p_action: "join", p_room_code: code, p_user_id: auth.user.id,
+          p_payload: { role: payload.role === "spectator" ? "spectator" : "player", displayName: String(payload.displayName || "Player").slice(0, 40) }
+        });
+        if (error) throw new Error(error.message);
+        result = data;
+        roomId = String(data.roomId);
+        roomCodeValue = code;
+        if (data.event) await publish(roomId, "room-event", data.event);
+      } else {
+        if (!roomId || !roomCodeValue) throw new Error("JOIN_OR_CREATE_ROOM_FIRST");
+        if (!["start", "leave", "input", "state"].includes(action)) throw new Error("UNKNOWN_ACTION");
+        const { data, error } = await admin.rpc("nyx_game_room_action", {
+          p_action: action, p_room_code: roomCodeValue, p_user_id: auth.user.id,
+          p_payload: action === "input" ? { sequence: payload.sequence, input: payload.input } : {}
+        });
+        if (error) throw new Error(error.message);
+        result = data;
+        if (data.event) await publish(roomId, "room-event", data.event);
+        if (action === "input") await publish(roomId, "game-input", data);
+        if (action === "leave") { roomId = null; roomCodeValue = null; }
+      }
+      send(socket, { type: "result", action, data: result });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "GAME_SERVER_ERROR";
+      send(socket, { type: "error", code: message.slice(0, 100) });
+    }
+  };
+  socket.onerror = () => { try { socket.close(1011, "Socket error"); } catch {} };
+  socket.onclose = () => { closedResolve(); };
+  return response;
+});
