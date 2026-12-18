@@ -27,8 +27,14 @@ export function normalizeMultiplayerConfig(input = {}) {
   const spectatorLimit = input.maxSpectators === null || input.maxSpectators === "elastic"
     ? null
     : Math.max(0, integer(input.maxSpectators, 0));
+  // This is an infrastructure admission limit, never an NYX product ceiling.
+  // Omit/null it for elastic admission; hosts may update it as capacity changes.
+  const infrastructureCapacity = input.infrastructureCapacity == null
+    ? null
+    : Math.max(1, integer(input.infrastructureCapacity, 1));
   return Object.freeze({
     maxPlayers,
+    infrastructureCapacity,
     minPlayers: Math.max(1, Math.min(maxPlayers ?? Number.MAX_SAFE_INTEGER, integer(input.minPlayers, 2))),
     mode,
     allowLateJoin: input.allowLateJoin !== false,
@@ -55,6 +61,7 @@ export function planMultiplayerTopology({ expectedPlayers = null, competitive = 
     topology,
     authority: competitive || (expected !== null && expected > 32) ? "server-authoritative" : "server-authoritative-recommended",
     capacity: "elastic-with-infrastructure-admission",
+    admission: "creator-policy-and-live-host-capacity-are-independent",
     regionStrategy: regions.length > 1 ? "regional-matchmaking-and-relay" : "nearest-healthy-region",
     partitioning: topology === "distributed-world-zones" ? "spatial-or-instance-based" : topology === "sharded-authoritative-rooms" ? "room-or-party-shards" : "single-room",
     requiresAutoscaling: true,
@@ -76,7 +83,7 @@ export function createMultiplayerSession({ roomCode, hostId, config = {}, now = 
   const events = [];
   const freeSlots = [];
   let nextSlot = 1;
-  const teamCounts = new Map([[0, 1]]);
+  const teamCounts = new Map(Array.from({ length: rules.teamCount }, (_, teamId) => [teamId, teamId === 0 ? 1 : 0]));
   const emit = (type, detail = {}) => {
     revision += 1;
     events.push(Object.freeze({ revision, type, at: now(), ...detail }));
@@ -120,6 +127,7 @@ export function createMultiplayerSession({ roomCode, hostId, config = {}, now = 
     }
     if (!rules.allowLateJoin && players.size > 0) return { ok: false, code: "LATE_JOIN_DISABLED" };
     if (rules.maxPlayers !== null && players.size >= rules.maxPlayers) return { ok: false, code: "ROOM_FULL" };
+    if (rules.infrastructureCapacity !== null && players.size >= rules.infrastructureCapacity) return { ok: false, code: "INFRASTRUCTURE_CAPACITY_REACHED" };
     const slot = freeSlots.length ? freeSlots.pop() : nextSlot++;
     let assignedTeam = Number.isInteger(team) && team >= 0 && team < rules.teamCount ? team : 0;
     if (!(Number.isInteger(team) && team >= 0 && team < rules.teamCount)) {
