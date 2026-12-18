@@ -24,7 +24,7 @@ export function createGame3DProfile(input={}) {
  const features=Array.isArray(input.features)?[...new Set(input.features.map(v=>clean(v,64)).filter(Boolean))]:[];
  return {
   version:1,
-  renderer:["webgl2","webgpu","engine-adapter"].includes(input.renderer)?input.renderer:"webgl2",
+  renderer:["webgl","webgl2","webgpu","engine-adapter"].includes(input.renderer)?input.renderer:"webgl",
   pipeline:["forward","deferred","mobile-forward"].includes(input.pipeline)?input.pipeline:"forward",
   camera:["first-person","third-person","top-down","isometric","side","free","cinematic","vr"].includes(input.camera)?input.camera:"third-person",
   worldType:["level-based","open-world","procedural","persistent","sandbox","simulation"].includes(input.worldType)?input.worldType:"level-based",
