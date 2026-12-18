@@ -26,6 +26,6 @@ export function applyGameMaturityGate(html, input = {}) {
    <button id="nyx-maturity-enter" type="button">I meet the age requirement — continue</button>
    <button id="nyx-maturity-exit" class="secondary" type="button">Leave game</button></div>
   </section>
-  <script>(function(){var c=${config},g=document.getElementById("nyx-maturity-gate");if(!g)return;document.getElementById("nyx-maturity-enter").addEventListener("click",function(){g.remove();});document.getElementById("nyx-maturity-exit").addEventListener("click",function(){document.body.innerHTML="<main style='font:16px system-ui;color:#fff;background:#0b0712;padding:30px'>You chose not to enter this mature game.</main>";});})();</script>`;
+  <script>(function(){var c=${config},g=document.getElementById("nyx-maturity-gate");if(!g)return;document.addEventListener("keydown",function(e){if(document.getElementById("nyx-maturity-gate")){e.preventDefault();e.stopImmediatePropagation();}},true);document.getElementById("nyx-maturity-enter").addEventListener("click",function(){g.remove();});document.getElementById("nyx-maturity-exit").addEventListener("click",function(){document.body.innerHTML="<main style='font:16px system-ui;color:#fff;background:#0b0712;padding:30px'>You chose not to enter this mature game.</main>";});})();</script>`;
   return String(html || "").replace(/<body([^>]*)>/i, (match, attrs) => match + markup);
 }
