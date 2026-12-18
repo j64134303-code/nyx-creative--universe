@@ -2606,25 +2606,40 @@ export default function StudioWorkspace({
       // Save only deliverables owned by the active lead studio. Supporting
       // studios persist their own outputs through their real workspace callbacks;
       // copying every shared deliverable into Film would create false ownership.
+      const documentOwnerStudioId = universalMode ? routedLeadStudioId : studioId;
       const activeDocumentOperation = plannedOperations.some(operation =>
-        operation?.studioId === studioId && isStudioDocumentOperation(operation)
+        operation?.studioId === documentOwnerStudioId && isStudioDocumentOperation(operation)
       );
-      const studioDocumentDeliverables = studioId === "film" && !activeDocumentOperation && Array.isArray(output.deliverables)
-        ? output.deliverables.filter(item => {
-            if (typeof item?.content !== "string" || !item.content.trim()) return false;
-            if (item.studioId && item.studioId !== "film") return false;
-            const label = String(item.type || "") + " " + String(item.title || "");
-            const ownershipPattern = /storyboard|shot.?list|scene.?breakdown|director.?bible|continuity|film.?brief/i;
-            const filmOperationIds = plannedOperations.filter(operation => operation.studioId === "film").map(operation => operation.operation);
-            if (plannedOperations.length > 1) return item.studioId === "film" && filmOperationIds.includes(item.operation);
-            return item.studioId === "film" || ownershipPattern.test(label);
-          })
-        : [];
+      const studioDocumentDeliverables = universalMode
+        ? !activeDocumentOperation && Array.isArray(output.deliverables)
+          ? output.deliverables.filter(item => {
+              if (typeof item?.content !== "string" || !item.content.trim()) return false;
+              const owner = item.studioId ||
+                (plannedOperations.length === 1 ? plannedOperations[0].studioId :
+                  plannedOperations.length === 0 ? routedLeadStudioId : "");
+              if (owner !== routedLeadStudioId) return false;
+              if (item.operation && !plannedOperations.some(operation =>
+                operation.studioId === owner && operation.operation === item.operation
+              )) return false;
+              return true;
+            })
+          : []
+        : studioId === "film" && !activeDocumentOperation && Array.isArray(output.deliverables)
+          ? output.deliverables.filter(item => {
+              if (typeof item?.content !== "string" || !item.content.trim()) return false;
+              if (item.studioId && item.studioId !== "film") return false;
+              const label = String(item.type || "") + " " + String(item.title || "");
+              const ownershipPattern = /storyboard|shot.?list|scene.?breakdown|director.?bible|continuity|film.?brief/i;
+              const filmOperationIds = plannedOperations.filter(operation => operation.studioId === "film").map(operation => operation.operation);
+              if (plannedOperations.length > 1) return item.studioId === "film" && filmOperationIds.includes(item.operation);
+              return item.studioId === "film" || ownershipPattern.test(label);
+            })
+          : [];
       const shouldSaveStudioDocuments = Boolean(projectForRequest) && studioDocumentDeliverables.length > 0;
       const savedStudioAssets = [];
       if (shouldSaveStudioDocuments) {
         const docsToSave = studioDocumentDeliverables.map((item, index) => ({
-          name: String(item.title || "nyx-" + studioId + "-deliverable-" + (index + 1))
+          name: String(item.title || "nyx-" + documentOwnerStudioId + "-deliverable-" + (index + 1))
             .replace(/[^a-z0-9._-]+/gi, "-").slice(0, 90) + ".md",
           content: item.content,
           type: item.type || "studio-document"
@@ -2637,10 +2652,10 @@ export default function StudioWorkspace({
             const file = new File([doc.content], doc.name, { type: "text/markdown;charset=utf-8" });
             const savedAsset = await saveProjectAsset({
               projectId: projectForRequest,
-              studioId,
+              studioId: documentOwnerStudioId,
               file,
               assetType: "document",
-              metadata: { createdBy: "nyx-studio-deliverable", studioId, deliverableType: doc.type }
+              metadata: { createdBy: "nyx-studio-deliverable", studioId: documentOwnerStudioId, deliverableType: doc.type }
             });
             if (savedAsset?.id) {
               savedStudioAssets.push(savedAsset);
