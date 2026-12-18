@@ -7,6 +7,7 @@ import { createGameMaturityProfile } from "./GameMaturityProfile.js";
 import { createGame3DProfile, createGame3DSceneGraph } from "./Game3DSystems.js";
 import { createGame3DAssetManifest } from "./Game3DAssetPipeline.js";
 import { createGame3DSkeleton, validateGame3DSkeleton } from "./Game3DSkeletonSystem.js";
+import { normalizeGameLocalPlayerCount } from "./GameLocalMultiplayer.js";
 /**
  * NYX Game Creation Studio — broad, adaptable production architecture.
  *
@@ -258,6 +259,7 @@ export function createGameProjectSpec(input = {}) {
         : "project-defined";
   const worldScale = slug(input.worldScale || input.scale || inferredScale);
   const multiplayer = capabilities.multiplayer;
+  const localPlayerCount = normalizeGameLocalPlayerCount(input.localPlayerCount ?? input.localPlayers ?? 1);
   const maturity = createGameMaturityProfile(input);
   const threeDProfile = createGame3DProfile({ ...input.threeDProfile, camera: input.threeDProfile?.camera || input.camera, worldType: input.threeDProfile?.worldType || (["massive","planetary","persistent"].includes(worldScale) ? "open-world" : undefined), features: input.threeDProfile?.features || input.features });
   const graphNodes = input.sceneGraph?.nodes || (input.sceneBlueprint?.objects || []).map(object => ({
@@ -285,7 +287,9 @@ export function createGameProjectSpec(input = {}) {
     assetManifest: createGame3DAssetManifest(input.assetManifest?.assets || input.assets || []),
     artDirection: clean(input.artDirection || input.artStyle || "derive from creator brief", 300),
     audience: clean(input.audience || input.targetAudience || "creator-defined", 160),
-    playerMode: slug(input.playerMode || (multiplayer ? "multiplayer" : "single-player")),
+    playerMode: slug(input.playerMode || (multiplayer ? "multiplayer" : localPlayerCount > 1 ? "local-cooperative" : "single-player")),
+    localPlayerCount,
+    localPlayMode: localPlayerCount > 1 ? "same-device-local-co-op" : "single-player",
     multiplayer,
     capabilities,
     runtimeSystems,
