@@ -26,7 +26,7 @@ test("host creates an offer for an authenticated room viewer", async () => {
     sendSignal: async message => sent.push(message),
     maxViewers: 2
   });
-  const track = { kind: "video" };
+  const track = { kind: "video", stop() {} };
   const stream = { getVideoTracks: () => [track], getTracks: () => [track] };
   await manager.startBroadcast(stream, "host");
   assert.equal(await manager.handleSignal({ fromUserId: "viewer-1", targetUserId: "host", signal: { type: "watch" } }), true);
