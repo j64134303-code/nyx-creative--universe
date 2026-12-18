@@ -26,10 +26,21 @@ test("manifest preserves multiple genres, target platforms and honest capability
  const manifest=createGameProjectManifest({title:"Sky Kingdom",prompt:"A horror RPG based on a documentary",genreIds:["open-world"],targetPlatforms:["web","android"],players:"co-op",scope:"vertical-slice"});
  assert.equal(manifest.title,"Sky Kingdom");
  assert.deepEqual(manifest.targetPlatforms,["web","android"]);
- assert.equal(manifest.multiplayer.implementationStatus,"planned");
+ assert.equal(manifest.multiplayer.implementationStatus,"local-multiplayer-playable");
+ assert.equal(manifest.multiplayer.maxPlayers,4);
  assert.equal(manifest.source.requiresRightsReview,true);
  assert.ok(manifest.genres.some(g=>g.id==="horror"));
  assert.ok(manifest.genres.some(g=>g.id==="rpg"));
  assert.ok(manifest.genres.some(g=>g.id==="open-world"));
  assert.equal(manifest.production.playableRuntime,"prototype-only");
+});
+
+test("multiplayer manifests distinguish offline co-op from online room prototypes",()=>{
+ const local=createGameProjectManifest({title:"Local Party",players:"local-coop"});
+ const online=createGameProjectManifest({title:"Online Party",players:"online"});
+ assert.equal(local.multiplayer.mode,"local-coop");
+ assert.equal(local.multiplayer.implementationStatus,"local-multiplayer-playable");
+ assert.equal(online.multiplayer.mode,"online");
+ assert.equal(online.multiplayer.implementationStatus,"online-realtime-input-prototype");
+ assert.equal(online.multiplayer.maxPlayers,4);
 });
