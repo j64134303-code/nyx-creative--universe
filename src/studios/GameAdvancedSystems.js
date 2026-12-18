@@ -74,6 +74,72 @@ export function createPhysicsWorld3D(options={}) {
   return Object.freeze({addBody,removeBody:id=>bodies.delete(clean(id)),applyImpulse,raycast,step,snapshot});
 }
 
+/** Deterministic destructible-world state for breakable props, structures and terrain cells. */
+export function createDestructibleWorld({seed="nyx",maxObjects=5000}={}) {
+  const objects=new Map(),events=[];
+  const limit=clamp(Math.floor(finite(maxObjects,5000)),1,20000);
+  let sequence=0;
+  const randomFor=(id,index)=>{
+    let h=2166136261;const value=String(seed)+":"+id+":"+index;
+    for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619);}
+    h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;h=Math.imul(h,0x846ca68b);h^=h>>>16;
+    return (h>>>0)/4294967295;
+  };
+  function add(spec={}) {
+    const id=clean(spec.id,100);
+    if(!id||objects.has(id)||objects.size>=limit)return {ok:false,reason:"invalid-duplicate-id-or-world-limit"};
+    const maxHealth=clamp(finite(spec.maxHealth,100),1,1e9);
+    const object={id,type:clean(spec.type||"prop",60),x:finite(spec.x),y:finite(spec.y),z:finite(spec.z),
+      health:clamp(finite(spec.health,maxHealth),0,maxHealth),maxHealth,
+      material:clean(spec.material||"generic",60),resistance:clamp(finite(spec.resistance,1),.01,1000),
+      state:"intact",drops:Array.isArray(spec.drops)?spec.drops.slice(0,32).map(d=>({item:clean(d?.item,80),quantity:clamp(Math.floor(finite(d?.quantity,1)),1,999)})).filter(d=>d.item):[],
+      fragments:clamp(Math.floor(finite(spec.fragments,4)),0,32)};
+    if(object.health===0)object.state="destroyed";
+    objects.set(id,object);return {ok:true,object:advancedClone(object)};
+  }
+  function damage(id,amount,source="unknown") {
+    const object=objects.get(clean(id,100)),raw=clamp(finite(amount),0,1e9);
+    if(!object)return {ok:false,reason:"object-not-found"};
+    if(object.state==="destroyed"||raw<=0)return {ok:false,reason:"object-not-damageable"};
+    const applied=raw/object.resistance;object.health=Math.max(0,object.health-applied);
+    if(object.health===0){object.state="destroyed";const fragments=Array.from({length:object.fragments},(_,i)=>({
+      id:object.id+":fragment:"+i,material:object.material,
+      vx:(randomFor(object.id,i)-.5)*8,vy:randomFor(object.id,i+32)*6,vz:(randomFor(object.id,i+64)-.5)*8,
+      size:.15+randomFor(object.id,i+96)*.85
+    }));
+      const event={id:++sequence,type:"object-destroyed",objectId:object.id,source:clean(source,80),drops:advancedClone(object.drops),fragments};
+      events.push(event);if(events.length>500)events.shift();
+      return {ok:true,destroyed:true,health:0,event:advancedClone(event)};
+    }
+    const event={id:++sequence,type:"object-damaged",objectId:object.id,source:clean(source,80),health:object.health};
+    events.push(event);if(events.length>500)events.shift();
+    return {ok:true,destroyed:false,health:object.health,event:advancedClone(event)};
+  }
+  function repair(id,amount) {
+    const object=objects.get(clean(id,100)),value=clamp(finite(amount),0,1e9);
+    if(!object||value<=0)return {ok:false,reason:"object-not-found-or-invalid-repair"};
+    object.health=Math.min(object.maxHealth,object.health+value);
+    if(object.health>0)object.state="intact";
+    const event={id:++sequence,type:"object-repaired",objectId:object.id,health:object.health};
+    events.push(event);if(events.length>500)events.shift();
+    return {ok:true,object:advancedClone(object),event:advancedClone(event)};
+  }
+  function damageRadius(position,radius,amount,source="area") {
+    const p={x:finite(position?.x),y:finite(position?.y),z:finite(position?.z)};
+    const r=clamp(finite(radius),0,100000),results=[];
+    for(const object of objects.values()){
+      const distance=Math.hypot(object.x-p.x,object.y-p.y,object.z-p.z);
+      if(distance<=r&&object.state!=="destroyed"){
+        const falloff=r>0?Math.max(0,1-distance/r):1;
+        if(falloff>0)results.push({id:object.id,...damage(object.id,finite(amount)*falloff,source)});
+      }
+    }
+    return {ok:true,results};
+  }
+  return Object.freeze({add,damage,repair,damageRadius,get:id=>{const value=objects.get(clean(id,100));return value?advancedClone(value):null;},
+    snapshot:()=>({objects:[...objects.values()].map(advancedClone),events:advancedClone(events),sequence})});
+}
+
 /** Bounded behaviour-tree evaluator. Conditions/actions are registered by key, never eval'd. */
 export function createBehaviourTree({root,nodes,maxSteps=128}={}) {
   const registry=nodes&&typeof nodes==="object"?nodes:{},limit=clamp(Math.floor(finite(maxSteps,128)),1,1024);
@@ -106,7 +172,7 @@ export function createBehaviourTree({root,nodes,maxSteps=128}={}) {
 
 export const GAME_ADVANCED_SYSTEM_CAPABILITIES=Object.freeze([
  "3d-fixed-timestep-physics","3d-aabb-collision-response","3d-gravity-and-damping",
- "3d-impulse-controls","3d-raycasting","bounded-behaviour-tree-ai",
+ "3d-impulse-controls","3d-raycasting","destructible-world-state","damage-falloff-and-repair","bounded-behaviour-tree-ai",
  "sequence-selector-condition-action-inverter"
 ]);
 
@@ -120,6 +186,7 @@ export function buildGameAdvancedSystemsScript({includeSharedHelpers=true}={}){
     ...shared,
     "const advancedClone="+advancedClone.toString()+";",
     "const createPhysicsWorld3D="+createPhysicsWorld3D.toString()+";",
+    "const createDestructibleWorld="+createDestructibleWorld.toString()+";",
     "const createBehaviourTree="+createBehaviourTree.toString()+";",
     "const GAME_ADVANCED_SYSTEM_CAPABILITIES="+JSON.stringify(GAME_ADVANCED_SYSTEM_CAPABILITIES)+";"
   ].join("\n");
