@@ -5,8 +5,8 @@ import { createPhysicsWorld3D, createBehaviourTree, GAME_ADVANCED_SYSTEM_CAPABIL
 /**
  * NYX Game Runtime Systems — deterministic, engine-independent gameplay core.
  * Provides reusable game-state logic for browser/native renderer adapters.
- * This is gameplay simulation logic, not a replacement for a full 3D physics,
- * animation, navigation-mesh or authoritative multiplayer engine.
+ * Renderer-neutral 2D/3D simulation and AI primitives; production rendering,
+ * navigation meshes and authoritative multiplayer remain engine integrations.
  */
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const finite = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
@@ -35,8 +35,7 @@ export const GAME_RUNTIME_SYSTEMS = Object.freeze([
   { id: "status-effects", label: "Timed player effects and periodic health changes", runtime: true },
   { id: "save-and-restore", label: "Versioned save, validation and restore", runtime: true },
   { id: "rendering-and-assets", label: "3D rendering, imported assets, rigging and animation", runtime: false },
-  { id: "advanced-physics", label: "Rigid bodies, joints, destruction and ragdolls", runtime: false },
-  { id: "online-authority", label: "Authoritative multiplayer, matchmaking and anti-cheat", runtime: false }
+  { id: "rendering-and-assets", label: "3D rendering, imported assets, rigging and animation", runtime: false }
 ]);
 
 export function inferGameRuntimeSystems(spec = {}) {
