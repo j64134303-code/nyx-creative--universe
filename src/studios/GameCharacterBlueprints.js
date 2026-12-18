@@ -222,5 +222,5 @@ export function buildGameCharacterBlueprintScript({ includeSharedHelpers = true 
     "const sampleCharacterAnimation = " + sampleCharacterAnimation.toString() + ";",
     "const GAME_CHARACTER_CAPABILITIES = " + JSON.stringify(GAME_CHARACTER_CAPABILITIES) + ";"
   ];
-  return (includeSharedHelpers ? lines : lines.slice(3)).join("\\n");
+  return (includeSharedHelpers ? lines : lines.slice(3)).join("\n");
 }
