@@ -22,9 +22,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Test Game Studio runtime and capabilities
         run: node --test src/studios/GameStudioEngine.test.js src/studios/GameStudioCapabilities.test.js tests/game-production.test.js tests/game-studio-engine.test.js
       - name: Build NYX
