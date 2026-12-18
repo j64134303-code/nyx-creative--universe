@@ -161,7 +161,8 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
         const totalVertices = records.reduce((sum, mesh) => sum + mesh.vertexCount, 0);
         let remainingAnimationSamples = MAX_ANIMATION_VERTEX_SAMPLES;
         const clips = (parsed.animations || []).slice(0, MAX_ANIMATION_CLIPS);
-        for (const clip of clips) {
+        for (let clipIndex = 0; clipIndex < clips.length; clipIndex++) {
+          const clip = clips[clipIndex];
           if (!clip || !Number.isFinite(Number(clip.duration)) || clip.duration <= 0) continue;
           const availableFrames = Math.min(MAX_ANIMATION_FRAMES, Math.floor(remainingAnimationSamples / Math.max(1, totalVertices)));
           if (availableFrames < 2) {
@@ -171,6 +172,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
           const duration = Math.min(MAX_ANIMATION_SECONDS, Number(clip.duration));
           const frameCount = Math.max(2, Math.min(availableFrames, Math.ceil(duration * MAX_ANIMATION_FPS) + 1));
           const fps = (frameCount - 1) / duration;
+          const framesByMesh = records.map(() => []);
           const mixer = new THREE.AnimationMixer(root);
           mixer.clipAction(clip).play();
           for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
@@ -178,20 +180,17 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
             root.updateMatrixWorld(true);
             for (let meshIndex = 0; meshIndex < meshes.length; meshIndex++) {
               const vertices = extractMeshVertices(meshes[meshIndex], normalization);
-              if (vertices && records[meshIndex]) records[meshIndex].animations.push({
-                frame: frameIndex,
-                data: encodeFloat32(vertices)
-              });
+              if (vertices && framesByMesh[meshIndex]) framesByMesh[meshIndex].push(encodeFloat32(vertices));
             }
           }
           mixer.stopAllAction();
-          for (const record of records) {
-            if (record.animations.length) record.animations = [{
-              name: clean(clip.name || "Animation " + (record.animations.length + 1), 120),
+          for (let meshIndex = 0; meshIndex < records.length; meshIndex++) {
+            if (framesByMesh[meshIndex].length > 1) records[meshIndex].animations.push({
+              name: clean(clip.name || "Animation " + (clipIndex + 1), 120),
               duration,
               fps,
-              frames: record.animations.map(frame => frame.data)
-            }];
+              frames: framesByMesh[meshIndex]
+            });
           }
           remainingAnimationSamples -= frameCount * totalVertices;
         }
