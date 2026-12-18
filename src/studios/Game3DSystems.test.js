@@ -55,3 +55,17 @@ test("3D scene object library includes world, vehicle and interactive prop categ
  assert.deepEqual(scene.objects.map(o=>o.type),["vehicle","water","portal","road"]);
  for(const type of ["vehicle","water","portal","road","character","foliage","particle","terrain","trigger"])assert.ok(GAME_3D_OBJECT_LIBRARY.some(item=>item.type===type));
 });
+
+test("3D A-star navigation finds a route around blocked cells",()=>{
+ const route=findGame3DPath({start:{x:0,y:0,z:0},goal:{x:2,y:0,z:0},blocked:[{x:1,y:0,z:0}]});
+ assert.equal(route.ok,true);assert.ok(route.path.length>3);assert.deepEqual(route.path[0],{x:0,y:0,z:0});assert.deepEqual(route.path.at(-1),{x:2,y:0,z:0});
+});
+test("3D pathfinding stops safely at its search budget",()=>{
+ const result=findGame3DPath({start:{x:0,y:0,z:0},goal:{x:100,y:100,z:100},maxVisited:1});
+ assert.equal(result.ok,false);assert.equal(result.reason,"search-budget-exceeded");
+});
+test("spatial audio computes distance falloff and stereo direction",()=>{
+ const near=computeGame3DAudioAttenuation({x:0,y:0,z:0},{x:0,y:0,z:0});
+ const far=computeGame3DAudioAttenuation({x:0,y:0,z:0},{x:20,y:0,z:0});
+ assert.equal(near.volume,1);assert.ok(far.volume<1);assert.equal(far.pan,1);assert.equal(far.audible,true);
+});
