@@ -116,3 +116,32 @@ test("SFU viewer count reports zero after the last viewer disconnects", async ()
   assert.equal(manager.viewerCount, 0);
   manager.stop();
 });
+
+
+test("host can block a peer viewer, remove its stream slot and prevent reconnects", async () => {
+  const sent = [];
+  const updates = [];
+  const moderation = [];
+  const manager = createGameLiveStream({ sendSignal: async message => sent.push(message), onViewerChange: ids => updates.push(ids), onModeration: event => moderation.push(event) });
+  const track = { kind: "video", stop() {} };
+  await manager.startBroadcast({ getVideoTracks: () => [track], getTracks: () => [track] }, "host");
+  await manager.handleSignal({ fromUserId: "viewer-1", targetUserId: "host", signal: { type: "watch" } });
+  assert.deepEqual(manager.viewerIds, ["viewer-1"]);
+  assert.equal(await manager.blockViewer("viewer-1"), true);
+  assert.deepEqual(manager.viewerIds, []);
+  assert.equal(await manager.handleSignal({ fromUserId: "viewer-1", targetUserId: "host", signal: { type: "watch" } }), false);
+  assert.equal(moderation.at(-1).type, "blocked");
+  assert.deepEqual(updates.at(-1), []);
+  manager.stop();
+});
+
+test("host reports a viewer and only mutes local remote audio when a track is available", () => {
+  const moderation = [];
+  const manager = createGameLiveStream({ onModeration: event => moderation.push(event) });
+  assert.equal(manager.muteViewer("viewer-1", true), false);
+  assert.equal(manager.reportViewer("viewer-1", "spam"), true);
+  assert.equal(moderation[0].type, "report");
+  assert.equal(moderation[0].reason, "spam");
+  assert.equal(manager.unblockViewer("viewer-1"), false);
+  manager.stop();
+});
