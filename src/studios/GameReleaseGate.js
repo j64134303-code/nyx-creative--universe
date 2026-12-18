@@ -19,7 +19,7 @@ export function assessGameRelease({ gameAsset, projectAssets = [], checks = {} }
   const reasons = [];
   if (!isPlayableGameAsset(gameAsset)) reasons.push("A saved, accessible standalone HTML5 game build is required.");
   if (gameAsset?.metadata?.prototypeOnly === true) reasons.push("This build is marked as a prototype and still needs its required engine or production work.");
-  if (gameAsset?.metadata?.rightsReviewRequired === true && checks["assets-and-rights"] !== true) reasons.push("Source-material rights review must be cleared before release.");
+  if (gameAsset?.metadata?.rightsReviewRequired === true && gameAsset?.metadata?.rightsReviewStatus !== "cleared") reasons.push("Source-material rights review must be explicitly cleared before release.");
   const fileBase = String(gameAsset?.file_name || "").replace(/\\.html?$/i, "").replace(/-(?:2d|3d|adaptation)-prototype$/i, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
   const gameTitle = String(gameAsset?.metadata?.title || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
   const relevantDocuments = projectAssets.filter(asset => {
