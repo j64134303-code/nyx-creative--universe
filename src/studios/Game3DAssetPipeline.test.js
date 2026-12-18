@@ -30,9 +30,9 @@ test("asset manifests track renderer adapter needs and missing scene references"
 });
 
 test("asset manifest normalization preserves prior inspection metadata",()=>{
- const first=createGame3DAssetManifest([{id:"model",filename:"model.glb",inspection:{ok:true,format:"gltf2",sizeBytes:4096,counts:{meshes:3},features:{skeletal:true},needsRendererAdapter:true},license:"licensed"}]);
+ const first=createGame3DAssetManifest([{id:"model",filename:"model.glb",inspection:{ok:true,format:"gltf2",sizeBytes:4096,counts:{meshes:3},features:{skeletal:true},skeletons:[{skinIndex:0,boneCount:18}],needsRendererAdapter:true},license:"licensed"}]);
  const second=createGame3DAssetManifest(first.assets);
- assert.equal(second.assets[0].status,"inspected");assert.equal(second.assets[0].sizeBytes,4096);assert.equal(second.assets[0].counts.meshes,3);assert.equal(second.assets[0].rendererAdapterRequired,true);
+ assert.equal(second.assets[0].status,"inspected");assert.equal(second.assets[0].sizeBytes,4096);assert.equal(second.assets[0].counts.meshes,3);assert.equal(second.assets[0].rendererAdapterRequired,true);assert.equal(second.assets[0].skeletons[0].boneCount,18);
 });
 
 test("glTF skin inspection extracts joint hierarchy and animation channel bindings",()=>{
