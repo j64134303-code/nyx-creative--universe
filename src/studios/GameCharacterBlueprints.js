@@ -81,6 +81,15 @@ function defaultClips(rig) {
       if (!allowed.has(boneId)) continue;
       tracks[boneId] = transform;
     }
+    rig.forEach((item, index) => {
+      if (tracks[item.id]) return;
+      const side = index % 2 === 0 ? 1 : -1;
+      if ((name === "walk" || name === "run") && ["leg", "limb"].includes(item.role)) tracks[item.id] = { rotation: { x: side * (name === "run" ? 0.85 : 0.5) } };
+      if ((name === "walk" || name === "run") && ["arm", "forearm"].includes(item.role)) tracks[item.id] = { rotation: { x: -side * (name === "run" ? 0.55 : 0.3) } };
+      if (name === "fly" && ["wing", "wing-tip"].includes(item.role)) tracks[item.id] = { rotation: { z: side * (item.role === "wing" ? 0.7 : 0.35) } };
+      if (name === "swim" && ["tail", "fin"].includes(item.role)) tracks[item.id] = { rotation: { y: side * 0.45 } };
+      if ((name === "walk" || name === "run") && ["tail", "body", "spine"].includes(item.role)) tracks[item.id] = { rotation: { y: side * 0.12 } };
+    });
     if (Object.keys(tracks).length) clips[name] = { duration: clip.duration, loop: clip.loop, tracks };
   }
   return clips;
@@ -177,7 +186,8 @@ export function sampleCharacterAnimation(blueprint, animationName = "idle", elap
         for (const axis of ["x", "y", "z"]) {
           if (Number.isFinite(Number(track[channel]?.[axis]))) {
             const target = Number(track[channel][axis]);
-            transform[channel][axis] = interpolate(transform[channel][axis], target * Math.sin(phase), clip.loop ? 1 : blend);
+            const wave = clip.loop ? Math.sin(phase) : Math.sin(Math.PI * time / duration);
+            transform[channel][axis] = interpolate(transform[channel][axis], target * wave, clip.loop ? 1 : blend);
           }
         }
       }
