@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
 import { createGameSceneBlueprint, addGameSceneObject, updateGameSceneObject, removeGameSceneObject, validateGameSceneBlueprint } from "../src/studios/GameSceneBuilder.js";
+import { createGameProjectSpec } from "../src/studios/GameCreationArchitecture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameHtml, buildGameFile, GAME_MODES } from "../src/studios/GameStudioEngine.js";
@@ -131,6 +132,7 @@ test("3D scene builder validates and edits reusable world objects", () => {
   assert.equal(initial.lighting, "night");
   const added = addGameSceneObject(initial, "crystal");
   assert.equal(added.objects.length, 2);
+  assert.equal(added.objects[1].interactive, true);
   const crystal = added.objects[1];
   const moved = updateGameSceneObject(added, crystal.id, { x: 12, scaleY: 3 });
   assert.equal(moved.objects[1].x, 12);
@@ -167,4 +169,19 @@ test("Game Studio exposes editable scene builder controls in 3D mode", async () 
   assert.match(workspace, /Object library/);
   assert.match(workspace, /updateGameSceneObject/);
   assert.match(workspace, /buildGame3DFile/);
+});
+
+test("3D game project specification preserves its editable scene blueprint", () => {
+  const scene = createGameSceneBlueprint({ biome: "desert", lighting: "night", objects: [{ id: "lamp-a", type: "lamp", x: 3, z: -7 }] });
+  const spec = createGameProjectSpec({ title: "Dune Quest", brief: "A 3D exploration game", requires3D: true, sceneBlueprint: scene });
+  assert.equal(spec.sceneBlueprint.biome, "desert");
+  assert.equal(spec.sceneBlueprint.lighting, "night");
+  assert.equal(spec.sceneBlueprint.objects[0].id, "lamp-a");
+});
+
+test("3D prototype includes scene collision and collectible interaction logic", () => {
+  const html = createGame3DHtml({ scene: { objects: [{ id: "wall", type: "building", x: 0, z: -4, solid: true }, { id: "gem", type: "crystal", x: 2, z: -8 }] } });
+  assert.match(html, /function collidesAt/);
+  assert.match(html, /collectedSceneObjects/);
+  assert.match(html, /runtime\.collect\('crystal-shard'/);
 });
