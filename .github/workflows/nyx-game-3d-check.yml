@@ -20,7 +20,6 @@ on:
       - "src/studios/GameLiveStreaming.js"
       - "src/studios/GameLiveStreaming.test.js"
       - "src/studios/Game3DSystems.js"
-      - "src/studios/Game3DSystems.js"
       - "src/studios/Game3DSystems.test.js"
       - "src/studios/GameProductionWorkspace.jsx"
       - "tests/game-studio-engine.test.js"
