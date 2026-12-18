@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createPhysicsWorld3D, createBehaviourTree, GAME_ADVANCED_SYSTEM_CAPABILITIES } from "../src/studios/GameAdvancedSystems.js";
+
+test("3D physics integrates gravity with bounded fixed substeps",()=>{
+ const world=createPhysicsWorld3D({gravityY:-10,fixedStep:.1,maxSubsteps:3});
+ world.addBody({id:"crate",y:10});
+ const result=world.step(.25);
+ assert.equal(result.substeps,2);
+ assert.ok(world.snapshot().bodies[0].y<10);
+});
+test("3D collision response resolves overlapping boxes and reports contact axes",()=>{
+ const world=createPhysicsWorld3D({gravityY:0});
+ world.addBody({id:"wall",x:0,static:true,width:2,height:2,depth:2});
+ world.addBody({id:"crate",x:1.25,width:2,height:1,depth:1});
+ const result=world.step(1/60);
+ assert.equal(result.contacts.length,1);
+ assert.equal(result.contacts[0].normal.x,1);
+ assert.ok(world.snapshot().bodies.find(b=>b.id==="crate").x>1.25);
+});
+test("3D sensors report contacts without displacing dynamic bodies",()=>{
+ const world=createPhysicsWorld3D({gravityY:0});
+ world.addBody({id:"trigger",static:true,sensor:true,width:4,height:4,depth:4});
+ world.addBody({id:"player",x:.5});
+ const before=world.snapshot().bodies.find(b=>b.id==="player").x;
+ assert.equal(world.step(1/60).contacts[0].sensor,true);
+ assert.equal(world.snapshot().bodies.find(b=>b.id==="player").x,before);
+});
+test("3D impulses and raycasts operate on registered bodies",()=>{
+ const world=createPhysicsWorld3D({gravityY:0});
+ world.addBody({id:"target",z:-5,width:2,height:2,depth:2});
+ assert.equal(world.applyImpulse("target",2,0,0).ok,true);
+ const hit=world.raycast({x:0,y:0,z:0},{x:0,y:0,z:-1},20);
+ assert.equal(hit.bodyId,"target");
+ assert.ok(hit.distance>0);
+ assert.equal(world.applyImpulse("missing",1,0,0).ok,false);
+});
+test("behaviour trees evaluate sequences, selectors, conditions and actions without eval",()=>{
+ const tree=createBehaviourTree({root:"root",nodes:{
+  root:{type:"selector",children:["guard","patrol"]},
+  guard:{type:"sequence",children:["visible","attack"]},
+  visible:{type:"condition",key:"visible"},
+  attack:{type:"action",key:"attack"},
+  patrol:{type:"action",key:"patrol"}
+ }});
+ const calls=[];
+ const result=tree.evaluate({enemy:true},{visible:ctx=>ctx.enemy,attack:()=>{calls.push("attack");return true;},patrol:()=>{calls.push("patrol");return true;}});
+ assert.equal(result.status,"success");
+ assert.deepEqual(calls,["attack"]);
+});
+test("behaviour trees fail safely for missing handlers and enforce evaluation budgets",()=>{
+ const missing=createBehaviourTree({root:"a",nodes:{a:{type:"action",key:"missing"}}}).evaluate();
+ assert.equal(missing.status,"failure");
+ assert.equal(missing.reason,"handler-not-registered");
+ const bounded=createBehaviourTree({root:"root",maxSteps:2,nodes:{root:{type:"sequence",children:["a","b"]},a:{type:"succeed"},b:{type:"succeed"}}}).evaluate();
+ assert.equal(bounded.reason,"step-budget-exceeded");
+ assert.ok(GAME_ADVANCED_SYSTEM_CAPABILITIES.includes("3d-raycasting"));
+});
