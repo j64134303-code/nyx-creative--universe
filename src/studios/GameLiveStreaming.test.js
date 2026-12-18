@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createGameLiveStream, planGameStreamTopology } from "./GameLiveStreaming.js";
 
 class FakePeerConnection {
-  constructor() { this.connectionState = "new"; this.localDescription = null; this.remoteDescription = null; this.tracks = []; }
+  constructor() { FakePeerConnection.instances.push(this); this.connectionState = "new"; this.localDescription = null; this.remoteDescription = null; this.tracks = []; }
   addTrack(track, stream) { this.tracks.push({ track, stream }); }
   async createOffer() { return { type: "offer", sdp: "fake-offer" }; }
   async createAnswer() { return { type: "answer", sdp: "fake-answer" }; }
@@ -12,6 +12,7 @@ class FakePeerConnection {
   async addIceCandidate(value) { this.lastCandidate = value; }
   close() { this.connectionState = "closed"; }
 }
+FakePeerConnection.instances = [];
 
 globalThis.RTCPeerConnection = FakePeerConnection;
 
@@ -143,5 +144,25 @@ test("host reports a viewer and only mutes local remote audio when a track is av
   assert.equal(moderation[0].type, "report");
   assert.equal(moderation[0].reason, "spam");
   assert.equal(manager.unblockViewer("viewer-1"), false);
+  manager.stop();
+});
+
+
+test("host can mute an individual peer stream locally and remove its media", async () => {
+  const manager = createGameLiveStream({ sendSignal: async () => {} });
+  const video = { kind: "video", stop() {} };
+  const broadcast = { getVideoTracks: () => [video], getTracks: () => [video] };
+  await manager.startBroadcast(broadcast, "host");
+  await manager.handleSignal({ fromUserId: "viewer-a", targetUserId: "host", signal: { type: "watch" } });
+  const audio = { kind: "audio", enabled: true, stop() { this.stopped = true; } };
+  const remote = { getTracks: () => [audio], getAudioTracks: () => [audio] };
+  FakePeerConnection.instances.at(-1).ontrack({ streams: [remote] });
+  assert.equal(manager.muteViewer("viewer-a", true), true);
+  assert.equal(audio.enabled, false);
+  assert.equal(manager.muteViewer("viewer-a", false), true);
+  assert.equal(audio.enabled, true);
+  await manager.removeViewer("viewer-a");
+  assert.equal(audio.stopped, true);
+  assert.deepEqual(manager.viewerIds, []);
   manager.stop();
 });
