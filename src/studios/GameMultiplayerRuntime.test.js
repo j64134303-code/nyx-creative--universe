@@ -73,3 +73,17 @@ test("topology planner scales architecture shape without imposing a player limit
   assert.equal(massive.requiresAutoscaling, true);
   assert.equal(massive.regionStrategy, "regional-matchmaking-and-relay");
 });
+
+test("large rosters are paginated and slots are reused without rebuilding a full roster on join", () => {
+  const room = createMultiplayerSession({ roomCode: "pages", hostId: "host", config: { maxPlayers: null } });
+  for (let i = 0; i < 245; i++) assert.equal(room.join({ id: "member-" + i }).ok, true);
+  const first = room.getRosterPage({ limit: 100 });
+  const second = room.getRosterPage({ afterSlot: first.nextCursor, limit: 100 });
+  const third = room.getRosterPage({ afterSlot: second.nextCursor, limit: 100 });
+  assert.equal(first.players.length, 100);
+  assert.equal(second.players.length, 100);
+  assert.equal(third.players.length, 46);
+  assert.equal(first.totalPlayers, 246);
+  assert.equal(room.leave("member-0"), true);
+  assert.equal(room.join({ id: "replacement" }).player.slot, 1);
+});
