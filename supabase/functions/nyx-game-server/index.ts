@@ -103,16 +103,24 @@ Deno.serve(async (req) => {
         if (data.event) await publish(roomId, "room-event", data.event);
       } else {
         if (!roomId || !roomCodeValue) throw new Error("JOIN_OR_CREATE_ROOM_FIRST");
-        if (!["start", "leave", "input", "state"].includes(action)) throw new Error("UNKNOWN_ACTION");
-        const { data, error } = await admin.rpc("nyx_game_room_action", {
-          p_action: action, p_room_code: roomCodeValue, p_user_id: auth.user.id,
-          p_payload: action === "input" ? { sequence: payload.sequence, input: payload.input } : {}
-        });
-        if (error) throw new Error(error.message);
-        result = data;
-        if (data.event) await publish(roomId, "room-event", data.event);
-        if (action === "input") await publish(roomId, "game-input", data);
-        if (action === "leave") { roomId = null; roomCodeValue = null; }
+        if (!["start", "leave", "input", "state", "signal"].includes(action)) throw new Error("UNKNOWN_ACTION");
+        if (action === "signal") {
+          const targetUserId = String(payload.targetUserId || "");
+          const signal = safeJson(payload.signal);
+          if (!targetUserId || targetUserId === auth.user.id || JSON.stringify(signal).length > 12000) throw new Error("INVALID_STREAM_SIGNAL");
+          await publish(roomId, "stream-signal", { fromUserId: auth.user.id, targetUserId, signal });
+          result = { delivered: true };
+        } else {
+          const { data, error } = await admin.rpc("nyx_game_room_action", {
+            p_action: action, p_room_code: roomCodeValue, p_user_id: auth.user.id,
+            p_payload: action === "input" ? { sequence: payload.sequence, input: payload.input } : {}
+          });
+          if (error) throw new Error(error.message);
+          result = data;
+          if (data.event) await publish(roomId, "room-event", data.event);
+          if (action === "input") await publish(roomId, "game-input", data);
+          if (action === "leave") { roomId = null; roomCodeValue = null; }
+        }
       }
       send(socket, { type: "result", requestId, action, data: result });
     } catch (error) {
