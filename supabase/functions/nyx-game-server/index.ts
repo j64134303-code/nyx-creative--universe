@@ -35,6 +35,9 @@ function safeJson(data: unknown) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "GET" && new URL(req.url).pathname.endsWith("/health")) {
+    return Response.json({ success: true, service: "nyx-game-server", status: "active", protocol: "nyx-game-v1", capabilities: ["authenticated-rooms", "persistent-membership", "private-realtime-broadcast", "validated-input-relay"] }, { headers: { "Cache-Control": "no-store" } });
+  }
   if (!URL || !ANON || !SERVICE) return fail("Game server configuration is incomplete.", 503);
   const origin = req.headers.get("origin");
   const originAllowed = !origin || origin === "https://nyx-creative--universe.pages.dev" || origin === "https://nyx-creative-universe.pages.dev" || /^https:\/\/[a-z0-9-]+\.nyx-creative--universe\.pages\.dev$/i.test(origin);
