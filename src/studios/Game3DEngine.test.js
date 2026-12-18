@@ -28,8 +28,8 @@ test("imported 3D scene objects preserve creator-authored rotation in standalone
     }] },
     runtimeAssets: { version: 1, assets: [{ id: "ship", meshes: [] }] }
   });
-  assert.match(html, /function model\\(x,y,z,sx,sy,sz,rx=0,ry=0,rz=0\\)/);
-  assert.match(html, /model\\(o\\.x,o\\.y,o\\.z,o\\.scaleX,o\\.scaleY,o\\.scaleZ,o\\.rotationX\\|\\|0,o\\.rotationY\\|\\|0,o\\.rotationZ\\|\\|0\\)/);
+  assert.match(html, /function model\(x,y,z,sx,sy,sz,rx=0,ry=0,rz=0\)/);
+  assert.match(html, /model\(o\.x,o\.y,o\.z,o\.scaleX,o\.scaleY,o\.scaleZ,o\.rotationX\|\|0,o\.rotationY\|\|0,o\.rotationZ\|\|0\)/);
 });
 
 test("generated 3D inline runtime is syntactically valid JavaScript", () => {
