@@ -1,6 +1,3 @@
--- Correct the studio classification of assets recovered from UUID-prefixed
--- storage names. Keep all recovered files review-only until the owning studio
--- explicitly verifies them.
 UPDATE public.nyx_project_assets
 SET studio_id = CASE
   WHEN lower(file_name) LIKE 'nyx-campaign%' THEN 'marketing'
@@ -12,4 +9,4 @@ SET studio_id = CASE
   WHEN lower(file_name) LIKE 'source-video-%' THEN 'film'
   ELSE studio_id
 END
-WHERE metadata->>'recoveredFromStorageIndex' = 'true';
+WHERE metadata->>'recoveredFromStorageIndex'='true';

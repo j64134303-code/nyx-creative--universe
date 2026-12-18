@@ -1,0 +1,10 @@
+drop policy if exists "NYX Brain owners manage runs" on public.nyx_brain_runs;
+create policy "NYX Brain owners manage runs" on public.nyx_brain_runs for all to authenticated using((select auth.uid())=user_id) with check((select auth.uid())=user_id);
+drop policy if exists "NYX Brain owners manage operations" on public.nyx_brain_operations;
+create policy "NYX Brain owners manage operations" on public.nyx_brain_operations for all to authenticated using((select auth.uid())=user_id and exists(select 1 from public.nyx_brain_runs r where r.id=run_id and r.user_id=(select auth.uid()))) with check((select auth.uid())=user_id and exists(select 1 from public.nyx_brain_runs r where r.id=run_id and r.user_id=(select auth.uid())));
+drop policy if exists "NYX Brain owners read events" on public.nyx_brain_events;
+create policy "NYX Brain owners read events" on public.nyx_brain_events for select to authenticated using((select auth.uid())=user_id and exists(select 1 from public.nyx_brain_runs r where r.id=run_id and r.user_id=(select auth.uid())));
+drop policy if exists "NYX Brain owners add events" on public.nyx_brain_events;
+create policy "NYX Brain owners add events" on public.nyx_brain_events for insert to authenticated with check((select auth.uid())=user_id and exists(select 1 from public.nyx_brain_runs r where r.id=run_id and r.user_id=(select auth.uid())));
+drop policy if exists "NYX Brain owners manage deliverables" on public.nyx_brain_deliverables;
+create policy "NYX Brain owners manage deliverables" on public.nyx_brain_deliverables for all to authenticated using((select auth.uid())=user_id and exists(select 1 from public.nyx_brain_runs r where r.id=run_id and r.user_id=(select auth.uid()))) with check((select auth.uid())=user_id and exists(select 1 from public.nyx_brain_runs r where r.id=run_id and r.user_id=(select auth.uid())) and (project_asset_id is null or exists(select 1 from public.nyx_project_assets a where a.id=project_asset_id and a.user_id=(select auth.uid()))));
