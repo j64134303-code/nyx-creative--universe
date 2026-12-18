@@ -16,7 +16,7 @@ export function createGame3DSkeleton(input={}){
  const source=Array.isArray(input.bones)?input.bones:[],seen=new Set(),bones=source.slice(0,1024).map(normalizeBone).filter(b=>b.id&&!seen.has(b.id)&&seen.add(b.id));
  const known=new Set(bones.map(b=>b.id));for(const bone of bones)if(bone.parentId&&!known.has(bone.parentId))bone.parentId=null;
  const skinWeights=Array.isArray(input.skinWeights)?input.skinWeights.slice(0,100000).map(vertex=>(Array.isArray(vertex)?vertex:vertex?.influences||[]).slice(0,8).map(item=>({boneId:clean(item?.boneId||bones[Number(item?.boneIndex)]?.id),weight:clamp(item?.weight,0,1,0)})).filter(item=>item.boneId&&item.weight>0)):[];
- const binding=input.meshBinding&&typeof input.meshBinding==="object"?{assetId:clean(input.meshBinding.assetId,120),meshName:clean(input.meshBinding.meshName,160),skinIndex:Number.isInteger(input.meshBinding.skinIndex)?input.meshBinding.skinIndex:null}:null;
+ const binding=input.meshBinding&&typeof input.meshBinding==="object"?{assetId:clean(input.meshBinding.assetId,120),meshName:clean(input.meshBinding.meshName,160),skinIndex:Number.isInteger(input.meshBinding.skinIndex)?input.meshBinding.skinIndex:null,meshIndex:Number.isInteger(input.meshBinding.meshIndex)?input.meshBinding.meshIndex:null}:null;
  const constraints=Array.isArray(input.constraints)?input.constraints.slice(0,1024).map(normalizeConstraint):[];
  const retargetedClips=Array.isArray(input.retargetedClips)?input.retargetedClips.slice(0,64):[];
  return {version:1,id:clean(input.id||input.name||"skeleton"),name:clean(input.name||"NYX Skeleton",120),bones,skinWeights,meshBinding:binding,constraints,retargetedClips};
