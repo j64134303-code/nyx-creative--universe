@@ -7,6 +7,49 @@ const finite = (value, fallback = 0, min = -1000000, max = 1000000) => {
 const point = value => value && typeof value === "object" && !Array.isArray(value)
   ? { x: finite(value.x), y: finite(value.y), z: finite(value.z) }
   : null;
+const isRecord = value => Boolean(value && typeof value === "object" && !Array.isArray(value));
+const boundedRecord = (value, limit = 100) => isRecord(value)
+  ? Object.fromEntries(Object.entries(value).filter(([key]) => !["__proto__", "constructor", "prototype"].includes(key)).slice(-limit).map(([key, item]) => [String(key).slice(0, 100), item]))
+  : {};
+function normalizeRuntimeSave(input) {
+  if (!isRecord(input) || input.schemaVersion !== 1 || !isRecord(input.state)) return null;
+  const source = input.state, player = source.player;
+  if (!isRecord(player) || !isRecord(source.inventory)) return null;
+  const maxHealth = finite(player.maxHealth, 0, 1, 100000);
+  const health = finite(player.health, -1, 0, maxHealth);
+  if (maxHealth <= 0 || health < 0) return null;
+  return {
+    schemaVersion: 1,
+    state: {
+      version: 1,
+      seed: String(source.seed || "nyx-world").slice(0, 120),
+      tick: Math.max(0, Math.floor(finite(source.tick, 0, 0, 1000000000))),
+      player: {
+        x: finite(player.x), z: finite(player.z), health, maxHealth,
+        stamina: finite(player.stamina, 100, 0, 100000),
+        level: Math.max(1, Math.floor(finite(player.level, 1, 1, 100000))),
+        experience: Math.max(0, finite(player.experience, 0, 0, 100000000)),
+        defeated: player.defeated === true
+      },
+      inventory: boundedRecord(source.inventory, 200),
+      equipment: boundedRecord(source.equipment, 50),
+      quests: boundedRecord(source.quests, 100),
+      npcs: boundedRecord(source.npcs, 100),
+      characters: boundedRecord(source.characters, 100),
+      vehicle: isRecord(source.vehicle) ? boundedRecord(source.vehicle, 40) : null,
+      world: {
+        radius: finite(source.world?.radius, 64, 8, 4096),
+        discoveredRegions: Array.isArray(source.world?.discoveredRegions) ? source.world.discoveredRegions.slice(-500).map(value => String(value).slice(0, 80)) : ["0:0"],
+        flags: boundedRecord(source.world?.flags, 200)
+      },
+      events: Array.isArray(source.events) ? source.events.slice(-50) : [],
+      dialogue: isRecord(source.dialogue) ? boundedRecord(source.dialogue, 40) : null,
+      currency: Math.max(0, finite(source.currency, 0, 0, 1000000000)),
+      structures: Array.isArray(source.structures) ? source.structures.slice(-100) : [],
+      statusEffects: boundedRecord(source.statusEffects, 100)
+    }
+  };
+}
 
 export function normalizeGameProgress(input, expectedDimension = "") {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
@@ -27,7 +70,8 @@ export function normalizeGameProgress(input, expectedDimension = "") {
       vx: finite(item?.vx), vy: finite(item?.vy), vz: finite(item?.vz)
     })) : [],
     collected: Array.isArray(input.collected) ? [...new Set(input.collected.map(value => String(value).slice(0, 100)).filter(Boolean))].slice(0, MAX_COLLECTION_ITEMS) : [],
-    localPlayers: Array.isArray(input.localPlayers) ? input.localPlayers.slice(0, 7).map(point).filter(Boolean) : []
+    localPlayers: Array.isArray(input.localPlayers) ? input.localPlayers.slice(0, 7).map(point).filter(Boolean) : [],
+    runtimeState: normalizeRuntimeSave(input.runtimeState)
   };
   const serialized = JSON.stringify(progress);
   if (new TextEncoder().encode(serialized).byteLength > MAX_PROGRESS_BYTES) return null;
