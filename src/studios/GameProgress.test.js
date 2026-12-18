@@ -1,0 +1,22 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createGameProgressRecord, normalizeGameProgress } from "./GameProgress.js";
+
+test("normalizes and bounds a saved 2D progress snapshot", () => {
+  const value = normalizeGameProgress({ version: 1, dimension: "2d", score: 12.8, health: 2, player: { x: 20, y: 30 }, goal: { x: 50, y: 60 }, obstacles: [{ x: 1, y: 2, r: 8 }] }, "2d");
+  assert.equal(value.score, 12);
+  assert.deepEqual(value.player, { x: 20, y: 30, z: 0 });
+  assert.equal(value.obstacles.length, 1);
+});
+
+test("rejects unknown versions, wrong dimensions and oversized snapshots", () => {
+  assert.equal(normalizeGameProgress({ version: 2, dimension: "2d" }), null);
+  assert.equal(normalizeGameProgress({ version: 1, dimension: "3d" }, "2d"), null);
+  assert.equal(normalizeGameProgress({ version: 1, dimension: "2d", collected: Array(2000).fill("x".repeat(100)) }), null);
+});
+
+test("creates a timestamped immutable-shape progress record", () => {
+  const record = createGameProgressRecord({ version: 1, dimension: "3d", score: 5, health: 80 }, "2026-12-18T12:00:00.000Z");
+  assert.equal(record.savedAt, "2026-12-18T12:00:00.000Z");
+  assert.equal(record.dimension, "3d");
+});
