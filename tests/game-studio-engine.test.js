@@ -13,7 +13,7 @@ test("game engine exports a playable standalone HTML5 canvas game", async () => 
   assert.match(html,/<!doctype html>/i);
   assert.match(html,/<canvas id="game"/);
   assert.match(html,/requestAnimationFrame\(loop\)/);
-  assert.match(html,/data-key="ArrowUp"/);
+  assert.match(html,/data-key="TouchUp"/);
   assert.match(html,/id="restart"/);
   const file=buildGameFile({title:"NYX Adventure"});
   assert.equal(file.type,"text/html;charset=utf-8");
@@ -47,7 +47,7 @@ test("runner and platformer use grounded jump physics and mobile touch jump cont
   assert.match(html,/jumpQueued=false/);
   assert.match(html,/if\(jumpQueued&&player\.grounded\)/);
   assert.match(html,/player\.vy=Math\.min\(14,player\.vy\+\.42\)/);
-  assert.match(html,/if\(key==="ArrowUp"&&C\.mode!=="shooter"\)jumpQueued=true/);
+  assert.match(html,/key==="TouchUp"\)jumpQueued=true/);
   assert.doesNotMatch(html,/frame%70===0/);
  }
 });
@@ -73,7 +73,7 @@ test("3D browser engine exports a standalone WebGL prototype with mobile control
   assert.match(html, /Playable 3D game prototype/);
   assert.match(html, /perspective\(/);
   assert.match(html, /requestAnimationFrame\(tick\)/);
-  assert.match(html, /data-key="ArrowUp"/);
+  assert.match(html, /data-key="TouchUp"/);
   assert.match(html, /id="restart"/);
   assert.match(html, /new Float32Array\(\[/);
   const cube = html.match(/const cube=new Float32Array\(\[([^\]]+)\]\)/);
