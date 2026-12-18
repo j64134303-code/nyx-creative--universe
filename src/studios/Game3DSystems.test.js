@@ -1,6 +1,7 @@
 import test from "node:test";
 import { createGame3DHtml } from "./Game3DEngine.js";
 import { createGameSceneBlueprint, GAME_3D_OBJECT_LIBRARY } from "./GameSceneBuilder.js";
+import { createGameProjectSpec } from "./GameCreationArchitecture.js";
 import assert from "node:assert/strict";
 import {
  createGame3DProfile, createGame3DSceneGraph, validateGame3DSceneGraph,
@@ -80,4 +81,9 @@ test("3D camera rig supports first-person and top-down viewpoints",()=>{
  const first=createGame3DCameraRig({mode:"first-person"}).update({x:2,y:0,z:3});
  const top=createGame3DCameraRig({mode:"top-down",distance:10}).update({x:2,y:0,z:3});
  assert.equal(first.mode,"first-person");assert.equal(first.position.y,1.55);assert.ok(top.position.y>first.position.y);
+});
+
+test("game project spec preserves the 3D scene graph and asset manifest",()=>{
+ const spec=createGameProjectSpec({title:"Open World",brief:"A 3D open-world adventure",requires3D:true,sceneBlueprint:{objects:[{id:"car",type:"vehicle",x:2,y:0,z:4,scaleX:2,scaleY:1,scaleZ:3,color:"#64748b",solid:true}]}});
+ assert.equal(spec.threeDProfile.worldType,"open-world");assert.equal(spec.threeDSceneGraph.nodes[0].id,"car");assert.equal(spec.threeDSceneGraph.nodes[0].components.mesh.primitive,"box");assert.equal(spec.assetManifest.assetCount,0);
 });
