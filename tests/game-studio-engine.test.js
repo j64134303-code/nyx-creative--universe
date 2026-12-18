@@ -83,7 +83,10 @@ test("3D browser engine exports a standalone WebGL prototype with mobile control
   assert.match(html, /cameraPitch/);
   assert.match(html, /cameraDistance/);
   assert.match(html, /canvas\.addEventListener\('pointermove'/);
-  assert.match(html, /playerVelocityY/);
+  assert.match(html, /createPhysicsWorld3D/);
+  assert.match(html, /physics3D\.setBodyState/);
+  assert.match(html, /physics3D\.applyImpulse/);
+  assert.match(html, /physics3D\.step\(1\/60\)/);
   assert.match(html, /NYX_GAME_LOCAL_INPUT/);
   assert.match(html, /NYX_GAME_REMOTE_INPUT/);
   assert.match(html, /NYX_GAME_REMOTE_LEAVE/);
