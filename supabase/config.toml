@@ -6,3 +6,6 @@ verify_jwt = false
 
 [functions.nyx-livekit-token]
 verify_jwt = false
+
+[functions.nyx-livekit-admin]
+verify_jwt = false
