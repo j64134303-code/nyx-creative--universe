@@ -166,3 +166,8 @@ test("host can mute an individual peer stream locally and remove its media", asy
   assert.deepEqual(manager.viewerIds, []);
   manager.stop();
 });
+
+test("stream topology safely normalizes invalid audience sizes without adding a product cap", () => {
+  assert.equal(planGameStreamTopology({ requestedViewers: Number.POSITIVE_INFINITY }).requestedViewers, 1);
+  assert.equal(planGameStreamTopology({ requestedViewers: 12000, sfuAvailable: true }).requestedViewers, 12000);
+});
