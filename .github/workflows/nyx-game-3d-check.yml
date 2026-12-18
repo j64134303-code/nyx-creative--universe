@@ -24,6 +24,8 @@ on:
       - ".github/workflows/nyx-game-3d-check.yml"
   pull_request:
     paths:
+      - "src/studios/GameLiveStreaming.js"
+      - "src/studios/GameLiveStreaming.test.js"
       - "src/studios/Game3DEngine.js"
       - "src/studios/GameSceneBuilder.js"
       - "src/studios/GameCreationArchitecture.js"
