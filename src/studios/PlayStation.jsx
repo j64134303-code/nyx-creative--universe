@@ -177,6 +177,15 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     setProgressStatus(progressToRestore ? (localProgressPendingRef.current ? "Local progress found · syncing and restoring…" : "Saved progress found · restoring…") : "New game session");
     setSource("");
     try {
+      const cachedHtml = await readCachedGameHtml(game.id, user?.id).catch(() => null);
+      if (navigator.onLine === false && cachedHtml) {
+        const offlineGame = progressToRestore ? { ...game, metadata: { ...(game.metadata || {}), gameProgress: progressToRestore } } : game;
+        setSelected(offlineGame);
+        setSource(cachedHtml);
+        setSessionKey(value => value + 1);
+        setProgressStatus("Offline cached copy · local co-op and device saves are available.");
+        return;
+      }
       const refreshedGame = await refreshProjectAssetUrl(game);
       const launchGame = progressToRestore ? { ...refreshedGame, metadata: { ...(refreshedGame.metadata || {}), gameProgress: progressToRestore } } : refreshedGame;
       setSelected(launchGame);
@@ -191,8 +200,18 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
       }
       setSource(html);
       setSessionKey(value => value + 1);
+      void cacheGameHtml(game.id, user?.id, html).catch(() => {});
     } catch (err) {
-      setOpenError(err?.message || "The game could not be opened.");
+      const cachedHtml = await readCachedGameHtml(game.id, user?.id).catch(() => null);
+      if (cachedHtml) {
+        const offlineGame = progressToRestore ? { ...game, metadata: { ...(game.metadata || {}), gameProgress: progressToRestore } } : game;
+        setSelected(offlineGame);
+        setSource(cachedHtml);
+        setSessionKey(value => value + 1);
+        setProgressStatus("Network unavailable · playing the cached offline copy.");
+      } else {
+        setOpenError(err?.message || "The game could not be opened.");
+      }
     } finally {
       setOpening(false);
     }
