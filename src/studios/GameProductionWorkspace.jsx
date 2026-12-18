@@ -114,7 +114,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
     .finally(()=>setBusy(false));
    return;
   }
-  const is3D=buildAssessment.browser3DStarterAvailable;
+  const is3D=buildAssessment.browser3DStarterAvailable;setDimension(is3D?"3d":"2d");
   const adaptationOptions={...next,brief:projectSpec.brief,sourceTitle:projectSpec.adaptation.sourceTitle,sourceType:projectSpec.adaptation.sourceType,adaptation:projectSpec.adaptation,rightsReviewRequired:projectSpec.adaptation.rightsReviewRequired,scenes:p.scenes||p.storyScenes||p.storyboard?.scenes||p.chapters||p.levels||p.story?.scenes||[],startSceneId:p.startSceneId||p.startScene||""};
   const generated=isAdaptation?createGameAdaptationHtml(adaptationOptions):(is3D?createGame3DHtml({...next,scene}):createGameHtml(next));setPreviewHtml(generated);setPreview(true);setStatus((is3D?"Playable 3D browser prototype":"Playable browser prototype")+" generated. Saving the game, player guide and publishing plan to NYX…");
   if(projectId){setBusy(true);const file=new File([generated],fileName(next.title)+(isAdaptation?"-adaptation-prototype.html":(is3D?"-3d-prototype.html":".html")),{type:"text/html;charset=utf-8"});
