@@ -5,6 +5,8 @@ const ENDPOINT = "wss://wjlhqrzaihtsuhuyqcau.supabase.co/functions/v1/nyx-game-s
 export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = () => {} } = {}) {
   let socket = null;
   let channel = null;
+  let channelRoomId = "";
+  let restoringRoom = false;
   let closedByUser = false;
   let retryTimer = null;
   let retryDelay = 800;
@@ -15,7 +17,8 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
 
   function status(value) { onStatus(value); }
   async function subscribeRoom(roomId, accessToken) {
-    if (channel) { await supabase.removeChannel(channel); channel = null; }
+    if (channel && channelRoomId === roomId) return;
+    if (channel) { await supabase.removeChannel(channel); channel = null; channelRoomId = ""; }
     await supabase.realtime.setAuth(accessToken);
     channel = supabase.channel("nyx-game:" + roomId, { config: { private: true } })
       .on("broadcast", { event: "room-event" }, message => onEvent({ type: "room-event", payload: message.payload }))
@@ -25,6 +28,7 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
       .on("broadcast", { event: "stream-signal" }, message => onEvent({ type: "stream-signal", payload: message.payload }))
       .on("broadcast", { event: "stream-chat" }, message => onEvent({ type: "stream-chat", payload: message.payload }))
       .subscribe(state => status(state === "SUBSCRIBED" ? "Online room connected" : "Realtime: " + state));
+    channelRoomId = roomId;
   }
   function connectSocket() {
     if (closedByUser) return;
@@ -36,7 +40,7 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
       ws.onopen = () => {
         retryDelay = 800;
         status("Secure game server connected");
-        if (roomCode) sendCommand("join", { roomCode, role: roomRole, displayName: "Player" }).catch(() => {});
+        if (roomCode) { restoringRoom = true; sendCommand("join", { roomCode, role: roomRole, displayName: "Player" }).catch(() => { restoringRoom = false; }); }
       };
       ws.onmessage = async event => {
         let message;
@@ -45,9 +49,13 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
           const task = pending.get(message.requestId);
           pending.delete(message.requestId);
           task.resolve(message.data);
-          if (message.data?.roomId) {
+          if (message.data?.roomId && ["create", "join"].includes(message.action)) {
             roomCode = message.data.roomCode || roomCode;
             await subscribeRoom(message.data.roomId, token);
+            if (restoringRoom && message.action === "join") {
+              restoringRoom = false;
+              sendCommand("state").then(snapshot => onEvent({ type: "room-snapshot", payload: snapshot })).catch(() => {});
+            }
           }
         } else if (message.type === "error") {
           if (message.requestId && pending.has(message.requestId)) {
@@ -101,7 +109,7 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
   async function leave() {
     const result = await sendCommand("leave");
     roomCode = "";
-    if (channel) { await supabase.removeChannel(channel); channel = null; }
+    if (channel) { await supabase.removeChannel(channel); channel = null; channelRoomId = ""; }
     return result;
   }
   function sendChat(text) {
@@ -124,7 +132,7 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
     clearTimeout(retryTimer);
     for (const task of pending.values()) task.reject(new Error("TRANSPORT_CLOSED"));
     pending.clear();
-    if (channel) { await supabase.removeChannel(channel); channel = null; }
+    if (channel) { await supabase.removeChannel(channel); channel = null; channelRoomId = ""; }
     if (socket) socket.close(1000, "User left");
     socket = null;
     roomCode = "";
