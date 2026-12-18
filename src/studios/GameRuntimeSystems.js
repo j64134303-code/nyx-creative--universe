@@ -1,6 +1,7 @@
 import { generateWorldCell, generateWorldChunk, generateGameWorld, validateWorldBlueprint, buildGameWorldGenerationScript } from "./GameWorldGeneration.js";
 import { createCharacterBlueprint, validateCharacterBlueprint, sampleCharacterAnimation, buildGameCharacterBlueprintScript } from "./GameCharacterBlueprints.js";
 import { createPhysicsWorld, buildGamePhysicsScript } from "./GamePhysicsSystems.js";
+import { createPhysicsWorld3D, createBehaviourTree, GAME_ADVANCED_SYSTEM_CAPABILITIES, buildGameAdvancedSystemsScript } from "./GameAdvancedSystems.js";
 /**
  * NYX Game Runtime Systems — deterministic, engine-independent gameplay core.
  * Provides reusable game-state logic for browser/native renderer adapters.
@@ -24,6 +25,10 @@ export const GAME_RUNTIME_SYSTEMS = Object.freeze([
   { id: "npc-state-machines", label: "NPC perception and finite-state behaviour", runtime: true },
   { id: "character-blueprints", label: "Renderer-neutral character rigs and animation poses", runtime: true },
   { id: "physics-2d", label: "Fixed-step 2D rigid-body collisions and triggers", runtime: true },
+  { id: "physics-3d", label: "3D rigid-body collisions, raycasts and impulses", runtime: true },
+  { id: "behaviour-trees", label: "Bounded sequence, selector and condition/action AI trees", runtime: true },
+  { id: "advanced-physics", label: "Rigid bodies, joints, destruction and ragdolls", runtime: false },
+  { id: "online-authority", label: "Authoritative multiplayer, matchmaking and anti-cheat", runtime: false },
   { id: "vehicle-kinematics", label: "Arcade vehicle acceleration, steering and friction", runtime: true },
   { id: "economy-and-trading", label: "Currency, prices, buying and selling", runtime: true },
   { id: "building-and-placement", label: "Resource-cost structures and world placement", runtime: true },
@@ -96,6 +101,9 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
     generateWorld(options = {}) { return generateGameWorld({ seed: state.seed, ...options }); },
     validateWorldBlueprint(blueprint = {}) { return validateWorldBlueprint(blueprint); },
     createPhysicsWorld(options = {}) { return createPhysicsWorld(options); },
+    createPhysicsWorld3D(options = {}) { return createPhysicsWorld3D(options); },
+    createBehaviourTree(options = {}) { return createBehaviourTree(options); },
+    getAdvancedSystemCapabilities() { return [...GAME_ADVANCED_SYSTEM_CAPABILITIES]; },
     createCharacter(options = {}) {
       const blueprint = createCharacterBlueprint(options);
       const validation = validateCharacterBlueprint(blueprint);
@@ -440,6 +448,7 @@ export function buildGameRuntimeScript() {
     buildGameWorldGenerationScript({ includeSharedHelpers: false }),
     buildGameCharacterBlueprintScript({ includeSharedHelpers: false }),
     buildGamePhysicsScript({ includeSharedHelpers: false }),
+    buildGameAdvancedSystemsScript(),
     "const clamp = " + clamp.toString() + ";",
     "const finite = " + finite.toString() + ";",
     "const clean = " + clean.toString() + ";",
