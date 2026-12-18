@@ -433,6 +433,7 @@ export function buildGamePlayerGuide(spec = {}, options = {}) {
     ...(spec.capabilities?.threeDimensional ? ["Move: W/A/S/D or arrow keys in the 3D world", "Jump: Space or the on-screen Jump button", "Drag the 3D world to orbit the camera; scroll to zoom."] : ["Move: WASD or arrow keys"]),
     ...(spec.gameMode === "shooter" ? ["Fire: Space"] : []),
     ...(spec.gameMode === "runner" || spec.gameMode === "platformer" ? ["Jump: W, Up Arrow or Space"] : []),
+    ...(Number(spec.localPlayerCount) > 1 ? ["Local co-op: Player 1 uses WASD, Player 2 uses the arrow keys, Players 3–4 use IJKL and TFGH; additional seats use connected gamepads."] : []),
     "Restart: select the Restart control below the game"
   ]);
   const touch = controls.touch || (adaptationGame ? ["Tap a story choice to decide what happens next.", "Tap Restart story to replay and discover another ending."] : [
@@ -470,13 +471,14 @@ export function buildGamePlayerGuide(spec = {}, options = {}) {
     "### Touch",
     ...touch.map(item => "- " + item),
     "### Controller",
-    "- Controller support is included only when the delivered build explicitly lists tested controller mappings.",
+    ...(Number(spec.localPlayerCount) > 1 ? ["Local gamepad input is wired through the browser Gamepad API; verify each connected controller on the target device before release."] : ["Controller support is included only when the delivered build explicitly lists tested controller mappings."]),
     "",
     "## Objectives and rules",
     ...(objectives.length ? objectives.map(item => "- " + item) : ["- Follow the objectives and on-screen prompts in the game."]),
     "",
     "## Save, pause and accessibility",
-    "- Save, pause, subtitles, remappable controls and accessibility features depend on the features confirmed in the delivered build.",
+    "- Play Station can autosave supported 2D/3D browser-prototype progress to private NYX Project Files when signed in and online; standalone offline exports do not sync cloud progress.",
+    "- Pause, subtitles, remappable controls and other accessibility features depend on the features confirmed in the delivered build.",
     "- Do not assume online, cloud-save or cross-platform progression unless the release notes confirm they were tested.",
     "",
     "## Troubleshooting",
