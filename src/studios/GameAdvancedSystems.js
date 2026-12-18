@@ -110,11 +110,14 @@ export const GAME_ADVANCED_SYSTEM_CAPABILITIES=Object.freeze([
  "sequence-selector-condition-action-inverter"
 ]);
 
-export function buildGameAdvancedSystemsScript(){
-  return [
+export function buildGameAdvancedSystemsScript({includeSharedHelpers=true}={}){
+  const shared=includeSharedHelpers?[
     "const clamp="+clamp.toString()+";",
     "const finite="+finite.toString()+";",
-    "const clean="+clean.toString()+";",
+    "const clean="+clean.toString()+";"
+  ]:[];
+  return [
+    ...shared,
     "const advancedClone="+advancedClone.toString()+";",
     "const createPhysicsWorld3D="+createPhysicsWorld3D.toString()+";",
     "const createBehaviourTree="+createBehaviourTree.toString()+";",
