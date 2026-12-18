@@ -14,6 +14,6 @@ test("platformer builds reachable stepped platforms with landing collision physi
 test("runner goals remain reachable by jumping and other modes retain keyboard/touch controls",()=>{
  const html=createGameHtml({mode:"runner"});
  assert.match(html,/goal\.y=C\.mode==="runner"\?H-145/);
- assert.match(html,/jumpQueued=true/);
+ assert.match(html,/actionQueued=true/);
  assert.match(html,/data-key="ArrowUp"/);
 });
