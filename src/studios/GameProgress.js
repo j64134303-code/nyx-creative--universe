@@ -58,6 +58,8 @@ export function normalizeGameProgress(input, expectedDimension = "") {
   const progress = {
     version: 1,
     dimension: input.dimension,
+    savedAt: typeof input.savedAt === "string" ? input.savedAt.slice(0, 40) : null,
+    pendingSync: input.pendingSync === true,
     score: Math.max(0, Math.floor(finite(input.score, 0, 0, 100000000))),
     health: Math.max(0, finite(input.health, input.dimension === "2d" ? 3 : 100, 0, input.dimension === "2d" ? 3 : 100)),
     ended: input.ended === true,
