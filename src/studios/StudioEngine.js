@@ -139,7 +139,7 @@ export async function runStudioRequest({
     "- Avoid defaulting to generic fantasy tropes. Make each character internally coherent, distinctive and specific to the creator's world."
   ].join("\n") : "";
 
-  const filmProductionDirective = studio.id === "film" ? [
+  const filmProductionDirective = studio.id === "film" && !universalMode ? [
     "FILM & VIDEO PRODUCTION DIRECTIVE:",
     "- NON-NEGOTIABLE INTERACTION: the creator makes films and performs every edit by typing in chat or speaking through voice dictation. Never require the creator to drag clips, arrange a timeline, move layers, adjust sliders, configure export panels, or operate manual editing controls. Treat the editor as an internal production engine and execute supported changes from natural-language instructions.",
     "- DEFAULT EXPERIENCE: act as an automatic, command-led filmmaker and editor. Understand conversational requests, infer sensible professional defaults, coordinate the studios and available engines, perform the work, and return the result in chat. Ask one essential question only when the work genuinely cannot proceed without it.",
@@ -226,24 +226,24 @@ ${universalMode ? "UNIVERSAL CHAT — AUTOMATIC ROUTING ACROSS ALL STUDIOS" : "A
 ${universalMode ? "" : studio.name}
 
 CATEGORY:
-${studio.category}
+${universalMode ? "Automatic cross-studio routing" : studio.category}
 
 PURPOSE:
-${studio.purpose}
+${universalMode ? "Understand the creator's intent and select the correct lead studio from all twelve NYX studios. The current workspace is not a studio selection." : studio.purpose}
 
 CAPABILITIES:
-${studio.capabilities.map(item => `- ${item}`).join("\n")}
+${universalMode ? "Use the full registered capabilities and production engines of all twelve studios. Select the capabilities that match the creator's request." : studio.capabilities.map(item => `- ${item}`).join("\n")}
 
 RESEARCH AND DISCOVERY:
-${studio.research.map(item => `- ${item}`).join("\n")}
+${universalMode ? "Route research to Research & Discovery only when the task genuinely requires current facts, sources or references." : studio.research.map(item => `- ${item}`).join("\n")}
 
 POTENTIAL COLLABORATORS:
-${collaborators.map(item =>
+${universalMode ? "Choose only the specialist studios required by the validated plan; do not use a fixed collaborator list." : collaborators.map(item =>
   `- ${item.name}: ${item.purpose}`
 ).join("\n")}
 
 PRODUCTION CONNECTION:
-${studio.production}
+${universalMode ? "Use the actual production connection and registered execution engine belonging to the planner-selected lead studio and any assigned specialists." : studio.production}
 
 ${universalRoutingDirective}
 
