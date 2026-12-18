@@ -50,6 +50,8 @@ on:
       - "src/studios/Game3DSkeletonSystem.test.js"
       - "src/studios/Game3DRigEditor.jsx"
       - "src/studios/Game3DAssetPreview.jsx"
+      - "src/studios/Game3DRuntimeAssetCompiler.js"
+      - "tests/game-3d-runtime-assets.test.js"
       - "supabase/functions/nyx-game-server/index.ts"
       - "supabase/migrations/20261218130000_nyx_game_authoritative_player_state.sql"
       - "tests/game-authoritative-server.test.js"
