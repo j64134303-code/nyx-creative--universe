@@ -102,7 +102,11 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
     if (channel) { await supabase.removeChannel(channel); channel = null; }
     return result;
   }
-  function sendSignal(signal) {\n    if (!signal || typeof signal !== "object") return Promise.reject(new Error("INVALID_STREAM_SIGNAL"));\n    return sendCommand("signal", signal);\n  }\n  function sendInput(input) {
+  function sendSignal(signal) {
+    if (!signal || typeof signal !== "object") return Promise.reject(new Error("INVALID_STREAM_SIGNAL"));
+    return sendCommand("signal", signal);
+  }
+  function sendInput(input) {
     sequence += 1;
     if (!socket || socket.readyState !== WebSocket.OPEN) return false;
     socket.send(JSON.stringify({ action: "input", payload: { sequence, input } }));
