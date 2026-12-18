@@ -1,6 +1,7 @@
 import { buildGameRuntimeScript } from "./GameRuntimeSystems.js";
 import { createGameSceneBlueprint } from "./GameSceneBuilder.js";
 import { createGame3DProfile, createGame3DRenderBudget, createGame3DSceneGraph } from "./Game3DSystems.js";
+import { createGame3DProfile, createGame3DRenderBudget, createGame3DSceneGraph } from "./Game3DSystems.js";
 
 function cleanText(value, max = 160) {
   return String(value || "").replace(/[<>]/g, "").trim().slice(0, max);
@@ -22,6 +23,7 @@ export function createGame3DHtml({
     goalColor: /^#[0-9a-f]{6}$/i.test(goalColor) ? goalColor : "#fbbf24",
     difficulty: ["easy", "normal", "hard"].includes(difficulty) ? difficulty : "normal",
     scene: createGameSceneBlueprint(scene),
+    sceneGraph: createGame3DSceneGraph({ name: title, nodes: (scene?.objects || []).map(object => ({ id: object.id, name: object.name, type: ["water","foliage","particle","light","terrain","trigger","portal","vehicle","character","spawn"].includes(object.type) ? object.type : "mesh", transform: { position: { x: object.x, y: object.y, z: object.z }, scale: { x: object.scaleX, y: object.scaleY, z: object.scaleZ } }, components: { mesh: ["light","trigger","spawn","water","foliage","particle"].includes(object.type) ? null : { primitive: "box" }, material: { baseColor: object.color }, collider: object.solid ? { shape: "box" } : null } })) }),
     threeDProfile: createGame3DProfile(threeDProfile),
     renderBudget: createGame3DRenderBudget({ tier: threeDProfile.quality === "ultra" ? "ultra" : threeDProfile.quality === "high" ? "high" : threeDProfile.quality === "mobile" ? "low" : "mid", mobile: threeDProfile.quality === "mobile" })
   };
