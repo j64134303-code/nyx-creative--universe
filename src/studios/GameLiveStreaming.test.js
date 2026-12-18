@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGameLiveStream } from "./GameLiveStreaming.js";
+import { createGameLiveStream, planGameStreamTopology } from "./GameLiveStreaming.js";
 
 class FakePeerConnection {
   constructor() { this.connectionState = "new"; this.localDescription = null; this.remoteDescription = null; this.tracks = []; }
@@ -71,4 +71,30 @@ test("viewer answers a host offer and accepts queued ICE candidates", async () =
     if (original === undefined) delete globalThis.RTCPeerConnection;
     else globalThis.RTCPeerConnection = original;
   }
+});
+
+test("stream topology uses an SFU for audiences above the peer-mesh tier",()=>{
+ const plan=planGameStreamTopology({requestedViewers:2500,sfuAvailable:true,providerCapacity:5000});
+ assert.equal(plan.mode,"sfu");assert.equal(plan.capacity,5000);assert.equal(plan.requiresInfrastructure,false);
+});
+test("public broadcasts require SFU and CDN rather than pretending peer mesh scales",()=>{
+ const blocked=planGameStreamTopology({audience:"public",requestedViewers:10000});
+ assert.equal(blocked.mode,"infrastructure-required");assert.deepEqual(blocked.required,["SFU","CDN"]);
+ const ready=planGameStreamTopology({audience:"public",requestedViewers:10000,sfuAvailable:true,cdnAvailable:true,providerCapacity:50000});
+ assert.equal(ready.mode,"sfu-cdn");assert.equal(ready.capacity,50000);
+});
+test("media provider adapter publishes and subscribes without peer mesh viewer cap",async()=>{
+ const calls=[];
+ const adapter={
+  publish:async(stream,callbacks)=>{calls.push("publish");callbacks.onViewerCount(18000);},
+  subscribe:async(host)=>{calls.push("subscribe:"+host);},
+  stop:()=>calls.push("stop")
+ };
+ const track={kind:"video",stop(){}};
+ const manager=createGameLiveStream({mediaAdapter:adapter});
+ await manager.startBroadcast({getVideoTracks:()=>[track],getTracks:()=>[track]},"host");
+ assert.equal(manager.topology,"provider");assert.equal(manager.viewerCount,18000);
+ await manager.watch("host-user","viewer-user");
+ assert.deepEqual(calls.slice(0,2),["publish","subscribe:host-user"]);
+ manager.stop();assert.equal(calls.at(-1),"stop");
 });
