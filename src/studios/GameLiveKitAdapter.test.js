@@ -98,3 +98,25 @@ test("SFU adapter rejects missing room, missing token and missing video tracks",
   });
   await assert.rejects(adapter.publish({ getVideoTracks: () => [] }), /SCREEN_VIDEO_TRACK_REQUIRED/);
 });
+
+
+test("SFU adapter exposes participant identities for host moderation", async () => {
+  const updates = [];
+  const adapter = createGameLiveKitAdapter({
+    url: "wss://stream.example.test",
+    getRoomCode: () => "MOD1",
+    tokenProvider: async () => ({ token: "publisher-token" }),
+    onViewerChange: ids => updates.push(ids),
+    livekitModule: fakeSdk
+  });
+  await adapter.publish({ getVideoTracks: () => [{ kind: "video", readyState: "live", addEventListener() {}, stop() {} }], getTracks: () => [] });
+  const room = FakeRoom.latest;
+  room.remoteParticipants.set("viewer-1", { identity: "viewer-1" });
+  room.handlers.get(events.ParticipantConnected)();
+  assert.deepEqual(adapter.viewerIds, ["viewer-1"]);
+  assert.deepEqual(updates.at(-1), ["viewer-1"]);
+  room.remoteParticipants.delete("viewer-1");
+  room.handlers.get(events.ParticipantDisconnected)({ identity: "viewer-1" });
+  assert.deepEqual(adapter.viewerIds, []);
+  await adapter.stop();
+});
