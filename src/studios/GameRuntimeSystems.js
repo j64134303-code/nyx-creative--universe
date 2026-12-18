@@ -448,7 +448,7 @@ export function buildGameRuntimeScript() {
     buildGameWorldGenerationScript({ includeSharedHelpers: false }),
     buildGameCharacterBlueprintScript({ includeSharedHelpers: false }),
     buildGamePhysicsScript({ includeSharedHelpers: false }),
-    buildGameAdvancedSystemsScript(),
+    buildGameAdvancedSystemsScript({ includeSharedHelpers: false }),
     "const clamp = " + clamp.toString() + ";",
     "const finite = " + finite.toString() + ";",
     "const clean = " + clean.toString() + ";",
