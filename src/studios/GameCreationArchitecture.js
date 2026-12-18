@@ -35,8 +35,14 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
   "survival": "survival",
   "horror": "survival",
   "adventure": "topdown",
-  "mystery": "topdown",
-  "detective": "topdown",
+  "mystery": "investigation",
+  "detective": "investigation",
+  "thriller": "investigation",
+  "thriller-mystery": "investigation",
+  "mystery-thriller": "investigation",
+  "detective-thriller": "investigation",
+  "crime-thriller": "investigation",
+  "investigation": "investigation",
   "racing": "racing", "kart-racing": "racing", "arcade-racing": "racing", "street-racing": "racing", "motorcycle-racing": "racing",
   "puzzle": "puzzle", "logic-puzzle": "puzzle", "match-three": "puzzle", "tile-puzzle": "puzzle", "word-puzzle": "puzzle",
   "tower-defense": "tower-defense", "tower-offense": "tower-defense",
@@ -49,6 +55,7 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
 });
 
 const GENRE_HINTS = Object.freeze([
+  [/\\b(thriller|murder mystery|murder case|crime investigation|investigative mystery|solving a case|solve a case|solving cases|forensic investigation)\\b/i, "thriller"],
   [/\b(roguelike|roguelite|procedural dungeon|permadeath)\b/i, "role-playing"],
   [/\b(metroidvania)\b/i, "metroidvania"],
   [/\b(soulslike|souls-like)\b/i, "soulslike"],
