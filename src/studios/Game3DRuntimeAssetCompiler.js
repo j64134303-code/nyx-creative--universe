@@ -62,6 +62,45 @@ function extractMeshVertices(mesh, normalizationMatrix) {
   return output;
 }
 
+export function applyGame3DRigWeightsToMesh(mesh, assetId, rigs = [], warnings = []) {
+  if (!mesh?.isSkinnedMesh || !mesh.skeleton?.bones?.length) return { applied: false, reason: "MESH_NOT_SKINNED" };
+  const rig = (Array.isArray(rigs) ? rigs : []).find(item =>
+    item?.meshBinding?.assetId === assetId &&
+    (!item.meshBinding.meshName || item.meshBinding.meshName === mesh.name || item.meshBinding.meshName === mesh.parent?.name || item.meshBinding.meshName.endsWith(".gltf") || item.meshBinding.meshName.endsWith(".glb"))
+  );
+  if (!rig || !Array.isArray(rig.skinWeights) || !rig.skinWeights.length) return { applied: false, reason: "NO_CUSTOM_WEIGHTS" };
+  const position = mesh.geometry?.getAttribute?.("position");
+  if (!position) return { applied: false, reason: "POSITION_ATTRIBUTE_MISSING" };
+  const rigBoneNames = new Map((rig.bones || []).map(bone => [bone.id, String(bone.name || bone.id).toLowerCase()]));
+  const meshBoneIndices = new Map(mesh.skeleton.bones.map((bone, index) => [String(bone.name || "").toLowerCase(), index]));
+  const indices = new Uint16Array(position.count * 4);
+  const weights = new Float32Array(position.count * 4);
+  let mappedVertices = 0;
+  for (let vertexIndex = 0; vertexIndex < position.count; vertexIndex++) {
+    const influences = (rig.skinWeights[vertexIndex] || []).slice(0, 4);
+    const valid = influences.map(item => ({
+      boneIndex: meshBoneIndices.get(rigBoneNames.get(item.boneId) || String(item.boneId || "").toLowerCase()),
+      weight: Math.max(0, Number(item.weight) || 0)
+    })).filter(item => Number.isInteger(item.boneIndex) && item.weight > 0);
+    const total = valid.reduce((sum, item) => sum + item.weight, 0);
+    if (!total) continue;
+    mappedVertices++;
+    valid.forEach((item, index) => {
+      indices[vertexIndex * 4 + index] = item.boneIndex;
+      weights[vertexIndex * 4 + index] = item.weight / total;
+    });
+  }
+  if (!mappedVertices) {
+    warnings.push(mesh.name + ": custom rig weights did not match the imported skeleton bone names.");
+    return { applied: false, reason: "BONE_NAME_MAPPING_FAILED" };
+  }
+  mesh.geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(indices, 4));
+  mesh.geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
+  mesh.skeleton.update();
+  warnings.push(mesh.name + ": custom rig weights applied to " + mappedVertices + " of " + position.count + " mesh vertices before animation baking.");
+  return { applied: true, mappedVertices, vertexCount: position.count };
+}
+
 function createNormalizationMatrix(root) {
   root.updateMatrixWorld(true);
   const bounds = new THREE.Box3().setFromObject(root);
@@ -143,6 +182,7 @@ export async function compileGame3DRuntimeAssets(assets = [], options = {}) {
         root.traverse(object => {
           if (object?.isMesh && object.geometry?.getAttribute?.("position")) meshes.push(object);
         });
+        for (const mesh of meshes) applyGame3DRigWeightsToMesh(mesh, id, options.rigs || [], warnings);
         if (!meshes.length) throw new Error("No renderable triangle meshes were found.");
         if (meshes.length > MAX_MESHES_PER_ASSET) throw new Error("The model contains too many separate meshes for a standalone browser build.");
         const vertexTotal = meshes.reduce((sum, mesh) => sum + meshVertexCount(mesh), 0);
