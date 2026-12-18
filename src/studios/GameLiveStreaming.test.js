@@ -50,7 +50,7 @@ test("broadcast enforces its configured peer-to-peer viewer bound", async () => 
 test("viewer sends a watch request and ignores signals for other recipients", async () => {
   const sent = [];
   const manager = createGameLiveStream({ sendSignal: async message => sent.push(message) });
-  await manager.watch("host-1");
+  await manager.watch("host-1", "viewer-1");
   assert.equal(sent[0].targetUserId, "host-1");
   assert.equal(sent[0].signal.type, "watch");
   assert.equal(await manager.handleSignal({ fromUserId: "host-1", targetUserId: "someone-else", signal: { type: "offer" } }), false);
