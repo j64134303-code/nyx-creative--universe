@@ -1,3 +1,4 @@
+import { generateWorldCell, generateWorldChunk, generateGameWorld, validateWorldBlueprint } from "./GameWorldGeneration.js";
 /**
  * NYX Game Runtime Systems — deterministic, engine-independent gameplay core.
  * Provides reusable game-state logic for browser/native renderer adapters.
@@ -84,6 +85,10 @@ export function createGameRuntime({ spec = {}, seed = "nyx-world", worldRadius =
   };
   const api = {
     systems: runtimeSystems,
+    generateWorldCell(options = {}) { return generateWorldCell({ seed: state.seed, ...options }); },
+    generateWorldChunk(options = {}) { return generateWorldChunk({ seed: state.seed, ...options }); },
+    generateWorld(options = {}) { return generateGameWorld({ seed: state.seed, ...options }); },
+    validateWorldBlueprint(blueprint = {}) { return validateWorldBlueprint(blueprint); },
     getWorldRegion(x, z) {
       const gx = Math.floor(finite(x) / 16), gz = Math.floor(finite(z) / 16);
       const roll = hashSeed(state.seed, gx, gz);
