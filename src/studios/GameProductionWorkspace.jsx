@@ -61,7 +61,9 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    return;
   }
   const next={title:String(p.title||title),mode:String(p.mode||p.gameMode||mode),instructions:String(p.instructions||p.mechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor};
-  const executionGenre=GAME_GENRES.some(item=>item.id===p.genre)?p.genre:genre;\n  if(executionGenre!==genre)setGenre(executionGenre);\n  const executionManifest=createGameProjectManifest({title:next.title,prompt:next.instructions,genreIds:[executionGenre],targetPlatforms:["web"],scope:"prototype"});
+  const executionGenre=GAME_GENRES.some(item=>item.id===p.genre)?p.genre:genre;
+  if(executionGenre!==genre)setGenre(executionGenre);
+  const executionManifest=createGameProjectManifest({title:next.title,prompt:next.instructions,genreIds:[executionGenre],targetPlatforms:["web"],scope:"prototype"});
   const validMode=GAME_MODES.some(item=>item.id===next.mode)?next.mode:"collect";
   next.mode=validMode;setTitle(next.title);setMode(next.mode);setInstructions(next.instructions);setDifficulty(next.difficulty);
   const generated=buildGameFile(next);setPreviewHtml(generated);setPreview(true);setStatus("Playable game generated from your chat instruction. Saving it to NYX…");
@@ -86,7 +88,8 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
  `}</style>
  <h2>Game production</h2><p>Build a playable 2D browser game, test it here, then download a standalone HTML game or save it into NYX.</p>
  <label htmlFor="nyx-game-title">Game title</label><input id="nyx-game-title" value={title} onChange={e=>setTitle(e.target.value)}/>
- <div className="nyx-game-grid"><div><label htmlFor="nyx-game-mode">Game style</label><select id="nyx-game-mode" value={mode} onChange={e=>setMode(e.target.value)}>{GAME_MODES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></div>\n <div><label htmlFor="nyx-game-genre">Game genre</label><select id="nyx-game-genre" value={genre} onChange={e=>setGenre(e.target.value)}>{GAME_GENRES.map(item=><option key={item.id} value={item.id}>{item.label}{item.status==="planned"?" · design profile":""}</option>)}</select></div>
+ <div className="nyx-game-grid"><div><label htmlFor="nyx-game-mode">Game style</label><select id="nyx-game-mode" value={mode} onChange={e=>setMode(e.target.value)}>{GAME_MODES.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select></div>
+ <div><label htmlFor="nyx-game-genre">Game genre</label><select id="nyx-game-genre" value={genre} onChange={e=>setGenre(e.target.value)}>{GAME_GENRES.map(item=><option key={item.id} value={item.id}>{item.label}{item.status==="planned"?" · design profile":""}</option>)}</select></div>
  <div><label htmlFor="nyx-game-difficulty">Difficulty</label><select id="nyx-game-difficulty" value={difficulty} onChange={e=>setDifficulty(e.target.value)}><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></div>
  <div><label htmlFor="nyx-game-player-color">Player colour</label><input id="nyx-game-player-color" type="color" value={playerColor} onChange={e=>setPlayerColor(e.target.value)}/></div><div><label htmlFor="nyx-game-goal-color">Target colour</label><input id="nyx-game-goal-color" type="color" value={goalColor} onChange={e=>setGoalColor(e.target.value)}/></div></div>
  <label htmlFor="nyx-game-instructions">Game instructions</label><textarea id="nyx-game-instructions" value={instructions} onChange={e=>setInstructions(e.target.value)}/><p className="nyx-game-status">Genre planning supports {GAME_GENRES.length} categories. The current playable runtime remains a 2D Canvas prototype; genres marked “design profile” do not yet have dedicated mechanics. This manifest is saved with the game so future engines can build on it.</p>
