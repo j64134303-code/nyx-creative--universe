@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPhysicsWorld3D, createBehaviourTree, createDestructibleWorld, GAME_ADVANCED_SYSTEM_CAPABILITIES } from "../src/studios/GameAdvancedSystems.js";
+import { createPhysicsWorld3D, createBehaviourTree, createDestructibleWorld, buildGameAdvancedSystemsScript, GAME_ADVANCED_SYSTEM_CAPABILITIES } from "../src/studios/GameAdvancedSystems.js";
 import { createGameRuntime, buildGameRuntimeScript, GAME_RUNTIME_SYSTEMS } from "../src/studios/GameRuntimeSystems.js";
 
 test("3D physics integrates gravity with bounded fixed substeps",()=>{
@@ -103,4 +103,9 @@ test("game runtime exposes 3D physics and behaviour-tree systems to every game p
  assert.ok(script.includes("const createBehaviourTree="));
  assert.ok(script.includes("const createDestructibleWorld="));
  assert.doesNotThrow(()=>new Function(script),"standalone runtime export must parse without duplicate declarations");
+});
+
+test("advanced standalone system bundle parses independently without duplicate shared helpers",()=>{
+ const script=buildGameAdvancedSystemsScript({includeSharedHelpers:false});
+ assert.doesNotThrow(()=>new Function(script),script);
 });
