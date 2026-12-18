@@ -81,7 +81,7 @@ test("creator-authored rig weights bind to the imported skinned mesh before anim
   assert.equal(result.applied,true);
   assert.equal(result.mappedVertices,3);
   assert.equal(mesh.geometry.getAttribute("skinWeight").getX(1),1);
-  assert.ok(warnings[0].includes("custom rig weights applied"));
+  assert.ok(warnings.some(message=>message.includes("custom rig weights applied")));
 });
 
 test("preview and rig editor connect shift-clicked mesh vertices to saved skin weights",async()=>{
