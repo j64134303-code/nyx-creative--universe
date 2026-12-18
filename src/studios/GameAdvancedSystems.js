@@ -30,25 +30,30 @@ export function createPhysicsWorld3D(options={}) {
     const type=["distance","spring","fixed"].includes(spec.type)?spec.type:"distance";
     const a=bodies.get(aId),b=bodies.get(bId);
     const restLength=clamp(finite(spec.restLength,Math.hypot(b.x-a.x,b.y-a.y,b.z-a.z)),0,100000);
-    const joint={id,a:aId,b:bId,type,restLength,stiffness:clamp(finite(spec.stiffness,.8),0,1),damping:clamp(finite(spec.damping,.08),0,1),collideConnected:spec.collideConnected===true};
+    const joint={id,a:aId,b:bId,type,restLength,restOffset:{x:b.x-a.x,y:b.y-a.y,z:b.z-a.z},stiffness:clamp(finite(spec.stiffness,.8),0,1),damping:clamp(finite(spec.damping,.08),0,1),collideConnected:spec.collideConnected===true};
     joints.set(id,joint);return {ok:true,joint:{...joint}};
   }
   function removeJoint(id){return joints.delete(clean(id));}
   function solveJoints(dt) {
     for(const joint of joints.values()){
       const a=bodies.get(joint.a),b=bodies.get(joint.b);if(!a||!b)continue;
-      const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,length=Math.hypot(dx,dy,dz);if(length<1e-8)continue;
       const ia=a.static?0:1/a.mass,ib=b.static?0:1/b.mass,total=ia+ib;if(!total)continue;
-      const error=length-joint.restLength,ratio=joint.type==="spring"?joint.stiffness*Math.min(1,dt*60):joint.stiffness;
-      if(joint.type==="fixed"||joint.type==="distance"||joint.type==="spring"){
-        const correction=error*ratio/total, nx=dx/length,ny=dy/length,nz=dz/length;
-        if(ia){a.x+=nx*correction*ia;a.y+=ny*correction*ia;a.z+=nz*correction*ia;}
-        if(ib){b.x-=nx*correction*ib;b.y-=ny*correction*ib;b.z-=nz*correction*ib;}
-        const relative=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny+(b.vz-a.vz)*nz;
-        const impulse=relative*joint.damping/total;
-        if(ia){a.vx+=nx*impulse*ia;a.vy+=ny*impulse*ia;a.vz+=nz*impulse*ia;}
-        if(ib){b.vx-=nx*impulse*ib;b.vy-=ny*impulse*ib;b.vz-=nz*impulse*ib;}
+      const ratio=joint.type==="spring"?joint.stiffness*Math.min(1,dt*60):joint.stiffness;
+      if(joint.type==="fixed"){
+        for(const axis of ["x","y","z"]){
+          const error=(b[axis]-a[axis])-joint.restOffset[axis],correction=error*ratio/total;
+          if(ia){a[axis]+=correction*ia;a["v"+axis]+=(b["v"+axis]-a["v"+axis])*joint.damping*ia/total;}
+          if(ib){b[axis]-=correction*ib;b["v"+axis]-=(b["v"+axis]-a["v"+axis])*joint.damping*ib/total;}
+        }
+        continue;
       }
+      const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,length=Math.hypot(dx,dy,dz);if(length<1e-8)continue;
+      const error=length-joint.restLength,nx=dx/length,ny=dy/length,nz=dz/length,correction=error*ratio/total;
+      if(ia){a.x+=nx*correction*ia;a.y+=ny*correction*ia;a.z+=nz*correction*ia;}
+      if(ib){b.x-=nx*correction*ib;b.y-=ny*correction*ib;b.z-=nz*correction*ib;}
+      const relative=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny+(b.vz-a.vz)*nz,impulse=relative*joint.damping/total;
+      if(ia){a.vx+=nx*impulse*ia;a.vy+=ny*impulse*ia;a.vz+=nz*impulse*ia;}
+      if(ib){b.vx-=nx*impulse*ib;b.vy-=ny*impulse*ib;b.vz-=nz*impulse*ib;}
     }
   }
   function stepOnce(dt) {
