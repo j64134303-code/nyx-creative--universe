@@ -66,3 +66,12 @@ test("capability list documents generation outputs", () => {
   assert.ok(GAME_WORLD_GENERATION_CAPABILITIES.includes("streamable-chunk-data"));
   assert.ok(GAME_WORLD_GENERATION_CAPABILITIES.includes("safe-spawn-selection"));
 });
+
+test("invalid all-zero biome weights safely fall back to the standard catalogue", () => {
+  const cell = generateWorldCell({
+    seed: "invalid-catalogue",
+    biomes: [{ id: "disabled", weight: 0, terrain: ["void"], resources: [], hazard: 0 }]
+  });
+  assert.notEqual(cell.biome, "disabled");
+  assert.ok(cell.biome);
+});
