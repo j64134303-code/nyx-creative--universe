@@ -91,3 +91,15 @@ test("3D prototype embeds the reusable runtime for quest progression, inventory,
   assert.match(html, /runtime\.damagePlayer/);
   assert.match(html, /Quest: /);
 });
+
+test("2D game prototype exposes safe local controls and remote multiplayer avatars", () => {
+  const html = createGameHtml({ mode: "topdown" });
+  assert.match(html, /NYX_GAME_LOCAL_INPUT/);
+  assert.match(html, /NYX_GAME_REMOTE_INPUT/);
+  assert.match(html, /NYX_GAME_REMOTE_LEAVE/);
+  assert.match(html, /moveRemotePlayers/);
+  assert.match(html, /remotePlayers\.set/);
+  const start = html.indexOf("<script>") + 8;
+  const end = html.indexOf("</script>", start);
+  assert.doesNotThrow(() => new Function(html.slice(start, end)), "2D multiplayer game script must parse");
+});
