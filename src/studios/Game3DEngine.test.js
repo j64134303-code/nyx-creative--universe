@@ -50,3 +50,12 @@ test("3D renderer computes face normals and applies directional lighting to boxe
   assert.match(html, /modelNormalBuffer/);
   assert.match(html, /buildFlatNormals\(vertices\),gl\.DYNAMIC_DRAW/);
 });
+
+test("3D online player one can relay gamepad movement and jump while keeping local player keymaps isolated", () => {
+  const html = createGame3DHtml({ localPlayers: 4 });
+  assert.match(html, /const gamepadNetworkKeys=new Set\(\)/);
+  assert.match(html, /emitNetworkKey\(key,true,'gamepad'\)/);
+  assert.match(html, /emitNetworkKey\(key,false,'gamepad'\)/);
+  assert.match(html, /source==='keyboard'&&C\.localPlayers>1/);
+  assert.match(html, /emitNetworkKey\(k,true,'touch'\)/);
+});
