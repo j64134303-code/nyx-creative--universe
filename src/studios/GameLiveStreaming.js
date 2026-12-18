@@ -194,7 +194,7 @@ export function createGameLiveStream({ sendSignal, onStream = () => {}, onStatus
     startBroadcast, watch, handleSignal, muteViewer, removeViewer, blockViewer, unblockViewer, reportViewer, stop, close: stop,
     get viewerCount() { return mediaAdapter ? (Number.isFinite(Number(mediaAdapter.viewerCount)) ? Number(mediaAdapter.viewerCount) : adapterViewerCount) : (localStream ? viewers.size : peers.size); },
     get isBroadcasting() { return Boolean(localStream); },
-    get viewerIds() { return [...new Set([...viewers, ...remoteStreams.keys()])]; },
+    get viewerIds() { const ids = mediaAdapter?.viewerIds || [...new Set([...viewers, ...remoteStreams.keys()])]; return ids.filter(id => !blockedViewers.has(String(id))); },
     get blockedViewerIds() { return [...blockedViewers]; },
     get topology() { return mediaAdapter ? "provider" : "peer-mesh"; }
   });
