@@ -1,4 +1,5 @@
 import { SPECIALIZED_GAME_MODES, SPECIALIZED_GAME_MODE_IDS, createSpecializedGameHtml } from "./GameGenrePlayableEngines.js";
+export { NYXGameRuntime, createGameEntity, intersectsAabb, NYX_GAME_RUNTIME_CAPABILITIES } from "./GameRuntime.js";
 
 export const GAME_MODES = [
   { id:"collect", label:"Collect & avoid" },
