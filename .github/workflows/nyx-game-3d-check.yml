@@ -22,6 +22,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: nyx-game-3d-check-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   game-3d-and-multiplayer:
     runs-on: ubuntu-latest
