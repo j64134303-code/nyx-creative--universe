@@ -237,3 +237,15 @@ test("2D and 3D games respond to Play Station pause, resume and restart controls
   assert.match(html,/NYX_GAME_RESTART/);
  }
 });
+
+
+test("3D standalone runtime streams deterministic terrain in bounded 16-cell chunks", () => {
+  const html = createGame3DHtml({ title: "Chunk Stream Test" });
+  assert.match(html, /runtime\.generateWorldChunk\(\{chunkX,chunkZ,size:chunkSize\}\)/);
+  assert.match(html, /chunkSize=16/);
+  assert.match(html, /terrainCache\.size>64/);
+  assert.match(html, /localZ\*chunk\.size\+localX/);
+  const start = html.indexOf("<script>") + 8;
+  const end = html.indexOf("</script>", start);
+  assert.doesNotThrow(() => new Function(html.slice(start, end)), "chunk-streaming 3D runtime must parse");
+});
