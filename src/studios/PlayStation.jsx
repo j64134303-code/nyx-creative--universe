@@ -202,7 +202,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
         <div className="nyx-release-panel">
           <h2>Complete game release checks</h2>
           <p>Only mark a game complete after you have personally verified the finished build. This updates its NYX library status; it does not publish the game to an external store.</p>
-          {GAME_RELEASE_CHECKS.map(item => <label className="nyx-release-check" key={item.id}>
+          {GAME_RELEASE_CHECKS.filter(item => item.id !== "rights-review-cleared" || releaseTarget.metadata?.rightsReviewRequired === true).map(item => <label className="nyx-release-check" key={item.id}>
             <input type="checkbox" checked={releaseChecks[item.id] === true} onChange={event => setReleaseChecks(previous => ({ ...previous, [item.id]: event.target.checked }))}/>
             <span>{item.label}</span>
           </label>)}
