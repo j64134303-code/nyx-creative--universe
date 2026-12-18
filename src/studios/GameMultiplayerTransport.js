@@ -20,6 +20,7 @@ export function createGameMultiplayerTransport({ onEvent = () => {}, onStatus = 
     channel = supabase.channel("nyx-game:" + roomId, { config: { private: true } })
       .on("broadcast", { event: "room-event" }, message => onEvent({ type: "room-event", payload: message.payload }))
       .on("broadcast", { event: "game-input" }, message => onEvent({ type: "game-input", payload: message.payload }))
+      .on("broadcast", { event: "game-state" }, message => onEvent({ type: "game-state", payload: message.payload }))
       .on("broadcast", { event: "room-created" }, message => onEvent({ type: "room-created", payload: message.payload }))
       .on("broadcast", { event: "stream-signal" }, message => onEvent({ type: "stream-signal", payload: message.payload }))
       .on("broadcast", { event: "stream-chat" }, message => onEvent({ type: "stream-chat", payload: message.payload }))
