@@ -18,6 +18,9 @@ test("rejects unknown versions, wrong dimensions and oversized snapshots", () =>
 test("creates a timestamped immutable-shape progress record", () => {
   const record = createGameProgressRecord({ version: 1, dimension: "3d", score: 5, health: 80 }, "2026-12-18T12:00:00.000Z");
   assert.equal(record.savedAt, "2026-12-18T12:00:00.000Z");
+  const restored = normalizeGameProgress({ ...record, pendingSync: true });
+  assert.equal(restored.savedAt, "2026-12-18T12:00:00.000Z");
+  assert.equal(restored.pendingSync, true);
   assert.equal(record.dimension, "3d");
 });
 
