@@ -58,3 +58,17 @@ test("specialized game HTML escapes creator-provided titles and rejects unknown 
   assert.doesNotMatch(html, /<h1><script>/);
   assert.throws(() => createSpecializedGameHtml({ mode: "not-a-real-engine" }), /Unsupported specialized game mode/);
 });
+
+test("management, board and fighting engines expose playable state and actions", () => {
+  const management = createGameHtml({ mode: "management" });
+  assert.match(management, /Coins:/);
+  assert.match(management, /Plant crop/);
+  assert.match(management, /Harvest/);
+  const board = createGameHtml({ mode: "board" });
+  assert.match(board, /You won the board game/);
+  assert.match(board, /Rival won/);
+  const fighting = createGameHtml({ mode: "fighting" });
+  assert.match(fighting, /Attack/);
+  assert.match(fighting, /Guard/);
+  assert.match(fighting, /Duel won/);
+});
