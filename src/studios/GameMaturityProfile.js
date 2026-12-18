@@ -25,11 +25,12 @@ const slug = value => clean(value).toLowerCase().replace(/[^a-z0-9+]+/g, "-").re
 
 export function createGameMaturityProfile(input = {}) {
   const requestedRating = slug(input.ageRating || "unrated");
-  const ageRating = GAME_AGE_RATINGS.includes(requestedRating) ? requestedRating : "unrated";
+  const ageRating = GAME_AGE_RATINGS.includes(requestedRating) && requestedRating !== "unrated" ? requestedRating : "unrated";
   const categories = [...new Set((Array.isArray(input.contentDescriptors) ? input.contentDescriptors : input.contentDescriptors ? [input.contentDescriptors] : [])
     .map(slug).filter(value => GAME_MATURITY_CATEGORIES.includes(value)))];
   const explicitMatureFlag = input.matureContent === true || input.adultGame === true;
-  const mature = explicitMatureFlag || categories.length > 0 || ["16+", "18+"].includes(ageRating);
+  const resolvedAgeRating = ageRating !== "unrated" ? ageRating : (categories.some(value => ["nudity", "sexual-themes"].includes(value)) ? "18+" : categories.length || explicitMatureFlag ? "16+" : "unrated");
+  const mature = explicitMatureFlag || categories.length > 0 || ["16+", "18+"].includes(resolvedAgeRating);
   const scenes = (Array.isArray(input.scenes) ? input.scenes : []).slice(0, 500).map((scene, index) => {
     const descriptors = [...new Set((Array.isArray(scene?.contentDescriptors) ? scene.contentDescriptors : scene?.contentDescriptors ? [scene.contentDescriptors] : [])
       .map(slug).filter(value => GAME_MATURITY_CATEGORIES.includes(value)))];
@@ -41,7 +42,7 @@ export function createGameMaturityProfile(input = {}) {
     };
   });
   return Object.freeze({
-    ageRating,
+    ageRating: resolvedAgeRating,
     mature,
     contentDescriptors: Object.freeze(categories),
     ageGateRequired: mature || ageRating === "18+",
