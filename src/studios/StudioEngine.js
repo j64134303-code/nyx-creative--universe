@@ -237,6 +237,8 @@ ${genreScopeDirective}
 
 ${universalResearchDirective}
 
+${universalProductionDirective}
+
 ${filmProductionDirective}
 
 ${characterCreationDirective}
