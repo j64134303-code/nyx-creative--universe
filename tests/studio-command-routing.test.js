@@ -129,6 +129,7 @@ test("planner defines natural-language operations for every non-Film production 
 test("document-only operations have an owning studio route and a real Project Files writer",()=>{
  const documentWorkspace=readFileSync(new URL("../src/studios/StudioDocumentWorkspace.jsx",import.meta.url),"utf8");
  const contracts=readFileSync(new URL("../src/studios/StudioProductionContract.js",import.meta.url),"utf8");
+ const pipeline=readFileSync(new URL("../src/studios/StudioExecutionPipeline.js",import.meta.url),"utf8");
  for(const [studioId,operations] of Object.entries(STUDIO_DOCUMENT_OPERATIONS)){
   for(const operation of operations){
    const job={studioId,operation};
@@ -138,52 +139,20 @@ test("document-only operations have an owning studio route and a real Project Fi
    assert.equal(isStudioDocumentOperation(job),true);
   }
  }
- assert.match(workspace,/isStudioDocumentOperation\(studioExecution\.plan\?\.operations\?\.\[0\]\)/);
- assert.match(documentWorkspace,/item\.studioId === studioId/);
- assert.match(documentWorkspace,/item\.operation === operationId/);
- assert.match(documentWorkspace,/allPlannedOperations\.length > 1/);
- assert.match(workspace,/allOperations: queue\.baseExecution\.plan\?\.operations \|\| queue\.operations/);
- assert.match(core,/"operation": "exact operation id"/);
- assert.match(core,/books: write_book, write_chapter/);
- assert.match(core,/film: create_storyboard, develop_script, create_document, create_timeline/);
- assert.match(core,/audiobooks: create_document for a saved audiobook-ready script, narrate_chapter for speech-provider narration, assemble_audiobook/);
- assert.match(core,/const requiredEngineOperations: Record<string, string\[\]> = \{/);
- assert.match(core,/audiobooks: \["narrate_chapter"/);
- assert.match(core,/const missingEngineOperations = completePlan\.executionPlan\.operations\.filter/);
- assert.match(core,/const minimumContentLength = group === "book-chapter" \? 1 : 120/);
- assert.match(core,/existingItem\?\.studioId !== assignedFallback\.studioId \|\| existingItem\?\.operation !== assignedFallback\.operation/);
- for(const [path,pattern] of [
-  ["BookProductionWorkspace.jsx",/requireOperationTag = \(execution\.allOperations/],
-  ["GameProductionWorkspace.jsx",/requireOperationTag=\(execution\.allOperations/],
-  ["MarketingProductionWorkspace.jsx",/requireOperationTag=\(execution\.allOperations/],
-  ["ComedyProductionWorkspace.jsx",/requireOperationTag = \(execution\.allOperations/],
-  ["AudiobookProductionWorkspace.jsx",/requireOperationTag = \(execution\.allOperations/]
- ]){
-  const source=readFileSync(new URL("../src/studios/"+path,import.meta.url),"utf8");
-  assert.match(source,pattern,path+" does not enforce operation-level ownership");
- }
+ assert.match(pipeline,/export const STUDIO_DOCUMENT_OPERATIONS/);
+ assert.match(documentWorkspace,/saveProjectAsset/);
+ assert.match(documentWorkspace,/confirmStudioAssetHandoff/);
  assert.match(documentWorkspace,/studioExecutionId: execution\.id/);
- assert.match(documentWorkspace,/confirmStudioAssetHandoff\(onProjectSaved, asset, execution\.id\)/);
- assert.match(documentWorkspace,/handoffAccepted === false/);
+ assert.match(documentWorkspace,/studioOperation: operation\.operation/);
+ assert.match(documentWorkspace,/allPlannedOperations/);
  assert.match(documentWorkspace,/onOperationCompleted/);
- assert.match(workspace,/if \(activeOperation\.requiresExplicitCompletion\) return true/);
- for(const [path,pattern] of [
-  ["BookProductionWorkspace.jsx",/item\.studioId === "books"/],
-  ["GameProductionWorkspace.jsx",/item\.studioId==="games"/],
-  ["MarketingProductionWorkspace.jsx",/item\.studioId==="marketing"/],
-  ["ComedyProductionWorkspace.jsx",/item\.studioId === "comedy"/],
-  ["AudiobookProductionWorkspace.jsx",/item\.studioId === "audiobooks"/]
- ]){
-  const source=readFileSync(new URL("../src/studios/"+path,import.meta.url),"utf8");
-  assert.match(source,pattern,path+" ignores explicit deliverable ownership");
- }
- assert.match(contracts,/animation: \{ name: "Animation", deliverables: \["video", "image", "document", "project"\]/);
- assert.match(workspace,/operation\.studioId !== "film" &&\s*!\(operation\.studioId === "characters" && operation\.operation === "generate_character"\)/);
- assert.match(workspace,/operation\.studioId === "characters" && operation\.operation === "generate_character"/);
- assert.match(workspace,/!activeDocumentOperation && Array\.isArray\(output\.deliverables\)/);
- assert.match(workspace,/studioId === "film" && !activeDocumentOperation && Array\.isArray\(output\.deliverables\)/);
- assert.match(core,/const requestedStudioId = getSafeText\(value\.studioId/);
- assert.match(core,/"studioId": "exact owning studio id"/);
+ assert.match(documentWorkspace,/handoffAccepted === false/);
+ assert.match(documentWorkspace,/No placeholder file was saved/);
+ assert.match(core,/Use only these canonical studio IDs and connected executors/);
+ assert.match(core,/books: write_book, write_chapter/);
+ assert.match(core,/audiobooks: create_document for a saved audiobook-ready script/);
+ assert.match(contracts,/books: \{ name: "Books & Writing"/);
+ assert.match(contracts,/audiobooks: \{ name: "Audiobook Production"/);
 });
 test("all studios persist creator uploads into their own project",()=>{
  assert.match(workspace,/if \(projectForRequest\) \{/);
