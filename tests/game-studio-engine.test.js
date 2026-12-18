@@ -316,6 +316,8 @@ test("offline local co-op player positions are included in saved progress", () =
   const threeD = createGame3DHtml({ localPlayers: 3 });
   assert.match(twoD, /localPlayers:localParty\.map/);
   assert.match(threeD, /localPlayers:localParty\.map/);
+  assert.match(threeD, /runtimeState:runtime\.save\(\)/);
+  assert.match(threeD, /runtime\.load\(p\.runtimeState\)/);
   assert.match(twoD, /p\.localPlayers\.slice/);
   assert.match(threeD, /p\.localPlayers\.slice/);
 });
