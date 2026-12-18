@@ -19,7 +19,7 @@ const safeText=(value,max=120)=>String(value??"").replace(/[<>]/g,"").trim().sli
 const escapeHtml=value=>safeText(value,300).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 
-export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal",seed=1}={}) {
+export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal",seed=1,players=1,groupMode="solo"}={}) {
  const config={
   title:escapeHtml(title)||"NYX Game",
   mode:GAME_MODES.some(item=>item.id===mode)?mode:"collect",
@@ -27,7 +27,9 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   playerColor:/^#[0-9a-f]{6}$/i.test(playerColor)?playerColor:"#a78bfa",
   goalColor:/^#[0-9a-f]{6}$/i.test(goalColor)?goalColor:"#fbbf24",
   difficulty:["easy","normal","hard"].includes(difficulty)?difficulty:"normal",
-  seed:Number.isFinite(Number(seed))?Number(seed):1
+  seed:Number.isFinite(Number(seed))?Number(seed):1,
+  players:Math.max(1,Math.min(4,Number(players)||1)),
+  groupMode:["solo","local-coop","local-versus"].includes(groupMode)?groupMode:"solo"
  };
  const json=JSON.stringify(config).replace(/</g,"\\u003c");
  return `<!doctype html>
@@ -40,7 +42,7 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
 <script>
 (()=>{"use strict";
 const C=${json},canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),status=document.getElementById("status"),hint=document.getElementById("hint");
-const W=canvas.width,H=canvas.height,keys=new Set(),TAU=Math.PI*2;
+const W=canvas.width,H=canvas.height,keys=new Set(),TAU=Math.PI*2,PLAYER_COLORS=[C.playerColor,"#38bdf8","#fb923c","#4ade80"];
 const difficulty=C.difficulty==="easy"?.78:C.difficulty==="hard"?1.35:1;
 let state,previous=0,accumulator=0,raf=0,paused=false,actionQueued=false,seed=(C.seed>>>0)||1;
 function random(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;}
@@ -50,8 +52,9 @@ function entity(x,y,r,extra={}){return {x,y,r,...extra};}
 function setStatus(message){status.textContent=message;}
 function reset(){
  seed=(C.seed>>>0)||1;paused=false;actionQueued=false;
- const p=entity(C.mode==="platformer"?100:W/2,C.mode==="platformer"?H-65:H/2,16,{vx:0,vy:0,grounded:false,hp:3,invulnerable:0,angle:0});
- state={player:p,score:0,level:1,lives:3,frame:0,lastPuzzleMove:0,time:0,ended:false,won:false,goal:null,enemies:[],obstacles:[],platforms:[],bullets:[],enemyBullets:[],particles:[],pickups:[],trackOffset:0,lap:0,checkpoint:0,moveCount:0};
+ const p=entity(C.mode==="platformer"?100:W/2,C.mode==="platformer"?H-65:H/2,16,{vx:0,vy:0,grounded:false,hp:3,invulnerable:0,angle:0,id:0});
+ const players=Array.from({length:C.players},(_,i)=>i===0?p:entity(W/2+(i%2?1:-1)*(70+Math.floor(i/2)*45),H/2+(i%2?1:-1)*65,16,{vx:0,vy:0,grounded:false,hp:3,invulnerable:0,angle:0,id:i}));
+ state={player:p,players,score:0,level:1,lives:3,frame:0,lastPuzzleMove:0,time:0,ended:false,won:false,goal:null,enemies:[],obstacles:[],platforms:[],bullets:[],enemyBullets:[],particles:[],pickups:[],trackOffset:0,lap:0,checkpoint:0,moveCount:0};
  const count=C.mode==="collect"?4:C.mode==="runner"?5:C.mode==="arena"?5:3;
  state.obstacles=Array.from({length:count},(_,i)=>entity(110+i*145,100+(i*83)%330,13+(i%3)*4,{vx:(i%2?1:-1)*(.8+i%3)*difficulty,vy:(i%3?1:-1)*(.6+i%2)*difficulty}));
  state.goal=entity(C.mode==="platformer"?850:W*.76,C.mode==="platformer"?H-160:H*.5,14);
@@ -62,20 +65,20 @@ function reset(){
  if(C.mode==="runner"){p.x=160;p.y=H-80;p.r=17;state.goal=entity(W+500,H-80,12);state.obstacles=Array.from({length:5},(_,i)=>entity(W+160+i*190,H-45-(i%2)*40,16,{vx:0,vy:0}));}
  updateHud();
 }
-function updateHud(){const extra=C.mode==="arena"?" · HP "+state.player.hp:C.mode==="racing"?" · Laps "+state.lap:"";setStatus("Score: "+state.score+" · Level "+state.level+extra+(paused?" · Paused":""));}
+function updateHud(){const extra=C.mode==="arena"?" · Team HP "+state.players.reduce((n,p)=>n+p.hp,0):C.mode==="racing"?" · Laps "+state.lap:"";setStatus("Score: "+state.score+" · Level "+state.level+" · Players "+state.players.length+extra+(paused?" · Paused":""));}
 function burst(x,y,color="#fbbf24",n=12){for(let i=0;i<n;i++){const a=random()*TAU,s=1+random()*4;state.particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:22+random()*20,color});}}
-function moveVector(){let x=0,y=0;if(keys.has("ArrowLeft")||keys.has("a")||keys.has("A"))x--;if(keys.has("ArrowRight")||keys.has("d")||keys.has("D"))x++;if(keys.has("ArrowUp")||keys.has("w")||keys.has("W"))y--;if(keys.has("ArrowDown")||keys.has("s")||keys.has("S"))y++;const l=Math.hypot(x,y)||1;return{x:x/l,y:y/l};}
+function moveVector(index=0){const maps=[["a","d","w","s"],["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"],["f","h","t","g"],["j","l","i","k"]];const m=maps[index]||maps[0];let x=0,y=0;if(keys.has(m[0]))x--;if(keys.has(m[1]))x++;if(keys.has(m[2]))y--;if(keys.has(m[3]))y++;const l=Math.hypot(x,y)||1;return{x:x/l,y:y/l};}
 function spawnLevel(){state.level++;state.obstacles=Array.from({length:Math.min(14,3+state.level*2)},()=>entity(45+random()*(W-90),55+random()*(H-110),10+random()*9,{vx:(random()-.5)*3*difficulty,vy:(random()-.5)*3*difficulty}));state.goal=entity(60+random()*(W-120),60+random()*(H-120),14);state.enemies=C.mode==="arena"?Array.from({length:Math.min(12,3+state.level)},()=>entity(60+random()*(W-120),60+random()*(H-120),15,{hp:2+Math.floor(state.level/3),speed:(.8+random())*difficulty,fire:60+random()*100})):state.enemies;burst(state.goal.x,state.goal.y,"#a78bfa",28);updateHud();}
-function damagePlayer(){const p=state.player;if(p.invulnerable>0)return;p.hp--;p.invulnerable=90;burst(p.x,p.y,"#fb7185",18);if(p.hp<=0){state.ended=true;setStatus("Game over · Score "+state.score+" · Press Restart");}else updateHud();}
-function movePlayer(dt){
- const p=state.player,v=moveVector(),speed=(C.mode==="runner"?0:C.mode==="racing"?3.7:4.1)*difficulty;
+function damagePlayer(p=state.player){if(p.invulnerable>0||p.hp<=0)return;p.hp--;p.invulnerable=90;burst(p.x,p.y,"#fb7185",18);if(state.players.every(player=>player.hp<=0)){state.ended=true;setStatus("Team defeated · Score "+state.score+" · Press Restart");}else updateHud();}
+function movePlayer(dt,p=state.player,index=0){
+ const v=moveVector(index),speed=(C.mode==="runner"?0:C.mode==="racing"?3.7:4.1)*difficulty;
  if(C.mode==="platformer"){
-  p.vx=v.x*speed;p.x+=p.vx;const wasY=p.y,wasGrounded=p.grounded;if(actionQueued&&wasGrounded){p.vy=-10.5;p.grounded=false;}p.grounded=false;p.vy=Math.min(13,p.vy+.42*dt);p.y+=p.vy*dt; 
+  p.vx=v.x*speed;p.x+=p.vx;const wasY=p.y,wasGrounded=p.grounded;if((index===0&&actionQueued||index===1&&keys.has("Enter")||index===2&&keys.has("r")||index===3&&keys.has("u"))&&wasGrounded){p.vy=-10.5;p.grounded=false;}p.grounded=false;p.vy=Math.min(13,p.vy+.42*dt);p.y+=p.vy*dt; 
   for(const q of state.platforms)if(p.vy>=0&&p.x+p.r>q.x&&p.x-p.r<q.x+q.w&&wasY+p.r<=q.y&&p.y+p.r>=q.y){p.y=q.y-p.r;p.vy=0;p.grounded=true;}
   if(p.y>H+50)damagePlayer();
  }else if(C.mode==="runner"){
   p.y+=v.y*speed*dt;p.x=160+Math.sin(state.time*.001)*15;
-  if(actionQueued&&p.y>=H-55){p.vy=-11;}p.vy=Math.min(12,p.vy+.48*dt);p.y+=p.vy*dt;if(p.y>H-38){p.y=H-38;p.vy=0;}
+  if((index===0&&actionQueued||index===1&&keys.has("Enter"))&&p.y>=H-55){p.vy=-11;}p.vy=Math.min(12,p.vy+.48*dt);p.y+=p.vy*dt;if(p.y>H-38){p.y=H-38;p.vy=0;}
  }else if(C.mode==="racing"){
   if(v.x||v.y){p.angle=Math.atan2(v.y,v.x);p.x+=v.x*speed*dt;p.y+=v.y*speed*dt;}
   p.x=clamp(p.x,190,770);p.y=clamp(p.y,25,H-25);
@@ -96,9 +99,9 @@ function updateArena(dt){
  if(!state.enemies.length&&!state.ended){state.score+=250;spawnLevel();}
 }
 function update(dt){
- state.frame+=dt;state.time+=dt*16.67;movePlayer(dt);
+ state.frame+=dt;state.time+=dt*16.67;state.players.forEach((p,index)=>movePlayer(dt,p,index));actionQueued=false;
  if(C.mode==="arena")updateArena(dt);
- if(C.mode==="runner"){for(const o of state.obstacles){o.x-=5.2*difficulty*dt;if(o.x<-30){o.x=W+random()*300;o.y=H-38-random()*90;}if(overlap(state.player,o))damagePlayer();}state.score+=Math.floor(dt*2);}
+ if(C.mode==="runner"){for(const o of state.obstacles){o.x-=5.2*difficulty*dt;if(o.x<-30){o.x=W+random()*300;o.y=H-38-random()*90;}for(const player of state.players)if(overlap(player,o))damagePlayer(player);}state.score+=Math.floor(dt*2);}
  else if(C.mode==="racing"){
   const p=state.player;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle);ctx.fillStyle=C.playerColor;ctx.fillRect(-17,-10,34,20);ctx.fillStyle="#fff";ctx.fillRect(4,-7,7,14);ctx.restore();
   for(const o of state.obstacles){o.y+=3.2*difficulty*dt;if(o.y>H+25){o.y=-25;o.x=240+random()*480;state.score+=10;}}
@@ -106,12 +109,12 @@ function update(dt){
   if(state.obstacles.some(o=>overlap(p,o)))damagePlayer();
  }else if(C.mode==="puzzle"){
   if(actionQueued)state.moveCount++;
-  if(overlap(state.player,state.puzzleTarget)){state.score+=100;state.puzzleTarget.x=state.grid.ox+Math.floor(random()*12)*54;state.puzzleTarget.y=state.grid.oy+Math.floor(random()*7)*54;updateHud();}
+  if(state.players.some(player=>overlap(player,state.puzzleTarget))){state.score+=100;state.puzzleTarget.x=state.grid.ox+Math.floor(random()*12)*54;state.puzzleTarget.y=state.grid.oy+Math.floor(random()*7)*54;updateHud();}
  }else if(C.mode!=="arena"){
   for(const o of state.obstacles){o.x+=o.vx*dt;o.y+=o.vy*dt;if(o.x<o.r||o.x>W-o.r)o.vx*=-1;if(o.y<o.r||o.y>H-o.r)o.vy*=-1;if(overlap(state.player,o))damagePlayer();}
-  if(state.goal&&overlap(state.player,state.goal)){state.score+=100;burst(state.goal.x,state.goal.y);spawnLevel();}
+  if(state.goal&&state.players.some(player=>overlap(player,state.goal))){state.score+=100;burst(state.goal.x,state.goal.y);spawnLevel();}
  }
- for(const q of state.pickups)if(overlap(state.player,q)){q.taken=true;state.score+=25;burst(q.x,q.y);}
+ for(const q of state.pickups)if(state.players.some(player=>overlap(player,q))){q.taken=true;state.score+=25;burst(q.x,q.y);}
  state.pickups=state.pickups.filter(q=>!q.taken);
  for(const p of state.particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}
  state.particles=state.particles.filter(p=>p.life>0);
@@ -130,7 +133,7 @@ function draw(){
  for(const b of [...state.bullets,...state.enemyBullets]){ctx.fillStyle=state.bullets.includes(b)?"#fde68a":"#fb7185";ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,TAU);ctx.fill();}
  for(const q of state.pickups){ctx.fillStyle="#86efac";ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,TAU);ctx.fill();}
  for(const p of state.particles){ctx.globalAlpha=Math.max(0,p.life/35);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4);}ctx.globalAlpha=1;
- if(C.mode!=="racing"){const p=state.player;ctx.globalAlpha=p.invulnerable>0&&Math.floor(state.frame/5)%2===0?.35:1;ctx.fillStyle=C.playerColor;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,TAU);ctx.fill();ctx.globalAlpha=1;}
+ if(C.mode!=="racing"){for(const p of state.players){ctx.globalAlpha=p.invulnerable>0&&Math.floor(state.frame/5)%2===0?.35:1;ctx.fillStyle=PLAYER_COLORS[p.id]||C.playerColor;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,TAU);ctx.fill();ctx.globalAlpha=1;ctx.fillStyle="#fff";ctx.font="12px system-ui";ctx.fillText("P"+(p.id+1),p.x-9,p.y-22);}}
  ctx.fillStyle="#fff";ctx.font="16px system-ui";ctx.fillText(C.mode==="arena"?"SPACE: fire · Defeat all enemies":C.mode==="platformer"?"WASD / arrows: move · UP / SPACE: jump":C.mode==="puzzle"?"Move one tile at a time toward the glowing goal":C.mode==="racing"?"Steer around the track and avoid traffic":"Collect goals, avoid hazards and survive",18,27);
  if(paused||state.ended){ctx.fillStyle="#09060dcc";ctx.fillRect(0,0,W,H);ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 38px system-ui";ctx.fillText(state.ended?"GAME OVER":"PAUSED",W/2,H/2);ctx.font="18px system-ui";ctx.fillText("Press "+(state.ended?"Restart":"P or Pause to resume"),W/2,H/2+34);ctx.textAlign="left";}
 }
