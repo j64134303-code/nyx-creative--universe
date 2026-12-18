@@ -5,7 +5,8 @@ const DEFAULT_ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
  * SFU/CDN limits come from the connected media provider.
  */
 export function planGameStreamTopology({ audience = "private", requestedViewers = 4, sfuAvailable = false, cdnAvailable = false, providerCapacity = null } = {}) {
-  const viewers = Math.max(1, Math.floor(Number(requestedViewers) || 1));
+  const requested = Number(requestedViewers);
+  const viewers = Math.max(1, Math.floor(Number.isFinite(requested) ? requested : 1));
   const publicAudience = audience === "public";
   const capacity = Number.isFinite(providerCapacity) ? Math.max(1, Number(providerCapacity)) : null;
   if (publicAudience && sfuAvailable && cdnAvailable) return { mode: "sfu-cdn", requestedViewers: viewers, capacity, requiresInfrastructure: false };
