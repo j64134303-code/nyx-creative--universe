@@ -5953,13 +5953,11 @@ function buildCompactStudioExecutorContract(): string {
 
 function buildDeterministicAudioFallback(
   context: RequestContext,
-  semanticIntent: NYXExecutionPlan["mode"],
-  universalMode = false
+  semanticIntent: NYXExecutionPlan["mode"]
 ): NYXStructuredOutput | null {
   // This recovery path is authorized by the planner's semantic studio and
   // intent classification, never by matching action words or audio vocabulary.
-  const audioIsSelected = context.studio.id === "audio" ||
-    (universalMode && context.universalMode);
+  const audioIsSelected = context.studio.id === "audio" || context.universalMode;
   if (!audioIsSelected || semanticIntent !== "create") return null;
   const message = String(context.message || "");
   const durationMatch = message.match(/\b(\d{1,3})\s*[- ]?\s*(?:seconds?|secs?)\b/i);
@@ -6208,7 +6206,7 @@ async function generateNYXStructuredResponse(
     (context.studio.id === "audio" || (context.universalMode && parsed.executionPlan.leadStudio === "audio")) &&
     parsed.executionPlan.operations.length === 0
   ) {
-    const fallback = buildDeterministicAudioFallback(context, parsed.executionPlan.mode, context.universalMode);
+    const fallback = buildDeterministicAudioFallback(context, parsed.executionPlan.mode);
     if (fallback) {
       parsed = fallback;
       result = { ...result, content: JSON.stringify(fallback) };
