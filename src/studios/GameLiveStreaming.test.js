@@ -62,7 +62,7 @@ test("viewer answers a host offer and accepts queued ICE candidates", async () =
   try {
     const sent = [];
     const manager = createGameLiveStream({ sendSignal: async message => sent.push(message) });
-    await manager.watch("host-1");
+    await manager.watch("host-1", "viewer-1");
     await manager.handleSignal({ fromUserId: "host-1", targetUserId: "viewer-1", signal: { type: "ice", candidate: { candidate: "candidate:1" } } });
     await manager.handleSignal({ fromUserId: "host-1", targetUserId: "viewer-1", signal: { type: "offer", description: { type: "offer", sdp: "offer" } } });
     assert.equal(sent.at(-1).signal.type, "answer");
