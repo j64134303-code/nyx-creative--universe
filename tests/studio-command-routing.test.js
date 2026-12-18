@@ -76,7 +76,7 @@ test("Animation refreshes owner-verified character image URLs instead of requiri
 });
 test("explicit Audio recovery is authorized by planner semantic intent and uses the real executor",()=>{
  assert.match(core,/function buildDeterministicAudioFallback\(\s*context: RequestContext,\s*semanticIntent: NYXExecutionPlan\["mode"\]\s*\)/);
- assert.match(core,/context\.studio\.id !== "audio" \|\| semanticIntent !== "create"/);
+ assert.match(core,/const audioIsSelected = context\.studio\.id === "audio" \|\| context\.universalMode/);
  assert.match(core,/context\.studio\.id === "audio" && parsed\.executionPlan\.operations\.length === 0/);
  assert.match(core,/buildDeterministicAudioFallback\(context, parsed\.executionPlan\.mode\)/);
  assert.match(core,/operation: "create_sound_effect"/);
