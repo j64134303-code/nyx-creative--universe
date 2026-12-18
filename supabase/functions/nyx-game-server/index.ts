@@ -36,6 +36,9 @@ function safeJson(data: unknown) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (!URL || !ANON || !SERVICE) return fail("Game server configuration is incomplete.", 503);
+  const origin = req.headers.get("origin");
+  const originAllowed = !origin || origin === "https://nyx-creative--universe.pages.dev" || origin === "https://nyx-creative-universe.pages.dev" || /^https:\/\/[a-z0-9-]+\\.nyx-creative--universe\\.pages\\.dev$/i.test(origin);
+  if (!originAllowed) return fail("Origin is not allowed.", 403);
   if ((req.headers.get("upgrade") || "").toLowerCase() !== "websocket") return fail("WebSocket upgrade required.", 426);
 
   // Browser WebSockets cannot set Authorization headers. Carry the short-lived
