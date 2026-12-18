@@ -11,7 +11,7 @@ import { createGameMultiplayerTransport } from "./GameMultiplayerTransport.js";
 import { createGameLiveStream } from "./GameLiveStreaming.js";
 import { createGame3DProfile, GAME_3D_SYSTEM_CATALOG } from "./Game3DSystems.js";
 import { inspectGame3DAsset, createGame3DAssetManifest } from "./Game3DAssetPipeline.js";
-import Game3DRigEditor from "./Game3DRigEditor.jsx";
+import Game3DRigEditor, { createDefaultGame3DRig } from "./Game3DRigEditor.jsx";
 import { applyGameMaturityGate } from "./GameMaturityGate.js";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
@@ -42,7 +42,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
  const [streamStatus,setStreamStatus]=useState("Not streaming"),[incomingStream,setIncomingStream]=useState(null),[isBroadcasting,setIsBroadcasting]=useState(false),[isRecording,setIsRecording]=useState(false),[chatInput,setChatInput]=useState(""),[chatMessages,setChatMessages]=useState([]),[includeMicrophone,setIncludeMicrophone]=useState(false);
  const [onlineStatus,setOnlineStatus]=useState("Offline"),[roomCode,setRoomCode]=useState(""),[joinCode,setJoinCode]=useState(""),[roomState,setRoomState]=useState(null),[roomCapacity,setRoomCapacity]=useState("12"),[elasticCapacity,setElasticCapacity]=useState(true),[onlineError,setOnlineError]=useState(""),[networkUserId,setNetworkUserId]=useState("");
  const [threeDAssets,setThreeDAssets]=useState([]),[threeDAssetStatus,setThreeDAssetStatus]=useState("No 3D model assets imported.");
- const [characterRigs,setCharacterRigs]=useState([]);
+ const [characterRigs,setCharacterRigs]=useState(()=>[createDefaultGame3DRig()]);
  const threeDAssetManifest=useMemo(()=>createGame3DAssetManifest(threeDAssets),[threeDAssets]);
  const [threeDProfile,setThreeDProfile]=useState(()=>createGame3DProfile({camera:"third-person",worldType:"open-world",quality:"adaptive",features:["advanced-physics","vehicles","cinematic-cameras","navigation","environment-effects","spatial-audio"]}));
  const [scene,setScene]=useState(()=>createGameSceneBlueprint({biome:"forest",lighting:"daylight",gravity:9.81,objects:[{id:"tree-1",type:"tree",x:-4,z:-9,scaleX:1.2,scaleY:1.5,scaleZ:1.2},{id:"crystal-1",type:"crystal",x:2,z:-13,color:"#63d9ed"},{id:"building-1",type:"building",x:5,z:-18,scaleX:2,scaleY:2,scaleZ:2},{id:"lamp-1",type:"lamp",x:-2,z:-20}]})),[selectedSceneObject,setSelectedSceneObject]=useState("tree-1");
