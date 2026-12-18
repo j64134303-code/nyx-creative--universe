@@ -74,6 +74,9 @@ export function createMultiplayerSession({ roomCode, hostId, config = {}, now = 
   let revision = 0;
   let inputSequence = 0;
   const events = [];
+  const freeSlots = [];
+  let nextSlot = 1;
+  const teamCounts = Array.from({ length: rules.teamCount }, (_, index) => index === 0 ? 1 : 0);
   const emit = (type, detail = {}) => {
     revision += 1;
     events.push(Object.freeze({ revision, type, at: now(), ...detail }));
@@ -96,7 +99,7 @@ export function createMultiplayerSession({ roomCode, hostId, config = {}, now = 
       existing.connected = true;
       existing.lastSeenAt = now();
       emit("player:reconnected", { playerId });
-      return { ok: true, player: { ...existing }, roster: roster(), reconnected: true };
+      return { ok: true, player: { ...existing }, revision, reconnected: true };
     }
     if (spectators.has(playerId)) {
       if (role !== "spectator") return { ok: false, code: "ALREADY_SPECTATING" };
@@ -104,7 +107,7 @@ export function createMultiplayerSession({ roomCode, hostId, config = {}, now = 
       existing.connected = true;
       existing.lastSeenAt = now();
       emit("spectator:reconnected", { playerId });
-      return { ok: true, player: { ...existing }, roster: roster(), reconnected: true };
+      return { ok: true, player: { ...existing }, revision, reconnected: true };
     }
     const spectator = role === "spectator";
     if (spectator) {
@@ -113,23 +116,26 @@ export function createMultiplayerSession({ roomCode, hostId, config = {}, now = 
       const record = { id: playerId, name: clean(name, 40) || "Spectator", role: "spectator", connected: true, joinedAt: now() };
       spectators.set(playerId, record);
       emit("spectator:joined", { playerId });
-      return { ok: true, player: { ...record }, roster: roster() };
+      return { ok: true, player: { ...record }, revision };
     }
     if (!rules.allowLateJoin && players.size > 0) return { ok: false, code: "LATE_JOIN_DISABLED" };
     if (rules.maxPlayers !== null && players.size >= rules.maxPlayers) return { ok: false, code: "ROOM_FULL" };
-    const used = new Set([...players.values()].map(player => player.slot));
-    let slot = 0;
-    while (used.has(slot)) slot += 1;
-    const assignedTeam = Number.isInteger(team) && team >= 0 && team < rules.teamCount ? team : slot % rules.teamCount;
+    const slot = freeSlots.length ? freeSlots.pop() : nextSlot++;
+    const assignedTeam = Number.isInteger(team) && team >= 0 && team < rules.teamCount
+      ? team
+      : teamCounts.indexOf(Math.min(...teamCounts));
+    teamCounts[assignedTeam] += 1;
     const record = { id: playerId, name: clean(name, 40) || "Player " + (slot + 1), role: "player", slot, team: assignedTeam, connected: true, joinedAt: now(), lastInputSequence: 0 };
     players.set(playerId, record);
     emit("player:joined", { playerId, slot, team: assignedTeam });
-    return { ok: true, player: { ...record }, roster: roster() };
+    return { ok: true, player: { ...record }, revision };
   }
   function leave(id) {
     const playerId = clean(id, 100);
+    const leavingPlayer = players.get(playerId);
     const wasPlayer = players.delete(playerId);
     const wasSpectator = spectators.delete(playerId);
+    if (leavingPlayer) { freeSlots.push(leavingPlayer.slot); teamCounts[leavingPlayer.team] = Math.max(0, teamCounts[leavingPlayer.team] - 1); }
     if (wasPlayer || wasSpectator) emit("member:left", { playerId, role: wasPlayer ? "player" : "spectator" });
     return wasPlayer || wasSpectator;
   }
@@ -158,12 +164,18 @@ export function createMultiplayerSession({ roomCode, hostId, config = {}, now = 
     emit("input:accepted", { playerId: id, serverSequence: inputSequence });
     return { ok: true, packet };
   }
+  function getRosterPage({ afterSlot = -1, limit = 100 } = {}) {
+    const pageSize = Math.max(1, Math.min(1000, integer(limit, 100)));
+    const page = [...players.values()].filter(player => player.slot > afterSlot).sort((a, b) => a.slot - b.slot).slice(0, pageSize);
+    const nextCursor = page.length === pageSize ? page[page.length - 1].slot : null;
+    return { roomCode: code, hostId: host, revision, players: page.map(player => ({ ...player })), nextCursor, totalPlayers: players.size };
+  }
   function getEvents(afterRevision = 0) {
     return events.filter(event => event.revision > Math.max(0, integer(afterRevision, 0))).map(event => ({ ...event }));
   }
   return Object.freeze({
     roomCode: code, hostId: host, config: rules, join, leave, setConnected,
-    acceptInput, roster, getEvents,
+    acceptInput, roster, getRosterPage, getEvents,
     get size() { return players.size; },
     get spectatorCount() { return spectators.size; },
     get revision() { return revision; }
