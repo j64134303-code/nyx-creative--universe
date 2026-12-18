@@ -205,8 +205,8 @@ export const GAME_CHARACTER_CAPABILITIES = Object.freeze([
 ]);
 
 /** Inline all rig and animation dependencies into a standalone game export. */
-export function buildGameCharacterBlueprintScript() {
-  return [
+export function buildGameCharacterBlueprintScript({ includeSharedHelpers = true } = {}) {
+  const lines = [
     "const clamp = " + clamp.toString() + ";",
     "const finite = " + finite.toString() + ";",
     "const clean = " + clean.toString() + ";",
@@ -221,5 +221,6 @@ export function buildGameCharacterBlueprintScript() {
     "const easeInOut = " + easeInOut.toString() + ";",
     "const sampleCharacterAnimation = " + sampleCharacterAnimation.toString() + ";",
     "const GAME_CHARACTER_CAPABILITIES = " + JSON.stringify(GAME_CHARACTER_CAPABILITIES) + ";"
-  ].join("\\n");
+  ];
+  return (includeSharedHelpers ? lines : lines.slice(3)).join("\\n");
 }
