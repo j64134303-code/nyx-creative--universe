@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGameLiveStream } from "../src/studios/GameLiveStreaming.js";
+import { createGameLiveStream } from "./GameLiveStreaming.js";
 
 class FakePeerConnection {
   constructor() { this.connectionState = "new"; this.localDescription = null; this.remoteDescription = null; this.tracks = []; }
