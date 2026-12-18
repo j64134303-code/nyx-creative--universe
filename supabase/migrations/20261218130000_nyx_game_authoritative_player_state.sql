@@ -41,7 +41,7 @@ begin
   if p_user_id is null or p_sequence is null then
     raise exception 'INVALID_AUTHORITATIVE_INPUT' using errcode='22023';
   end if;
-  select * into r from public.nyx_game_rooms where room_code=upper(p_room_code) for update;
+  select * into r from public.nyx_game_rooms where room_code=upper(p_room_code);
   if not found then raise exception 'ROOM_NOT_FOUND' using errcode='P0002'; end if;
   if r.status<>'active' then raise exception 'GAME_NOT_ACTIVE' using errcode='55000'; end if;
   select * into p from public.nyx_game_room_players
