@@ -2948,8 +2948,8 @@ export default function StudioWorkspace({
           const directorResponseText = String(directorPass.response || "").trim();
           const directorJsonCandidates = [
             directorResponseText,
-            ...(directorResponseText.match(/```(?:json)?\\s*([\\s\\S]*?)```/gi) || [])
-              .map(block => block.replace(/^```(?:json)?\\s*/i, "").replace(/```$/, "").trim()),
+            ...(directorResponseText.match(/```(?:json)?\s*([\s\S]*?)```/gi) || [])
+              .map(block => block.replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim()),
             ...(directorResponseText.includes("{") && directorResponseText.includes("}")
               ? [directorResponseText.slice(directorResponseText.indexOf("{"), directorResponseText.lastIndexOf("}") + 1)]
               : [])
@@ -4175,7 +4175,7 @@ export default function StudioWorkspace({
                         }
                       } catch { /* Preserve the SDK diagnostic when no response body is readable. */ }
                     }
-                    throw new Error(String(detail).replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]").slice(0, 500));
+                    throw new Error(String(detail).replace(/Bearer\s+\S+/gi, "Bearer [redacted]").slice(0, 500));
                   }
                   if (!data?.success) throw new Error(data?.error || "NYX could not generate narration.");
                   return data;
