@@ -110,3 +110,15 @@ test("universal planner context does not present the compatibility host as a sel
   assert.match(core, /Available studios: .*STUDIOS\.map/);
   assert.match(core, /Choose only one lead studio unless the request genuinely requires/);
 });
+
+
+test("read-only project canon retrieval uses the initialized lead orchestration", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const source = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+ const start = source.indexOf('if (canonIntent === "retrieve")');
+ const end = source.indexOf('memory.contextText +=', start);
+ assert.ok(start >= 0 && end > start, "canon retrieval branch must exist");
+ const branch = source.slice(start, end);
+ assert.match(branch, /orchestration:\s*planningOrchestration/);
+ assert.doesNotMatch(branch, /\borchestration\s*,/);
+});
