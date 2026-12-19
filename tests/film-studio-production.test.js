@@ -2649,3 +2649,14 @@ test("Film director allocates only untimed scenes from the remaining requested r
   assert.equal(plan.targetDuration, 180);
   assert.equal(validateDirectedFilmScenePlan(plan).valid, true);
 });
+
+test("Film-to-Animation handoff preserves long scene durations and records WebM in bounded chunks", async () => {
+  const animation = await read("../src/studios/AnimationProductionWorkspace.jsx");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(animation, /Math\.max\(1,Math\.min\(3600,Number\(requestedDuration\)\|\|5\)\)/);
+  assert.match(animation, /Math\.max\(1,Math\.min\(3600,Number\(p\.durationSeconds\|\|p\.duration\)\|\|5\)\)/);
+  assert.match(animation, /recorder\.start\(1000\)/);
+  assert.match(animation, /Render up to 60 minutes of WebM per scene/);
+  assert.match(animation, /durationSeconds:renderedDurationRef\.current/);
+  assert.match(workspace, /parameters\.durationSeconds = Math\.min\(86400, Math\.max\(0\.25, requestedDuration\)\)/);
+});
