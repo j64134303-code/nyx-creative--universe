@@ -61,6 +61,9 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
         prompt: nextPrompt,
         scenePlan: request.scenePlan,
         targetDuration: request.targetDuration || durationFromPrompt(nextPrompt),
+        characterBible: request.characterBible,
+        locationBible: request.locationBible,
+        propBible: request.propBible,
         aspectRatio: nextRatio
       });
       setSceneQueue(nextQueue);
