@@ -1,5 +1,5 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
-const clean = (value, limit = 500) => String(value ?? "").replace(/\\s+/g, " ").trim().slice(0, limit);
+const clean = (value, limit = 500) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
 const slug = value => clean(value, 80).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "scene";
 const asList = value => Array.isArray(value) ? value : value == null || value === "" ? [] : [value];
 const uniqueText = values => [...new Set(values.map(value => clean(value, 120)).filter(Boolean))];
@@ -219,7 +219,7 @@ export function buildDirectedFilmScenePlan(command = {}) {
         startSeconds: Number(dialogueCursor.toFixed(3)), text, emotion: character.emotion,
         voiceDescription: character.voiceDescription
       };
-      const spokenSeconds = Math.max(0.8, text.split(/\\s+/).filter(Boolean).length / 2.6);
+      const spokenSeconds = Math.max(0.8, text.split(/\s+/).filter(Boolean).length / 2.6);
       dialogueCursor += spokenSeconds + 0.22;
       return cue;
     });
