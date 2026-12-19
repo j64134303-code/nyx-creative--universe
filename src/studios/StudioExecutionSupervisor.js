@@ -29,7 +29,8 @@ export function decideSafeStudioRetry({ retryable, sideEffectsStarted, errorCode
 }
 
 export function getInterruptedStudioDisposition(row) {
-  if (!["dispatched", "needs_reconciliation"].includes(String(row?.status || ""))) {
+  const ambiguousFailure = ["interrupted_output_unverified", "saved_output_after_failed_callback"].includes(String(row?.error_code || ""));
+  if (String(row?.status || "") !== "dispatched" && !ambiguousFailure) {
     return { action: "normal", reason: null };
   }
   if (row?.details?.supervisor?.safeToReplay === true) {
