@@ -1400,8 +1400,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           // Background music must cover the complete film. Loop only the music
           // bed (or an explicitly loop-enabled ambience track); never repeat
           // dialogue or one-shot effects to fill a longer timeline.
-          const shouldLoop = track.loop === true ||
-            (track.type === "music" && loopWindowDuration / playbackRate < remainingTimeline - 0.1);
+          const shouldLoop = track.type !== "dialogue" && track.isFullMix !== true && (
+            track.loop === true ||
+            (track.type === "music" && loopWindowDuration / playbackRate < remainingTimeline - 0.1)
+          );
           const clipBufferDuration = shouldLoop
             ? remainingTimeline * playbackRate
             : Math.min(available, requestedDuration, remainingTimeline * playbackRate);
