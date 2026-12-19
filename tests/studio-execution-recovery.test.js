@@ -214,7 +214,8 @@ test("explicit project recovery can resume one versioned run after its original 
   rows:[row],assets:[],projectId:"project-1",conversationId:"new-conversation",allowConversationMismatch:true
  });
  assert.equal(recovered.id,"run-1");
- assert.deepEqual(recovered.operations.map(item=>item.operation),["create_sound_effect"]);
+ assert.deepEqual(recovered.operations.map(item=>item.operation),[]);
+ assert.equal(recovered.blockedOperations.some(item=>item.studioId === "audio"),true);
  assert.equal(recovered.filmCommand.id,"film-command-1");
 });
 test("explicit project recovery still requires a versioned run snapshot",()=>{
