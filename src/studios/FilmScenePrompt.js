@@ -33,6 +33,7 @@ export function buildFilmSceneImagePrompt({ filmBrief = "", scene = {}, producti
     "Production visual style: " + clean(look.description || look.style || look.medium || look.visualStyle || productionBible.visualStyle, 500),
     "Character identity and performance canon: " + clean(characterDetails, 1600),
     "Props and set continuity: " + clean((scene.props || []).map(item => typeof item === "string" ? item : item?.name || item?.description).join(", "), 500),
+    "Sound design context: " + clean((scene.soundCues || []).map(item => typeof item === "string" ? item : item?.cue || item?.name || item?.description).join(", "), 500),
     "Continuity instruction: " + clean(scene.continuityNotes, 500),
     "Respect the exact scene action, character identities, costumes, geography, eyelines and visual direction. Compose a coherent film frame with cinematic depth, motivated lighting and readable staging.",
     "No text, captions, labels, watermarks, logos, borders or unrelated characters."
