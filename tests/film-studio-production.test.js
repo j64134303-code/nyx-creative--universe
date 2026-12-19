@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { inferTargetRuntime } from "../src/studios/FilmAutoDirector.js";
 import { analyzeMotionSequence } from "../src/studios/FilmMotionQuality.js";
-import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest } from "../src/studios/FilmProceduralVisuals.js";
+import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "../src/studios/FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets, normalizeStudioOperationDependencies } from "../src/studios/StudioExecutionPipeline.js";
 import { buildDirectedFilmScenePlan, validateDirectedFilmScenePlan } from "../src/studios/FilmSceneDirector.js";
 
@@ -2511,4 +2511,18 @@ test("Natural-language video searches bypass the planner and return only matchin
   assert.match(core, /const targetedMediaSearch = soundVideoSearch \|\| publicVideoSearch \|\| mediaDiscoverySearch \|\| videoOnlySearch \|\| memeSearch/);
   assert.match(core, /filter\(source => !videoOnlySearch \|\| source\.resourceType === "video"\)/);
   assert.match(core, /videoOnlySearch \? requestedVideoCount : 40/);
+});
+
+test("Film production understands spoken and typed durations without requiring technical syntax", () => {
+  assert.equal(parseRequestedFilmDuration("Make a suspenseful 60-second animated short film"), 60);
+  assert.equal(parseRequestedFilmDuration("Create a 1 minute cinematic trailer"), 60);
+  assert.equal(parseRequestedFilmDuration("Make a 2.5 minutes film"), 150);
+  assert.equal(parseRequestedFilmDuration("Create a short suspense film"), null);
+  assert.equal(parseRequestedFilmDuration("Make a 9000-second film"), 3600);
+});
+
+test("Film soundscape recognises ordinary words for a low drone or hum", async () => {
+  const composer = await read("../src/studios/FilmAudioComposer.js");
+  assert.match(composer, /if \\(\\/\\\\b\\(tone\\|hum\\|drone\\|low background\\)\\\\b\\/i\\.test\\(text\\)\\)/);
+  assert.doesNotMatch(composer, /\\/\\\\\\\\b\\(tone\\|hum\\|drone\\|low background\\)/);
 });
