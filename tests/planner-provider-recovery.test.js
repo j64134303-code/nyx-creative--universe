@@ -22,3 +22,16 @@ test("planner failures never become an unrelated deterministic Film production",
  assert.doesNotMatch(coverage, /scenePlan|create_timeline|Lead Character/);
 });
 
+test("planner repairs provider output that is truncated or missing the execution-plan envelope", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function assertStructuredPlannerEnvelope");
+ const end = core.indexOf("async function generateNYXStructuredResponse", start);
+ const guard = core.slice(start, end);
+ assert.match(guard, /extractJSONContent\(content\)/);
+ assert.match(guard, /typeof plan\.mode !== "string"/);
+ assert.match(guard, /typeof plan\.leadStudio !== "string"/);
+ assert.match(guard, /!Array\.isArray\(plan\.operations\)/);
+ const planner = core.slice(end);
+ assert.match(planner, /assertStructuredPlannerEnvelope\(result\.content\);[\s\S]*parseNYXOutput\(result\.content\)/);
+ assert.match(planner, /assertStructuredPlannerEnvelope\(result\.content\);[\s\S]*parseNYXOutput\(result\.content\)/g);
+});
