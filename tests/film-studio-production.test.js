@@ -282,7 +282,7 @@ test("specialist production workspaces load on demand instead of inflating the i
     assert.match(workspace, new RegExp("const " + component + " = React\\.lazy\\(\\(\\) => import\\("));
   }
   assert.match(workspace, /<React\.Suspense fallback=\{<div className="nyx-workspace-loading"/);
-  assert.match(workspace, /<FilmTimelineEditor[\\s\\S]*?autoCommand=\{filmEditCommand\}/);
+  assert.match(workspace, /<FilmTimelineEditor[\s\S]*?autoCommand=\{filmEditCommand\}/);
 });
 
 test("Film Studio mounts footage retrieval and the conversational timeline editor", async () => {
