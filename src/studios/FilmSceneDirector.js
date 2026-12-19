@@ -85,7 +85,7 @@ export function buildDirectedFilmScenePlan(command = {}) {
     const incomplete = supplied.map((scene, index) => {
       const missing = requiredSceneFields.filter(field => !clean(scene?.[field], field === "description" ? 40 : 8));
       if (!(Number(scene?.durationSeconds ?? scene?.duration) > 0)) missing.push("durationSeconds");
-      const cast = asList(scene?.characters || scene?.cast);
+      const cast = asList(scene?.characters?.length ? scene.characters : scene?.cast?.length ? scene.cast : scene?.performances);
       const bibleEntries = Array.isArray(characterBibleInput) ? characterBibleInput : Object.values(characterBibleInput || {});
       cast.forEach((character, characterIndex) => {
         const identity = clean(character?.id || character?.characterId || character?.name, 2);
