@@ -2580,3 +2580,26 @@ test("Film scene assets persist the full director manifest for later animation a
     assert.ok(editor.includes(field), "missing persisted director field: " + field);
   }
 });
+
+
+test("Film director includes scene-only characters and string-based set and prop references in canon", () => {
+  const plan = buildDirectedFilmScenePlan({
+    targetDuration: 12,
+    location: "Apartment hallway",
+    props: ["sealed cream envelope"],
+    scenePlan: [{
+      id: "hallway",
+      title: "A visitor",
+      durationSeconds: 12,
+      characters: [
+        { name: "Mara", action: "open the door", emotion: "wary" },
+        { name: "Unknown visitor", action: "remain outside the light", emotion: "menacing" }
+      ],
+      props: ["sealed cream envelope"]
+    }]
+  });
+  assert.equal(validateDirectedFilmScenePlan(plan).valid, true);
+  assert.ok(plan.productionBible.characterBible.some(character => character.name === "Unknown visitor"));
+  assert.ok(plan.productionBible.locationBible.some(location => location.name === "Apartment hallway"));
+  assert.ok(plan.productionBible.propBible.some(prop => prop.name === "sealed cream envelope"));
+});
