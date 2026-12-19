@@ -37,6 +37,19 @@ test("planner repairs provider output that is truncated or missing the execution
  assert.match(planner, /assertStructuredPlannerEnvelope\(result\.content\);[\s\S]*parseNYXOutput\(result\.content\)/g);
 });
 
+test("structured repair repeats the complete execution schema in the final repair message", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("const repairMessages = [");
+ const end = core.indexOf("const recoveredResult", start);
+ const repair = core.slice(start, end);
+ assert.match(repair, /MANDATORY OUTPUT CONTRACT/);
+ assert.match(repair, /JSON\.stringify\(\{/);
+ for (const field of ["response:", "summary:", "deliverables:", "sources:", "followUpQuestion:", "productionStatus:", "executionPlan:", "leadStudio:", "supportingStudios:", "operations:", "parameters:", "dependsOn:"]) {
+  assert.ok(repair.includes(field), "repair schema is missing " + field);
+ }
+ assert.match(repair, /Never omit executionPlan/);
+});
+
 test("planner rejects work orders that cannot be executed by a registered studio", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  const start = core.indexOf("const SUPPORTED_PLANNER_OPERATIONS");
