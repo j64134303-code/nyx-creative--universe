@@ -35,3 +35,18 @@ test("planner repairs provider output that is truncated or missing the execution
  assert.match(planner, /assertStructuredPlannerEnvelope\(result\.content\);[\s\S]*parseNYXOutput\(result\.content\)/);
  assert.match(planner, /assertStructuredPlannerEnvelope\(result\.content\);[\s\S]*parseNYXOutput\(result\.content\)/g);
 });
+
+test("planner rejects work orders that cannot be executed by a registered studio", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("const SUPPORTED_PLANNER_OPERATIONS");
+ const end = core.indexOf("async function generateNYXStructuredResponse", start);
+ const validator = core.slice(start, end);
+ for (const studio of ["film", "music", "books", "voice", "games", "marketing", "characters", "audio", "animation", "comedy", "audiobooks", "research"]) {
+  assert.match(validator, new RegExp(studio + ": new Set"));
+ }
+ assert.match(validator, /!canonicalStudios\.has\(plan\.leadStudio\)/);
+ assert.match(validator, /no connected studio executor/);
+ assert.match(validator, /!isPlainObject\(operation\.parameters\)/);
+ assert.match(core, /assertStructuredPlannerEnvelope\(recoveredResult\.content\)/);
+ assert.match(core, /assertStructuredPlannerEnvelope\(repairedResult\.content\)/);
+});
