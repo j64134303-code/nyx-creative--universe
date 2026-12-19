@@ -1207,7 +1207,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const memorySafeProfiles = supportsOnDiskStreaming ? profiles : profiles.filter(profile =>
         estimatedTimelineSeconds * ((profile.bitrate + 192000) / 8) * 1.15 <= 64 * 1024 * 1024
       );
-      const selectedProfile = await findSupportedMp4ExportProfile({
+      let selectedProfile = await findSupportedMp4ExportProfile({
         profiles: memorySafeProfiles,
         codecs: ["avc", "vp9", "vp8"],
         canEncodeVideo,
@@ -1476,7 +1476,26 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           diskTargetReady = true;
         } catch (storageError) {
           if (estimatedBytes > 64 * 1024 * 1024) {
-            throw new Error("NYX could not open safe on-disk video storage on this phone, and the MP4 is too large to build safely in memory. Enable site storage in Chrome or use a smaller export profile. " + (storageError?.message || ""));
+            const fallbackProfiles = profiles.filter(profile =>
+              total * ((profile.bitrate + 192000) / 8) * 1.15 <= 64 * 1024 * 1024
+            );
+            const fallbackProfile = await findSupportedMp4ExportProfile({
+              profiles: fallbackProfiles,
+              codecs: ["avc", "vp9", "vp8"],
+              canEncodeVideo,
+              createQuality: bitrate => new Quality({ bitrate })
+            });
+            if (!fallbackProfile) {
+              throw new Error("NYX could not open on-disk storage and no supported MP4 profile is small enough for safe in-memory rendering on this phone. Enable site storage in Chrome or shorten the edit.");
+            }
+            selectedProfile = fallbackProfile;
+            width = fallbackProfile.width;
+            height = fallbackProfile.height;
+            frameRateValue = fallbackProfile.frameRate;
+            videoQuality = new Quality({ bitrate: fallbackProfile.bitrate });
+            canvas.width = width;
+            canvas.height = height;
+            setMessage("On-disk storage was unavailable. NYX switched to a lower-memory export profile (" + width + " × " + height + ", " + frameRateValue + " fps) before rendering.");
           }
         }
       }
