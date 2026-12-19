@@ -2549,7 +2549,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               if (existingSeconds >= targetDuration - 0.25) break;
             }
             const remainingDuration = Math.max(0, targetDuration - existingSeconds);
-            const scenePlan = buildDirectedFilmScenePlan({ ...autoCommand, targetDuration: remainingDuration > 0 ? remainingDuration : targetDuration });
+            const scenePlan = buildDirectedFilmScenePlan({ ...autoCommand, requireStorySpecificPlan: autoCommand.autoDirector === true && requestedDirectedRuntime > 30, targetDuration: remainingDuration > 0 ? remainingDuration : targetDuration });
             const sceneValidation = validateDirectedFilmScenePlan(scenePlan);
             if (!sceneValidation.valid) throw new Error("NYX's directed scene plan failed validation: " + sceneValidation.errors.join(" "));
             const savedScenes = [];
@@ -2676,7 +2676,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const voice = /\bfemale\b/i.test(prompt) ? "hannah" : /\b(?:austin|troy|daniel)\b/i.test(prompt) ? (prompt.match(/\b(?:austin|troy|daniel)\b/i)?.[0].toLowerCase() || "daniel") : "daniel";
         const direction = /rage|defiant|anger|determined/i.test(prompt) ? "determined" : /sad|sorrow|grief|emotional/i.test(prompt) ? "somber" : "serious";
         const suppliedScript = String(autoCommand.narrationScript || (isKenyaFilm ? kenyaNarrationScript : "")).trim();
-        createNarrationTrack(suppliedScript || String(autoCommand.prompt || ""), voice, direction, wantsDialogue, Boolean(suppliedScript), buildDirectedFilmScenePlan({ ...autoCommand, targetDuration: requestedDirectedRuntime }).dialogueCueSheet || [])
+        createNarrationTrack(suppliedScript || String(autoCommand.prompt || ""), voice, direction, wantsDialogue, Boolean(suppliedScript), buildDirectedFilmScenePlan({ ...autoCommand, requireStorySpecificPlan: autoCommand.autoDirector === true && requestedDirectedRuntime > 30, targetDuration: requestedDirectedRuntime }).dialogueCueSheet || [])
           .then(() => setMessage("Narration and timed subtitles saved to Project Files. " + (isKenyaFilm ? "NYX is still waiting for verified Kenya protest footage before assembling the picture edit." : "NYX is waiting for usable visual media before assembling the edit.")))
           .catch(error => {
             const detail = error.message || "NYX could not generate the narration.";
