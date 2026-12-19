@@ -8759,6 +8759,21 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
   const visualPrompt = safeString(body.prompt, 7000);
   if (visualPrompt.length < 20) throw new Error("Provide a visual description of at least 20 characters before image generation.");
   const characterBible = isPlainObject(body.characterBible) ? body.characterBible : {};
+  const sceneMetadata = imageMode && isPlainObject(body.sceneMetadata) ? body.sceneMetadata : {};
+  const sceneNumberValue = (value: unknown) => value == null || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
+  const sceneProps = Array.isArray(sceneMetadata.props)
+    ? sceneMetadata.props.map((item: unknown) => isPlainObject(item)
+      ? safeString(item.name || item.id || item.description, 120)
+      : safeString(item, 120)).filter(Boolean).slice(0, 20)
+    : [];
+  const sceneSoundCues = Array.isArray(sceneMetadata.soundCues)
+    ? sceneMetadata.soundCues.map((item: unknown) => isPlainObject(item)
+      ? { id: safeString(item.id, 80), cue: safeString(item.cue || item.name || item.description, 180), timing: safeString(item.timing, 60), priority: safeString(item.priority, 40) }
+      : { cue: safeString(item, 180) }).filter((item: { cue: string }) => item.cue).slice(0, 20)
+    : [];
+  const sceneCharacterIds = Array.isArray(sceneMetadata.characterIds)
+    ? sceneMetadata.characterIds.map((value: unknown) => safeString(value, 80)).filter(Boolean).slice(0, 12)
+    : [];
   const referenceIds = Array.isArray(body.referenceAssetIds)
     ? body.referenceAssetIds.filter((id: unknown) => typeof id === "string" && isValidUUID(id)).slice(0, 4)
     : [];
@@ -8888,6 +8903,34 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
       imageMode: imageMode ? "creative" : "character-reference",
       width,
       height,
+      ...(imageMode ? {
+        sceneDirection: {
+          sceneId: safeString(sceneMetadata.sceneId, 80),
+          shotId: safeString(sceneMetadata.shotId, 80),
+          sceneNumber: sceneNumberValue(sceneMetadata.sceneNumber),
+          sceneTitle: safeString(sceneMetadata.sceneTitle, 140),
+          storyPurpose: safeString(sceneMetadata.storyPurpose, 240),
+          description: safeString(sceneMetadata.description, 700),
+          location: safeString(sceneMetadata.location, 180),
+          timeOfDay: safeString(sceneMetadata.timeOfDay, 80),
+          startSeconds: sceneNumberValue(sceneMetadata.startSeconds),
+          endSeconds: sceneNumberValue(sceneMetadata.endSeconds),
+          durationSeconds: sceneNumberValue(sceneMetadata.durationSeconds),
+          shotType: safeString(sceneMetadata.shotType, 80),
+          cameraMovement: safeString(sceneMetadata.cameraMovement, 100),
+          cameraLens: safeString(sceneMetadata.cameraLens, 80),
+          framing: safeString(sceneMetadata.framing, 220),
+          screenDirection: safeString(sceneMetadata.screenDirection, 100),
+          lighting: safeString(sceneMetadata.lighting, 180),
+          colorGrade: safeString(sceneMetadata.colorGrade, 180),
+          continuityNotes: safeString(sceneMetadata.continuityNotes, 500),
+          transitionIn: safeString(sceneMetadata.transitionIn, 80),
+          transitionOut: safeString(sceneMetadata.transitionOut, 80),
+          props: sceneProps,
+          soundCues: sceneSoundCues,
+          characterIds: sceneCharacterIds
+        }
+      } : {}),
       referenceAssetIds: referenceIds,
       attachedReferenceCount: attachedReferences,
       generatedAt: new Date().toISOString(),
