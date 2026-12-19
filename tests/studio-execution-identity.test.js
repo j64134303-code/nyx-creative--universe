@@ -254,7 +254,7 @@ test("NYX execution supervisor retries only explicit pre-side-effect transient f
 test("recovery reports uncertain stages instead of silently duplicating them", async () => {
  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
  const recovery = await readFile(new URL("../src/studios/StudioExecutionRecovery.js", import.meta.url), "utf8");
- assert.match(recovery, /status: "needs_reconciliation"/);
+ assert.match(recovery, /status: "failed"/);
  assert.match(recovery, /interrupted_output_unverified/);
  assert.match(recovery, /blockedOperations/);
  assert.match(workspace, /blockedOperations\?\.length/);
