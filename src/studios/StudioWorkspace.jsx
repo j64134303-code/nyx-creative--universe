@@ -1535,13 +1535,40 @@ export default function StudioWorkspace({
     event?.preventDefault?.();
     const creatorMessage = String(overrideMessage ?? message).trim();
     if ((!creatorMessage && stagedAttachments.length === 0) || loading) return;
-    const explicitFilmApproval = /^(?:yes|yeah|yep|sure|approved|approve|do it|go ahead|proceed|complete the task|finish it|then do it)[.!…\s]*$/i.test(creatorMessage);
-    // Conversational approval belongs to the active AI-video estimate. Do not
-    // send it back through CORE as a fresh planning request.
-    if (studioId === "film" && filmVideoRequest?.mode === "ai-generation" && explicitFilmApproval && stagedAttachments.length === 0) {
+    let conversationalIntent = null;
+    if (studioId === "film" && stagedAttachments.length === 0 && (filmVideoRequest?.mode === "ai-generation" || projectId)) {
+      setLoading(true);
+      try {
+        const intentResult = await supabase.functions.invoke("nyx-core", {
+          body: {
+            action: "classify_conversation_intent",
+            studioId,
+            message: creatorMessage,
+            history: messages.filter(item => !["sending", "failed"].includes(item.metadata?.deliveryStatus)).slice(-10).map(item => ({ role: item.role, content: String(item.content || "").slice(0, 900) })),
+            activeWorkflow: {
+              hasPendingVideoEstimate: filmVideoRequest?.mode === "ai-generation",
+              videoEstimate: filmVideoRequest?.estimate || filmVideoRequest?.quote || null,
+              hasActiveProject: Boolean(projectId),
+              hasUnfinishedFilmRun: Boolean(studioExecution && ["running", "pending", "blocked", "failed"].includes(studioExecution.status))
+            }
+          }
+        });
+        if (intentResult.error || !intentResult.data?.success) {
+          if (filmVideoRequest?.mode === "ai-generation") throw new Error(intentResult.data?.error || "NYX could not safely interpret the approval. No generation has started.");
+        } else {
+          conversationalIntent = intentResult.data.intent || null;
+        }
+      } catch (intentError) {
+        setLoading(false);
+        setError(intentError.message || "NYX could not interpret this follow-up safely. No generation was started.");
+        return;
+      }
+      setLoading(false);
+    }
+    if (studioId === "film" && filmVideoRequest?.mode === "ai-generation" && conversationalIntent?.intent === "approve" && conversationalIntent.confidence >= 0.8 && stagedAttachments.length === 0) {
       setFilmVideoApprovalRequest({ requestId: filmVideoRequest.id, nonce: Date.now() });
       setMessage("");
-      setError("Approval received. NYX is starting the directed video shots using the estimate already shown.");
+      setError("Your approval is understood. NYX is starting production using the estimate already shown.");
       return;
     }
     if (!universalMode && studioId === "film" && filmEditCommand?.id && stagedAttachments.length === 0) {
@@ -1588,12 +1615,11 @@ export default function StudioWorkspace({
       // Detect explicit continuation BEFORE creating a default project. A
       // Continue request must locate the saved project/run, never create an
       // empty project and then incorrectly report that no run exists.
-      const shortContinuationAcknowledgement = /^(?:ok(?:ay)?[.!…\s]*|(?:ok(?:ay)?[\s,]*)?(?:continue|resume|go\s+on|carry\s+on)[.!…\s]*)$/i.test(finalCreatorMessage);
-      const affirmativeContinuation = /^(?:yes|yeah|yep|sure|approved|approve|do it|go ahead|proceed|complete the task|finish it|then do it)[.!…\s]*$/i.test(finalCreatorMessage);
-      const explicitResumeRequest = (
-        /^\s*(?:please\s+)?(?:continue|resume|pick\s+up|carry\s+on)\b/i.test(finalCreatorMessage) &&
-        /\b(?:existing|saved|previous|interrupted|unfinished|last\s+run|where\s+we\s+left\s+off)\b/i.test(finalCreatorMessage)
-      ) || (!universalMode && studioId === "film" && (shortContinuationAcknowledgement || affirmativeContinuation));
+      // NYX CORE interprets follow-ups from the conversation and active workflow,
+      // not from a list of trigger phrases.
+      const explicitResumeRequest = !universalMode && studioId === "film" &&
+        conversationalIntent?.intent === "continue" &&
+        conversationalIntent.confidence >= 0.8;
       let projectForRequest = projectId;
       let createdProjectForRequest = false;
       if (!projectForRequest && !explicitResumeRequest) {
