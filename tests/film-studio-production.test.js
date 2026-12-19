@@ -2159,7 +2159,11 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /studio_id: imageMode \? "film" : "characters"/);
   assert.match(core, /ownerStudioId: imageMode \? "film" : "characters"/);
+  assert.match(core, /sceneDirection: \{/);
+  assert.match(core, /shotId: safeString\(sceneMetadata\.shotId, 80\)/);
+  assert.match(core, /characterIds: sceneCharacterIds/);
   assert.match(sceneImages, /referenceAssetIds/);
+  assert.match(sceneImages, /sceneMetadata: \{/);
   assert.match(sceneImages, /!data\?\.success \|\| !data\?\.saved/);
   assert.match(sceneImages, /if \(!response\.ok\)/);
   assert.match(sceneImages, /await decodedImage\.decode\(\)/);
