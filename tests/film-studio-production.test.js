@@ -2783,6 +2783,10 @@ test("Film animation can render a character-canon 3D rig with directed action po
   assert.match(engine, /crouch:\{/);
   assert.match(engine, /startled:\{/);
   assert.match(engine, /rotation:clone\(posePresets\[pose\]\?\.\[b\.name\]\|\|\[0,0,0\]\)/);
+  assert.match(engine, /pose==="idle"&&bone\.name==="spine"/);
+  assert.match(engine, /pose==="wave"&&bone\.name==="rightForearm"/);
+  assert.match(engine, /pose==="reach"&&\(bone\.name==="rightUpperArm"\|\|bone\.name==="rightForearm"\)/);
+  assert.match(engine, /pose==="startled"/);
   assert.match(animation, /create3DAnimationRenderer\(canvas,\{colour,character:characterDesign,pose:characterPose\}\)/);
   assert.match(animation, /if\(requestedDimension==="3d"\)\{autoSaveAfterRender\.current=true/);
   assert.match(animation, /characterDesign:dimension==="3d"\?characterDesign:null/);
