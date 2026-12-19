@@ -138,7 +138,7 @@ export function buildStudioSupervisorSnapshot(queue = {}) {
       executionId: row.executionId
     })),
     operations: rows,
-    adaptationHistory: Array.isArray(queue.adaptationHistory) ? queue.adaptationHistory.slice(-20) : []
+    adaptationHistory: Array.isArray(queue.adaptationHistory) ? queue.adaptationHistory.slice(-20) : [],\n    runReview: buildStudioRunReview(queue)
   };
 }
 
@@ -181,5 +181,70 @@ export function buildStudioAdaptationDecision(queue = {}, failedOperation = {}, 
     continuingOperations: pending.filter(operation => !blockedKeys.has(keyOf(operation))).map(keyOf),
     replacementOperations: [],
     note: "No replacement work was invented; only already-approved independent operations may continue."
+  };
+}
+
+
+/**
+ * Closed-loop review of a live production queue. A stage is only verified when
+ * its ledger names saved assets that are still present in the run inventory,
+ * pass the studio artifact contract, and explicitly permit handoff.
+ */
+export function buildStudioRunReview(queue = {}) {
+  const operations = Array.isArray(queue.ledgerOperations)
+    ? queue.ledgerOperations
+    : Array.isArray(queue.operations) ? queue.operations : [];
+  const assets = [...(Array.isArray(queue.savedAssets) ? queue.savedAssets : []),
+    ...(Array.isArray(queue.knownAssets) ? queue.knownAssets : [])];
+  const uniqueAssets = assets.filter((asset, index, all) =>
+    asset?.id && all.findIndex(candidate => candidate?.id === asset.id) === index
+  );
+  const byId = new Map(uniqueAssets.map(asset => [asset.id, asset]));
+  const stages = operations.map(operation => {
+    const state = operation?.ledgerState || {};
+    const assetIds = Array.isArray(state.asset_ids) ? state.asset_ids : [];
+    const matchingAssets = assetIds.map(id => byId.get(id)).filter(Boolean);
+    const verifiedAssets = matchingAssets.filter(asset =>
+      asset?.metadata?.artifactValidation?.valid !== false &&
+      asset?.metadata?.handoffReady === true
+    );
+    const status = String(state.status || "planned");
+    const operationVerified = status === "succeeded" &&
+      state.handoff_ready === true &&
+      assetIds.length > 0 &&
+      verifiedAssets.length > 0;
+    return {
+      stageId: String(operation?.studioId || "") + ":" + String(operation?.operation || ""),
+      studioId: String(operation?.studioId || ""),
+      operation: String(operation?.operation || ""),
+      status,
+      verified: operationVerified,
+      assetIds,
+      missingAssetIds: assetIds.filter(id => !byId.has(id)),
+      errorCode: state.error_code || null
+    };
+  });
+  const pending = stages.filter(stage => ["planned", "dispatched"].includes(stage.status));
+  const failed = stages.filter(stage => ["failed", "skipped"].includes(stage.status));
+  const unverified = stages.filter(stage => stage.status === "succeeded" && !stage.verified);
+  const allVerified = stages.length > 0 && stages.every(stage => stage.verified);
+  const nextAction = pending.length
+    ? "continue_pending_stages"
+    : failed.length
+      ? "resolve_blockers_or_accept_partial_result"
+      : unverified.length
+        ? "repair_or_verify_saved_handoffs"
+        : allVerified ? "ready_for_final_project_review" : "review_plan";
+  return {
+    schemaVersion: 1,
+    productionRunId: String(queue.id || queue.productionRunId || ""),
+    state: pending.length ? "in_progress" : failed.length || unverified.length ? "needs_attention" : allVerified ? "verified_stages_complete" : "not_started",
+    nextAction,
+    totalStages: stages.length,
+    verifiedStages: stages.filter(stage => stage.verified).length,
+    pendingStages: pending.map(stage => stage.stageId),
+    blockers: failed.map(stage => ({ stageId: stage.stageId, status: stage.status, errorCode: stage.errorCode })),
+    unverifiedStages: unverified.map(stage => ({ stageId: stage.stageId, missingAssetIds: stage.missingAssetIds })),
+    stages
   };
 }
