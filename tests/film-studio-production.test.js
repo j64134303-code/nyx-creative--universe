@@ -1611,6 +1611,9 @@ test("Film character creation generates and stores a reusable visual identity th
   assert.match(core, /async function handleCharacterImageGenerationRequest/);
   assert.match(core, /verifyProjectOwnership\(client, user\.id, projectId\)/);
   assert.match(core, /form\.append\("input_image_" \+ attachedReferences/);
+  assert.match(core, /Use the attached approved character identity images as strict visual references/);
+  assert.match(core, /form\.append\("prompt", finalPrompt\)/);
+  assert.ok(core.indexOf("form.append(\"prompt\", finalPrompt)") > core.indexOf("attachedReferences++"));
   assert.match(core, /CLOUDFLARE_ACCOUNT_ID/);
   assert.match(core, /CLOUDFLARE_API_TOKEN/);
   assert.match(core, /flux-2-klein-4b/);
