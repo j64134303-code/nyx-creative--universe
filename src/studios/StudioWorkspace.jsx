@@ -717,6 +717,12 @@ export default function StudioWorkspace({
         if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
           status: "failed", error_code: "execution_timeout",
           error_message: "Output was not confirmed before the " + Math.round(operationTimeoutMs / 1000) + "-second execution timeout.",
+          details: {
+            ...(ledgerOperation.ledgerState?.details || {}),
+            workerState: failed.workerState?.state === "running"
+              ? transitionStudioWorkerState(failed.workerState, "failed", "The Worker did not confirm a saved output before timeout.")
+              : failed.workerState
+          },
           finished_at: new Date().toISOString()
         });
         setError("NYX recorded a failed " + failed.studioId + " stage. Independent stages will continue; dependent stages and Film export will be held if they require its output.");
@@ -893,7 +899,10 @@ export default function StudioWorkspace({
             ...(ledgerOperation.ledgerState?.details?.supervisor || {}),
             safeToReplay: failureEvidence.safeToReplay,
             failureEvidence
-          }
+          },
+          workerState: active.workerState?.state === "running"
+            ? transitionStudioWorkerState(active.workerState, "failed", failureEvidence.message)
+            : active.workerState
         }
       });
     }
