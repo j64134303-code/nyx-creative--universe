@@ -3004,5 +3004,5 @@ test("Film director normalizes natural-language whitespace and estimates spoken 
     }]
   });
   assert.equal(plan.scenes[0].description, "Mara hears a sound outside.");
-  assert.ok(Math.abs(plan.dialogueCueSheet[1].startSeconds - (firstDialogue.split(/\\s+/).length / 2.6 + 0.22)) < 0.001);
+  assert.ok(Math.abs(plan.dialogueCueSheet[1].startSeconds - (firstDialogue.split(/\s+/).length / 2.6 + 0.22)) < 0.001);
 });
