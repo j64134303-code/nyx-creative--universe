@@ -7434,15 +7434,22 @@ async function handleRunwayVideoAction(
       });
       const runwayData = await runwayResponse.json().catch(() => ({}));
       if (!runwayResponse.ok || typeof runwayData.id !== "string") {
+        const providerErrorValue = runwayData?.error?.message || runwayData?.message || runwayData?.detail || runwayData?.error || "";
+        const providerDetail = (typeof providerErrorValue === "string" ? providerErrorValue : JSON.stringify(providerErrorValue))
+          .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
+          .replace(/(api[_-]?key|secret|token)\\s*[:=]\\s*\\S+/gi, "$1=[redacted]")
+          .slice(0, 500);
         const message = runwayResponse.status === 429
           ? "Runway is busy or rate-limited. Please wait before trying again."
           : runwayResponse.status === 401 || runwayResponse.status === 403
             ? "Runway rejected the API key. Check the Supabase secret."
-            : "Runway could not start this video generation. Check the task before retrying.";
+            : runwayResponse.status === 400 && providerDetail
+              ? "Runway rejected the video request (HTTP 400): " + providerDetail
+              : "Runway could not start this video generation (HTTP " + runwayResponse.status + "). Check the task before retrying.";
         await client.from("nyx_studio_tasks").update({
           status: "failed",
           error_message: message,
-          result: { status: "CREATE_FAILED", providerStatus: runwayResponse.status },
+          result: { status: "CREATE_FAILED", providerStatus: runwayResponse.status, providerError: providerDetail || null },
           completed_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         }).eq("id", savedTask.id).eq("user_id", user.id);
