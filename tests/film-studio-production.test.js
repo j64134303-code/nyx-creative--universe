@@ -2603,3 +2603,35 @@ test("Film director includes scene-only characters and string-based set and prop
   assert.ok(plan.productionBible.locationBible.some(location => location.name === "Apartment hallway"));
   assert.ok(plan.productionBible.propBible.some(prop => prop.name === "sealed cream envelope"));
 });
+
+
+test("Film director preserves authored long scene durations instead of squeezing them into a short target", () => {
+  const plan = buildDirectedFilmScenePlan({
+    targetDuration: 60,
+    scenePlan: [
+      { id: "opening", title: "A long quiet opening", durationSeconds: 245, characters: [] },
+      { id: "reveal", title: "The reveal", durationSeconds: 95, characters: [] }
+    ]
+  });
+  assert.equal(plan.scenes[0].durationSeconds, 245);
+  assert.equal(plan.scenes[1].durationSeconds, 95);
+  assert.equal(plan.scenes[1].startSeconds, 245);
+  assert.equal(plan.targetDuration, 340);
+  assert.equal(validateDirectedFilmScenePlan(plan).valid, true);
+});
+
+test("Film director allocates only untimed scenes from the remaining requested runtime", () => {
+  const plan = buildDirectedFilmScenePlan({
+    targetDuration: 180,
+    scenePlan: [
+      { id: "opening", durationSeconds: 75, characters: [] },
+      { id: "middle", characters: [] },
+      { id: "ending", durationSeconds: 45, characters: [] }
+    ]
+  });
+  assert.equal(plan.scenes[0].durationSeconds, 75);
+  assert.equal(plan.scenes[1].durationSeconds, 60);
+  assert.equal(plan.scenes[2].durationSeconds, 45);
+  assert.equal(plan.targetDuration, 180);
+  assert.equal(validateDirectedFilmScenePlan(plan).valid, true);
+});
