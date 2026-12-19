@@ -486,7 +486,7 @@ test("multi-artifact Music and Books operations wait for every saved file before
 });
 
 test("semantic continuation resumes saved Film runs instead of invoking a new planner run",()=>{
- assert.match(workspace,/const explicitResumeRequest = !universalMode && studioId === "film"/);
+ assert.match(workspace,/const explicitResumeRequest =\s*conversationalIntent\?\.intent === "continue"/);
  assert.match(workspace,/conversationalIntent\?\.intent === "continue"/);
  assert.match(workspace,/resolveRecoverableProjectRun/);
  assert.match(workspace,/conversationId: activeConversationId/);
@@ -765,11 +765,11 @@ test("explicit resume without an active project searches saved runs before creat
 
 test("Film continuation with no ledger starts the first run from the saved brief in the same project",()=>{
  assert.match(workspace,/from\("nyx_conversations"\)[\s\S]{0,120}select\("project_id"\)/);
- assert.match(workspace,/const originalFilmBrief = messages\.find/);
- assert.match(workspace,/creatorMessage = originalFilmBrief/);
- assert.match(workspace,/finalCreatorMessage = originalFilmBrief/);
- assert.match(workspace,/start the FIRST run from that brief in the SAME project/);
- assert.match(workspace,/if \(!recoveredQueue\)[\s\S]{0,1200}if \(!originalFilmBrief\)/);
+ assert.match(workspace,/const originalCreatorBrief = messages\.find/);
+ assert.match(workspace,/creatorMessage = originalCreatorBrief/);
+ assert.match(workspace,/finalCreatorMessage = originalCreatorBrief/);
+ assert.match(workspace,/original request is saved, but its first production run was never created/);
+ assert.match(workspace,/if \(!recoveredQueue\)[\s\S]{0,1200}if \(!originalCreatorBrief\)/);
 });
 
 test("direct image requests always route to the real Character Studio renderer when the planner omits its image operation",()=>{
