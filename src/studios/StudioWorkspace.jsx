@@ -347,6 +347,7 @@ export default function StudioWorkspace({
   const [filmEditCommandStorageKey, setFilmEditCommandStorageKey] = useState("");
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
+  const [filmVideoApprovalRequest, setFilmVideoApprovalRequest] = useState(null);
   const filmVideoQueueAssetsRef = useRef({});
   const [studioExecution, setStudioExecution] = useState(null);
   const studioExecutionQueueRef = useRef(null);
@@ -1534,6 +1535,15 @@ export default function StudioWorkspace({
     event?.preventDefault?.();
     const creatorMessage = String(overrideMessage ?? message).trim();
     if ((!creatorMessage && stagedAttachments.length === 0) || loading) return;
+    const explicitFilmApproval = /^(?:yes|yeah|yep|sure|approved|approve|do it|go ahead|proceed|complete the task|finish it|then do it)[.!…\\s]*$/i.test(creatorMessage);
+    // Conversational approval belongs to the active AI-video estimate. Do not
+    // send it back through CORE as a fresh planning request.
+    if (studioId === "film" && filmVideoRequest?.mode === "ai-generation" && explicitFilmApproval && stagedAttachments.length === 0) {
+      setFilmVideoApprovalRequest({ requestId: filmVideoRequest.id, nonce: Date.now() });
+      setMessage("");
+      setError("Approval received. NYX is starting the directed video shots using the estimate already shown.");
+      return;
+    }
     if (!universalMode && studioId === "film" && filmEditCommand?.id && stagedAttachments.length === 0) {
       setError("NYX is still rendering your current edit. The finished video or the exact export error will appear here when rendering ends.");
       return;
@@ -1579,10 +1589,11 @@ export default function StudioWorkspace({
       // Continue request must locate the saved project/run, never create an
       // empty project and then incorrectly report that no run exists.
       const shortContinuationAcknowledgement = /^(?:ok(?:ay)?[.!…\s]*|(?:ok(?:ay)?[\s,]*)?(?:continue|resume|go\s+on|carry\s+on)[.!…\s]*)$/i.test(finalCreatorMessage);
+      const affirmativeContinuation = /^(?:yes|yeah|yep|sure|approved|approve|do it|go ahead|proceed|complete the task|finish it|then do it)[.!…\\s]*$/i.test(finalCreatorMessage);
       const explicitResumeRequest = (
         /^\s*(?:please\s+)?(?:continue|resume|pick\s+up|carry\s+on)\b/i.test(finalCreatorMessage) &&
         /\b(?:existing|saved|previous|interrupted|unfinished|last\s+run|where\s+we\s+left\s+off)\b/i.test(finalCreatorMessage)
-      ) || (!universalMode && studioId === "film" && shortContinuationAcknowledgement);
+      ) || (!universalMode && studioId === "film" && (shortContinuationAcknowledgement || affirmativeContinuation));
       let projectForRequest = projectId;
       let createdProjectForRequest = false;
       if (!projectForRequest && !explicitResumeRequest) {
@@ -4584,6 +4595,7 @@ export default function StudioWorkspace({
           {studioId === "film" && filmVideoRequest && (
             <FilmChatVideoGenerator
               request={filmVideoRequest}
+              approvalRequest={filmVideoApprovalRequest}
               projectId={studioExecution?.projectId || projectId}
               assets={projectAssets}
               onSaveVideo={async (savedAsset, savedDuration, savedPrompt, sceneMeta = {}) => {
