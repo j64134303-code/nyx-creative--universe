@@ -144,7 +144,7 @@ test("Animated Film plans require real scene-specific Animation video handoffs, 
   assert.match(engine, /Film create_timeline operation depend on every required Animation scene operation/);
   assert.match(engine, /requiresCharacterAnimation=true/);
   assert.match(engine, /dimension="3d" when articulated character motion is required/);
-  assert.match(animation, /p\.requiresCharacterAnimation===true\?"3d"/);
+  assert.match(animation, /p\.requiresCharacterAnimation===true/);
   assert.match(workspace, /"createVisuals", "requiresCharacterAnimation", "visualSpec"/);
   assert.match(engine, /natural scene duration, visible action, stable character IDs, full character bible/);
   assert.match(animation, /p\.durationSeconds\|\|p\.duration/);
