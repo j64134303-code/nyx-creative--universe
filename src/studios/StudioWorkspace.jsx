@@ -13,7 +13,7 @@ const AnimationProductionWorkspace = React.lazy(() => import("./AnimationProduct
 const MarketingProductionWorkspace = React.lazy(() => import("./MarketingProductionWorkspace"));
 const ComedyProductionWorkspace = React.lazy(() => import("./ComedyProductionWorkspace"));
 import StudioDocumentWorkspace from "./StudioDocumentWorkspace";
-import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "./FilmProceduralVisuals.js";
+import { routeFilmVideoOperationToLocal, createFilmVideoGenerationFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "./FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, isStudioDocumentOperation } from "./StudioExecutionPipeline.js";
 import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioProductionContract.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
@@ -2110,7 +2110,7 @@ export default function StudioWorkspace({
           response: "NYX has routed your image request to Character Studio's image renderer. It will save the actual image to this project's files; no paid video service will be used."
         };
       }
-      // Generic AI-video work orders use NYX's local Film pipeline; no paid service is started.
+      // Original AI-video work orders stay on the real video-provider route; local image composition is never a substitute.
       const originalFilmBrief = buildOriginalVideoPrompt(projectHistoryMessages, creatorMessage);
       const durationBriefs = [
         ...(Array.isArray(projectHistoryMessages) ? projectHistoryMessages : []),
@@ -2152,7 +2152,7 @@ export default function StudioWorkspace({
         if (leadStudioSaveError) throw new Error("NYX could not save the selected lead studio for this project: " + leadStudioSaveError.message);
       }
       if (routedLeadStudioId === "film" && isExplicitFilmVideoCreationRequest(finalCreatorMessage) && !hasFilmTimelineOperation) {
-        const fallbackOperation = createLocalFilmVideoFallbackOperation(
+        const fallbackOperation = createFilmVideoGenerationFallbackOperation(
           originalFilmBrief || finalCreatorMessage,
           requestedBriefDuration || 30
         );
@@ -2175,7 +2175,7 @@ export default function StudioWorkspace({
             researchRequired: executionPlan?.researchRequired === true || plannedOperations.some(operation => operation.studioId === "research"),
             operations: plannedOperations
           };
-          output = { ...(output || {}), response: "NYX has added the local Film timeline operation alongside the supporting studio work. It will attempt a real MP4 export without paid video services." };
+          output = { ...(output || {}), response: "NYX has prepared an original video-generation task. Review the provider estimate before approving any paid render; no still-image substitute will be used." };
         }
       }
       if (!plannedOperations.length && /###\s*Operations|\*\*Operation:\*\*|asset:\/\//i.test(String(output?.response || ""))) {
