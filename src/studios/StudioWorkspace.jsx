@@ -14,7 +14,7 @@ const MarketingProductionWorkspace = React.lazy(() => import("./MarketingProduct
 const ComedyProductionWorkspace = React.lazy(() => import("./ComedyProductionWorkspace"));
 import StudioDocumentWorkspace from "./StudioDocumentWorkspace";
 import { routeFilmVideoOperationToLocal, createFilmVideoGenerationFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "./FilmProceduralVisuals.js";
-import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, isStudioDocumentOperation } from "./StudioExecutionPipeline.js";
+import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, isStudioDocumentOperation, prepareStudioExecutionPlan } from "./StudioExecutionPipeline.js";
 import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioProductionContract.js";
 import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./FilmDirectorResponse.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
@@ -3008,7 +3008,7 @@ export default function StudioWorkspace({
             };
           })
         };
-        executionPlan = { ...executionPlan, operations: normalizeStudioOperationDependencies(executionPlan.operations) };
+        executionPlan = prepareStudioExecutionPlan(executionPlan);
         plannedOperations = executionPlan.operations;
       }
 
