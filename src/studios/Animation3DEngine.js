@@ -87,7 +87,36 @@ let scene={version:1,objects:[],keyframes:[],skeleton:{bones:boneDefinitions.map
  function setBoneRotation(name,rotation){const bone=scene.skeleton.bones.find(b=>b.name===name);if(!bone)throw new Error("Skeleton bone was not found: "+name);if(!Array.isArray(rotation)||rotation.length!==3||!rotation.every(Number.isFinite))throw new Error("Bone rotation must contain three numeric values.");bone.rotation=clone(rotation);return clone(bone);}
  function setPose(name){if(!posePresets[name])throw new Error("Unknown character pose.");scene.skeleton.pose=name;scene.skeleton.bones.forEach(b=>{b.rotation=clone(posePresets[name][b.name]||[0,0,0]);});return clone(scene.skeleton);}
  function setBoneKeyframe(name,time){const bone=scene.skeleton.bones.find(b=>b.name===name);if(!bone)throw new Error("Select a skeleton bone before adding a keyframe.");const t=Math.max(0,Number(time)||0);scene.boneKeyframes=scene.boneKeyframes.filter(k=>!(k.bone===name&&k.time===t));scene.boneKeyframes.push({bone:name,time:t,rotation:clone(bone.rotation)});scene.boneKeyframes.sort((a,b)=>a.time-b.time);return clone(scene.boneKeyframes);}
- function boneRotationAt(bone,time){const frames=scene.boneKeyframes.filter(k=>k.bone===bone.name);let rotation=bone.rotation;if(frames.length){let a=frames[0],b=frames[frames.length-1];for(let i=0;i<frames.length-1;i++)if(time>=frames[i].time&&time<=frames[i+1].time){a=frames[i];b=frames[i+1];break;}if(time<=a.time)rotation=a.rotation;else if(time>=b.time)rotation=b.rotation;else{const p=(time-a.time)/Math.max(.001,b.time-a.time);rotation=a.rotation.map((v,i)=>v+(b.rotation[i]-v)*p);}}const phase=time*3;if(scene.skeleton.pose==="walk"){if(bone.name==="leftUpperArm")rotation=[rotation[0]+Math.sin(phase)*.35,...rotation.slice(1)];if(bone.name==="rightUpperArm")rotation=[rotation[0]-Math.sin(phase)*.35,...rotation.slice(1)];if(bone.name==="leftThigh")rotation=[rotation[0]+Math.sin(phase)*.35,...rotation.slice(1)];if(bone.name==="rightThigh")rotation=[rotation[0]-Math.sin(phase)*.35,...rotation.slice(1)];}else if(scene.skeleton.pose==="run"){if(bone.name==="leftThigh")rotation=[rotation[0]+Math.sin(phase*1.35)*.55,...rotation.slice(1)];if(bone.name==="rightThigh")rotation=[rotation[0]-Math.sin(phase*1.35)*.55,...rotation.slice(1)];}return rotation;}
+ function boneRotationAt(bone,time){
+  const frames=scene.boneKeyframes.filter(k=>k.bone===bone.name);
+  let rotation=bone.rotation;
+  if(frames.length){
+   let a=frames[0],b=frames[frames.length-1];
+   for(let i=0;i<frames.length-1;i++)if(time>=frames[i].time&&time<=frames[i+1].time){a=frames[i];b=frames[i+1];break;}
+   if(time<=a.time)rotation=a.rotation;
+   else if(time>=b.time)rotation=b.rotation;
+   else{const p=(time-a.time)/Math.max(.001,b.time-a.time);rotation=a.rotation.map((v,i)=>v+(b.rotation[i]-v)*p);}
+  }
+  const phase=time*3,pose=scene.skeleton.pose;
+  if(pose==="walk"){
+   if(bone.name==="leftUpperArm"||bone.name==="leftThigh")rotation=[rotation[0]+Math.sin(phase)*.35,...rotation.slice(1)];
+   if(bone.name==="rightUpperArm"||bone.name==="rightThigh")rotation=[rotation[0]-Math.sin(phase)*.35,...rotation.slice(1)];
+  }else if(pose==="run"){
+   if(bone.name==="leftThigh"||bone.name==="leftUpperArm")rotation=[rotation[0]+Math.sin(phase*1.35)*.55,...rotation.slice(1)];
+   if(bone.name==="rightThigh"||bone.name==="rightUpperArm")rotation=[rotation[0]-Math.sin(phase*1.35)*.55,...rotation.slice(1)];
+  }else if(pose==="idle"&&bone.name==="spine"){
+   rotation=[rotation[0]+Math.sin(time*2.1)*.025,...rotation.slice(1)];
+  }else if(pose==="wave"&&bone.name==="rightForearm"){
+   rotation=[rotation[0],rotation[1],rotation[2]+Math.sin(time*7)*.34];
+  }else if(pose==="reach"&&(bone.name==="rightUpperArm"||bone.name==="rightForearm")){
+   rotation=[rotation[0]+Math.sin(time*1.8)*.07,...rotation.slice(1)];
+  }else if(pose==="crouch"&&bone.name==="spine"){
+   rotation=[rotation[0]+Math.sin(time*2.5)*.018,...rotation.slice(1)];
+  }else if(pose==="startled"&&(bone.name==="leftUpperArm"||bone.name==="rightUpperArm"||bone.name==="spine")){
+   rotation=[rotation[0]+Math.sin(time*11)*.035,...rotation.slice(1)];
+  }
+  return rotation;
+ }
  function transformAt(item,time){const frames=scene.keyframes.filter(k=>k.objectId===item.id);if(!frames.length)return item;let a=frames[0],b=frames[frames.length-1];for(let i=0;i<frames.length-1;i++)if(time>=frames[i].time&&time<=frames[i+1].time){a=frames[i];b=frames[i+1];break;}if(time<=a.time)return a;if(time>=b.time)return b;const p=(time-a.time)/Math.max(.001,b.time-a.time),mix=(x,y)=>x.map((v,i)=>v+(y[i]-v)*p);return {position:mix(a.position,b.position),rotation:mix(a.rotation,b.rotation),scale:mix(a.scale,b.scale)};}
  function draw(time=0){
   if(disposed)return;gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
