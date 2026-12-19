@@ -487,7 +487,7 @@ test("multi-artifact Music and Books operations wait for every saved file before
 
 test("explicit continuation resumes saved runs across studios instead of invoking a new planner run",()=>{
  assert.match(workspace,/const explicitResumeRequest = \(/);
- assert.match(workspace,/studioId === "film" && shortContinuationAcknowledgement/);
+ assert.match(workspace,/studioId === "film" && \(shortContinuationAcknowledgement \|\| affirmativeContinuation\)/);
  assert.match(workspace,/resolveRecoverableProjectRun/);
  assert.match(workspace,/conversationId: activeConversationId/);
  assert.match(workspace,/NYX did not create a new run/);
