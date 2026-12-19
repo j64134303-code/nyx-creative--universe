@@ -603,7 +603,7 @@ export default function StudioWorkspace({
       const filmParameters = filmOperation?.parameters || {};
       const requestedDuration = Number(filmParameters.targetDuration ?? filmParameters.durationSeconds ?? filmParameters.duration);
       if (Number.isFinite(requestedDuration) && requestedDuration > 0) {
-        parameters.durationSeconds = Math.min(60, Math.max(1, requestedDuration));
+        parameters.durationSeconds = Math.min(86400, Math.max(0.25, requestedDuration));
       }
       parameters.title = parameters.title || "A Small Beginning";
     }
@@ -2994,7 +2994,7 @@ export default function StudioWorkspace({
             ? { scenePlan: studioShowcaseScenePlan }
             : {}),
           ...(Number.isFinite(requestedFilmDuration) && requestedFilmDuration > 0
-            ? { targetDuration: Math.min(3600, Math.max(0.5, requestedFilmDuration)) }
+            ? { targetDuration: Math.min(86400, Math.max(0.25, requestedFilmDuration)) }
             : {})
         };
         const nextFilmEditCommand = {
