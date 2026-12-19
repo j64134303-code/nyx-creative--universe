@@ -63,7 +63,7 @@ test("planner executor allowlist stays identical to the twelve registered worksp
  const allowlist = core.slice(start, end);
  const studios = ["film", "music", "books", "voice", "games", "marketing", "characters", "audio", "animation", "comedy", "audiobooks", "research"];
  for (const studio of studios) {
-  const routeMatch = routes.match(new RegExp(String.raw`(?:^|\\n)\\s*${studio}: \\{[\\s\\S]*?operations: \\[(.*?)\\]`, "m"));
+  const routeMatch = routes.match(new RegExp(String.raw`(?:^|\n)\s*${studio}: \{[\s\S]*?operations: \[(.*?)\]`, "m"));
   const allowedMatch = allowlist.match(new RegExp(studio + ": new Set\\(\\[(.*?)\\]\\)"));
   assert.ok(routeMatch, "missing registered route for " + studio);
   assert.ok(allowedMatch, "missing planner allowlist for " + studio);
