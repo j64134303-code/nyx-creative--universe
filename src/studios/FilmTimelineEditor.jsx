@@ -1924,11 +1924,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
   }
 
-  async function createNarrationTrack(brief, voice = narrationVoice, direction = "serious", dialogueMode = false, exactScript = false) {
+  async function createNarrationTrack(brief, voice = narrationVoice, direction = "serious", dialogueMode = false, exactScript = false, dialogueCues = []) {
     if (!onGenerateNarration || !onSaveAudio) throw new Error("NYX narration generation and project audio saving are not connected.");
-    setNarrationStatus(dialogueMode ? "Creating the two-speaker exchange and documentary narration…" : "Writing and generating the narration…");
+    setNarrationStatus(dialogueCues.length ? "Generating the directed character performances and narration…" : "Writing and generating the narration…");
     const narrationText = String(brief || "").slice(0, 3000);
-    const result = await onGenerateNarration({ ...(exactScript ? { script: narrationText } : { prompt: narrationText }), voice, direction, dialogueMode });
+    const result = await onGenerateNarration({ ...(exactScript ? { script: narrationText } : { prompt: narrationText }), voice, direction, dialogueMode: Boolean(dialogueCues.length), dialogueCues });
     if (!result?.success || !Array.isArray(result.chunks)) throw new Error("The narration service did not return a usable narration result.");
     if (result.chunks.length === 0) {
       const scriptText = String(result.script || narrationText).trim();
@@ -2012,8 +2012,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     setNarrationScript(result.script || "");
     setNarrationBrief(result.script || "");
     const partialNotice = result.partial ? " Partial voice generation: " + (result.completedSegments || result.chunks.length) + " of " + (result.totalSegments || "all") + " segments were saved. " + (result.warning || "") : "";
-    setNarrationStatus((dialogueMode
-      ? "Two distinct speakers and the documentary narration were generated, saved and added to the Dialogue track. Matching timed subtitles were added."
+    setNarrationStatus((result.dialogueMode
+      ? "Directed character dialogue and narration were generated, saved and placed at their scene cue times. Matching timed subtitles were added."
       : "Narration generated, saved to Project Files and added to the Dialogue track. Matching timed subtitles were added.") + partialNotice);
     setCaptionStatus(voiceCaptions.length + " timed dialogue/narration subtitle segments generated.");
     return result;
@@ -2641,7 +2641,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const voice = /\bfemale\b/i.test(prompt) ? "hannah" : /\b(?:austin|troy|daniel)\b/i.test(prompt) ? (prompt.match(/\b(?:austin|troy|daniel)\b/i)?.[0].toLowerCase() || "daniel") : "daniel";
         const direction = /rage|defiant|anger|determined/i.test(prompt) ? "determined" : /sad|sorrow|grief|emotional/i.test(prompt) ? "somber" : "serious";
         const suppliedScript = String(autoCommand.narrationScript || (isKenyaFilm ? kenyaNarrationScript : "")).trim();
-        createNarrationTrack(suppliedScript || String(autoCommand.prompt || ""), voice, direction, wantsDialogue, Boolean(suppliedScript))
+        createNarrationTrack(suppliedScript || String(autoCommand.prompt || ""), voice, direction, wantsDialogue, Boolean(suppliedScript), buildDirectedFilmScenePlan({ ...autoCommand, targetDuration: requestedDirectedRuntime }).dialogueCueSheet || [])
           .then(() => setMessage("Narration and timed subtitles saved to Project Files. " + (isKenyaFilm ? "NYX is still waiting for verified Kenya protest footage before assembling the picture edit." : "NYX is waiting for usable visual media before assembling the edit.")))
           .catch(error => {
             const detail = error.message || "NYX could not generate the narration.";
