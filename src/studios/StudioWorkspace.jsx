@@ -1533,7 +1533,7 @@ export default function StudioWorkspace({
 
   async function handleSubmit(event, overrideMessage) {
     event?.preventDefault?.();
-    const creatorMessage = String(overrideMessage ?? message).trim();
+    let creatorMessage = String(overrideMessage ?? message).trim();
     if ((!creatorMessage && stagedAttachments.length === 0) || loading) return;
     let conversationalIntent = null;
     if (studioId === "film" && stagedAttachments.length === 0) {
@@ -1575,7 +1575,7 @@ export default function StudioWorkspace({
       setError("NYX is still rendering your current edit. The finished video or the exact export error will appear here when rendering ends.");
       return;
     }
-    const finalCreatorMessage = creatorMessage || "Please review the attached file(s) and tell me what you can identify.";
+    let finalCreatorMessage = creatorMessage || "Please review the attached file(s) and tell me what you can identify.";
 
     setMessage("");
     setError("");
@@ -1622,6 +1622,24 @@ export default function StudioWorkspace({
         conversationalIntent.confidence >= 0.8;
       let projectForRequest = projectId;
       let createdProjectForRequest = false;
+      // A resumed conversation already knows its project even when the
+      // browser's active-project cache is empty or points at another project.
+      if (!projectForRequest && explicitResumeRequest && activeConversationId) {
+        const { data: linkedConversation, error: linkedConversationError } = await supabase
+          .from("nyx_conversations")
+          .select("project_id")
+          .eq("id", activeConversationId)
+          .maybeSingle();
+        if (linkedConversationError) {
+          throw new Error("NYX could not identify the project attached to this conversation: " + linkedConversationError.message);
+        }
+        projectForRequest = linkedConversation?.project_id || "";
+        if (projectForRequest) {
+          pendingProjectId = projectForRequest;
+          setProjectId(projectForRequest);
+          try { localStorage.setItem("nyx-active-project-id", projectForRequest); } catch {}
+        }
+      }
       if (!projectForRequest && !explicitResumeRequest) {
         const quickProject = await createUserProject({
           title: (universalMode ? "NYX Creative Project" : studio.name) + " — " + new Date().toLocaleDateString(),
@@ -1772,28 +1790,46 @@ export default function StudioWorkspace({
           }
         }
         if (!recoveredQueue) {
-          setError("No unfinished, versioned production run was found in this project. NYX did not create a new run.");
+          // The saved conversation may contain a complete creator brief even
+          // when an earlier planner pass never wrote a versioned run. In that
+          // case, start the FIRST run from that brief in the SAME project.
+          // Do not silently create another project or send "Continue" to the
+          // planner as if it were the film brief.
+          const originalFilmBrief = messages.find(item =>
+            item?.role === "user" &&
+            typeof item.content === "string" &&
+            item.content.trim().length >= 80 &&
+            /\\b(?:film|video|animated|animation|short)\\b/i.test(item.content) &&
+            /\\b(?:create|make|produce|build|generate|direct)\\b/i.test(item.content)
+          )?.content?.trim();
+          if (!originalFilmBrief) {
+            setError("No unfinished, versioned production run was found in this project, and NYX could not find the original film brief in this conversation. No new run was created.");
+            return;
+          }
+          creatorMessage = originalFilmBrief;
+          finalCreatorMessage = originalFilmBrief;
+          setError("The original film brief is saved, but its first production run was never created. NYX is starting that production in this same project now.");
+        } else {
+          setProjectAssets(recoveredAssets);
+          studioExecutionQueueRef.current = recoveredQueue;
+          setError("Resuming saved production run " + recoveredQueue.id + ". Completed work will be preserved; pending stages will continue.");
+          const rowsByExecutionId = new Map((selectedRunFullRows || []).map(row => [row.execution_id, row]));
+          for (const operation of recoveredQueue.ledgerOperations) {
+            const previousRow = rowsByExecutionId.get(operation.ledgerExecutionId);
+            if (previousRow?.production_run_id === recoveredQueue.id &&
+                previousRow.status === "dispatched" && operation.ledgerState?.status === "planned") {
+              await persistStudioLedger(recoveredQueue, operation, {
+                status: "planned",
+                error_code: "resumed_after_interruption",
+                error_message: "Recovered from an interrupted browser execution; retrying this pending stage.",
+                started_at: null,
+                finished_at: null
+              });
+            }
+          }
+          dispatchNextStudioOperation();
           return;
         }
-        setProjectAssets(recoveredAssets);
-        studioExecutionQueueRef.current = recoveredQueue;
-        setError("Resuming saved production run " + recoveredQueue.id + ". Completed work will be preserved; pending stages will continue.");
-        const rowsByExecutionId = new Map((selectedRunFullRows || []).map(row => [row.execution_id, row]));
-        for (const operation of recoveredQueue.ledgerOperations) {
-          const previousRow = rowsByExecutionId.get(operation.ledgerExecutionId);
-          if (previousRow?.production_run_id === recoveredQueue.id &&
-              previousRow.status === "dispatched" && operation.ledgerState?.status === "planned") {
-            await persistStudioLedger(recoveredQueue, operation, {
-              status: "planned",
-              error_code: "resumed_after_interruption",
-              error_message: "Recovered from an interrupted browser execution; retrying this pending stage.",
-              started_at: null,
-              finished_at: null
-            });
-          }
-        }
-        dispatchNextStudioOperation();
-        return;
       }
 
       let threadId = activeConversationId;
