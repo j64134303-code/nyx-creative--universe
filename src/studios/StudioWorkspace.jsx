@@ -2913,6 +2913,7 @@ export default function StudioWorkspace({
           characterBible: output.characterBible || videoPlanParameters.characterBible || [],
           locationBible: output.locationBible || videoPlanParameters.locationBible || [],
           propBible: output.propBible || videoPlanParameters.propBible || [],
+          aspectRatio: output.aspectRatio || videoPlanParameters.aspectRatio || undefined,
           targetDuration: Number.isFinite(videoTargetDuration) && videoTargetDuration > 0 ? videoTargetDuration : undefined,
           mode: "ai-generation"
         });
