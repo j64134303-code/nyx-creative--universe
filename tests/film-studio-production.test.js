@@ -2716,3 +2716,11 @@ test("Film animation can render a character-canon 3D rig with directed action po
   assert.match(animation, /characterDesign:dimension==="3d"\?characterDesign:null/);
   assert.doesNotMatch(animation, /This 3D renderer creates a procedural rig; it cannot yet reproduce/);
 });
+
+test("Film Foley and real-world sound effects require licensed recordings rather than synthetic noise substitutes", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /const exactMedia = request\.type === "sfx" \|\| request\.preserveExact/);
+  assert.match(editor, /if \(task\.type !== "music"\)/);
+  assert.match(editor, /will not replace a real-world sound effect or Foley recording with generic synthesized noise/);
+  assert.match(editor, /no legally reusable downloadable recording was verified; no substitute was added/);
+});
