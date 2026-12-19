@@ -7303,9 +7303,9 @@ async function handleRunwayVideoAction(
 
     if (action === "video_estimate_batch") {
       const durations = Array.isArray(body.durations) ? body.durations.map(Number) : [];
-      if (!durations.length || durations.length > 40 ||
+      if (!durations.length || durations.length > 200 ||
           durations.some(duration => !Number.isInteger(duration) || duration < 3 || duration > 30)) {
-        throw new Error("A film estimate requires between 1 and 40 directed shots, each 3 to 30 seconds long.");
+        throw new Error("A film estimate requires between 1 and 200 directed shots, each 3 to 30 seconds long.");
       }
       const sceneEstimates = durations.map((duration, index) => ({
         index,
@@ -7373,7 +7373,7 @@ async function handleRunwayVideoAction(
           title: "Kling 4.0 shot — " + String(body.sceneTitle || "Scene").slice(0, 80) + " · " + duration + "s",
           instructions: prompt,
           status: "queued",
-          sequence_no: Number.isInteger(body.sceneIndex) && Number(body.sceneIndex) >= 0 && Number(body.sceneIndex) < 40
+          sequence_no: Number.isInteger(body.sceneIndex) && Number(body.sceneIndex) >= 0 && Number(body.sceneIndex) < 200
             ? Number(body.sceneIndex) + 1 : 0,
           input_context: {
             provider: "runway", model: "kling_4", ratio, duration, approvedCredits,
@@ -7381,7 +7381,7 @@ async function handleRunwayVideoAction(
             sceneIndex: Number.isInteger(body.sceneIndex) && Number(body.sceneIndex) >= 0 && Number(body.sceneIndex) < 40 ? Number(body.sceneIndex) : null,
             sceneId: typeof body.sceneId === "string" ? body.sceneId.slice(0, 100) : null,
             sceneTitle: typeof body.sceneTitle === "string" ? body.sceneTitle.slice(0, 120) : null,
-            shotCount: Number.isInteger(body.shotCount) && Number(body.shotCount) > 0 && Number(body.shotCount) <= 40 ? Number(body.shotCount) : null
+            shotCount: Number.isInteger(body.shotCount) && Number(body.shotCount) > 0 && Number(body.shotCount) <= 200 ? Number(body.shotCount) : null
           },
           result: { status: "CREATING", estimatedCredits: expectedCredits }
         })
