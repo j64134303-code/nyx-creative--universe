@@ -238,29 +238,29 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       pendingOperations.push(operation);
       continue;
     }
-    if (getInterruptedStudioDisposition(row).action === "reconcile") {
-      const disposition = getInterruptedStudioDisposition(row);
-      if (disposition.action === "reconcile") {
-        operation.ledgerState = {
-          ...operation.ledgerState,
-          status: "failed",
-          error_code: "interrupted_output_unverified",
-          error_message: "This stage was dispatched before the browser stopped, but its final output was not verified. NYX will not repeat it automatically.",
-          finished_at: null
-        };
-        blockedOperations.push({
-          studioId: operation.studioId,
-          operation: operation.operation,
-          reason: disposition.reason
-        });
-        failedOperations.push({
-          studioId: operation.studioId,
-          operation: operation.operation,
-          reason: "interrupted_output_unverified"
-        });
-        errors.push(operation.studioId + ": output needs reconciliation before it can safely be repeated.");
-        continue;
-      }
+    const interruptedDisposition = getInterruptedStudioDisposition(row);
+    if (interruptedDisposition.action === "reconcile") {
+      operation.ledgerState = {
+        ...operation.ledgerState,
+        status: "failed",
+        error_code: "interrupted_output_unverified",
+        error_message: "This stage was dispatched before the browser stopped, but its final output was not verified. NYX will not repeat it automatically.",
+        finished_at: null
+      };
+      blockedOperations.push({
+        studioId: operation.studioId,
+        operation: operation.operation,
+        reason: interruptedDisposition.reason
+      });
+      failedOperations.push({
+        studioId: operation.studioId,
+        operation: operation.operation,
+        reason: "interrupted_output_unverified"
+      });
+      errors.push(operation.studioId + ": output needs reconciliation before it can safely be repeated.");
+      continue;
+    }
+    if (interruptedDisposition.action === "retry") {
       operation.ledgerState = {
         ...operation.ledgerState,
         status: "planned",
