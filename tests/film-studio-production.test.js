@@ -59,6 +59,9 @@ test("NYX estimates all directed shots together before any paid video generation
   assert.match(core, /durations\.length > 40/);
   assert.match(core, /estimatedCredits = sceneEstimates\.reduce/);
   assert.match(core, /approvedCredits !== expectedCredits/);
+  assert.match(core, /productionQueueId: typeof body\.queueId/);
+  assert.match(core, /sceneIndex: savedTask\.input_context\?\.sceneIndex/);
+  assert.match(core, /handoffReady: true/);
 });
 test("the Film video queue hands every saved shot to the editor in directed order", async () => {
   const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
