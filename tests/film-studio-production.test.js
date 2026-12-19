@@ -3182,3 +3182,12 @@ test("affirmative Film follow-ups recover saved production runs instead of creat
   assert.match(workspace, /const affirmativeContinuation = \/\^\(\?:yes\|yeah\|yep\|sure\|approved\|approve\|do it\|go ahead\|proceed\|complete the task\|finish it\|then do it\)/);
   assert.match(workspace, /shortContinuationAcknowledgement \|\| affirmativeContinuation/);
 });
+
+
+test("Film planning responses cannot claim a video is export-ready before the editor saves a playable MP4", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /const safePlannerResponse = studioId === "film"/);
+  assert.match(workspace, /ready\\s\+for\\s\+export/);
+  assert.match(workspace, /No rendered video has been verified or saved yet/);
+  assert.match(workspace, /content: safePlannerResponse/);
+});
