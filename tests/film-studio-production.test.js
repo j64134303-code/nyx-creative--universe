@@ -783,7 +783,7 @@ test("Film scene analysis does not consume an empty first attempt before footage
 
 test("Film soundtrack search is not hidden behind the Kenya no-footage stop", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  const noVisuals = editor.indexOf("const shouldCreateDirectedScenes = !visualAssets.length || needsDirectedSceneCoverage;");
+  const noVisuals = editor.indexOf("const shouldCreateDirectedScenes = requiresCharacterAnimation || !visualAssets.length || needsDirectedSceneCoverage;");
   const audioSearch = editor.indexOf("const wantsAudio =", noVisuals);
   const waiting = editor.indexOf("Do not consume a full-film command", noVisuals);
   assert.ok(noVisuals >= 0 && audioSearch > noVisuals && waiting > audioSearch);
