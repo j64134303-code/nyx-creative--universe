@@ -149,7 +149,7 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
      setTracks(loaded);setMixResult(mixed);setMixUrl(URL.createObjectURL(mixed.blob));
      const file=new File([mixed.blob],"nyx-audio-mix.wav",{type:"audio/wav"});
      const asset=await saveProjectAsset({projectId,studioId:"audio",file,assetType:"audio",metadata:{deliverableType:"multitrack-stereo-mix-wav",trackCount:mixed.trackCount,durationSeconds:mixed.durationSeconds,sampleRate:mixed.sampleRate,peak:mixed.peakAfter,sourceAssetIds:loaded.map(track=>track.sourceAssetId),engine:"NYX offline multitrack mixer",createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}});
-     await confirmStudioAssetHandoff(onProjectSaved, asset,execution.id);setStatus("Audio Studio mixed "+loaded.length+" assigned project track(s), rendered stereo WAV and saved the result to Project Files.");onOperationCompleted?.({studioId:"audio",operation:op.operation});
+     await confirmStudioAssetHandoff(onProjectSaved, asset,execution.id);setStatus("Audio Studio mixed "+loaded.length+" assigned project track(s), rendered stereo WAV and saved the result to Project Files.");onOperationCompleted?.({studioId:"audio",operation:op.operation,executionId:execution.id});
     }catch(err){setMixError(err.message||"NYX could not complete the requested audio mix.");setStatus("");onOperationFailed?.({studioId:"audio",operation:op.operation,error:err.message||"Audio mix failed."});}
     finally{setMixBusy(false);}
    })();
@@ -168,7 +168,7 @@ export default function AudioProductionWorkspace({projectId,onProjectSaved,onOpe
     if(!layers.length&&p.mood&&p.mood!=="neutral")layers.push(String(p.mood)+" ambience");
     const created=await createAuthenticRecording({layers,durationSeconds:nextDuration,brief:execution.message||"",executionId:execution.id,productionRunId:execution.productionRunId||null,operation:op.operation});
     setStatus("Audio Studio saved a playable WAV mixed from "+created.layers.length+" authentic licensed recording(s).");
-    onOperationCompleted?.({studioId:"audio",operation:op.operation});
+    onOperationCompleted?.({studioId:"audio",operation:op.operation,executionId:execution.id});
    }catch(err){setError(err.message||"Authentic audio production failed.");setStatus("");onOperationFailed?.({studioId:"audio",operation:op.operation,error:err.message||"Authentic audio production failed."});}
    finally{setBusy(false);}
   })();
