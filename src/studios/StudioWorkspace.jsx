@@ -2931,9 +2931,13 @@ export default function StudioWorkspace({
           ].some(value => Array.isArray(value) && value.length)
         );
         let videoPlanParameters = videoPlanOperation?.parameters || {};
+        // The creator's explicit runtime is authoritative. Planner metadata may
+        // contain a stale/default 30-second value and must never silently shorten
+        // a requested film.
+        const requestedDurationFromBrief = parseRequestedFilmDuration(creatorMessage);
         const videoTargetDuration = Number(
-          output.targetDuration || videoPlanParameters.targetDuration ||
-          videoPlanParameters.durationSeconds || parseRequestedFilmDuration(creatorMessage)
+          requestedDurationFromBrief || output.targetDuration ||
+          videoPlanParameters.targetDuration || videoPlanParameters.durationSeconds || 30
         );
         let videoScenePlan = extractFilmDirectorScenePlan(output);
         let directorValidation = validateFilmDirectorScenePlan(videoScenePlan, videoTargetDuration);
