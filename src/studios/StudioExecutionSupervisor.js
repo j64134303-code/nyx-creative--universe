@@ -29,7 +29,7 @@ export function decideSafeStudioRetry({ retryable, sideEffectsStarted, errorCode
 }
 
 export function getInterruptedStudioDisposition(row) {
-  if (String(row?.status || "") !== "dispatched") {
+  if (!["dispatched", "needs_reconciliation"].includes(String(row?.status || ""))) {
     return { action: "normal", reason: null };
   }
   if (row?.details?.supervisor?.safeToReplay === true) {
