@@ -43,7 +43,7 @@ test("semantic recovery never repeats an unchanged failed action", () => {
   };
   const result = mergeStudioSemanticReplan(queue, { mode: "create", operations: [
     { studioId: "audio", operation: "mix_audio", parameters: { assetIds: ["x"] } },
-    { studioId: "audio", operation: "mix_audio", parameters: { assetIds: ["y"] } }
+    { studioId: "audio", operation: "mix_audio", parameters: { assetIds: ["y"] }, replaces: "audio:mix_audio" }
   ] });
   assert.equal(result.operations.length, 1);
   assert.deepEqual(result.operations[0].parameters.assetIds, ["y"]);
@@ -70,4 +70,15 @@ test("semantic recovery removes satisfied dependencies and rejects dependencies 
   ] });
   assert.deepEqual(result.operations.map(item => item.studioId), ["books"]);
   assert.deepEqual(result.operations[0].dependsOn, []);
+});
+
+test("semantic recovery explicitly marks only the failed stage it replaces", () => {
+  const queue = { operations: [
+    { studioId: "audio", operation: "mix_audio", parameters: { assetIds: ["bad"] }, ledgerState: { status: "failed" } }
+  ] };
+  const result = mergeStudioSemanticReplan(queue, { mode: "create", operations: [
+    { studioId: "audio", operation: "create_sound_effect", parameters: { layers: ["rain"] }, replaces: "audio:mix_audio" }
+  ] });
+  assert.equal(result.operations.length, 1);
+  assert.deepEqual(result.supersededKeys, ["audio:mix_audio"]);
 });
