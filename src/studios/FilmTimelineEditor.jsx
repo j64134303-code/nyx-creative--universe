@@ -2661,17 +2661,42 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               ...(visualTitle ? [{ id: "nyx-native-title-" + autoCommand.id, type: "text", text: visualTitle, startAt: 0, endAt: targetDuration, x: 50, y: 43, fontSize: 64, fontWeight: "800", color: "#ffffff", shadowEnabled: true, shadowColor: "#160d24", shadowBlur: 28, motion: "fade", easing: "ease-in-out" }] : []),
               ...(visualSubtitle ? [{ id: "nyx-native-subtitle-" + autoCommand.id, type: "text", text: visualSubtitle, startAt: 0, endAt: targetDuration, x: 50, y: 53, fontSize: 28, fontWeight: "500", color: "#eee6ff", motion: "fade", easing: "ease-in-out" }] : [])
             ]);
-            const directedClips = savedScenes.map(({ scene, asset }, index) => ({
-              id: asset.id,
-              segmentId: "nyx-directed-scene-" + autoCommand.id + "-" + scene.sceneNumber,
-              start: 0,
-              end: scene.durationSeconds,
-              transition: index === 0 && !existingClips.length ? "fade" : "dissolve",
-              audioEnabled: false,
-              audioVolume: 0,
-              playbackRate: 1,
-              zoom: /push|close|portrait/i.test(scene.cameraMovement + " " + scene.shotType) ? 1.08 : /pull|wide|establishing/i.test(scene.cameraMovement + " " + scene.shotType) ? 0.94 : 1
-            }));
+            const directedClips = savedScenes.map(({ scene, asset }, index) => {
+              const camera = String(scene.cameraMovement || "").toLowerCase();
+              const shot = String(scene.shotType || "").toLowerCase();
+              const push = /push|dolly.?in|move.?in|creep.?in|approach/.test(camera);
+              const pull = /pull|dolly.?out|move.?back|retreat/.test(camera);
+              const panLeft = /pan.?left|track.?left|lateral.?left/.test(camera);
+              const panRight = /pan.?right|track.?right|lateral.?right/.test(camera);
+              const tiltUp = /tilt.?up|crane.?up/.test(camera);
+              const tiltDown = /tilt.?down|crane.?down/.test(camera);
+              const handheld = /handheld|documentary|organic.?drift/.test(camera);
+              const zoomBase = /close|portrait|detail|macro/.test(shot) ? 1.08 : /wide|establishing|extreme.?wide/.test(shot) ? 0.96 : 1;
+              const zoomFrom = push ? 1 : pull ? 1.12 : zoomBase;
+              const zoomTo = push ? 1.12 : pull ? 1 : zoomBase * (handheld ? 1.025 : 1);
+              return {
+                id: asset.id,
+                segmentId: "nyx-directed-scene-" + autoCommand.id + "-" + scene.sceneNumber,
+                start: 0,
+                end: scene.durationSeconds,
+                transition: index === 0 && !existingClips.length ? "fade" : "dissolve",
+                audioEnabled: false,
+                audioVolume: 0,
+                playbackRate: 1,
+                zoom: zoomBase,
+                directorMotion: {
+                  zoomFrom: zoomFrom / zoomBase,
+                  zoomTo: zoomTo / zoomBase,
+                  panXFrom: panLeft ? 4 : panRight ? -4 : 0,
+                  panXTo: panLeft ? -4 : panRight ? 4 : handheld ? 1.5 : 0,
+                  panYFrom: tiltUp ? 3 : tiltDown ? -3 : 0,
+                  panYTo: tiltUp ? -3 : tiltDown ? 3 : handheld ? -1 : 0,
+                  rotationFrom: 0,
+                  rotationTo: handheld ? 0.25 : 0
+                },
+                directorShot: { shotType: scene.shotType, cameraMovement: scene.cameraMovement, cameraLens: scene.cameraLens, framing: scene.framing }
+              };
+            });
             setClips([...existingClips, ...directedClips]);
             setAutoExportId(autoCommand.id);
             setMessage("NYX generated and saved " + existingClips.length + " verified source scene(s) plus " + savedScenes.length + " AI-generated cinematic scene(s), reusing character identity references and preserving the director bible across " + targetDuration + " seconds. Preparing the MP4 render…");
