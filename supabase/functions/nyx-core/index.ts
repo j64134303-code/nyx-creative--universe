@@ -8421,9 +8421,12 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
     .slice(0, 8) as Array<Record<string, unknown>> : [];
   const dialogueVoiceByCharacter = new Map<string, string>();
   const resolveDialogueVoice = (cue: Record<string, unknown>) => {
-    const explicit = safeString(cue.voice, 20).toLowerCase();
-    if (allowedVoices.includes(explicit)) return explicit;
     const characterKey = safeString(cue.characterId || cue.characterName || cue.speaker, 80).toLowerCase() || "unnamed-character";
+    const explicit = safeString(cue.voice, 20).toLowerCase();
+    if (allowedVoices.includes(explicit)) {
+      dialogueVoiceByCharacter.set(characterKey, explicit);
+      return explicit;
+    }
     const assigned = dialogueVoiceByCharacter.get(characterKey);
     if (assigned) return assigned;
     const voiceDescription = safeString(cue.voiceDescription, 120).toLowerCase();
