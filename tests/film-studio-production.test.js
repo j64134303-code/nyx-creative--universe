@@ -126,6 +126,12 @@ test("Animated Film plans require real scene-specific Animation video handoffs, 
   assert.match(animation, /p\.action\|\|p\.characterAction\|\|p\.sceneAction/);
   assert.match(animation, /deliverableType:"rendered-"\+dimension\+"-animation-webm"/);
   assert.match(editor, /asset\.asset_type === "video"/);
+  assert.match(editor, /const requiresCharacterAnimation = autoCommand\.requiresCharacterAnimation/);
+  assert.match(editor, /sceneAssets = scenePlan\.scenes\.map/);
+  assert.match(editor, /asset\.metadata\?\.sceneId/);
+  assert.match(editor, /Still images and camera moves will not be passed off as completed character animation/);
+  assert.match(animation, /sceneId:String\(execution\.plan\?\.operations/);
+  assert.match(animation, /shotId:String\(execution\.plan\?\.operations/);
 });
 
 test("Long Film creation cannot silently fall back to a generic scene template", async () => {
