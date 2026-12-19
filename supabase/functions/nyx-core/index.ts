@@ -8429,9 +8429,15 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
     direction: safeString(cue.emotion || cue.direction || direction, 24) || direction
   }));
   const dialogueMode = dialogueUnits.length > 0;
+  let narratorCursor = 0;
+  const narrationUnits = chunks.map(chunk => {
+    const startSeconds = narratorCursor;
+    narratorCursor += Math.max(0.8, chunk.split(/\\s+/).filter(Boolean).length / 2.6);
+    return { speaker: "Narrator", voice, text: chunk, startSeconds, direction };
+  });
   const speechUnits: Array<{ text: string; voice: string; speaker: string; startSeconds: number; direction: string }> = [
     ...dialogueUnits,
-    ...chunks.map(chunk => ({ speaker: "Narrator", voice, text: chunk, startSeconds: 0, direction }))
+    ...narrationUnits
   ];
   if (speechUnits.length > 30) throw new Error("NYX could not fit this narration and its dialogue cues into the speech provider supported segments.");
   const audioChunks: Array<{ index: number; text: string; speaker: string; voice: string; startSeconds: number; audioBase64: string; mimeType: string }> = [];
