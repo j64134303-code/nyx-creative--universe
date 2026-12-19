@@ -243,7 +243,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       if (disposition.action === "reconcile") {
         operation.ledgerState = {
           ...operation.ledgerState,
-          status: "needs_reconciliation",
+          status: "failed",
           error_code: "interrupted_output_unverified",
           error_message: "This stage was dispatched before the browser stopped, but its final output was not verified. NYX will not repeat it automatically.",
           finished_at: null
