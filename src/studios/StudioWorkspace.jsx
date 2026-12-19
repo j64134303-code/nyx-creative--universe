@@ -490,6 +490,7 @@ export default function StudioWorkspace({
       // planner reconsider only the remaining unmet parts of the original brief.
       // The recovery pass is bounded to one attempt per run and never replays
       // unchanged failed work or any verified saved deliverable.
+      if (queue.semanticReplanInProgress) return;
       const adaptivePlan = buildStudioAdaptivePlan(queue);
       const semanticReplanCount = Number(queue.semanticReplanCount) || 0;
       if (
@@ -499,6 +500,7 @@ export default function StudioWorkspace({
       ) {
         queue.semanticReplanCount = semanticReplanCount + 1;
         queue.semanticReplanAttempted = true;
+        queue.semanticReplanInProgress = true;
         try {
           const recoveryRequest = buildStudioSemanticReplanRequest(queue);
           const recoveryResult = await runStudioRequest({
@@ -509,6 +511,8 @@ export default function StudioWorkspace({
             projectId: queue.projectId || null,
             workspaceContext: recoveryRequest.workspaceContext
           });
+          if (studioExecutionQueueRef.current !== queue) return;
+          queue.semanticReplanInProgress = false;
           const mergedRecovery = mergeStudioSemanticReplan(
             queue,
             recoveryResult?.executionPlan,
@@ -552,6 +556,8 @@ export default function StudioWorkspace({
             queue.errors = [...(queue.errors || []), "Semantic recovery plan was rejected: " + mergedRecovery.error];
           }
         } catch (replanError) {
+          queue.semanticReplanInProgress = false;
+          if (studioExecutionQueueRef.current !== queue) return;
           const message = String(replanError?.message || replanError || "Planner unavailable").slice(0, 300);
           queue.errors = [...(queue.errors || []), "Semantic recovery unavailable: " + message];
           setError("NYX preserved the completed work, but could not safely replan the remaining stages: " + message);
@@ -3159,6 +3165,7 @@ export default function StudioWorkspace({
           originalBrief: finalCreatorMessage,
           semanticReplanCount: 0,
           semanticReplanAttempted: false,
+          semanticReplanInProgress: false,
           snapshotLedgerExecutionId: ledgerOperations[0]?.ledgerExecutionId || null,
           ledgerOperations,
           requireAllStudioOutputs: new Set(ledgerOperations.map(operation => operation.studioId)).size === 12,
