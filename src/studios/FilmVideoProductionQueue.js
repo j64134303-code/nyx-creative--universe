@@ -18,10 +18,13 @@ function shotPrompt(brief, scene, shot, index, count, bibles = {}) {
       character.emotion, character.action].filter(Boolean).join(": ");
   }).filter(Boolean).join("; ");
   const locationRef = scene.location || scene.locationId || "";
+  const locationKey = typeof locationRef === "object" ? (locationRef.id || locationRef.name || "") : locationRef;
   const locationCanonEntry = asArray(bibles.locationBible).find(item =>
-    String(item.id || item.name || "").toLowerCase() === String(locationRef).toLowerCase()
+    String(item.id || item.name || "").toLowerCase() === String(locationKey).toLowerCase()
   ) || {};
-  const locationCanon = scene.locationDescription || locationCanonEntry.description || locationCanonEntry.visualDescription || locationRef;
+  const locationCanon = scene.locationDescription ||
+    (typeof locationRef === "object" ? (locationRef.description || locationRef.visualDescription || locationRef.name) : "") ||
+    locationCanonEntry.description || locationCanonEntry.visualDescription || locationKey;
   const propEntries = asArray(scene.props).length ? asArray(scene.props) : asArray(bibles.propBible);
   const props = propEntries.map(prop => typeof prop === "string" ? prop : [prop.name, prop.description || prop.visualDescription].filter(Boolean).join(": ")).join("; ");
   const continuity = [
