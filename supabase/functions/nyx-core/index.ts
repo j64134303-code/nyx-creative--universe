@@ -8360,7 +8360,7 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
     const dialogueMode = body.dialogueMode === true;
     const systemPrompt = "You are NYX's documentary voiceover writer. Write original, fact-conscious narration for the requested film. Do not invent facts, statistics, locations, quotes or events. Use only facts stated in the brief. " +
       (dialogueMode
-        ? "Do not repeat the opening two-person exchange; NYX will record that separately. Write only the narrator's follow-on lines. "
+        ? "Do not invent or repeat character dialogue. The director-supplied character dialogue cues are rendered as separate performances. Write only narration that supports the scenes without paraphrasing dialogue. "
         : "Preserve any exact quoted line or on-screen question in the brief word-for-word in the spoken script. ") +
       "Write natural spoken sentences, emotionally expressive but not melodramatic. Return only the narration script, without headings, stage directions, bullets or production notes. Aim for 60 to 90 seconds unless the brief requests another duration.";
     const scriptPayload = {
@@ -8415,21 +8415,30 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
   const requestedVoice = typeof body.voice === "string" ? body.voice.toLowerCase() : "daniel";
   const voice = ["autumn", "diana", "hannah", "austin", "daniel", "troy"].includes(requestedVoice) ? requestedVoice : "daniel";
   const direction = typeof body.direction === "string" ? body.direction.trim().slice(0, 24) : "serious";
-  const dialogueMode = body.dialogueMode === true;
-  const speechUnits: Array<{ text: string; voice: string; speaker: string }> = [];
-  if (dialogueMode) {
-    speechUnits.push(
-      { speaker: "Interviewer", voice: "austin", text: "Why don't you support the existing government?" },
-      { speaker: "Citizen", voice: "daniel", text: "Because of this." }
-    );
-  }
-  for (const chunk of chunks) speechUnits.push({ speaker: "Narrator", voice, text: chunk });
-  if (speechUnits.length > 24) throw new Error("NYX could not fit this narration into the speech provider supported segments.");
-  const audioChunks: Array<{ index: number; text: string; speaker: string; voice: string; audioBase64: string; mimeType: string }> = [];
+  const allowedVoices = ["autumn", "diana", "hannah", "austin", "daniel", "troy"];
+  const suppliedDialogue = Array.isArray(body.dialogueCues) ? body.dialogueCues
+    .filter((item: unknown) => isPlainObject(item) && typeof item.text === "string" && safeString(item.text, 200).length > 0)
+    .slice(0, 8) as Array<Record<string, unknown>> : [];
+  const dialogueUnits = suppliedDialogue.map((cue, index) => ({
+    speaker: safeString(cue.characterName || cue.speaker, 80) || "Character " + (index + 1),
+    voice: allowedVoices.includes(safeString(cue.voice, 20).toLowerCase())
+      ? safeString(cue.voice, 20).toLowerCase()
+      : (index % 2 === 0 ? "hannah" : "daniel"),
+    text: safeString(cue.text, 200),
+    startSeconds: Math.max(0, Math.min(86400, Number(cue.startSeconds) || 0)),
+    direction: safeString(cue.emotion || cue.direction || direction, 24) || direction
+  }));
+  const dialogueMode = dialogueUnits.length > 0;
+  const speechUnits: Array<{ text: string; voice: string; speaker: string; startSeconds: number; direction: string }> = [
+    ...dialogueUnits,
+    ...chunks.map(chunk => ({ speaker: "Narrator", voice, text: chunk, startSeconds: 0, direction }))
+  ];
+  if (speechUnits.length > 30) throw new Error("NYX could not fit this narration and its dialogue cues into the speech provider supported segments.");
+  const audioChunks: Array<{ index: number; text: string; speaker: string; voice: string; startSeconds: number; audioBase64: string; mimeType: string }> = [];
   let speechWarning: string | null = null;
   for (let index = 0; index < speechUnits.length; index += 1) {
     const unit = speechUnits[index];
-    const input = "[" + direction + "] " + unit.text;
+    const input = "[" + unit.direction + "] " + unit.text;
     if (input.length > 200) throw new Error("A generated speech segment exceeds Groq's 200-character limit.");
     const speechRequest = () => fetch("https://api.groq.com/openai/v1/audio/speech", {
       method: "POST",
@@ -8459,9 +8468,10 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
       speechWarning = "Voice generation stopped at segment " + (index + 1) + " of " + speechUnits.length + " (Groq HTTP " + speechResponse.status + "). " + detail.slice(0, 180);
       // Preserve completed speech; provider limits must not erase earlier segments.
       if (audioChunks.length === 0) {
-        const scriptForCaptions = dialogueMode
-          ? "Interviewer: Why don't you support the existing government?\\nCitizen: Because of this.\\nNarrator: " + script
-          : script;
+        const scriptForCaptions = [
+          ...dialogueUnits.map(unit => unit.speaker + ": " + unit.text),
+          "Narrator: " + script
+        ].join(String.fromCharCode(10));
         return filmJsonResponse({ success: false, error: speechWarning, script: scriptForCaptions, voice, direction, dialogueMode, chunks: [], partial: true, warning: speechWarning, completedSegments: 0, totalSegments: speechUnits.length }, request);
       }
       break;
@@ -8519,13 +8529,15 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
       text: unit.text,
       speaker: unit.speaker,
       voice: unit.voice,
+      startSeconds: unit.startSeconds,
       audioBase64: bytesToBase64(audioBytes),
       mimeType: speechResponse.headers.get("content-type") || "audio/wav"
     });
   }
-  const fullScript = dialogueMode
-    ? "Interviewer: Why don't you support the existing government?\nCitizen: Because of this.\nNarrator: " + script
-    : script;
+  const fullScript = [
+    ...dialogueUnits.map(unit => unit.speaker + ": " + unit.text),
+    "Narrator: " + script
+  ].join(String.fromCharCode(10));
   return filmJsonResponse({
     success: audioChunks.length > 0,
     ...(audioChunks.length ? {} : { error: speechWarning || "Orpheus returned no usable audio." }),
