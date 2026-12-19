@@ -267,6 +267,7 @@ export function validateStudioWorkerCompletion({
       String(asset.mime_type || "").toLowerCase() !== requiredSet.mimeType ||
       Number(asset.size_bytes || 0) <= Number(requiredSet.minimumSizeBytes || 0) ||
       asset.metadata?.handoffReady !== true ||
+      asset.metadata?.playbackVerified !== true ||
       asset.metadata?.artifactValidation?.valid === false ||
       !asset.signedUrl
     ).map(asset => String(asset.id));
