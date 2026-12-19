@@ -1518,7 +1518,7 @@ test("Saved AI video is scoped into its own edit while audio preparation continu
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
-  assert.match(editor, /requestedSourceAssetIds = Array\.isArray\(autoCommand\.sourceAssetIds\)/);
+  assert.match(editor, /requestedSourceOrder = Array\.isArray\(autoCommand\.sourceAssetIds\)/);
   assert.match(editor, /if \(!autoCommand\.autoAudioWithEdit && !autoCommand\.autoDirector\) return/);
   assert.match(editor, /!autoCommand\.autoAudioWithEdit/);
   assert.match(workspace, /autoAudioWithEdit: true/);
