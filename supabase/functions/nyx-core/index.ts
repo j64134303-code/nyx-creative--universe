@@ -8870,12 +8870,12 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
   const { error: uploadError } = await admin.storage.from("nyx-project-assets").upload(storagePath, bytes, { contentType: mimeType, upsert: false });
   if (uploadError) throw new Error("The image was generated, but NYX could not save it to Project Files: " + uploadError.message);
   const { data: asset, error: recordError } = await client.from("nyx_project_assets").insert({
-    project_id: projectId, user_id: user.id, studio_id: "characters", asset_type: "image", storage_bucket: "nyx-project-assets",
+    project_id: projectId, user_id: user.id, studio_id: imageMode ? "film" : "characters", asset_type: "image", storage_bucket: "nyx-project-assets",
     storage_path: storagePath, file_name: fileName, mime_type: mimeType, size_bytes: bytes.length,
     metadata: {
-      createdBy: "nyx-character-generation-engine",
+      createdBy: imageMode ? "nyx-film-scene-image-engine" : "nyx-character-generation-engine",
       artifactContractVersion: 1,
-      ownerStudioId: "characters",
+      ownerStudioId: imageMode ? "film" : "characters",
       outputStatus: "needs_review",
       completionStatus: "completed",
       handoffReady: true,
