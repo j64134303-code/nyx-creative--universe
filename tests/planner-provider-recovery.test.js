@@ -28,10 +28,11 @@ test("planner repairs provider output that is truncated or missing the execution
  const end = core.indexOf("function buildNYXResponseData", start);
  const guard = core.slice(start, end);
  assert.match(guard, /extractJSONContent\(content\)/);
- assert.match(guard, /typeof plan\.mode !== "string"/);
- assert.match(guard, /typeof plan\.leadStudio !== "string"/);
+ assert.match(guard, /!allowedModes\.has\(plan\.mode\)/);
+ assert.match(guard, /!canonicalStudios\.has\(plan\.leadStudio\)/);
  assert.match(guard, /!Array\.isArray\(plan\.operations\)/);
- const planner = core.slice(end);
+ const plannerStart = core.indexOf("async function generateNYXStructuredResponse");
+ const planner = core.slice(plannerStart, end);
  assert.match(planner, /assertStructuredPlannerEnvelope\(result\.content\);[\s\S]*parseNYXOutput\(result\.content\)/);
  assert.match(planner, /assertStructuredPlannerEnvelope\(result\.content\);[\s\S]*parseNYXOutput\(result\.content\)/g);
 });
