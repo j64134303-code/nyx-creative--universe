@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { prepareStudioExecutionPlan } from "../src/studios/StudioExecutionPipeline.js";
+import { buildStudioSupervisorSnapshot } from "../src/studios/StudioExecutionSupervisor.js";
 
 const plan = (overrides = {}) => ({
   mode: "create",
@@ -55,4 +56,48 @@ test("planner preflight rejects dependency cycles before any operation is dispat
     ],
     supportingStudios: ["audio"]
   })), /cycle or unresolved ordering/);
+});
+
+
+test("supervisor monitor counts dispatched work as running, never complete", () => {
+  const snapshot = buildStudioSupervisorSnapshot({
+    id: "run-monitor-1",
+    ledgerOperations: [
+      { studioId: "books", operation: "write_book", ledgerExecutionId: "books-1", ledgerState: { status: "succeeded", asset_ids: ["book"], handoff_ready: true } },
+      { studioId: "film", operation: "render_video", ledgerExecutionId: "film-1", ledgerState: { status: "dispatched" } },
+      { studioId: "music", operation: "create_beat", ledgerExecutionId: "music-1", ledgerState: { status: "planned" } }
+    ]
+  });
+  assert.equal(snapshot.phase, "running");
+  assert.equal(snapshot.complete, false);
+  assert.equal(snapshot.succeeded, 1);
+  assert.equal(snapshot.running, 1);
+  assert.equal(snapshot.queued, 1);
+});
+
+test("supervisor monitor distinguishes fully successful runs from partial failures", () => {
+  const successful = buildStudioSupervisorSnapshot({
+    id: "run-ok",
+    ledgerOperations: [
+      { studioId: "music", operation: "create_beat", ledgerState: { status: "succeeded", handoff_ready: true } },
+      { studioId: "audio", operation: "mix_audio", ledgerState: { status: "succeeded", handoff_ready: true } }
+    ]
+  });
+  assert.equal(successful.phase, "complete");
+  assert.equal(successful.complete, true);
+  assert.equal(successful.requiresAttention, false);
+
+  const partial = buildStudioSupervisorSnapshot({
+    id: "run-partial",
+    ledgerOperations: [
+      { studioId: "music", operation: "create_beat", ledgerState: { status: "succeeded" } },
+      { studioId: "audio", operation: "mix_audio", ledgerState: { status: "failed", error_code: "provider_timeout" } },
+      { studioId: "film", operation: "render_video", ledgerState: { status: "skipped" } }
+    ]
+  });
+  assert.equal(partial.phase, "needs_attention");
+  assert.equal(partial.complete, true);
+  assert.equal(partial.failed, 1);
+  assert.equal(partial.skipped, 1);
+  assert.equal(partial.requiresAttention, true);
 });
