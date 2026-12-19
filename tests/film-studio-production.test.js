@@ -1568,7 +1568,7 @@ test("Film character creation generates and stores a reusable visual identity th
   assert.match(core, /CLOUDFLARE_API_TOKEN/);
   assert.match(core, /flux-2-klein-4b/);
   assert.match(core, /storage\.from\("nyx-project-assets"\)\.upload\(storagePath, bytes/);
-  assert.match(core, /createdBy: "nyx-character-generation-engine"/);
+  assert.match(core, /createdBy: imageMode \? "nyx-film-scene-image-engine" : "nyx-character-generation-engine"/);
   assert.match(core, /operation generate_character and parameters characterName, visualPrompt and characterBible/);
 });
 
@@ -2168,6 +2168,7 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
   assert.match(sceneImages, /if \(!response\.ok\)/);
   assert.match(sceneImages, /await decodedImage\.decode\(\)/);
   assert.match(sceneImages, /URL\.revokeObjectURL\(previewUrl\)/);
+  assert.ok(sceneImages.includes("/^image\\/(png|jpeg|webp|gif)$/i"));
   assert.match(sceneImages, /image\\\/(png\|jpeg\|webp\|gif)/);
   assert.doesNotMatch(editor, /createProceduralFilmVisual/);
   assert.match(sceneImages, /productionBible/);
