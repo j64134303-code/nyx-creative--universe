@@ -526,9 +526,18 @@ export default function StudioWorkspace({
               ledgerState: { status: "planned", error_code: null, error_message: null, asset_ids: [], handoff_ready: false }
             }));
             const reintroducedKeys = new Set(newLedgerOperations.map(operation => operation.studioId + ":" + operation.operation));
-            queue.failedOperations = (queue.failedOperations || []).filter(item =>
-              !reintroducedKeys.has(String(item.studioId || "") + ":" + String(item.operation || ""))
+            const supersededKeys = new Set(mergedRecovery.supersededKeys || []);
+            const supersededOperations = (queue.ledgerOperations || []).filter(operation =>
+              supersededKeys.has(operation.studioId + ":" + operation.operation)
             );
+            for (const previous of supersededOperations) {
+              const replacement = newLedgerOperations.find(operation => operation.replaces === previous.studioId + ":" + previous.operation);
+              previous.semanticReplacementId = replacement?.ledgerExecutionId || null;
+            }
+            queue.failedOperations = (queue.failedOperations || []).filter(item => {
+              const key = String(item.studioId || "") + ":" + String(item.operation || "");
+              return !reintroducedKeys.has(key) && !supersededKeys.has(key);
+            });
             queue.operations.push(...newLedgerOperations);
             queue.ledgerOperations.push(...newLedgerOperations);
             queue.baseExecution.plan = {
@@ -546,9 +555,18 @@ export default function StudioWorkspace({
               knownAssets: [...(queue.knownAssets || []), ...(queue.savedAssets || [])]
             });
             queue.productionManifest = queue.baseExecution.productionManifest;
-            await Promise.all(newLedgerOperations.map(operation =>
-              persistStudioLedger(queue, operation, { status: "planned" })
-            ));
+            await Promise.all([
+              ...supersededOperations.map(operation => persistStudioLedger(queue, operation, {
+                status: "superseded",
+                error_message: "Replaced by a new approved recovery stage: " + (operation.semanticReplacementId || "semantic recovery"),
+                finished_at: new Date().toISOString(),
+                details: {
+                  ...(operation.ledgerState?.details || {}),
+                  semanticReplacement: operation.semanticReplacementId || true
+                }
+              })),
+              ...newLedgerOperations.map(operation => persistStudioLedger(queue, operation, { status: "planned" }))
+            ]);
             dispatchNextStudioOperation();
             return;
           }
