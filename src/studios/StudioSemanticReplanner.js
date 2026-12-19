@@ -51,7 +51,7 @@ export function buildStudioSemanticReplanRequest(queue = {}) {
     "- Keep every verified saved result. Do not recreate, overwrite or duplicate successful work.",
     "- Plan only the missing work still necessary to satisfy the original creator request.",
     "- Use only registered studio operations that genuinely contribute to the request.",
-    "- A different supported operation or studio may repair a failed stage when appropriate; do not repeat the same failed operation unchanged.",
+    "- A different supported operation or studio may repair a failed stage when appropriate; do not repeat the same failed operation unchanged. If an operation replaces a failed stage, include a top-level replaces field with the exact failed stage key (studioId:operation).",
     "- Do not depend on a failed or skipped stage unless the new plan explicitly repairs it first.",
     "- Preserve independent work and avoid unnecessary collaboration.",
     "- Return a structured execution plan. If no supported work remains, return an empty operations array and explain the genuine blocker.",
@@ -86,6 +86,7 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
   const candidates = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
   const accepted = [];
   const rejected = [];
+  const supersededKeys = new Set();
   const seen = new Set();
   const maxOperations = Math.max(1, Math.min(24, Number(options.maxOperations) || 24));
   for (const candidate of candidates) {
@@ -115,6 +116,16 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
       rejected.push({ key, reason: "failed_operation_repeated_without_change" });
       continue;
     }
+    const replaces = String(candidate.replaces || "").trim();
+    if (replaces && !failedByKey.has(replaces)) {
+      rejected.push({ key, reason: "replacement_reference_not_a_failed_stage" });
+      continue;
+    }
+    if (previousFailure && replaces !== key) {
+      rejected.push({ key, reason: "replacement_must_reference_failed_stage" });
+      continue;
+    }
+    if (replaces) supersededKeys.add(replaces);
     seen.add(key);
     accepted.push({
       ...candidate,
@@ -150,9 +161,10 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
   } catch (error) {
     return {
       operations: [],
+      supersededKeys: [],
       rejected: [...rejected, ...normalized.map(item => ({ key: operationKey(item), reason: "dependency_order_invalid" }))],
       error: String(error?.message || error).slice(0, 300)
     };
   }
-  return { operations: ordered, rejected, error: null };
+  return { operations: ordered, supersededKeys: [...supersededKeys], rejected, error: null };
 }
