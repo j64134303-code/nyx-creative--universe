@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { prepareStudioExecutionPlan } from "../src/studios/StudioExecutionPipeline.js";
-import { buildStudioSupervisorSnapshot, buildStudioAdaptationDecision } from "../src/studios/StudioExecutionSupervisor.js";
+import { buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioRunReview } from "../src/studios/StudioExecutionSupervisor.js";
 
 const plan = (overrides = {}) => ({
   mode: "create",
@@ -158,4 +158,60 @@ test("supervisor does not let optional handoffs block independent operations", (
   ] }, failed, { errorCode: "provider_timeout" });
   assert.deepEqual(decision.blockedOperations, []);
   assert.deepEqual(decision.continuingOperations, ["marketing:create_campaign"]);
+});
+
+
+test("closed-loop review requires the actual saved handoff asset, not a success status alone", () => {
+  const queue = {
+    id: "run-review-1",
+    ledgerOperations: [
+      { studioId: "music", operation: "create_beat", ledgerState: { status: "succeeded", handoff_ready: true, asset_ids: ["beat-1"] } },
+      { studioId: "audio", operation: "mix_audio", ledgerState: { status: "planned", asset_ids: [] } }
+    ],
+    savedAssets: [{
+      id: "beat-1", studio_id: "music", size_bytes: 1024, mime_type: "audio/wav",
+      metadata: { handoffReady: true, artifactValidation: { valid: true } }
+    }]
+  };
+  const review = buildStudioRunReview(queue);
+  assert.equal(review.state, "in_progress");
+  assert.equal(review.verifiedStages, 1);
+  assert.deepEqual(review.pendingStages, ["audio:mix_audio"]);
+  assert.equal(review.nextAction, "continue_pending_stages");
+});
+
+test("closed-loop review flags missing, failed and unverified deliverables separately", () => {
+  const review = buildStudioRunReview({
+    id: "run-review-2",
+    ledgerOperations: [
+      { studioId: "books", operation: "write_book", ledgerState: { status: "succeeded", handoff_ready: true, asset_ids: ["missing-book"] } },
+      { studioId: "voice", operation: "generate_voice", ledgerState: { status: "failed", error_code: "provider_timeout" } },
+      { studioId: "audio", operation: "mix_audio", ledgerState: { status: "succeeded", handoff_ready: false, asset_ids: ["mix-1"] } }
+    ],
+    savedAssets: [{
+      id: "mix-1", studio_id: "audio", size_bytes: 2048, mime_type: "audio/wav",
+      metadata: { handoffReady: false, artifactValidation: { valid: true } }
+    }]
+  });
+  assert.equal(review.state, "needs_attention");
+  assert.equal(review.nextAction, "resolve_blockers_or_accept_partial_result");
+  assert.equal(review.blockers[0].errorCode, "provider_timeout");
+  assert.deepEqual(review.unverifiedStages[0].missingAssetIds, ["missing-book"]);
+  assert.equal(review.verifiedStages, 0);
+});
+
+test("supervisor snapshot carries the closed-loop run review", () => {
+  const snapshot = buildStudioSupervisorSnapshot({
+    id: "run-review-snapshot",
+    ledgerOperations: [{
+      studioId: "music", operation: "create_beat",
+      ledgerState: { status: "succeeded", handoff_ready: true, asset_ids: ["asset-1"] }
+    }],
+    savedAssets: [{
+      id: "asset-1", studio_id: "music", size_bytes: 100, mime_type: "audio/wav",
+      metadata: { handoffReady: true }
+    }]
+  });
+  assert.equal(snapshot.runReview.state, "verified_stages_complete");
+  assert.equal(snapshot.runReview.nextAction, "ready_for_final_project_review");
 });
