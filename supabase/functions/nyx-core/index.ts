@@ -7301,6 +7301,34 @@ async function handleRunwayVideoAction(
       }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    if (action === "video_estimate_batch") {
+      const durations = Array.isArray(body.durations) ? body.durations.map(Number) : [];
+      if (!durations.length || durations.length > 200 ||
+          durations.some(duration => !Number.isInteger(duration) || duration < 3 || duration > 30)) {
+        throw new Error("A film estimate requires between 1 and 200 directed shots, each 3 to 30 seconds long.");
+      }
+      const sceneEstimates = durations.map((duration, index) => ({
+        index,
+        duration,
+        estimatedCredits: runwayVideoEstimate(duration)
+      }));
+      const estimatedCredits = sceneEstimates.reduce((sum, scene) => sum + scene.estimatedCredits, 0);
+      return new Response(JSON.stringify({
+        success: true,
+        requiresConfirmation: true,
+        model: "kling_4",
+        resolution: "720p",
+        shotCount: sceneEstimates.length,
+        totalDurationSeconds: durations.reduce((sum, duration) => sum + duration, 0),
+        sceneEstimates,
+        estimatedCredits,
+        message: "Review the total cost for every directed shot. NYX will not submit any paid generation until you approve the full film estimate."
+      }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
+    }
+
     if (action === "video_generate") {
       const prompt = typeof body.promptText === "string" ? body.promptText.trim() : "";
       const duration = Number(body.duration ?? 5);
@@ -7342,11 +7370,19 @@ async function handleRunwayVideoAction(
           studio_id: "film",
           assigned_by_studio_id: "film",
           task_type: "runway_video_generation",
-          title: "Kling 4.0 shot — " + duration + "s",
+          title: "Kling 4.0 shot — " + String(body.sceneTitle || "Scene").slice(0, 80) + " · " + duration + "s",
           instructions: prompt,
           status: "queued",
-          sequence_no: 0,
-          input_context: { provider: "runway", model: "kling_4", ratio, duration, approvedCredits },
+          sequence_no: Number.isInteger(body.sceneIndex) && Number(body.sceneIndex) >= 0 && Number(body.sceneIndex) < 200
+            ? Number(body.sceneIndex) + 1 : 0,
+          input_context: {
+            provider: "runway", model: "kling_4", ratio, duration, approvedCredits,
+            productionQueueId: typeof body.queueId === "string" ? body.queueId.slice(0, 120) : null,
+            sceneIndex: Number.isInteger(body.sceneIndex) && Number(body.sceneIndex) >= 0 && Number(body.sceneIndex) < 40 ? Number(body.sceneIndex) : null,
+            sceneId: typeof body.sceneId === "string" ? body.sceneId.slice(0, 100) : null,
+            sceneTitle: typeof body.sceneTitle === "string" ? body.sceneTitle.slice(0, 120) : null,
+            shotCount: Number.isInteger(body.shotCount) && Number(body.shotCount) > 0 && Number(body.shotCount) <= 200 ? Number(body.shotCount) : null
+          },
           result: { status: "CREATING", estimatedCredits: expectedCredits }
         })
         .select("id, project_id, title, status, created_at, result")
@@ -7650,7 +7686,13 @@ async function handleRunwayVideoAction(
             runwayTaskId,
             nyxTaskId,
             visualInspectionVerdict: inspectionVerdict,
-            creatorApproved: body.creatorApproved === true
+            creatorApproved: body.creatorApproved === true,
+            productionQueueId: savedTask.input_context?.productionQueueId || null,
+            sceneIndex: savedTask.input_context?.sceneIndex ?? null,
+            sceneId: savedTask.input_context?.sceneId || null,
+            sceneTitle: savedTask.input_context?.sceneTitle || null,
+            requestedDurationSeconds: Number(savedTask.input_context?.duration) || null,
+            handoffReady: true
           }
         })
         .select("id, file_name, mime_type, size_bytes, created_at")
@@ -8360,7 +8402,7 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
     const dialogueMode = body.dialogueMode === true;
     const systemPrompt = "You are NYX's documentary voiceover writer. Write original, fact-conscious narration for the requested film. Do not invent facts, statistics, locations, quotes or events. Use only facts stated in the brief. " +
       (dialogueMode
-        ? "Do not repeat the opening two-person exchange; NYX will record that separately. Write only the narrator's follow-on lines. "
+        ? "Do not invent or repeat character dialogue. The director-supplied character dialogue cues are rendered as separate performances. Write only narration that supports the scenes without paraphrasing dialogue. "
         : "Preserve any exact quoted line or on-screen question in the brief word-for-word in the spoken script. ") +
       "Write natural spoken sentences, emotionally expressive but not melodramatic. Return only the narration script, without headings, stage directions, bullets or production notes. Aim for 60 to 90 seconds unless the brief requests another duration.";
     const scriptPayload = {
@@ -8415,21 +8457,56 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
   const requestedVoice = typeof body.voice === "string" ? body.voice.toLowerCase() : "daniel";
   const voice = ["autumn", "diana", "hannah", "austin", "daniel", "troy"].includes(requestedVoice) ? requestedVoice : "daniel";
   const direction = typeof body.direction === "string" ? body.direction.trim().slice(0, 24) : "serious";
-  const dialogueMode = body.dialogueMode === true;
-  const speechUnits: Array<{ text: string; voice: string; speaker: string }> = [];
-  if (dialogueMode) {
-    speechUnits.push(
-      { speaker: "Interviewer", voice: "austin", text: "Why don't you support the existing government?" },
-      { speaker: "Citizen", voice: "daniel", text: "Because of this." }
-    );
-  }
-  for (const chunk of chunks) speechUnits.push({ speaker: "Narrator", voice, text: chunk });
-  if (speechUnits.length > 24) throw new Error("NYX could not fit this narration into the speech provider supported segments.");
-  const audioChunks: Array<{ index: number; text: string; speaker: string; voice: string; audioBase64: string; mimeType: string }> = [];
+  const allowedVoices = ["autumn", "diana", "hannah", "austin", "daniel", "troy"];
+  const suppliedDialogue = Array.isArray(body.dialogueCues) ? body.dialogueCues
+    .filter((item: unknown) => isPlainObject(item) && typeof item.text === "string" && safeString(item.text, 200).length > 0)
+    .slice(0, 8) as Array<Record<string, unknown>> : [];
+  const dialogueVoiceByCharacter = new Map<string, string>();
+  const resolveDialogueVoice = (cue: Record<string, unknown>) => {
+    const characterKey = safeString(cue.characterId || cue.characterName || cue.speaker, 80).toLowerCase() || "unnamed-character";
+    const explicit = safeString(cue.voice, 20).toLowerCase();
+    if (allowedVoices.includes(explicit)) {
+      dialogueVoiceByCharacter.set(characterKey, explicit);
+      return explicit;
+    }
+    const assigned = dialogueVoiceByCharacter.get(characterKey);
+    if (assigned) return assigned;
+    const voiceDescription = safeString(cue.voiceDescription, 120).toLowerCase();
+    const pool = /female|woman|feminine|soprano|mezzo|alto/.test(voiceDescription)
+      ? ["hannah", "diana"]
+      : /male|man|masculine|baritone|tenor/.test(voiceDescription)
+        ? ["daniel", "austin", "troy"]
+        : ["hannah", "daniel", "diana", "austin", "troy"];
+    const stableHash = [...characterKey].reduce((sum, character) => sum + character.charCodeAt(0), 0);
+    const voice = pool[stableHash % pool.length];
+    dialogueVoiceByCharacter.set(characterKey, voice);
+    return voice;
+  };
+  const dialogueUnits = suppliedDialogue.map((cue, index) => ({
+    characterId: safeString(cue.characterId || cue.characterName || cue.speaker, 80),
+    speaker: safeString(cue.characterName || cue.speaker, 80) || "Character " + (index + 1),
+    voice: resolveDialogueVoice(cue),
+    text: safeString(cue.text, 200),
+    startSeconds: Math.max(0, Math.min(86400, Number(cue.startSeconds) || 0)),
+    direction: safeString(cue.emotion || cue.direction || direction, 24) || direction
+  }));
+  const dialogueMode = dialogueUnits.length > 0;
+  let narratorCursor = 0;
+  const narrationUnits = chunks.map(chunk => {
+    const startSeconds = narratorCursor;
+    narratorCursor += Math.max(0.8, chunk.split(/\\s+/).filter(Boolean).length / 2.6);
+    return { speaker: "Narrator", voice, text: chunk, startSeconds, direction };
+  });
+  const speechUnits: Array<{ text: string; voice: string; speaker: string; startSeconds: number; direction: string }> = [
+    ...dialogueUnits,
+    ...narrationUnits
+  ];
+  if (speechUnits.length > 30) throw new Error("NYX could not fit this narration and its dialogue cues into the speech provider supported segments.");
+  const audioChunks: Array<{ index: number; text: string; speaker: string; voice: string; startSeconds: number; audioBase64: string; mimeType: string }> = [];
   let speechWarning: string | null = null;
   for (let index = 0; index < speechUnits.length; index += 1) {
     const unit = speechUnits[index];
-    const input = "[" + direction + "] " + unit.text;
+    const input = "[" + unit.direction + "] " + unit.text;
     if (input.length > 200) throw new Error("A generated speech segment exceeds Groq's 200-character limit.");
     const speechRequest = () => fetch("https://api.groq.com/openai/v1/audio/speech", {
       method: "POST",
@@ -8459,9 +8536,10 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
       speechWarning = "Voice generation stopped at segment " + (index + 1) + " of " + speechUnits.length + " (Groq HTTP " + speechResponse.status + "). " + detail.slice(0, 180);
       // Preserve completed speech; provider limits must not erase earlier segments.
       if (audioChunks.length === 0) {
-        const scriptForCaptions = dialogueMode
-          ? "Interviewer: Why don't you support the existing government?\\nCitizen: Because of this.\\nNarrator: " + script
-          : script;
+        const scriptForCaptions = [
+          ...dialogueUnits.map(unit => unit.speaker + ": " + unit.text),
+          "Narrator: " + script
+        ].join(String.fromCharCode(10));
         return filmJsonResponse({ success: false, error: speechWarning, script: scriptForCaptions, voice, direction, dialogueMode, chunks: [], partial: true, warning: speechWarning, completedSegments: 0, totalSegments: speechUnits.length }, request);
       }
       break;
@@ -8519,13 +8597,15 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
       text: unit.text,
       speaker: unit.speaker,
       voice: unit.voice,
+      startSeconds: unit.startSeconds,
       audioBase64: bytesToBase64(audioBytes),
       mimeType: speechResponse.headers.get("content-type") || "audio/wav"
     });
   }
-  const fullScript = dialogueMode
-    ? "Interviewer: Why don't you support the existing government?\nCitizen: Because of this.\nNarrator: " + script
-    : script;
+  const fullScript = [
+    ...dialogueUnits.map(unit => unit.speaker + ": " + unit.text),
+    "Narrator: " + script
+  ].join(String.fromCharCode(10));
   return filmJsonResponse({
     success: audioChunks.length > 0,
     ...(audioChunks.length ? {} : { error: speechWarning || "Orpheus returned no usable audio." }),
@@ -8721,6 +8801,21 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
   const visualPrompt = safeString(body.prompt, 7000);
   if (visualPrompt.length < 20) throw new Error("Provide a visual description of at least 20 characters before image generation.");
   const characterBible = isPlainObject(body.characterBible) ? body.characterBible : {};
+  const sceneMetadata = imageMode && isPlainObject(body.sceneMetadata) ? body.sceneMetadata : {};
+  const sceneNumberValue = (value: unknown) => value == null || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
+  const sceneProps = Array.isArray(sceneMetadata.props)
+    ? sceneMetadata.props.map((item: unknown) => isPlainObject(item)
+      ? safeString(item.name || item.id || item.description, 120)
+      : safeString(item, 120)).filter(Boolean).slice(0, 20)
+    : [];
+  const sceneSoundCues = Array.isArray(sceneMetadata.soundCues)
+    ? sceneMetadata.soundCues.map((item: unknown) => isPlainObject(item)
+      ? { id: safeString(item.id, 80), cue: safeString(item.cue || item.name || item.description, 180), timing: safeString(item.timing, 60), priority: safeString(item.priority, 40) }
+      : { cue: safeString(item, 180) }).filter((item: { cue: string }) => item.cue).slice(0, 20)
+    : [];
+  const sceneCharacterIds = Array.isArray(sceneMetadata.characterIds)
+    ? sceneMetadata.characterIds.map((value: unknown) => safeString(value, 80)).filter(Boolean).slice(0, 12)
+    : [];
   const referenceIds = Array.isArray(body.referenceAssetIds)
     ? body.referenceAssetIds.filter((id: unknown) => typeof id === "string" && isValidUUID(id)).slice(0, 4)
     : [];
@@ -8755,7 +8850,6 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
         "Character canon (preserve exactly): " + JSON.stringify(characterBible).slice(0, 3500),
         referenceIds.length ? "Use the attached approved images as identity references. Preserve the same face, proportions, signature features and costume details." : ""
       ].filter(Boolean).join("\n");
-  form.append("prompt", prompt);
   form.append("width", String(width));
   form.append("height", String(height));
   form.append("guidance", "4");
@@ -8781,6 +8875,10 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
     form.append("input_image_" + attachedReferences, new Blob([referenceBytes], { type: mime }), "identity-reference-" + attachedReferences + (mime === "image/jpeg" ? ".jpg" : ".png"));
     attachedReferences++;
   }
+  const finalPrompt = imageMode && attachedReferences > 0
+    ? prompt + "\nUse the attached approved character identity images as strict visual references. Keep each returning character recognizably identical: same face, hair, skin tone, body proportions, signature features and wardrobe. Do not redesign or substitute them."
+    : prompt;
+  form.append("prompt", finalPrompt);
 
   const model = "@cf/black-forest-labs/flux-2-klein-4b";
   const apiUrl = "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(CLOUDFLARE_ACCOUNT_ID) + "/ai/run/" + model;
@@ -8832,12 +8930,12 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
   const { error: uploadError } = await admin.storage.from("nyx-project-assets").upload(storagePath, bytes, { contentType: mimeType, upsert: false });
   if (uploadError) throw new Error("The image was generated, but NYX could not save it to Project Files: " + uploadError.message);
   const { data: asset, error: recordError } = await client.from("nyx_project_assets").insert({
-    project_id: projectId, user_id: user.id, studio_id: "characters", asset_type: "image", storage_bucket: "nyx-project-assets",
+    project_id: projectId, user_id: user.id, studio_id: imageMode ? "film" : "characters", asset_type: "image", storage_bucket: "nyx-project-assets",
     storage_path: storagePath, file_name: fileName, mime_type: mimeType, size_bytes: bytes.length,
     metadata: {
-      createdBy: "nyx-character-generation-engine",
+      createdBy: imageMode ? "nyx-film-scene-image-engine" : "nyx-character-generation-engine",
       artifactContractVersion: 1,
-      ownerStudioId: "characters",
+      ownerStudioId: imageMode ? "film" : "characters",
       outputStatus: "needs_review",
       completionStatus: "completed",
       handoffReady: true,
@@ -8850,6 +8948,34 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
       imageMode: imageMode ? "creative" : "character-reference",
       width,
       height,
+      ...(imageMode ? {
+        sceneDirection: {
+          sceneId: safeString(sceneMetadata.sceneId, 80),
+          shotId: safeString(sceneMetadata.shotId, 80),
+          sceneNumber: sceneNumberValue(sceneMetadata.sceneNumber),
+          sceneTitle: safeString(sceneMetadata.sceneTitle, 140),
+          storyPurpose: safeString(sceneMetadata.storyPurpose, 240),
+          description: safeString(sceneMetadata.description, 700),
+          location: safeString(sceneMetadata.location, 180),
+          timeOfDay: safeString(sceneMetadata.timeOfDay, 80),
+          startSeconds: sceneNumberValue(sceneMetadata.startSeconds),
+          endSeconds: sceneNumberValue(sceneMetadata.endSeconds),
+          durationSeconds: sceneNumberValue(sceneMetadata.durationSeconds),
+          shotType: safeString(sceneMetadata.shotType, 80),
+          cameraMovement: safeString(sceneMetadata.cameraMovement, 100),
+          cameraLens: safeString(sceneMetadata.cameraLens, 80),
+          framing: safeString(sceneMetadata.framing, 220),
+          screenDirection: safeString(sceneMetadata.screenDirection, 100),
+          lighting: safeString(sceneMetadata.lighting, 180),
+          colorGrade: safeString(sceneMetadata.colorGrade, 180),
+          continuityNotes: safeString(sceneMetadata.continuityNotes, 500),
+          transitionIn: safeString(sceneMetadata.transitionIn, 80),
+          transitionOut: safeString(sceneMetadata.transitionOut, 80),
+          props: sceneProps,
+          soundCues: sceneSoundCues,
+          characterIds: sceneCharacterIds
+        }
+      } : {}),
       referenceAssetIds: referenceIds,
       attachedReferenceCount: attachedReferences,
       generatedAt: new Date().toISOString(),

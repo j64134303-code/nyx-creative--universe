@@ -2,18 +2,18 @@ import React, { useEffect, useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { getStudio } from "./StudioRegistry";
-import BookProductionWorkspace from "./BookProductionWorkspace";
-import AudiobookProductionWorkspace from "./AudiobookProductionWorkspace";
-import BeatMakerWorkspace from "./BeatMakerWorkspace";
-import GameProductionWorkspace from "./GameProductionWorkspace";
-import VoiceProductionWorkspace from "./VoiceProductionWorkspace";
-import ResearchProductionWorkspace from "./ResearchProductionWorkspace";
-import AudioProductionWorkspace from "./AudioProductionWorkspace";
-import AnimationProductionWorkspace from "./AnimationProductionWorkspace";
-import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
-import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
+const BookProductionWorkspace = React.lazy(() => import("./BookProductionWorkspace"));
+const AudiobookProductionWorkspace = React.lazy(() => import("./AudiobookProductionWorkspace"));
+const BeatMakerWorkspace = React.lazy(() => import("./BeatMakerWorkspace"));
+const GameProductionWorkspace = React.lazy(() => import("./GameProductionWorkspace"));
+const VoiceProductionWorkspace = React.lazy(() => import("./VoiceProductionWorkspace"));
+const ResearchProductionWorkspace = React.lazy(() => import("./ResearchProductionWorkspace"));
+const AudioProductionWorkspace = React.lazy(() => import("./AudioProductionWorkspace"));
+const AnimationProductionWorkspace = React.lazy(() => import("./AnimationProductionWorkspace"));
+const MarketingProductionWorkspace = React.lazy(() => import("./MarketingProductionWorkspace"));
+const ComedyProductionWorkspace = React.lazy(() => import("./ComedyProductionWorkspace"));
 import StudioDocumentWorkspace from "./StudioDocumentWorkspace";
-import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "./FilmProceduralVisuals.js";
+import { routeFilmVideoOperationToLocal, createFilmVideoGenerationFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "./FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, isStudioDocumentOperation } from "./StudioExecutionPipeline.js";
 import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioProductionContract.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
@@ -149,7 +149,7 @@ import {
 import { deleteProjectAsset, importResearchMedia, verifyResearchMediaPlayback, listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import "./studios.css";
 import MessageContent from "../components/MessageContent";
-import FilmTimelineEditor from "./FilmTimelineEditor";
+const FilmTimelineEditor = React.lazy(() => import("./FilmTimelineEditor"));
 import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
 import FilmContinuityManager from "./FilmContinuityManager";
 import { generateCharacterReference } from "./CharacterCreationEngine";
@@ -346,6 +346,7 @@ export default function StudioWorkspace({
   const [filmEditCommandStorageKey, setFilmEditCommandStorageKey] = useState("");
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
+  const filmVideoQueueAssetsRef = useRef({});
   const [studioExecution, setStudioExecution] = useState(null);
   const studioExecutionQueueRef = useRef(null);
   const activeStudioOperationRef = useRef(null);
@@ -603,9 +604,9 @@ export default function StudioWorkspace({
       const filmParameters = filmOperation?.parameters || {};
       const requestedDuration = Number(filmParameters.targetDuration ?? filmParameters.durationSeconds ?? filmParameters.duration);
       if (Number.isFinite(requestedDuration) && requestedDuration > 0) {
-        parameters.durationSeconds = Math.min(60, Math.max(1, requestedDuration));
+        parameters.durationSeconds = Math.min(86400, Math.max(0.25, requestedDuration));
       }
-      parameters.title = parameters.title || "A Small Beginning";
+      parameters.title = parameters.title || parameters.sceneTitle || parameters.projectTitle || "NYX Animation";
     }
     const upstreamAssets = selectStudioHandoffAssets(
       sourceOperation,
@@ -661,7 +662,7 @@ export default function StudioWorkspace({
         return;
       }
       parameters.chapterAudioAssetIds = voiceChapterIds;
-      parameters.title = parameters.title || "A Small Beginning";
+      parameters.title = parameters.title || parameters.projectTitle || parameters.bookTitle || "NYX Audiobook";
     }
     const operation = { ...sourceOperation, parameters };
     const executionId = queue.id + "-operation-" + queue.nextIndex;
@@ -1442,7 +1443,7 @@ export default function StudioWorkspace({
 
   async function handleCreateProject() {
     if (projectsLoading || threadLoading || loading) return;
-    const defaultTitle = studioId === "film" ? "Kenya 2024 — The Cost of the Riots" : "New creative project";
+    const defaultTitle = studioId === "film" ? "New film project" : "New creative project";
     const enteredTitle = window.prompt("Name your new project:", defaultTitle);
     if (enteredTitle === null || !enteredTitle.trim()) return;
     setProjectsLoading(true);
@@ -2110,7 +2111,7 @@ export default function StudioWorkspace({
           response: "NYX has routed your image request to Character Studio's image renderer. It will save the actual image to this project's files; no paid video service will be used."
         };
       }
-      // Generic AI-video work orders use NYX's local Film pipeline; no paid service is started.
+      // Original AI-video work orders stay on the real video-provider route; local image composition is never a substitute.
       const originalFilmBrief = buildOriginalVideoPrompt(projectHistoryMessages, creatorMessage);
       const durationBriefs = [
         ...(Array.isArray(projectHistoryMessages) ? projectHistoryMessages : []),
@@ -2152,7 +2153,7 @@ export default function StudioWorkspace({
         if (leadStudioSaveError) throw new Error("NYX could not save the selected lead studio for this project: " + leadStudioSaveError.message);
       }
       if (routedLeadStudioId === "film" && isExplicitFilmVideoCreationRequest(finalCreatorMessage) && !hasFilmTimelineOperation) {
-        const fallbackOperation = createLocalFilmVideoFallbackOperation(
+        const fallbackOperation = createFilmVideoGenerationFallbackOperation(
           originalFilmBrief || finalCreatorMessage,
           requestedBriefDuration || 30
         );
@@ -2175,7 +2176,7 @@ export default function StudioWorkspace({
             researchRequired: executionPlan?.researchRequired === true || plannedOperations.some(operation => operation.studioId === "research"),
             operations: plannedOperations
           };
-          output = { ...(output || {}), response: "NYX has added the local Film timeline operation alongside the supporting studio work. It will attempt a real MP4 export without paid video services." };
+          output = { ...(output || {}), response: "NYX has prepared an original video-generation task. Review the provider estimate before approving any paid render; no still-image substitute will be used." };
         }
       }
       if (!plannedOperations.length && /###\s*Operations|\*\*Operation:\*\*|asset:\/\//i.test(String(output?.response || ""))) {
@@ -2689,15 +2690,15 @@ export default function StudioWorkspace({
             const parameters = { ...(operation.parameters || {}) };
 
             if (operation.studioId === "audiobooks" && normalizedOperation === "assemble_audiobook") {
-              parameters.title = parameters.title || "A Small Beginning";
+              parameters.title = parameters.title || parameters.projectTitle || parameters.bookTitle || "NYX Audiobook";
             }
             if (operation.studioId === "audiobooks" && normalizedOperation === "narrate_chapter") {
               const suppliedText = String(parameters.script || parameters.text || parameters.chapterText || "").trim();
               if ((!suppliedText || /^asset:\/\//i.test(suppliedText)) && completeScriptText) {
                 parameters.script = completeScriptText.slice(0, 12000);
               }
-              parameters.title = parameters.title || "A Small Beginning — Audiobook";
-              parameters.chapterTitle = parameters.chapterTitle || "A Small Beginning";
+              parameters.title = parameters.title || parameters.projectTitle || parameters.bookTitle || "NYX Audiobook";
+              parameters.chapterTitle = parameters.chapterTitle || parameters.chapterNumber && ("Chapter " + parameters.chapterNumber) || "Chapter";
             }
             if (operation.studioId === "voice" && ["generate_voice", "direct_performance"].includes(normalizedOperation)) {
               const suppliedScript = String(parameters.script || parameters.text || parameters.narrationScript || "").trim();
@@ -2890,9 +2891,30 @@ export default function StudioWorkspace({
       setMessages(previous => [...previous, assistantMessage]);
       try { localStorage.removeItem(pendingMessageKey); } catch {}
       if (isVideoCreationRequest && studioId === "film" && projectForRequest) {
+        const videoPlanOperation = (executionPlan?.operations || []).find(operation =>
+          operation.studioId === "film" && [
+            operation.parameters?.scenePlan,
+            operation.parameters?.scenes,
+            operation.parameters?.shotList
+          ].some(value => Array.isArray(value) && value.length)
+        );
+        const videoPlanParameters = videoPlanOperation?.parameters || {};
+        const videoScenePlan = output.scenePlan || videoPlanParameters.scenePlan ||
+          videoPlanParameters.scenes || videoPlanParameters.shotList || [];
+        const videoTargetDuration = Number(
+          output.targetDuration || videoPlanParameters.targetDuration ||
+          videoPlanParameters.durationSeconds || parseRequestedFilmDuration(creatorMessage)
+        );
         setFilmVideoRequest({
           id: "film-video-" + Date.now().toString(36),
+          productionRunId: baseExecution.id,
           prompt: output.videoPrompt || creatorMessage,
+          scenePlan: videoScenePlan,
+          characterBible: output.characterBible || videoPlanParameters.characterBible || [],
+          locationBible: output.locationBible || videoPlanParameters.locationBible || [],
+          propBible: output.propBible || videoPlanParameters.propBible || [],
+          aspectRatio: output.aspectRatio || videoPlanParameters.aspectRatio || undefined,
+          targetDuration: Number.isFinite(videoTargetDuration) && videoTargetDuration > 0 ? videoTargetDuration : undefined,
           mode: "ai-generation"
         });
       }
@@ -2914,7 +2936,7 @@ export default function StudioWorkspace({
         const filmPlanParameters = filmOperations
           .reduce((combined, operation) => ({ ...combined, ...(operation.parameters || {}) }), {});
         const allowedFilmParameterKeys = [
-          "title", "subtitle", "captions", "narrationScript", "audioRequests", "audioSearchBrief", "memeOverlayRequested", "memeSearchBrief", "aspectRatio", "colour", "resolution", "outputFormat", "createVisuals", "visualSpec", "studioShowcase", "studioShowcaseSegments", "scenePlan", "sceneDirections", "storyboard", "characterBible", "characters", "characterDirections", "shotList", "directorNotes",
+          "title", "subtitle", "captions", "narrationScript", "audioRequests", "audioSearchBrief", "memeOverlayRequested", "memeSearchBrief", "aspectRatio", "colour", "resolution", "outputFormat", "createVisuals", "requiresCharacterAnimation", "visualSpec", "studioShowcase", "studioShowcaseSegments", "scenePlan", "sceneDirections", "storyboard", "characterBible", "characters", "characterDirections", "shotList", "directorNotes",
           "frameRate", "videoBitrate", "targetDuration", "clipDuration", "trimStartSeconds",
           "trimEndSeconds", "splitAtSeconds", "reorderClips", "playbackRate", "musicPlaybackRate",
           "zoom", "panX", "panY", "rotation", "blur", "fitMode", "mirrorX", "mirrorY",
@@ -2994,7 +3016,7 @@ export default function StudioWorkspace({
             ? { scenePlan: studioShowcaseScenePlan }
             : {}),
           ...(Number.isFinite(requestedFilmDuration) && requestedFilmDuration > 0
-            ? { targetDuration: Math.min(3600, Math.max(0.5, requestedFilmDuration)) }
+            ? { targetDuration: Math.min(86400, Math.max(0.25, requestedFilmDuration)) }
             : {})
         };
         const nextFilmEditCommand = {
@@ -4026,7 +4048,7 @@ export default function StudioWorkspace({
                 setProjectAssets(latest);
               }} /></FilmWorkspaceErrorBoundary>
               <FilmWorkspaceErrorBoundary label="Timeline editor">
-              <FilmTimelineEditor
+              <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><FilmTimelineEditor
                 assets={projectAssets}
                 assetsReady={!assetsLoading}
                 projectId={studioExecution?.projectId || projectId}
@@ -4111,9 +4133,20 @@ export default function StudioWorkspace({
                   setProjectAssets(refreshed);
                 }}
                 onSaveVisual={async (file, metadata) => {
-                  const saved = await saveProjectAsset({ projectId: getExecutionProjectId(), studioId: "film", file, assetType: "image", metadata });
+                  const activeProjectId = getExecutionProjectId();
+                  if (metadata?.providerAssetId) {
+                    const refreshed = await listProjectAssets({ projectId: activeProjectId });
+                    setProjectAssets(refreshed);
+                    const providerAsset = refreshed.find(asset => asset.id === metadata.providerAssetId);
+                    if (!providerAsset || providerAsset.studio_id !== "film" || providerAsset.asset_type !== "image") {
+                      throw new Error("The generated Film scene was not saved under the active Film project. NYX will not create a duplicate or add an unverified asset.");
+                    }
+                    await handleStudioProjectAssetSaved(providerAsset);
+                    return providerAsset;
+                  }
+                  const saved = await saveProjectAsset({ projectId: activeProjectId, studioId: "film", file, assetType: "image", metadata });
                   await handleStudioProjectAssetSaved(saved);
-                  const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
+                  const refreshed = await listProjectAssets({ projectId: activeProjectId });
                   setProjectAssets(refreshed);
                   return refreshed.find(asset => asset.id === saved.id) || saved;
                 }}
@@ -4220,49 +4253,49 @@ export default function StudioWorkspace({
                     }
                   }
                 }}
-              />
+              /></React.Suspense>
               </FilmWorkspaceErrorBoundary>
             </div>
           </details>
         )}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "books") && <BookProductionWorkspace
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "books") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><BookProductionWorkspace
           execution={{...studioExecution, studioId: "books"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "audiobooks") && <AudiobookProductionWorkspace
+        /></React.Suspense>}
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "audiobooks") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><AudiobookProductionWorkspace
           execution={{...studioExecution, studioId: "audiobooks"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "music") && <BeatMakerWorkspace
+        /></React.Suspense>}
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "music") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><BeatMakerWorkspace
           execution={{...studioExecution, studioId: "music"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "games") && <GameProductionWorkspace
+        /></React.Suspense>}
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "games") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><GameProductionWorkspace
           execution={{...studioExecution, studioId: "games"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "voice") && <VoiceProductionWorkspace
+        /></React.Suspense>}
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "voice") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><VoiceProductionWorkspace
           execution={{...studioExecution, studioId: "voice"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
+        /></React.Suspense>}
         <details className="nyx-universal-research" open={researchPanelOpen || studioId === "research" || Boolean(studioExecution && hasStudioExecutionOperation(studioExecution, "research"))} onToggle={event => setResearchPanelOpen(event.currentTarget.open)}>
           <summary>{studio.name} Research & Production Intelligence</summary>
-          <ResearchProductionWorkspace
+          <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><ResearchProductionWorkspace
             execution={studioExecution && hasStudioExecutionOperation(studioExecution, "research") ? { ...studioExecution, studioId: "research" } : null}
             studioId="research"
             requestingStudioId={studioExecution?.requestingStudioId || studioId}
@@ -4281,34 +4314,34 @@ export default function StudioWorkspace({
             }}
             onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.studioId === "research" ? studioExecution.id : null })}
             onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.studioId === "research" ? studioExecution.id : null })}
-          />
+          /></React.Suspense>
         </details>
-        {(studioId === "audio" || (studioExecution && hasStudioExecutionOperation(studioExecution, "audio"))) && <AudioProductionWorkspace
+        {(studioId === "audio" || (studioExecution && hasStudioExecutionOperation(studioExecution, "audio"))) && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><AudioProductionWorkspace
           execution={studioExecution && hasStudioExecutionOperation(studioExecution, "audio") ? {...studioExecution, studioId: "audio"} : null}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "animation") && <AnimationProductionWorkspace
+        /></React.Suspense>}
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "animation") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><AnimationProductionWorkspace
           execution={{...studioExecution, studioId: "animation"}}
           projectId={studioExecution?.projectId || projectId}
           projectAssets={projectAssets}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "marketing") && <MarketingProductionWorkspace
+        /></React.Suspense>}
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "marketing") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><MarketingProductionWorkspace
           execution={{...studioExecution, studioId: "marketing"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "comedy") && <ComedyProductionWorkspace
+        /></React.Suspense>}
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "comedy") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><ComedyProductionWorkspace
           execution={{...studioExecution, studioId: "comedy"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
+        /></React.Suspense>}
         {studioExecution && isStudioDocumentOperation(studioExecution.plan?.operations?.[0]) && <StudioDocumentWorkspace
           execution={studioExecution}
           projectId={studioExecution?.projectId || projectId}
@@ -4440,22 +4473,41 @@ export default function StudioWorkspace({
               request={filmVideoRequest}
               projectId={studioExecution?.projectId || projectId}
               assets={projectAssets}
-              onSaveVideo={async (savedAsset, savedDuration, savedPrompt) => {
-                const refreshed = await listProjectAssets({ projectId });
+              onSaveVideo={async (savedAsset, savedDuration, savedPrompt, sceneMeta = {}) => {
+                const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
                 setProjectAssets(refreshed);
-                if (savedAsset?.id) {
-                  const sceneBrief = String(savedPrompt || filmVideoRequest?.prompt || "").trim().slice(0, 700);
-                  setFilmEditCommand({
-                    id: "film-ai-audio-" + savedAsset.id,
-                    prompt: "Automatically complete the sound design for the newly saved AI-generated video. Add a suitable licensed instrumental soundtrack and scene-matched sound effects; keep the original scene audio if present, balance levels, use gentle fades, and mix every track into the final export. Do not invent dialogue or narration unless the scene brief requests it. Scene brief: " + sceneBrief,
-                    autoDirector: false,
-                    autoAudioOnly: false,
-                    autoAudioWithEdit: true,
-                    preserveTimeline: false,
-                    targetDuration: Math.max(3, Math.min(30, Number(savedDuration) || 15)),
-                    sourceAssetIds: [savedAsset.id]
-                  });
-                }
+                if (!savedAsset?.id) throw new Error("The generated shot was saved without a project asset ID.");
+                const queueKey = sceneMeta.queueId || savedAsset.id;
+                const previous = filmVideoQueueAssetsRef.current[queueKey] || [];
+                const nextAssets = previous.some(item => item.id === savedAsset.id)
+                  ? previous
+                  : [...previous, { id: savedAsset.id, duration: Number(savedDuration) || 0, title: sceneMeta.sceneTitle || savedPrompt || "Film shot" }];
+                filmVideoQueueAssetsRef.current[queueKey] = nextAssets;
+                if (sceneMeta.isLast !== true) return;
+                const sourceAssetIds = nextAssets.map(item => item.id);
+                const completeDuration = nextAssets.reduce((sum, item) => sum + item.duration, 0);
+                const sceneBrief = String(filmVideoRequest?.prompt || savedPrompt || "").trim().slice(0, 900);
+                const activeQueue = studioExecutionQueueRef.current;
+                const requestRunId = filmVideoRequest?.productionRunId;
+                const queueCommandMatches = Boolean(requestRunId) &&
+                  activeQueue?.projectId === getExecutionProjectId() &&
+                  activeQueue?.filmCommand?.productionRunId === requestRunId;
+                const savedCommandMatches = Boolean(requestRunId) && filmEditCommand?.productionRunId === requestRunId;
+                const pendingFilmCommand = queueCommandMatches ? activeQueue.filmCommand : savedCommandMatches ? filmEditCommand : {};
+                const finalFilmCommand = {
+                  ...pendingFilmCommand,
+                  id: "film-ai-assembly-" + queueKey,
+                  prompt: "Assemble the complete approved AI-generated moving-video shots in their directed scene order. Preserve the actual generated footage; do not replace it with still images or procedural illustrations. Build a coherent film edit with natural transitions and pacing. Complete the soundtrack using licensed music and scene-matched sound effects; preserve original clip audio where useful, balance levels and apply gentle fades. Preserve the planned dialogue, narration and subtitle instructions from the director's production command. Film brief: " + sceneBrief,
+                  autoDirector: true,
+                  autoAudioOnly: false,
+                  autoAudioWithEdit: true,
+                  preserveTimeline: false,
+                  targetDuration: Math.max(3, completeDuration),
+                  sourceAssetIds,
+                  requireVideoOnlySources: true
+                };
+                if (studioExecutionQueueRef.current) studioExecutionQueueRef.current.filmCommand = finalFilmCommand;
+                setFilmEditCommand(finalFilmCommand);
               }}
             />
           )}

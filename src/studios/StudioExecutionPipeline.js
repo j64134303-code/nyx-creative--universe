@@ -166,6 +166,25 @@ export function normalizeStudioOperationDependencies(operations) {
       else required.push(dependency);
     }
 
+    // Animated Film cannot begin timeline assembly until every scene-specific
+    // Animation render is saved. Infer this hard edge from the creator's brief,
+    // then require the Animation producer instead of trusting a prompt-only hint.
+    if (operation.studioId === "film" && ["create_timeline", "render_video", "generate_video"].includes(operation.operation)) {
+      const parameters = operation.parameters || {};
+      const animatedBrief = [
+        parameters.prompt, parameters.brief, parameters.description, parameters.style,
+        parameters.visualStyle, parameters.animationStyle, parameters.medium, parameters.format
+      ].filter(Boolean).join(" ");
+      const requiresAnimation = parameters.requiresCharacterAnimation === true ||
+        /\b(?:animated\s+(?:film|short|movie)|animation|cartoon|cgi)\b/i.test(animatedBrief);
+      if (requiresAnimation) {
+        if (!hasOperation("animation", ["create_animation"])) {
+          throw new Error("Animated Film cannot be assembled because the production plan contains no scene-specific Animation create_animation operations.");
+        }
+        required.push("animation:create_animation");
+      }
+    }
+
     // A chat planner may describe the tracks in mix_audio.parameters without
     // declaring their producer edges. Infer those edges from the operations
     // actually present in this run. They are optional for failure isolation,

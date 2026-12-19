@@ -38,7 +38,7 @@ test("direct Film exports, visuals, audio and imported footage also use the cent
 
 test("Character Studio identity references are persisted under the same universal asset contract", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
-  assert.match(core, /ownerStudioId: "characters"/);
+  assert.match(core, /ownerStudioId: imageMode \? "film" : "characters"/);
   assert.match(core, /identityReference: true/);
   assert.match(core, /completionStatus: "completed"/);
   assert.match(core, /upstreamAssetIds: referenceIds/);

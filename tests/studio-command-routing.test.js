@@ -262,10 +262,11 @@ test("Character Studio uses owner-scoped RLS for reference reads and generated a
 
 test("Animation Studio honours planner duration in the actual WebM recording and saved metadata",()=>{
  const animation=readFileSync(new URL("../src/studios/AnimationProductionWorkspace.jsx",import.meta.url),"utf8");
- assert.match(animation,/const nextDuration=Math\.max\(1,Math\.min\(30,Number\(p\.durationSeconds\|\|p\.duration\)\|\|5\)\)/);
+ assert.match(animation,/const requestedDuration=Number\(p\.durationSeconds\|\|p\.duration\)\|\|5;if\(requestedDuration>3600\)/);
  assert.match(animation,/pendingRenderDuration\.current=nextDuration/);
  assert.match(animation,/record\(seconds\)/);
  assert.match(animation,/clipDuration\*1000/);
+  assert.match(animation,/recorder\.start\(1000\)/);
  assert.match(animation,/durationSeconds:renderedDurationRef\.current/);
 });
 
@@ -411,7 +412,7 @@ test("saving a handoff signs only the new asset instead of re-signing the entire
  const handler = workspace.slice(start, end);
  assert.match(handler, /createSignedUrl\(contractAsset\.storage_path, 60 \* 10\)/);
  assert.match(handler, /refreshedAssetRecord/);
- assert.doesNotMatch(handler, /listProjectAssets\(\{ projectId: activeProjectId \}\)/);
+ assert.doesNotMatch(handler, /\.map\(asset => .*createSignedUrl/);
 });
 
 test("all twelve canonical studios resolve to their registered execution engine",()=>{
@@ -577,7 +578,10 @@ test("Film preserves dialogue awareness when Audio Studio hands off a completed 
  assert.match(film,/containsDialogue: Array\.isArray\(asset\.metadata\?\.sourceAssetIds\)/);
  assert.match(film,/\["voice", "audiobooks"\]\.includes\(source\.studio_id\)/);
  assert.match(film,/track\.type === "dialogue" \|\| track\.containsDialogue === true/);
- assert.match(film,/track\.type === "music" && hasDialogueTrack && track\.isFullMix !== true/);
+ assert.match(film,/const dialogueWindows = effectiveAudioTracks/);
+ assert.match(film,/track\.type === "music" && hasDialogueTrack && !dialogueWindows\.length && track\.isFullMix !== true/);
+ assert.match(film,/const duckLevel = level \* 0\.32/);
+ assert.match(film,/gain\.gain\.linearRampToValueAtTime\(duckLevel/);
 });
 
 

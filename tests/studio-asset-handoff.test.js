@@ -39,7 +39,8 @@ test("specialist studios execute one at a time and Film waits for confirmed save
   const assetSaveStart = workspace.indexOf("async function handleStudioProjectAssetSaved");
   const recoveryStart = workspace.indexOf("// Resume the newest interrupted production run", assetSaveStart);
   const assetSaveHandler = workspace.slice(assetSaveStart, recoveryStart);
-  assert.doesNotMatch(assetSaveHandler, /listProjectAssets\(\{ projectId: activeProjectId \}\)/);
+  assert.match(assetSaveHandler, /createSignedUrl\(contractAsset\.storage_path, 60 \* 10\)/);
+  assert.doesNotMatch(assetSaveHandler, /\.map\(asset => .*createSignedUrl/);
   assert.match(workspace, /dispatchNextStudioOperation\(\)/);
   assert.match(workspace, /studioExecutionQueueRef\.current\.filmCommand = nextFilmEditCommand/);
   assert.match(workspace, /if \(queue\.filmCommand\) \{/);

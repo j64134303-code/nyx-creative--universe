@@ -3,11 +3,255 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { inferTargetRuntime } from "../src/studios/FilmAutoDirector.js";
 import { analyzeMotionSequence } from "../src/studios/FilmMotionQuality.js";
-import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "../src/studios/FilmProceduralVisuals.js";
+import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, createFilmVideoGenerationFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "../src/studios/FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets, normalizeStudioOperationDependencies } from "../src/studios/StudioExecutionPipeline.js";
 import { buildDirectedFilmScenePlan, validateDirectedFilmScenePlan } from "../src/studios/FilmSceneDirector.js";
+import { buildFilmVideoSceneQueue } from "../src/studios/FilmVideoProductionQueue.js";
+import { buildFilmSceneImagePrompt } from "../src/studios/FilmScenePrompt.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
+test("Film video queue converts the director scene plan into separate moving-video shots", () => {
+  const queue = buildFilmVideoSceneQueue({
+    prompt: "Create a suspenseful short film about a woman receiving mysterious letters.",
+    targetDuration: 60,
+    aspectRatio: "16:9",
+    scenePlan: [
+      { id: "opening", title: "The first letter", durationSeconds: 20, description: "She opens the door and finds a letter.", characters: [{ name: "Mara", visualDescription: "Short coiled dark hair", wardrobe: "Teal sweater" }] },
+      { id: "clue", title: "The handwriting", durationSeconds: 20, shots: [
+        { id: "clue-close", durationSeconds: 10, description: "She examines the handwriting.", shotType: "close-up" },
+        { id: "clue-listen", durationSeconds: 10, description: "She hears a sound behind the door.", cameraMovement: "slow push-in" }
+      ] },
+      { id: "reveal", title: "The second letter", durationSeconds: 20, description: "A second letter appears outside." }
+    ]
+  });
+  assert.equal(queue.length, 4);
+  assert.equal(queue.reduce((sum, shot) => sum + shot.duration, 0), 60);
+  assert.ok(queue.every(shot => shot.duration >= 3 && shot.duration <= 30));
+  assert.ok(queue.every(shot => shot.prompt.includes("fully moving video footage")));
+  assert.ok(queue[0].prompt.includes("Teal sweater"));
+  assert.equal(queue[0].ratio, "1280:720");
+  assert.equal(queue[1].title, "clue-close");
+});
+
+test("Film video queue refuses to truncate long films or silently repeat oversized scenes", () => {
+  assert.throws(() => buildFilmVideoSceneQueue({
+    prompt: "Create a 60-second film.",
+    targetDuration: 60,
+    scenePlan: [{ id: "one", title: "One long scene", durationSeconds: 60, description: "A continuous action." }]
+  }), /divide longer scenes into distinct shots/);
+  assert.throws(() => buildFilmVideoSceneQueue({
+    prompt: "Create a 60-second film.",
+    targetDuration: 60
+  }), /director's scene and shot breakdown/);
+  assert.throws(() => buildFilmVideoSceneQueue({
+    prompt: "Create a short film.",
+    targetDuration: 45,
+    scenePlan: [
+      { id: "one", durationSeconds: 20, description: "First scene." },
+      { id: "two", durationSeconds: 20, description: "Second scene." }
+    ]
+  }), /shot plan totals 40 seconds/);
+});
+
+test("NYX estimates all directed shots together before any paid video generation", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /action === "video_estimate_batch"/);
+  assert.match(core, /durations\.length > 200/);
+  assert.match(core, /estimatedCredits = sceneEstimates\.reduce/);
+  assert.match(core, /approvedCredits !== expectedCredits/);
+  assert.match(core, /productionQueueId: typeof body\.queueId/);
+  assert.match(core, /sceneIndex: savedTask\.input_context\?\.sceneIndex/);
+  assert.match(core, /handoffReady: true/);
+});
+test("the Film video queue hands every saved shot to the editor in directed order", async () => {
+  const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(generator, /buildFilmVideoSceneQueue/);
+  assert.match(generator, /action: "video_estimate_batch"/);
+  assert.match(generator, /await startScene\(nextIndex\)/);
+  assert.match(generator, /isLast: sceneIndex === sceneQueue\.length - 1/);
+  assert.match(workspace, /scenePlan: videoScenePlan/);
+  assert.match(workspace, /sourceAssetIds/);
+  assert.match(editor, /requestedSourceOrder/);
+  assert.match(editor, /requestedSourceOrder \? requestedSourceOrder\.size : 24/);
+  assert.match(editor, /asset\.asset_type === "video"/);
+  assert.match(editor, /will not substitute still images or export an incomplete film/);
+  assert.match(workspace, /requireVideoOnlySources: true/);
+});
+
+
+
+test("The suspense-film benchmark is handled as a supplied brief, not a hardcoded Film template", () => {
+  const suspenseBrief = "Create a suspenseful 60-second animated short about Mara, a young woman who discovers mysterious letters outside her apartment door.";
+  const suspenseCharacter = {
+    id: "mara",
+    name: "Mara",
+    visualDescription: "A young woman with warm brown skin, short coiled dark hair, a small silver ear cuff and expressive dark eyes.",
+    wardrobe: "Deep teal knit sweater, charcoal trousers and worn house slippers.",
+    wardrobeColor: "#245b61"
+  };
+  const suspenseScenes = [
+    { id: "suspense-01", title: "An envelope at dawn", description: "Mara opens her apartment door and notices a cream envelope on the mat.", storyPurpose: "Introduce the unexplained intrusion.", durationSeconds: 12, shotType: "wide-to-medium", cameraMovement: "slow push toward the threshold", cameraLens: "35mm", framing: "Mara framed inside the doorway with the envelope visible on the mat.", lighting: "Cool dawn light from the corridor with a warm apartment practical.", location: "Apartment hallway", timeOfDay: "dawn", characters: [{ ...suspenseCharacter, action: "notices the envelope", emotion: "uneasy curiosity", blocking: "inside the doorway" }], soundCues: ["quiet apartment room tone", "soft paper rustle"] },
+    { id: "suspense-02", title: "The handwriting", description: "Mara studies the unfamiliar handwriting and hears a faint sound behind the door.", visualPrompt: "Keep the cream envelope and its red seal identical to the previous shot.", storyPurpose: "Build uncertainty and tension.", durationSeconds: 20, shotType: "close-up", cameraMovement: "restrained handheld drift", cameraLens: "85mm", framing: "The envelope fills the foreground while Mara listens in soft focus.", lighting: "Narrow window side-light with deep shadow behind the door.", location: "Apartment interior", props: ["Envelope"], timeOfDay: "morning", characters: [{ ...suspenseCharacter, action: "turns the envelope over and listens", emotion: "fear held in check" }], soundCues: ["paper handling", { cue: "single distant footstep", offsetSeconds: 5, durationSeconds: 2, timing: "after the envelope turns" }] },
+    { id: "suspense-03", title: "Someone is still there", description: "Mara looks through the peephole and sees the hallway empty, then finds a second letter.", storyPurpose: "Deliver the reveal and leave a final question.", durationSeconds: 28, shotType: "extreme close-up to wide", cameraMovement: "slow pull back", cameraLens: "50mm", framing: "Begin on the peephole, reveal Mara and the second letter in one composed frame.", lighting: "Cold hallway practicals and a faint dawn rim light.", location: "Apartment door", timeOfDay: "morning", characters: [{ ...suspenseCharacter, action: "steps back from the peephole", emotion: "shaken disbelief" }], soundCues: ["door latch", "low hallway ambience"] }
+  ];
+  const suspensePlan = buildDirectedFilmScenePlan({
+    prompt: suspenseBrief,
+    title: "The Letters",
+    targetDuration: 60,
+    aspectRatio: "16:9",
+    characterBible: [suspenseCharacter],
+    locationBible: [{ id: "apartment-interior", name: "Apartment interior", description: "A narrow old apartment with a brass door, warm wooden floorboards and a dim wall sconce." }],
+    propBible: [{ id: "envelope", name: "Envelope", description: "A cream paper envelope with a tiny dark red wax seal and slightly worn edges." }],
+    scenePlan: suspenseScenes
+  });
+  assert.equal(suspensePlan.scenes.length, 3);
+  assert.equal(suspensePlan.targetDuration, 60);
+  assert.deepEqual(suspensePlan.scenes.map(scene => scene.durationSeconds), [12, 20, 28]);
+  const suspenseFootstep = suspensePlan.soundCueSheet.find(cue => cue.cue === "single distant footstep");
+  assert.equal(suspenseFootstep.startSeconds, 17);
+  assert.equal(suspenseFootstep.endSeconds, 19);
+  assert.equal(validateDirectedFilmScenePlan(suspensePlan).valid, true);
+  const suspenseImagePrompt = buildFilmSceneImagePrompt({
+    filmBrief: suspenseBrief,
+    scene: suspensePlan.scenes[1],
+    productionBible: suspensePlan.productionBible
+  });
+  assert.match(suspenseImagePrompt, /Mara/);
+  assert.match(suspenseImagePrompt, /The handwriting/);
+  assert.match(suspenseImagePrompt, /unfamiliar handwriting/);
+  assert.match(suspenseImagePrompt, /Deep teal knit sweater/);
+  assert.match(suspenseImagePrompt, /paper handling/);
+  assert.match(suspenseImagePrompt, /brass door, warm wooden floorboards/);
+  assert.match(suspenseImagePrompt, /dark red wax seal/);
+  assert.match(suspenseImagePrompt, /identical to the previous shot/);
+
+  const musicalBrief = "Create a joyful animated musical about a tiny robot learning to dance in a floating city.";
+  const musicalCharacter = { id: "pip", name: "Pip", visualDescription: "A small brass-and-cobalt robot with round amber eyes and spring-like ankles.", wardrobe: "A bright orange scarf." };
+  const musicalPlan = buildDirectedFilmScenePlan({
+    prompt: musicalBrief,
+    targetDuration: 45,
+    characterBible: [musicalCharacter],
+    scenePlan: [{ id: "music-01", title: "First rhythm", description: "Pip hears a street drummer and tries a new dance step.", durationSeconds: 15, action: "attempts a dance step", emotion: "curious delight", shotType: "medium", cameraMovement: "gentle tracking arc", cameraLens: "40mm", framing: "Pip and the drummer share the floating plaza foreground with the city beyond.", lighting: "Golden afternoon light reflected from the brass buildings.", characters: [{ ...musicalCharacter, action: "tries a new dance step", emotion: "curious delight", dialogue: "I think I can find the rhythm." }, { id: "street-drummer", name: "Street drummer", visualDescription: "An older street musician with silver locs, a mustard jacket and a hand-painted drum.", action: "plays a welcoming rhythm", emotion: "warm encouragement", dialogue: "Listen to the beat. Let it guide you." }] }, { id: "music-02", title: "The whole city dances", description: "Neighbours join Pip on the floating plaza.", durationSeconds: 30, action: "dances with the crowd", emotion: "joyful release", shotType: "wide", cameraMovement: "crane up and pull back", cameraLens: "24mm", framing: "Pip leads a growing circle of neighbours across the floating plaza.", lighting: "Vibrant sunset glow with warm city reflections.", characters: [{ ...musicalCharacter, action: "leads the crowd in a joyful dance", emotion: "joyful release" }] }]
+  });
+  const musicalImagePrompt = buildFilmSceneImagePrompt({ filmBrief: musicalBrief, scene: musicalPlan.scenes[0], productionBible: musicalPlan.productionBible });
+  assert.equal(musicalPlan.dialogueCueSheet.length, 2);
+  assert.equal(musicalPlan.dialogueCueSheet[0].startSeconds, musicalPlan.scenes[0].startSeconds);
+  assert.ok(musicalPlan.dialogueCueSheet[1].startSeconds > musicalPlan.dialogueCueSheet[0].startSeconds, "dialogue turns in the same scene must not overlap by default");
+  assert.match(musicalImagePrompt, /floating city/);
+  assert.match(musicalImagePrompt, /Pip/);
+  assert.match(musicalImagePrompt, /street drummer/);
+  assert.doesNotMatch(musicalImagePrompt, /mysterious letters|apartment hallway|Mara/);
+});
+
+test("Film director preserves authored sound-effect offsets and durations across scenes", () => {
+  const plan = buildDirectedFilmScenePlan({
+    prompt: "A quiet mystery in an old station.",
+    targetDuration: 18,
+    scenePlan: [
+      { id: "station-arrival", title: "Arrival", description: "A train leaves the platform.", durationSeconds: 10, soundCues: ["distant train rumble"] },
+      { id: "station-latch", title: "The latch", description: "A metal latch clicks in the empty waiting room.", durationSeconds: 8, soundCues: [{ cue: "metal latch click", offsetSeconds: 4, durationSeconds: 1.5, priority: "foreground" }] }
+    ]
+  });
+  const latch = plan.soundCueSheet.find(cue => cue.cue === "metal latch click");
+  assert.equal(latch.startSeconds, 14);
+  assert.equal(latch.endSeconds, 15.5);
+  assert.equal(latch.priority, "foreground");
+});
+
+test("Film director schedules multiple character dialogue cues in natural speaking order", () => {
+  const plan = buildDirectedFilmScenePlan({
+    prompt: "A tense conversation in a quiet train station.",
+    targetDuration: 24,
+    characterBible: [
+      { id: "aya", name: "Aya", visualDescription: "A woman in a rust coat." },
+      { id: "noah", name: "Noah", visualDescription: "A man in a grey jacket." }
+    ],
+    scenePlan: [{
+      id: "station-conversation",
+      title: "Last train",
+      description: "Aya and Noah speak before the last train arrives.",
+      durationSeconds: 24,
+      characters: [
+        { id: "aya", name: "Aya", dialogue: "You said you would come back before the last train.", emotion: "hurt" },
+        { id: "noah", name: "Noah", dialogue: "I tried, but I was afraid to tell you what happened.", emotion: "regret" }
+      ]
+    }]
+  });
+  assert.equal(plan.dialogueCueSheet.length, 2);
+  assert.equal(plan.dialogueCueSheet[0].startSeconds, 0);
+  assert.ok(plan.dialogueCueSheet[1].startSeconds > plan.dialogueCueSheet[0].startSeconds);
+  assert.ok(plan.dialogueCueSheet.every(cue => cue.sceneId === "station-conversation"));
+});
+
+test("Animated Film timeline has a hard dependency on every scene Animation render", () => {
+  const operations = normalizeStudioOperationDependencies([
+    { studioId: "film", operation: "create_timeline", parameters: { prompt: "Create an animated short film about a fox." } },
+    { studioId: "animation", operation: "create_animation", parameters: { sceneId: "fox-arrives" } },
+    { studioId: "animation", operation: "create_animation", parameters: { sceneId: "fox-finds-home" } }
+  ]);
+  const film = operations.find(item => item.studioId === "film");
+  assert.ok(film.dependsOn.includes("animation:create_animation"));
+  const ordered = orderStudioOperations(operations);
+  const filmIndex = ordered.findIndex(item => item.studioId === "film");
+  assert.ok(ordered.slice(0, filmIndex).filter(item => item.studioId === "animation").length === 2);
+  assert.throws(() => normalizeStudioOperationDependencies([
+    { studioId: "film", operation: "create_timeline", parameters: { prompt: "Create an animated short film." } }
+  ]), /no scene-specific Animation create_animation operations/);
+  const ordinaryFilm = normalizeStudioOperationDependencies([
+    { studioId: "film", operation: "create_timeline", parameters: { prompt: "Edit a live-action travel film." } }
+  ])[0];
+  assert.ok(!ordinaryFilm.dependsOn.includes("animation:create_animation"));
+});
+
+test("Animated Film plans require real scene-specific Animation video handoffs, not camera moves over stills", async () => {
+  const engine = await read("../src/studios/StudioEngine.js");
+  const animation = await read("../src/studios/AnimationProductionWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(engine, /ANIMATED FILM EXECUTION/);
+  assert.match(engine, /camera movement over a still image is not a substitute for character animation/);
+  assert.match(engine, /scene-specific Animation studio create_animation operation/);
+  assert.match(engine, /Film create_timeline operation depend on every required Animation scene operation/);
+  assert.match(engine, /requiresCharacterAnimation=true/);
+  assert.match(engine, /dimension 3D when articulated character motion is required/);
+  assert.match(animation, /p\.requiresCharacterAnimation===true/);
+  assert.match(workspace, /"createVisuals", "requiresCharacterAnimation", "visualSpec"/);
+  assert.match(engine, /natural scene duration, visible action, stable character IDs, full character bible/);
+  assert.match(animation, /p\.durationSeconds\|\|p\.duration/);
+  assert.match(animation, /p\.characterBible/);
+  assert.match(animation, /p\.action\|\|p\.characterAction\|\|p\.sceneAction/);
+  assert.match(animation, /deliverableType:"rendered-"\+dimension\+"-animation-webm"/);
+  assert.match(editor, /asset\.asset_type === "video"/);
+  assert.match(editor, /const requiresCharacterAnimation = autoCommand\.requiresCharacterAnimation/);
+  assert.match(editor, /sceneAssets = scenePlan\.scenes\.map/);
+  assert.match(editor, /asset\.metadata\?\.sceneId/);
+  assert.match(editor, /Still images and camera moves will not be passed off as completed character animation/);
+  assert.match(animation, /sceneId:String\(execution\.plan\?\.operations/);
+  assert.match(animation, /shotId:String\(execution\.plan\?\.operations/);
+});
+
+test("Long Film creation cannot silently fall back to a generic scene template", async () => {
+  const engine = await read("../src/studios/StudioEngine.js");
+  const director = await read("../src/studios/FilmSceneDirector.js");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(engine, /STORY-SPECIFIC SCENE PLAN/);
+  assert.match(engine, /do not reuse a fixed five-beat sequence/);
+  assert.match(editor, /requireStorySpecificPlan: requiresCharacterAnimation || \(autoCommand\.autoDirector === true && autoCommand\.createVisuals === true\)/);
+  assert.match(director, /requireStorySpecificPlan === true && !supplied\.length/);
+  assert.throws(() => buildDirectedFilmScenePlan({
+    autoDirector: true,
+    requireStorySpecificPlan: true,
+    targetDuration: 60,
+    prompt: "Create a 60-second original narrative film."
+  }), /No generic template will be substituted/);
+  assert.throws(() => buildDirectedFilmScenePlan({ requireStorySpecificPlan: true, targetDuration: 15, scenePlan: [{ title: "A scene", durationSeconds: 15 }], prompt: "Create a 15-second original short." }), /incomplete story-specific plan/, "an incomplete short-film plan must not receive generic shot defaults");
+  assert.throws(() => buildDirectedFilmScenePlan({ requireStorySpecificPlan: true, targetDuration: 15, scenePlan: [{ title: "A scene", storyPurpose: "Introduce the hero", description: "A hero enters a quiet courtyard.", shotType: "wide", cameraMovement: "slow push-in", cameraLens: "35mm", framing: "Hero enters from frame left.", lighting: "soft morning side light", durationSeconds: 15, characters: [{ id: "hero", name: "Hero", action: "walks into the courtyard", emotion: "cautious curiosity" }] }], prompt: "Create a 15-second original short." }), /visual identity canon/, "cast members need actual identity details, not just names");
+  const landscapeOnly = buildDirectedFilmScenePlan({ requireStorySpecificPlan: true, targetDuration: 10, scenePlan: [{ title: "An empty valley", storyPurpose: "Establish isolation", description: "A broad empty valley sits beneath gathering storm clouds.", shotType: "extreme wide", cameraMovement: "slow lateral pan", cameraLens: "24mm", framing: "The empty valley fills the frame with the horizon high.", lighting: "Heavy storm light with a thin break of sun.", durationSeconds: 10 }] });
+  assert.equal(landscapeOnly.scenes[0].characters.length, 0, "a scene without a cast must stay empty rather than gaining a generic lead");
+  assert.throws(() => buildDirectedFilmScenePlan({ requireStorySpecificPlan: true, targetDuration: 15, prompt: "Create a 15-second original short." }), /No generic template will be substituted/, "short original films also require their own story plan");
+});
 
 test("studio execution respects declared dependencies instead of only fixed studio order", () => {
   const operations = [
@@ -79,29 +323,46 @@ test("NYX CORE retries prose or studio-roster responses as executable work order
   assert.match(core, /productionStatus: "requires_service"/);
 });
 
-test("an empty planner response still routes explicit Film video creation to the local timeline", async () => {
+test("an empty planner response still routes explicit Film video creation to the real video generator", async () => {
   assert.equal(isExplicitFilmVideoCreationRequest("Create a 5-second video titled NYX test"), true);
   assert.equal(isExplicitFilmVideoCreationRequest("Why is video production failing?"), false);
-  const operation = createLocalFilmVideoFallbackOperation('Create a 5-second vertical 9:16 video titled “NYX — MP4 TEST”');
+  const operation = createFilmVideoGenerationFallbackOperation('Create a 60-second vertical 9:16 video titled “NYX — VIDEO TEST”');
   assert.equal(operation.studioId, "film");
-  assert.equal(operation.operation, "create_timeline");
-  assert.equal(operation.parameters.targetDuration, 5);
+  assert.equal(operation.operation, "generate_video");
+  assert.equal(operation.parameters.requestedDurationSeconds, 60);
+  assert.equal(operation.parameters.durationSeconds, 30);
   assert.equal(operation.parameters.aspectRatio, "9:16");
-  assert.equal(operation.parameters.outputFormat, "mp4");
-  assert.equal(operation.parameters.createVisuals, true);
-  assert.equal(createLocalFilmVideoFallbackOperation(""), null);
+  assert.equal(createFilmVideoGenerationFallbackOperation(""), null);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.ok(workspace.includes('routedLeadStudioId === "film" && isExplicitFilmVideoCreationRequest(finalCreatorMessage) && !hasFilmTimelineOperation'));
   assert.ok(workspace.includes("plannedOperations = [...plannedOperations, fallbackOperation]"));
   assert.ok(workspace.includes('["create_timeline", "generate_video"].includes(operation.operation)'));
-  assert.match(workspace, /createLocalFilmVideoFallbackOperation\([\s\S]{0,120}originalFilmBrief \|\| finalCreatorMessage/);
+  assert.match(workspace, /createFilmVideoGenerationFallbackOperation\([\s\S]{0,120}originalFilmBrief \|\| finalCreatorMessage/);
   assert.match(workspace, /mode: "create",[\s\S]{0,80}leadStudio: "film"/);
+  const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
+  assert.match(generator, /setGeneratedPrompt\(scene\.prompt\)/);
+  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, generatedPrompt \|\| prompt, \{/);
+});
+
+test("specialist production workspaces load on demand instead of inflating the initial studio bundle", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const lazyComponents = [
+    "BookProductionWorkspace", "AudiobookProductionWorkspace", "BeatMakerWorkspace",
+    "GameProductionWorkspace", "VoiceProductionWorkspace", "ResearchProductionWorkspace",
+    "AudioProductionWorkspace", "AnimationProductionWorkspace", "MarketingProductionWorkspace",
+    "ComedyProductionWorkspace", "FilmTimelineEditor"
+  ];
+  for (const component of lazyComponents) {
+    assert.match(workspace, new RegExp("const " + component + " = React\\.lazy\\(\\(\\) => import\\("));
+  }
+  assert.match(workspace, /<React\.Suspense fallback=\{<div className="nyx-workspace-loading"/);
+  assert.match(workspace, /<FilmTimelineEditor[\s\S]*?autoCommand=\{filmEditCommand\}/);
 });
 
 test("Film Studio mounts footage retrieval and the conversational timeline editor", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /import VideoRetrievalEngine from "\.\/VideoRetrievalEngine"/);
-  assert.match(workspace, /import FilmTimelineEditor from "\.\/FilmTimelineEditor"/);
+  assert.match(workspace, /const FilmTimelineEditor = React\.lazy\(\(\) => import\("\.\/FilmTimelineEditor"\)\);/);
   assert.match(workspace, /className="nyx-film-production-workspace"/);
   assert.match(workspace, /Production workspace[\s\S]*Footage · storyboard · editing · sound · subtitles · export/);
   assert.ok(workspace.indexOf('className="nyx-film-production-workspace"') < workspace.indexOf('<section className="nyx-chat-scroll">'), "the optional production workspace must sit within the studio above the conversation, without replacing it");
@@ -260,7 +521,7 @@ test("Film chat commands control framing, transforms, and export rendering", asy
   for (const key of ["zoom", "panX", "panY", "rotation", "fitMode", "mirrorX", "mirrorY"]) assert.ok(workspace.includes('"'+key+'"'));
   assert.match(editor, /zoom: autoCommand\.autoReframe \? Math\.max/);
   assert.match(editor, /panX: autoCommand\.panX \|\| 0/);
-  assert.match(editor, /ctx\.rotate\(\(Number\(clip\.rotation\)/);
+  assert.ok(editor.includes("ctx.rotate(((Number(clip.rotation)"));
   assert.match(editor, /clip\.fitMode === "contain"/);
   assert.match(editor, /clip\.mirrorX \? -1 : 1/);
   assert.match(editor, /clip\.blur/);
@@ -288,7 +549,7 @@ test("Direct Film timeline edits use the shared NYX CORE controller before edito
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const coreCall = workspace.indexOf("const coreFilmResponse = await runStudioRequest(");
   const planRead = workspace.indexOf("let executionPlan = coreFilmResponse?.executionPlan", coreCall);
-  const editorDispatch = workspace.indexOf("setFilmEditCommand({", planRead);
+  const editorDispatch = workspace.indexOf("setFilmEditCommand(nextFilmEditCommand)", planRead);
   assert.ok(coreCall >= 0 && planRead > coreCall && editorDispatch > planRead);
   assert.match(workspace.slice(coreCall, planRead), /history: projectHistoryMessages/);
   assert.match(workspace.slice(coreCall, planRead), /projectId: projectForRequest \|\| null/);
@@ -353,7 +614,7 @@ test("Film narration captions survive WAV timing decode issues and automatic scr
   assert.match(editor, /In June 2024, a generation took to the streets/);
   assert.doesNotMatch(editor, /const kenyaNarrationScript = "Interviewer:/);
   assert.doesNotMatch(editor, /const kenyaNarrationScript = "[^"]*I’m sorry/);
-  assert.match(editor, /createNarrationTrack\(suppliedScript \|\| String\(autoCommand\.prompt \|\| ""\), voice, direction, wantsDialogue, Boolean\(suppliedScript\)\)/);
+  assert.match(editor, /createNarrationTrack\(suppliedScript \|\| String\(autoCommand\.prompt \|\| ""\), voice, direction, wantsDialogue, Boolean\(suppliedScript\), buildDirectedFilmScenePlan\(\{ \.\.\.autoCommand, requireStorySpecificPlan: requiresCharacterAnimation || \(autoCommand\.autoDirector === true && autoCommand\.createVisuals === true\), targetDuration: requestedDirectedRuntime \}\)\.dialogueCueSheet \|\| \[\]\)/);
 });
 
 test("Automatic Film polish removes duplicate text and corrects music-track classification", async () => {
@@ -386,6 +647,10 @@ test("Film automatic audio mix deduplicates repeated files and classifies piano 
   assert.match(editor, /piano\|soundscape\|soundtrack\|instrumental music\|cinematic score/);
   assert.match(editor, /nyx-generated-dialogue-and-narration/);
   assert.match(editor, /const key = name \+ "\|" \+ track\.type/);
+  assert.match(editor, /dialogueCueRanges: voiceCaptions\.map/);
+  assert.match(editor, /Array\.isArray\(track\.dialogueCueRanges\)/);
+  assert.match(editor, /track\.dialogueCueRanges\.map\(range =>/);
+  assert.match(editor, /const duckLevel = level \* 0\.32/);
 });
 
 test("Kenya Finance Bill export refuses to mislabel clips without matching source evidence", async () => {
@@ -633,7 +898,7 @@ test("Film scene analysis does not consume an empty first attempt before footage
 
 test("Film soundtrack search is not hidden behind the Kenya no-footage stop", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  const noVisuals = editor.indexOf("const shouldCreateDirectedScenes = !visualAssets.length || needsDirectedSceneCoverage;");
+  const noVisuals = editor.indexOf("const shouldCreateDirectedScenes = requiresCharacterAnimation || !visualAssets.length || needsDirectedSceneCoverage;");
   const audioSearch = editor.indexOf("const wantsAudio =", noVisuals);
   const waiting = editor.indexOf("Do not consume a full-film command", noVisuals);
   assert.ok(noVisuals >= 0 && audioSearch > noVisuals && waiting > audioSearch);
@@ -719,6 +984,9 @@ test("automatic soundtrack discovery uses structured creator intent and licensed
   assert.match(editor, /composeOriginalFallback/);
   assert.match(editor, /page_size: "20"/);
   assert.match(editor, /importOpenverseAudio\(candidate, task\.type, task\.startAt \|\| 0/);
+  assert.match(editor, /outPoint: Number\(requestedDuration\) > 0/);
+  assert.match(editor, /task\.durationSeconds\);/);
+  assert.match(editor, /const dialogueDuration = voiceCaptions\.reduce/);
   assert.doesNotMatch(editor, /const moodTerms = \[/);
 });
 
@@ -791,8 +1059,28 @@ test("Voice narration segment budget supports the full 3,000-character script li
   assert.match(core, /script\.length > 3000/);
   assert.match(core, /splitNarrationText\(script, 150\)/);
   assert.match(core, /chunks\.length > 22/);
-  assert.match(core, /speechUnits\.length > 24/);
+  assert.match(core, /speechUnits\.length > 30/);
   assert.match(core, /input\.length > 200/);
+});
+
+test("Film dialogue is generated from scene cues and audio/captions retain scene timecodes", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(core, /Array\.isArray\(body\.dialogueCues\)/);
+  assert.match(core, /startSeconds: Math\.max\(0, Math\.min\(86400/);
+  assert.match(core, /startSeconds: unit\.startSeconds/);
+  assert.match(core, /dialogueVoiceByCharacter/);
+  assert.match(core, /dialogueVoiceByCharacter\.set\(characterKey, explicit\)/);
+  assert.match(core, /resolveDialogueVoice\(cue\)/);
+  assert.match(core, /cue\.characterId \|\| cue\.characterName/);
+  assert.doesNotMatch(core, /index % 2 === 0 \? "hannah" : "daniel"/);
+  assert.match(core, /director-supplied character dialogue cues/);
+  assert.doesNotMatch(core, /Why don't you support the existing government/);
+  assert.match(editor, /dialogueCues = \[\]/);
+  assert.match(editor, /dialogueCues \}\);/);
+  assert.match(editor, /const requested = Number\(chunk\.startSeconds\)/);
+  assert.match(editor, /start: cueStart/);
+  assert.match(editor, /startAt: 0/);
 });
 
 test("Groq voice rate limits preserve the written script and completed speech segments", async () => {
@@ -1214,8 +1502,8 @@ test("Original AI-video generation sends one deduplicated brief within Kling's 1
   assert.match(workspace, /buildOriginalVideoPrompt\(projectHistoryMessages, creatorMessage\)/);
   assert.match(workspace, /latestBrief\.slice\(0, 1000\)/);
   assert.doesNotMatch(workspace, /\.join\("\\n\\n"\)\.slice\(-16000\)/);
-  assert.match(generator, /const approvedPrompt = String\(prompt \|\| request\?\.prompt \|\| ""\)\.trim\(\)\.slice\(0, 1000\)/);
-  assert.match(generator, /promptText: approvedPrompt/);
+  assert.match(generator, /promptText: scene\.prompt/);
+  assert.match(generator, /promptText: scene\.prompt/);
   assert.match(core, /Kling accepts up to 1,000/);
 });
 
@@ -1227,21 +1515,21 @@ test("Every auto-directed film starts music and scene-audio discovery by default
   assert.match(editor, /audioSearchBrief/);
   assert.match(editor, /scene-matched sound effects and field recordings/);
   assert.match(editor, /composeOriginalFallback/);
-  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, approvedPrompt\)/);
+  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, generatedPrompt \|\| prompt, \{/);
   assert.match(workspace, /autoAudioWithEdit: true/);
-  assert.match(workspace, /Automatically complete the sound design for the newly saved AI-generated video/);
+  assert.match(workspace, /Assemble the complete approved AI-generated moving-video shots/);
 });
 
 test("Saved AI video is scoped into its own edit while audio preparation continues into assembly", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
-  assert.match(editor, /requestedSourceAssetIds = Array\.isArray\(autoCommand\.sourceAssetIds\)/);
+  assert.match(editor, /requestedSourceOrder = Array\.isArray\(autoCommand\.sourceAssetIds\)/);
   assert.match(editor, /if \(!autoCommand\.autoAudioWithEdit && !autoCommand\.autoDirector\) return/);
   assert.match(editor, /!autoCommand\.autoAudioWithEdit/);
   assert.match(workspace, /autoAudioWithEdit: true/);
-  assert.match(workspace, /sourceAssetIds: \[savedAsset\.id\]/);
-  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, approvedPrompt\)/);
+  assert.match(workspace, /sourceAssetIds/);
+  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, generatedPrompt \|\| prompt, \{/);
 });
 
 test("Film export refuses a silent or missing soundtrack when automatic sound design is required", async () => {
@@ -1254,7 +1542,7 @@ test("Film export refuses a silent or missing soundtrack when automatic sound de
 
 test("AI-video follow-on sound design selects the exact saved source before archive relevance filters", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  const sourceSelection = editor.indexOf("const requestedSourceAssetIds = Array.isArray(autoCommand.sourceAssetIds)");
+  const sourceSelection = editor.indexOf("const requestedSourceOrder = Array.isArray(autoCommand.sourceAssetIds)");
   const visualSelection = editor.indexOf("const allVisualAssets = assets", sourceSelection);
   const laterScope = editor.indexOf("const scopedDurationReadyAssets", visualSelection);
   assert.ok(sourceSelection >= 0 && visualSelection > sourceSelection && laterScope > visualSelection);
@@ -1361,7 +1649,7 @@ test("Automatic full-film export requires music and only requires separate sound
 
 test("Automatic sound tracks are tied to the current production command and import through NYX CORE", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(editor, /async function importOpenverseAudio\(item, requestedType = "music", startAt = 0, playbackRate = 1, autoCommandId = ""\)/);
+  assert.match(editor, /async function importOpenverseAudio\(item, requestedType = "music", startAt = 0, playbackRate = 1, autoCommandId = "", requestedDuration = null\)/);
   assert.match(editor, /onImportAudio\(item\)/);
   assert.match(editor, /autoCommandId: autoCommandId \|\| null/);
   assert.match(editor, /importOpenverseAudio\(candidate, task\.type, task\.startAt \|\| 0/);
@@ -1440,7 +1728,7 @@ test("Direct Film timeline commands pass through the shared NYX CORE chat contro
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const coreCall = workspace.indexOf("const coreFilmResponse = await runStudioRequest(");
   const planRead = workspace.indexOf("let executionPlan = coreFilmResponse?.executionPlan", coreCall);
-  const command = workspace.indexOf("setFilmEditCommand({", planRead);
+  const command = workspace.indexOf("setFilmEditCommand(nextFilmEditCommand)", planRead);
   assert.ok(coreCall >= 0 && planRead > coreCall && command > planRead);
   assert.match(workspace.slice(coreCall, planRead), /history: projectHistoryMessages/);
   assert.match(workspace.slice(coreCall, planRead), /projectId: projectForRequest \|\| null/);
@@ -1470,11 +1758,14 @@ test("Film character creation generates and stores a reusable visual identity th
   assert.match(core, /async function handleCharacterImageGenerationRequest/);
   assert.match(core, /verifyProjectOwnership\(client, user\.id, projectId\)/);
   assert.match(core, /form\.append\("input_image_" \+ attachedReferences/);
+  assert.match(core, /Use the attached approved character identity images as strict visual references/);
+  assert.match(core, /form\.append\("prompt", finalPrompt\)/);
+  assert.ok(core.indexOf("form.append(\"prompt\", finalPrompt)") > core.indexOf("attachedReferences++"));
   assert.match(core, /CLOUDFLARE_ACCOUNT_ID/);
   assert.match(core, /CLOUDFLARE_API_TOKEN/);
   assert.match(core, /flux-2-klein-4b/);
   assert.match(core, /storage\.from\("nyx-project-assets"\)\.upload\(storagePath, bytes/);
-  assert.match(core, /createdBy: "nyx-character-generation-engine"/);
+  assert.match(core, /createdBy: imageMode \? "nyx-film-scene-image-engine" : "nyx-character-generation-engine"/);
   assert.match(core, /operation generate_character and parameters characterName, visualPrompt and characterBible/);
 });
 
@@ -1805,7 +2096,7 @@ test("Film render confirmations retain the original brief and requested runtime"
   assert.match(workspace, /\["create_timeline", "render_video"\]\.includes\(operation\.operation\)/);
   assert.match(workspace, /buildOriginalVideoPrompt\(projectHistoryMessages, creatorMessage\)/);
   assert.match(workspace, /filmPlanParameters\.targetDuration \?\? filmPlanParameters\.durationSeconds/);
-  assert.match(workspace, /targetDuration: Math\.min\(3600, Math\.max\(0\.5, requestedFilmDuration\)\)/);
+  assert.match(workspace, /targetDuration: Math\.min\(86400, Math\.max\(0\.25, requestedFilmDuration\)\)/);
   assert.match(workspace, /preserveTimeline: executionPlan\?\.mode !== "create" && executionPlan\?\.preserveExistingAssets !== false && !requestsFreshFilmTimeline/);
   assert.match(workspace, /autoDirector: executionPlan\?\.mode === "create" \|\| requestsFreshFilmTimeline/);
 });
@@ -2042,17 +2333,48 @@ test("Film delivery defaults to MP4 and only selects WebM when the creator expli
 test("Film Studio creates reusable native visual assets and preserves exact short runtimes", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const sceneImages = await read("../src/studios/FilmSceneImageGenerator.js");
   const visuals = await read("../src/studios/FilmProceduralVisuals.js");
   const audio = await read("../src/studios/FilmAudioComposer.js");
-  assert.match(editor, /createProceduralFilmVisual/);
+  assert.match(editor, /generateFilmCharacterReference, generateFilmSceneImage/);
+  assert.match(editor, /const usedCharacterIds = new Set\(scenePlan\.scenes\.flatMap/);
+  assert.match(editor, /character\.identityReferenceId/);
   assert.match(editor, /canCreateNativeVisual = autoCommand\.studioShowcase !== true && !forceAudioOnly && !requiresRealFootage/);
-  assert.match(editor, /onSaveVisual\(visualFile/);
+  assert.match(editor, /requiresCharacterAnimation \|\| autoCommand\.autoDirector \|\| autoCommand\.createVisuals === true/);
+  assert.match(editor, /onSaveVisual\(generatedScene\.file/);
   assert.match(editor, /setClips\(\[\.\.\.existingClips, \.\.\.directedClips\]\)/);
   assert.match(editor, /setAutoExportId\(autoCommand\.id\)/);
+  assert.match(editor, /imageProvider: generatedScene\.provider/);
+  assert.match(editor, /providerAssetId: generatedScene\.providerAssetId/);
+  assert.match(editor, /directorMotion: \{/);
+  assert.match(editor, /const motion = clip\.directorMotion/);
+  assert.match(editor, /const motionProgress = clamp\(Number\(clipTime \|\| 0\) \/ motionDuration, 0, 1\)/);
+  assert.match(editor, /cameraPanX = motion \? motionValue/);
+  assert.match(editor, /cameraRotation = motion \? motionValue/);
   assert.match(workspace, /onSaveVisual=\{async \(file, metadata\) =>/);
   assert.match(workspace, /assetType: "image"/);
-  assert.match(visuals, /canvas\.toBlob/);
-  assert.match(visuals, /sceneType/);
+  assert.match(workspace, /if \(metadata\?\.providerAssetId\)/);
+  assert.match(workspace, /providerAsset\.studio_id !== "film"/);
+  assert.match(workspace, /will not create a duplicate/);
+  assert.match(sceneImages, /buildFilmSceneImagePrompt/);
+  assert.match(sceneImages, /imageMode: "character-reference"/);
+  assert.match(sceneImages, /imageMode: "creative"/);
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /studio_id: imageMode \? "film" : "characters"/);
+  assert.match(core, /ownerStudioId: imageMode \? "film" : "characters"/);
+  assert.match(core, /sceneDirection: \{/);
+  assert.match(core, /shotId: safeString\(sceneMetadata\.shotId, 80\)/);
+  assert.match(core, /characterIds: sceneCharacterIds/);
+  assert.match(sceneImages, /referenceAssetIds/);
+  assert.match(sceneImages, /sceneMetadata: \{/);
+  assert.match(sceneImages, /!data\?\.success \|\| !data\?\.saved/);
+  assert.match(sceneImages, /if \(!response\.ok\)/);
+  assert.match(sceneImages, /await decodedImage\.decode\(\)/);
+  assert.match(sceneImages, /URL\.revokeObjectURL\(previewUrl\)/);
+  assert.ok(sceneImages.includes("/^image\\/(png|jpeg|webp|gif)$/i"));
+  assert.doesNotMatch(editor, /createProceduralFilmVisual/);
+  assert.match(sceneImages, /productionBible/);
+  assert.doesNotMatch(sceneImages, /A young woman discovers mysterious letters/);
   const characterRenderer = visuals.slice(visuals.indexOf("function drawDirectedCharacters"), visuals.indexOf("function drawProceduralScene"));
   assert.ok(characterRenderer.indexOf("const conflict =") < characterRenderer.indexOf("const raised ="), "character conflict state must be initialized before raised-arm direction reads it");
   assert.match(visuals, /sceneType: \/rooftop\|garden\|city skyline\|urban garden\|magical seed\|planting/);
@@ -2068,15 +2390,32 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
 });
 
 
-test("generic Film video-generation operations use NYX local visual, audio and MP4 pipeline", () => {
-  const routed = routeFilmVideoOperationToLocal({ studioId: "film", operation: "generate_video", parameters: { durationSeconds: 5, title: "NYX MP4 TEST" } });
-  assert.equal(routed.operation, "create_timeline");
-  assert.equal(routed.parameters.createVisuals, true);
-  assert.equal(routed.parameters.targetDuration, 5);
-  assert.equal(routed.parameters.aspectRatio, "9:16");
-  assert.equal(routed.parameters.outputFormat, "mp4");
+test("Film director camera language drives visible movement in preview and final export", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.ok(editor.includes("const push = /push|dolly.?in|move.?in|creep.?in|approach/.test(camera)"));
+  assert.ok(editor.includes("const pull = /pull|dolly.?out|move.?back|retreat/.test(camera)"));
+  assert.ok(editor.includes("const panLeft = /pan.?left|track.?left|lateral.?left/.test(camera)"));
+  assert.match(editor, /directorMotion: \{/);
+  assert.match(editor, /zoomFrom: zoomFrom \/ zoomBase/);
+  assert.match(editor, /panXFrom: panLeft \? 4/);
+  assert.match(editor, /const motionProgress = clamp\(Number\(clipTime/);
+  assert.match(editor, /const cameraPanX = motion \? motionValue/);
+  assert.match(editor, /const shotProgress = clamp\(Math\.max\(0, playhead/);
+  assert.match(editor, /ctx\.scale\(shotZoom, shotZoom\)/);
+  assert.match(editor, /directorShot: \{ shotType: scene\.shotType, cameraMovement: scene\.cameraMovement/);
+});
+
+test("original Film video-generation operations stay on the real video provider and never downgrade to stills", () => {
+  const operation = { studioId: "film", operation: "generate_video", parameters: { durationSeconds: 5, title: "NYX MP4 TEST" } };
+  assert.equal(routeFilmVideoOperationToLocal(operation), operation);
   assert.equal(routeFilmVideoOperationToLocal({ studioId: "film", operation: "search_videos", parameters: {} }).operation, "search_videos");
   assert.equal(routeFilmVideoOperationToLocal({ studioId: "audio", operation: "generate_video", parameters: {} }).operation, "generate_video");
+  const fallback = createFilmVideoGenerationFallbackOperation("Create a 60-second vertical video titled NYX test");
+  assert.equal(fallback.operation, "generate_video");
+  assert.equal(fallback.parameters.requestedDurationSeconds, 60);
+  assert.equal(fallback.parameters.durationSeconds, 30);
+  assert.equal(fallback.parameters.aspectRatio, "9:16");
+  assert.equal(createFilmVideoGenerationFallbackOperation(""), null);
 });
 
 
@@ -2143,7 +2482,7 @@ test("Character Studio falls back to a saved local PNG when Cloudflare image aut
 test("fresh Film runs exclude stale project footage and size the animation handoff to the requested film runtime", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /parameters\.durationSeconds = Math\.min\(60, Math\.max\(1, requestedDuration\)\)/);
+  assert.match(workspace, /parameters\.durationSeconds = Math\.min\(86400, Math\.max\(0\.25, requestedDuration\)\)/);
   assert.match(workspace, /createVisuals: generatedVisualAssets\.length === 0/);
   assert.match(editor, /A fresh chat production may consume only assets created by that run/);
   assert.match(editor, /asset\.metadata\?\.productionRunId === autoCommand\.productionRunId/);
@@ -2374,7 +2713,7 @@ test("Film respects a supplied scene-by-scene character performance and camera p
 
 test("Film editor renders separate directed scenes instead of holding one generated still for the whole runtime", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(editor, /buildDirectedFilmScenePlan\(\{ \.\.\.autoCommand, targetDuration: remainingDuration/);
+  assert.match(editor, /buildDirectedFilmScenePlan\(\{ \.\.\.autoCommand, requireStorySpecificPlan: requiresCharacterAnimation || \(autoCommand\.autoDirector === true && autoCommand\.createVisuals === true\), targetDuration: remainingDuration/);
   assert.match(editor, /for \(const scene of scenePlan\.scenes\)/);
   assert.match(editor, /characterPerformances: scene\.characters/);
   assert.match(editor, /scene\.durationSeconds/);
@@ -2525,4 +2864,236 @@ test("Film soundscape recognises ordinary words for a low drone or hum", async (
   const composer = await read("../src/studios/FilmAudioComposer.js");
   assert.ok(composer.includes("/\\b(tone|hum|drone|low background)\\b/i"));
   assert.ok(!composer.includes("/\\\\b(tone|hum|drone|low background)"));
+});
+
+
+test("Film director emits a shared production bible, shot continuity and timed cue sheets", () => {
+  const plan = buildDirectedFilmScenePlan({
+    title: "The Letters",
+    prompt: "A suspenseful animated short about a woman finding letters outside her door.",
+    targetDuration: 60,
+    aspectRatio: "9:16",
+    visualStyle: "cinematic hand-painted animation",
+    characterBible: [{
+      id: "mara",
+      name: "Mara",
+      appearance: "young woman with a short black bob, amber eyes and a small scar on her left cheek",
+      wardrobe: "dark green cardigan and cream shirt",
+      wardrobeColor: "#334455",
+      voiceDescription: "quiet, restrained alto"
+    }],
+    locationBible: [{ id: "apartment-hall", name: "Apartment hallway", description: "narrow old hallway with a brass door" }],
+    propBible: [{ id: "letter", name: "Folded letter", description: "cream paper sealed with dark red wax" }],
+    scenePlan: [
+      { id: "door", title: "The first letter", durationSeconds: 20, location: "Apartment hallway", shotType: "wide", cameraMovement: "slow push-in", cameraLens: "35mm", framing: "door centred, Mara in foreground", lighting: "cold corridor practicals", props: ["Folded letter"], characters: [{ name: "Mara", action: "notices the letter and freezes", emotion: "uneasy", dialogue: "Not again." }], soundCues: ["distant elevator bell", "paper sliding across floor"] },
+      { id: "reveal", title: "The handwriting", durationSeconds: 40, location: "Apartment hallway", shotType: "close-up", cameraMovement: "restrained push-in", cameraLens: "85mm", framing: "letter fills foreground, Mara soft behind it", lighting: "cold side light", props: ["Folded letter"], characters: [{ name: "Mara", action: "opens the letter with trembling fingers", emotion: "fearful" }] }
+    ]
+  });
+  const result = validateDirectedFilmScenePlan(plan);
+  assert.equal(result.valid, true, result.errors.join("; "));
+  assert.equal(plan.version, 2);
+  assert.equal(plan.productionBible.characterBible[0].wardrobeColor, "#334455");
+  assert.equal(plan.scenes[1].characters[0].wardrobeColor, "#334455");
+  assert.equal(plan.scenes[0].shotId, "S01-A");
+  assert.equal(plan.scenes[1].startSeconds, 20);
+  assert.equal(plan.scenes[1].endSeconds, 60);
+  assert.equal(plan.scenes[0].cameraLens, "35mm");
+  assert.equal(plan.scenes[0].props[0], "Folded letter");
+  assert.equal(plan.scenes[0].soundCues.length, 2);
+  assert.equal(plan.dialogueCueSheet[0].characterName, "Mara");
+  assert.equal(plan.soundCueSheet.length, 2);
+  assert.ok(plan.productionBible.continuityRules.length >= 4);
+});
+
+test("Film director rejects discontinuous scene timecodes and missing continuity direction", () => {
+  const plan = buildDirectedFilmScenePlan({ targetDuration: 20, prompt: "A short mystery" });
+  plan.scenes[1].startSeconds = 0;
+  const result = validateDirectedFilmScenePlan(plan);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => /timecodes must be continuous/.test(error)));
+});
+
+test("Film scene assets persist the full director manifest for later animation and edit stages", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  for (const field of ["storyPurpose: scene.storyPurpose", "shotId: scene.shotId", "cameraLens: scene.cameraLens", "framing: scene.framing", "screenDirection: scene.screenDirection", "soundCues: scene.soundCues", "transitionIn: scene.transitionIn", "transitionOut: scene.transitionOut", "productionBible: scenePlan.productionBible", "directorManifestVersion: scenePlan.version"]) {
+    assert.ok(editor.includes(field), "missing persisted director field: " + field);
+  }
+});
+
+
+test("Film director includes scene-only characters and string-based set and prop references in canon", () => {
+  const plan = buildDirectedFilmScenePlan({
+    targetDuration: 12,
+    location: "Apartment hallway",
+    props: ["sealed cream envelope"],
+    scenePlan: [{
+      id: "hallway",
+      title: "A visitor",
+      durationSeconds: 12,
+      characters: [
+        { name: "Mara", action: "open the door", emotion: "wary" },
+        { name: "Unknown visitor", action: "remain outside the light", emotion: "menacing" }
+      ],
+      props: ["sealed cream envelope"]
+    }]
+  });
+  assert.equal(validateDirectedFilmScenePlan(plan).valid, true);
+  assert.ok(plan.productionBible.characterBible.some(character => character.name === "Unknown visitor"));
+  assert.ok(plan.productionBible.locationBible.some(location => location.name === "Apartment hallway"));
+  assert.ok(plan.productionBible.propBible.some(prop => prop.name === "sealed cream envelope"));
+});
+
+
+test("Film director preserves authored long scene durations instead of squeezing them into a short target", () => {
+  const plan = buildDirectedFilmScenePlan({
+    targetDuration: 60,
+    scenePlan: [
+      { id: "opening", title: "A long quiet opening", durationSeconds: 245, characters: [] },
+      { id: "reveal", title: "The reveal", durationSeconds: 95, characters: [] }
+    ]
+  });
+  assert.equal(plan.scenes[0].durationSeconds, 245);
+  assert.equal(plan.scenes[1].durationSeconds, 95);
+  assert.equal(plan.scenes[1].startSeconds, 245);
+  assert.equal(plan.targetDuration, 340);
+  assert.equal(validateDirectedFilmScenePlan(plan).valid, true);
+});
+
+test("Film director never stretches fully authored scene timings to fill a nominal runtime", () => {
+  const plan = buildDirectedFilmScenePlan({
+    targetDuration: 300,
+    scenePlan: [
+      { id: "quiet", durationSeconds: 18, characters: [] },
+      { id: "turn", durationSeconds: 27, characters: [] }
+    ]
+  });
+  assert.deepEqual(plan.scenes.map(scene => scene.durationSeconds), [18, 27]);
+  assert.equal(plan.targetDuration, 45);
+  assert.equal(plan.requestedTargetDuration, 300);
+  assert.equal(validateDirectedFilmScenePlan(plan).valid, true);
+});
+
+test("Film director allocates only untimed scenes from the remaining requested runtime", () => {
+  const plan = buildDirectedFilmScenePlan({
+    targetDuration: 180,
+    scenePlan: [
+      { id: "opening", durationSeconds: 75, characters: [] },
+      { id: "middle", characters: [] },
+      { id: "ending", durationSeconds: 45, characters: [] }
+    ]
+  });
+  assert.equal(plan.scenes[0].durationSeconds, 75);
+  assert.equal(plan.scenes[1].durationSeconds, 60);
+  assert.equal(plan.scenes[2].durationSeconds, 45);
+  assert.equal(plan.targetDuration, 180);
+  assert.equal(validateDirectedFilmScenePlan(plan).valid, true);
+});
+
+test("Film-to-Animation handoff preserves long scene durations and records WebM in bounded chunks", async () => {
+  const animation = await read("../src/studios/AnimationProductionWorkspace.jsx");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(animation, /Math\.max\(1,Math\.min\(3600,Number\(requestedDuration\)\|\|5\)\)/);
+  assert.match(animation, /const requestedDuration=Number\(p\.durationSeconds\|\|p\.duration\)\|\|5;if\(requestedDuration>3600\)/);
+  assert.match(animation, /recorder\.start\(1000\)/);
+  assert.match(animation, /Render up to 60 minutes of WebM per scene/);
+  assert.match(animation, /durationSeconds:renderedDurationRef\.current/);
+  assert.match(workspace, /parameters\.durationSeconds = Math\.min\(86400, Math\.max\(0\.25, requestedDuration\)\)/);
+  assert.match(workspace, /parameters\.title = parameters\.title \|\| parameters\.sceneTitle \|\| parameters\.projectTitle \|\| "NYX Animation"/);
+  assert.doesNotMatch(workspace, /parameters\.title = parameters\.title \|\| "A Small Beginning"/);
+  assert.match(workspace, /const defaultTitle = studioId === "film" \? "New film project" : "New creative project"/);
+  assert.doesNotMatch(workspace, /Kenya 2024 — The Cost of the Riots/);
+  assert.match(animation, /requestedDuration>3600/);
+  assert.match(animation, /divide a longer scene into separate directed shots/);
+});
+
+test("Film soundtrack carries music across long timelines without repeating dialogue or one-shot effects", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /track\.loop === true/);
+  assert.match(editor, /track\.type !== "dialogue" && track\.isFullMix !== true/);
+  assert.match(editor, /track\.type === "music" && loopWindowDuration \/ playbackRate < remainingTimeline - 0\.1/);
+  assert.match(editor, /source\.loop = true/);
+  assert.match(editor, /source\.loopStart = offset/);
+  assert.match(editor, /source\.loopEnd = offset \+ loopWindowDuration/);
+  assert.match(editor, /source\.stop\(startTime \+ clipPlaybackDuration\)/);
+  assert.match(editor, /source\.start\(startTime, offset, clipBufferDuration\)/);
+});
+
+test("Film animation can render a character-canon 3D rig with directed action poses", async () => {
+  const engine = await read("../src/studios/Animation3DEngine.js");
+  const animation = await read("../src/studios/AnimationProductionWorkspace.jsx");
+  assert.match(engine, /create3DAnimationRenderer\(canvas,\{colour="#b68ae8",character=\{\},pose="walk"\}/);
+  assert.match(engine, /wardrobeColor=resolveCharacterColor/);
+  assert.match(engine, /skinColor=resolveCharacterColor/);
+  assert.match(engine, /hairColor=resolveCharacterColor/);
+  assert.match(engine, /reach:\{/);
+  assert.match(engine, /crouch:\{/);
+  assert.match(engine, /startled:\{/);
+  assert.match(engine, /rotation:clone\(posePresets\[pose\]\?\.\[b\.name\]\|\|\[0,0,0\]\)/);
+  assert.match(engine, /pose==="idle"&&bone\.name==="spine"/);
+  assert.match(engine, /pose==="wave"&&bone\.name==="rightForearm"/);
+  assert.match(engine, /pose==="reach"&&\(bone\.name==="rightUpperArm"\|\|bone\.name==="rightForearm"\)/);
+  assert.match(engine, /pose==="startled"/);
+  assert.match(animation, /create3DAnimationRenderer\(canvas,\{colour,character:characterDesign,pose:characterPose\}\)/);
+  assert.match(animation, /if\(requestedDimension==="3d"\)\{autoSaveAfterRender\.current=true/);
+  assert.match(animation, /characterDesign:dimension==="3d"\?characterDesign:null/);
+  assert.doesNotMatch(animation, /This 3D renderer creates a procedural rig; it cannot yet reproduce/);
+});
+
+test("Film Foley and real-world sound effects require licensed recordings rather than synthetic noise substitutes", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /const exactMedia = request\.type === "sfx" \|\| request\.preserveExact/);
+  assert.match(editor, /request\.type === "music" \? \[/);
+  assert.match(editor, /durationSeconds: Math\.max\(0\.25, Number\(cue\.durationSeconds\) \|\| 1\)/);
+  assert.match(editor, /task\.durationSeconds\);/);
+  assert.match(editor, /outPoint: Number\(requestedDuration\) > 0/);
+  assert.match(editor, /\] : \[request\.query\]/);
+  assert.match(editor, /if \(task\.type !== "music"\)/);
+  assert.match(editor, /will not replace a real-world sound effect or Foley recording with generic synthesized noise/);
+  assert.match(editor, /no legally reusable downloadable recording was verified; no substitute was added/);
+});
+
+test("Film audio production consumes director sound cues at their scene timecodes", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const director = await read("../src/studios/FilmSceneDirector.js");
+  assert.match(editor, /const directorAudioPlan = buildDirectedFilmScenePlan/);
+  assert.match(editor, /directorAudioPlan\.soundCueSheet/);
+  assert.match(editor, /startAt: Math\.max\(0, Number\(cue\.startSeconds\) \|\| 0\)/);
+  assert.match(editor, /directorAudioPlan\.editorial\?\.musicDirection/);
+  assert.match(director, /const soundCueSheet = scenes\.flatMap/);
+  assert.match(editor, /preserveExact: true/);
+});
+
+test("Film MP4 export chooses memory-safe profiles and retries when on-disk streaming fails", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /supportsOnDiskStreaming = typeof navigator\.storage\?\.getDirectory/);
+  assert.match(editor, /memorySafeProfiles = supportsOnDiskStreaming \? profiles : profiles\.filter/);
+  assert.match(editor, /64 \* 1024 \* 1024/);
+  assert.match(editor, /fallbackProfiles = profiles\.filter/);
+  assert.match(editor, /On-disk storage was unavailable\. NYX switched to a lower-memory export profile/);
+  assert.match(editor, /new StreamTarget\(writable, \{ chunked: true, chunkSize: 1024 \* 1024 \}\)/);
+  assert.match(editor, /new BufferTarget\(\)/);
+});
+
+
+test("Film director normalizes natural-language whitespace and estimates spoken dialogue duration by words", () => {
+  const firstDialogue = "One two three four five six seven eight nine ten";
+  const plan = buildDirectedFilmScenePlan({
+    targetDuration: 12,
+    characterBible: [
+      { id: "mara", name: "Mara", visualDescription: "A woman with short dark hair and a teal sweater." },
+      { id: "eli", name: "Eli", visualDescription: "A man with close-cropped hair and a charcoal coat." }
+    ],
+    scenePlan: [{
+      id: "whitespace-regression",
+      title: "A quiet exchange",
+      description: "Mara   hears   a   sound   outside.",
+      durationSeconds: 12,
+      characters: [
+        { id: "mara", name: "Mara", action: "turns toward the door", emotion: "uneasy", dialogue: firstDialogue },
+        { id: "eli", name: "Eli", action: "waits by the window", emotion: "concerned", dialogue: "Did you hear that?" }
+      ]
+    }]
+  });
+  assert.equal(plan.scenes[0].description, "Mara hears a sound outside.");
+  assert.ok(Math.abs(plan.dialogueCueSheet[1].startSeconds - (firstDialogue.split(/\s+/).length / 2.6 + 0.22)) < 0.001);
 });

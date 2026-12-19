@@ -6,7 +6,8 @@ import { createFilmAudioFile } from "./FilmAudioComposer";
 import { analyzeMotionSequence } from "./FilmMotionQuality";
 import { buildMp4ExportProfiles, findSupportedMp4ExportProfile } from "./FilmExportCompatibility.js";
 import { supabase } from "../lib/supabase";
-import { createProceduralFilmVisual, resolveFilmVisualDuration } from "./FilmProceduralVisuals.js";
+import { resolveFilmVisualDuration } from "./FilmProceduralVisuals.js";
+import { generateFilmCharacterReference, generateFilmSceneImage } from "./FilmSceneImageGenerator.js";
 import { buildDirectedFilmScenePlan, validateDirectedFilmScenePlan } from "./FilmSceneDirector.js";
 
 async function verifyRenderedVideoBlob(blob, expectedDuration) {
@@ -349,16 +350,24 @@ async function mergeNarrationWavChunks(chunks) {
     if (!buffers.length) throw new Error("The narration provider returned no playable audio.");
     const sampleRate = buffers[0].sampleRate;
     const channels = Math.min(2, Math.max(...buffers.map(buffer => buffer.numberOfChannels)));
-    const totalFrames = buffers.reduce((sum, buffer) => sum + Math.ceil(buffer.duration * sampleRate), 0);
+    let sequentialCursor = 0;
+    const starts = (chunks || []).map((chunk, index) => {
+      const requested = Number(chunk.startSeconds);
+      const start = Number.isFinite(requested) && requested >= 0 ? requested : sequentialCursor;
+      sequentialCursor = Math.max(sequentialCursor, start + buffers[index].duration);
+      return start;
+    });
+    const totalFrames = buffers.reduce((maximum, buffer, index) =>
+      Math.max(maximum, Math.ceil((starts[index] + buffer.duration) * sampleRate)), 0);
     const merged = context.createBuffer(channels, totalFrames, sampleRate);
-    let offset = 0;
-    for (const buffer of buffers) {
+    for (let index = 0; index < buffers.length; index += 1) {
+      const buffer = buffers[index];
       const frames = Math.ceil(buffer.duration * sampleRate);
+      const offset = Math.round(starts[index] * sampleRate);
       for (let channel = 0; channel < channels; channel += 1) {
         const source = buffer.getChannelData(Math.min(channel, buffer.numberOfChannels - 1));
         merged.getChannelData(channel).set(source.subarray(0, frames), offset);
       }
-      offset += frames;
     }
     const bytesPerSample = 2;
     const dataLength = totalFrames * channels * bytesPerSample;
@@ -671,7 +680,21 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const dh = sh * scale;
       const filters = { natural: "none", warm: "sepia(0.22) saturate(1.12)", cool: "saturate(0.92) hue-rotate(12deg)", mono: "grayscale(1)", vivid: "saturate(1.35) contrast(1.08)" };
       ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", `brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`].filter(Boolean).join(" ");
-      ctx.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh);
+      const directorMotion = clip?.directorMotion;
+      const shotDuration = Math.max(0.1, Number(clip?.end || clip?.duration || 1) - Number(clip?.start || 0));
+      const shotProgress = clamp(Math.max(0, playhead - Number(timelineItem?.start || 0)) / shotDuration, 0, 1);
+      const shotEase = shotProgress * shotProgress * (3 - 2 * shotProgress);
+      const motionValue = (from, to) => Number(from ?? 0) + (Number(to ?? from ?? 0) - Number(from ?? 0)) * shotEase;
+      const shotZoom = directorMotion ? motionValue(directorMotion.zoomFrom ?? 1, directorMotion.zoomTo ?? 1) : 1;
+      const shotPanX = directorMotion ? motionValue(directorMotion.panXFrom, directorMotion.panXTo) : 0;
+      const shotPanY = directorMotion ? motionValue(directorMotion.panYFrom, directorMotion.panYTo) : 0;
+      const shotRotation = directorMotion ? motionValue(directorMotion.rotationFrom, directorMotion.rotationTo) : 0;
+      ctx.save();
+      ctx.translate(width / 2 + width * shotPanX / 100, height / 2 + height * shotPanY / 100);
+      ctx.rotate(shotRotation * Math.PI / 180);
+      ctx.scale(shotZoom, shotZoom);
+      ctx.drawImage(source, -dw / 2, -dh / 2, dw, dh);
+      ctx.restore();
       ctx.filter = "none";
       previewOverlays.forEach(previewItem => {
         const { layer, media: overlay } = previewItem;
@@ -931,7 +954,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     finally { setAudioSearching(false); }
   }
 
-  async function importOpenverseAudio(item, requestedType = "music", startAt = 0, playbackRate = 1, autoCommandId = "") {
+  async function importOpenverseAudio(item, requestedType = "music", startAt = 0, playbackRate = 1, autoCommandId = "", requestedDuration = null) {
     if (!onImportAudio) { setAudioSearchError("Secure audio import is not connected to NYX CORE."); return false; }
     setAudioImporting(item.id || item.url); setAudioSearchError("");
     try {
@@ -948,7 +971,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         type: requestedType,
         startAt: Math.max(0, Number(startAt) || 0),
         inPoint: 0,
-        outPoint: null,
+        outPoint: Number(requestedDuration) > 0 ? Math.min(Number(item.duration) > 0 ? Number(item.duration) : Number(requestedDuration), Number(requestedDuration)) : null,
         playbackRate: clamp(playbackRate, 0.5, 4),
         volume: requestedType === "music" ? 35 : 72,
         fadeIn: requestedType === "music" ? 0.5 : 0.08,
@@ -1193,14 +1216,21 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         width, height, frameRate: frameRateValue,
         bitrate: Math.max(500000, Number(videoBitrate) * 1000000 || 4000000)
       });
-      const selectedProfile = await findSupportedMp4ExportProfile({
-        profiles,
+      const supportsOnDiskStreaming = typeof navigator.storage?.getDirectory === "function";
+      const estimatedTimelineSeconds = Math.max(0.5, Number(duration) || 0.5);
+      const memorySafeProfiles = supportsOnDiskStreaming ? profiles : profiles.filter(profile =>
+        estimatedTimelineSeconds * ((profile.bitrate + 192000) / 8) * 1.15 <= 64 * 1024 * 1024
+      );
+      let selectedProfile = await findSupportedMp4ExportProfile({
+        profiles: memorySafeProfiles,
         codecs: ["avc", "vp9", "vp8"],
         canEncodeVideo,
         createQuality: bitrate => new Quality({ bitrate })
       });
       if (!selectedProfile) {
-        throw new Error("This browser does not expose an MP4-compatible video encoder (H.264, VP9 or VP8). NYX checked smaller mobile export profiles and could not start a playable MP4 on this device.");
+        throw new Error(!supportsOnDiskStreaming
+          ? "This phone has no on-disk video storage available, and none of its supported MP4 profiles fits the safe in-memory export limit. Open NYX in Chrome with site storage enabled or shorten the edit."
+          : "This browser does not expose an MP4-compatible video encoder (H.264, VP9 or VP8). NYX checked smaller mobile export profiles and could not start a playable MP4 on this device.");
       }
       width = selectedProfile.width;
       height = selectedProfile.height;
@@ -1374,6 +1404,31 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const hasDialogueTrack = effectiveAudioTracks.some(track =>
           !track.muted && (track.type === "dialogue" || track.containsDialogue === true)
         );
+        const dialogueWindows = effectiveAudioTracks
+          .filter(track => !track.muted && (track.type === "dialogue" || track.containsDialogue === true))
+          .flatMap(track => {
+            const trackStart = Math.max(0, Number(track.startAt) || 0);
+            if (Array.isArray(track.dialogueCueRanges) && track.dialogueCueRanges.length) {
+              return track.dialogueCueRanges.map(range => ({
+                start: trackStart + Math.max(0, Number(range.start) || 0),
+                end: trackStart + Math.max(0, Number(range.end) || 0)
+              }));
+            }
+            const sourceStart = Math.max(0, Number(track.inPoint) || 0);
+            const sourceEnd = Number(track.outPoint);
+            const duration = Number.isFinite(sourceEnd) && sourceEnd > sourceStart
+              ? sourceEnd - sourceStart
+              : Number(assets.find(asset => asset.id === track.assetId)?.metadata?.durationSeconds) || 0;
+            return [{ start: trackStart, end: trackStart + duration }];
+          })
+          .filter(window => window.end > window.start)
+          .sort((a, b) => a.start - b.start)
+          .reduce((merged, window) => {
+            const previous = merged[merged.length - 1];
+            if (previous && window.start <= previous.end + 0.08) previous.end = Math.max(previous.end, window.end);
+            else merged.push({ ...window });
+            return merged;
+          }, []);
         if (soloActive) prepared.forEach(item => { if (item.asset.asset_type === "video") item.element.muted = true; });
         for (const track of effectiveAudioTracks) {
           if (track.muted || (soloActive && !track.solo)) continue;
@@ -1395,24 +1450,58 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const startAt = clamp(track.startAt || 0, 0, Math.max(0, total - 0.05));
           const requestedDuration = track.outPoint == null ? available : Math.max(0.05, Number(track.outPoint) - offset);
           const playbackRate = clamp(track.playbackRate ?? 1, 0.5, 4);
-          const clipDuration = Math.min(available, requestedDuration, Math.max(0.05, total - startAt) * playbackRate);
+          const remainingTimeline = Math.max(0.05, total - startAt);
+          const loopWindowDuration = Math.min(available, requestedDuration);
+          // Background music must cover the complete film. Loop only the music
+          // bed (or an explicitly loop-enabled ambience track); never repeat
+          // dialogue or one-shot effects to fill a longer timeline.
+          const shouldLoop = track.type !== "dialogue" && track.isFullMix !== true && (
+            track.loop === true ||
+            (track.type === "music" && loopWindowDuration / playbackRate < remainingTimeline - 0.1)
+          );
+          const clipBufferDuration = shouldLoop
+            ? remainingTimeline * playbackRate
+            : Math.min(available, requestedDuration, remainingTimeline * playbackRate);
+          const clipPlaybackDuration = shouldLoop ? remainingTimeline : clipBufferDuration / playbackRate;
           const level = clamp(track.volume ?? 80, 0, 100) / 100 *
-            (track.type === "music" && hasDialogueTrack && track.isFullMix !== true ? 0.32 : 1);
-          const fadeIn = Math.min(clipDuration, Math.max(0, Number(track.fadeIn) || 0));
-          const fadeOut = Math.min(clipDuration, Math.max(0, Number(track.fadeOut) || 0));
+            (track.type === "music" && hasDialogueTrack && !dialogueWindows.length && track.isFullMix !== true ? 0.32 : 1);
+          const fadeIn = Math.min(clipPlaybackDuration, Math.max(0, Number(track.fadeIn) || 0));
+          const fadeOut = Math.min(clipPlaybackDuration, Math.max(0, Number(track.fadeOut) || 0));
           const startTime = audioContext.currentTime + startAt;
           gain.gain.setValueAtTime(fadeIn ? 0 : level, startTime);
           if (fadeIn) gain.gain.linearRampToValueAtTime(level, startTime + fadeIn);
           if (fadeOut) {
-            gain.gain.setValueAtTime(level, Math.max(startTime + fadeIn, startTime + clipDuration - fadeOut));
-            gain.gain.linearRampToValueAtTime(0, startTime + clipDuration);
+            gain.gain.setValueAtTime(level, Math.max(startTime + fadeIn, startTime + clipPlaybackDuration - fadeOut));
+            gain.gain.linearRampToValueAtTime(0, startTime + clipPlaybackDuration);
+          }
+          if (track.type === "music" && track.isFullMix !== true && dialogueWindows.length) {
+            const duckLevel = level * 0.32;
+            for (const window of dialogueWindows) {
+              const duckStart = audioContext.currentTime + Math.max(startAt + fadeIn, window.start - 0.12);
+              const duckEnd = audioContext.currentTime + Math.min(startAt + clipPlaybackDuration - fadeOut, window.end + 0.2);
+              if (duckEnd <= duckStart + 0.18) continue;
+              gain.gain.setValueAtTime(level, duckStart);
+              gain.gain.linearRampToValueAtTime(duckLevel, duckStart + 0.12);
+              gain.gain.setValueAtTime(duckLevel, Math.max(duckStart + 0.12, duckEnd - 0.18));
+              gain.gain.linearRampToValueAtTime(level, duckEnd);
+            }
           }
           source.buffer = audioBuffer;
           source.playbackRate.value = playbackRate;
+          if (shouldLoop) {
+            source.loop = true;
+            source.loopStart = offset;
+            source.loopEnd = offset + loopWindowDuration;
+          }
           source.connect(bass); bass.connect(treble);
           if (panner) { treble.connect(panner); panner.connect(gain); } else treble.connect(gain);
           gain.connect(masterGain);
-          source.start(startTime, offset, clipDuration);
+          if (shouldLoop) {
+            source.start(startTime, offset);
+            source.stop(startTime + clipPlaybackDuration);
+          } else {
+            source.start(startTime, offset, clipBufferDuration);
+          }
           audioSources.push(source);
         }
         if (!soloActive) {
@@ -1429,15 +1518,43 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (requiredAudioOutput && (!stream.getAudioTracks || stream.getAudioTracks().length === 0)) {
         throw new Error("NYX stopped export because the final render has no audio stream. Check the audio mixer and source tracks, then retry.");
       }
-      const estimatedBytes = total * ((Math.max(1, Number(videoBitrate) || 4) * 1000000 + 192000) / 8) * 1.15;
-      if (navigator.storage?.getDirectory) {
-        const opfsRoot = await navigator.storage.getDirectory();
-        outputFileHandle = await opfsRoot.getFileHandle(fileName, { create: true });
-        const writable = await outputFileHandle.createWritable();
-        outputTarget = new StreamTarget(writable, { chunked: true, chunkSize: 1024 * 1024 });
-      } else {
+      const estimatedBytes = total * ((selectedProfile.bitrate + 192000) / 8) * 1.15;
+      let diskTargetReady = false;
+      if (supportsOnDiskStreaming) {
+        try {
+          const opfsRoot = await navigator.storage.getDirectory();
+          outputFileHandle = await opfsRoot.getFileHandle(fileName, { create: true });
+          const writable = await outputFileHandle.createWritable();
+          outputTarget = new StreamTarget(writable, { chunked: true, chunkSize: 1024 * 1024 });
+          diskTargetReady = true;
+        } catch (storageError) {
+          if (estimatedBytes > 64 * 1024 * 1024) {
+            const fallbackProfiles = profiles.filter(profile =>
+              total * ((profile.bitrate + 192000) / 8) * 1.15 <= 64 * 1024 * 1024
+            );
+            const fallbackProfile = await findSupportedMp4ExportProfile({
+              profiles: fallbackProfiles,
+              codecs: ["avc", "vp9", "vp8"],
+              canEncodeVideo,
+              createQuality: bitrate => new Quality({ bitrate })
+            });
+            if (!fallbackProfile) {
+              throw new Error("NYX could not open on-disk storage and no supported MP4 profile is small enough for safe in-memory rendering on this phone. Enable site storage in Chrome or shorten the edit.");
+            }
+            selectedProfile = fallbackProfile;
+            width = fallbackProfile.width;
+            height = fallbackProfile.height;
+            frameRateValue = fallbackProfile.frameRate;
+            videoQuality = new Quality({ bitrate: fallbackProfile.bitrate });
+            canvas.width = width;
+            canvas.height = height;
+            setMessage("On-disk storage was unavailable. NYX switched to a lower-memory export profile (" + width + " × " + height + ", " + frameRateValue + " fps) before rendering.");
+          }
+        }
+      }
+      if (!diskTargetReady) {
         if (estimatedBytes > 64 * 1024 * 1024) {
-          throw new Error("This phone does not expose safe on-disk video writing, and this MP4 is too large to build safely in memory. Open NYX in a current Chrome browser with site storage enabled, or shorten the edit before exporting.");
+          throw new Error("This phone does not expose safe on-disk video writing, and this MP4 is too large to build safely in memory. NYX tried smaller export profiles; open the project in Chrome with site storage enabled or shorten the edit.");
         }
         outputTarget = new BufferTarget();
       }
@@ -1630,7 +1747,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const cropWidth = crop?.width || sourceWidth;
           const cropHeight = crop?.height || sourceHeight;
           const fit = clip.fitMode === "contain" && !crop ? Math.min(width / sourceWidth, height / sourceHeight) : Math.max(width / cropWidth, height / cropHeight);
-          const zoom = clamp(Number(clip.zoom) || 1, 0.5, 3);
+          const motion = clip.directorMotion;
+          const motionDuration = Math.max(0.1, Number(clip.end || clip.duration || 1) - Number(clip.start || 0));
+          const motionProgress = clamp(Number(clipTime || 0) / motionDuration, 0, 1);
+          const ease = motionProgress * motionProgress * (3 - 2 * motionProgress);
+          const motionValue = (from, to, fallback = 0) => Number(from ?? fallback) + (Number(to ?? from ?? fallback) - Number(from ?? fallback)) * ease;
+          const zoom = clamp((Number(clip.zoom) || 1) * (motion ? motionValue(motion.zoomFrom, motion.zoomTo, 1) : 1), 0.5, 3);
+          const cameraPanX = motion ? motionValue(motion.panXFrom, motion.panXTo) : 0;
+          const cameraPanY = motion ? motionValue(motion.panYFrom, motion.panYTo) : 0;
+          const cameraRotation = motion ? motionValue(motion.rotationFrom, motion.rotationTo) : 0;
           const dw = cropWidth * fit * zoom;
           const dh = cropHeight * fit * zoom;
           ctx.save();
@@ -1641,8 +1766,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const highlight = clamp(clip.highlights || 0, -100, 100);
           const shadow = clamp(clip.shadows || 0, -100, 100);
           ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", effectFilters[clip.clipEffect] || "", `brightness(${clamp(Number(clip.brightness ?? brightness) + shadow * 0.18 + highlight * 0.08, 40, 180)}%)`, `contrast(${clamp(Number(clip.contrast ?? contrast) + Math.abs(highlight) * 0.08, 40, 180)}%)`, `saturate(${clamp(Number(clip.saturation ?? saturation), 0, 220)}%)`, temperature > 0 ? `sepia(${temperature / 700})` : temperature < 0 ? `hue-rotate(${temperature * -0.18}deg)` : "", tint ? `hue-rotate(${tint * 0.12}deg)` : "", Number(clip.blur) > 0 ? `blur(${clamp(clip.blur, 0, 20)}px)` : ""].filter(Boolean).join(" ");
-          ctx.translate(width / 2 + width * clamp(Number(clip.panX) || 0, -100, 100) / 100 + (item.stabilizationOffset?.x || 0) * width / 96, height / 2 + height * clamp(Number(clip.panY) || 0, -100, 100) / 100 + (item.stabilizationOffset?.y || 0) * height / 54);
-          ctx.rotate((Number(clip.rotation) || 0) * Math.PI / 180 + (item.stabilizationOffset?.rotation || 0));
+          ctx.translate(width / 2 + width * (clamp(Number(clip.panX) || 0, -100, 100) + cameraPanX) / 100 + (item.stabilizationOffset?.x || 0) * width / 96, height / 2 + height * (clamp(Number(clip.panY) || 0, -100, 100) + cameraPanY) / 100 + (item.stabilizationOffset?.y || 0) * height / 54);
+          ctx.rotate(((Number(clip.rotation) || 0) + cameraRotation) * Math.PI / 180 + (item.stabilizationOffset?.rotation || 0));
           ctx.scale(clip.mirrorX ? -1 : 1, clip.mirrorY ? -1 : 1);
           if (clip.stabilize) ctx.scale(1.08 * (item.stabilizationOffset?.scale || 1), 1.08 * (item.stabilizationOffset?.scale || 1));
           if (clip.chromaKeyColor) keyedTarget = getChromaKeyCanvas(keyedTarget, item.keyCanvas ||= document.createElement("canvas"), clip.chromaKeyColor, 80);
@@ -1893,11 +2018,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
   }
 
-  async function createNarrationTrack(brief, voice = narrationVoice, direction = "serious", dialogueMode = false, exactScript = false) {
+  async function createNarrationTrack(brief, voice = narrationVoice, direction = "serious", dialogueMode = false, exactScript = false, dialogueCues = []) {
     if (!onGenerateNarration || !onSaveAudio) throw new Error("NYX narration generation and project audio saving are not connected.");
-    setNarrationStatus(dialogueMode ? "Creating the two-speaker exchange and documentary narration…" : "Writing and generating the narration…");
+    setNarrationStatus(dialogueCues.length ? "Generating the directed character performances and narration…" : "Writing and generating the narration…");
     const narrationText = String(brief || "").slice(0, 3000);
-    const result = await onGenerateNarration({ ...(exactScript ? { script: narrationText } : { prompt: narrationText }), voice, direction, dialogueMode });
+    const result = await onGenerateNarration({ ...(exactScript ? { script: narrationText } : { prompt: narrationText }), voice, direction, dialogueMode: Boolean(dialogueCues.length), dialogueCues });
     if (!result?.success || !Array.isArray(result.chunks)) throw new Error("The narration service did not return a usable narration result.");
     if (result.chunks.length === 0) {
       const scriptText = String(result.script || narrationText).trim();
@@ -1950,13 +2075,16 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const wordCount = text.split(/\s+/).filter(Boolean).length;
         chunkDuration = Math.max(1, wordCount / 2.6);
       }
+      const cueStart = Number.isFinite(Number(chunk.startSeconds)) && Number(chunk.startSeconds) >= 0
+        ? Number(chunk.startSeconds)
+        : cursor;
       if (text) voiceCaptions.push({
         id: "nyx-voice-caption-" + Date.now().toString(36) + "-" + index,
-        start: cursor + (dialogueMode ? 3.2 : 0),
-        end: cursor + chunkDuration + (dialogueMode ? 3.2 : 0),
+        start: cueStart,
+        end: cueStart + chunkDuration,
         text: chunk.speaker ? chunk.speaker + ": " + text : text
       });
-      cursor += chunkDuration;
+      cursor = Math.max(cursor, cueStart + chunkDuration);
     }
     if (captionContext) await captionContext.close().catch(() => {});
     setAudioTracks(current => [...current.filter(track => {
@@ -1967,19 +2095,22 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       id: "nyx-narration-" + Date.now().toString(36),
       assetId: saved.id,
       type: "dialogue",
-      startAt: dialogueMode ? 3.2 : 0,
+      startAt: 0,
       inPoint: 0,
       outPoint: null,
       volume: 92,
       fadeIn: 0.12,
-      fadeOut: 0.35
+      fadeOut: 0.35,
+      dialogueCueRanges: voiceCaptions.map(caption => ({ start: caption.start, end: caption.end }))
     }]);
     if (voiceCaptions.length) setCaptions(current => [...current.filter(item => !String(item.id || "").startsWith("nyx-voice-caption-")), ...voiceCaptions]);
+    const dialogueDuration = voiceCaptions.reduce((maximum, caption) => Math.max(maximum, Number(caption.end) || 0), 0);
+    if (dialogueDuration > 0) setAudioTracks(current => current.map(track => track.assetId === saved.id ? { ...track, outPoint: dialogueDuration } : track));
     setNarrationScript(result.script || "");
     setNarrationBrief(result.script || "");
     const partialNotice = result.partial ? " Partial voice generation: " + (result.completedSegments || result.chunks.length) + " of " + (result.totalSegments || "all") + " segments were saved. " + (result.warning || "") : "";
-    setNarrationStatus((dialogueMode
-      ? "Two distinct speakers and the documentary narration were generated, saved and added to the Dialogue track. Matching timed subtitles were added."
+    setNarrationStatus((result.dialogueMode
+      ? "Directed character dialogue and narration were generated, saved and placed at their scene cue times. Matching timed subtitles were added."
       : "Narration generated, saved to Project Files and added to the Dialogue track. Matching timed subtitles were added.") + partialNotice);
     setCaptionStatus(voiceCaptions.length + " timed dialogue/narration subtitle segments generated.");
     return result;
@@ -2112,7 +2243,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             const windows = await Promise.race([
               analyzeVideoShotWindows(asset.signedUrl, duration, {
                 shotLength,
-                prompt: autoCommand.prompt,
+                prompt: task.queries?.[0] || autoCommand.prompt,
                 // Fallback cuts use only this same decoded source file. They do
                 // not claim visual understanding and never introduce unrelated media.
                 allowDeterministicFallback: true,
@@ -2318,16 +2449,19 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const requiresRealFootage = /\breal[- ]footage\b|\bactual footage\b|\bexisting footage\b|\bsource videos?\b|\bvideo footage\b|\b(retrieve|find|search|source|use)\b[\s\S]{0,60}\bvideos?\b/i.test(prompt);
     // A saved AI-generated video is already the approved source for its follow-on
     // audio edit. Scope by its exact project asset ID before archive-evidence filters.
-    const requestedSourceAssetIds = Array.isArray(autoCommand.sourceAssetIds) && autoCommand.sourceAssetIds.length
-      ? new Set(autoCommand.sourceAssetIds.filter(value => typeof value === "string"))
+    const requestedSourceOrder = Array.isArray(autoCommand.sourceAssetIds) && autoCommand.sourceAssetIds.length
+      ? new Map(autoCommand.sourceAssetIds.filter(value => typeof value === "string").map((id, index) => [id, index]))
       : null;
+    const requestedSourceAssetIds = requestedSourceOrder ? new Set(requestedSourceOrder.keys()) : null;
     const allVisualAssets = assets
       .filter(asset => {
         // Explicit handoff IDs are authoritative for this production. They
         // include real image/video outputs from every completed specialist.
         if (requestedSourceAssetIds) {
           return requestedSourceAssetIds.has(asset.id) &&
-            ["image", "video"].includes(asset.asset_type) &&
+            (autoCommand.requireVideoOnlySources === true
+              ? asset.asset_type === "video"
+              : ["image", "video"].includes(asset.asset_type)) &&
             asset.metadata?.handoffReady !== false &&
             Boolean(asset.signedUrl);
         }
@@ -2362,10 +2496,18 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const relevance = promptWords.reduce((score, word) => score + (fileName.includes(word) ? 1 : 0), 0);
         return { asset, relevance };
       })
-      .sort((a, b) => b.relevance - a.relevance ||
-        String(a.asset.created_at || "").localeCompare(String(b.asset.created_at || "")))
-      .slice(0, 24)
+      .sort((a, b) => requestedSourceOrder
+        ? (requestedSourceOrder.get(a.asset.id) ?? Number.MAX_SAFE_INTEGER) - (requestedSourceOrder.get(b.asset.id) ?? Number.MAX_SAFE_INTEGER)
+        : b.relevance - a.relevance || String(a.asset.created_at || "").localeCompare(String(b.asset.created_at || "")))
+      .slice(0, requestedSourceOrder ? requestedSourceOrder.size : 24)
       .map(item => item.asset);
+    if (requestedSourceOrder && allVisualAssets.length !== requestedSourceOrder.size) {
+      const availableIds = new Set(allVisualAssets.map(asset => asset.id));
+      const missingCount = [...requestedSourceOrder.keys()].filter(id => !availableIds.has(id)).length;
+      setError("NYX stopped film assembly because " + missingCount + " of the approved source video clips could not be loaded. It will not substitute still images or export an incomplete film.");
+      setMessage("Waiting for every saved moving-video shot to be available in Project Files.");
+      return;
+    }
     const videosAwaitingDuration = allVisualAssets.filter(asset =>
       asset.asset_type === "video" &&
       !(Number(asset.metadata?.durationSeconds || asset.metadata?.duration) > 0) &&
@@ -2420,6 +2562,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         : Number(asset.metadata?.sceneDurationSeconds || autoCommand.clipDuration || defaultDirectedShotDuration);
       return sum + (Number.isFinite(duration) && duration > 0 ? duration : 0);
     }, 0);
+    const requiresCharacterAnimation = autoCommand.requiresCharacterAnimation === true || (/\b(?:animated\s+(?:film|short|movie)|animation|cartoon|cgi)\b/i.test(prompt) && !/\b(?:no|not|without|avoid)\s+(?:an?\s+)?(?:animation|animated|cartoon|cgi)\b/i.test(prompt));
     const requestedDirectedRuntime = Number(autoCommand.targetDuration) > 0
       ? resolveFilmVisualDuration(autoCommand, 60)
       : inferTargetRuntime(prompt, existingVisualCoverageSeconds);
@@ -2427,7 +2570,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       !forceAudioOnly && !requiresRealFootage && !requiresVerifiedKenyaFinanceBillEvidence &&
       autoCommand.studioShowcase !== true && Boolean(projectId && onSaveVisual) &&
       existingVisualCoverageSeconds < requestedDirectedRuntime - 0.75;
-    const shouldCreateDirectedScenes = !visualAssets.length || needsDirectedSceneCoverage;
+    const shouldCreateDirectedScenes = requiresCharacterAnimation || !visualAssets.length || needsDirectedSceneCoverage;
     if (!visualAssets.length && unreadableSourceVideos.length && autoCommand?.studioShowcase !== true) {
       const failure = "NYX could not read the duration of " + unreadableSourceVideos.length + " source video file(s). Re-import or replace those files before editing.";
       setMessage(failure);
@@ -2446,11 +2589,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     if (shouldCreateDirectedScenes) {
       const canCreateNativeVisual = autoCommand.studioShowcase !== true && !forceAudioOnly && !requiresRealFootage && !requiresVerifiedKenyaFinanceBillEvidence &&
-        Boolean(projectId && onSaveVisual) && (autoCommand.autoDirector || autoCommand.createVisuals === true);
+        Boolean(projectId && onSaveVisual) && (requiresCharacterAnimation || autoCommand.autoDirector || autoCommand.createVisuals === true);
       if (canCreateNativeVisual && autoVisualCommandRef.current !== autoCommand.id) {
         autoVisualCommandRef.current = autoCommand.id;
         lastAutoCommandRef.current = autoCommand.id;
-        setMessage("NYX is creating an original visual scene locally and adding it to the editable timeline…");
+        setMessage("NYX is generating the directed film scenes and consistent character identity references, then saving them to the editable timeline…");
         (async () => {
           try {
             const aspect = ["9:16", "16:9", "1:1"].includes(autoCommand.aspectRatio) ? autoCommand.aspectRatio : "9:16";
@@ -2460,7 +2603,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             const targetDuration = requestedDirectedRuntime;
             const existingClips = [];
             let existingSeconds = 0;
-            for (const asset of orderedVisualAssets) {
+            for (const asset of (requiresCharacterAnimation ? [] : orderedVisualAssets)) {
               const sourceDuration = asset.asset_type === "video"
                 ? Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds ?? asset.metadata?.duration ?? 0)
                 : Number(asset.metadata?.sceneDurationSeconds || autoCommand.clipDuration || defaultDirectedShotDuration);
@@ -2480,34 +2623,129 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               if (existingSeconds >= targetDuration - 0.25) break;
             }
             const remainingDuration = Math.max(0, targetDuration - existingSeconds);
-            const scenePlan = buildDirectedFilmScenePlan({ ...autoCommand, targetDuration: remainingDuration > 0 ? remainingDuration : targetDuration });
+            const scenePlan = buildDirectedFilmScenePlan({ ...autoCommand, requireStorySpecificPlan: requiresCharacterAnimation || (autoCommand.autoDirector === true && autoCommand.createVisuals === true), targetDuration: remainingDuration > 0 ? remainingDuration : targetDuration });
             const sceneValidation = validateDirectedFilmScenePlan(scenePlan);
             if (!sceneValidation.valid) throw new Error("NYX's directed scene plan failed validation: " + sceneValidation.errors.join(" "));
+            if (requiresCharacterAnimation) {
+              const animationAssets = visualAssets.filter(asset =>
+                asset.asset_type === "video" &&
+                /^rendered-(?:2d|3d)-animation-webm$/i.test(String(asset.metadata?.deliverableType || "")) &&
+                asset.metadata?.handoffReady !== false
+              );
+              const sceneAssets = scenePlan.scenes.map(scene => ({
+                scene,
+                asset: animationAssets.find(asset =>
+                  String(asset.metadata?.sceneId || "") === String(scene.id) ||
+                  (scene.shotId && String(asset.metadata?.shotId || "") === String(scene.shotId))
+                )
+              }));
+              const missingScenes = sceneAssets.filter(item => !item.asset).map(item => item.scene.title || item.scene.id);
+              if (missingScenes.length) {
+                throw new Error("NYX has not received saved Animation video for every directed scene. Missing: " + missingScenes.join(", ") + ". Still images and camera moves will not be passed off as completed character animation.");
+              }
+              const animatedClips = sceneAssets.map(({ scene, asset }, index) => ({
+                id: asset.id,
+                segmentId: "nyx-animated-scene-" + autoCommand.id + "-" + scene.sceneNumber,
+                start: 0,
+                end: scene.durationSeconds,
+                transition: index === 0 ? "fade" : "dissolve",
+                audioEnabled: false,
+                audioVolume: 0,
+                playbackRate: 1,
+                directorShot: { shotType: scene.shotType, cameraMovement: scene.cameraMovement, cameraLens: scene.cameraLens, framing: scene.framing }
+              }));
+              setClips(animatedClips);
+              setAutoExportId(autoCommand.id);
+              setMessage("NYX received and assembled " + animatedClips.length + " saved animated scene videos in story order. Preparing the complete MP4 with the directed dialogue, music and sound cues…");
+              return;
+            }
             const savedScenes = [];
             let sceneCursor = 0;
-            for (const scene of scenePlan.scenes) {
-              const visualFile = await createProceduralFilmVisual({
-                prompt: [autoCommand.prompt, scene.visualPrompt, scene.title, scene.action].filter(Boolean).join("\n"),
-                visualSpec: { ...(autoCommand.visualSpec || {}), ...scene.visualSpec, title: scene.title, sceneDescription: scene.description },
-                aspectRatio: aspect
+            // Create one saved identity reference per story character, then reuse
+            // those same references in each shot where that character appears.
+            // The suspense benchmark is just another brief; no plot, character,
+            // shot count or visual style is hard-coded here.
+            const allCharacterCanon = Array.isArray(scenePlan.productionBible?.characterBible)
+              ? scenePlan.productionBible.characterBible
+              : Object.values(scenePlan.productionBible?.characterBible || {});
+            const usedCharacterIds = new Set(scenePlan.scenes.flatMap(scene =>
+              (Array.isArray(scene.characters) ? scene.characters : [])
+                .map(character => String(character?.id || character?.name || "").toLowerCase())
+            ));
+            const characterCanon = allCharacterCanon.filter(character =>
+              usedCharacterIds.has(String(character?.id || character?.name || "").toLowerCase())
+            ).slice(0, 8);
+            const referenceByCharacterId = new Map();
+            for (const character of characterCanon) {
+              if (!character?.name) continue;
+              const key = String(character.id || character.name).toLowerCase();
+              if (character.identityReferenceId) {
+                referenceByCharacterId.set(key, { id: character.identityReferenceId, name: character.name });
+                continue;
+              }
+              const identity = await generateFilmCharacterReference({
+                projectId,
+                character,
+                productionBible: scenePlan.productionBible
               });
-              const savedScene = await onSaveVisual(visualFile, {
+              referenceByCharacterId.set(key, identity);
+            }
+            for (const scene of scenePlan.scenes) {
+              const sceneCharacters = Array.isArray(scene.characters) ? scene.characters : [];
+              const sceneReferenceIds = sceneCharacters.map(character => {
+                const key = String(character.id || character.name || "").toLowerCase();
+                return referenceByCharacterId.get(key)?.id || character.identityReferenceId || "";
+              }).filter(Boolean).slice(0, 4);
+              const generatedScene = await generateFilmSceneImage({
+                projectId,
+                filmBrief: autoCommand.prompt,
+                scene,
+                productionBible: scenePlan.productionBible,
+                aspectRatio: aspect,
+                referenceAssetIds: sceneReferenceIds
+              });
+              const savedScene = await onSaveVisual(generatedScene.file, {
                 createdBy: "nyx-directed-film-scene-engine",
-                visualType: "directed-scene-illustration",
+                visualType: "ai-generated-scene-still",
+                imageProvider: generatedScene.provider,
+                imageModel: generatedScene.model,
+                providerAssetId: generatedScene.providerAssetId,
+                imageGenerationPrompt: generatedScene.prompt,
+                referenceAssetIds: generatedScene.referenceAssetIds,
+                generatedLocally: false,
+                noExternalProvider: false,
                 prompt: String(autoCommand.prompt || "").slice(0, 1200),
                 sceneId: scene.id,
                 sceneNumber: scene.sceneNumber,
                 sceneTitle: scene.title,
                 sceneDescription: scene.description,
+                storyPurpose: scene.storyPurpose,
+                shotId: scene.shotId,
                 shotType: scene.shotType,
                 cameraMovement: scene.cameraMovement,
+                cameraLens: scene.cameraLens,
+                framing: scene.framing,
+                screenDirection: scene.screenDirection,
                 lighting: scene.lighting,
-                characterPerformances: scene.characters,
+                colorGrade: scene.colorGrade,
+                location: scene.location,
+                timeOfDay: scene.timeOfDay,
+                props: scene.props,
+                dialogue: scene.dialogue,
+                soundCues: scene.soundCues,
+                transitionIn: scene.transitionIn,
+                transitionOut: scene.transitionOut,
+                continuityNotes: scene.continuityNotes,
+                startSeconds: scene.startSeconds,
+                endSeconds: scene.endSeconds,
                 sceneDurationSeconds: scene.durationSeconds,
+                characterPerformances: scene.characters,
                 characterContinuityPolicy: scenePlan.directionPolicy,
+                productionBible: scenePlan.productionBible,
+                directorManifestVersion: scenePlan.version,
                 visualSpec: scene.visualSpec,
-                generatedLocally: true,
-                noExternalProvider: true
+                imageDimensions: generatedScene.dimensions,
+                imageAspectRatio: generatedScene.aspectRatio
               });
               if (!savedScene?.id) throw new Error("NYX created scene " + scene.sceneNumber + " but could not save it to Project Files.");
               savedScenes.push({ scene, asset: savedScene, start: sceneCursor });
@@ -2522,20 +2760,45 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               ...(visualTitle ? [{ id: "nyx-native-title-" + autoCommand.id, type: "text", text: visualTitle, startAt: 0, endAt: targetDuration, x: 50, y: 43, fontSize: 64, fontWeight: "800", color: "#ffffff", shadowEnabled: true, shadowColor: "#160d24", shadowBlur: 28, motion: "fade", easing: "ease-in-out" }] : []),
               ...(visualSubtitle ? [{ id: "nyx-native-subtitle-" + autoCommand.id, type: "text", text: visualSubtitle, startAt: 0, endAt: targetDuration, x: 50, y: 53, fontSize: 28, fontWeight: "500", color: "#eee6ff", motion: "fade", easing: "ease-in-out" }] : [])
             ]);
-            const directedClips = savedScenes.map(({ scene, asset }, index) => ({
-              id: asset.id,
-              segmentId: "nyx-directed-scene-" + autoCommand.id + "-" + scene.sceneNumber,
-              start: 0,
-              end: scene.durationSeconds,
-              transition: index === 0 && !existingClips.length ? "fade" : "dissolve",
-              audioEnabled: false,
-              audioVolume: 0,
-              playbackRate: 1,
-              zoom: /push|close|portrait/i.test(scene.cameraMovement + " " + scene.shotType) ? 1.08 : /pull|wide|establishing/i.test(scene.cameraMovement + " " + scene.shotType) ? 0.94 : 1
-            }));
+            const directedClips = savedScenes.map(({ scene, asset }, index) => {
+              const camera = String(scene.cameraMovement || "").toLowerCase();
+              const shot = String(scene.shotType || "").toLowerCase();
+              const push = /push|dolly.?in|move.?in|creep.?in|approach/.test(camera);
+              const pull = /pull|dolly.?out|move.?back|retreat/.test(camera);
+              const panLeft = /pan.?left|track.?left|lateral.?left/.test(camera);
+              const panRight = /pan.?right|track.?right|lateral.?right/.test(camera);
+              const tiltUp = /tilt.?up|crane.?up/.test(camera);
+              const tiltDown = /tilt.?down|crane.?down/.test(camera);
+              const handheld = /handheld|documentary|organic.?drift/.test(camera);
+              const zoomBase = /close|portrait|detail|macro/.test(shot) ? 1.08 : /wide|establishing|extreme.?wide/.test(shot) ? 0.96 : 1;
+              const zoomFrom = push ? 1 : pull ? 1.12 : zoomBase;
+              const zoomTo = push ? 1.12 : pull ? 1 : zoomBase * (handheld ? 1.025 : 1);
+              return {
+                id: asset.id,
+                segmentId: "nyx-directed-scene-" + autoCommand.id + "-" + scene.sceneNumber,
+                start: 0,
+                end: scene.durationSeconds,
+                transition: index === 0 && !existingClips.length ? "fade" : "dissolve",
+                audioEnabled: false,
+                audioVolume: 0,
+                playbackRate: 1,
+                zoom: zoomBase,
+                directorMotion: {
+                  zoomFrom: zoomFrom / zoomBase,
+                  zoomTo: zoomTo / zoomBase,
+                  panXFrom: panLeft ? 4 : panRight ? -4 : 0,
+                  panXTo: panLeft ? -4 : panRight ? 4 : handheld ? 1.5 : 0,
+                  panYFrom: tiltUp ? 3 : tiltDown ? -3 : 0,
+                  panYTo: tiltUp ? -3 : tiltDown ? 3 : handheld ? -1 : 0,
+                  rotationFrom: 0,
+                  rotationTo: handheld ? 0.25 : 0
+                },
+                directorShot: { shotType: scene.shotType, cameraMovement: scene.cameraMovement, cameraLens: scene.cameraLens, framing: scene.framing }
+              };
+            });
             setClips([...existingClips, ...directedClips]);
             setAutoExportId(autoCommand.id);
-            setMessage("NYX directed and saved " + existingClips.length + " verified source scene(s) plus " + savedScenes.length + " distinct original scene(s), covering " + targetDuration + " seconds with character actions and continuity notes. Preparing the MP4 render…");
+            setMessage("NYX generated and saved " + existingClips.length + " verified source scene(s) plus " + savedScenes.length + " AI-generated scene image(s) with directed camera motion, reusing attached character identity references and preserving the director bible across " + targetDuration + " seconds. Preparing the MP4 render…");
           } catch (visualError) {
             const message = visualError?.message || "NYX could not create the original visual scene.";
             setError(message);
@@ -2552,7 +2815,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const voice = /\bfemale\b/i.test(prompt) ? "hannah" : /\b(?:austin|troy|daniel)\b/i.test(prompt) ? (prompt.match(/\b(?:austin|troy|daniel)\b/i)?.[0].toLowerCase() || "daniel") : "daniel";
         const direction = /rage|defiant|anger|determined/i.test(prompt) ? "determined" : /sad|sorrow|grief|emotional/i.test(prompt) ? "somber" : "serious";
         const suppliedScript = String(autoCommand.narrationScript || (isKenyaFilm ? kenyaNarrationScript : "")).trim();
-        createNarrationTrack(suppliedScript || String(autoCommand.prompt || ""), voice, direction, wantsDialogue, Boolean(suppliedScript))
+        createNarrationTrack(suppliedScript || String(autoCommand.prompt || ""), voice, direction, wantsDialogue, Boolean(suppliedScript), buildDirectedFilmScenePlan({ ...autoCommand, requireStorySpecificPlan: autoCommand.autoDirector === true && autoCommand.createVisuals === true, targetDuration: requestedDirectedRuntime }).dialogueCueSheet || [])
           .then(() => setMessage("Narration and timed subtitles saved to Project Files. " + (isKenyaFilm ? "NYX is still waiting for verified Kenya protest footage before assembling the picture edit." : "NYX is waiting for usable visual media before assembling the edit.")))
           .catch(error => {
             const detail = error.message || "NYX could not generate the narration.";
@@ -2564,13 +2827,31 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       }
       // Every full auto-directed production receives an automatic soundtrack and scene soundscape.
       // Explicit audio requests also work independently of full-film assembly.
-      const plannedAudioRequests = (Array.isArray(autoCommand.audioRequests) ? autoCommand.audioRequests : [])
+      const directorAudioPlan = buildDirectedFilmScenePlan({ ...autoCommand, requireStorySpecificPlan: autoCommand.autoDirector === true && autoCommand.createVisuals === true, targetDuration: requestedDirectedRuntime });
+      const directorSoundRequests = (Array.isArray(directorAudioPlan.soundCueSheet) ? directorAudioPlan.soundCueSheet : [])
+        .map(cue => ({
+          type: "sfx",
+          query: String(cue.cue || "").trim(),
+          startAt: Math.max(0, Number(cue.startSeconds) || 0),
+          durationSeconds: Math.max(0.25, Number(cue.durationSeconds) || 1),
+          preserveExact: true
+        }));
+      const plannedAudioRequests = [
+        ...(Array.isArray(autoCommand.audioRequests) ? autoCommand.audioRequests : []),
+        ...directorSoundRequests
+      ]
         .filter(item => item && typeof item === "object" && typeof item.query === "string" && item.query.trim())
+        .filter((item, index, list) => list.findIndex(candidate =>
+          String(candidate.type || "sfx").toLowerCase() === String(item.type || "sfx").toLowerCase() &&
+          String(candidate.query).trim().toLowerCase() === String(item.query).trim().toLowerCase() &&
+          Math.max(0, Number(candidate.startAt) || 0) === Math.max(0, Number(item.startAt) || 0)
+        ) === index)
         .slice(0, 8)
         .map(item => ({
           type: String(item.type || "sfx").toLowerCase(),
           query: String(item.query).trim().slice(0, 220),
           startAt: Math.max(0, Number(item.startAt) || 0),
+          durationSeconds: Number(item.durationSeconds) > 0 ? Number(item.durationSeconds) : null,
           preserveExact: item.preserveExact === true
         }));
       const wantsAutomaticSoundtrack = Boolean(autoCommand.autoDirector || autoCommand.autoAudioOnly || autoCommand.autoAudioWithEdit);
@@ -2589,17 +2870,18 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         (async () => {
           const tasks = [];
           for (const request of plannedAudioRequests) {
-            const exactMedia = request.preserveExact || ["viral", "meme", "recording"].includes(request.type);
+            const exactMedia = request.type === "sfx" || request.preserveExact || ["viral", "meme", "recording"].includes(request.type);
             tasks.push({
               type: request.type === "music" ? "music" : "sfx",
               intentType: request.type,
               preserveExact: exactMedia,
               startAt: request.startAt,
-              queries: [...new Set([
+              durationSeconds: request.durationSeconds,
+              queries: [...new Set((request.type === "music" ? [
                 request.query,
-                String(autoCommand.audioSearchBrief || "").slice(0, 220),
+                String(autoCommand.audioSearchBrief || directorAudioPlan.editorial?.musicDirection || "").slice(0, 220),
                 String(autoCommand.prompt || "").slice(0, 220)
-              ].map(value => value.trim()).filter(Boolean))]
+              ] : [request.query]).map(value => value.trim()).filter(Boolean))]
             });
           }
           if (wantsMusic && !tasks.some(task => task.type === "music")) {
@@ -2628,6 +2910,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           try {
             let originalCount = 0;
             const composeOriginalFallback = async task => {
+              if (task.type !== "music") {
+                throw new Error("NYX will not replace a real-world sound effect or Foley recording with generic synthesized noise. A licensed recording is required for this cue.");
+              }
               const durationSeconds = Math.max(0.5, Math.min(300, Number(autoCommand.targetDuration || duration || 30)));
               const generatedFile = await createFilmAudioFile({
                 kind: task.type,
@@ -2718,7 +3003,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                 continue;
               }
               const slowedSound = task.type === "sfx" && /\bslow(?:ed|ing)?\b/i.test(prompt);
-              const imported = await importOpenverseAudio(candidate, task.type, task.startAt || 0, slowedSound ? 0.75 : task.type === "music" ? clamp(autoCommand.musicPlaybackRate ?? 1, 0.5, 4) : 1, autoCommand.id);
+              const imported = await importOpenverseAudio(candidate, task.type, task.startAt || 0, slowedSound ? 0.75 : task.type === "music" ? clamp(autoCommand.musicPlaybackRate ?? 1, 0.5, 4) : 1, autoCommand.id, task.durationSeconds);
               if (!imported) {
                 failures.push(task.type + ": " + (autoAudioStatusRef.current || "the file could not be imported"));
                 if (!task.preserveExact) {
