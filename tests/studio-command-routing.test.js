@@ -474,10 +474,14 @@ test("engine diagnostics distinguish connected local renderers from missing exte
 test("multi-artifact Music and Books operations wait for every saved file before releasing downstream studios",()=>{
  const music=readFileSync(new URL("../src/studios/BeatMakerWorkspace.jsx",import.meta.url),"utf8");
  const books=readFileSync(new URL("../src/studios/BookProductionWorkspace.jsx",import.meta.url),"utf8");
+ const assets=readFileSync(new URL("../src/studios/ProjectAssets.js",import.meta.url),"utf8");
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research"\]\.includes\(operation\.studioId\)/);
  assert.match(workspace,/if \(activeOperation\.requiresExplicitCompletion\) return/);
  assert.match(workspace,/onOperationCompleted=\{result => handleStudioOperationCompleted\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
  assert.match(music,/verifyProjectAudioAsset\(savedAsset\)/);
+ assert.match(assets,/function verifyPlayableAudioUrl\(url\)/);
+ assert.match(assets,/audio\.oncanplay/);
+ assert.match(assets,/stored-wav-object-header-checked-and-browser-audio-decoded/);
  assert.match(music,/verifiedAssets\.length!==5/);
  assert.match(music,/for\(const savedAsset of \[mixAsset,\.\.\.stemAssets\]\)/);
  assert.match(music,/onOperationCompleted\?\.\(\{studioId:"music",operation:op\.operation,executionId:execution\.id,verifiedAudioExportSet:true/);
