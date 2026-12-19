@@ -95,6 +95,19 @@ export async function generateFilmSceneImage({
   if (!blob.size || !/^image\/(png|jpeg|webp|gif)$/i.test(blob.type || data.asset.mime_type || "")) {
     throw new Error("NYX received an empty or unsupported generated scene image. The shot was not added to the film.");
   }
+  const previewUrl = URL.createObjectURL(blob);
+  try {
+    const decodedImage = new Image();
+    decodedImage.src = previewUrl;
+    await decodedImage.decode();
+    if (!(decodedImage.naturalWidth > 0 && decodedImage.naturalHeight > 0)) {
+      throw new Error("The generated scene image has no decodable picture dimensions.");
+    }
+  } catch (decodeError) {
+    throw new Error("NYX saved the scene image but could not decode it for the Film timeline: " + (decodeError?.message || "image decode failed"));
+  } finally {
+    URL.revokeObjectURL(previewUrl);
+  }
   const safeName = clean(scene.title || "film-scene", 80).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "film-scene";
   const extension = (blob.type || data.asset.mime_type || "image/png").split("/")[1].replace("jpeg", "jpg");
   return {
