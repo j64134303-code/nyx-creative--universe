@@ -7691,7 +7691,7 @@ async function handleRunwayVideoAction(
             sceneIndex: savedTask.input_context?.sceneIndex ?? null,
             sceneId: savedTask.input_context?.sceneId || null,
             sceneTitle: savedTask.input_context?.sceneTitle || null,
-            durationSeconds: Number(savedTask.input_context?.duration) || null,
+            requestedDurationSeconds: Number(savedTask.input_context?.duration) || null,
             handoffReady: true
           }
         })
