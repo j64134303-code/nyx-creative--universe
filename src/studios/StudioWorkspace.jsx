@@ -4487,9 +4487,11 @@ export default function StudioWorkspace({
                 const completeDuration = nextAssets.reduce((sum, item) => sum + item.duration, 0);
                 const sceneBrief = String(filmVideoRequest?.prompt || savedPrompt || "").trim().slice(0, 900);
                 const activeQueue = studioExecutionQueueRef.current;
-                const queueCommandMatches = activeQueue?.projectId === getExecutionProjectId() &&
-                  activeQueue?.filmCommand?.productionRunId === filmVideoRequest?.productionRunId;
-                const savedCommandMatches = filmEditCommand?.productionRunId === filmVideoRequest?.productionRunId;
+                const requestRunId = filmVideoRequest?.productionRunId;
+                const queueCommandMatches = Boolean(requestRunId) &&
+                  activeQueue?.projectId === getExecutionProjectId() &&
+                  activeQueue?.filmCommand?.productionRunId === requestRunId;
+                const savedCommandMatches = Boolean(requestRunId) && filmEditCommand?.productionRunId === requestRunId;
                 const pendingFilmCommand = queueCommandMatches ? activeQueue.filmCommand : savedCommandMatches ? filmEditCommand : {};
                 const finalFilmCommand = {
                   ...pendingFilmCommand,
