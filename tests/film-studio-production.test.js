@@ -2144,6 +2144,10 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
   assert.match(sceneImages, /imageMode: "character-reference"/);
   assert.match(sceneImages, /imageMode: "creative"/);
   assert.match(sceneImages, /referenceAssetIds/);
+  assert.match(sceneImages, /!data\?\.success \|\| !data\?\.saved/);
+  assert.match(sceneImages, /if \(!response\.ok\)/);
+  assert.match(sceneImages, /image\\\/(png\|jpeg\|webp\|gif)/);
+  assert.doesNotMatch(editor, /createProceduralFilmVisual/);
   assert.match(sceneImages, /productionBible/);
   assert.doesNotMatch(sceneImages, /A young woman discovers mysterious letters/);
   const characterRenderer = visuals.slice(visuals.indexOf("function drawDirectedCharacters"), visuals.indexOf("function drawProceduralScene"));
