@@ -120,8 +120,15 @@ export function buildDirectedFilmScenePlan(command = {}) {
       typeof prop === "string" ? prop : prop?.name || prop?.id || prop?.description || ""
     ));
     const sceneSounds = asList(scene?.soundCues || scene?.soundDesign || scene?.sfx).map((cue, cueIndex) => typeof cue === "string"
-      ? { id: slug(cue) + "-" + (cueIndex + 1), cue: clean(cue, 180), timing: "throughout", priority: "supporting" }
-      : { id: clean(cue?.id || slug(cue?.cue || cue?.name) + "-" + (cueIndex + 1), 100), cue: clean(cue?.cue || cue?.name || cue?.description, 180), timing: clean(cue?.timing || "throughout", 80), priority: clean(cue?.priority || "supporting", 40) });
+      ? { id: slug(cue) + "-" + (cueIndex + 1), cue: clean(cue, 180), timing: "throughout", priority: "supporting", offsetSeconds: 0, durationSeconds: durationSeconds }
+      : {
+        id: clean(cue?.id || slug(cue?.cue || cue?.name) + "-" + (cueIndex + 1), 100),
+        cue: clean(cue?.cue || cue?.name || cue?.description, 180),
+        timing: clean(cue?.timing || "throughout", 80),
+        priority: clean(cue?.priority || "supporting", 40),
+        offsetSeconds: clamp(cue?.offsetSeconds ?? cue?.offset ?? 0, 0, Math.max(0, durationSeconds - 0.25)),
+        durationSeconds: clamp(cue?.durationSeconds ?? cue?.duration ?? durationSeconds, 0.25, durationSeconds)
+      });
     return {
       id: clean(scene?.id || scene?.sceneId || "scene-" + (index + 1), 80),
       title: clean(scene?.title || scene?.name || defaultBeat.title, 120),
@@ -193,7 +200,7 @@ export function buildDirectedFilmScenePlan(command = {}) {
       return cue;
     });
   });
-  const soundCueSheet = scenes.flatMap(scene => scene.soundCues.map(cue => ({ ...cue, sceneId: scene.id, startSeconds: scene.startSeconds, durationSeconds: scene.durationSeconds })));
+  const soundCueSheet = scenes.flatMap(scene => scene.soundCues.map(cue => ({ ...cue, sceneId: scene.id, startSeconds: Number((scene.startSeconds + (cue.offsetSeconds || 0)).toFixed(3)), endSeconds: Number((scene.startSeconds + (cue.offsetSeconds || 0) + (cue.durationSeconds || scene.durationSeconds)).toFixed(3)) })));
   return {
     version: 2,
     targetDuration: Number(actualRuntime.toFixed(3)),
