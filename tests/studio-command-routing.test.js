@@ -906,7 +906,7 @@ test("conversation intent is passed into every studio planner as live workflow c
  const engine=readFileSync(new URL("../src/studios/StudioEngine.js",import.meta.url),"utf8");
  assert.match(workspace,/conversationIntent: conversationalIntent/);
  assert.match(workspace,/conversationalIntent\?\.intent === "question" && conversationalIntent\.confidence >= 0\.8/);
- assert.match(workspace,/executionPlan = executionPlan \? \{ \.\.\.executionPlan, mode: "discuss", operations: \[\] \} : null/);
+ assert.match(workspace,/executionPlan = executionPlan \? \{ \.\.\.executionPlan, mode: "conversation", operations: \[\] \} : null/);
  assert.match(engine,/conversationIntent = null/);
  assert.match(engine,/CURRENT CONVERSATION INTENT — INTERPRETED FROM THE CREATOR'S MESSAGE AND RECENT HISTORY/);
  assert.match(engine,/A question is read-only: answer it without creating production operations/);
