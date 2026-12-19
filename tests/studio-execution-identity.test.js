@@ -212,3 +212,29 @@ test("animation, marketing, comedy and games report completion only after saved 
  assert.match(marketing, /await confirmStudioAssetHandoff[\s\S]{0,220}onOperationCompleted/);
  assert.match(comedy, /await confirmStudioAssetHandoff[\s\S]{0,220}onOperationCompleted/);
 });
+
+
+test("every specialist completion callback carries the active execution identity", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const files = [
+  ["BookProductionWorkspace.jsx", "books"],
+  ["AudiobookProductionWorkspace.jsx", "audiobooks"],
+  ["BeatMakerWorkspace.jsx", "music"],
+  ["VoiceProductionWorkspace.jsx", "voice"],
+  ["AudioProductionWorkspace.jsx", "audio"],
+  ["AnimationProductionWorkspace.jsx", "animation"],
+  ["MarketingProductionWorkspace.jsx", "marketing"],
+  ["ComedyProductionWorkspace.jsx", "comedy"],
+  ["GameProductionWorkspace.jsx", "games"],
+  ["ResearchProductionWorkspace.jsx", "research"],
+  ["StudioDocumentWorkspace.jsx", "documents"]
+ ];
+ for (const [file] of files) {
+  const source = await readFile(new URL("../src/studios/" + file, import.meta.url), "utf8");
+  const calls = [...source.matchAll(/onOperationCompleted\?\.\(\{([^}]*)\}\)/g)];
+  assert.ok(calls.length, file + " must report completed work");
+  for (const call of calls) {
+   assert.match(call[1], /executionId\s*:/, file + " completion callback must identify its exact run");
+  }
+ }
+});
