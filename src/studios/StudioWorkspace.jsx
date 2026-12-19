@@ -16,6 +16,7 @@ import StudioDocumentWorkspace from "./StudioDocumentWorkspace";
 import { routeFilmVideoOperationToLocal, createFilmVideoGenerationFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "./FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, isStudioDocumentOperation } from "./StudioExecutionPipeline.js";
 import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioProductionContract.js";
+import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./FilmDirectorResponse.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue, hasRecoverableStudioRun, resolveRecoverableProjectRun } from "./StudioExecutionRecovery.js";
@@ -2906,92 +2907,75 @@ export default function StudioWorkspace({
       if (isVideoCreationRequest && studioId === "film" && projectForRequest) {
         const videoPlanOperation = (executionPlan?.operations || []).find(operation =>
           operation.studioId === "film" && [
-            operation.parameters?.scenePlan,
-            operation.parameters?.scenes,
-            operation.parameters?.shotList,
-            operation.parameters?.sceneDirections,
+            operation.parameters?.scenePlan, operation.parameters?.scenes,
+            operation.parameters?.shotList, operation.parameters?.sceneDirections,
             operation.parameters?.storyboard
           ].some(value => Array.isArray(value) && value.length)
         );
         let videoPlanParameters = videoPlanOperation?.parameters || {};
-        let videoScenePlan = output.scenePlan || videoPlanParameters.scenePlan ||
-          videoPlanParameters.scenes || videoPlanParameters.shotList ||
-          videoPlanParameters.sceneDirections || videoPlanParameters.storyboard || [];
-        if (!Array.isArray(videoScenePlan) && Array.isArray(videoScenePlan?.scenes)) {
-          videoScenePlan = videoScenePlan.scenes;
-        }
-
-        // Some CORE create_video plans correctly identify the paid video job
-        // but omit its directed scenes. Run a separate, unpaid director pass
-        // before the estimate gate; never ask the creator to write a shot list
-        // and never replace this with a canned beat/template.
-        if (!Array.isArray(videoScenePlan) || videoScenePlan.length === 0) {
-          const directorPass = await runStudioRequest({
-            studioId: "film",
-            universalMode: false,
-            message: [
-              "INTERNAL FILM DIRECTOR PASS — planning only; do not generate media or spend provider credits.",
-              "Create the complete original, story-specific scene and shot breakdown for this creator's film.",
-              "Return ONLY valid JSON, with no Markdown fences or commentary, using this exact outer shape: {\"executionPlan\":{\"mode\":\"create\",\"operations\":[{\"studioId\":\"film\",\"operation\":\"create_timeline\",\"parameters\":{\"scenePlan\":[...]}}]}}.",
-              "Do not return a prose-only answer. Put the full scene array in parameters.scenePlan. Every scene must have a stable id, title, storyPurpose, description, location, timeOfDay, characters with stable ids, visualDescription, wardrobe, action and emotion, props, soundCues, shotType, cameraMovement, cameraLens, framing, lighting, continuityNotes, transition and durationSeconds.",
-              "Use multiple distinct shots where needed. Every generated video shot must be 3–30 seconds; split longer dramatic scenes into separate shots. Give shots stable ids, durationSeconds, description/action, shotType, cameraMovement, framing and lighting.",
-              "Make the scene durations add exactly to the requested runtime. Do not use a generic or previously tested story template. Preserve the creator's genre, premise and intended ending.",
-              "CREATOR'S ORIGINAL BRIEF:\\n" + creatorMessage
-            ].join("\\n"),
-            history: [],
-            projectId: projectForRequest || null,
-            workspaceContext: "Internal director planning pass for the current Film project. Return valid JSON in the exact executionPlan.operations shape requested, with story-specific scenePlan data. This pass must not start video, image, audio or paid generation."
-          });
-          // CORE may return its structured plan in executionPlan or serialize the
-          // same plan into the assistant response. Recover both forms instead of
-          // discarding a valid director result because of a response-envelope mismatch.
-          const directorResponseText = String(directorPass.response || "").trim();
-          const directorJsonCandidates = [
-            directorResponseText,
-            ...(directorResponseText.match(/```(?:json)?\s*([\s\S]*?)```/gi) || [])
-              .map(block => block.replace(/^```(?:json)?\s*/i, "").replace(/```$/, "").trim()),
-            ...(directorResponseText.includes("{") && directorResponseText.includes("}")
-              ? [directorResponseText.slice(directorResponseText.indexOf("{"), directorResponseText.lastIndexOf("}") + 1)]
-              : [])
-          ];
-          let directorResponsePlan = null;
-          for (const candidate of directorJsonCandidates) {
-            try {
-              const parsed = JSON.parse(candidate);
-              directorResponsePlan = parsed.executionPlan || parsed;
-              if (directorResponsePlan && typeof directorResponsePlan === "object") break;
-            } catch { /* Try the next bounded JSON representation. */ }
-          }
-          const directorOperations = [
-            ...(Array.isArray(directorPass.executionPlan?.operations) ? directorPass.executionPlan.operations : []),
-            ...(Array.isArray(directorResponsePlan?.operations) ? directorResponsePlan.operations : [])
-          ];
-          const directorOperation = directorOperations.find(operation =>
-            operation.studioId === "film" && [
-              operation.parameters?.scenePlan,
-              operation.parameters?.scenes,
-              operation.parameters?.shotList,
-              operation.parameters?.sceneDirections,
-              operation.parameters?.storyboard
-            ].some(value => Array.isArray(value) && value.length)
-          );
-          const directorParameters = directorOperation?.parameters || {};
-          videoScenePlan = directorParameters.scenePlan || directorParameters.scenes ||
-            directorParameters.shotList || directorParameters.sceneDirections ||
-            directorParameters.storyboard || directorResponsePlan?.scenePlan ||
-            directorResponsePlan?.scenes || [];
-          if (!Array.isArray(videoScenePlan) && Array.isArray(videoScenePlan?.scenes)) {
-            videoScenePlan = videoScenePlan.scenes;
-          }
-          if (!Array.isArray(videoScenePlan) || videoScenePlan.length === 0) {
-            throw new Error("NYX's Film Director could not produce a complete story-specific scene and shot breakdown. No provider credits were spent. The film has not been shortened or replaced with a template.");
-          }
-          videoPlanParameters = { ...videoPlanParameters, ...directorParameters };
-        }
         const videoTargetDuration = Number(
           output.targetDuration || videoPlanParameters.targetDuration ||
           videoPlanParameters.durationSeconds || parseRequestedFilmDuration(creatorMessage)
         );
+        let videoScenePlan = extractFilmDirectorScenePlan(output);
+        let directorValidation = validateFilmDirectorScenePlan(videoScenePlan, videoTargetDuration);
+
+        // A complete film always receives a story-specific, shot-level director
+        // plan. This shared path applies to every brief, genre and runtime; it
+        // never fills a failed AI plan with the editor's generic sample beats.
+        if (!directorValidation.valid) {
+          const directorPrompt = [
+            "INTERNAL FILM DIRECTOR PASS — planning only. Do not generate media, call a video provider or spend credits.",
+            "Create a complete, original, story-specific director plan for the creator's exact film brief.",
+            "Return the plan in the required NYX JSON response schema, with executionPlan.mode=create, executionPlan.leadStudio=film, and one film operation named create_timeline whose parameters contain targetDuration and scenePlan.",
+            "The scenePlan must be an array of distinct story scenes. Every scene requires id, title, storyPurpose, description, location, timeOfDay, durationSeconds, shotType, cameraMovement, cameraLens, framing, lighting, continuityNotes, transitionIn, transitionOut, props, soundCues and characters.",
+            "Each character entry requires a stable id, name, visualDescription, wardrobe, action and emotion. Reuse the exact same identity and wardrobe canon across all scenes unless the story explicitly changes it.",
+            "Every scene longer than 30 seconds MUST contain a shots array. Every shot requires id, title, durationSeconds, description, action, shotType, cameraMovement, cameraLens, framing and lighting. Every generated shot must be 3–30 seconds. Scene shot durations must add up to that scene's duration.",
+            "All scene durations must add up to exactly " + videoTargetDuration + " seconds. Do not make scenes equal-length merely for convenience. Direct the complete beginning, middle, ending and resolution/twist from this brief.",
+            "Do not use DEFAULT_BEATS, generic templates, unrelated prior projects, placeholder descriptions or a single still image. If the story has no characters, explicitly use an empty characters array.",
+            "CREATOR'S ORIGINAL BRIEF:\n" + creatorMessage
+          ].join("\n");
+          const directorContext = "Internal Film Director planning pass for all Film video creation requests. Return a complete scenePlan in executionPlan.operations[].parameters.scenePlan using the required NYX response schema. Planning only; no media generation, paid provider calls or credit use.";
+          let directorPass = await runStudioRequest({
+            studioId: "film", universalMode: false, message: directorPrompt,
+            history: [], projectId: projectForRequest || null, workspaceContext: directorContext
+          });
+          videoScenePlan = extractFilmDirectorScenePlan(directorPass);
+          directorValidation = validateFilmDirectorScenePlan(videoScenePlan, videoTargetDuration);
+
+          // One structured repair attempt handles incomplete or envelope-mismatched
+          // model output before returning a blocker to the creator.
+          if (!directorValidation.valid) {
+            const repairPass = await runStudioRequest({
+              studioId: "film", universalMode: false,
+              message: [
+                "REPAIR THE FILM DIRECTOR PLAN. The previous plan was incomplete or not machine-readable.",
+                "Return a valid NYX structured response with executionPlan.mode=create and a Film create_timeline operation.",
+                "Put the complete story-specific scene array in operation.parameters.scenePlan. Use the same original creator brief and exact target runtime.",
+                "Every scene must have story purpose, visual action, camera/lens/framing, lighting, continuity, stable character canon and positive duration. Every generated shot must be 3–30 seconds; use nested shots arrays when a scene needs multiple shots.",
+                "Scene and shot durations must total exactly " + videoTargetDuration + " seconds. Do not substitute a generic template or start paid generation.",
+                "Original creator brief:\n" + creatorMessage,
+                "Validation issues to repair:\n" + directorValidation.errors.join("\n")
+              ].join("\n"),
+              history: [], projectId: projectForRequest || null,
+              workspaceContext: directorContext + " This is the final structured repair attempt; the output must include Film operation parameters.scenePlan."
+            });
+            const repairedPlan = extractFilmDirectorScenePlan(repairPass);
+            const repairedValidation = validateFilmDirectorScenePlan(repairedPlan, videoTargetDuration);
+            if (repairedValidation.valid) {
+              directorPass = repairPass;
+              videoScenePlan = repairedPlan;
+              directorValidation = repairedValidation;
+            }
+          }
+          if (!directorValidation.valid) {
+            throw new Error("NYX's Film Director could not produce a valid story-specific shot plan after two planning attempts. No provider credits were spent. " + directorValidation.errors.slice(0, 4).join(" "));
+          }
+          const directorOperation = (directorPass.executionPlan?.operations || []).find(operation =>
+            operation.studioId === "film" && operation.parameters && typeof operation.parameters === "object"
+          );
+          videoPlanParameters = { ...videoPlanParameters, ...(directorOperation?.parameters || {}), scenePlan: videoScenePlan };
+        }
         setFilmVideoRequest({
           id: "film-video-" + Date.now().toString(36),
           productionRunId: baseExecution.id,
