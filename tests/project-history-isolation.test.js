@@ -44,7 +44,7 @@ test("opening a saved conversation clears prior project production state and res
 });
 
 test("selecting a different project clears the previous chat and in-flight film state", () => {
-  const projectButton = workspace.indexOf("MAJOR PROJECTS · {projects.length}");
+  const projectButton = workspace.indexOf('className={`nyx-history-item ${item.id === projectId ? "active" : ""}`}');
   const start = workspace.lastIndexOf("onClick={() => {", projectButton);
   const end = workspace.indexOf("</button>", projectButton);
   const handler = workspace.slice(start, end);
