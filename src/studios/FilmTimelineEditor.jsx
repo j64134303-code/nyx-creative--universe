@@ -1395,24 +1395,44 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const startAt = clamp(track.startAt || 0, 0, Math.max(0, total - 0.05));
           const requestedDuration = track.outPoint == null ? available : Math.max(0.05, Number(track.outPoint) - offset);
           const playbackRate = clamp(track.playbackRate ?? 1, 0.5, 4);
-          const clipDuration = Math.min(available, requestedDuration, Math.max(0.05, total - startAt) * playbackRate);
+          const remainingTimeline = Math.max(0.05, total - startAt);
+          const loopWindowDuration = Math.min(available, requestedDuration);
+          // Background music must cover the complete film. Loop only the music
+          // bed (or an explicitly loop-enabled ambience track); never repeat
+          // dialogue or one-shot effects to fill a longer timeline.
+          const shouldLoop = track.loop === true ||
+            (track.type === "music" && loopWindowDuration / playbackRate < remainingTimeline - 0.1);
+          const clipBufferDuration = shouldLoop
+            ? remainingTimeline * playbackRate
+            : Math.min(available, requestedDuration, remainingTimeline * playbackRate);
+          const clipPlaybackDuration = shouldLoop ? remainingTimeline : clipBufferDuration / playbackRate;
           const level = clamp(track.volume ?? 80, 0, 100) / 100 *
             (track.type === "music" && hasDialogueTrack && track.isFullMix !== true ? 0.32 : 1);
-          const fadeIn = Math.min(clipDuration, Math.max(0, Number(track.fadeIn) || 0));
-          const fadeOut = Math.min(clipDuration, Math.max(0, Number(track.fadeOut) || 0));
+          const fadeIn = Math.min(clipPlaybackDuration, Math.max(0, Number(track.fadeIn) || 0));
+          const fadeOut = Math.min(clipPlaybackDuration, Math.max(0, Number(track.fadeOut) || 0));
           const startTime = audioContext.currentTime + startAt;
           gain.gain.setValueAtTime(fadeIn ? 0 : level, startTime);
           if (fadeIn) gain.gain.linearRampToValueAtTime(level, startTime + fadeIn);
           if (fadeOut) {
-            gain.gain.setValueAtTime(level, Math.max(startTime + fadeIn, startTime + clipDuration - fadeOut));
-            gain.gain.linearRampToValueAtTime(0, startTime + clipDuration);
+            gain.gain.setValueAtTime(level, Math.max(startTime + fadeIn, startTime + clipPlaybackDuration - fadeOut));
+            gain.gain.linearRampToValueAtTime(0, startTime + clipPlaybackDuration);
           }
           source.buffer = audioBuffer;
           source.playbackRate.value = playbackRate;
+          if (shouldLoop) {
+            source.loop = true;
+            source.loopStart = offset;
+            source.loopEnd = offset + loopWindowDuration;
+          }
           source.connect(bass); bass.connect(treble);
           if (panner) { treble.connect(panner); panner.connect(gain); } else treble.connect(gain);
           gain.connect(masterGain);
-          source.start(startTime, offset, clipDuration);
+          if (shouldLoop) {
+            source.start(startTime, offset);
+            source.stop(startTime + clipPlaybackDuration);
+          } else {
+            source.start(startTime, offset, clipBufferDuration);
+          }
           audioSources.push(source);
         }
         if (!soloActive) {
