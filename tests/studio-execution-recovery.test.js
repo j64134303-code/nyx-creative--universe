@@ -402,3 +402,37 @@ test("failed work is replayed only when the ledger contains executor proof that 
   assert.deepEqual(queue.operations.map(item => item.operation), ["create_sound_effect"]);
   assert.equal(queue.blockedOperations.length, 0);
 });
+
+
+test("studio failure evidence is normalized without guessing that unknown work is safe to replay", async () => {
+  const { normalizeStudioFailureEvidence } = await import("../src/studios/StudioExecutionSupervisor.js");
+  const unknown = normalizeStudioFailureEvidence({
+    studioId: "film",
+    operation: "render_video",
+    error: "Renderer stopped unexpectedly"
+  });
+  assert.equal(unknown.sideEffectsStarted, null);
+  assert.equal(unknown.retryable, false);
+  assert.equal(unknown.safeToReplay, false);
+  assert.equal(unknown.errorCode, "unspecified_studio_failure");
+
+  const provenPreflightFailure = normalizeStudioFailureEvidence({
+    studioId: "audio",
+    operation: "create_sound_effect",
+    retryable: true,
+    sideEffectsStarted: false,
+    errorCode: "provider_unavailable_before_execution",
+    phase: "preflight",
+    provider: "test-provider"
+  });
+  assert.equal(provenPreflightFailure.safeToReplay, true);
+  assert.equal(provenPreflightFailure.provider, "test-provider");
+});
+
+test("the universal workspace persists structured failure evidence for supervisor recovery", async () => {
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /normalizeStudioFailureEvidence\(/);
+  assert.match(workspace, /failureEvidence/);
+  assert.match(workspace, /safeToReplay: failureEvidence\.safeToReplay/);
+  assert.match(workspace, /error_code: failureEvidence\.errorCode/);
+});
