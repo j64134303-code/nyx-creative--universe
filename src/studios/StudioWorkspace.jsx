@@ -20,7 +20,7 @@ import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./F
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue, hasRecoverableStudioRun, resolveRecoverableProjectRun } from "./StudioExecutionRecovery.js";
-import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot } from "./StudioExecutionSupervisor.js";
+import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision } from "./StudioExecutionSupervisor.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -856,6 +856,8 @@ export default function StudioWorkspace({
           }
         };
       }
+      const adaptationDecision = buildStudioAdaptationDecision(queue, failedLedgerOperation || active, failureEvidence);
+      queue.adaptationHistory = [...(queue.adaptationHistory || []), { ...adaptationDecision, recordedAt: new Date().toISOString() }].slice(-20);
       queue.failedOperations = [...(queue.failedOperations || []), {
         studioId: result.studioId,
         operation: result.operation,
