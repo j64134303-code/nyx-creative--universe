@@ -110,13 +110,27 @@ export async function inspectStudioArtifactFile(file, studioId, metadata = {}) {
     evidence = { ...evidence, epubPackageVerified: true, chapterCount: Number(metadata.chapterCount) };
   } else if (studioId === "games" && (mime === "text/html" || file.name.endsWith(".html"))) {
     const html = await file.text();
-    const hasCanvas = /<canvas\b/i.test(html);
-    const hasGameLoop = /requestAnimationFrame\s*\(/.test(html);
-    const hasControls = /(keydown|pointerdown|touchstart)/i.test(html);
-    const passed = hasCanvas && hasGameLoop && hasControls;
-    checks.push({ id: "playable_game_smoke_structure", passed, evidence: { hasCanvas, hasGameLoop, hasControls } });
+    const hasCanvas = /<canvas\\b/i.test(html);
+    const hasGameLoop = /requestAnimationFrame\\s*\\(/.test(html);
+    const hasCanvasControls = /(keydown|pointerdown|touchstart)/i.test(html);
+    // Branching interactive stories render scenes and choices into the DOM
+    // rather than using a canvas and a continuous animation loop.
+    const hasNarrativeStructure = /class=["'][^"']*\\bgame\\b/i.test(html) &&
+      /id=["']choices["']/i.test(html) && /D\\.scenes/.test(html) &&
+      /startSceneId/.test(html);
+    const hasNarrativeControls = /<button\\b/i.test(html) &&
+      /addEventListener\\s*\\(\\s*["']click["']/.test(html) &&
+      /choices/.test(html);
+    const hasGameLoopVerified = hasGameLoop || hasNarrativeStructure;
+    const hasControls = hasCanvasControls || hasNarrativeControls;
+    const hasEntrypoint = hasCanvas || hasNarrativeStructure;
+    const passed = hasEntrypoint && hasGameLoopVerified && hasControls;
+    checks.push({ id: "playable_game_smoke_structure", passed, evidence: {
+      hasCanvas, hasGameLoop, hasCanvasControls, hasNarrativeStructure,
+      hasNarrativeControls, hasEntrypoint, hasGameLoopVerified, hasControls
+    } });
     if (!passed) return { valid: false, status: "failed", errors: ["game_entrypoint_or_controls_missing"], checks };
-    evidence = { ...evidence, gameEntrypointVerified: true, gameLoopVerified: true, inputControlsVerified: true };
+    evidence = { ...evidence, gameEntrypointVerified: true, gameLoopVerified: hasGameLoopVerified, inputControlsVerified: true, gameType: hasCanvas ? "canvas" : "branching-narrative" };
   } else if (mime.startsWith("text/") || mime === "application/json") {
     const content = await file.text();
     if (!content.trim()) return fail("empty_text_deliverable");
