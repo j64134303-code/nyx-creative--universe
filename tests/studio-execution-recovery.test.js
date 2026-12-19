@@ -391,9 +391,8 @@ test("failed Film work with a saved file is not rendered a second time", () => {
 
 
 test("failed work is replayed only when the ledger contains executor proof that no side effects began", () => {
-  const failed = ledgerRow("audio", "create_sound_effect", "failed", {
-    details: { supervisor: { safeToReplay: true } }
-  });
+  const failed = ledgerRow("audio", "create_sound_effect", "failed");
+  failed.details.supervisor = { safeToReplay: true };
   const queue = buildStudioRecoveryQueue({
     rows: [failed],
     assets: [],
