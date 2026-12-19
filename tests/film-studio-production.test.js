@@ -870,6 +870,10 @@ test("Film dialogue is generated from scene cues and audio/captions retain scene
   assert.match(core, /Array\.isArray\(body\.dialogueCues\)/);
   assert.match(core, /startSeconds: Math\.max\(0, Math\.min\(86400/);
   assert.match(core, /startSeconds: unit\.startSeconds/);
+  assert.match(core, /dialogueVoiceByCharacter/);
+  assert.match(core, /resolveDialogueVoice\(cue\)/);
+  assert.match(core, /cue\.characterId \|\| cue\.characterName/);
+  assert.doesNotMatch(core, /index % 2 === 0 \? "hannah" : "daniel"/);
   assert.match(core, /director-supplied character dialogue cues/);
   assert.doesNotMatch(core, /Why don't you support the existing government/);
   assert.match(editor, /dialogueCues = \[\]/);
