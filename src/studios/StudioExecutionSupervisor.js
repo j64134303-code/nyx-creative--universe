@@ -138,7 +138,8 @@ export function buildStudioSupervisorSnapshot(queue = {}) {
       executionId: row.executionId
     })),
     operations: rows,
-    adaptationHistory: Array.isArray(queue.adaptationHistory) ? queue.adaptationHistory.slice(-20) : [],\n    runReview: buildStudioRunReview(queue)
+    adaptationHistory: Array.isArray(queue.adaptationHistory) ? queue.adaptationHistory.slice(-20) : [],
+    runReview: buildStudioRunReview(queue)
   };
 }
 
