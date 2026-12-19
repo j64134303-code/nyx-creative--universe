@@ -479,10 +479,10 @@ test("multi-artifact Music and Books operations wait for every saved file before
  assert.match(workspace,/onOperationCompleted=\{result => handleStudioOperationCompleted\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
  assert.match(music,/await confirmStudioAssetHandoff\(onProjectSaved, asset,execution\.id\)/);
  assert.match(music,/for\(const stemAsset of stemAssets\)await confirmStudioAssetHandoff\(onProjectSaved, stemAsset,execution\.id\)/);
- assert.match(music,/onOperationCompleted\?\.\(\{studioId:"music",operation:op\.operation\}\)/);
+ assert.match(music,/onOperationCompleted\?\.\(\{studioId:"music",operation:op\.operation,executionId:execution\.id\}\)/);
  assert.match(books,/await confirmStudioAssetHandoff\(onProjectSaved, manuscriptAsset, execution\.id\)/);
  assert.match(books,/await confirmStudioAssetHandoff\(onProjectSaved, epubAsset, execution\.id\)/);
- assert.match(books,/onOperationCompleted\?\.\(\{studioId:"books",operation:operation\.operation\}\)/);
+ assert.match(books,/onOperationCompleted\?\.\(\{studioId:"books",operation:operation\.operation,executionId:execution\.id\}\)/);
 });
 
 test("semantic continuation resumes saved Film runs instead of invoking a new planner run",()=>{
@@ -606,7 +606,7 @@ test("Audiobook is an explicit-completion studio so multi-chapter narration cann
  assert.ok(workspace.includes("onOperationCompleted={result => handleStudioOperationCompleted"));
  const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.ok(audiobook.includes("await confirmStudioAssetHandoff(onProjectSaved, asset, execution.id)"));
- assert.ok(audiobook.includes('onOperationCompleted?.({studioId:"audiobooks",operation:operation.operation})'));
+ assert.ok(audiobook.includes('onOperationCompleted?.({studioId:"audiobooks",operation:operation.operation,executionId:execution.id})'));
  assert.ok(audiobook.includes("await confirmStudioAssetHandoff(onProjectSaved, fullAsset, execution.id)"));
 });
 
@@ -627,7 +627,7 @@ test("Voice can recover its script from the saved Film screenplay when no Voice-
 test("Voice waits for its saved Project Files handoff and explicitly completes its queue operation", async () => {
  const voice=readFileSync(new URL("../src/studios/VoiceProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.match(voice,/handoffAccepted=await onProjectSaved\?\.\(asset,execution\.id\)/);
- assert.match(voice,/onOperationCompleted\?\.\(\{studioId:"voice",operation:op\.operation\}\)/);
+ assert.match(voice,/onOperationCompleted\?\.\(\{studioId:"voice",operation:op\.operation,executionId:execution\.id\}\)/);
  const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research"\]\.includes\(operation\.studioId\)/);
  assert.match(workspace,/<VoiceProductionWorkspace[\s\S]*?onOperationCompleted=\{result => handleStudioOperationCompleted/);
@@ -652,7 +652,7 @@ test("Audio Production sources real instrumental recordings for requested musica
  assert.ok(core.includes("parameters.noBackgroundMusic = true"));
  assert.ok(core.includes("parsed = applyAudioCreativeIntent(context, parsed)"));
  assert.ok(audio.includes("await confirmStudioAssetHandoff(onProjectSaved, asset,execution.id)"));
- assert.ok(audio.includes('onOperationCompleted?.({studioId:"audio",operation:op.operation})'));
+ assert.ok(audio.includes('onOperationCompleted?.({studioId:"audio",operation:op.operation,executionId:execution.id})'));
 });
 
 
