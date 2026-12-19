@@ -6001,86 +6001,6 @@ function completeExplicitAllStudioExecutionPlan(
   return parsed;
 }
 
-const SUPPORTED_PLANNER_OPERATIONS: Record<string, Set<string>> = {
-  film: new Set(["create_storyboard", "develop_script", "create_document", "create_timeline", "edit_timeline", "render_video", "prepare_audio", "generate_video", "import_media", "search_videos", "search_images", "search_documents", "search_audio"]),
-  music: new Set(["create_beat", "write_song", "create_lyrics", "create_document"]),
-  books: new Set(["write_book", "write_chapter", "revise_manuscript", "edit_manuscript", "format_ebook", "create_cover_brief", "create_document"]),
-  voice: new Set(["generate_voice", "direct_performance", "create_document"]),
-  games: new Set(["create_game", "create_level", "implement_mechanics", "test_game", "create_document"]),
-  marketing: new Set(["create_campaign", "create_content_calendar", "write_ad_copy", "create_document"]),
-  characters: new Set(["generate_character", "create_character_bible"]),
-  audio: new Set(["create_sound_effect", "mix_audio"]),
-  animation: new Set(["create_animation"]),
-  comedy: new Set(["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy", "create_document"]),
-  audiobooks: new Set(["create_document", "narrate_chapter", "assemble_audiobook"]),
-  research: new Set(["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts"])
-};
-
-function assertStructuredPlannerEnvelope(content: string): void {
-  const extracted = extractJSONContent(content);
-  if (!extracted) throw new Error("The AI planner returned incomplete JSON.");
-
-  let payload: unknown;
-  try { payload = JSON.parse(extracted); }
-  catch { throw new Error("The AI planner returned invalid JSON."); }
-  if (!isPlainObject(payload)) throw new Error("The AI planner response is not a structured work order.");
-
-  let nested: Record<string, unknown> | null = null;
-  if (typeof payload.response === "string") {
-    const nestedText = extractJSONContent(payload.response);
-    if (nestedText) {
-      try {
-        const candidate: unknown = JSON.parse(nestedText);
-        if (isPlainObject(candidate)) nested = candidate;
-      } catch { /* The outer object may contain the canonical work order. */ }
-    }
-  }
-
-  const plan = isPlainObject(payload.executionPlan)
-    ? payload.executionPlan
-    : nested && isPlainObject(nested.executionPlan)
-      ? nested.executionPlan
-      : null;
-  if (!plan) throw new Error("The AI planner response is missing its execution plan.");
-
-  const allowedModes = new Set(["conversation", "research", "edit", "create", "handoff", "clarification"]);
-  const canonicalStudios = new Set(Object.keys(SUPPORTED_PLANNER_OPERATIONS));
-  if (typeof plan.mode !== "string" || !allowedModes.has(plan.mode)) {
-    throw new Error("The AI planner selected an unsupported work mode.");
-  }
-  if (typeof plan.leadStudio !== "string" || !canonicalStudios.has(plan.leadStudio)) {
-    throw new Error("The AI planner selected an unknown lead studio.");
-  }
-  if (!Array.isArray(plan.supportingStudios) ||
-      plan.supportingStudios.some((studioId: unknown) => typeof studioId !== "string" || !canonicalStudios.has(studioId))) {
-    throw new Error("The AI planner returned an invalid supporting-studio assignment.");
-  }
-  if (!Array.isArray(plan.operations)) {
-    throw new Error("The AI planner did not return an operations list.");
-  }
-  if (plan.operations.length > 24) {
-    throw new Error("The AI planner exceeded the safe operation limit.");
-  }
-
-  for (const [index, operation] of plan.operations.entries()) {
-    if (!isPlainObject(operation)) throw new Error("Planner operation " + (index + 1) + " is not an object.");
-    const studioId = typeof operation.studioId === "string" ? operation.studioId : "";
-    const operationName = typeof operation.operation === "string"
-      ? normalizeNYXPlannerOperationName(studioId, operation.operation)
-      : "";
-    if (!canonicalStudios.has(studioId) || !SUPPORTED_PLANNER_OPERATIONS[studioId]?.has(operationName)) {
-      throw new Error("Planner operation " + (index + 1) + " has no connected studio executor.");
-    }
-    if (!isPlainObject(operation.parameters)) {
-      throw new Error("Planner operation " + (index + 1) + " is missing structured parameters.");
-    }
-    if (!Array.isArray(operation.dependsOn) ||
-        operation.dependsOn.some((dependency: unknown) => typeof dependency !== "string")) {
-      throw new Error("Planner operation " + (index + 1) + " has invalid dependencies.");
-    }
-  }
-}
-
 async function generateNYXStructuredResponse(
   context: RequestContext,
   orchestration: Orchestration,
@@ -6439,6 +6359,86 @@ async function generateNYXStructuredResponse(
 /* -------------------------
    19. BUILD FINAL NYX RESPONSE
 ------------------------- */
+
+const SUPPORTED_PLANNER_OPERATIONS: Record<string, Set<string>> = {
+  film: new Set(["create_storyboard", "develop_script", "create_document", "create_timeline", "edit_timeline", "render_video", "prepare_audio", "generate_video", "import_media", "search_videos", "search_images", "search_documents", "search_audio"]),
+  music: new Set(["create_beat", "write_song", "create_lyrics", "create_document"]),
+  books: new Set(["write_book", "write_chapter", "revise_manuscript", "edit_manuscript", "format_ebook", "create_cover_brief", "create_document"]),
+  voice: new Set(["generate_voice", "direct_performance", "create_document"]),
+  games: new Set(["create_game", "create_level", "implement_mechanics", "test_game", "create_document"]),
+  marketing: new Set(["create_campaign", "create_content_calendar", "write_ad_copy", "create_document"]),
+  characters: new Set(["generate_character", "create_character_bible"]),
+  audio: new Set(["create_sound_effect", "mix_audio"]),
+  animation: new Set(["create_animation"]),
+  comedy: new Set(["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy", "create_document"]),
+  audiobooks: new Set(["create_document", "narrate_chapter", "assemble_audiobook"]),
+  research: new Set(["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts"])
+};
+
+function assertStructuredPlannerEnvelope(content: string): void {
+  const extracted = extractJSONContent(content);
+  if (!extracted) throw new Error("The AI planner returned incomplete JSON.");
+
+  let payload: unknown;
+  try { payload = JSON.parse(extracted); }
+  catch { throw new Error("The AI planner returned invalid JSON."); }
+  if (!isPlainObject(payload)) throw new Error("The AI planner response is not a structured work order.");
+
+  let nested: Record<string, unknown> | null = null;
+  if (typeof payload.response === "string") {
+    const nestedText = extractJSONContent(payload.response);
+    if (nestedText) {
+      try {
+        const candidate: unknown = JSON.parse(nestedText);
+        if (isPlainObject(candidate)) nested = candidate;
+      } catch { /* The outer object may contain the canonical work order. */ }
+    }
+  }
+
+  const plan = isPlainObject(payload.executionPlan)
+    ? payload.executionPlan
+    : nested && isPlainObject(nested.executionPlan)
+      ? nested.executionPlan
+      : null;
+  if (!plan) throw new Error("The AI planner response is missing its execution plan.");
+
+  const allowedModes = new Set(["conversation", "research", "edit", "create", "handoff", "clarification"]);
+  const canonicalStudios = new Set(Object.keys(SUPPORTED_PLANNER_OPERATIONS));
+  if (typeof plan.mode !== "string" || !allowedModes.has(plan.mode)) {
+    throw new Error("The AI planner selected an unsupported work mode.");
+  }
+  if (typeof plan.leadStudio !== "string" || !canonicalStudios.has(plan.leadStudio)) {
+    throw new Error("The AI planner selected an unknown lead studio.");
+  }
+  if (!Array.isArray(plan.supportingStudios) ||
+      plan.supportingStudios.some((studioId: unknown) => typeof studioId !== "string" || !canonicalStudios.has(studioId))) {
+    throw new Error("The AI planner returned an invalid supporting-studio assignment.");
+  }
+  if (!Array.isArray(plan.operations)) {
+    throw new Error("The AI planner did not return an operations list.");
+  }
+  if (plan.operations.length > 24) {
+    throw new Error("The AI planner exceeded the safe operation limit.");
+  }
+
+  for (const [index, operation] of plan.operations.entries()) {
+    if (!isPlainObject(operation)) throw new Error("Planner operation " + (index + 1) + " is not an object.");
+    const studioId = typeof operation.studioId === "string" ? operation.studioId : "";
+    const operationName = typeof operation.operation === "string"
+      ? normalizeNYXPlannerOperationName(studioId, operation.operation)
+      : "";
+    if (!canonicalStudios.has(studioId) || !SUPPORTED_PLANNER_OPERATIONS[studioId]?.has(operationName)) {
+      throw new Error("Planner operation " + (index + 1) + " has no connected studio executor.");
+    }
+    if (!isPlainObject(operation.parameters)) {
+      throw new Error("Planner operation " + (index + 1) + " is missing structured parameters.");
+    }
+    if (!Array.isArray(operation.dependsOn) ||
+        operation.dependsOn.some((dependency: unknown) => typeof dependency !== "string")) {
+      throw new Error("Planner operation " + (index + 1) + " has invalid dependencies.");
+    }
+  }
+}
 
 function buildNYXResponseData(
   context: RequestContext,
