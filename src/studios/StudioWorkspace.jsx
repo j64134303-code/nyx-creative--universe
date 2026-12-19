@@ -2934,8 +2934,8 @@ export default function StudioWorkspace({
       // may announce a finished video.
       const plannerResponse = String(output?.response || "");
       const safePlannerResponse = studioId === "film" &&
-        (/\\bready\\s+for\\s+export\\b/i.test(plannerResponse) ||
-         /\\b(?:final|finished|complete|completed)\\s+(?:video|film)\\s+(?:is|has been|was)\\s+(?:ready|complete|completed|finished|exported|rendered)\\b/i.test(plannerResponse))
+        (/\bready\s+for\s+export\b/i.test(plannerResponse) ||
+         /\b(?:final|finished|complete|completed)\s+(?:video|film)\s+(?:is|has been|was)\s+(?:ready|complete|completed|finished|exported|rendered)\b/i.test(plannerResponse))
         ? "NYX has completed the planning stage only. No rendered video has been verified or saved yet. Film production must still pass through the editor, render successfully, and save a playable MP4 to Project Files before NYX can call it ready for export."
         : plannerResponse;
       const assistantMessage = await saveStudioMessage({
