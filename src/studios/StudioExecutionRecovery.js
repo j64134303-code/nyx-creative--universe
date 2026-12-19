@@ -188,6 +188,34 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       });
       continue;
     }
+    const savedOperationEvidence = (Array.isArray(assets) ? assets : []).filter(asset =>
+      asset?.metadata?.productionRunId === runId &&
+      (asset.studio_id || asset.studioId) === operation.studioId &&
+      asset.metadata?.studioOperation === operation.operation &&
+      asset.metadata?.artifactValidation?.valid !== false
+    );
+    if (row.status === "failed" && savedOperationEvidence.length) {
+      operation.ledgerState = {
+        ...operation.ledgerState,
+        status: "needs_reconciliation",
+        error_code: "saved_output_after_failed_callback",
+        error_message: "A project file from this operation exists, but the operation did not record a verified completion. NYX will inspect it rather than create a duplicate.",
+        finished_at: null
+      };
+      blockedOperations.push({
+        studioId: operation.studioId,
+        operation: operation.operation,
+        reason: "saved_output_requires_reconciliation",
+        assetIds: savedOperationEvidence.map(asset => asset.id)
+      });
+      failedOperations.push({
+        studioId: operation.studioId,
+        operation: operation.operation,
+        reason: "saved_output_requires_reconciliation"
+      });
+      errors.push(operation.studioId + ": a saved output exists but its completion was not verified; duplicate production is held.");
+      continue;
+    }
     if (row.status === "failed" || row.status === "skipped") {
       // This row is being retried now, so its historical failure must not be
       // treated as a live failed dependency during this recovery attempt.
@@ -261,20 +289,30 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
   const characterRow = runRows.find(row => row.studio_id === "characters" && row.status === "succeeded");
   const characterAssetIds = Array.isArray(characterRow?.asset_ids) ? characterRow.asset_ids : [];
   const filmLedgerRow = runRows.find(row => row.studio_id === "film");
+  const filmSavedEvidence = (Array.isArray(assets) ? assets : []).filter(asset =>
+    asset?.metadata?.productionRunId === runId &&
+    (asset.studio_id || asset.studioId) === "film" &&
+    asset.metadata?.studioOperation === filmLedgerRow?.operation &&
+    asset.metadata?.artifactValidation?.valid !== false
+  );
   const filmDisposition = getInterruptedStudioDisposition(filmLedgerRow);
-  const filmNeedsReconciliation = filmDisposition.action === "reconcile";
+  const filmNeedsReconciliation = filmDisposition.action === "reconcile" ||
+    (filmLedgerRow?.status === "failed" && filmSavedEvidence.length > 0);
   if (filmNeedsReconciliation) {
     blockedOperations.push({
       studioId: "film",
       operation: filmLedgerRow?.operation || "film_production",
-      reason: filmDisposition.reason
+      reason: filmDisposition.reason || "saved_output_requires_reconciliation",
+      assetIds: filmSavedEvidence.map(asset => asset.id)
     });
     failedOperations.push({
       studioId: "film",
       operation: filmLedgerRow?.operation || "film_production",
       reason: "interrupted_output_unverified"
     });
-    errors.push("Film: the editor/export was interrupted before a final video could be verified. NYX will not render it again automatically.");
+    errors.push(filmSavedEvidence.length
+      ? "Film: a saved output exists but completion was not verified. NYX will not render it again automatically."
+      : "Film: the editor/export was interrupted before a final video could be verified. NYX will not render it again automatically.");
   }
 
   return {
