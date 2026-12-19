@@ -71,3 +71,34 @@ test("planner executor allowlist stays identical to the twelve registered worksp
   assert.deepEqual(parse(allowedMatch[1]), parse(routeMatch[1]), studio + " planner operations must exactly match its registered executor route");
  }
 });
+
+
+test("NYX planner applies an outcome-first reasoning and execution quality workflow", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const instructionsStart = core.indexOf("function buildStructuredOutputInstructions");
+ const instructionsEnd = core.indexOf("function buildCompactStudioExecutorContract", instructionsStart);
+ const instructions = core.slice(instructionsStart, instructionsEnd);
+ for (const requirement of [
+  "NYX PLANNER REASONING WORKFLOW",
+  "desired finished outcome",
+  "smallest set of studios",
+  "connected executor contract",
+  "final acceptance condition",
+  "Sequence genuine dependencies explicitly",
+  "compare actual saved outputs",
+  "resume or retry only when safe"
+ ]) assert.ok(instructions.includes(requirement), "missing planner reasoning requirement: " + requirement);
+});
+
+test("NYX planner rejects inconsistent studio assignments and accidental production during conversation", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function assertNYXPlannerConsistency");
+ const end = core.indexOf("function buildNYXResponseData", start);
+ const guard = core.slice(start, end);
+ assert.match(guard, /supportSet.has(leadStudio)/);
+ assert.match(guard, /has no concrete executable operation/);
+ assert.match(guard, /missing from the collaboration plan/);
+ assert.match(guard, /multiple operations/);
+ assert.match(guard, /conversational or clarification response cannot start production/);
+ assert.match(core, /assertNYXPlannerConsistency(plan)/);
+});
