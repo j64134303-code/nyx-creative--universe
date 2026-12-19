@@ -735,11 +735,25 @@ export default function StudioWorkspace({
         asset.studio_id === result.studioId && asset.id &&
         asset.metadata?.artifactValidation?.valid !== false
       );
+      // Verification-only operations (for example reopening a previously saved
+      // game build) may complete against an existing project asset. Accept only
+      // an asset already present in the queue's trusted project inventory and
+      // re-check its ownership, size, type, rights and quality metadata.
+      const verifiedExistingArtifact = result?.verifiedExistingArtifact === true && result?.verifiedAssetId
+        ? (queue.knownAssets || []).find(asset => asset.id === result.verifiedAssetId && asset.studio_id === result.studioId)
+        : null;
+      const existingArtifactValidation = verifiedExistingArtifact
+        ? validateStudioArtifact(verifiedExistingArtifact, result.studioId)
+        : null;
+      const completionArtifacts = [
+        ...savedArtifacts,
+        ...(existingArtifactValidation?.valid ? [verifiedExistingArtifact] : [])
+      ].filter((asset, index, all) => all.findIndex(item => item.id === asset.id) === index);
       const ledgerOperation = queue.operations.find(item =>
         item.studioId === result.studioId && item.operation === result.operation &&
         item.ledgerExecutionId === active.ledgerExecutionId
       );
-      if (!savedArtifacts.length) {
+      if (!completionArtifacts.length) {
         queue.failedOperations = [...(queue.failedOperations || []), {
           studioId: result.studioId,
           operation: result.operation,
@@ -760,12 +774,12 @@ export default function StudioWorkspace({
       queue.completedOperations = [...(queue.completedOperations || []), {
         studioId: result.studioId,
         operation: result.operation,
-        completionType: "verified-saved-artifact"
+        completionType: savedArtifacts.length ? "verified-saved-artifact" : "verified-existing-artifact"
       }];
       if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
         status: "succeeded",
-        asset_ids: savedArtifacts.map(asset => asset.id),
-        handoff_ready: savedArtifacts.some(asset => asset.metadata?.handoffReady === true),
+        asset_ids: completionArtifacts.map(asset => asset.id),
+        handoff_ready: completionArtifacts.some(asset => asset.metadata?.handoffReady === true),
         finished_at: new Date().toISOString()
       });
     }
