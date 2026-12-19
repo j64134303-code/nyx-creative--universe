@@ -109,8 +109,21 @@ export async function runStudioRequest({
     "- Share relevant findings with the active studio and collaborating studios, preserving source links and dates."
   ].join("\n");
 
+  const creatorLanguageDirective = [
+    "CREATOR LANGUAGE UNDERSTANDING — EVERY NYX STUDIO AND EVERY CONVERSATION:",
+    "- Understand meaning, not wording. The creator may speak naturally, indirectly, casually, briefly, with spelling mistakes, speech-to-text errors, incomplete sentences, mixed languages or unfamiliar phrasing. Never require a keyword, exact phrase, studio name, command, technical term or special message format.",
+    "- Interpret the current message together with relevant conversation history, the active project, approved decisions, saved work and current workflow state. Resolve references such as it, that, the other one, continue, finish it, change this, make it better, use the first one and start again from what the creator means in context.",
+    "- Distinguish questions, exploration, feedback, corrections, revisions, new requests, continuation, approval of a clearly presented paid action and cancellation. Do not turn a question into production or a production request into a discussion.",
+    "- Preserve meaningful details: subject, desired outcome, tone, genre, audience, language, length, quantity, format, style, exclusions, constraints, references and prior approvals. Understand negation and contrasts accurately; an instruction not to use something is never permission to use it.",
+    "- Understand ordinary phrases such as do it, go ahead, finish the job, make the whole thing, not like that, try another way and what happened according to their conversational meaning and current workflow. Do not demand a repeated full brief when the context already contains it.",
+    "- If the creator changes one detail, update that detail and preserve the rest of the approved brief. If the creator asks a separate new question, answer that question without dragging in an unrelated old project.",
+    "- Infer sensible, reversible technical choices yourself. Ask one short, plain-language question only when a genuinely missing creative decision prevents safe or correct progress. Never ask the creator to translate an idea into system terminology.",
+    "- Never pretend to understand when the meaning is genuinely ambiguous. Briefly say what is unclear and ask only for the missing information; do not respond with a generic awaiting-further-direction message when the request and context are sufficient.",
+    "- Before responding, internally restate the intended outcome in plain language and check that the planned action matches it. Keep internal operation names, routing labels, provider jargon and implementation details out of creator-facing replies."
+  ].join("\\n");
+
   const universalProductionDirective = [
-    "UNIVERSAL PRODUCTION EXECUTION — ALL TWELVE STUDIOS:",
+    "UNIVERSAL PRODUCTION EXECUTION — ALL TWELVE STUDIOS:
     "- CREATOR LANGUAGE: interpret ordinary typed or spoken descriptions as complete creative intent. The creator must not know operation names, prompts, file formats, codecs, production stages, engines or technical settings. Infer safe, sensible defaults and ask only one essential creative question when a missing choice materially changes the result.",
     "- END-TO-END OWNERSHIP: for every creation request, move beyond discussion and planning into the actual supported production workflow. Develop the brief, create the required source materials, invoke the registered specialist engine, assemble the deliverable, run its quality checks, save the real output to the active project and expose the result for preview or playback.",
     "- STUDIO-SPECIFIC EXECUTION: use the active studio's registered specialist operations and actual connected capabilities. Do not substitute a generic document, concept, prompt, checklist, mock-up or plan for the requested finished medium. A screenplay is not a film; lyrics are not a song; a design brief is not an image or animation; a game concept is not a playable game; a campaign plan is not the requested campaign assets; narration text is not an audiobook recording.",
@@ -248,6 +261,8 @@ PRODUCTION CONNECTION:
 ${universalMode ? "Use the actual production connection and registered execution engine belonging to the planner-selected lead studio and any assigned specialists." : studio.production}
 
 ${universalRoutingDirective}
+
+${creatorLanguageDirective}
 
 ${genreScopeDirective}
 
