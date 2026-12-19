@@ -6539,6 +6539,10 @@ function foldMusicStemExportIntoArrangement(plan: Record<string, unknown>): void
   // of the Music arrangement job, not additional studio operations. The Worker
   // and Executor own artifact validation after the Music engine returns.
   const stemExportActions = new Set(["renderstems", "exportstems", "createstems", "stems"]);
+  const renderOutputActions = new Set([
+    "renderaudio", "exportaudio", "bounceaudio", "rendertrack", "exporttrack",
+    "renderwav", "exportwav", "renderinstrumental", "exportinstrumental"
+  ]);
   const verificationActions = new Set([
     "verifyexportedaudio", "verifyaudioexports", "verifyexports", "verifyaudio",
     "validateaudioexports", "validateexports", "verifyfiles", "checkexportedfiles"
@@ -6547,9 +6551,10 @@ function foldMusicStemExportIntoArrangement(plan: Record<string, unknown>): void
   const kept = operations.filter(operation => {
     const studioId = normalizeNYXPlannerStudioId(String(operation.studioId || ""));
     const action = String(operation.operation || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const isMusicVerification = studioId === "music" && verificationActions.has(action);
+    const isMusicArrangementOutput = studioId === "music" &&
+      (verificationActions.has(action) || renderOutputActions.has(action));
     const isAudioStemExport = studioId === "audio" && stemExportActions.has(action);
-    if (isMusicVerification || isAudioStemExport) {
+    if (isMusicArrangementOutput || isAudioStemExport) {
       redundant.add(studioId + ":" + String(operation.operation || ""));
       return false;
     }
