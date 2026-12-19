@@ -6,7 +6,7 @@ import { createFilmAudioFile } from "./FilmAudioComposer";
 import { analyzeMotionSequence } from "./FilmMotionQuality";
 import { buildMp4ExportProfiles, findSupportedMp4ExportProfile } from "./FilmExportCompatibility.js";
 import { supabase } from "../lib/supabase";
-import { createProceduralFilmVisual, resolveFilmVisualDuration } from "./FilmProceduralVisuals.js";
+import { resolveFilmVisualDuration } from "./FilmProceduralVisuals.js";
 import { generateFilmCharacterReference, generateFilmSceneImage } from "./FilmSceneImageGenerator.js";
 import { buildDirectedFilmScenePlan, validateDirectedFilmScenePlan } from "./FilmSceneDirector.js";
 
