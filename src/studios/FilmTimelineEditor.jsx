@@ -1202,8 +1202,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         width, height, frameRate: frameRateValue,
         bitrate: Math.max(500000, Number(videoBitrate) * 1000000 || 4000000)
       });
+      const supportsOnDiskStreaming = typeof navigator.storage?.getDirectory === "function";
+      const estimatedTimelineSeconds = Math.max(0.5, Number(duration) || 0.5);
+      const memorySafeProfiles = supportsOnDiskStreaming ? profiles : profiles.filter(profile =>
+        estimatedTimelineSeconds * ((profile.bitrate + 192000) / 8) * 1.15 <= 64 * 1024 * 1024
+      );
       const selectedProfile = await findSupportedMp4ExportProfile({
-        profiles,
+        profiles: memorySafeProfiles,
         codecs: ["avc", "vp9", "vp8"],
         canEncodeVideo,
         createQuality: bitrate => new Quality({ bitrate })
@@ -1460,15 +1465,24 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (requiredAudioOutput && (!stream.getAudioTracks || stream.getAudioTracks().length === 0)) {
         throw new Error("NYX stopped export because the final render has no audio stream. Check the audio mixer and source tracks, then retry.");
       }
-      const estimatedBytes = total * ((Math.max(1, Number(videoBitrate) || 4) * 1000000 + 192000) / 8) * 1.15;
-      if (navigator.storage?.getDirectory) {
-        const opfsRoot = await navigator.storage.getDirectory();
-        outputFileHandle = await opfsRoot.getFileHandle(fileName, { create: true });
-        const writable = await outputFileHandle.createWritable();
-        outputTarget = new StreamTarget(writable, { chunked: true, chunkSize: 1024 * 1024 });
-      } else {
+      const estimatedBytes = total * ((selectedProfile.bitrate + 192000) / 8) * 1.15;
+      let diskTargetReady = false;
+      if (supportsOnDiskStreaming) {
+        try {
+          const opfsRoot = await navigator.storage.getDirectory();
+          outputFileHandle = await opfsRoot.getFileHandle(fileName, { create: true });
+          const writable = await outputFileHandle.createWritable();
+          outputTarget = new StreamTarget(writable, { chunked: true, chunkSize: 1024 * 1024 });
+          diskTargetReady = true;
+        } catch (storageError) {
+          if (estimatedBytes > 64 * 1024 * 1024) {
+            throw new Error("NYX could not open safe on-disk video storage on this phone, and the MP4 is too large to build safely in memory. Enable site storage in Chrome or use a smaller export profile. " + (storageError?.message || ""));
+          }
+        }
+      }
+      if (!diskTargetReady) {
         if (estimatedBytes > 64 * 1024 * 1024) {
-          throw new Error("This phone does not expose safe on-disk video writing, and this MP4 is too large to build safely in memory. Open NYX in a current Chrome browser with site storage enabled, or shorten the edit before exporting.");
+          throw new Error("This phone does not expose safe on-disk video writing, and this MP4 is too large to build safely in memory. NYX tried smaller export profiles; open the project in Chrome with site storage enabled or shorten the edit.");
         }
         outputTarget = new BufferTarget();
       }
