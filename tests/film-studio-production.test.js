@@ -113,6 +113,21 @@ test("Film director schedules multiple character dialogue cues in natural speaki
   assert.ok(plan.dialogueCueSheet.every(cue => cue.sceneId === "station-conversation"));
 });
 
+test("Animated Film plans require real scene-specific Animation video handoffs, not camera moves over stills", async () => {
+  const engine = await read("../src/studios/StudioEngine.js");
+  const animation = await read("../src/studios/AnimationProductionWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(engine, /ANIMATED FILM EXECUTION/);
+  assert.match(engine, /camera movement over a still image is not a substitute for character animation/);
+  assert.match(engine, /scene-specific Animation studio create_animation operation/);
+  assert.match(engine, /natural scene duration, visible action, stable character IDs, full character bible/);
+  assert.match(animation, /p\.durationSeconds\|\|p\.duration/);
+  assert.match(animation, /p\.characterBible/);
+  assert.match(animation, /p\.action\|\|p\.characterAction\|\|p\.sceneAction/);
+  assert.match(animation, /deliverableType:"rendered-"\+dimension\+"-animation-webm"/);
+  assert.match(editor, /asset\.asset_type === "video"/);
+});
+
 test("Long Film creation cannot silently fall back to a generic scene template", async () => {
   const engine = await read("../src/studios/StudioEngine.js");
   const director = await read("../src/studios/FilmSceneDirector.js");
