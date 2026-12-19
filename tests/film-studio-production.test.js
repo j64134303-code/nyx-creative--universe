@@ -2661,6 +2661,8 @@ test("Film-to-Animation handoff preserves long scene durations and records WebM 
   assert.match(workspace, /parameters\.durationSeconds = Math\.min\(86400, Math\.max\(0\.25, requestedDuration\)\)/);
   assert.match(workspace, /parameters\.title = parameters\.title \|\| parameters\.sceneTitle \|\| parameters\.projectTitle \|\| "NYX Animation"/);
   assert.doesNotMatch(workspace, /parameters\.title = parameters\.title \|\| "A Small Beginning"/);
+  assert.match(workspace, /const defaultTitle = studioId === "film" \? "New film project" : "New creative project"/);
+  assert.doesNotMatch(workspace, /Kenya 2024 — The Cost of the Riots/);
   assert.match(animation, /requestedDuration>3600/);
   assert.match(animation, /divide a longer scene into separate directed shots/);
 });
