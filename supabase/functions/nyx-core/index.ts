@@ -6361,18 +6361,18 @@ async function generateNYXStructuredResponse(
 ------------------------- */
 
 const SUPPORTED_PLANNER_OPERATIONS: Record<string, Set<string>> = {
-  film: new Set(["create_storyboard", "develop_script", "create_document", "create_timeline", "edit_timeline", "render_video", "prepare_audio", "generate_video", "import_media", "search_videos", "search_images", "search_documents", "search_audio"]),
+  film: new Set(["create_timeline", "render_video", "generate_video", "edit_timeline", "develop_script", "create_storyboard", "create_document"]),
   music: new Set(["create_beat", "write_song", "create_lyrics", "create_document"]),
   books: new Set(["write_book", "write_chapter", "revise_manuscript", "edit_manuscript", "format_ebook", "create_cover_brief", "create_document"]),
   voice: new Set(["generate_voice", "direct_performance", "create_document"]),
   games: new Set(["create_game", "create_level", "implement_mechanics", "test_game", "create_document"]),
-  marketing: new Set(["create_campaign", "create_content_calendar", "write_ad_copy", "create_document"]),
-  characters: new Set(["generate_character", "create_character_bible"]),
+  marketing: new Set(["create_campaign", "create_content_calendar", "write_ad_copy", "create_brand_asset_brief", "create_document"]),
+  characters: new Set(["generate_character", "create_character_bible", "create_document"]),
   audio: new Set(["create_sound_effect", "mix_audio"]),
-  animation: new Set(["create_animation"]),
+  animation: new Set(["create_animation", "create_storyboard", "create_document"]),
   comedy: new Set(["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy", "create_document"]),
   audiobooks: new Set(["create_document", "narrate_chapter", "assemble_audiobook"]),
-  research: new Set(["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts"])
+  research: new Set(["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts", "create_research_report", "create_document"])
 };
 
 function assertStructuredPlannerEnvelope(content: string): void {
