@@ -877,3 +877,25 @@ test("Audio fallback uses the planner's semantic intent instead of creator trigg
  assert.doesNotMatch(fallback,/requestsAudio/);
  assert.match(core,/buildDeterministicAudioFallback\(context, parsed\.executionPlan\.mode\)/);
 });
+
+const studioEngine=readFileSync(new URL("../src/studios/StudioEngine.js",import.meta.url),"utf8");
+
+test("every NYX studio receives shared natural-language understanding instructions",()=>{
+ assert.match(studioEngine,/CREATOR LANGUAGE UNDERSTANDING — EVERY NYX STUDIO AND EVERY CONVERSATION/);
+ assert.match(studioEngine,/Understand meaning, not wording/);
+ assert.match(studioEngine,/spelling mistakes, speech-to-text errors, incomplete sentences, mixed languages/);
+ assert.match(studioEngine,/relevant conversation history, the active project, approved decisions, saved work and current workflow state/);
+ assert.match(studioEngine,/finish the job/);
+ assert.match(studioEngine,/Understand negation and contrasts accurately/);
+ assert.match(studioEngine,/without dragging in an unrelated old project/);
+ assert.match(studioEngine,/\$\{creatorLanguageDirective\}/);
+});
+
+test("natural-language understanding is not limited to universal chat or one studio",()=>{
+ const directiveStart=studioEngine.indexOf("const creatorLanguageDirective =");
+ const directiveEnd=studioEngine.indexOf("const universalProductionDirective =",directiveStart);
+ const directive=studioEngine.slice(directiveStart,directiveEnd);
+ assert.ok(directiveStart>=0 && directiveEnd>directiveStart);
+ assert.doesNotMatch(directive,/universalMode\s*\?/);
+ assert.match(studioEngine,/\$\{creatorLanguageDirective\}/);
+});
