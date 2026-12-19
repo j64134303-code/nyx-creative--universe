@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { inferTargetRuntime } from "../src/studios/FilmAutoDirector.js";
 import { analyzeMotionSequence } from "../src/studios/FilmMotionQuality.js";
-import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "../src/studios/FilmProceduralVisuals.js";
+import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, createFilmVideoGenerationFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "../src/studios/FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets, normalizeStudioOperationDependencies } from "../src/studios/StudioExecutionPipeline.js";
 import { buildDirectedFilmScenePlan, validateDirectedFilmScenePlan } from "../src/studios/FilmSceneDirector.js";
 import { buildFilmSceneImagePrompt } from "../src/studios/FilmScenePrompt.js";
@@ -251,23 +251,25 @@ test("NYX CORE retries prose or studio-roster responses as executable work order
   assert.match(core, /productionStatus: "requires_service"/);
 });
 
-test("an empty planner response still routes explicit Film video creation to the local timeline", async () => {
+test("an empty planner response still routes explicit Film video creation to the real video generator", async () => {
   assert.equal(isExplicitFilmVideoCreationRequest("Create a 5-second video titled NYX test"), true);
   assert.equal(isExplicitFilmVideoCreationRequest("Why is video production failing?"), false);
-  const operation = createLocalFilmVideoFallbackOperation('Create a 5-second vertical 9:16 video titled “NYX — MP4 TEST”');
+  const operation = createFilmVideoGenerationFallbackOperation('Create a 60-second vertical 9:16 video titled “NYX — VIDEO TEST”');
   assert.equal(operation.studioId, "film");
-  assert.equal(operation.operation, "create_timeline");
-  assert.equal(operation.parameters.targetDuration, 5);
+  assert.equal(operation.operation, "generate_video");
+  assert.equal(operation.parameters.requestedDurationSeconds, 60);
+  assert.equal(operation.parameters.durationSeconds, 30);
   assert.equal(operation.parameters.aspectRatio, "9:16");
-  assert.equal(operation.parameters.outputFormat, "mp4");
-  assert.equal(operation.parameters.createVisuals, true);
-  assert.equal(createLocalFilmVideoFallbackOperation(""), null);
+  assert.equal(createFilmVideoGenerationFallbackOperation(""), null);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.ok(workspace.includes('routedLeadStudioId === "film" && isExplicitFilmVideoCreationRequest(finalCreatorMessage) && !hasFilmTimelineOperation'));
   assert.ok(workspace.includes("plannedOperations = [...plannedOperations, fallbackOperation]"));
   assert.ok(workspace.includes('["create_timeline", "generate_video"].includes(operation.operation)'));
-  assert.match(workspace, /createLocalFilmVideoFallbackOperation\([\s\S]{0,120}originalFilmBrief \|\| finalCreatorMessage/);
+  assert.match(workspace, /createFilmVideoGenerationFallbackOperation\([\s\S]{0,120}originalFilmBrief \|\| finalCreatorMessage/);
   assert.match(workspace, /mode: "create",[\s\S]{0,80}leadStudio: "film"/);
+  const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
+  assert.match(generator, /setGeneratedPrompt\(approvedPrompt\)/);
+  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, generatedPrompt \|\| prompt\)/);
 });
 
 test("specialist production workspaces load on demand instead of inflating the initial studio bundle", async () => {
@@ -2331,15 +2333,17 @@ test("Film director camera language drives visible movement in preview and final
   assert.match(editor, /directorShot: \{ shotType: scene\.shotType, cameraMovement: scene\.cameraMovement/);
 });
 
-test("generic Film video-generation operations use NYX local visual, audio and MP4 pipeline", () => {
-  const routed = routeFilmVideoOperationToLocal({ studioId: "film", operation: "generate_video", parameters: { durationSeconds: 5, title: "NYX MP4 TEST" } });
-  assert.equal(routed.operation, "create_timeline");
-  assert.equal(routed.parameters.createVisuals, true);
-  assert.equal(routed.parameters.targetDuration, 5);
-  assert.equal(routed.parameters.aspectRatio, "9:16");
-  assert.equal(routed.parameters.outputFormat, "mp4");
+test("original Film video-generation operations stay on the real video provider and never downgrade to stills", () => {
+  const operation = { studioId: "film", operation: "generate_video", parameters: { durationSeconds: 5, title: "NYX MP4 TEST" } };
+  assert.equal(routeFilmVideoOperationToLocal(operation), operation);
   assert.equal(routeFilmVideoOperationToLocal({ studioId: "film", operation: "search_videos", parameters: {} }).operation, "search_videos");
   assert.equal(routeFilmVideoOperationToLocal({ studioId: "audio", operation: "generate_video", parameters: {} }).operation, "generate_video");
+  const fallback = createFilmVideoGenerationFallbackOperation("Create a 60-second vertical video titled NYX test");
+  assert.equal(fallback.operation, "generate_video");
+  assert.equal(fallback.parameters.requestedDurationSeconds, 60);
+  assert.equal(fallback.parameters.durationSeconds, 30);
+  assert.equal(fallback.parameters.aspectRatio, "9:16");
+  assert.equal(createFilmVideoGenerationFallbackOperation(""), null);
 });
 
 
