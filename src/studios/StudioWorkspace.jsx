@@ -2928,10 +2928,20 @@ export default function StudioWorkspace({
       } else {
         setStudioExecution(baseExecution);
       }
+      // CORE's planner can describe the intended export, but it cannot know
+      // that a browser render has completed. Suppress premature "ready for
+      // export" claims here; only FilmTimelineEditor's verified save callback
+      // may announce a finished video.
+      const plannerResponse = String(output?.response || "");
+      const safePlannerResponse = studioId === "film" &&
+        (/\\bready\\s+for\\s+export\\b/i.test(plannerResponse) ||
+         /\\b(?:final|finished|complete|completed)\\s+(?:video|film)\\s+(?:is|has been|was)\\s+(?:ready|complete|completed|finished|exported|rendered)\\b/i.test(plannerResponse))
+        ? "NYX has completed the planning stage only. No rendered video has been verified or saved yet. Film production must still pass through the editor, render successfully, and save a playable MP4 to Project Files before NYX can call it ready for export."
+        : plannerResponse;
       const assistantMessage = await saveStudioMessage({
         conversationId: threadId,
         role: "assistant",
-        content: output.response,
+        content: safePlannerResponse,
         metadata: { sources: output.sources || [], provider: output.provider || null, model: output.model || null, deliverables: output.deliverables || [], research: output.research || null }
       });
       setMessages(previous => [...previous, assistantMessage]);
