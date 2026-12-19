@@ -1696,7 +1696,15 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const cropWidth = crop?.width || sourceWidth;
           const cropHeight = crop?.height || sourceHeight;
           const fit = clip.fitMode === "contain" && !crop ? Math.min(width / sourceWidth, height / sourceHeight) : Math.max(width / cropWidth, height / cropHeight);
-          const zoom = clamp(Number(clip.zoom) || 1, 0.5, 3);
+          const motion = clip.directorMotion;
+          const motionDuration = Math.max(0.1, Number(clip.end || clip.duration || 1) - Number(clip.start || 0));
+          const motionProgress = clamp(Number(clipTime || 0) / motionDuration, 0, 1);
+          const ease = motionProgress * motionProgress * (3 - 2 * motionProgress);
+          const motionValue = (from, to, fallback = 0) => Number(from ?? fallback) + (Number(to ?? from ?? fallback) - Number(from ?? fallback)) * ease;
+          const zoom = clamp((Number(clip.zoom) || 1) * (motion ? motionValue(motion.zoomFrom, motion.zoomTo, 1) : 1), 0.5, 3);
+          const cameraPanX = motion ? motionValue(motion.panXFrom, motion.panXTo) : 0;
+          const cameraPanY = motion ? motionValue(motion.panYFrom, motion.panYTo) : 0;
+          const cameraRotation = motion ? motionValue(motion.rotationFrom, motion.rotationTo) : 0;
           const dw = cropWidth * fit * zoom;
           const dh = cropHeight * fit * zoom;
           ctx.save();
@@ -1707,8 +1715,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           const highlight = clamp(clip.highlights || 0, -100, 100);
           const shadow = clamp(clip.shadows || 0, -100, 100);
           ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", effectFilters[clip.clipEffect] || "", `brightness(${clamp(Number(clip.brightness ?? brightness) + shadow * 0.18 + highlight * 0.08, 40, 180)}%)`, `contrast(${clamp(Number(clip.contrast ?? contrast) + Math.abs(highlight) * 0.08, 40, 180)}%)`, `saturate(${clamp(Number(clip.saturation ?? saturation), 0, 220)}%)`, temperature > 0 ? `sepia(${temperature / 700})` : temperature < 0 ? `hue-rotate(${temperature * -0.18}deg)` : "", tint ? `hue-rotate(${tint * 0.12}deg)` : "", Number(clip.blur) > 0 ? `blur(${clamp(clip.blur, 0, 20)}px)` : ""].filter(Boolean).join(" ");
-          ctx.translate(width / 2 + width * clamp(Number(clip.panX) || 0, -100, 100) / 100 + (item.stabilizationOffset?.x || 0) * width / 96, height / 2 + height * clamp(Number(clip.panY) || 0, -100, 100) / 100 + (item.stabilizationOffset?.y || 0) * height / 54);
-          ctx.rotate((Number(clip.rotation) || 0) * Math.PI / 180 + (item.stabilizationOffset?.rotation || 0));
+          ctx.translate(width / 2 + width * (clamp(Number(clip.panX) || 0, -100, 100) + cameraPanX) / 100 + (item.stabilizationOffset?.x || 0) * width / 96, height / 2 + height * (clamp(Number(clip.panY) || 0, -100, 100) + cameraPanY) / 100 + (item.stabilizationOffset?.y || 0) * height / 54);
+          ctx.rotate(((Number(clip.rotation) || 0) + cameraRotation) * Math.PI / 180 + (item.stabilizationOffset?.rotation || 0));
           ctx.scale(clip.mirrorX ? -1 : 1, clip.mirrorY ? -1 : 1);
           if (clip.stabilize) ctx.scale(1.08 * (item.stabilizationOffset?.scale || 1), 1.08 * (item.stabilizationOffset?.scale || 1));
           if (clip.chromaKeyColor) keyedTarget = getChromaKeyCanvas(keyedTarget, item.keyCanvas ||= document.createElement("canvas"), clip.chromaKeyColor, 80);
