@@ -1536,7 +1536,7 @@ export default function StudioWorkspace({
     const creatorMessage = String(overrideMessage ?? message).trim();
     if ((!creatorMessage && stagedAttachments.length === 0) || loading) return;
     let conversationalIntent = null;
-    if (studioId === "film" && stagedAttachments.length === 0 && (filmVideoRequest?.mode === "ai-generation" || projectId)) {
+    if (studioId === "film" && stagedAttachments.length === 0) {
       setLoading(true);
       try {
         const intentResult = await supabase.functions.invoke("nyx-core", {
@@ -1554,7 +1554,7 @@ export default function StudioWorkspace({
           }
         });
         if (intentResult.error || !intentResult.data?.success) {
-          if (filmVideoRequest?.mode === "ai-generation") throw new Error(intentResult.data?.error || "NYX could not safely interpret the approval. No generation has started.");
+          throw new Error(intentResult.data?.error || "NYX could not safely interpret this follow-up. No project or production run was started.");
         } else {
           conversationalIntent = intentResult.data.intent || null;
         }
