@@ -7960,7 +7960,7 @@ async function handleConversationIntentRequest(request: Request, body: Record<st
       "Interpret natural language and actual workflow state. Never depend on fixed phrases or command wording.",
       "Return JSON only: {intent: approve|continue|revise|clarify|cancel|question|new_request|unclear, confidence: number, reason: short string}.",
       "approve means clear authorization of an exact pending paid action that was explicitly presented for approval. Questions, uncertainty, conditions, edits or ambiguous replies are NOT approval.",
-      "continue means resume the existing unfinished or saved production in this project, not create a new project or restart planning.",
+      "continue means the creator wants NYX to continue the existing unfinished/saved production in this studio or universal project, not create a new project or restart planning.",
       "revise means change existing work; clarify means request missing information; cancel means stop; question means answer only; new_request means a distinct task.",
       "A request to explain, compare or discuss something is not automatically permission to create it. A request to create, make, build, write, record, edit or finish something is an execution request when its meaning is clear.",
       "When uncertain, return unclear with confidence below 0.8. Never infer spending approval from politeness or vague acknowledgement."
