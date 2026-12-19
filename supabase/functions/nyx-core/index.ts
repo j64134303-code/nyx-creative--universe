@@ -8808,7 +8808,6 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
         "Character canon (preserve exactly): " + JSON.stringify(characterBible).slice(0, 3500),
         referenceIds.length ? "Use the attached approved images as identity references. Preserve the same face, proportions, signature features and costume details." : ""
       ].filter(Boolean).join("\n");
-  form.append("prompt", prompt);
   form.append("width", String(width));
   form.append("height", String(height));
   form.append("guidance", "4");
@@ -8834,6 +8833,10 @@ async function handleCharacterImageGenerationRequest(request: Request, body: Rec
     form.append("input_image_" + attachedReferences, new Blob([referenceBytes], { type: mime }), "identity-reference-" + attachedReferences + (mime === "image/jpeg" ? ".jpg" : ".png"));
     attachedReferences++;
   }
+  const finalPrompt = imageMode && attachedReferences > 0
+    ? prompt + "\nUse the attached approved character identity images as strict visual references. Keep each returning character recognizably identical: same face, hair, skin tone, body proportions, signature features and wardrobe. Do not redesign or substitute them."
+    : prompt;
+  form.append("prompt", finalPrompt);
 
   const model = "@cf/black-forest-labs/flux-2-klein-4b";
   const apiUrl = "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(CLOUDFLARE_ACCOUNT_ID) + "/ai/run/" + model;
