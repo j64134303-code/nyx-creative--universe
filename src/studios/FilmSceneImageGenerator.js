@@ -16,7 +16,7 @@ async function invokeImageGeneration(body) {
 export async function generateFilmCharacterReference({ projectId, character, productionBible = {} } = {}) {
   if (!projectId) throw new Error("A saved project is required before generating character identity references.");
   const name = clean(character?.name || character?.characterName || "Original character", 120);
-  const visualDescription = [
+  const suppliedVisualDescription = [
     character?.visualDescription,
     character?.appearance,
     character?.agePresentation,
@@ -27,13 +27,18 @@ export async function generateFilmCharacterReference({ projectId, character, pro
     character?.signatureFeatures,
     character?.distinctiveFeatures,
     "Production look: " + clean(productionBible.visualLook?.description || productionBible.visualLook?.style || "", 400)
-  ].filter(Boolean).join(". ") || (
-    "Design one distinctive original fictional character named " + name +
-    ". Create a believable age presentation, facial structure, hairstyle, body proportions and practical costume appropriate to the film premise. " +
-    "Choose specific identifying features and keep them identical in every subsequent scene. " +
-    "Use wardrobe colour " + clean(character?.wardrobeColor || "#62516f", 40) +
-    ". Production look: " + clean(productionBible.visualLook?.description || productionBible.visualLook?.style || "cinematic naturalism", 300)
-  );
+  ].filter(Boolean).join(". ");
+  const visualDescription = suppliedVisualDescription.length >= 50 &&
+    !/^(?:consistent lead character|original character|character)\.?$/i.test(suppliedVisualDescription.trim())
+    ? suppliedVisualDescription
+    : [
+        suppliedVisualDescription,
+        "Design one distinctive original fictional character named " + name + ".",
+        "Create a believable age presentation, facial structure, hairstyle, body proportions and practical costume appropriate to the film premise.",
+        "Choose specific identifying features and keep them identical in every subsequent scene.",
+        "Use wardrobe colour " + clean(character?.wardrobeColor || "#62516f", 40),
+        "Production look: " + clean(productionBible.visualLook?.description || productionBible.visualLook?.style || "cinematic naturalism", 300)
+      ].filter(Boolean).join(". ");
   const data = await invokeImageGeneration({
     action: "character_generate_image",
     projectId,
