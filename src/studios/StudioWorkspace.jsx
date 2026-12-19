@@ -1071,49 +1071,27 @@ export default function StudioWorkspace({
           setProjectId("");
           return;
         }
-        if (localStorage.getItem("nyx-app-project-reset-v1") !== "1") {
-          hideIdsInApp(APP_HIDDEN_PROJECTS_KEY, items.map(item => item.id));
-          try { localStorage.setItem("nyx-app-project-reset-v1", "1"); } catch {}
+        // Older builds hid every existing project during a one-time reset.
+        // Restore those records once; do not silently hide creator projects.
+        if (localStorage.getItem("nyx-app-project-reset-v1") === "1") {
+          const hidden = readHiddenIds(APP_HIDDEN_PROJECTS_KEY);
+          for (const item of items) hidden.delete(item.id);
+          try {
+            localStorage.setItem(APP_HIDDEN_PROJECTS_KEY, JSON.stringify([...hidden]));
+            localStorage.removeItem("nyx-app-project-reset-v1");
+          } catch {}
         }
         const hiddenProjects = readHiddenIds(APP_HIDDEN_PROJECTS_KEY);
-        const visibleItems = items.filter(item => !hiddenProjects.has(item.id));
-        setProjects(visibleItems);
+        setProjects(items.filter(item => !hiddenProjects.has(item.id)));
 
-        // Film Studio must reconnect to the creator's existing media project,
-        // not silently create a new empty project when browser state is missing.
-        let selectedProject = items.find(item => item.id === (() => {
+        // Restore only an explicitly selected project. Never infer a project
+        // from which one happens to contain the most media: that mixed tests
+        // and unrelated productions when browser state was missing.
+        const savedProjectId = (() => {
           try { return localStorage.getItem("nyx-active-project-id") || ""; }
           catch { return ""; }
-        })()) || null;
-        if (studioId === "film" && items.length) {
-          const { data: savedAssets, error: assetLookupError } = await supabase
-            .from("nyx_project_assets")
-            .select("project_id, asset_type")
-            .in("project_id", items.map(item => item.id));
-          if (!assetLookupError && Array.isArray(savedAssets)) {
-            const assetCounts = new Map();
-            for (const asset of savedAssets) {
-              const count = assetCounts.get(asset.project_id) || { videos: 0, total: 0 };
-              count.total += 1;
-              if (asset.asset_type === "video") count.videos += 1;
-              assetCounts.set(asset.project_id, count);
-            }
-            const bestMediaProject = [...items]
-              .filter(item => (assetCounts.get(item.id)?.total || 0) > 0)
-              .sort((left, right) => {
-                const a = assetCounts.get(left.id) || { videos: 0, total: 0 };
-                const b = assetCounts.get(right.id) || { videos: 0, total: 0 };
-                return b.videos - a.videos || b.total - a.total ||
-                  new Date(right.created_at || 0) - new Date(left.created_at || 0);
-              })[0] || null;
-            const selectedCounts = selectedProject ? assetCounts.get(selectedProject.id) || { videos: 0, total: 0 } : { videos: 0, total: 0 };
-            if (!selectedProject || selectedCounts.total === 0 && bestMediaProject) {
-              selectedProject = bestMediaProject;
-            } else if (selectedCounts.videos === 0 && bestMediaProject && (assetCounts.get(bestMediaProject.id)?.videos || 0) > 0) {
-              selectedProject = bestMediaProject;
-            }
-          }
-        }
+        })();
+        const selectedProject = items.find(item => item.id === savedProjectId) || null;
         const next = selectedProject?.id || "";
         try {
           if (next) localStorage.setItem("nyx-active-project-id", next);
@@ -1158,9 +1136,16 @@ export default function StudioWorkspace({
       try {
         const rows = await listStudioConversations({ studioId });
         if (!active) return;
-        if (localStorage.getItem("nyx-app-history-reset-" + studioId) !== "1") {
-          hideIdsInApp(APP_HIDDEN_HISTORY_KEY, rows.map(item => item.id));
-          try { localStorage.setItem("nyx-app-history-reset-" + studioId, "1"); localStorage.setItem(APP_HIDE_LEGACY_KEY, "1"); } catch {}
+        // A previous one-time reset hid all existing conversations from the
+        // History menu. Restore those records once instead of losing visibility.
+        const historyResetKey = "nyx-app-history-reset-" + studioId;
+        if (localStorage.getItem(historyResetKey) === "1") {
+          const hidden = readHiddenIds(APP_HIDDEN_HISTORY_KEY);
+          for (const item of rows) hidden.delete(item.id);
+          try {
+            localStorage.setItem(APP_HIDDEN_HISTORY_KEY, JSON.stringify([...hidden]));
+            localStorage.removeItem(historyResetKey);
+          } catch {}
         }
         const hiddenHistory = readHiddenIds(APP_HIDDEN_HISTORY_KEY);
         let available = rows.filter(item => !hiddenHistory.has(item.id));
@@ -1271,19 +1256,13 @@ export default function StudioWorkspace({
           } else {
             setMessages(pendingMessage ? [pendingMessage] : []);
           }
-        } else if (available.length > 0) {
-          const selected = available[0];
-          setActiveConversationId(selected.id);
-          setProjectId(selected.project_id || (() => {
-            try { return localStorage.getItem("nyx-active-project-id") || ""; }
-            catch { return ""; }
-          })());
-          setConversationType(selected.conversation_type || "conversation");
-          setConversationTitle(selected.title || "");
-          setContextDraft(selected.context?.notes || selected.context?.text || "");
-          const history = await listStudioMessages(selected.id);
-          if (active) setMessages(history);
         } else {
+          // Opening a studio is a clean workspace. Existing work is reopened
+          // only when the creator chooses it from History/Projects.
+          setActiveConversationId(null);
+          setConversationType("conversation");
+          setConversationTitle("");
+          setContextDraft("");
           setMessages([]);
         }
       } catch (err) {
@@ -1426,8 +1405,24 @@ export default function StudioWorkspace({
     setError("");
     try {
       const history = await listStudioMessages(row.id);
+      // Switch the project and conversation as one operation so the previous
+      // project's chat, assets, editor command or in-flight run cannot bleed in.
+      clearStudioExecutionTimeout();
+      activeStudioOperationRef.current = null;
+      studioExecutionQueueRef.current = null;
+      filmVideoQueueAssetsRef.current = {};
+      setStudioExecution(null);
+      setFilmEditCommand(null);
+      setFilmRenderedVideo(null);
+      setFilmVideoRequest(null);
+      setProjectAssets([]);
+      setAssetError("");
       setActiveConversationId(row.id);
       setProjectId(row.project_id || "");
+      try {
+        if (row.project_id) localStorage.setItem("nyx-active-project-id", row.project_id);
+        else localStorage.removeItem("nyx-active-project-id");
+      } catch {}
       setConversationType(row.conversation_type || "conversation");
       setConversationTitle(row.title || "");
       setContextDraft(row.context?.notes || row.context?.text || "");
@@ -3239,7 +3234,6 @@ export default function StudioWorkspace({
         }
         /* Chat-only entry points keep every specialist engine mounted for
            execution, while the creator sees one conversational control. */
-        .nyx-studio-workspace.nyx-chat-only .nyx-history-toggle,
         .nyx-studio-workspace.nyx-chat-only .nyx-research-shortcut { display: none !important; }
         .nyx-studio-workspace.nyx-chat-only .nyx-chat-content > :not(.nyx-chat-scroll):not(.nyx-chat-composer):not(.nyx-chat-error):not(.nyx-thread-meta) { display: none !important; }
         .nyx-studio-workspace.nyx-chat-only .nyx-chat-content { min-height: 0; flex: 1 1 auto; }
@@ -3919,8 +3913,26 @@ export default function StudioWorkspace({
               {!projectsLoading && projects.length === 0 && <span className="nyx-thread-meta">No saved projects yet.</span>}
               {projects.map(item => (
                 <button type="button" key={item.id} className={`nyx-history-item ${item.id === projectId ? "active" : ""}`} onClick={() => {
+                  if (item.id === projectId) { setHistoryOpen(false); return; }
+                  clearStudioExecutionTimeout();
+                  activeStudioOperationRef.current = null;
+                  studioExecutionQueueRef.current = null;
+                  filmVideoQueueAssetsRef.current = {};
+                  setStudioExecution(null);
+                  setFilmEditCommand(null);
+                  setFilmRenderedVideo(null);
+                  setFilmVideoRequest(null);
+                  setActiveConversationId(null);
+                  setConversationType("conversation");
+                  setConversationTitle("");
+                  setContextDraft("");
+                  setMessages([]);
+                  setMessage("");
+                  setProjectAssets([]);
+                  setAssetError("");
                   setProjectId(item.id);
                   try { localStorage.setItem("nyx-active-project-id", item.id); } catch {}
+                  setHistoryOpen(false);
                 }}>
                   {item.id === projectId ? "✓ " : "▣ "}{item.title || "Untitled project"}
                 </button>

@@ -554,7 +554,9 @@ export default function App() {
   const openStudioWorkspace = (studio) => {
     if (!studio) return;
 
-    setWorkspaceNewProject(false);
+    // Entering a studio from the studio directory starts a clean project.
+    // Existing work is resumed only through the explicit Projects/History path.
+    setWorkspaceNewProject(true);
     setWorkspaceUniversalMode(false);
     setWorkspaceConversationId(null);
     setWorkspaceStudioId(studio.id);
