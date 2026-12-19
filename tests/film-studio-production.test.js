@@ -62,6 +62,22 @@ test("The suspense-film benchmark is handled as a supplied brief, not a hardcode
   assert.doesNotMatch(musicalImagePrompt, /mysterious letters|apartment hallway|Mara/);
 });
 
+test("Long Film creation cannot silently fall back to a generic scene template", async () => {
+  const engine = await read("../src/studios/StudioEngine.js");
+  const director = await read("../src/studios/FilmSceneDirector.js");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(engine, /STORY-SPECIFIC SCENE PLAN/);
+  assert.match(engine, /do not reuse a fixed five-beat sequence/);
+  assert.match(editor, /requireStorySpecificPlan: autoCommand\.autoDirector === true && requestedDirectedRuntime > 30/);
+  assert.match(director, /requireStorySpecificPlan === true && !supplied\.length/);
+  assert.throws(() => buildDirectedFilmScenePlan({
+    autoDirector: true,
+    requireStorySpecificPlan: true,
+    targetDuration: 60,
+    prompt: "Create a 60-second original narrative film."
+  }), /No generic template will be substituted/);
+});
+
 test("studio execution respects declared dependencies instead of only fixed studio order", () => {
   const operations = [
     { studioId: "film", operation: "create_timeline", dependsOn: ["music:create_beat", "voice"] },
