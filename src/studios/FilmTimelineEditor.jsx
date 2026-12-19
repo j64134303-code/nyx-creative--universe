@@ -2551,6 +2551,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         : Number(asset.metadata?.sceneDurationSeconds || autoCommand.clipDuration || defaultDirectedShotDuration);
       return sum + (Number.isFinite(duration) && duration > 0 ? duration : 0);
     }, 0);
+    const requiresCharacterAnimation = autoCommand.requiresCharacterAnimation === true || (/\b(?:animated\s+(?:film|short|movie)|animation|cartoon|cgi)\b/i.test(prompt) && !/\b(?:no|not|without|avoid)\s+(?:an?\s+)?(?:animation|animated|cartoon|cgi)\b/i.test(prompt));
     const requestedDirectedRuntime = Number(autoCommand.targetDuration) > 0
       ? resolveFilmVisualDuration(autoCommand, 60)
       : inferTargetRuntime(prompt, existingVisualCoverageSeconds);
@@ -2558,7 +2559,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       !forceAudioOnly && !requiresRealFootage && !requiresVerifiedKenyaFinanceBillEvidence &&
       autoCommand.studioShowcase !== true && Boolean(projectId && onSaveVisual) &&
       existingVisualCoverageSeconds < requestedDirectedRuntime - 0.75;
-    const shouldCreateDirectedScenes = !visualAssets.length || needsDirectedSceneCoverage;
+    const shouldCreateDirectedScenes = requiresCharacterAnimation || !visualAssets.length || needsDirectedSceneCoverage;
     if (!visualAssets.length && unreadableSourceVideos.length && autoCommand?.studioShowcase !== true) {
       const failure = "NYX could not read the duration of " + unreadableSourceVideos.length + " source video file(s). Re-import or replace those files before editing.";
       setMessage(failure);
@@ -2591,7 +2592,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             const targetDuration = requestedDirectedRuntime;
             const existingClips = [];
             let existingSeconds = 0;
-            for (const asset of orderedVisualAssets) {
+            for (const asset of (requiresCharacterAnimation ? [] : orderedVisualAssets)) {
               const sourceDuration = asset.asset_type === "video"
                 ? Number(verifiedVideoDurations[asset.id] ?? asset.metadata?.durationSeconds ?? asset.metadata?.duration ?? 0)
                 : Number(asset.metadata?.sceneDurationSeconds || autoCommand.clipDuration || defaultDirectedShotDuration);
@@ -2614,6 +2615,39 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             const scenePlan = buildDirectedFilmScenePlan({ ...autoCommand, requireStorySpecificPlan: autoCommand.autoDirector === true && autoCommand.createVisuals === true, targetDuration: remainingDuration > 0 ? remainingDuration : targetDuration });
             const sceneValidation = validateDirectedFilmScenePlan(scenePlan);
             if (!sceneValidation.valid) throw new Error("NYX's directed scene plan failed validation: " + sceneValidation.errors.join(" "));
+            if (requiresCharacterAnimation) {
+              const animationAssets = visualAssets.filter(asset =>
+                asset.asset_type === "video" &&
+                /^rendered-(?:2d|3d)-animation-webm$/i.test(String(asset.metadata?.deliverableType || "")) &&
+                asset.metadata?.handoffReady !== false
+              );
+              const sceneAssets = scenePlan.scenes.map(scene => ({
+                scene,
+                asset: animationAssets.find(asset =>
+                  String(asset.metadata?.sceneId || "") === String(scene.id) ||
+                  (scene.shotId && String(asset.metadata?.shotId || "") === String(scene.shotId))
+                )
+              }));
+              const missingScenes = sceneAssets.filter(item => !item.asset).map(item => item.scene.title || item.scene.id);
+              if (missingScenes.length) {
+                throw new Error("NYX has not received saved Animation video for every directed scene. Missing: " + missingScenes.join(", ") + ". Still images and camera moves will not be passed off as completed character animation.");
+              }
+              const animatedClips = sceneAssets.map(({ scene, asset }, index) => ({
+                id: asset.id,
+                segmentId: "nyx-animated-scene-" + autoCommand.id + "-" + scene.sceneNumber,
+                start: 0,
+                end: scene.durationSeconds,
+                transition: index === 0 ? "fade" : "dissolve",
+                audioEnabled: false,
+                audioVolume: 0,
+                playbackRate: 1,
+                directorShot: { shotType: scene.shotType, cameraMovement: scene.cameraMovement, cameraLens: scene.cameraLens, framing: scene.framing }
+              }));
+              setClips(animatedClips);
+              setAutoExportId(autoCommand.id);
+              setMessage("NYX received and assembled " + animatedClips.length + " saved animated scene videos in story order. Preparing the complete MP4 with the directed dialogue, music and sound cues…");
+              return;
+            }
             const savedScenes = [];
             let sceneCursor = 0;
             // Create one saved identity reference per story character, then reuse
