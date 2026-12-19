@@ -8049,7 +8049,10 @@ async function handleNYXRequest(
           ? "Retrieved saved project canon. No changes were made."
           : "No saved project canon was found.",
         studio: context.studio,
-        orchestration,
+        // Canon retrieval returns before the execution plan is built. Use the
+        // already-created lead-only orchestration rather than the later
+        // `orchestration` binding, which is still in its temporal dead zone.
+        orchestration: planningOrchestration,
         deliverables: [],
         sources: [],
         research,
