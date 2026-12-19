@@ -3166,21 +3166,28 @@ test("Film director normalizes natural-language whitespace and estimates spoken 
 });
 
 
-test("Film chat confirmations approve the active video estimate instead of starting a new planner request", async () => {
+test("Film chat approvals are classified from conversational context, not exact phrases", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const core = await read("../supabase/functions/nyx-core/index.ts");
   const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
-  assert.match(workspace, /explicitFilmApproval/);
-  assert.match(workspace, /setFilmVideoApprovalRequest\(\{ requestId: filmVideoRequest\.id, nonce: Date\.now\(\) \}\)/);
+  assert.match(workspace, /action: "classify_conversation_intent"/);
+  assert.match(workspace, /conversationalIntent\?\.intent === "approve"/);
   assert.match(workspace, /approvalRequest=\{filmVideoApprovalRequest\}/);
+  assert.match(core, /async function handleConversationIntentRequest/);
+  assert.match(core, /Use conversational meaning, recent dialogue and active workflow state, not fixed keywords or phrase lists/);
+  assert.match(core, /Never infer spending approval from politeness or vague acknowledgement/);
   assert.match(generator, /approvalRequest\.requestId !== request\?\.id/);
   assert.match(generator, /void approveAndGenerate\(\)/);
   assert.match(generator, /await startScene\(0\)/);
+  assert.doesNotMatch(workspace, /explicitFilmApproval|shortContinuationAcknowledgement|affirmativeContinuation/);
 });
 
-test("affirmative Film follow-ups recover saved production runs instead of creating duplicate planning runs", async () => {
+test("Film continuation is recovered only when semantic context identifies the existing run", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /const affirmativeContinuation = \/\^\(\?:yes\|yeah\|yep\|sure\|approved\|approve\|do it\|go ahead\|proceed\|complete the task\|finish it\|then do it\)/);
-  assert.match(workspace, /shortContinuationAcknowledgement \|\| affirmativeContinuation/);
+  assert.match(workspace, /conversationalIntent\?\.intent === "continue"/);
+  assert.match(workspace, /conversationalIntent\.confidence >= 0\.8/);
+  assert.match(workspace, /if \(explicitResumeRequest\)/);
+  assert.doesNotMatch(workspace, /shortContinuationAcknowledgement|affirmativeContinuation/);
 });
 
 
