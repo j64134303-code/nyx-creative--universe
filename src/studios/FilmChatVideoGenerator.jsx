@@ -88,7 +88,8 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
         body: {
           action: "video_generate", studioId: "film", projectId,
           promptText: scene.prompt, duration: scene.duration, ratio: scene.ratio,
-          referenceAssetIds, confirmed: true, approvedCredits: sceneEstimate.estimatedCredits
+          referenceAssetIds, confirmed: true, approvedCredits: sceneEstimate.estimatedCredits,
+          queueId, sceneIndex: index, sceneId: scene.sceneId, sceneTitle: scene.title, shotCount: sceneQueue.length
         }
       });
       if (invokeError) throw invokeError;
