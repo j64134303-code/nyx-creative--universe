@@ -261,7 +261,7 @@ export function routeFilmVideoOperationToLocal(operation, fallbackDuration = 30)
   if (!operation || operation.studioId !== "film" || operation.operation !== "generate_video") return operation;
   const parameters = operation.parameters && typeof operation.parameters === "object" ? operation.parameters : {};
   const requested = Number(parameters.targetDuration ?? parameters.durationSeconds ?? parameters.duration ?? fallbackDuration);
-  const targetDuration = Math.max(0.5, Math.min(3600, Number.isFinite(requested) && requested > 0 ? requested : fallbackDuration));
+  const targetDuration = Math.max(0.25, Math.min(86400, Number.isFinite(requested) && requested > 0 ? requested : fallbackDuration));
   const aspectRatio = ["9:16", "16:9", "1:1"].includes(parameters.aspectRatio) ? parameters.aspectRatio : "9:16";
   return { ...operation, operation: "create_timeline", parameters: { ...parameters, createVisuals: true, targetDuration, aspectRatio, outputFormat: "mp4" } };
 }
