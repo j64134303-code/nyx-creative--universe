@@ -4485,16 +4485,20 @@ export default function StudioWorkspace({
                 const sourceAssetIds = nextAssets.map(item => item.id);
                 const completeDuration = nextAssets.reduce((sum, item) => sum + item.duration, 0);
                 const sceneBrief = String(filmVideoRequest?.prompt || savedPrompt || "").trim().slice(0, 900);
-                setFilmEditCommand({
+                const pendingFilmCommand = studioExecutionQueueRef.current?.filmCommand || filmEditCommand || {};
+                const finalFilmCommand = {
+                  ...pendingFilmCommand,
                   id: "film-ai-assembly-" + queueKey,
-                  prompt: "Assemble the complete approved AI-generated moving-video shots in their directed scene order. Preserve the actual generated footage; do not replace it with still images or procedural illustrations. Build a coherent film edit with natural transitions and pacing. Complete the soundtrack using licensed music and scene-matched sound effects; preserve original clip audio where useful, balance levels and apply gentle fades. Do not invent dialogue or narration unless the brief requests it. Film brief: " + sceneBrief,
+                  prompt: "Assemble the complete approved AI-generated moving-video shots in their directed scene order. Preserve the actual generated footage; do not replace it with still images or procedural illustrations. Build a coherent film edit with natural transitions and pacing. Complete the soundtrack using licensed music and scene-matched sound effects; preserve original clip audio where useful, balance levels and apply gentle fades. Preserve the planned dialogue, narration and subtitle instructions from the director's production command. Film brief: " + sceneBrief,
                   autoDirector: true,
                   autoAudioOnly: false,
                   autoAudioWithEdit: true,
                   preserveTimeline: false,
                   targetDuration: Math.max(3, completeDuration),
                   sourceAssetIds
-                });
+                };
+                if (studioExecutionQueueRef.current) studioExecutionQueueRef.current.filmCommand = finalFilmCommand;
+                setFilmEditCommand(finalFilmCommand);
               }
             />
           )}
