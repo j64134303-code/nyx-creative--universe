@@ -2724,3 +2724,14 @@ test("Film Foley and real-world sound effects require licensed recordings rather
   assert.match(editor, /will not replace a real-world sound effect or Foley recording with generic synthesized noise/);
   assert.match(editor, /no legally reusable downloadable recording was verified; no substitute was added/);
 });
+
+test("Film audio production consumes director sound cues at their scene timecodes", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  const director = await read("../src/studios/FilmSceneDirector.js");
+  assert.match(editor, /const directorAudioPlan = buildDirectedFilmScenePlan/);
+  assert.match(editor, /directorAudioPlan\.soundCueSheet/);
+  assert.match(editor, /startAt: Math\.max\(0, Number\(cue\.startSeconds\) \|\| 0\)/);
+  assert.match(editor, /directorAudioPlan\.editorial\?\.musicDirection/);
+  assert.match(director, /const soundCueSheet = scenes\.flatMap/);
+  assert.match(editor, /preserveExact: true/);
+});
