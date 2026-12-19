@@ -56,7 +56,7 @@ test("Film video queue refuses to truncate long films or silently repeat oversiz
 test("NYX estimates all directed shots together before any paid video generation", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.match(core, /action === "video_estimate_batch"/);
-  assert.match(core, /durations\.length > 40/);
+  assert.match(core, /durations\.length > 200/);
   assert.match(core, /estimatedCredits = sceneEstimates\.reduce/);
   assert.match(core, /approvedCredits !== expectedCredits/);
   assert.match(core, /productionQueueId: typeof body\.queueId/);
