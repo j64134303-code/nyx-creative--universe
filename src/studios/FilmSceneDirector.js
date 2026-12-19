@@ -86,10 +86,19 @@ export function buildDirectedFilmScenePlan(command = {}) {
       const missing = requiredSceneFields.filter(field => !clean(scene?.[field], field === "description" ? 40 : 8));
       if (!(Number(scene?.durationSeconds ?? scene?.duration) > 0)) missing.push("durationSeconds");
       const cast = asList(scene?.characters || scene?.cast);
+      const bibleEntries = Array.isArray(characterBibleInput) ? characterBibleInput : Object.values(characterBibleInput || {});
       cast.forEach((character, characterIndex) => {
-        if (!clean(character?.id || character?.characterId || character?.name, 2)) missing.push("characters[" + characterIndex + "].identity");
+        const identity = clean(character?.id || character?.characterId || character?.name, 2);
+        if (!identity) missing.push("characters[" + characterIndex + "].identity");
         if (!clean(character?.action, 3)) missing.push("characters[" + characterIndex + "].action");
         if (!clean(character?.emotion, 3)) missing.push("characters[" + characterIndex + "].emotion");
+        const canon = bibleEntries.find(item =>
+          clean(item?.id || item?.characterId || item?.name || item?.characterName, 80).toLowerCase() === identity.toLowerCase() ||
+          clean(item?.name || item?.characterName, 80).toLowerCase() === clean(character?.name || character?.characterName, 80).toLowerCase()
+        );
+        if (!clean(character?.visualDescription || character?.appearance || canon?.visualDescription || canon?.appearance, 24)) {
+          missing.push("characters[" + characterIndex + "].visual identity canon");
+        }
       });
       return missing.length ? "Scene " + (index + 1) + ": " + [...new Set(missing)].join(", ") : "";
     }).filter(Boolean);
