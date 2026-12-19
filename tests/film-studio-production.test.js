@@ -2654,7 +2654,7 @@ test("Film-to-Animation handoff preserves long scene durations and records WebM 
   const animation = await read("../src/studios/AnimationProductionWorkspace.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(animation, /Math\.max\(1,Math\.min\(3600,Number\(requestedDuration\)\|\|5\)\)/);
-  assert.match(animation, /Math\.max\(1,Math\.min\(3600,Number\(p\.durationSeconds\|\|p\.duration\)\|\|5\)\)/);
+  assert.match(animation, /const requestedDuration=Number\(p\.durationSeconds\|\|p\.duration\)\|\|5;if\(requestedDuration>3600\)/);
   assert.match(animation, /recorder\.start\(1000\)/);
   assert.match(animation, /Render up to 60 minutes of WebM per scene/);
   assert.match(animation, /durationSeconds:renderedDurationRef\.current/);
