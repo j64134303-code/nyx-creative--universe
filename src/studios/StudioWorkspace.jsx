@@ -20,7 +20,7 @@ import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./F
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue, hasRecoverableStudioRun, resolveRecoverableProjectRun } from "./StudioExecutionRecovery.js";
-import { decideSafeStudioRetry } from "./StudioExecutionSupervisor.js";
+import { canSafelyReplayStudioFailure, decideSafeStudioRetry } from "./StudioExecutionSupervisor.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -836,6 +836,22 @@ export default function StudioWorkspace({
         setError("NYX detected a temporary failure before any work was started. It is safely retrying this stage once.");
         dispatchNextStudioOperation();
         return;
+      }
+      if (failedLedgerOperation) {
+        failedLedgerOperation.ledgerState = {
+          ...(failedLedgerOperation.ledgerState || {}),
+          details: {
+            ...(failedLedgerOperation.ledgerState?.details || {}),
+            supervisor: {
+              ...(failedLedgerOperation.ledgerState?.details?.supervisor || {}),
+              safeToReplay: canSafelyReplayStudioFailure({
+                retryable: result?.retryable,
+                sideEffectsStarted: result?.sideEffectsStarted,
+                errorCode: result?.errorCode || result?.error_code
+              })
+            }
+          }
+        };
       }
       queue.failedOperations = [...(queue.failedOperations || []), {
         studioId: result.studioId,
@@ -1879,7 +1895,7 @@ export default function StudioWorkspace({
           for (const operation of recoveredQueue.ledgerOperations) {
             const previousRow = rowsByExecutionId.get(operation.ledgerExecutionId);
             if (previousRow?.production_run_id === recoveredQueue.id &&
-                ["dispatched", "failed"].includes(previousRow.status) && ["interrupted_output_unverified", "saved_output_after_failed_callback"].includes(operation.ledgerState?.error_code)) {
+                ["dispatched", "failed"].includes(previousRow.status) && ["interrupted_output_unverified", "saved_output_after_failed_callback", "failure_not_proven_safe_to_replay"].includes(operation.ledgerState?.error_code)) {
               await persistStudioLedger(recoveredQueue, operation, {
                 status: "failed",
                 error_code: "interrupted_output_unverified",
@@ -1888,7 +1904,7 @@ export default function StudioWorkspace({
                 finished_at: null
               });
             } else if (previousRow?.production_run_id === recoveredQueue.id &&
-                previousRow.status === "dispatched" && operation.ledgerState?.status === "planned") {
+                ["dispatched", "failed"].includes(previousRow.status) && operation.ledgerState?.status === "planned") {
               await persistStudioLedger(recoveredQueue, operation, {
                 status: "planned",
                 error_code: "resumed_after_interruption",
