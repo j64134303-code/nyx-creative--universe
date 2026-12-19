@@ -35,11 +35,11 @@ function shotPrompt(brief, scene, shot, index, count) {
     shot.emotion || scene.emotion
   ].filter(Boolean).join(". ");
   return clean([
-    brief,
+    "Film brief: " + clean(brief, 240),
     "Scene " + (index + 1) + " of " + count + ": " + (scene.title || "Untitled scene"),
-    continuity,
     direction,
-    "Create continuous, fully moving live-action-style or animated video footage for this shot. Do not create a still image, slideshow, storyboard, title card or static illustration."
+    continuity,
+    "Create continuous, fully moving video footage for this shot. Do not create a still image, slideshow, storyboard, title card or static illustration."
   ].filter(Boolean).join(". "), 1000);
 }
 
