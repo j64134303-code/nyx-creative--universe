@@ -184,10 +184,11 @@ test("failed and skipped stages are queued for explicit recovery without marking
   const failed = ledgerRow("books", "write_book", "failed", { error_code: "provider_timeout" });
   const skipped = ledgerRow("voice", "generate_voice", "skipped", { error_message: "books_dependency_failed" });
   const queue = buildStudioRecoveryQueue({ rows: [failed, skipped], assets: [], projectId: "project-1", conversationId: "conversation-1" });
-  assert.deepEqual(queue.operations.map(item => item.studioId), ["books", "voice"]);
+  assert.deepEqual(queue.operations.map(item => item.studioId), ["voice"]);
   assert.equal(queue.completedOperations.length, 0);
   assert.equal(queue.operations.every(item => item.ledgerState.status === "planned"), true);
-  assert.equal(queue.failedOperations.length, 0, "previous failed/skipped rows must be retried before they can block dependencies");
+  assert.equal(queue.failedOperations.some(item => item.studioId === "books"), true, "failed work without replay-safety proof remains blocked");
+  assert.equal(queue.skippedOperations.some(item => item.studioId === "voice"), true);
 });
 
 test("legacy or incomplete ledger rows are not guessed into a recoverable run", () => {
@@ -384,4 +385,19 @@ test("failed Film work with a saved file is not rendered a second time", () => {
   });
   assert.equal(queue.filmCommand, null);
   assert.equal(queue.blockedOperations.some(item => item.studioId === "film"), true);
+});
+
+
+test("failed work is replayed only when the ledger contains executor proof that no side effects began", () => {
+  const failed = ledgerRow("audio", "create_sound_effect", "failed", {
+    details: { supervisor: { safeToReplay: true } }
+  });
+  const queue = buildStudioRecoveryQueue({
+    rows: [failed],
+    assets: [],
+    projectId: "project-1",
+    conversationId: "conversation-1"
+  });
+  assert.deepEqual(queue.operations.map(item => item.operation), ["create_sound_effect"]);
+  assert.equal(queue.blockedOperations.length, 0);
 });
