@@ -25,7 +25,7 @@ export function parseOBJ(text){
  return new Float32Array(normalized);
 }
 const clone=value=>JSON.parse(JSON.stringify(value));
-export function create3DAnimationRenderer(canvas,{colour="#b68ae8"}={}){
+export function create3DAnimationRenderer(canvas,{colour="#b68ae8",character={},pose="walk"}={}){
  if(!canvas)throw new Error("A canvas is required for 3D rendering.");
  const gl=canvas.getContext("webgl",{alpha:false,antialias:true,preserveDrawingBuffer:true});
  if(!gl)throw new Error("WebGL is unavailable on this device; NYX cannot render this 3D scene here.");
@@ -36,6 +36,12 @@ export function create3DAnimationRenderer(canvas,{colour="#b68ae8"}={}){
  const buffers={cube:makeBuffer(cubeVertices()),sphere:makeBuffer(sphereVertices())};const customBuffers=new Map();
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.clearColor(.035,.025,.06,1);
  const projection=perspective(Math.PI/4,canvas.width/canvas.height,.1,100),parse=hex=>{const h=/^#[0-9a-f]{6}$/i.test(hex)?hex:"#b68ae8";return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);},base=parse(colour);
+ const design=character&&typeof character==="object"?character:{};
+ const description=[design.visualDescription,design.appearance,design.description,design.wardrobe].filter(Boolean).join(" ").toLowerCase();
+ const resolveCharacterColor=(value,fallback,palette)=>{if(/^#[0-9a-f]{6}$/i.test(String(value||"")))return value;const match=Object.entries(palette).find(([word])=>new RegExp("\\b"+word+"\\b","i").test(String(value||"")+" "+description));return match?.[1]||fallback;};
+ const wardrobeColor=resolveCharacterColor(design.wardrobeColor||design.clothingColor,"#73508f",{black:"#302832",green:"#426b4f",red:"#9b4550",blue:"#3b5c87",navy:"#293c59",white:"#d8d0c3",cream:"#d8c7a4",brown:"#72513c",purple:"#75508e",yellow:"#b99a45"});
+ const skinColor=resolveCharacterColor(design.skinColor||design.skinTone,"#b98262",{pale:"#d7ad91",fair:"#d2a184",light:"#c78e70",olive:"#a97857",brown:"#8d5d43",dark:"#573a2f"});
+ const hairColor=resolveCharacterColor(design.hairColor,"#241923",{black:"#1f1a22",brown:"#543a2f",blonde:"#c3a060",red:"#8b3e32",grey:"#8c8a8e",gray:"#8c8a8e",white:"#d8d3cf"});
  const boneDefinitions=[
   {name:"hips",parent:null,offset:[0,0,0],length:0.22,radius:0.34,colour:"#73508f"},
   {name:"spine",parent:"hips",offset:[0,0.08,0],length:0.68,radius:0.28,colour:"#9a70ba"},
@@ -56,13 +62,17 @@ export function create3DAnimationRenderer(canvas,{colour="#b68ae8"}={}){
   {name:"rightShin",parent:"rightThigh",offset:[0,-0.52,0],length:0.5,radius:0.105,colour:"#9a70ba"},
   {name:"rightFoot",parent:"rightShin",offset:[0,-0.5,0],length:0.2,radius:0.12,colour:"#b68ae8"}
 ];
+boneDefinitions.forEach(bone=>{bone.colour=["head","neck","leftHand","rightHand"].includes(bone.name)?skinColor:wardrobeColor;});
 const posePresets={
  idle:{},
  walk:{leftUpperArm:[-.45,0,0],rightUpperArm:[.45,0,0],leftThigh:[.48,0,0],rightThigh:[-.48,0,0],leftShin:[-.2,0,0],rightShin:[.2,0,0]},
  run:{leftUpperArm:[-.85,0,0],rightUpperArm:[.85,0,0],leftThigh:[.85,0,0],rightThigh:[-.85,0,0],leftShin:[-.65,0,0],rightShin:[.65,0,0]},
- wave:{rightUpperArm:[0,0,-2.35],rightForearm:[0,0,-1.1],leftUpperArm:[.08,0,0]}
+ wave:{rightUpperArm:[0,0,-2.35],rightForearm:[0,0,-1.1],leftUpperArm:[.08,0,0]},
+ reach:{rightUpperArm:[0,0,-1.35],rightForearm:[0,0,-.45],leftUpperArm:[0,0,-.25]},
+ crouch:{leftThigh:[.95,0,0],rightThigh:[-.95,0,0],leftShin:[-1.15,0,0],rightShin:[1.15,0,0],spine:[-.18,0,0]},
+ startled:{leftUpperArm:[0,0,2.05],rightUpperArm:[0,0,-2.05],leftForearm:[0,0,.65],rightForearm:[0,0,-.65],spine:[-.08,0,0]}
 };
-let scene={version:1,objects:[],keyframes:[],skeleton:{bones:boneDefinitions.map(b=>({...b,rotation:[0,0,0]})),pose:"walk"},boneKeyframes:[]},yaw=0,pitch=0,distance=8,drag=null,disposed=false;
+let scene={version:1,objects:[],keyframes:[],skeleton:{bones:boneDefinitions.map(b=>({...b,rotation:[0,0,0]})),pose:posePresets[pose]?pose:"walk"},boneKeyframes:[]},yaw=0,pitch=0,distance=8,drag=null,disposed=false;
  const pointerDown=e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture?.(e.pointerId);};
  const pointerMove=e=>{if(!drag)return;yaw+=(e.clientX-drag.x)*.008;pitch=Math.max(-1.25,Math.min(1.25,pitch+(e.clientY-drag.y)*.008));drag={x:e.clientX,y:e.clientY};};
  const pointerUp=()=>{drag=null;};
@@ -83,7 +93,7 @@ let scene={version:1,objects:[],keyframes:[],skeleton:{bones:boneDefinitions.map
   if(disposed)return;gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const camera=matMul(translate(0,0,-distance),matMul(rotateX(pitch),rotateY(yaw))),bodyBob=Math.sin(time*2)*.035;
   const render=(item,model,shade=1)=>{const mesh=item.type==="obj"?customBuffers.get(item.id):buffers[item.mesh||item.type];if(!mesh)return;gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,3,gl.FLOAT,false,0,0);gl.uniformMatrix4fv(mvpLocation,false,matMul(projection,matMul(camera,model)));const c=parse(item.colour||colour);gl.uniform4f(tint,Math.min(1,c[0]*shade),Math.min(1,c[1]*shade),Math.min(1,c[2]*shade),1);gl.drawArrays(gl.TRIANGLES,0,mesh.count);};
-  const bones=scene.skeleton.bones,world=new Map(),drawBone=bone=>{if(world.has(bone.name))return world.get(bone.name);const parent=bone.parent?drawBone(bones.find(b=>b.name===bone.parent)):translate(0,bodyBob,0);const rotation=boneRotationAt(bone,time);const pivot=matMul(parent,matMul(translate(...bone.offset),matMul(rotateY(rotation[1]),matMul(rotateX(rotation[0]),rotateZ(rotation[2])))));world.set(bone.name,pivot);const segment=matMul(pivot,matMul(translate(0,-bone.length/2,0),scale(bone.radius,bone.length/2,bone.radius)));render({type:"cube",colour:bone.colour},segment);const joint=matMul(pivot,scale(bone.radius*1.15,bone.radius*1.15,bone.radius*1.15));render({type:"sphere",colour:bone.colour},joint);if(bone.head){const head=matMul(pivot,matMul(translate(0,bone.length*.75,0),scale(.28,.34,.25)));render({type:"sphere",colour:"#d9b8eb"},head);}return pivot;};bones.forEach(drawBone);
+  const bones=scene.skeleton.bones,world=new Map(),drawBone=bone=>{if(world.has(bone.name))return world.get(bone.name);const parent=bone.parent?drawBone(bones.find(b=>b.name===bone.parent)):translate(0,bodyBob,0);const rotation=boneRotationAt(bone,time);const pivot=matMul(parent,matMul(translate(...bone.offset),matMul(rotateY(rotation[1]),matMul(rotateX(rotation[0]),rotateZ(rotation[2])))));world.set(bone.name,pivot);const segment=matMul(pivot,matMul(translate(0,-bone.length/2,0),scale(bone.radius,bone.length/2,bone.radius)));render({type:"cube",colour:bone.colour},segment);const joint=matMul(pivot,scale(bone.radius*1.15,bone.radius*1.15,bone.radius*1.15));render({type:"sphere",colour:bone.colour},joint);if(bone.head){const head=matMul(pivot,matMul(translate(0,bone.length*.75,0),scale(.28,.34,.25)));render({type:"sphere",colour:skinColor},head);const hair=matMul(pivot,matMul(translate(0,bone.length*.98,-.025),scale(.3,.19,.28)));render({type:"sphere",colour:hairColor},hair);}return pivot;};bones.forEach(drawBone);
   scene.objects.filter(o=>o.visible!==false).forEach(item=>{const tr=transformAt(item,time),model=matMul(translate(...tr.position),matMul(rotateY(tr.rotation[1]),matMul(rotateX(tr.rotation[0]),matMul(rotateZ(tr.rotation[2]),scale(...tr.scale)))));render(item,model);});
  }
  return {draw,addObject,addOBJ,updateObject,removeObject,setKeyframe,setScene,setBoneRotation,setPose,setBoneKeyframe,getSkeleton:()=>clone(scene.skeleton),getPoseNames:()=>Object.keys(posePresets),exportScene:()=>clone(scene),getScene:()=>clone(scene),dispose(){disposed=true;canvas.removeEventListener("pointerdown",pointerDown);canvas.removeEventListener("pointermove",pointerMove);canvas.removeEventListener("pointerup",pointerUp);canvas.removeEventListener("pointercancel",pointerUp);canvas.removeEventListener("wheel",wheel);Object.values(buffers).forEach(x=>gl.deleteBuffer(x.buffer));customBuffers.forEach(x=>gl.deleteBuffer(x.buffer));gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);}};
