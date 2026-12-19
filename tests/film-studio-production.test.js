@@ -353,7 +353,7 @@ test("Film narration captions survive WAV timing decode issues and automatic scr
   assert.match(editor, /In June 2024, a generation took to the streets/);
   assert.doesNotMatch(editor, /const kenyaNarrationScript = "Interviewer:/);
   assert.doesNotMatch(editor, /const kenyaNarrationScript = "[^"]*I’m sorry/);
-  assert.match(editor, /createNarrationTrack\(suppliedScript \|\| String\(autoCommand\.prompt \|\| ""\), voice, direction, wantsDialogue, Boolean\(suppliedScript\)\)/);
+  assert.match(editor, /createNarrationTrack\(suppliedScript \|\| String\(autoCommand\.prompt \|\| ""\), voice, direction, wantsDialogue, Boolean\(suppliedScript\), buildDirectedFilmScenePlan\(\{ \.\.\.autoCommand, targetDuration: requestedDirectedRuntime \}\)\.dialogueCueSheet \|\| \[\]\)/);
 });
 
 test("Automatic Film polish removes duplicate text and corrects music-track classification", async () => {
@@ -791,8 +791,23 @@ test("Voice narration segment budget supports the full 3,000-character script li
   assert.match(core, /script\.length > 3000/);
   assert.match(core, /splitNarrationText\(script, 150\)/);
   assert.match(core, /chunks\.length > 22/);
-  assert.match(core, /speechUnits\.length > 24/);
+  assert.match(core, /speechUnits\.length > 30/);
   assert.match(core, /input\.length > 200/);
+});
+
+test("Film dialogue is generated from scene cues and audio/captions retain scene timecodes", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(core, /Array\.isArray\(body\.dialogueCues\)/);
+  assert.match(core, /startSeconds: Math\.max\(0, Math\.min\(86400/);
+  assert.match(core, /startSeconds: unit\.startSeconds/);
+  assert.match(core, /director-supplied character dialogue cues/);
+  assert.doesNotMatch(core, /Why don't you support the existing government/);
+  assert.match(editor, /dialogueCues = \[\]/);
+  assert.match(editor, /dialogueCues\);/);
+  assert.match(editor, /const requested = Number\(chunk\.startSeconds\)/);
+  assert.match(editor, /start: cueStart/);
+  assert.match(editor, /startAt: 0/);
 });
 
 test("Groq voice rate limits preserve the written script and completed speech segments", async () => {
