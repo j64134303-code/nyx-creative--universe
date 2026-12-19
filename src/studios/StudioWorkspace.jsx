@@ -20,7 +20,8 @@ import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./F
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue, hasRecoverableStudioRun, resolveRecoverableProjectRun } from "./StudioExecutionRecovery.js";
-import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision } from "./StudioExecutionSupervisor.js";
+import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan } from "./StudioExecutionSupervisor.js";
+import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan, MAX_SEMANTIC_REPLANS_PER_RUN } from "./StudioSemanticReplanner.js";
 import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudioWorkerState, validateStudioWorkerCompletion } from "./StudioWorkerRuntime.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
@@ -485,6 +486,77 @@ export default function StudioWorkspace({
       }
     }
     if (!sourceOperation) {
+      // Once every approved independent stage has finished, let NYX's semantic
+      // planner reconsider only the remaining unmet parts of the original brief.
+      // The recovery pass is bounded to one attempt per run and never replays
+      // unchanged failed work or any verified saved deliverable.
+      const adaptivePlan = buildStudioAdaptivePlan(queue);
+      const semanticReplanCount = Number(queue.semanticReplanCount) || 0;
+      if (
+        adaptivePlan.requiresSemanticPlanner &&
+        semanticReplanCount < MAX_SEMANTIC_REPLANS_PER_RUN &&
+        adaptivePlan.originalBrief
+      ) {
+        queue.semanticReplanCount = semanticReplanCount + 1;
+        queue.semanticReplanAttempted = true;
+        try {
+          const recoveryRequest = buildStudioSemanticReplanRequest(queue);
+          const recoveryResult = await runStudioRequest({
+            studioId: queue.baseExecution?.studioId || "film",
+            universalMode: true,
+            message: recoveryRequest.message,
+            history: [],
+            projectId: queue.projectId || null,
+            workspaceContext: recoveryRequest.workspaceContext
+          });
+          const mergedRecovery = mergeStudioSemanticReplan(
+            queue,
+            recoveryResult?.executionPlan,
+            { preferredOrder: ["characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing", "research"] }
+          );
+          if (mergedRecovery.operations.length) {
+            const newLedgerOperations = mergedRecovery.operations.map((operation, index) => ({
+              ...operation,
+              ledgerExecutionId: queue.id + "-replan-" + queue.semanticReplanCount + "-operation-" + index,
+              supervisorAttempt: 0,
+              ledgerState: { status: "planned", error_code: null, error_message: null, asset_ids: [], handoff_ready: false }
+            }));
+            const reintroducedKeys = new Set(newLedgerOperations.map(operation => operation.studioId + ":" + operation.operation));
+            queue.failedOperations = (queue.failedOperations || []).filter(item =>
+              !reintroducedKeys.has(String(item.studioId || "") + ":" + String(item.operation || ""))
+            );
+            queue.operations.push(...newLedgerOperations);
+            queue.ledgerOperations.push(...newLedgerOperations);
+            queue.baseExecution.plan = {
+              ...(queue.baseExecution.plan || {}),
+              mode: "create",
+              operations: queue.ledgerOperations
+            };
+            queue.baseExecution.productionManifest = createNYXProductionManifest({
+              projectId: queue.projectId,
+              productionRunId: queue.id,
+              plan: queue.baseExecution.plan,
+              leadStudio: queue.baseExecution.plan.leadStudio || queue.baseExecution.studioId || "film",
+              brief: queue.originalBrief,
+              operations: queue.ledgerOperations,
+              knownAssets: [...(queue.knownAssets || []), ...(queue.savedAssets || [])]
+            });
+            queue.productionManifest = queue.baseExecution.productionManifest;
+            await Promise.all(newLedgerOperations.map(operation =>
+              persistStudioLedger(queue, operation, { status: "planned" })
+            ));
+            dispatchNextStudioOperation();
+            return;
+          }
+          if (mergedRecovery.error) {
+            queue.errors = [...(queue.errors || []), "Semantic recovery plan was rejected: " + mergedRecovery.error];
+          }
+        } catch (replanError) {
+          const message = String(replanError?.message || replanError || "Planner unavailable").slice(0, 300);
+          queue.errors = [...(queue.errors || []), "Semantic recovery unavailable: " + message];
+          setError("NYX preserved the completed work, but could not safely replan the remaining stages: " + message);
+        }
+      }
       activeStudioOperationRef.current = null;
       studioExecutionQueueRef.current = null;
       setStudioExecution(null);
@@ -3084,6 +3156,9 @@ export default function StudioWorkspace({
         const ledgerQueue = {
           id: baseExecution.id,
           baseExecution,
+          originalBrief: finalCreatorMessage,
+          semanticReplanCount: 0,
+          semanticReplanAttempted: false,
           snapshotLedgerExecutionId: ledgerOperations[0]?.ledgerExecutionId || null,
           ledgerOperations,
           requireAllStudioOutputs: new Set(ledgerOperations.map(operation => operation.studioId)).size === 12,
