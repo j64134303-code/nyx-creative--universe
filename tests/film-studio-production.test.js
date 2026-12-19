@@ -21,7 +21,7 @@ test("The suspense-film benchmark is handled as a supplied brief, not a hardcode
   };
   const suspenseScenes = [
     { id: "suspense-01", title: "An envelope at dawn", description: "Mara opens her apartment door and notices a cream envelope on the mat.", storyPurpose: "Introduce the unexplained intrusion.", durationSeconds: 12, shotType: "wide-to-medium", cameraMovement: "slow push toward the threshold", location: "Apartment hallway", timeOfDay: "dawn", characters: [{ ...suspenseCharacter, action: "notices the envelope", emotion: "uneasy curiosity", blocking: "inside the doorway" }], soundCues: ["quiet apartment room tone", "soft paper rustle"] },
-    { id: "suspense-02", title: "The handwriting", description: "Mara studies the unfamiliar handwriting and hears a faint sound behind the door.", visualPrompt: "Keep the cream envelope and its red seal identical to the previous shot.", storyPurpose: "Build uncertainty and tension.", durationSeconds: 20, shotType: "close-up", cameraMovement: "restrained handheld drift", location: "Apartment interior", props: ["Envelope"], timeOfDay: "morning", characters: [{ ...suspenseCharacter, action: "turns the envelope over and listens", emotion: "fear held in check" }], soundCues: ["paper handling", "single distant footstep"] },
+    { id: "suspense-02", title: "The handwriting", description: "Mara studies the unfamiliar handwriting and hears a faint sound behind the door.", visualPrompt: "Keep the cream envelope and its red seal identical to the previous shot.", storyPurpose: "Build uncertainty and tension.", durationSeconds: 20, shotType: "close-up", cameraMovement: "restrained handheld drift", location: "Apartment interior", props: ["Envelope"], timeOfDay: "morning", characters: [{ ...suspenseCharacter, action: "turns the envelope over and listens", emotion: "fear held in check" }], soundCues: ["paper handling", { cue: "single distant footstep", offsetSeconds: 5, durationSeconds: 2, timing: "after the envelope turns" }] },
     { id: "suspense-03", title: "Someone is still there", description: "Mara looks through the peephole and sees the hallway empty, then finds a second letter.", storyPurpose: "Deliver the reveal and leave a final question.", durationSeconds: 28, shotType: "extreme close-up to wide", cameraMovement: "slow pull back", location: "Apartment door", timeOfDay: "morning", characters: [{ ...suspenseCharacter, action: "steps back from the peephole", emotion: "shaken disbelief" }], soundCues: ["door latch", "low hallway ambience"] }
   ];
   const suspensePlan = buildDirectedFilmScenePlan({
@@ -37,6 +37,9 @@ test("The suspense-film benchmark is handled as a supplied brief, not a hardcode
   assert.equal(suspensePlan.scenes.length, 3);
   assert.equal(suspensePlan.targetDuration, 60);
   assert.deepEqual(suspensePlan.scenes.map(scene => scene.durationSeconds), [12, 20, 28]);
+  const suspenseFootstep = suspensePlan.soundCueSheet.find(cue => cue.cue === "single distant footstep");
+  assert.equal(suspenseFootstep.startSeconds, 17);
+  assert.equal(suspenseFootstep.endSeconds, 19);
   assert.equal(validateDirectedFilmScenePlan(suspensePlan).valid, true);
   const suspenseImagePrompt = buildFilmSceneImagePrompt({
     filmBrief: suspenseBrief,
@@ -2886,6 +2889,9 @@ test("Film Foley and real-world sound effects require licensed recordings rather
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(editor, /const exactMedia = request\.type === "sfx" \|\| request\.preserveExact/);
   assert.match(editor, /request\.type === "music" \? \[/);
+  assert.match(editor, /durationSeconds: Math\.max\(0\.25, Number\(cue\.durationSeconds\) \|\| 1\)/);
+  assert.match(editor, /task\.durationSeconds\);/);
+  assert.match(editor, /outPoint: Number\(requestedDuration\) > 0/);
   assert.match(editor, /\] : \[request\.query\]/);
   assert.match(editor, /if \(task\.type !== "music"\)/);
   assert.match(editor, /will not replace a real-world sound effect or Foley recording with generic synthesized noise/);
