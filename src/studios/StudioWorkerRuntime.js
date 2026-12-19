@@ -111,6 +111,86 @@ export function createStudioWorkerAssignment({
   });
 }
 
+
+const WORKER_TRANSITIONS = Object.freeze({
+  assigned: ["running", "blocked", "cancelled"],
+  running: ["waiting", "blocked", "completed", "failed", "cancelled"],
+  waiting: ["running", "blocked", "cancelled"],
+  blocked: ["running", "failed", "cancelled"],
+  completed: ["verified", "failed"],
+  verified: [],
+  failed: [],
+  cancelled: []
+});
+
+export function createStudioWorkerState(assignment) {
+  if (!assignment?.workerId || !assignment?.executionId) {
+    throw new Error("A worker state needs a valid NYX assignment.");
+  }
+  const now = new Date().toISOString();
+  return {
+    workerId: assignment.workerId,
+    executionId: assignment.executionId,
+    productionRunId: assignment.productionRunId,
+    studioId: assignment.studioId,
+    operation: assignment.operation,
+    state: "assigned",
+    progress: 0,
+    checkpoints: [],
+    blockers: [],
+    events: [{ state: "assigned", at: now, detail: "Assignment accepted by the specialist workspace." }],
+    updatedAt: now
+  };
+}
+
+export function transitionStudioWorkerState(state, nextState, detail = "") {
+  if (!state || !WORKER_TRANSITIONS[state.state]) {
+    throw new Error("NYX cannot transition an unknown Worker state.");
+  }
+  if (!WORKER_TRANSITIONS[state.state].includes(nextState)) {
+    throw new Error("NYX Worker cannot transition from " + state.state + " to " + nextState + ".");
+  }
+  const now = new Date().toISOString();
+  const blockers = nextState === "blocked"
+    ? [...(state.blockers || []), safeString(detail || "A required dependency or approval is missing.", 500)].slice(-20)
+    : nextState === "running" ? [] : (state.blockers || []);
+  const progress = nextState === "verified" ? 100
+    : nextState === "running" && state.state === "assigned" ? Math.max(1, Number(state.progress) || 0)
+    : Number(state.progress) || 0;
+  return {
+    ...state,
+    state: nextState,
+    progress,
+    blockers,
+    events: [...(state.events || []), { state: nextState, at: now, detail: safeString(detail, 500) }].slice(-50),
+    updatedAt: now
+  };
+}
+
+export function recordStudioWorkerCheckpoint(state, checkpoint, progress, details = "") {
+  if (!state || !["running", "waiting"].includes(state.state)) {
+    throw new Error("NYX can only record progress for a running or waiting Worker.");
+  }
+  const label = safeString(checkpoint, 120);
+  if (!label) throw new Error("A Worker checkpoint needs a descriptive label.");
+  const nextProgress = Number(progress);
+  if (!Number.isFinite(nextProgress) || nextProgress < 0 || nextProgress > 99) {
+    throw new Error("Worker progress must be between 0 and 99 until final verification.");
+  }
+  if (nextProgress < (Number(state.progress) || 0)) {
+    throw new Error("Worker progress cannot move backwards.");
+  }
+  const now = new Date().toISOString();
+  const item = { label, progress: nextProgress, details: safeString(details, 500), at: now };
+  return {
+    ...state,
+    progress: nextProgress,
+    checkpoints: [...(state.checkpoints || []).filter(entry => entry.label !== label), item].slice(-30),
+    events: [...(state.events || []), { state: state.state, at: now, detail: "Checkpoint: " + label }].slice(-50),
+    updatedAt: now
+  };
+}
+
 /**
  * The Executor accepts only a callback belonging to the active Worker and
  * backed by a real, non-empty, correctly-owned, handoff-ready project asset.
