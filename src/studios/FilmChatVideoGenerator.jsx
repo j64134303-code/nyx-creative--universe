@@ -3,8 +3,8 @@ import { supabase } from "../lib/supabase";
 import { buildFilmVideoSceneQueue } from "./FilmVideoProductionQueue.js";
 
 function durationFromPrompt(prompt) {
-  const seconds = prompt.match(/\b(\d{1,2})[\s-]*(?:seconds?|secs?|s)\b/i);
-  const minutes = prompt.match(/\b(\d{1,2})[\s-]*(?:minutes?|mins?)\b/i);
+  const seconds = prompt.match(/\b(\d{1,4})[\s-]*(?:seconds?|secs?|s)\b/i);
+  const minutes = prompt.match(/\b(\d{1,3})[\s-]*(?:minutes?|mins?)\b/i);
   const value = seconds ? Number(seconds[1]) : minutes ? Number(minutes[1]) * 60 : 5;
   return Math.min(1800, Math.max(3, value));
 }
