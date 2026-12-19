@@ -178,3 +178,18 @@ test("planner resolves unfamiliar studio action wording by registered capability
  assert.match(resolver, /return raw\.replace/);
  assert.ok(resolver.includes('"create_beat"'), "instrumental composition language must resolve to Music's registered renderer");
 });
+
+
+test("Music render and export substeps fold into the registered arrangement renderer", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function foldMusicStemExportIntoArrangement");
+ const end = core.indexOf("function normalizePlannerStudioAssignments", start);
+ const fold = core.slice(start, end);
+ for (const action of ["renderaudio", "exportaudio", "bounceaudio", "rendertrack", "renderwav", "exportinstrumental"]) {
+  assert.ok(fold.includes(action), "Music arrangement must absorb render/export substep " + action);
+ }
+ assert.match(fold, /isMusicArrangementOutput/);
+ assert.match(fold, /arrangement: true/);
+ assert.match(fold, /exportStems: true/);
+ assert.match(fold, /verifyExports: true/);
+});
