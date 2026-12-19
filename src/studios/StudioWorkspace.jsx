@@ -1817,7 +1817,7 @@ export default function StudioWorkspace({
           if (snapshotSummaryRow) {
             const { data: operationRows, error: operationReadError } = await supabase
               .from("nyx_studio_execution_ledger")
-              .select("project_id,production_run_id,execution_id,studio_id,operation,status,execution_mode,error_code,error_message,asset_ids,handoff_ready,started_at,finished_at,created_at,updated_at,operation_snapshot:details->operationSnapshot")
+              .select("project_id,production_run_id,execution_id,studio_id,operation,status,execution_mode,error_code,error_message,asset_ids,handoff_ready,started_at,finished_at,created_at,updated_at,operation_snapshot:details->operationSnapshot,supervisor:details->supervisor")
               .eq("project_id", projectForRequest)
               .eq("production_run_id", snapshotSummaryRow.production_run_id)
               .order("created_at", { ascending: true });
@@ -1835,6 +1835,7 @@ export default function StudioWorkspace({
               details: {
                 schemaVersion: 1,
                 operationSnapshot: row.operation_snapshot || null,
+                ...(row.supervisor ? { supervisor: row.supervisor } : {}),
                 ...(row.execution_id === snapshotSummaryRow.execution_id && snapshotRecord?.run_snapshot
                   ? { runSnapshot: snapshotRecord.run_snapshot }
                   : {})
@@ -1898,7 +1899,7 @@ export default function StudioWorkspace({
                 ["dispatched", "failed"].includes(previousRow.status) && ["interrupted_output_unverified", "saved_output_after_failed_callback", "failure_not_proven_safe_to_replay"].includes(operation.ledgerState?.error_code)) {
               await persistStudioLedger(recoveredQueue, operation, {
                 status: "failed",
-                error_code: "interrupted_output_unverified",
+                error_code: operation.ledgerState?.error_code || "interrupted_output_unverified",
                 error_message: operation.ledgerState?.error_code === "saved_output_after_failed_callback" ? "A saved output exists but completion was not verified. NYX is holding it to prevent duplicate work." : "The stage was dispatched before interruption, but no verified completion was recorded. NYX is holding it to prevent duplicate work.",
                 started_at: operation.ledgerState.started_at || previousRow.started_at || null,
                 finished_at: null
