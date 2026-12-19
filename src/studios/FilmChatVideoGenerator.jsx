@@ -293,7 +293,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
           <button type="button" onClick={() => { setError(""); setPollFailures(0); }}>Retry status checks</button>
         </div>
       )}
-      {terminalStatus === "FAILED" && <div><p>Runway reported that this shot failed. The remaining film shots have not been submitted.</p><button type="button" onClick={() => startScene(sceneIndex)} disabled={busy}>Retry this shot</button></div>}
+      {terminalStatus === "FAILED" && <p>Runway reported that this shot failed. The remaining film shots have not been submitted. A new paid attempt requires a fresh cost estimate and your approval.</p>}
       {terminalStatus === "SUCCEEDED" && !outputUrl && <p>Runway marked this task complete but did not return a playable video link. NYX has not submitted another render, so you will not be charged twice by an automatic retry.</p>}
       {inspectionStatus && (
         <div className="nyx-media-approval" role="status">
