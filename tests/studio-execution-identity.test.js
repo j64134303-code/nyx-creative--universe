@@ -149,7 +149,7 @@ test("studio production workspaces stay bound to the project that owns their exe
 });
 
 
-test("Film conversational intent classification gates recovery without phrase matching", async () => {
+test("Universal conversational intent classification gates recovery without phrase matching", async () => {
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /action: "classify_conversation_intent"/);
@@ -160,13 +160,13 @@ test("Film conversational intent classification gates recovery without phrase ma
 
 
 // Regression coverage for semantic production follow-up classification.
-test("Film follow-up classification distinguishes a new brief from continuing the existing production", async () => {
+test("Every studio follow-up classification distinguishes a new brief from continuing the existing production", async () => {
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
   assert.match(workspace, /action: "classify_conversation_intent"/);
   assert.match(workspace, /history: messages\.filter/);
-  assert.match(workspace, /hasUnfinishedFilmRun:/);
+  assert.match(workspace, /hasUnfinishedRun:/);
   assert.match(workspace, /conversationalIntent\?\.intent === "continue"/);
   assert.match(core, /continue means the creator wants NYX to continue the existing unfinished\/saved production/);
   assert.match(core, /new_request means distinct task/);
