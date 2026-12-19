@@ -380,7 +380,7 @@ test("Film chat commands control framing, transforms, and export rendering", asy
   for (const key of ["zoom", "panX", "panY", "rotation", "fitMode", "mirrorX", "mirrorY"]) assert.ok(workspace.includes('"'+key+'"'));
   assert.match(editor, /zoom: autoCommand\.autoReframe \? Math\.max/);
   assert.match(editor, /panX: autoCommand\.panX \|\| 0/);
-  assert.match(editor, /ctx\.rotate\(\(Number\(clip\.rotation\)/);
+  assert.ok(editor.includes("ctx.rotate(((Number(clip.rotation)"));
   assert.match(editor, /clip\.fitMode === "contain"/);
   assert.match(editor, /clip\.mirrorX \? -1 : 1/);
   assert.match(editor, /clip\.blur/);
@@ -2240,9 +2240,9 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
 
 test("Film director camera language drives visible movement in preview and final export", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(editor, /const push = \/push\|dolly\.?in\|move\.?in\|creep\.?in\|approach\//);
-  assert.match(editor, /const pull = \/pull\|dolly\.?out\|move\.?back\|retreat\//);
-  assert.match(editor, /const panLeft = \/pan\.?left\|track\.?left\|lateral\.?left\//);
+  assert.ok(editor.includes("const push = /push|dolly.?in|move.?in|creep.?in|approach/.test(camera)"));
+  assert.ok(editor.includes("const pull = /pull|dolly.?out|move.?back|retreat/.test(camera)"));
+  assert.ok(editor.includes("const panLeft = /pan.?left|track.?left|lateral.?left/.test(camera)"));
   assert.match(editor, /directorMotion: \{/);
   assert.match(editor, /zoomFrom: zoomFrom \/ zoomBase/);
   assert.match(editor, /panXFrom: panLeft \? 4/);
