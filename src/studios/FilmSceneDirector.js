@@ -179,11 +179,20 @@ export function buildDirectedFilmScenePlan(command = {}) {
     return canon;
   }, []);
   const allCharacterIds = [...new Set(scenes.flatMap(scene => scene.characters.map(character => character.id)))];
-  const dialogueCues = scenes.flatMap(scene => scene.characters.filter(character => character.dialogue).map(character => ({
-    sceneId: scene.id, characterId: character.id, characterName: character.name,
-    startSeconds: scene.startSeconds, text: character.dialogue, emotion: character.emotion,
-    voiceDescription: character.voiceDescription
-  })));
+  const dialogueCues = scenes.flatMap(scene => {
+    let dialogueCursor = scene.startSeconds;
+    return scene.characters.filter(character => character.dialogue).map(character => {
+      const text = clean(character.dialogue, 800);
+      const cue = {
+        sceneId: scene.id, characterId: character.id, characterName: character.name,
+        startSeconds: Number(dialogueCursor.toFixed(3)), text, emotion: character.emotion,
+        voiceDescription: character.voiceDescription
+      };
+      const spokenSeconds = Math.max(0.8, text.split(/\\s+/).filter(Boolean).length / 2.6);
+      dialogueCursor += spokenSeconds + 0.22;
+      return cue;
+    });
+  });
   const soundCueSheet = scenes.flatMap(scene => scene.soundCues.map(cue => ({ ...cue, sceneId: scene.id, startSeconds: scene.startSeconds, durationSeconds: scene.durationSeconds })));
   return {
     version: 2,
