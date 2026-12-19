@@ -954,7 +954,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     finally { setAudioSearching(false); }
   }
 
-  async function importOpenverseAudio(item, requestedType = "music", startAt = 0, playbackRate = 1, autoCommandId = "") {
+  async function importOpenverseAudio(item, requestedType = "music", startAt = 0, playbackRate = 1, autoCommandId = "", requestedDuration = null) {
     if (!onImportAudio) { setAudioSearchError("Secure audio import is not connected to NYX CORE."); return false; }
     setAudioImporting(item.id || item.url); setAudioSearchError("");
     try {
@@ -971,7 +971,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         type: requestedType,
         startAt: Math.max(0, Number(startAt) || 0),
         inPoint: 0,
-        outPoint: null,
+        outPoint: Number(requestedDuration) > 0 ? Math.min(Number(item.duration) > 0 ? Number(item.duration) : Number(requestedDuration), Number(requestedDuration)) : null,
         playbackRate: clamp(playbackRate, 0.5, 4),
         volume: requestedType === "music" ? 35 : 72,
         fadeIn: requestedType === "music" ? 0.5 : 0.08,
@@ -2748,6 +2748,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           type: "sfx",
           query: String(cue.cue || "").trim(),
           startAt: Math.max(0, Number(cue.startSeconds) || 0),
+          durationSeconds: Math.max(0.25, Number(cue.durationSeconds) || 1),
           preserveExact: true
         }));
       const plannedAudioRequests = [
@@ -2765,6 +2766,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           type: String(item.type || "sfx").toLowerCase(),
           query: String(item.query).trim().slice(0, 220),
           startAt: Math.max(0, Number(item.startAt) || 0),
+          durationSeconds: Number(item.durationSeconds) > 0 ? Number(item.durationSeconds) : null,
           preserveExact: item.preserveExact === true
         }));
       const wantsAutomaticSoundtrack = Boolean(autoCommand.autoDirector || autoCommand.autoAudioOnly || autoCommand.autoAudioWithEdit);
@@ -2789,6 +2791,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               intentType: request.type,
               preserveExact: exactMedia,
               startAt: request.startAt,
+              durationSeconds: request.durationSeconds,
               queries: [...new Set((request.type === "music" ? [
                 request.query,
                 String(autoCommand.audioSearchBrief || directorAudioPlan.editorial?.musicDirection || "").slice(0, 220),
@@ -2915,7 +2918,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                 continue;
               }
               const slowedSound = task.type === "sfx" && /\bslow(?:ed|ing)?\b/i.test(prompt);
-              const imported = await importOpenverseAudio(candidate, task.type, task.startAt || 0, slowedSound ? 0.75 : task.type === "music" ? clamp(autoCommand.musicPlaybackRate ?? 1, 0.5, 4) : 1, autoCommand.id);
+              const imported = await importOpenverseAudio(candidate, task.type, task.startAt || 0, slowedSound ? 0.75 : task.type === "music" ? clamp(autoCommand.musicPlaybackRate ?? 1, 0.5, 4) : 1, autoCommand.id, task.durationSeconds);
               if (!imported) {
                 failures.push(task.type + ": " + (autoAudioStatusRef.current || "the file could not be imported"));
                 if (!task.preserveExact) {
