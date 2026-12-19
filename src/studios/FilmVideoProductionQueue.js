@@ -52,8 +52,7 @@ export function buildFilmVideoSceneQueue({ prompt, scenePlan, targetDuration, as
   const brief = clean(prompt, 1000);
   if (!brief) throw new Error("The film brief is missing.");
   const scenes = asArray(scenePlan);
-  const normalizedRatio = aspectRatio === "16:9" || aspectRatio === "1280:720" ? "1280:720"
-    : aspectRatio === "1:1" || aspectRatio === "960:960" ? "960:960" : "720:1280";
+  const normalizedRatio = aspectRatio === "16:9" || aspectRatio === "1280:720" ? "1280:720" : "720:1280";
   if (!scenes.length) {
     const target = Number(targetDuration);
     const requested = Number.isFinite(target) && target > 0 ? target : 5;
@@ -100,7 +99,7 @@ export function buildFilmVideoSceneQueue({ prompt, scenePlan, targetDuration, as
     return {
       id: clean(item.shot.id || item.scene.id + "-shot-" + (item.shotIndex + 1), 100) || "shot-" + (index + 1),
       sceneId: clean(item.scene.id || "scene-" + (item.sceneIndex + 1), 100),
-      title: clean(item.shot.title || item.scene.title || "Scene " + (item.sceneIndex + 1), 120),
+      title: clean(item.shot.title || item.shot.id || item.scene.title || "Scene " + (item.sceneIndex + 1), 120),
       prompt: shotPrompt(brief, item.scene, item.shot, item.sceneIndex, scenes.length),
       duration: Math.round(shotDuration),
       ratio: normalizedRatio
