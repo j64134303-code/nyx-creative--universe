@@ -45,3 +45,13 @@ test("game artifact quality accepts interactive branching stories as well as can
  assert.equal(staticResult.valid, false);
  assert.ok(staticResult.errors.includes("game_entrypoint_or_controls_missing"));
 });
+
+
+test("optional Game Studio 3D tooling is loaded only when creators use imported models", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.doesNotMatch(workspace, /import\s+\{\s*compileGame3DRuntimeAssets\s*\}\s+from/);
+ assert.doesNotMatch(workspace, /import\s+Game3DAssetPreview\s+from/);
+ assert.match(workspace, /import\("\.\/Game3DRuntimeAssetCompiler\.js"\)/);
+ assert.match(workspace, /React\.lazy\(\(\) => import\("\.\/Game3DAssetPreview\.jsx"\)\)/);
+});
