@@ -64,8 +64,13 @@ export async function generateFilmCharacterReference({ projectId, character, pro
     character?.signatureFeatures,
     character?.distinctiveFeatures,
     "Production look: " + clean(productionBible.visualLook?.description || productionBible.visualLook?.style || "", 400)
-  ].filter(Boolean).join(". ");
-  if (visualDescription.trim().length < 20) throw new Error("The director did not provide enough visual canon to create a stable character reference for " + name + ".");
+  ].filter(Boolean).join(". ") || (
+    "Design one distinctive original fictional character named " + name +
+    ". Create a believable age presentation, facial structure, hairstyle, body proportions and practical costume appropriate to the film premise. " +
+    "Choose specific identifying features and keep them identical in every subsequent scene. " +
+    "Use wardrobe colour " + clean(character?.wardrobeColor || "#62516f", 40) +
+    ". Production look: " + clean(productionBible.visualLook?.description || productionBible.visualLook?.style || "cinematic naturalism", 300)
+  );
   const data = await invokeImageGeneration({
     action: "character_generate_image",
     projectId,
