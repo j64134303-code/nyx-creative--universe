@@ -138,7 +138,7 @@ test("planner canonicalizes natural studio names and music-composition action sy
  const end = core.indexOf("function validateNYXStructuredOutput", start);
  const normalizers = core.slice(start, end);
  assert.match(normalizers, /musicproductionstudio: "music"/);
- for (const alias of ["composeinstrumental", "createinstrumental", "createinstrumentaltrack", "arrangemusic", "makebeat", "producebeat", "generatebeat"]) {
+ for (const alias of ["composeinstrumental", "createinstrumental", "createinstrumentaltrack", "composeandrenderinstrumental", "composeandrendertrack", "composeandrender", "renderinstrumental", "arrangemusic", "makebeat", "producebeat", "generatebeat"]) {
   assert.ok(normalizers.includes(alias + ": \"create_beat\""), "missing music operation alias " + alias);
  }
  const validatorStart = core.indexOf("function assertStructuredPlannerEnvelope");
