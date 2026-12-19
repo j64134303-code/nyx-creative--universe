@@ -605,7 +605,7 @@ export default function StudioWorkspace({
       if (Number.isFinite(requestedDuration) && requestedDuration > 0) {
         parameters.durationSeconds = Math.min(86400, Math.max(0.25, requestedDuration));
       }
-      parameters.title = parameters.title || "A Small Beginning";
+      parameters.title = parameters.title || parameters.sceneTitle || parameters.projectTitle || "NYX Animation";
     }
     const upstreamAssets = selectStudioHandoffAssets(
       sourceOperation,
