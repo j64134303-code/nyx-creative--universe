@@ -7,5 +7,5 @@ export async function confirmStudioAssetHandoff(onProjectSaved, asset, execution
   if (accepted === false) {
     throw new Error("The file was uploaded, but NYX could not register it in Project Files.");
   }
-  return asset;
+  return accepted && typeof accepted === "object" ? accepted : asset;
 }
