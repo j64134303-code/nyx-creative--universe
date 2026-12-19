@@ -2287,7 +2287,6 @@ export default function StudioWorkspace({
       // into a text-only production. Add the real provider operation before
       // any specialist work is dispatched.
       const explicitlyRequestedVideo = routedLeadStudioId === "film" &&
-        executionPlan?.mode === "create" &&
         isExplicitFilmVideoCreationRequest(creatorMessage);
       if (explicitlyRequestedVideo && !plannedOperations.some(operation =>
         operation.studioId === "film" && operation.operation === "generate_video"
@@ -2298,7 +2297,11 @@ export default function StudioWorkspace({
         );
         if (!videoOperation) throw new Error("NYX could not prepare the requested moving-video production operation.");
         plannedOperations = [...plannedOperations, videoOperation];
-        executionPlan = { ...executionPlan, operations: plannedOperations };
+      }
+      if (explicitlyRequestedVideo) {
+        // A clear creator command outranks an incorrect planner mode such as
+        // clarification or a generic work-order response.
+        executionPlan = { ...executionPlan, mode: "create", leadStudio: "film", operations: plannedOperations };
       }
       const isVideoCreationRequest = explicitlyRequestedVideo &&
         plannedOperations.some(operation => operation.studioId === "film" && operation.operation === "generate_video");
