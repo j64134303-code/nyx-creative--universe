@@ -346,6 +346,7 @@ export default function StudioWorkspace({
   const [filmEditCommandStorageKey, setFilmEditCommandStorageKey] = useState("");
   const [filmRenderedVideo, setFilmRenderedVideo] = useState(null);
   const [filmVideoRequest, setFilmVideoRequest] = useState(null);
+  const filmVideoQueueAssetsRef = useRef({});
   const [studioExecution, setStudioExecution] = useState(null);
   const studioExecutionQueueRef = useRef(null);
   const activeStudioOperationRef = useRef(null);
@@ -2890,9 +2891,19 @@ export default function StudioWorkspace({
       setMessages(previous => [...previous, assistantMessage]);
       try { localStorage.removeItem(pendingMessageKey); } catch {}
       if (isVideoCreationRequest && studioId === "film" && projectForRequest) {
+        const videoPlanOperation = (executionPlan?.operations || []).find(operation =>
+          operation.studioId === "film" && Array.isArray(operation.parameters?.scenePlan) && operation.parameters.scenePlan.length
+        );
+        const videoScenePlan = output.scenePlan || videoPlanOperation?.parameters?.scenePlan || [];
+        const videoTargetDuration = Number(
+          output.targetDuration || videoPlanOperation?.parameters?.targetDuration ||
+          videoPlanOperation?.parameters?.durationSeconds || parseRequestedFilmDuration(creatorMessage)
+        );
         setFilmVideoRequest({
           id: "film-video-" + Date.now().toString(36),
           prompt: output.videoPrompt || creatorMessage,
+          scenePlan: videoScenePlan,
+          targetDuration: Number.isFinite(videoTargetDuration) && videoTargetDuration > 0 ? videoTargetDuration : undefined,
           mode: "ai-generation"
         });
       }
@@ -4451,23 +4462,31 @@ export default function StudioWorkspace({
               request={filmVideoRequest}
               projectId={studioExecution?.projectId || projectId}
               assets={projectAssets}
-              onSaveVideo={async (savedAsset, savedDuration, savedPrompt) => {
-                const refreshed = await listProjectAssets({ projectId });
+              onSaveVideo={async (savedAsset, savedDuration, savedPrompt, sceneMeta = {}) => {
+                const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
                 setProjectAssets(refreshed);
-                if (savedAsset?.id) {
-                  const sceneBrief = String(savedPrompt || filmVideoRequest?.prompt || "").trim().slice(0, 700);
-                  setFilmEditCommand({
-                    id: "film-ai-audio-" + savedAsset.id,
-                    prompt: "Automatically complete the sound design for the newly saved AI-generated video. Add a suitable licensed instrumental soundtrack and scene-matched sound effects; keep the original scene audio if present, balance levels, use gentle fades, and mix every track into the final export. Do not invent dialogue or narration unless the scene brief requests it. Scene brief: " + sceneBrief,
-                    autoDirector: false,
-                    autoAudioOnly: false,
-                    autoAudioWithEdit: true,
-                    preserveTimeline: false,
-                    targetDuration: Math.max(3, Math.min(30, Number(savedDuration) || 15)),
-                    sourceAssetIds: [savedAsset.id]
-                  });
-                }
-              }}
+                if (!savedAsset?.id) throw new Error("The generated shot was saved without a project asset ID.");
+                const queueKey = sceneMeta.queueId || savedAsset.id;
+                const previous = filmVideoQueueAssetsRef.current[queueKey] || [];
+                const nextAssets = previous.some(item => item.id === savedAsset.id)
+                  ? previous
+                  : [...previous, { id: savedAsset.id, duration: Number(savedDuration) || 0, title: sceneMeta.sceneTitle || savedPrompt || "Film shot" }];
+                filmVideoQueueAssetsRef.current[queueKey] = nextAssets;
+                if (sceneMeta.isLast !== true) return;
+                const sourceAssetIds = nextAssets.map(item => item.id);
+                const completeDuration = nextAssets.reduce((sum, item) => sum + item.duration, 0);
+                const sceneBrief = String(filmVideoRequest?.prompt || savedPrompt || "").trim().slice(0, 900);
+                setFilmEditCommand({
+                  id: "film-ai-assembly-" + queueKey,
+                  prompt: "Assemble the complete approved AI-generated moving-video shots in their directed scene order. Preserve the actual generated footage; do not replace it with still images or procedural illustrations. Build a coherent film edit with natural transitions and pacing. Complete the soundtrack using licensed music and scene-matched sound effects; preserve original clip audio where useful, balance levels and apply gentle fades. Do not invent dialogue or narration unless the brief requests it. Film brief: " + sceneBrief,
+                  autoDirector: true,
+                  autoAudioOnly: false,
+                  autoAudioWithEdit: true,
+                  preserveTimeline: false,
+                  targetDuration: Math.max(3, completeDuration),
+                  sourceAssetIds
+                });
+              }
             />
           )}
 
