@@ -97,7 +97,16 @@ export function createStudioWorkerAssignment({
       mustSaveToProject: true,
       mustBeOwnedByAssignedStudio: true,
       mustBeNonEmpty: true,
-      mustBeHandoffReady: true
+      mustBeHandoffReady: true,
+      ...(operation.studioId === "music" && operation.operation === "create_beat" && parameters.arrangement === true
+        ? { requiredArtifactSet: {
+            mixDeliverableType: "instrumental-arrangement-mix-wav",
+            stemDeliverableType: "instrumental-arrangement-stem",
+            stemIds: ["rhythm", "bass", "chords", "melody"],
+            mimeType: "audio/wav",
+            minimumSizeBytes: 44
+          } }
+        : {})
     },
     workerRules: [
       "Understand the complete request, not just isolated keywords.",
@@ -234,6 +243,44 @@ export function validateStudioWorkerCompletion({
   if (unique.length && !checks.some(check => check.valid && check.handoffReady)) {
     errors.push("no_verified_handoff_ready_deliverable");
   }
+
+  const requiredSet = assignment?.outputContract?.requiredArtifactSet;
+  let requiredArtifactSetCheck = null;
+  if (requiredSet) {
+    const runAssets = unique.filter(asset =>
+      asset.studio_id === assignment.studioId &&
+      asset.metadata?.studioExecutionId === assignment.executionId
+    );
+    const mix = runAssets.find(asset =>
+      asset.metadata?.deliverableType === requiredSet.mixDeliverableType
+    );
+    const stems = Object.fromEntries((requiredSet.stemIds || []).map(stemId => [
+      stemId,
+      runAssets.find(asset =>
+        asset.metadata?.deliverableType === requiredSet.stemDeliverableType &&
+        asset.metadata?.stemId === stemId
+      ) || null
+    ]));
+    const missingStemIds = Object.entries(stems).filter(([, asset]) => !asset).map(([stemId]) => stemId);
+    const candidatesToCheck = [mix, ...Object.values(stems)].filter(Boolean);
+    const invalidFiles = candidatesToCheck.filter(asset =>
+      String(asset.mime_type || "").toLowerCase() !== requiredSet.mimeType ||
+      Number(asset.size_bytes || 0) <= Number(requiredSet.minimumSizeBytes || 0) ||
+      asset.metadata?.handoffReady !== true ||
+      asset.metadata?.artifactValidation?.valid === false ||
+      !asset.signedUrl
+    ).map(asset => String(asset.id));
+    const mixValid = Boolean(mix);
+    requiredArtifactSetCheck = {
+      valid: mixValid && missingStemIds.length === 0 && invalidFiles.length === 0,
+      mixAssetId: mix?.id || null,
+      stemAssetIds: Object.fromEntries(Object.entries(stems).map(([stemId, asset]) => [stemId, asset?.id || null])),
+      missingStemIds,
+      invalidAssetIds: invalidFiles
+    };
+    if (!requiredArtifactSetCheck.valid) errors.push("required_audio_export_set_incomplete");
+  }
+
   const acceptedAssets = checks.filter(check => check.valid && check.handoffReady);
   return {
     protocolVersion: NYX_WORKER_PROTOCOL_VERSION,
@@ -246,6 +293,7 @@ export function validateStudioWorkerCompletion({
     state: errors.length ? "rejected" : "verified",
     artifactIds: acceptedAssets.map(asset => asset.assetId),
     artifactChecks: checks,
+    requiredArtifactSetCheck,
     errors,
     reportedAt: new Date().toISOString()
   };
