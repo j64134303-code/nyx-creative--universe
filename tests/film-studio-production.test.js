@@ -140,7 +140,7 @@ test("Long Film creation cannot silently fall back to a generic scene template",
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(engine, /STORY-SPECIFIC SCENE PLAN/);
   assert.match(engine, /do not reuse a fixed five-beat sequence/);
-  assert.match(editor, /requireStorySpecificPlan: autoCommand\.autoDirector === true && autoCommand\.createVisuals === true/);
+  assert.match(editor, /requireStorySpecificPlan: requiresCharacterAnimation || \(autoCommand\.autoDirector === true && autoCommand\.createVisuals === true\)/);
   assert.match(director, /requireStorySpecificPlan === true && !supplied\.length/);
   assert.throws(() => buildDirectedFilmScenePlan({
     autoDirector: true,
@@ -499,7 +499,7 @@ test("Film narration captions survive WAV timing decode issues and automatic scr
   assert.match(editor, /In June 2024, a generation took to the streets/);
   assert.doesNotMatch(editor, /const kenyaNarrationScript = "Interviewer:/);
   assert.doesNotMatch(editor, /const kenyaNarrationScript = "[^"]*I’m sorry/);
-  assert.match(editor, /createNarrationTrack\(suppliedScript \|\| String\(autoCommand\.prompt \|\| ""\), voice, direction, wantsDialogue, Boolean\(suppliedScript\), buildDirectedFilmScenePlan\(\{ \.\.\.autoCommand, requireStorySpecificPlan: autoCommand\.autoDirector === true && autoCommand\.createVisuals === true, targetDuration: requestedDirectedRuntime \}\)\.dialogueCueSheet \|\| \[\]\)/);
+  assert.match(editor, /createNarrationTrack\(suppliedScript \|\| String\(autoCommand\.prompt \|\| ""\), voice, direction, wantsDialogue, Boolean\(suppliedScript\), buildDirectedFilmScenePlan\(\{ \.\.\.autoCommand, requireStorySpecificPlan: requiresCharacterAnimation || \(autoCommand\.autoDirector === true && autoCommand\.createVisuals === true\), targetDuration: requestedDirectedRuntime \}\)\.dialogueCueSheet \|\| \[\]\)/);
 });
 
 test("Automatic Film polish removes duplicate text and corrects music-track classification", async () => {
@@ -2225,6 +2225,7 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
   assert.match(editor, /const usedCharacterIds = new Set\(scenePlan\.scenes\.flatMap/);
   assert.match(editor, /character\.identityReferenceId/);
   assert.match(editor, /canCreateNativeVisual = autoCommand\.studioShowcase !== true && !forceAudioOnly && !requiresRealFootage/);
+  assert.match(editor, /requiresCharacterAnimation \|\| autoCommand\.autoDirector \|\| autoCommand\.createVisuals === true/);
   assert.match(editor, /onSaveVisual\(generatedScene\.file/);
   assert.match(editor, /setClips\(\[\.\.\.existingClips, \.\.\.directedClips\]\)/);
   assert.match(editor, /setAutoExportId\(autoCommand\.id\)/);
@@ -2595,7 +2596,7 @@ test("Film respects a supplied scene-by-scene character performance and camera p
 
 test("Film editor renders separate directed scenes instead of holding one generated still for the whole runtime", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(editor, /buildDirectedFilmScenePlan\(\{ \.\.\.autoCommand, requireStorySpecificPlan: autoCommand\.autoDirector === true && autoCommand\.createVisuals === true, targetDuration: remainingDuration/);
+  assert.match(editor, /buildDirectedFilmScenePlan\(\{ \.\.\.autoCommand, requireStorySpecificPlan: requiresCharacterAnimation || \(autoCommand\.autoDirector === true && autoCommand\.createVisuals === true\), targetDuration: remainingDuration/);
   assert.match(editor, /for \(const scene of scenePlan\.scenes\)/);
   assert.match(editor, /characterPerformances: scene\.characters/);
   assert.match(editor, /scene\.durationSeconds/);
