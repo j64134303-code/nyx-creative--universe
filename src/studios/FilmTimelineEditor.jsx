@@ -350,16 +350,24 @@ async function mergeNarrationWavChunks(chunks) {
     if (!buffers.length) throw new Error("The narration provider returned no playable audio.");
     const sampleRate = buffers[0].sampleRate;
     const channels = Math.min(2, Math.max(...buffers.map(buffer => buffer.numberOfChannels)));
-    const totalFrames = buffers.reduce((sum, buffer) => sum + Math.ceil(buffer.duration * sampleRate), 0);
+    let sequentialCursor = 0;
+    const starts = (chunks || []).map((chunk, index) => {
+      const requested = Number(chunk.startSeconds);
+      const start = Number.isFinite(requested) && requested >= 0 ? requested : sequentialCursor;
+      sequentialCursor = Math.max(sequentialCursor, start + buffers[index].duration);
+      return start;
+    });
+    const totalFrames = buffers.reduce((maximum, buffer, index) =>
+      Math.max(maximum, Math.ceil((starts[index] + buffer.duration) * sampleRate)), 0);
     const merged = context.createBuffer(channels, totalFrames, sampleRate);
-    let offset = 0;
-    for (const buffer of buffers) {
+    for (let index = 0; index < buffers.length; index += 1) {
+      const buffer = buffers[index];
       const frames = Math.ceil(buffer.duration * sampleRate);
+      const offset = Math.round(starts[index] * sampleRate);
       for (let channel = 0; channel < channels; channel += 1) {
         const source = buffer.getChannelData(Math.min(channel, buffer.numberOfChannels - 1));
         merged.getChannelData(channel).set(source.subarray(0, frames), offset);
       }
-      offset += frames;
     }
     const bytesPerSample = 2;
     const dataLength = totalFrames * channels * bytesPerSample;
@@ -1973,13 +1981,16 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const wordCount = text.split(/\s+/).filter(Boolean).length;
         chunkDuration = Math.max(1, wordCount / 2.6);
       }
+      const cueStart = Number.isFinite(Number(chunk.startSeconds)) && Number(chunk.startSeconds) >= 0
+        ? Number(chunk.startSeconds)
+        : cursor;
       if (text) voiceCaptions.push({
         id: "nyx-voice-caption-" + Date.now().toString(36) + "-" + index,
-        start: cursor + (dialogueMode ? 3.2 : 0),
-        end: cursor + chunkDuration + (dialogueMode ? 3.2 : 0),
+        start: cueStart,
+        end: cueStart + chunkDuration,
         text: chunk.speaker ? chunk.speaker + ": " + text : text
       });
-      cursor += chunkDuration;
+      cursor = Math.max(cursor, cueStart + chunkDuration);
     }
     if (captionContext) await captionContext.close().catch(() => {});
     setAudioTracks(current => [...current.filter(track => {
@@ -1990,7 +2001,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       id: "nyx-narration-" + Date.now().toString(36),
       assetId: saved.id,
       type: "dialogue",
-      startAt: dialogueMode ? 3.2 : 0,
+      startAt: 0,
       inPoint: 0,
       outPoint: null,
       volume: 92,
