@@ -763,6 +763,15 @@ test("explicit resume without an active project searches saved runs before creat
  assert.match(workspace,/No new project or production run was created/);
 });
 
+test("Film continuation with no ledger starts the first run from the saved brief in the same project",()=>{
+ assert.match(workspace,/from\("nyx_conversations"\)[\s\S]{0,120}select\("project_id"\)/);
+ assert.match(workspace,/const originalFilmBrief = messages\.find/);
+ assert.match(workspace,/creatorMessage = originalFilmBrief/);
+ assert.match(workspace,/finalCreatorMessage = originalFilmBrief/);
+ assert.match(workspace,/start the FIRST run from that brief in the SAME project/);
+ assert.match(workspace,/if \(!recoveredQueue\)[\s\S]{0,1200}if \(!originalFilmBrief\)/);
+});
+
 test("direct image requests always route to the real Character Studio renderer when the planner omits its image operation",()=>{
  assert.match(workspace,/const explicitImageRequest =/);
  assert.match(workspace,/if \(explicitImageRequest && !hasCharacterImageOperation\) \{/);
