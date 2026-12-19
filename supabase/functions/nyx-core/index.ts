@@ -4269,7 +4269,8 @@ function getProviderConfiguration(
 async function fetchWithTimeout(
   url: string,
   options: RequestInit,
-  timeoutMs = REQUEST_TIMEOUT_MS
+  timeoutMs = REQUEST_TIMEOUT_MS,
+  consumeBodyBeforeTimeout = false
 ): Promise<Response> {
   const controller = new AbortController();
 
@@ -4279,16 +4280,26 @@ async function fetchWithTimeout(
   );
 
   try {
-    return await fetch(url, {
+    const response = await fetch(url, {
       ...options,
       signal: controller.signal
     });
+
+    // fetch() resolves when response headers arrive, not when its body has
+    // finished downloading. Keep the timeout active through body transfer for
+    // JSON AI-provider calls so a stalled response cannot pin the Edge Function
+    // until Supabase's much longer wall-clock limit.
+    if (consumeBodyBeforeTimeout) {
+      await response.clone().arrayBuffer();
+    }
+
+    return response;
   } catch (error) {
     if (
       error instanceof Error &&
       error.name === "AbortError"
     ) {
-      throw new Error("AI provider request timed out.");
+      throw new Error("AI provider request timed out while receiving the response.");
     }
 
     throw error;
@@ -4421,7 +4432,9 @@ async function callNYXProvider(
         tool_choice: "none",
         ...(options.jsonMode ? { response_format: { type: "json_object" } } : {})
       })
-    }
+    },
+    REQUEST_TIMEOUT_MS,
+    true
   );
 
   if (!response.ok) {
