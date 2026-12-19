@@ -1,4 +1,4 @@
-const clean = (value, limit = 700) => String(value ?? "").replace(/\\s+/g, " ").trim().slice(0, limit);
+const clean = (value, limit = 700) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
 const asArray = value => Array.isArray(value) ? value.filter(Boolean) : [];
 
 function durationValue(value) {
