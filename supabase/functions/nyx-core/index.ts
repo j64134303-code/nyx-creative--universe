@@ -9585,7 +9585,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
       );
     }
 
-    if (body.action === "classify_conversation_intent") {\n      return await handleConversationIntentRequest(request, body);\n    }\n    if (body.action === "engine_status") {
+    if (body.action === "classify_conversation_intent") {
+      return await handleConversationIntentRequest(request, body);
+    }
+    if (body.action === "engine_status") {
       return await handleEngineStatusRequest(request);
     }
     isVideoAction = typeof body.action === "string" && (body.action.startsWith("video_") || body.action === "film_narration" || body.action === "film_transcribe" || body.action === "character_generate_image" || body.action === "film_music_search" || body.action === "film_analyze_shots" || body.action === "film_research" || body.action === "research_import_media");
