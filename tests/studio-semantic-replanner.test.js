@@ -82,3 +82,11 @@ test("semantic recovery explicitly marks only the failed stage it replaces", () 
   assert.equal(result.operations.length, 1);
   assert.deepEqual(result.supersededKeys, ["audio:mix_audio"]);
 });
+
+test("semantic recovery canonicalizes planner action aliases before queueing", () => {
+  const result = mergeStudioSemanticReplan({}, { mode: "create", operations: [
+    { studioId: "audio", operation: "mixAudio", parameters: { assetIds: [] } }
+  ] });
+  assert.equal(result.operations.length, 1);
+  assert.equal(result.operations[0].operation, "mix_audio");
+});
