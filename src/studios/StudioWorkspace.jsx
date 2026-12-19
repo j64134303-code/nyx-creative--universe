@@ -1442,7 +1442,7 @@ export default function StudioWorkspace({
 
   async function handleCreateProject() {
     if (projectsLoading || threadLoading || loading) return;
-    const defaultTitle = studioId === "film" ? "Kenya 2024 — The Cost of the Riots" : "New creative project";
+    const defaultTitle = studioId === "film" ? "New film project" : "New creative project";
     const enteredTitle = window.prompt("Name your new project:", defaultTitle);
     if (enteredTitle === null || !enteredTitle.trim()) return;
     setProjectsLoading(true);
