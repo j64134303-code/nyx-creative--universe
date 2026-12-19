@@ -72,6 +72,10 @@ test("the Film video queue hands every saved shot to the editor in directed orde
   assert.match(generator, /await startScene\(nextIndex\)/);
   assert.match(generator, /isLast: sceneIndex === sceneQueue\.length - 1/);
   assert.match(workspace, /scenePlan: videoScenePlan/);
+  assert.match(workspace, /INTERNAL FILM DIRECTOR PASS/);
+  assert.match(workspace, /directorPass\.executionPlan\?\.operations/);
+  assert.match(workspace, /No provider credits were spent/);
+  assert.match(workspace, /never ask the creator to write a shot list/);
   assert.match(workspace, /sourceAssetIds/);
   assert.match(editor, /requestedSourceOrder/);
   assert.match(editor, /requestedSourceOrder \? requestedSourceOrder\.size : 24/);
