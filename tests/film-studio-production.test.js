@@ -2677,5 +2677,5 @@ test("Film soundtrack carries music across long timelines without repeating dial
   assert.match(editor, /source\.loopEnd = offset \+ loopWindowDuration/);
   assert.match(editor, /source\.stop\(startTime \+ clipPlaybackDuration\)/);
   assert.match(editor, /source\.start\(startTime, offset, clipBufferDuration\)/);
-  assert.match(editor, /never repeat\\s+dialogue or one-shot effects/);
+  assert.match(editor, /never repeat\s+dialogue or one-shot effects/);
 });
