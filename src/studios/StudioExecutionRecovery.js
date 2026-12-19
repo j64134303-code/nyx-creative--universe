@@ -216,17 +216,48 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       errors.push(operation.studioId + ": a saved output exists but its completion was not verified; duplicate production is held.");
       continue;
     }
-    if (row.status === "failed" || row.status === "skipped") {
-      // This row is being retried now, so its historical failure must not be
-      // treated as a live failed dependency during this recovery attempt.
-      if (row.status === "skipped") skippedOperations.push({
-        studioId: operation.studioId,
-        operation: operation.operation,
-        blockedBy: row.error_message || "dependency_failed"
-      });
+    if (row.status === "skipped") {
+      // Skipped work never started, so it is safe to re-evaluate after its
+      // upstream dependencies are restored.
       if (row.error_message) errors.push(operation.studioId + ": " + row.error_message);
-      // Explicit continuation is a recovery action: retry failed work and
-      // re-evaluate formerly skipped dependents after upstream stages complete.
+      operation.ledgerState = {
+        ...operation.ledgerState,
+        status: "planned",
+        error_code: null,
+        error_message: null,
+        started_at: null,
+        finished_at: null
+      };
+      pendingOperations.push(operation);
+      continue;
+    }
+    if (row.status === "failed") {
+      const failureDisposition = getInterruptedStudioDisposition(row);
+      if (failureDisposition.action === "reconcile") {
+        operation.ledgerState = {
+          ...operation.ledgerState,
+          status: "failed",
+          error_code: savedOperationEvidence.length ? "saved_output_after_failed_callback" : "failure_not_proven_safe_to_replay",
+          error_message: savedOperationEvidence.length
+            ? "A project file from this operation exists, but the operation did not record a verified completion. NYX will inspect it rather than create a duplicate."
+            : "The executor did not prove that retrying this failed stage is safe. NYX is holding it rather than risk duplicate work.",
+          finished_at: null
+        };
+        blockedOperations.push({
+          studioId: operation.studioId,
+          operation: operation.operation,
+          reason: failureDisposition.reason,
+          assetIds: savedOperationEvidence.map(asset => asset.id)
+        });
+        failedOperations.push({
+          studioId: operation.studioId,
+          operation: operation.operation,
+          reason: failureDisposition.reason
+        });
+        errors.push(operation.studioId + ": failed work is held until NYX can verify it is safe to retry.");
+        continue;
+      }
+      if (row.error_message) errors.push(operation.studioId + ": " + row.error_message);
       operation.ledgerState = {
         ...operation.ledgerState,
         status: "planned",
