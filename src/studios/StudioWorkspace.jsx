@@ -2936,8 +2936,8 @@ export default function StudioWorkspace({
               "Every scene must have a stable id, title, storyPurpose, description, location, timeOfDay, characters with stable ids, visualDescription, wardrobe, action and emotion, props, soundCues, shotType, cameraMovement, cameraLens, framing, lighting, continuityNotes, transition and durationSeconds.",
               "Use multiple distinct shots where needed. Every generated video shot must be 3–30 seconds; split longer dramatic scenes into separate shots. Give shots stable ids, durationSeconds, description/action, shotType, cameraMovement, framing and lighting.",
               "Make the scene durations add exactly to the requested runtime. Do not use a generic or previously tested story template. Preserve the creator's genre, premise and intended ending.",
-              "CREATOR'S ORIGINAL BRIEF:\\n" + creatorMessage
-            ].join("\\n"),
+              "CREATOR'S ORIGINAL BRIEF:\n" + creatorMessage
+            ].join("\n"),
             history: [],
             projectId: projectForRequest || null,
             workspaceContext: "Internal director planning pass for the current Film project. Return structured scenePlan data in executionPlan.operations. This pass must not start video, image, audio or paid generation."
