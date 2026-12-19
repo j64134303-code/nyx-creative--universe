@@ -171,6 +171,14 @@ export function buildDirectedFilmScenePlan(command = {}) {
       }
     };
   });
+  const completeCharacterBible = [...projectCharacters, ...scenes.flatMap(scene => scene.characters.map(character => ({
+    id: character.id, name: character.name, visualDescription: character.visualDescription,
+    wardrobe: character.wardrobe, wardrobeColor: character.wardrobeColor,
+    voiceDescription: character.voiceDescription, identityReferenceId: character.identityReferenceId
+  })))].reduce((canon, character) => {
+    if (!canon.some(item => item.id === character.id)) canon.push(character);
+    return canon;
+  }, []);
   const allCharacterIds = [...new Set(scenes.flatMap(scene => scene.characters.map(character => character.id)))];
   const dialogueCues = scenes.flatMap(scene => scene.characters.filter(character => character.dialogue).map(character => ({
     sceneId: scene.id, characterId: character.id, characterName: character.name,
@@ -186,7 +194,7 @@ export function buildDirectedFilmScenePlan(command = {}) {
       title: clean(command.title || command.projectTitle || "Untitled film", 160),
       premise: clean(command.prompt || command.premise || "", 900),
       visualLook: lookBible,
-      characterBible: projectCharacters,
+      characterBible: completeCharacterBible,
       locationBible: locations,
       propBible: props,
       characterIdsUsed: allCharacterIds,
