@@ -149,18 +149,15 @@ test("studio production workspaces stay bound to the project that owns their exe
 });
 
 
-test("a plain Film chat confirmation resumes an unfinished saved run instead of planning a new request", async () => {
+test("Film conversational intent classification gates recovery without phrase matching", async () => {
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /shortContinuationAcknowledgement = \/\^\(\?:ok\(\?:ay\)\?/);
-  assert.match(workspace, /explicitResumeRequest = \([\s\S]*?\) \|\| \(!universalMode && studioId === "film" && \(shortContinuationAcknowledgement \|\| affirmativeContinuation\)\)/);
-  assert.ok(workspace.includes(String.raw`^\s*(?:please\s+)?(?:continue|resume|pick\s+up|carry\s+on)\b`));
- assert.match(workspace,/if \(explicitResumeRequest\)/);
-  assert.match(workspace, /NYX did not create a new run/);
-  assert.match(workspace, /if \(persistedUserMessage\) \{/);
-  assert.match(workspace, /deliveryStatus: "saved"/);
-  assert.match(workspace, /\["sending", "failed"\]\.includes\(item\.metadata\?\.deliveryStatus\)/);
+  assert.match(workspace, /action: "classify_conversation_intent"/);
+  assert.match(workspace, /conversationalIntent\?\.intent === "continue"/);
+  assert.match(workspace, /if \(explicitResumeRequest\)/);
+  assert.doesNotMatch(workspace, /shortContinuationAcknowledgement|affirmativeContinuation|explicitFilmApproval/);
 });
+
 
 // Regression coverage for production brief intent classification.
 test("a full production brief mentioning continue and unfinished production starts a new run, not recovery", async () => {
