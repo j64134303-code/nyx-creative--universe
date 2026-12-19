@@ -29,7 +29,7 @@ export async function generateFilmCharacterReference({ projectId, character, pro
     "Production look: " + clean(productionBible.visualLook?.description || productionBible.visualLook?.style || "", 400)
   ].filter(Boolean).join(". ");
   const visualDescription = suppliedVisualDescription.length >= 50 &&
-    !/^(?:consistent lead character|original character|character)\.?$/i.test(suppliedVisualDescription.trim())
+    !/^(?:consistent lead character|original character|character)(?:\b|\.)/i.test(suppliedVisualDescription.trim())
     ? suppliedVisualDescription
     : [
         suppliedVisualDescription,
