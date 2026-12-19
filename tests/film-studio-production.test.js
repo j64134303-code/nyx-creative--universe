@@ -2162,6 +2162,8 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
   assert.match(sceneImages, /referenceAssetIds/);
   assert.match(sceneImages, /!data\?\.success \|\| !data\?\.saved/);
   assert.match(sceneImages, /if \(!response\.ok\)/);
+  assert.match(sceneImages, /await decodedImage\.decode\(\)/);
+  assert.match(sceneImages, /URL\.revokeObjectURL\(previewUrl\)/);
   assert.match(sceneImages, /image\\\/(png\|jpeg\|webp\|gif)/);
   assert.doesNotMatch(editor, /createProceduralFilmVisual/);
   assert.match(sceneImages, /productionBible/);
