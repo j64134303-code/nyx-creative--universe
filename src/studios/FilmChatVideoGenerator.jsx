@@ -10,6 +10,7 @@ function durationFromPrompt(prompt) {
 
 export default function FilmChatVideoGenerator({ request, projectId, assets = [], onSaveVideo }) {
   const [prompt, setPrompt] = useState("");
+  const [generatedPrompt, setGeneratedPrompt] = useState("");
   const [duration, setDuration] = useState(5);
   const [ratio, setRatio] = useState("720:1280");
   const [estimate, setEstimate] = useState(null);
@@ -71,6 +72,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
       });
       if (invokeError) throw invokeError;
       if (!data?.success || !data?.task?.id) throw new Error(data?.message || data?.error || "The video provider did not return a task.");
+      setGeneratedPrompt(approvedPrompt);
       setTask(data.task); setStatus("Generation started. NYX is checking its progress."); setEstimate(null); setPollFailures(0);
     } catch (err) { setError(err.message || "Video generation could not start."); }
     finally { setBusy(false); }
@@ -183,7 +185,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
       if (!data?.success || !data?.saved) throw new Error(data?.error || "NYX could not save this video.");
       savedTaskRef.current = task.id;
       setSaveMessage(data.message || "Saved to this NYX project's Files.");
-      if (onSaveVideo) await onSaveVideo(data.asset || null, duration, approvedPrompt);
+      if (onSaveVideo) await onSaveVideo(data.asset || null, duration, generatedPrompt || prompt);
     } catch (err) {
       setError("The video is ready, but NYX could not save it to Project Files: " + (err.message || "save failed"));
     } finally {
