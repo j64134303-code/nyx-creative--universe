@@ -110,16 +110,16 @@ export async function inspectStudioArtifactFile(file, studioId, metadata = {}) {
     evidence = { ...evidence, epubPackageVerified: true, chapterCount: Number(metadata.chapterCount) };
   } else if (studioId === "games" && (mime === "text/html" || file.name.endsWith(".html"))) {
     const html = await file.text();
-    const hasCanvas = /<canvas\\b/i.test(html);
-    const hasGameLoop = /requestAnimationFrame\\s*\\(/.test(html);
+    const hasCanvas = /<canvas\b/i.test(html);
+    const hasGameLoop = /requestAnimationFrame\s*\(/.test(html);
     const hasCanvasControls = /(keydown|pointerdown|touchstart)/i.test(html);
     // Branching interactive stories render scenes and choices into the DOM
     // rather than using a canvas and a continuous animation loop.
-    const hasNarrativeStructure = /class=["'][^"']*\\bgame\\b/i.test(html) &&
-      /id=["']choices["']/i.test(html) && /D\\.scenes/.test(html) &&
+    const hasNarrativeStructure = /class=["'][^"']*\bgame\b/i.test(html) &&
+      /id=["']choices["']/i.test(html) && /D\.scenes/.test(html) &&
       /startSceneId/.test(html);
-    const hasNarrativeControls = /<button\\b/i.test(html) &&
-      /addEventListener\\s*\\(\\s*["']click["']/.test(html) &&
+    const hasNarrativeControls = /<button\b/i.test(html) &&
+      /addEventListener\s*\(\s*["']click["']/.test(html) &&
       /choices/.test(html);
     const hasGameLoopVerified = hasGameLoop || hasNarrativeStructure;
     const hasControls = hasCanvasControls || hasNarrativeControls;
