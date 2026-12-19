@@ -398,6 +398,7 @@ test("an empty planner response still routes explicit Film video creation to the
   assert.ok(workspace.includes("if (explicitlyRequestedVideo && !plannedOperations.some(operation =>"));
   assert.ok(workspace.includes('operation.operation === "generate_video"'));
   assert.ok(workspace.includes("const isVideoCreationRequest = explicitlyRequestedVideo"));
+  assert.ok(workspace.includes('mode: "create", leadStudio: "film", operations: plannedOperations'));
   assert.ok(workspace.includes("const requestedDurationFromBrief = parseRequestedFilmDuration(creatorMessage)"));
   assert.ok(workspace.includes("requestedDurationFromBrief || output.targetDuration"));
   assert.ok(workspace.includes("plannedOperations = [...plannedOperations, fallbackOperation]"));
