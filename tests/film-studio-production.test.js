@@ -2192,6 +2192,21 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
 });
 
 
+test("Film director camera language drives visible movement in preview and final export", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /const push = \/push\|dolly\.?in\|move\.?in\|creep\.?in\|approach\//);
+  assert.match(editor, /const pull = \/pull\|dolly\.?out\|move\.?back\|retreat\//);
+  assert.match(editor, /const panLeft = \/pan\.?left\|track\.?left\|lateral\.?left\//);
+  assert.match(editor, /directorMotion: \{/);
+  assert.match(editor, /zoomFrom: zoomFrom \/ zoomBase/);
+  assert.match(editor, /panXFrom: panLeft \? 4/);
+  assert.match(editor, /const motionProgress = clamp\(Number\(clipTime/);
+  assert.match(editor, /const cameraPanX = motion \? motionValue/);
+  assert.match(editor, /const shotProgress = clamp\(Math\.max\(0, playhead/);
+  assert.match(editor, /ctx\.scale\(shotZoom, shotZoom\)/);
+  assert.match(editor, /directorShot: \{ shotType: scene\.shotType, cameraMovement: scene\.cameraMovement/);
+});
+
 test("generic Film video-generation operations use NYX local visual, audio and MP4 pipeline", () => {
   const routed = routeFilmVideoOperationToLocal({ studioId: "film", operation: "generate_video", parameters: { durationSeconds: 5, title: "NYX MP4 TEST" } });
   assert.equal(routed.operation, "create_timeline");
