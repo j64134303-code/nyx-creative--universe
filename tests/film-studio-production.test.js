@@ -2148,6 +2148,11 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
   assert.match(editor, /setAutoExportId\(autoCommand\.id\)/);
   assert.match(editor, /imageProvider: generatedScene\.provider/);
   assert.match(editor, /providerAssetId: generatedScene\.providerAssetId/);
+  assert.match(editor, /directorMotion: \{/);
+  assert.match(editor, /const motion = clip\.directorMotion/);
+  assert.match(editor, /const motionProgress = clamp\(Number\(clipTime \|\| 0\) \/ motionDuration, 0, 1\)/);
+  assert.match(editor, /cameraPanX = motion \? motionValue/);
+  assert.match(editor, /cameraRotation = motion \? motionValue/);
   assert.match(workspace, /onSaveVisual=\{async \(file, metadata\) =>/);
   assert.match(workspace, /assetType: "image"/);
   assert.match(workspace, /if \(metadata\?\.providerAssetId\)/);
