@@ -176,7 +176,7 @@ export function normalizeStudioOperationDependencies(operations) {
         parameters.visualStyle, parameters.animationStyle, parameters.medium, parameters.format
       ].filter(Boolean).join(" ");
       const requiresAnimation = parameters.requiresCharacterAnimation === true ||
-        /\\b(?:animated\\s+(?:film|short|movie)|animation|cartoon|cgi)\\b/i.test(animatedBrief);
+        /\b(?:animated\s+(?:film|short|movie)|animation|cartoon|cgi)\b/i.test(animatedBrief);
       if (requiresAnimation) {
         if (!hasOperation("animation", ["create_animation"])) {
           throw new Error("Animated Film cannot be assembled because the production plan contains no scene-specific Animation create_animation operations.");
