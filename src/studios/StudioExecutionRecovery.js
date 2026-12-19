@@ -217,6 +217,11 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       continue;
     }
     if (row.status === "skipped") {
+      skippedOperations.push({
+        studioId: operation.studioId,
+        operation: operation.operation,
+        blockedBy: row.error_message || "dependency_failed"
+      });
       // Skipped work never started, so it is safe to re-evaluate after its
       // upstream dependencies are restored.
       if (row.error_message) errors.push(operation.studioId + ": " + row.error_message);
