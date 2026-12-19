@@ -2281,8 +2281,26 @@ export default function StudioWorkspace({
       // NYX CORE's structured plan is the sole authority for Film creation,
       // editing and research. Do not reconstruct jobs from regex/keyword guesses
       // or launch a second client-side research request.
-      const isVideoCreationRequest = routedLeadStudioId === "film" &&
+      // A creator's explicit request to make a film is authoritative. The
+      // planner may return scripts/storyboards/timeline work but omit the
+      // generate_video operation; that omission must never downgrade the job
+      // into a text-only production. Add the real provider operation before
+      // any specialist work is dispatched.
+      const explicitlyRequestedVideo = routedLeadStudioId === "film" &&
         executionPlan?.mode === "create" &&
+        isExplicitFilmVideoCreationRequest(creatorMessage);
+      if (explicitlyRequestedVideo && !plannedOperations.some(operation =>
+        operation.studioId === "film" && operation.operation === "generate_video"
+      )) {
+        const videoOperation = createFilmVideoGenerationFallbackOperation(
+          originalFilmBrief || creatorMessage,
+          requestedBriefDuration || 30
+        );
+        if (!videoOperation) throw new Error("NYX could not prepare the requested moving-video production operation.");
+        plannedOperations = [...plannedOperations, videoOperation];
+        executionPlan = { ...executionPlan, operations: plannedOperations };
+      }
+      const isVideoCreationRequest = explicitlyRequestedVideo &&
         plannedOperations.some(operation => operation.studioId === "film" && operation.operation === "generate_video");
       const asksForRealMedia = routedLeadStudioId === "film" &&
         executionPlan?.researchRequired === true &&
