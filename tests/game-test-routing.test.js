@@ -14,7 +14,7 @@ test("test_game chat operation reopens the latest saved playable HTML project", 
   assert.match(game, /setPreviewHtml\(source\);setPreview\(true\)/);
   assert.match(game, /srcDoc=\{previewHtml\|\|html\}/);
   assert.match(game, /automated gameplay assertions are not available yet/);
-  assert.match(game, /onOperationCompleted\?\.\(\{studioId:"games",operation:"test_game",executionId:execution\.id\}\)/);
+  assert.match(game, /onOperationCompleted\?\.\(\{studioId:"games",operation:"test_game",executionId:execution\.id,verifiedExistingArtifact:true,verifiedAssetId:savedGame\.id\}\)/);
   assert.match(game, /onOperationFailed\?\.\(\{studioId:"games",operation:"test_game"/);
   assert.match(workspace, /function handleStudioOperationCompleted\(result\)/);
   assert.match(workspace, /function handleStudioOperationFailed\(result\)/);
