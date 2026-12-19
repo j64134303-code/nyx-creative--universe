@@ -4495,7 +4495,8 @@ export default function StudioWorkspace({
                   autoAudioWithEdit: true,
                   preserveTimeline: false,
                   targetDuration: Math.max(3, completeDuration),
-                  sourceAssetIds
+                  sourceAssetIds,
+                  requireVideoOnlySources: true
                 };
                 if (studioExecutionQueueRef.current) studioExecutionQueueRef.current.filmCommand = finalFilmCommand;
                 setFilmEditCommand(finalFilmCommand);
