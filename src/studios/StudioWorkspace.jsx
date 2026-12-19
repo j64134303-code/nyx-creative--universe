@@ -1799,8 +1799,8 @@ export default function StudioWorkspace({
             item?.role === "user" &&
             typeof item.content === "string" &&
             item.content.trim().length >= 80 &&
-            /\\b(?:film|video|animated|animation|short)\\b/i.test(item.content) &&
-            /\\b(?:create|make|produce|build|generate|direct)\\b/i.test(item.content)
+            /\b(?:film|video|animated|animation|short)\b/i.test(item.content) &&
+            /\b(?:create|make|produce|build|generate|direct)\b/i.test(item.content)
           )?.content?.trim();
           if (!originalFilmBrief) {
             setError("No unfinished, versioned production run was found in this project, and NYX could not find the original film brief in this conversation. No new run was created.");
