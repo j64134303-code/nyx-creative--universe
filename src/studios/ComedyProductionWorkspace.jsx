@@ -22,7 +22,7 @@ function safeName(value) {
     .slice(0, 70) || "nyx-comedy-script";
 }
 
-export default function ComedyProductionWorkspace({ execution, projectId, onProjectSaved, onOperationFailed }) {
+export default function ComedyProductionWorkspace({ execution, projectId, onProjectSaved, onOperationCompleted, onOperationFailed }) {
   const handledExecution = useRef("");
   const [title, setTitle] = useState("NYX Comedy Script");
   const [content, setContent] = useState("");
@@ -74,6 +74,7 @@ export default function ComedyProductionWorkspace({ execution, projectId, onProj
           });
           await confirmStudioAssetHandoff(onProjectSaved, asset, execution.id);
           setStatus("Comedy script generated from chat and saved to NYX Project Files.");
+          onOperationCompleted?.({studioId:"comedy",operation:operation.operation,executionId:execution.id});
         } catch (err) {
           setError(err.message || "Comedy script was generated but could not be saved to Project Files.");
           setStatus("");
