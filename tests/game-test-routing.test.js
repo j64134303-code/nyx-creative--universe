@@ -19,3 +19,15 @@ test("test_game chat operation reopens the latest saved playable HTML project", 
   assert.match(workspace, /function handleStudioOperationCompleted\(result\)/);
   assert.match(workspace, /function handleStudioOperationFailed\(result\)/);
 });
+
+
+test("test_game completion proves the existing saved build instead of requiring a new upload", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+ const game = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(game, /verifiedExistingArtifact:true,verifiedAssetId:savedGame\.id/);
+ assert.match(workspace, /result\?\.verifiedExistingArtifact === true && result\?\.verifiedAssetId/);
+ assert.match(workspace, /queue\.knownAssets \|\| \[\]/);
+ assert.match(workspace, /validateStudioArtifact\(verifiedExistingArtifact, result\.studioId\)/);
+ assert.match(workspace, /completionArtifacts\.map\(asset => asset\.id\)/);
+});
