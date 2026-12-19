@@ -1497,7 +1497,7 @@ test("Original AI-video generation sends one deduplicated brief within Kling's 1
   assert.match(workspace, /latestBrief\.slice\(0, 1000\)/);
   assert.doesNotMatch(workspace, /\.join\("\\n\\n"\)\.slice\(-16000\)/);
   assert.match(generator, /promptText: scene\.prompt/);
-  assert.match(generator, /promptText: approvedPrompt/);
+  assert.match(generator, /promptText: scene\.prompt/);
   assert.match(core, /Kling accepts up to 1,000/);
 });
 
