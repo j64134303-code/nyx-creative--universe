@@ -2578,7 +2578,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     }
     if (shouldCreateDirectedScenes) {
       const canCreateNativeVisual = autoCommand.studioShowcase !== true && !forceAudioOnly && !requiresRealFootage && !requiresVerifiedKenyaFinanceBillEvidence &&
-        Boolean(projectId && onSaveVisual) && (autoCommand.autoDirector || autoCommand.createVisuals === true);
+        Boolean(projectId && onSaveVisual) && (requiresCharacterAnimation || autoCommand.autoDirector || autoCommand.createVisuals === true);
       if (canCreateNativeVisual && autoVisualCommandRef.current !== autoCommand.id) {
         autoVisualCommandRef.current = autoCommand.id;
         lastAutoCommandRef.current = autoCommand.id;
@@ -2612,7 +2612,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               if (existingSeconds >= targetDuration - 0.25) break;
             }
             const remainingDuration = Math.max(0, targetDuration - existingSeconds);
-            const scenePlan = buildDirectedFilmScenePlan({ ...autoCommand, requireStorySpecificPlan: autoCommand.autoDirector === true && autoCommand.createVisuals === true, targetDuration: remainingDuration > 0 ? remainingDuration : targetDuration });
+            const scenePlan = buildDirectedFilmScenePlan({ ...autoCommand, requireStorySpecificPlan: requiresCharacterAnimation || (autoCommand.autoDirector === true && autoCommand.createVisuals === true), targetDuration: remainingDuration > 0 ? remainingDuration : targetDuration });
             const sceneValidation = validateDirectedFilmScenePlan(scenePlan);
             if (!sceneValidation.valid) throw new Error("NYX's directed scene plan failed validation: " + sceneValidation.errors.join(" "));
             if (requiresCharacterAnimation) {
