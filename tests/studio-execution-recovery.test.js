@@ -270,7 +270,7 @@ test("interrupted dispatched studio work is held for reconciliation instead of r
   assert.equal(queue.failedOperations.some(item => item.studioId === "books" && item.reason === "interrupted_output_unverified"), true);
   assert.equal(queue.operations.some(item => item.studioId === "voice"), true);
   assert.equal(queue.filmCommand.id, "film-command-1");
-  assert.equal(hasRecoverableStudioRun([ledgerRow("books", "write_book", "needs_reconciliation")]), true);
+  assert.equal(hasRecoverableStudioRun([ledgerRow("books", "write_book", "failed", { error_code: "interrupted_output_unverified" })]), true);
 });
 
 test("an interrupted Film export is not silently launched again", () => {
