@@ -52,18 +52,18 @@ function normalizeBibleEntries(value, fallback = []) {
 function resolveSceneDuration(rawScenes, supplied, targetDuration) {
   const requested = rawScenes.map((scene, index) => {
     const raw = Number(supplied[index]?.durationSeconds ?? supplied[index]?.duration);
-    return Number.isFinite(raw) && raw > 0 ? clamp(raw, 0.25, 180) : null;
+    return Number.isFinite(raw) && raw > 0 ? Math.max(0.25, raw) : null;
   });
   const fixedTotal = requested.reduce((sum, value) => sum + (value || 0), 0);
   const flexibleCount = requested.filter(value => value == null).length;
   const remaining = Math.max(flexibleCount * 0.25, targetDuration - fixedTotal);
   const flexibleDuration = flexibleCount ? remaining / flexibleCount : 0;
   let durations = requested.map(value => value ?? flexibleDuration);
+  // Supplied scene timings are director decisions, not values to squeeze into
+  // an arbitrary runtime. Only un-timed scenes share the remaining target.
+  // If authored scenes exceed the requested runtime, preserve their timing.
   const total = durations.reduce((a, b) => a + b, 0);
-  if (total > targetDuration && fixedTotal > targetDuration) {
-    const scale = targetDuration / fixedTotal;
-    durations = durations.map(value => value * scale);
-  } else if (total < targetDuration) {
+  if (!flexibleCount && total < targetDuration && durations.length) {
     const extra = (targetDuration - total) / durations.length;
     durations = durations.map(value => value + extra);
   }
@@ -84,10 +84,11 @@ export function buildDirectedFilmScenePlan(command = {}) {
         : Array.isArray(command.sceneDirections?.scenes) ? command.sceneDirections.scenes
           : Array.isArray(command.storyboard) ? command.storyboard
             : Array.isArray(command.storyboard?.scenes) ? command.storyboard.scenes : [];
-  const rawScenes = supplied.length ? supplied.slice(0, 48) : DEFAULT_BEATS;
+  const rawScenes = supplied.length ? supplied.slice(0, 500) : DEFAULT_BEATS;
   const suppliedCharacterBible = Array.isArray(characterBibleInput) ? characterBibleInput : Object.values(characterBibleInput || {});
   const fallbackCharacters = suppliedCharacterBible.length ? suppliedCharacterBible : [{ id: "lead-character", name: "Lead character", appearance: "Consistent lead character", wardrobeColor: "#62516f" }];
   const durations = resolveSceneDuration(rawScenes, supplied, targetDuration);
+  const actualRuntime = durations.reduce((sum, value) => sum + value, 0);
   const projectCharacters = normalizeCharacters(fallbackCharacters, characterBibleInput).map(character => ({
     id: character.id, name: character.name, visualDescription: character.visualDescription,
     wardrobe: character.wardrobe, wardrobeColor: character.wardrobeColor,
@@ -190,7 +191,8 @@ export function buildDirectedFilmScenePlan(command = {}) {
   const soundCueSheet = scenes.flatMap(scene => scene.soundCues.map(cue => ({ ...cue, sceneId: scene.id, startSeconds: scene.startSeconds, durationSeconds: scene.durationSeconds })));
   return {
     version: 2,
-    targetDuration,
+    targetDuration: Number(actualRuntime.toFixed(3)),
+    requestedTargetDuration: targetDuration,
     directionPolicy: "Every scene has story purpose, shot, lens, framing, camera direction, lighting, timing and continuity notes. Character canon is shared across all scenes.",
     productionBible: {
       title: clean(command.title || command.projectTitle || "Untitled film", 160),
@@ -213,7 +215,7 @@ export function buildDirectedFilmScenePlan(command = {}) {
     soundCueSheet,
     editorial: {
       totalShots: scenes.length,
-      targetDuration,
+      targetDuration: Number(actualRuntime.toFixed(3)),
       transitions: scenes.map(scene => ({ sceneId: scene.id, in: scene.transitionIn, out: scene.transitionOut })),
       musicDirection: clean(command.musicDirection || command.music || "Compose a score that follows the emotional arc without masking dialogue or story-critical sound.", 500),
       mixDirection: "Keep dialogue intelligible; automate music and effects around speech; prevent clipping; preserve intentional silence."
@@ -251,7 +253,7 @@ export function validateDirectedFilmScenePlan(plan) {
     duration += Number(scene.durationSeconds) || 0;
     if (Number.isFinite(Number(scene.endSeconds)) && Math.abs(Number(scene.endSeconds) - duration) > 0.02) errors.push("Scene end timecode does not match its duration.");
   }
-  if (Math.abs(duration - Number(plan.targetDuration)) > 0.1) errors.push("Directed scene durations must cover the requested runtime.");
+  if (Math.abs(duration - Number(plan.targetDuration)) > 0.1) errors.push("Directed scene durations must match the assembled film runtime.");
   if (!plan.productionBible?.visualLook || !Array.isArray(plan.productionBible?.characterBible)) errors.push("The production bible and character canon are required.");
   return { valid: errors.length === 0, errors, durationSeconds: Number(duration.toFixed(3)), sceneCount: plan.scenes.length, shotCount: plan.scenes.length };
 }
