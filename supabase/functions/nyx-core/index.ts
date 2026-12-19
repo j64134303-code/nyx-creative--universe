@@ -5340,6 +5340,8 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
     music: {
       composemusic: "create_beat", createmusic: "create_beat", producemusic: "create_beat",
       composeinstrumental: "create_beat", createinstrumental: "create_beat",
+      composeandrenderinstrumental: "create_beat", composeandrendertrack: "create_beat",
+      composeandrender: "create_beat", renderinstrumental: "create_beat",
       createinstrumentaltrack: "create_beat", composeinstrumentaltrack: "create_beat",
       composetrack: "create_beat", createtrack: "create_beat", arrange: "create_beat",
       arrangemusic: "create_beat", createarrangement: "create_beat",
