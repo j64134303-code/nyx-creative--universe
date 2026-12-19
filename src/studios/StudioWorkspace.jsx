@@ -2908,12 +2908,61 @@ export default function StudioWorkspace({
           operation.studioId === "film" && [
             operation.parameters?.scenePlan,
             operation.parameters?.scenes,
-            operation.parameters?.shotList
+            operation.parameters?.shotList,
+            operation.parameters?.sceneDirections,
+            operation.parameters?.storyboard
           ].some(value => Array.isArray(value) && value.length)
         );
-        const videoPlanParameters = videoPlanOperation?.parameters || {};
-        const videoScenePlan = output.scenePlan || videoPlanParameters.scenePlan ||
-          videoPlanParameters.scenes || videoPlanParameters.shotList || [];
+        let videoPlanParameters = videoPlanOperation?.parameters || {};
+        let videoScenePlan = output.scenePlan || videoPlanParameters.scenePlan ||
+          videoPlanParameters.scenes || videoPlanParameters.shotList ||
+          videoPlanParameters.sceneDirections || videoPlanParameters.storyboard || [];
+        if (!Array.isArray(videoScenePlan) && Array.isArray(videoScenePlan?.scenes)) {
+          videoScenePlan = videoScenePlan.scenes;
+        }
+
+        // Some CORE create_video plans correctly identify the paid video job
+        // but omit its directed scenes. Run a separate, unpaid director pass
+        // before the estimate gate; never ask the creator to write a shot list
+        // and never replace this with a canned beat/template.
+        if (!Array.isArray(videoScenePlan) || videoScenePlan.length === 0) {
+          const directorPass = await runStudioRequest({
+            studioId: "film",
+            universalMode: false,
+            message: [
+              "INTERNAL FILM DIRECTOR PASS — planning only; do not generate media or spend provider credits.",
+              "Create the complete original, story-specific scene and shot breakdown for this creator's film.",
+              "Return it inside a Film create operation's parameters.scenePlan (or parameters.scenes).",
+              "Every scene must have a stable id, title, storyPurpose, description, location, timeOfDay, characters with stable ids, visualDescription, wardrobe, action and emotion, props, soundCues, shotType, cameraMovement, cameraLens, framing, lighting, continuityNotes, transition and durationSeconds.",
+              "Use multiple distinct shots where needed. Every generated video shot must be 3–30 seconds; split longer dramatic scenes into separate shots. Give shots stable ids, durationSeconds, description/action, shotType, cameraMovement, framing and lighting.",
+              "Make the scene durations add exactly to the requested runtime. Do not use a generic or previously tested story template. Preserve the creator's genre, premise and intended ending.",
+              "CREATOR'S ORIGINAL BRIEF:\\n" + creatorMessage
+            ].join("\\n"),
+            history: [],
+            projectId: projectForRequest || null,
+            workspaceContext: "Internal director planning pass for the current Film project. Return structured scenePlan data in executionPlan.operations. This pass must not start video, image, audio or paid generation."
+          });
+          const directorOperation = (directorPass.executionPlan?.operations || []).find(operation =>
+            operation.studioId === "film" && [
+              operation.parameters?.scenePlan,
+              operation.parameters?.scenes,
+              operation.parameters?.shotList,
+              operation.parameters?.sceneDirections,
+              operation.parameters?.storyboard
+            ].some(value => Array.isArray(value) && value.length)
+          );
+          const directorParameters = directorOperation?.parameters || {};
+          videoScenePlan = directorParameters.scenePlan || directorParameters.scenes ||
+            directorParameters.shotList || directorParameters.sceneDirections ||
+            directorParameters.storyboard || [];
+          if (!Array.isArray(videoScenePlan) && Array.isArray(videoScenePlan?.scenes)) {
+            videoScenePlan = videoScenePlan.scenes;
+          }
+          if (!Array.isArray(videoScenePlan) || videoScenePlan.length === 0) {
+            throw new Error("NYX's Film Director could not produce a complete story-specific scene and shot breakdown. No provider credits were spent. The film has not been shortened or replaced with a template.");
+          }
+          videoPlanParameters = { ...videoPlanParameters, ...directorParameters };
+        }
         const videoTargetDuration = Number(
           output.targetDuration || videoPlanParameters.targetDuration ||
           videoPlanParameters.durationSeconds || parseRequestedFilmDuration(creatorMessage)
