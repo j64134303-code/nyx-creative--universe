@@ -4508,7 +4508,7 @@ export default function StudioWorkspace({
                 };
                 if (studioExecutionQueueRef.current) studioExecutionQueueRef.current.filmCommand = finalFilmCommand;
                 setFilmEditCommand(finalFilmCommand);
-              }
+              }}
             />
           )}
 
