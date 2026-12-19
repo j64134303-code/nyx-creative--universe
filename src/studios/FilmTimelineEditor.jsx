@@ -2449,9 +2449,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
     const requiresRealFootage = /\breal[- ]footage\b|\bactual footage\b|\bexisting footage\b|\bsource videos?\b|\bvideo footage\b|\b(retrieve|find|search|source|use)\b[\s\S]{0,60}\bvideos?\b/i.test(prompt);
     // A saved AI-generated video is already the approved source for its follow-on
     // audio edit. Scope by its exact project asset ID before archive-evidence filters.
-    const requestedSourceAssetIds = Array.isArray(autoCommand.sourceAssetIds) && autoCommand.sourceAssetIds.length
-      ? new Set(autoCommand.sourceAssetIds.filter(value => typeof value === "string"))
+    const requestedSourceOrder = Array.isArray(autoCommand.sourceAssetIds) && autoCommand.sourceAssetIds.length
+      ? new Map(autoCommand.sourceAssetIds.filter(value => typeof value === "string").map((id, index) => [id, index]))
       : null;
+    const requestedSourceAssetIds = requestedSourceOrder ? new Set(requestedSourceOrder.keys()) : null;
     const allVisualAssets = assets
       .filter(asset => {
         // Explicit handoff IDs are authoritative for this production. They
@@ -2493,9 +2494,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const relevance = promptWords.reduce((score, word) => score + (fileName.includes(word) ? 1 : 0), 0);
         return { asset, relevance };
       })
-      .sort((a, b) => b.relevance - a.relevance ||
-        String(a.asset.created_at || "").localeCompare(String(b.asset.created_at || "")))
-      .slice(0, 24)
+      .sort((a, b) => requestedSourceOrder
+        ? (requestedSourceOrder.get(a.asset.id) ?? Number.MAX_SAFE_INTEGER) - (requestedSourceOrder.get(b.asset.id) ?? Number.MAX_SAFE_INTEGER)
+        : b.relevance - a.relevance || String(a.asset.created_at || "").localeCompare(String(b.asset.created_at || "")))
+      .slice(0, requestedSourceOrder ? requestedSourceOrder.size : 24)
       .map(item => item.asset);
     const videosAwaitingDuration = allVisualAssets.filter(asset =>
       asset.asset_type === "video" &&
