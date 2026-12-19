@@ -271,7 +271,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
           )}
         </details>
       )}
-      {estimate && (
+      {estimate && !batchApproved && (
         <div className="nyx-media-approval">
           <strong>Review before spending credits</strong>
           <p>{estimate.model || "Kling 4.0"} · {estimate.resolution || "720p"} · {estimate.shotCount || sceneQueue.length} moving shots · {estimate.totalDurationSeconds || duration} seconds · estimated {estimate.estimatedCredits} credits total.</p>
@@ -289,7 +289,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
           <button type="button" onClick={() => { setError(""); setPollFailures(0); }}>Retry status checks</button>
         </div>
       )}
-      {terminalStatus === "FAILED" && <p>Runway reported that this generation failed. Check the error before retrying; avoid submitting a duplicate render.</p>}
+      {terminalStatus === "FAILED" && <div><p>Runway reported that this shot failed. The remaining film shots have not been submitted.</p><button type="button" onClick={() => startScene(sceneIndex)} disabled={busy}>Retry this shot</button></div>}
       {terminalStatus === "SUCCEEDED" && !outputUrl && <p>Runway marked this task complete but did not return a playable video link. NYX has not submitted another render, so you will not be charged twice by an automatic retry.</p>}
       {inspectionStatus && (
         <div className="nyx-media-approval" role="status">
