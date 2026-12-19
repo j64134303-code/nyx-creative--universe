@@ -2742,11 +2742,11 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               intentType: request.type,
               preserveExact: exactMedia,
               startAt: request.startAt,
-              queries: [...new Set([
+              queries: [...new Set((request.type === "music" ? [
                 request.query,
                 String(autoCommand.audioSearchBrief || directorAudioPlan.editorial?.musicDirection || "").slice(0, 220),
                 String(autoCommand.prompt || "").slice(0, 220)
-              ].map(value => value.trim()).filter(Boolean))]
+              ] : [request.query]).map(value => value.trim()).filter(Boolean))]
             });
           }
           if (wantsMusic && !tasks.some(task => task.type === "music")) {
