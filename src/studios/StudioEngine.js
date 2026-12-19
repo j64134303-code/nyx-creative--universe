@@ -72,6 +72,7 @@ export async function runStudioRequest({
   history = [],
   projectId = null,
   workspaceContext = "",
+  conversationIntent = null,
   attachments = []
 }) {
   const studio = getStudio(studioId);
@@ -329,8 +330,22 @@ STUDIO RULES:
         // Keep the creator's actual message separate.
         message: message.trim(),
 
-        // Send studio instructions as separate context.
-        studioContext: [studioContext, workspaceContext].filter(Boolean).join("\n\n"),
+        // Send studio instructions and the server-classified conversational
+        // intent separately from the creator's actual words. This makes the
+        // same follow-up interpretation available to every studio planner.
+        studioContext: [
+          studioContext,
+          workspaceContext,
+          conversationIntent && ["approve", "continue", "revise", "clarify", "cancel", "question", "new_request", "unclear"].includes(conversationIntent.intent)
+            ? [
+                "CURRENT CONVERSATION INTENT — INTERPRETED FROM THE CREATOR'S MESSAGE AND RECENT HISTORY:",
+                "Intent: " + conversationIntent.intent,
+                "Confidence: " + Math.max(0, Math.min(1, Number(conversationIntent.confidence) || 0)),
+                "Reason: " + String(conversationIntent.reason || "").slice(0, 240),
+                "Use this as context when deciding whether to answer, continue saved work, revise it, clarify, cancel or begin a distinct task. Preserve the creator's actual request and constraints. A question is read-only: answer it without creating production operations. Never treat an unclear intent as permission to spend money or publish externally."
+              ].join("\n")
+            : ""
+        ].filter(Boolean).join("\n\n"),
 
         studioName: studio.name,
         studioId: studio.id,
