@@ -1536,31 +1536,37 @@ export default function StudioWorkspace({
     let creatorMessage = String(overrideMessage ?? message).trim();
     if ((!creatorMessage && stagedAttachments.length === 0) || loading) return;
     let conversationalIntent = null;
-    if (studioId === "film" && stagedAttachments.length === 0) {
+    const hasConversationContext = messages.some(item =>
+      ["user", "assistant"].includes(item.role) &&
+      !["sending", "failed"].includes(item.metadata?.deliveryStatus)
+    );
+    if (hasConversationContext && stagedAttachments.length === 0) {
       setLoading(true);
       try {
         const intentResult = await supabase.functions.invoke("nyx-core", {
           body: {
             action: "classify_conversation_intent",
-            studioId,
+            studioId: universalMode ? "universal" : studioId,
+            studioName: universalMode ? "NYX universal workspace" : studio.name,
             message: creatorMessage,
             history: messages.filter(item => !["sending", "failed"].includes(item.metadata?.deliveryStatus)).slice(-10).map(item => ({ role: item.role, content: String(item.content || "").slice(0, 900) })),
             activeWorkflow: {
               hasPendingVideoEstimate: filmVideoRequest?.mode === "ai-generation",
               videoEstimate: filmVideoRequest?.estimate || filmVideoRequest?.quote || null,
+              hasPendingPaidApproval: filmVideoRequest?.mode === "ai-generation",
               hasActiveProject: Boolean(projectId),
-              hasUnfinishedFilmRun: Boolean(studioExecution && ["running", "pending", "blocked", "failed"].includes(studioExecution.status))
+              hasUnfinishedRun: Boolean(studioExecutionQueueRef.current || activeStudioOperationRef.current || studioExecution),
+              activeOperation: activeStudioOperationRef.current?.operation || studioExecution?.plan?.operations?.[0]?.operation || null
             }
           }
         });
         if (intentResult.error || !intentResult.data?.success) {
           throw new Error(intentResult.data?.error || "NYX could not safely interpret this follow-up. No project or production run was started.");
-        } else {
-          conversationalIntent = intentResult.data.intent || null;
         }
+        conversationalIntent = intentResult.data.intent || null;
       } catch (intentError) {
         setLoading(false);
-        setError(intentError.message || "NYX could not interpret this follow-up safely. No generation was started.");
+        setError(intentError.message || "NYX could not interpret this follow-up safely. No production action was started.");
         return;
       }
       setLoading(false);
@@ -1617,7 +1623,7 @@ export default function StudioWorkspace({
       // empty project and then incorrectly report that no run exists.
       // NYX CORE interprets follow-ups from the conversation and active workflow,
       // not from a list of trigger phrases.
-      const explicitResumeRequest = !universalMode && studioId === "film" &&
+      const explicitResumeRequest =
         conversationalIntent?.intent === "continue" &&
         conversationalIntent.confidence >= 0.8;
       let projectForRequest = projectId;
@@ -1795,20 +1801,19 @@ export default function StudioWorkspace({
           // case, start the FIRST run from that brief in the SAME project.
           // Do not silently create another project or send "Continue" to the
           // planner as if it were the film brief.
-          const originalFilmBrief = messages.find(item =>
+          const originalCreatorBrief = messages.find(item =>
             item?.role === "user" &&
             typeof item.content === "string" &&
-            item.content.trim().length >= 80 &&
-            /\b(?:film|video|animated|animation|short)\b/i.test(item.content) &&
-            /\b(?:create|make|produce|build|generate|direct)\b/i.test(item.content)
+            item.content.trim().length >= 60 &&
+            !["sending", "failed"].includes(item.metadata?.deliveryStatus)
           )?.content?.trim();
-          if (!originalFilmBrief) {
-            setError("No unfinished, versioned production run was found in this project, and NYX could not find the original film brief in this conversation. No new run was created.");
+          if (!originalCreatorBrief) {
+            setError("No unfinished, versioned production run or original request was found in this conversation. No duplicate project or run was created.");
             return;
           }
-          creatorMessage = originalFilmBrief;
-          finalCreatorMessage = originalFilmBrief;
-          setError("The original film brief is saved, but its first production run was never created. NYX is starting that production in this same project now.");
+          creatorMessage = originalCreatorBrief;
+          finalCreatorMessage = originalCreatorBrief;
+          setError("The original request is saved, but its first production run was never created. NYX is starting it in this same project now.");
         } else {
           setProjectAssets(recoveredAssets);
           studioExecutionQueueRef.current = recoveredQueue;
