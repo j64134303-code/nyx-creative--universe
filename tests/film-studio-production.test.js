@@ -2523,6 +2523,6 @@ test("Film production understands spoken and typed durations without requiring t
 
 test("Film soundscape recognises ordinary words for a low drone or hum", async () => {
   const composer = await read("../src/studios/FilmAudioComposer.js");
-  assert.match(composer, /if \\(\\/\\\\b\\(tone\\|hum\\|drone\\|low background\\)\\\\b\\/i\\.test\\(text\\)\\)/);
-  assert.doesNotMatch(composer, /\\/\\\\\\\\b\\(tone\\|hum\\|drone\\|low background\\)/);
+  assert.ok(composer.includes("/\\b(tone|hum|drone|low background)\\b/i"));
+  assert.ok(!composer.includes("/\\\\b(tone|hum|drone|low background)"));
 });
