@@ -119,3 +119,54 @@ test("worker lifecycle records checkpoints and prevents unsafe state transitions
   assert.equal(state.progress, 100);
   assert.throws(() => transitionStudioWorkerState(state, "running"), /cannot transition/);
 });
+
+
+test("Music arrangement Worker rejects a partial export set even when one WAV is valid", () => {
+  const assignment = createStudioWorkerAssignment({
+    operation: { studioId: "music", operation: "create_beat", parameters: { arrangement: true, bars: 16 } },
+    executionId: "music-arrangement-1", productionRunId: "run-arrangement-1"
+  });
+  const mix = {
+    id: "mix-1", studio_id: "music", asset_type: "audio", mime_type: "audio/wav",
+    size_bytes: 4096, signedUrl: "https://storage.example/mix",
+    metadata: {
+      studioExecutionId: "music-arrangement-1", deliverableType: "instrumental-arrangement-mix-wav",
+      handoffReady: true, playbackVerified: true
+    }
+  };
+  const report = validateStudioWorkerCompletion({
+    assignment,
+    result: { studioId: "music", operation: "create_beat", executionId: "music-arrangement-1" },
+    artifacts: [mix]
+  });
+  assert.equal(report.accepted, false);
+  assert.ok(report.errors.includes("required_audio_export_set_incomplete"));
+  assert.deepEqual(report.requiredArtifactSetCheck.missingStemIds, ["rhythm", "bass", "chords", "melody"]);
+});
+
+test("Music arrangement Worker verifies the mix and all four stored, playable WAV stems as one job", () => {
+  const assignment = createStudioWorkerAssignment({
+    operation: { studioId: "music", operation: "create_beat", parameters: { arrangement: true, bars: 16 } },
+    executionId: "music-arrangement-2", productionRunId: "run-arrangement-2"
+  });
+  const makeAsset = (id, deliverableType, stemId = null) => ({
+    id, studio_id: "music", asset_type: "audio", mime_type: "audio/wav",
+    size_bytes: 4096, signedUrl: "https://storage.example/" + id,
+    metadata: {
+      studioExecutionId: "music-arrangement-2", deliverableType, stemId,
+      handoffReady: true, playbackVerified: true
+    }
+  });
+  const artifacts = [
+    makeAsset("mix-2", "instrumental-arrangement-mix-wav"),
+    ...["rhythm", "bass", "chords", "melody"].map(id => makeAsset("stem-" + id, "instrumental-arrangement-stem", id))
+  ];
+  const report = validateStudioWorkerCompletion({
+    assignment,
+    result: { studioId: "music", operation: "create_beat", executionId: "music-arrangement-2" },
+    artifacts
+  });
+  assert.equal(report.accepted, true);
+  assert.equal(report.requiredArtifactSetCheck.valid, true);
+  assert.equal(report.artifactIds.length, 5);
+});
