@@ -2661,7 +2661,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               });
               const savedScene = await onSaveVisual(generatedScene.file, {
                 createdBy: "nyx-directed-film-scene-engine",
-                visualType: "ai-generated-cinematic-scene",
+                visualType: "ai-generated-scene-still",
                 imageProvider: generatedScene.provider,
                 imageModel: generatedScene.model,
                 providerAssetId: generatedScene.providerAssetId,
@@ -2753,7 +2753,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             });
             setClips([...existingClips, ...directedClips]);
             setAutoExportId(autoCommand.id);
-            setMessage("NYX generated and saved " + existingClips.length + " verified source scene(s) plus " + savedScenes.length + " AI-generated cinematic scene(s), reusing character identity references and preserving the director bible across " + targetDuration + " seconds. Preparing the MP4 render…");
+            setMessage("NYX generated and saved " + existingClips.length + " verified source scene(s) plus " + savedScenes.length + " AI-generated scene image(s) with directed camera motion, reusing attached character identity references and preserving the director bible across " + targetDuration + " seconds. Preparing the MP4 render…");
           } catch (visualError) {
             const message = visualError?.message || "NYX could not create the original visual scene.";
             setError(message);
