@@ -578,7 +578,10 @@ test("Film preserves dialogue awareness when Audio Studio hands off a completed 
  assert.match(film,/containsDialogue: Array\.isArray\(asset\.metadata\?\.sourceAssetIds\)/);
  assert.match(film,/\["voice", "audiobooks"\]\.includes\(source\.studio_id\)/);
  assert.match(film,/track\.type === "dialogue" \|\| track\.containsDialogue === true/);
- assert.match(film,/track\.type === "music" && hasDialogueTrack && track\.isFullMix !== true/);
+ assert.match(film,/const dialogueWindows = effectiveAudioTracks/);
+ assert.match(film,/track\.type === "music" && hasDialogueTrack && !dialogueWindows\.length && track\.isFullMix !== true/);
+ assert.match(film,/const duckLevel = level \* 0\.32/);
+ assert.match(film,/gain\.gain\.linearRampToValueAtTime\(duckLevel/);
 });
 
 
