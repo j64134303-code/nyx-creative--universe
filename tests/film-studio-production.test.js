@@ -2789,3 +2789,14 @@ test("Film audio production consumes director sound cues at their scene timecode
   assert.match(director, /const soundCueSheet = scenes\.flatMap/);
   assert.match(editor, /preserveExact: true/);
 });
+
+test("Film MP4 export chooses memory-safe profiles and retries when on-disk streaming fails", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /supportsOnDiskStreaming = typeof navigator\.storage\?\.getDirectory/);
+  assert.match(editor, /memorySafeProfiles = supportsOnDiskStreaming \? profiles : profiles\.filter/);
+  assert.match(editor, /64 \* 1024 \* 1024/);
+  assert.match(editor, /fallbackProfiles = profiles\.filter/);
+  assert.match(editor, /On-disk storage was unavailable\. NYX switched to a lower-memory export profile/);
+  assert.match(editor, /new StreamTarget\(writable, \{ chunked: true, chunkSize: 1024 \* 1024 \}\)/);
+  assert.match(editor, /new BufferTarget\(\)/);
+});
