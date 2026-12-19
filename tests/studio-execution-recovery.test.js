@@ -173,8 +173,9 @@ test("recovery rebuilds the queue, keeps completed work, retries interrupted wor
   assert.equal(queue.id, "run-1");
   assert.equal(queue.snapshotLedgerExecutionId, "run-1-operation-books");
   assert.equal(queue.completedOperations.some(item => item.studioId === "music"), true);
-  assert.equal(queue.failedOperations.length, 0, "requeued work must not be blocked by its previous failure");
-  assert.deepEqual(queue.operations.map(item => item.studioId), ["books", "voice"]);
+  assert.equal(queue.failedOperations.some(item => item.studioId === "books"), true, "failed work without replay-safety proof stays blocked");
+  assert.equal(queue.blockedOperations.some(item => item.studioId === "books"), true);
+  assert.deepEqual(queue.operations.map(item => item.studioId), ["voice"]);
   assert.equal(queue.filmCommand.id, "film-command-1");
   assert.equal(queue.savedAssets[0].id, "beat");
   assert.equal(queue.baseExecution.message, "Create a film with all studios.");
