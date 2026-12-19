@@ -58,9 +58,12 @@ test("The suspense-film benchmark is handled as a supplied brief, not a hardcode
     prompt: musicalBrief,
     targetDuration: 45,
     characterBible: [musicalCharacter],
-    scenePlan: [{ id: "music-01", title: "First rhythm", description: "Pip hears a street drummer and tries a new dance step.", durationSeconds: 15, action: "attempts a dance step", characters: [musicalCharacter] }, { id: "music-02", title: "The whole city dances", description: "Neighbours join Pip on the floating plaza.", durationSeconds: 30, action: "dances with the crowd", characters: [musicalCharacter] }]
+    scenePlan: [{ id: "music-01", title: "First rhythm", description: "Pip hears a street drummer and tries a new dance step.", durationSeconds: 15, action: "attempts a dance step", characters: [{ ...musicalCharacter, dialogue: "I think I can find the rhythm." }, { id: "street-drummer", name: "Street drummer", visualDescription: "An older street musician with silver locs, a mustard jacket and a hand-painted drum.", dialogue: "Listen to the beat. Let it guide you." }] }, { id: "music-02", title: "The whole city dances", description: "Neighbours join Pip on the floating plaza.", durationSeconds: 30, action: "dances with the crowd", characters: [musicalCharacter] }]
   });
   const musicalImagePrompt = buildFilmSceneImagePrompt({ filmBrief: musicalBrief, scene: musicalPlan.scenes[0], productionBible: musicalPlan.productionBible });
+  assert.equal(musicalPlan.dialogueCueSheet.length, 2);
+  assert.equal(musicalPlan.dialogueCueSheet[0].startSeconds, musicalPlan.scenes[0].startSeconds);
+  assert.ok(musicalPlan.dialogueCueSheet[1].startSeconds > musicalPlan.dialogueCueSheet[0].startSeconds, "dialogue turns in the same scene must not overlap by default");
   assert.match(musicalImagePrompt, /floating city/);
   assert.match(musicalImagePrompt, /Pip/);
   assert.match(musicalImagePrompt, /street drummer/);
