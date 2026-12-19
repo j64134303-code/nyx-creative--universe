@@ -507,6 +507,10 @@ test("Film automatic audio mix deduplicates repeated files and classifies piano 
   assert.match(editor, /piano\|soundscape\|soundtrack\|instrumental music\|cinematic score/);
   assert.match(editor, /nyx-generated-dialogue-and-narration/);
   assert.match(editor, /const key = name \+ "\|" \+ track\.type/);
+  assert.match(editor, /dialogueCueRanges: voiceCaptions\.map/);
+  assert.match(editor, /Array\.isArray\(track\.dialogueCueRanges\)/);
+  assert.match(editor, /track\.dialogueCueRanges\.map\(range =>/);
+  assert.match(editor, /const duckLevel = level \* 0\.32/);
 });
 
 test("Kenya Finance Bill export refuses to mislabel clips without matching source evidence", async () => {
