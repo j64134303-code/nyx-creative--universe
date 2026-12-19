@@ -1879,9 +1879,9 @@ export default function StudioWorkspace({
           for (const operation of recoveredQueue.ledgerOperations) {
             const previousRow = rowsByExecutionId.get(operation.ledgerExecutionId);
             if (previousRow?.production_run_id === recoveredQueue.id &&
-                previousRow.status === "dispatched" && operation.ledgerState?.status === "needs_reconciliation") {
+                ["dispatched", "failed"].includes(previousRow.status) && ["interrupted_output_unverified", "saved_output_after_failed_callback"].includes(operation.ledgerState?.error_code)) {
               await persistStudioLedger(recoveredQueue, operation, {
-                status: "needs_reconciliation",
+                status: "failed",
                 error_code: "interrupted_output_unverified",
                 error_message: "The stage was dispatched before interruption, but no verified completion was recorded. NYX is holding it to prevent duplicate work.",
                 started_at: operation.ledgerState.started_at || previousRow.started_at || null,
