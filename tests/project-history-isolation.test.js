@@ -79,6 +79,8 @@ test("creating a new project clears the previous project's production state", ()
     "setFilmRenderedVideo(null)",
     "setFilmVideoRequest(null)",
     "setProjectAssets([])",
+    "setActiveConversationId(null)",
+    "setMessages([])",
     "setProjectId(project.id)"
   ]) assert.ok(handler.includes(expected), "missing new-project reset: " + expected);
 });
