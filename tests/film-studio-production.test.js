@@ -113,6 +113,26 @@ test("Film director schedules multiple character dialogue cues in natural speaki
   assert.ok(plan.dialogueCueSheet.every(cue => cue.sceneId === "station-conversation"));
 });
 
+test("Animated Film timeline has a hard dependency on every scene Animation render", () => {
+  const operations = normalizeStudioOperationDependencies([
+    { studioId: "film", operation: "create_timeline", parameters: { prompt: "Create an animated short film about a fox." } },
+    { studioId: "animation", operation: "create_animation", parameters: { sceneId: "fox-arrives" } },
+    { studioId: "animation", operation: "create_animation", parameters: { sceneId: "fox-finds-home" } }
+  ]);
+  const film = operations.find(item => item.studioId === "film");
+  assert.ok(film.dependsOn.includes("animation:create_animation"));
+  const ordered = orderStudioOperations(operations);
+  const filmIndex = ordered.findIndex(item => item.studioId === "film");
+  assert.ok(ordered.slice(0, filmIndex).filter(item => item.studioId === "animation").length === 2);
+  assert.throws(() => normalizeStudioOperationDependencies([
+    { studioId: "film", operation: "create_timeline", parameters: { prompt: "Create an animated short film." } }
+  ]), /no scene-specific Animation create_animation operations/);
+  const ordinaryFilm = normalizeStudioOperationDependencies([
+    { studioId: "film", operation: "create_timeline", parameters: { prompt: "Edit a live-action travel film." } }
+  ])[0];
+  assert.ok(!ordinaryFilm.dependsOn.includes("animation:create_animation"));
+});
+
 test("Animated Film plans require real scene-specific Animation video handoffs, not camera moves over stills", async () => {
   const engine = await read("../src/studios/StudioEngine.js");
   const animation = await read("../src/studios/AnimationProductionWorkspace.jsx");
