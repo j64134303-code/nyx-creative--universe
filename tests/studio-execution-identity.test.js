@@ -247,7 +247,8 @@ test("NYX execution supervisor retries only explicit pre-side-effect transient f
  assert.match(workspace, /queue\.operations\.splice\(queue\.nextIndex, 0, retryOperation\)/);
  assert.match(workspace, /-retry-/);
  assert.match(supervisor, /MAX_SAFE_AUTOMATIC_RETRIES = 1/);
- assert.match(supervisor, /sideEffectsStarted !== false/);
+ assert.match(supervisor, /canSafelyReplayStudioFailure/);
+ assert.match(supervisor, /sideEffectsStarted === false/);
  assert.match(supervisor, /SAFE_PRE_SIDE_EFFECT_FAILURES/);
 });
 
