@@ -7,7 +7,7 @@ const read = path => readFile(new URL(path, import.meta.url), "utf8");
 test("Audio sound-effect jobs complete the queue only after the saved asset is registered", async () => {
   const audio = await read("../src/studios/AudioProductionWorkspace.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(audio, /onOperationCompleted\?\.\(\{studioId:"audio",operation:op\.operation\}\)/);
+  assert.match(audio, /onOperationCompleted\?\.\(\{studioId:"audio",operation:op\.operation,executionId:execution\.id\}\)/);
   assert.match(audio, /await confirmStudioAssetHandoff\(onProjectSaved, asset,execution\.id\)/);
   assert.match(audio, /onOperationCompleted\]\);/);
   assert.match(workspace, /<AudioProductionWorkspace[\s\S]*?onOperationCompleted=\{result => handleStudioOperationCompleted\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
