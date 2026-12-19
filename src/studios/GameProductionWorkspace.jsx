@@ -136,7 +136,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
      setTitle(savedName.toLowerCase().endsWith(".html")?savedName.slice(0,-5):savedName);
      setPreviewHtml(source);setPreview(true);
      setStatus("Saved game opened in the preview. Play through it to check the controls and gameplay; automated gameplay assertions are not available yet.");
-     onOperationCompleted?.({studioId:"games",operation:"test_game"});
+     onOperationCompleted?.({studioId:"games",operation:"test_game",executionId:execution.id});
     }catch(err){setError(err.message||"NYX could not open the saved game for testing.");onOperationFailed?.({studioId:"games",operation:"test_game",error:err.message||"Saved game test failed.",message:"Games Studio could not open the saved playable project. Independent stages will continue; dependent stages will be skipped."});}
     finally{setBusy(false);}
    })();
