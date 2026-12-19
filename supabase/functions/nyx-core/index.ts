@@ -8419,11 +8419,28 @@ async function handleFilmNarrationRequest(request: Request, body: Record<string,
   const suppliedDialogue = Array.isArray(body.dialogueCues) ? body.dialogueCues
     .filter((item: unknown) => isPlainObject(item) && typeof item.text === "string" && safeString(item.text, 200).length > 0)
     .slice(0, 8) as Array<Record<string, unknown>> : [];
+  const dialogueVoiceByCharacter = new Map<string, string>();
+  const resolveDialogueVoice = (cue: Record<string, unknown>) => {
+    const explicit = safeString(cue.voice, 20).toLowerCase();
+    if (allowedVoices.includes(explicit)) return explicit;
+    const characterKey = safeString(cue.characterId || cue.characterName || cue.speaker, 80).toLowerCase() || "unnamed-character";
+    const assigned = dialogueVoiceByCharacter.get(characterKey);
+    if (assigned) return assigned;
+    const voiceDescription = safeString(cue.voiceDescription, 120).toLowerCase();
+    const pool = /female|woman|feminine|soprano|mezzo|alto/.test(voiceDescription)
+      ? ["hannah", "diana"]
+      : /male|man|masculine|baritone|tenor/.test(voiceDescription)
+        ? ["daniel", "austin", "troy"]
+        : ["hannah", "daniel", "diana", "austin", "troy"];
+    const stableHash = [...characterKey].reduce((sum, character) => sum + character.charCodeAt(0), 0);
+    const voice = pool[stableHash % pool.length];
+    dialogueVoiceByCharacter.set(characterKey, voice);
+    return voice;
+  };
   const dialogueUnits = suppliedDialogue.map((cue, index) => ({
+    characterId: safeString(cue.characterId || cue.characterName || cue.speaker, 80),
     speaker: safeString(cue.characterName || cue.speaker, 80) || "Character " + (index + 1),
-    voice: allowedVoices.includes(safeString(cue.voice, 20).toLowerCase())
-      ? safeString(cue.voice, 20).toLowerCase()
-      : (index % 2 === 0 ? "hannah" : "daniel"),
+    voice: resolveDialogueVoice(cue),
     text: safeString(cue.text, 200),
     startSeconds: Math.max(0, Math.min(86400, Number(cue.startSeconds) || 0)),
     direction: safeString(cue.emotion || cue.direction || direction, 24) || direction
