@@ -149,3 +149,13 @@ test("planner canonicalizes natural studio names and music-composition action sy
  assert.match(validator, /operation\.operation = operationName/);
  assert.match(validator, /rawStudioId \|\| "missing studio"/);
 });
+
+
+test("Music stem export is folded into the registered Music arrangement executor", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ assert.match(core, /function foldMusicStemExportIntoArrangement/);
+ assert.match(core, /normalizeNYXPlannerOperationName\("music", String\(operation\.operation \|\| ""\)\) === "create_beat"/);
+ assert.match(core, /musicOperation\.parameters = \{ \.\.\.parameters, arrangement: true, mode: "instrumental_arrangement" \}/);
+ assert.match(core, /studioId === "audio" && stemExportActions\.has\(action\)/);
+ assert.match(core, /foldMusicStemExportIntoArrangement\(plan\);[\s\S]{0,250}normalizePlannerStudioAssignments\(plan\);/);
+});
