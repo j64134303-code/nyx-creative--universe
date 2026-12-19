@@ -1443,7 +1443,7 @@ test("Every auto-directed film starts music and scene-audio discovery by default
   assert.match(editor, /audioSearchBrief/);
   assert.match(editor, /scene-matched sound effects and field recordings/);
   assert.match(editor, /composeOriginalFallback/);
-  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, approvedPrompt\)/);
+  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, generatedPrompt \|\| prompt\)/);
   assert.match(workspace, /autoAudioWithEdit: true/);
   assert.match(workspace, /Automatically complete the sound design for the newly saved AI-generated video/);
 });
@@ -1457,7 +1457,7 @@ test("Saved AI video is scoped into its own edit while audio preparation continu
   assert.match(editor, /!autoCommand\.autoAudioWithEdit/);
   assert.match(workspace, /autoAudioWithEdit: true/);
   assert.match(workspace, /sourceAssetIds: \[savedAsset\.id\]/);
-  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, approvedPrompt\)/);
+  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, generatedPrompt \|\| prompt\)/);
 });
 
 test("Film export refuses a silent or missing soundtrack when automatic sound design is required", async () => {
