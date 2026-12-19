@@ -131,3 +131,21 @@ test("NYX planner rejects inconsistent studio assignments and accidental product
  assert.match(guard, /conversational or clarification response cannot start production/);
  assert.ok(core.includes("assertNYXPlannerConsistency(plan)"));
 });
+
+test("planner canonicalizes natural studio names and music-composition action synonyms before executor validation", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function normalizeNYXPlannerStudioId");
+ const end = core.indexOf("function validateNYXStructuredOutput", start);
+ const normalizers = core.slice(start, end);
+ assert.match(normalizers, /musicproductionstudio: "music"/);
+ for (const alias of ["composeinstrumental", "createinstrumental", "createinstrumentaltrack", "arrangemusic", "makebeat", "producebeat", "generatebeat"]) {
+  assert.ok(normalizers.includes(alias + ": \"create_beat\""), "missing music operation alias " + alias);
+ }
+ const validatorStart = core.indexOf("function assertStructuredPlannerEnvelope");
+ const validatorEnd = core.indexOf("function assertNYXPlannerConsistency", validatorStart);
+ const validator = core.slice(validatorStart, validatorEnd);
+ assert.match(validator, /normalizeNYXPlannerStudioId\(rawStudioId\)/);
+ assert.match(validator, /operation\.studioId = studioId/);
+ assert.match(validator, /operation\.operation = operationName/);
+ assert.match(validator, /rawStudioId \|\| "missing studio"/);
+});
