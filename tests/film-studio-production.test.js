@@ -2526,3 +2526,57 @@ test("Film soundscape recognises ordinary words for a low drone or hum", async (
   assert.ok(composer.includes("/\\b(tone|hum|drone|low background)\\b/i"));
   assert.ok(!composer.includes("/\\\\b(tone|hum|drone|low background)"));
 });
+
+
+test("Film director emits a shared production bible, shot continuity and timed cue sheets", () => {
+  const plan = buildDirectedFilmScenePlan({
+    title: "The Letters",
+    prompt: "A suspenseful animated short about a woman finding letters outside her door.",
+    targetDuration: 60,
+    aspectRatio: "9:16",
+    visualStyle: "cinematic hand-painted animation",
+    characterBible: [{
+      id: "mara",
+      name: "Mara",
+      appearance: "young woman with a short black bob, amber eyes and a small scar on her left cheek",
+      wardrobe: "dark green cardigan and cream shirt",
+      wardrobeColor: "#334455",
+      voiceDescription: "quiet, restrained alto"
+    }],
+    locationBible: [{ id: "apartment-hall", name: "Apartment hallway", description: "narrow old hallway with a brass door" }],
+    propBible: [{ id: "letter", name: "Folded letter", description: "cream paper sealed with dark red wax" }],
+    scenePlan: [
+      { id: "door", title: "The first letter", durationSeconds: 20, location: "Apartment hallway", shotType: "wide", cameraMovement: "slow push-in", cameraLens: "35mm", framing: "door centred, Mara in foreground", lighting: "cold corridor practicals", props: ["Folded letter"], characters: [{ name: "Mara", action: "notices the letter and freezes", emotion: "uneasy", dialogue: "Not again." }], soundCues: ["distant elevator bell", "paper sliding across floor"] },
+      { id: "reveal", title: "The handwriting", durationSeconds: 40, location: "Apartment hallway", shotType: "close-up", cameraMovement: "restrained push-in", cameraLens: "85mm", framing: "letter fills foreground, Mara soft behind it", lighting: "cold side light", props: ["Folded letter"], characters: [{ name: "Mara", action: "opens the letter with trembling fingers", emotion: "fearful" }] }
+    ]
+  });
+  const result = validateDirectedFilmScenePlan(plan);
+  assert.equal(result.valid, true, result.errors.join("; "));
+  assert.equal(plan.version, 2);
+  assert.equal(plan.productionBible.characterBible[0].wardrobeColor, "#334455");
+  assert.equal(plan.scenes[1].characters[0].wardrobeColor, "#334455");
+  assert.equal(plan.scenes[0].shotId, "S01-A");
+  assert.equal(plan.scenes[1].startSeconds, 20);
+  assert.equal(plan.scenes[1].endSeconds, 60);
+  assert.equal(plan.scenes[0].cameraLens, "35mm");
+  assert.equal(plan.scenes[0].props[0], "Folded letter");
+  assert.equal(plan.scenes[0].soundCues.length, 2);
+  assert.equal(plan.dialogueCueSheet[0].characterName, "Mara");
+  assert.equal(plan.soundCueSheet.length, 2);
+  assert.ok(plan.productionBible.continuityRules.length >= 4);
+});
+
+test("Film director rejects discontinuous scene timecodes and missing continuity direction", () => {
+  const plan = buildDirectedFilmScenePlan({ targetDuration: 20, prompt: "A short mystery" });
+  plan.scenes[1].startSeconds = 0;
+  const result = validateDirectedFilmScenePlan(plan);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => /timecodes must be continuous/.test(error)));
+});
+
+test("Film scene assets persist the full director manifest for later animation and edit stages", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  for (const field of ["storyPurpose: scene.storyPurpose", "shotId: scene.shotId", "cameraLens: scene.cameraLens", "framing: scene.framing", "screenDirection: scene.screenDirection", "soundCues: scene.soundCues", "transitionIn: scene.transitionIn", "transitionOut: scene.transitionOut", "productionBible: scenePlan.productionBible", "directorManifestVersion: scenePlan.version"]) {
+    assert.ok(editor.includes(field), "missing persisted director field: " + field);
+  }
+});
