@@ -7940,7 +7940,11 @@ async function handleEngineStatusRequest(request: Request): Promise<Response> {
 async function handleConversationIntentRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
   const corsHeaders = getCorsHeaders(request.headers.get("origin"));
   await authenticateRequest(request);
-  if (safeString(body.studioId, 40) !== "film") throw new Error("Conversation intent classification is scoped to Film & Video.");
+  const requestedStudioId = safeString(body.studioId, 40);
+  const studioName = requestedStudioId === "universal"
+    ? "NYX universal workspace"
+    : STUDIOS.find(studio => studio.id === requestedStudioId)?.name || "";
+  if (!studioName) throw new Error("A valid NYX studio is required for conversation understanding.");
   const message = safeString(body.message, 2_000).trim();
   if (!message) throw new Error("A current creator message is required.");
   const history = Array.isArray(body.history) ? body.history.slice(-10).map((item: unknown) => {
@@ -7951,12 +7955,13 @@ async function handleConversationIntentRequest(request: Request, body: Record<st
   const activeWorkflow = isPlainObject(body.activeWorkflow) ? body.activeWorkflow : {};
   const messages: NYXProviderMessage[] = [
     { role: "system", content: [
-      "Classify the creator's CURRENT conversational intent in an ongoing Film & Video workspace.",
-      "Use conversational meaning, recent dialogue and active workflow state, not fixed keywords or phrase lists.",
+      `Classify the creator's CURRENT conversational intent in an ongoing ${studioName} conversation.`,
+      "Interpret natural language, context, recent dialogue and actual workflow state. Never depend on keywords, fixed phrases or command wording.",
       "Return JSON only: {intent: approve|continue|revise|clarify|cancel|question|new_request|unclear, confidence: number, reason: short string}.",
-      "approve means clear authorization of the exact pending video estimate shown. Questions, uncertainty, conditions, edits or ambiguous replies are NOT approval.",
-      "continue means the creator wants NYX to continue the existing unfinished/saved production, not create a new project or restart planning.",
-      "revise means change existing work; clarify means request information; cancel means stop; question means answer only; new_request means distinct task.",
+      "approve means clear authorization of an exact pending paid action that was explicitly presented for approval. Questions, uncertainty, conditions, edits or ambiguous replies are NOT approval.",
+      "continue means resume the existing unfinished or saved production in this project, not create a new project or restart planning.",
+      "revise means change existing work; clarify means request missing information; cancel means stop; question means answer only; new_request means a distinct task.",
+      "A request to explain, compare or discuss something is not automatically permission to create it. A request to create, make, build, write, record, edit or finish something is an execution request when its meaning is clear.",
       "When uncertain, return unclear with confidence below 0.8. Never infer spending approval from politeness or vague acknowledgement."
     ].join("\n") },
     ...history,
@@ -7964,9 +7969,11 @@ async function handleConversationIntentRequest(request: Request, body: Record<st
       currentMessage: message,
       activeWorkflow: {
         hasPendingVideoEstimate: activeWorkflow.hasPendingVideoEstimate === true,
+        hasPendingPaidApproval: activeWorkflow.hasPendingPaidApproval === true || activeWorkflow.hasPendingVideoEstimate === true,
         videoEstimate: activeWorkflow.videoEstimate ?? null,
         hasActiveProject: activeWorkflow.hasActiveProject === true,
-        hasUnfinishedFilmRun: activeWorkflow.hasUnfinishedFilmRun === true
+        hasUnfinishedRun: activeWorkflow.hasUnfinishedRun === true || activeWorkflow.hasUnfinishedFilmRun === true,
+        activeOperation: safeString(activeWorkflow.activeOperation, 120)
       },
       task: "Classify only the current message in its context."
     }) }
@@ -7977,7 +7984,8 @@ async function handleConversationIntentRequest(request: Request, body: Record<st
   const allowed = new Set(["approve", "continue", "revise", "clarify", "cancel", "question", "new_request", "unclear"]);
   const intent = typeof parsed.intent === "string" && allowed.has(parsed.intent) ? parsed.intent : "unclear";
   const confidence = Math.max(0, Math.min(1, Number(parsed.confidence) || 0));
-  const safeIntent = intent === "approve" && activeWorkflow.hasPendingVideoEstimate !== true ? "unclear" : intent;
+  const hasPendingPaidApproval = activeWorkflow.hasPendingPaidApproval === true || activeWorkflow.hasPendingVideoEstimate === true;
+  const safeIntent = intent === "approve" && !hasPendingPaidApproval ? "unclear" : intent;
   return new Response(JSON.stringify({ success: true, intent: { intent: safeIntent, confidence, reason: safeString(parsed.reason, 180) }, provider: result.provider }), {
     status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" }
   });
