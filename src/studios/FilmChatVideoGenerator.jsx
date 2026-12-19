@@ -56,7 +56,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
     if (request?.mode !== "ai-generation" || !request?.id || !request?.prompt) return;
     try {
       const nextPrompt = String(request.prompt);
-      const nextRatio = /\b(landscape|horizontal|16:9)\b/i.test(nextPrompt) ? "16:9" : "9:16";
+      const nextRatio = request.aspectRatio === "16:9" || request.aspectRatio === "1280:720" || /\b(landscape|horizontal|16:9)\b/i.test(nextPrompt) ? "16:9" : "9:16";
       const nextQueue = buildFilmVideoSceneQueue({
         prompt: nextPrompt,
         scenePlan: request.scenePlan,
