@@ -2,16 +2,16 @@ import React, { useEffect, useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { getStudio } from "./StudioRegistry";
-import BookProductionWorkspace from "./BookProductionWorkspace";
-import AudiobookProductionWorkspace from "./AudiobookProductionWorkspace";
-import BeatMakerWorkspace from "./BeatMakerWorkspace";
-import GameProductionWorkspace from "./GameProductionWorkspace";
-import VoiceProductionWorkspace from "./VoiceProductionWorkspace";
-import ResearchProductionWorkspace from "./ResearchProductionWorkspace";
-import AudioProductionWorkspace from "./AudioProductionWorkspace";
-import AnimationProductionWorkspace from "./AnimationProductionWorkspace";
-import MarketingProductionWorkspace from "./MarketingProductionWorkspace";
-import ComedyProductionWorkspace from "./ComedyProductionWorkspace";
+const BookProductionWorkspace = React.lazy(() => import("./BookProductionWorkspace"));
+const AudiobookProductionWorkspace = React.lazy(() => import("./AudiobookProductionWorkspace"));
+const BeatMakerWorkspace = React.lazy(() => import("./BeatMakerWorkspace"));
+const GameProductionWorkspace = React.lazy(() => import("./GameProductionWorkspace"));
+const VoiceProductionWorkspace = React.lazy(() => import("./VoiceProductionWorkspace"));
+const ResearchProductionWorkspace = React.lazy(() => import("./ResearchProductionWorkspace"));
+const AudioProductionWorkspace = React.lazy(() => import("./AudioProductionWorkspace"));
+const AnimationProductionWorkspace = React.lazy(() => import("./AnimationProductionWorkspace"));
+const MarketingProductionWorkspace = React.lazy(() => import("./MarketingProductionWorkspace"));
+const ComedyProductionWorkspace = React.lazy(() => import("./ComedyProductionWorkspace"));
 import StudioDocumentWorkspace from "./StudioDocumentWorkspace";
 import { routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "./FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, isStudioDocumentOperation } from "./StudioExecutionPipeline.js";
@@ -149,7 +149,7 @@ import {
 import { deleteProjectAsset, importResearchMedia, verifyResearchMediaPlayback, listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import "./studios.css";
 import MessageContent from "../components/MessageContent";
-import FilmTimelineEditor from "./FilmTimelineEditor";
+const FilmTimelineEditor = React.lazy(() => import("./FilmTimelineEditor"));
 import FilmChatVideoGenerator from "./FilmChatVideoGenerator";
 import FilmContinuityManager from "./FilmContinuityManager";
 import { generateCharacterReference } from "./CharacterCreationEngine";
@@ -4026,7 +4026,7 @@ export default function StudioWorkspace({
                 setProjectAssets(latest);
               }} /></FilmWorkspaceErrorBoundary>
               <FilmWorkspaceErrorBoundary label="Timeline editor">
-              <FilmTimelineEditor
+              <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><FilmTimelineEditor
                 assets={projectAssets}
                 assetsReady={!assetsLoading}
                 projectId={studioExecution?.projectId || projectId}
@@ -4231,49 +4231,49 @@ export default function StudioWorkspace({
                     }
                   }
                 }}
-              />
+              /></React.Suspense>
               </FilmWorkspaceErrorBoundary>
             </div>
           </details>
         )}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "books") && <BookProductionWorkspace
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "books") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><BookProductionWorkspace
           execution={{...studioExecution, studioId: "books"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "audiobooks") && <AudiobookProductionWorkspace
+        /></React.Suspense>}
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "audiobooks") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><AudiobookProductionWorkspace
           execution={{...studioExecution, studioId: "audiobooks"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "music") && <BeatMakerWorkspace
+        /></React.Suspense>}
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "music") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><BeatMakerWorkspace
           execution={{...studioExecution, studioId: "music"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "games") && <GameProductionWorkspace
+        /></React.Suspense>}
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "games") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><GameProductionWorkspace
           execution={{...studioExecution, studioId: "games"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "voice") && <VoiceProductionWorkspace
+        /></React.Suspense>}
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "voice") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><VoiceProductionWorkspace
           execution={{...studioExecution, studioId: "voice"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
+        /></React.Suspense>}
         <details className="nyx-universal-research" open={researchPanelOpen || studioId === "research" || Boolean(studioExecution && hasStudioExecutionOperation(studioExecution, "research"))} onToggle={event => setResearchPanelOpen(event.currentTarget.open)}>
           <summary>{studio.name} Research & Production Intelligence</summary>
-          <ResearchProductionWorkspace
+          <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><ResearchProductionWorkspace
             execution={studioExecution && hasStudioExecutionOperation(studioExecution, "research") ? { ...studioExecution, studioId: "research" } : null}
             studioId="research"
             requestingStudioId={studioExecution?.requestingStudioId || studioId}
@@ -4292,34 +4292,34 @@ export default function StudioWorkspace({
             }}
             onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.studioId === "research" ? studioExecution.id : null })}
             onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.studioId === "research" ? studioExecution.id : null })}
-          />
+          /></React.Suspense>
         </details>
-        {(studioId === "audio" || (studioExecution && hasStudioExecutionOperation(studioExecution, "audio"))) && <AudioProductionWorkspace
+        {(studioId === "audio" || (studioExecution && hasStudioExecutionOperation(studioExecution, "audio"))) && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><AudioProductionWorkspace
           execution={studioExecution && hasStudioExecutionOperation(studioExecution, "audio") ? {...studioExecution, studioId: "audio"} : null}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "animation") && <AnimationProductionWorkspace
+        /></React.Suspense>}
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "animation") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><AnimationProductionWorkspace
           execution={{...studioExecution, studioId: "animation"}}
           projectId={studioExecution?.projectId || projectId}
           projectAssets={projectAssets}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "marketing") && <MarketingProductionWorkspace
+        /></React.Suspense>}
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "marketing") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><MarketingProductionWorkspace
           execution={{...studioExecution, studioId: "marketing"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "comedy") && <ComedyProductionWorkspace
+        /></React.Suspense>}
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "comedy") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><ComedyProductionWorkspace
           execution={{...studioExecution, studioId: "comedy"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        />}
+        /></React.Suspense>}
         {studioExecution && isStudioDocumentOperation(studioExecution.plan?.operations?.[0]) && <StudioDocumentWorkspace
           execution={studioExecution}
           projectId={studioExecution?.projectId || projectId}
