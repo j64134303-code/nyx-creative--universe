@@ -17,3 +17,31 @@ test("runner goals remain reachable by jumping and other modes retain keyboard/t
  assert.match(html,/jumpQueued=true/);
  assert.match(html,/data-key="TouchUp"/);
 });
+
+
+test("game artifact quality accepts interactive branching stories as well as canvas games", async () => {
+ const { inspectStudioArtifactFile } = await import("../src/studios/StudioArtifactQuality.js");
+ const { createGameAdaptationHtml } = await import("../src/studios/GameAdaptationEngine.js");
+ const makeFile = html => {
+   const file = new Blob([html], { type: "text/html;charset=utf-8" });
+   Object.defineProperty(file, "name", { value: "test-game.html" });
+   return file;
+ };
+ const narrative = createGameAdaptationHtml({
+   title: "The Missing Letter",
+   scenes: [
+     { id: "start", chapter: "1", heading: "The Station", body: "A letter lies on the bench.", objective: "Inspect it.", choices: [{ label: "Read it", next: "end", result: "The truth is revealed." }] },
+     { id: "end", chapter: "2", heading: "The Truth", body: "The mystery is solved.", objective: "Finish the case.", choices: [], ending: true }
+   ],
+   startSceneId: "start"
+ });
+ const narrativeResult = await inspectStudioArtifactFile(makeFile(narrative), "games", {});
+ assert.equal(narrativeResult.valid, true, narrativeResult.errors?.join(", "));
+ assert.equal(narrativeResult.evidence.gameType, "branching-narrative");
+ const canvasResult = await inspectStudioArtifactFile(makeFile(createGameHtml({ mode: "platformer" })), "games", {});
+ assert.equal(canvasResult.valid, true, canvasResult.errors?.join(", "));
+ assert.equal(canvasResult.evidence.gameType, "canvas");
+ const staticResult = await inspectStudioArtifactFile(makeFile("<!doctype html><html><body><h1>Game</h1><p>No controls</p></body></html>"), "games", {});
+ assert.equal(staticResult.valid, false);
+ assert.ok(staticResult.errors.includes("game_entrypoint_or_controls_missing"));
+});
