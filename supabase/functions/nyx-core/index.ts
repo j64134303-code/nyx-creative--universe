@@ -7301,6 +7301,34 @@ async function handleRunwayVideoAction(
       }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    if (action === "video_estimate_batch") {
+      const durations = Array.isArray(body.durations) ? body.durations.map(Number) : [];
+      if (!durations.length || durations.length > 40 ||
+          durations.some(duration => !Number.isInteger(duration) || duration < 3 || duration > 30)) {
+        throw new Error("A film estimate requires between 1 and 40 directed shots, each 3 to 30 seconds long.");
+      }
+      const sceneEstimates = durations.map((duration, index) => ({
+        index,
+        duration,
+        estimatedCredits: runwayVideoEstimate(duration)
+      }));
+      const estimatedCredits = sceneEstimates.reduce((sum, scene) => sum + scene.estimatedCredits, 0);
+      return new Response(JSON.stringify({
+        success: true,
+        requiresConfirmation: true,
+        model: "kling_4",
+        resolution: "720p",
+        shotCount: sceneEstimates.length,
+        totalDurationSeconds: durations.reduce((sum, duration) => sum + duration, 0),
+        sceneEstimates,
+        estimatedCredits,
+        message: "Review the total cost for every directed shot. NYX will not submit any paid generation until you approve the full film estimate."
+      }), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      });
+    }
+
     if (action === "video_generate") {
       const prompt = typeof body.promptText === "string" ? body.promptText.trim() : "";
       const duration = Number(body.duration ?? 5);
