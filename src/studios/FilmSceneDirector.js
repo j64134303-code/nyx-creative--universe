@@ -80,6 +80,21 @@ export function buildDirectedFilmScenePlan(command = {}) {
           : Array.isArray(command.storyboard) ? command.storyboard
             : Array.isArray(command.storyboard?.scenes) ? command.storyboard.scenes : [];
   if (command.requireStorySpecificPlan === true && !supplied.length) throw new Error("NYX’s director did not return a story-specific scene plan for this film. No generic template will be substituted.");
+  if (command.requireStorySpecificPlan === true) {
+    const requiredSceneFields = ["title", "storyPurpose", "description", "shotType", "cameraMovement", "cameraLens", "framing", "lighting"];
+    const incomplete = supplied.map((scene, index) => {
+      const missing = requiredSceneFields.filter(field => !clean(scene?.[field], field === "description" ? 40 : 8));
+      if (!(Number(scene?.durationSeconds ?? scene?.duration) > 0)) missing.push("durationSeconds");
+      const cast = asList(scene?.characters || scene?.cast);
+      cast.forEach((character, characterIndex) => {
+        if (!clean(character?.id || character?.characterId || character?.name, 2)) missing.push("characters[" + characterIndex + "].identity");
+        if (!clean(character?.action, 3)) missing.push("characters[" + characterIndex + "].action");
+        if (!clean(character?.emotion, 3)) missing.push("characters[" + characterIndex + "].emotion");
+      });
+      return missing.length ? "Scene " + (index + 1) + ": " + [...new Set(missing)].join(", ") : "";
+    }).filter(Boolean);
+    if (incomplete.length) throw new Error("NYX’s director returned an incomplete story-specific plan. It must direct every scene instead of filling gaps with a sample template. " + incomplete.slice(0, 5).join("; "));
+  }
   const rawScenes = supplied.length ? supplied.slice(0, 500) : DEFAULT_BEATS;
   const suppliedCharacterBible = Array.isArray(characterBibleInput) ? characterBibleInput : Object.values(characterBibleInput || {});
   const fallbackCharacters = suppliedCharacterBible.length ? suppliedCharacterBible : [{ id: "lead-character", name: "Lead character", appearance: "Consistent lead character", wardrobeColor: "#62516f" }];
