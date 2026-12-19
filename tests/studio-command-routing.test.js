@@ -485,14 +485,16 @@ test("multi-artifact Music and Books operations wait for every saved file before
  assert.match(books,/onOperationCompleted\?\.\(\{studioId:"books",operation:operation\.operation\}\)/);
 });
 
-test("explicit continuation resumes saved runs across studios instead of invoking a new planner run",()=>{
- assert.match(workspace,/const explicitResumeRequest = \(/);
- assert.match(workspace,/studioId === "film" && \(shortContinuationAcknowledgement \|\| affirmativeContinuation\)/);
+test("semantic continuation resumes saved Film runs instead of invoking a new planner run",()=>{
+ assert.match(workspace,/const explicitResumeRequest = !universalMode && studioId === "film"/);
+ assert.match(workspace,/conversationalIntent\?\.intent === "continue"/);
  assert.match(workspace,/resolveRecoverableProjectRun/);
  assert.match(workspace,/conversationId: activeConversationId/);
  assert.match(workspace,/NYX did not create a new run/);
  assert.match(workspace,/if \(explicitResumeRequest\)/);
+ assert.doesNotMatch(workspace,/shortContinuationAcknowledgement|affirmativeContinuation/);
 });
+
 test("unverified MP4 completion text cannot become a narration script",()=>{
  assert.match(workspace,/function isUsableNarrationScript\(value\)/);
  assert.match(workspace,/playback verified/);
