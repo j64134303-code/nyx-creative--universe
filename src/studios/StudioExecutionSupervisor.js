@@ -137,6 +137,49 @@ export function buildStudioSupervisorSnapshot(queue = {}) {
       operation: row.operation,
       executionId: row.executionId
     })),
-    operations: rows
+    operations: rows,
+    adaptationHistory: Array.isArray(queue.adaptationHistory) ? queue.adaptationHistory.slice(-20) : []
+  };
+}
+
+
+/**
+ * Deterministic feedback decision after a real operation failure.
+ * Required dependencies are followed transitively; optional handoffs never
+ * block independent work. This does not invent replacement operations.
+ */
+export function buildStudioAdaptationDecision(queue = {}, failedOperation = {}, failureEvidence = {}) {
+  const operations = Array.isArray(queue.operations) ? queue.operations : [];
+  const keyOf = operation => String(operation?.studioId || "") + ":" + String(operation?.operation || "");
+  const failedKeys = new Set([keyOf(failedOperation)]);
+  const matches = (operation, dependency) => {
+    const parts = String(dependency || "").split(":", 2);
+    return parts[1] ? operation?.studioId === parts[0] && operation?.operation === parts[1] : operation?.studioId === parts[0];
+  };
+  const blockedKeys = new Set();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const operation of operations) {
+      const key = keyOf(operation);
+      if (failedKeys.has(key) || blockedKeys.has(key)) continue;
+      const dependencies = Array.isArray(operation?.dependsOn) ? operation.dependsOn : [];
+      const blockedBy = dependencies.some(dependency => operations.some(candidate =>
+        (failedKeys.has(keyOf(candidate)) || blockedKeys.has(keyOf(candidate))) && matches(candidate, dependency)
+      ));
+      if (blockedBy) { blockedKeys.add(key); changed = true; }
+    }
+  }
+  const pending = operations.filter(operation => (operation?.ledgerState?.status || "planned") === "planned" && keyOf(operation) !== keyOf(failedOperation));
+  return {
+    schemaVersion: 1,
+    decision: "continue_independent_block_dependents",
+    failedOperation: keyOf(failedOperation),
+    failureCode: String(failureEvidence.errorCode || "unspecified_studio_failure"),
+    safeToReplay: failureEvidence.safeToReplay === true,
+    blockedOperations: pending.filter(operation => blockedKeys.has(keyOf(operation))).map(keyOf),
+    continuingOperations: pending.filter(operation => !blockedKeys.has(keyOf(operation))).map(keyOf),
+    replacementOperations: [],
+    note: "No replacement work was invented; only already-approved independent operations may continue."
   };
 }
