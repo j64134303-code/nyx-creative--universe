@@ -76,7 +76,7 @@ function resolveSceneDuration(rawScenes, supplied, targetDuration) {
  * image, animation, audio and edit stages receive the same canon.
  */
 export function buildDirectedFilmScenePlan(command = {}) {
-  const targetDuration = clamp(command.targetDuration || 60, 1, 3600);
+  const targetDuration = clamp(command.targetDuration || 60, 1, 86400);
   const characterBibleInput = command.characterBible || command.characters || {};
   const supplied = Array.isArray(command.scenePlan) ? command.scenePlan
     : Array.isArray(command.scenePlan?.scenes) ? command.scenePlan.scenes
