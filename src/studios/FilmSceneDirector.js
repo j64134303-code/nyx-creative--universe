@@ -37,13 +37,16 @@ const DEFAULT_BEATS = [
 
 function normalizeBibleEntries(value, fallback = []) {
   const entries = Array.isArray(value) ? value : value && typeof value === "object" ? Object.values(value) : fallback;
-  return entries.filter(Boolean).slice(0, 64).map((entry, index) => ({
-    id: clean(entry.id || entry.name || entry.title || "entry-" + (index + 1), 100),
-    name: clean(entry.name || entry.title || entry.id || "Entry " + (index + 1), 120),
-    description: clean(entry.visualDescription || entry.appearance || entry.description || entry.notes || "", 500),
-    referenceAssetId: clean(entry.referenceAssetId || entry.identityReferenceId || "", 120),
-    color: /^#[0-9a-f]{6}$/i.test(entry.color || entry.wardrobeColor || "") ? (entry.color || entry.wardrobeColor) : ""
-  }));
+  return entries.filter(Boolean).slice(0, 64).map((entry, index) => {
+    const item = typeof entry === "string" ? { name: entry, description: entry } : entry;
+    return {
+      id: clean(item.id || item.name || item.title || "entry-" + (index + 1), 100),
+      name: clean(item.name || item.title || item.id || "Entry " + (index + 1), 120),
+      description: clean(item.visualDescription || item.appearance || item.description || item.notes || "", 500),
+      referenceAssetId: clean(item.referenceAssetId || item.identityReferenceId || "", 120),
+      color: /^#[0-9a-f]{6}$/i.test(item.color || item.wardrobeColor || "") ? (item.color || item.wardrobeColor) : ""
+    };
+  });
 }
 
 function resolveSceneDuration(rawScenes, supplied, targetDuration) {
