@@ -1457,6 +1457,12 @@ export default function StudioWorkspace({
       setFilmVideoRequest(null);
       setProjectAssets([]);
       setAssetError("");
+      setActiveConversationId(null);
+      setConversationType("conversation");
+      setConversationTitle("");
+      setContextDraft("");
+      setMessages([]);
+      setMessage("");
       setProjects(items => [project, ...items.filter(item => item.id !== project.id)]);
       setProjectId(project.id);
       try { localStorage.setItem("nyx-active-project-id", project.id); } catch {}
