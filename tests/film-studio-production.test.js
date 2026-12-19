@@ -74,6 +74,11 @@ test("the Film video queue hands every saved shot to the editor in directed orde
   assert.match(workspace, /scenePlan: videoScenePlan/);
   assert.match(workspace, /INTERNAL FILM DIRECTOR PASS/);
   assert.match(workspace, /directorPass\.executionPlan\?\.operations/);
+  assert.match(workspace, /directorResponseText = String\(directorPass\.response \|\| ""\)/);
+  assert.match(workspace, /directorJsonCandidates/);
+  assert.match(workspace, /JSON\.parse\(candidate\)/);
+  assert.match(workspace, /directorResponsePlan\?\.operations/);
+  assert.match(workspace, /Return ONLY valid JSON/);
   assert.match(workspace, /No provider credits were spent/);
   assert.match(workspace, /never ask the creator to write a shot list/);
   assert.match(workspace, /sourceAssetIds/);
