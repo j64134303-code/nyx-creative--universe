@@ -143,6 +143,7 @@ test("Long Film creation cannot silently fall back to a generic scene template",
     prompt: "Create a 60-second original narrative film."
   }), /No generic template will be substituted/);
   assert.throws(() => buildDirectedFilmScenePlan({ requireStorySpecificPlan: true, targetDuration: 15, scenePlan: [{ title: "A scene", durationSeconds: 15 }], prompt: "Create a 15-second original short." }), /incomplete story-specific plan/, "an incomplete short-film plan must not receive generic shot defaults");
+  assert.throws(() => buildDirectedFilmScenePlan({ requireStorySpecificPlan: true, targetDuration: 15, scenePlan: [{ title: "A scene", storyPurpose: "Introduce the hero", description: "A hero enters a quiet courtyard.", shotType: "wide", cameraMovement: "slow push-in", cameraLens: "35mm", framing: "Hero enters from frame left.", lighting: "soft morning side light", durationSeconds: 15, characters: [{ id: "hero", name: "Hero", action: "walks into the courtyard", emotion: "cautious curiosity" }] }], prompt: "Create a 15-second original short." }), /visual identity canon/, "cast members need actual identity details, not just names");
   assert.throws(() => buildDirectedFilmScenePlan({ requireStorySpecificPlan: true, targetDuration: 15, prompt: "Create a 15-second original short." }), /No generic template will be substituted/, "short original films also require their own story plan");
 });
 
