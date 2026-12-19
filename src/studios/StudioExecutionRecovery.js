@@ -297,6 +297,6 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
     characterAssetIds,
     projectId,
     conversationId,
-    filmCommand: filmNeedsReconciliation ? null : (snapshot.filmCommand || null)
+    filmCommand: filmNeedsReconciliation || filmLedgerRow?.status === "succeeded" ? null : (snapshot.filmCommand || null)
   };
 }
