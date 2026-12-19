@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { prepareStudioExecutionPlan } from "../src/studios/StudioExecutionPipeline.js";
-import { buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioRunReview } from "../src/studios/StudioExecutionSupervisor.js";
+import { buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioRunReview, buildStudioAdaptivePlan } from "../src/studios/StudioExecutionSupervisor.js";
 
 const plan = (overrides = {}) => ({
   mode: "create",
@@ -214,4 +214,46 @@ test("supervisor snapshot carries the closed-loop run review", () => {
   });
   assert.equal(snapshot.runReview.state, "verified_stages_complete");
   assert.equal(snapshot.runReview.nextAction, "ready_for_final_project_review");
+});
+
+
+test("adaptive planner preserves the original brief and resumes only ready approved operations", () => {
+  const queue = {
+    id: "adaptive-run-1", originalBrief: "Create a short mystery film with original music.",
+    operations: [
+      { studioId: "music", operation: "create_beat", dependsOn: [], ledgerState: { status: "succeeded", handoff_ready: true, asset_ids: ["music-1"] } },
+      { studioId: "film", operation: "render_video", dependsOn: ["music:create_beat"], ledgerState: { status: "planned" } },
+      { studioId: "marketing", operation: "create_campaign", dependsOn: [], ledgerState: { status: "planned" } }
+    ],
+    savedAssets: [{ id: "music-1", metadata: { handoffReady: true, artifactValidation: { valid: true } } }]
+  };
+  const plan = buildStudioAdaptivePlan(queue);
+  assert.equal(plan.strategy, "continue_approved_work");
+  assert.equal(plan.originalBrief, queue.originalBrief);
+  assert.deepEqual(plan.readyOperations, ["film:render_video", "marketing:create_campaign"]);
+  assert.deepEqual(plan.replacementOperations, []);
+  assert.equal(plan.requiresSemanticPlanner, false);
+});
+
+test("adaptive planner waits for dispatched work and never replays it", () => {
+  const plan = buildStudioAdaptivePlan({
+    originalBrief: "Create a game.",
+    operations: [
+      { studioId: "games", operation: "create_game", dependsOn: [], ledgerState: { status: "dispatched" } },
+      { studioId: "marketing", operation: "create_campaign", dependsOn: [], ledgerState: { status: "planned" } }
+    ]
+  });
+  assert.equal(plan.strategy, "wait_for_active_operations");
+  assert.deepEqual(plan.activeOperations, ["games:create_game"]);
+  assert.deepEqual(plan.readyOperations, ["marketing:create_campaign"]);
+});
+
+test("adaptive planner requests semantic replanning after failure without inventing tasks", () => {
+  const plan = buildStudioAdaptivePlan({
+    originalBrief: "Create a documentary.",
+    operations: [{ studioId: "research", operation: "research_web", dependsOn: [], ledgerState: { status: "failed", error_code: "provider_timeout" } }]
+  });
+  assert.equal(plan.strategy, "request_semantic_replan");
+  assert.equal(plan.requiresSemanticPlanner, true);
+  assert.deepEqual(plan.replacementOperations, []);
 });
