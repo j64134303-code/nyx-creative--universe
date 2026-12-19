@@ -2160,7 +2160,7 @@ export default function StudioWorkspace({
           // queue, even if a planner mistakenly returns operations.
           if (conversationalIntent?.intent === "question" && conversationalIntent.confidence >= 0.8) {
             plannedOperations = [];
-            executionPlan = executionPlan ? { ...executionPlan, mode: "discuss", operations: [] } : null;
+            executionPlan = executionPlan ? { ...executionPlan, mode: "conversation", operations: [] } : null;
           }
           return { coreFilmResponse, executionPlan, plannedOperations };
         })();
