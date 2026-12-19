@@ -9,7 +9,7 @@ function durationFromPrompt(prompt) {
   return Math.min(1800, Math.max(3, value));
 }
 
-export default function FilmChatVideoGenerator({ request, projectId, assets = [], onSaveVideo }) {
+export default function FilmChatVideoGenerator({ request, approvalRequest = null, projectId, assets = [], onSaveVideo }) {
   const [prompt, setPrompt] = useState("");
   const [generatedPrompt, setGeneratedPrompt] = useState("");
   const [duration, setDuration] = useState(5);
@@ -35,6 +35,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
   const inspectionStartedRef = useRef("");
   const savedTaskRef = useRef("");
   const savingTaskRef = useRef("");
+  const approvalStartedRef = useRef("");
 
   async function prepareVideo(nextQueue) {
     if (!projectId || !Array.isArray(nextQueue) || !nextQueue.length) return;
@@ -123,6 +124,16 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
     try { await startScene(0); }
     catch { setBatchApproved(false); }
   }
+
+  // Chat approvals are routed here instead of being sent back to the planner.
+  // Keep approval pending while the estimate loads, then start the exact queue once.
+  useEffect(() => {
+    if (!approvalRequest?.nonce || approvalRequest.requestId !== request?.id ||
+        !estimate || busy || batchApproved ||
+        approvalStartedRef.current === String(approvalRequest.nonce)) return;
+    approvalStartedRef.current = String(approvalRequest.nonce);
+    void approveAndGenerate();
+  }, [approvalRequest?.nonce, approvalRequest?.requestId, request?.id, estimate, busy, batchApproved]);
 
   useEffect(() => {
     if (!task?.id || !projectId) return undefined;
