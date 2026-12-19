@@ -3164,3 +3164,21 @@ test("Film director normalizes natural-language whitespace and estimates spoken 
   assert.equal(plan.scenes[0].description, "Mara hears a sound outside.");
   assert.ok(Math.abs(plan.dialogueCueSheet[1].startSeconds - (firstDialogue.split(/\s+/).length / 2.6 + 0.22)) < 0.001);
 });
+
+
+test("Film chat confirmations approve the active video estimate instead of starting a new planner request", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
+  assert.match(workspace, /explicitFilmApproval/);
+  assert.match(workspace, /setFilmVideoApprovalRequest\(\{ requestId: filmVideoRequest\.id, nonce: Date\.now\(\) \}\)/);
+  assert.match(workspace, /approvalRequest=\{filmVideoApprovalRequest\}/);
+  assert.match(generator, /approvalRequest\.requestId !== request\?\.id/);
+  assert.match(generator, /void approveAndGenerate\(\)/);
+  assert.match(generator, /await startScene\(0\)/);
+});
+
+test("affirmative Film follow-ups recover saved production runs instead of creating duplicate planning runs", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /const affirmativeContinuation = \/\^\(\?:yes\|yeah\|yep\|sure\|approved\|approve\|do it\|go ahead\|proceed\|complete the task\|finish it\|then do it\)/);
+  assert.match(workspace, /shortContinuationAcknowledgement \|\| affirmativeContinuation/);
+});
