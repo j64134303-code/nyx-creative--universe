@@ -2689,7 +2689,7 @@ export default function StudioWorkspace({
             const parameters = { ...(operation.parameters || {}) };
 
             if (operation.studioId === "audiobooks" && normalizedOperation === "assemble_audiobook") {
-              parameters.title = parameters.title || "A Small Beginning";
+              parameters.title = parameters.title || parameters.projectTitle || parameters.bookTitle || "NYX Audiobook";
             }
             if (operation.studioId === "audiobooks" && normalizedOperation === "narrate_chapter") {
               const suppliedText = String(parameters.script || parameters.text || parameters.chapterText || "").trim();
