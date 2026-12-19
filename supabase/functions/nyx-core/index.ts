@@ -5352,8 +5352,73 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
     animation: { animatestoryboard: "create_animation" },
     marketing: { createcampaign: "create_campaign" }
   };
-  return aliases[normalizeNYXPlannerStudioId(studioId)]?.[compact] ||
-    raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\s-]+/g, "_").toLowerCase();
+  const canonicalStudio = normalizeNYXPlannerStudioId(studioId);
+  const explicitAlias = aliases[canonicalStudio]?.[compact];
+  if (explicitAlias) return explicitAlias;
+
+  // Resolve unfamiliar wording by the capability it describes, scoped to the
+  // selected specialist. This maps intent to registered actions, never to a
+  // made-up executor, so creators do not need internal operation vocabulary.
+  const intentRules: Record<string, Array<[RegExp, string]>> = {
+    music: [
+      [/(compose|compos|creat|mak|produc|arrang|orchestrat|render|generat).*(instrument|music|track|beat|score|soundtrack)|(instrument|music|track|beat|score|soundtrack).*(compose|compos|creat|mak|produc|arrang|orchestrat|render|generat)/, "create_beat"],
+      [/(write|creat|compos|generat).*(lyric|verse|chorus|words)/, "create_lyrics"],
+      [/(write|creat|compos|generat).*(song|vocal track)/, "write_song"]
+    ],
+    audio: [
+      [/(mix|master|combine|blend|balance).*(audio|sound|track|stem)/, "mix_audio"],
+      [/(create|generat|make|design|record).*(sound effect|foley|ambience|soundscape)/, "create_sound_effect"]
+    ],
+    voice: [[/(synthesi|generat|record|narrat|speak|perform|read).*(speech|voice|narration|dialogue|spoken)/, "generate_voice"]],
+    film: [
+      [/(render|export|assemble|edit|produce).*(film|video|movie|timeline)/, "render_video"],
+      [/(storyboard|shot list|visual plan)/, "create_storyboard"],
+      [/(screenplay|script|develop story)/, "develop_script"]
+    ],
+    animation: [
+      [/(animat|render|move).*(scene|character|object|sequence|film)/, "create_animation"],
+      [/(storyboard|frame plan)/, "create_storyboard"]
+    ],
+    books: [
+      [/(write|draft|create|author).*(book|novel|story|manuscript)/, "write_book"],
+      [/(write|draft|create).*(chapter)/, "write_chapter"],
+      [/(format|export|publish).*(ebook|epub|book)/, "format_ebook"],
+      [/(revise|rewrite|edit).*(book|chapter|manuscript)/, "revise_manuscript"]
+    ],
+    audiobooks: [
+      [/(narrat|read|voice|speak).*(chapter|book|manuscript)/, "narrate_chapter"],
+      [/(assemble|combine|export|produce).*(audiobook|chapters)/, "assemble_audiobook"]
+    ],
+    characters: [
+      [/(design|create|generate|illustrat|draw).*(character|person|creature)/, "generate_character"],
+      [/(character).*(bible|profile|sheet|backstory)/, "create_character_bible"]
+    ],
+    games: [
+      [/(create|build|develop|make|prototype).*(game|playable)/, "create_game"],
+      [/(create|build|design).*(level|map|world)/, "create_level"],
+      [/(implement|build|code).*(mechanic|system|gameplay)/, "implement_mechanics"],
+      [/(test|playtest|debug).*(game|level)/, "test_game"]
+    ],
+    marketing: [
+      [/(campaign|launch|promot|market|advertis)/, "create_campaign"],
+      [/(calendar|schedule|content plan)/, "create_content_calendar"],
+      [/(ad copy|advertisement|sales copy)/, "write_ad_copy"]
+    ],
+    comedy: [
+      [/(standup|stand up|monologue)/, "write_standup"],
+      [/(sketch|comedy scene|funny scene)/, "write_comedy_scene"],
+      [/(joke|comedic bit)/, "write_sketch"]
+    ],
+    research: [
+      [/(research|investigat|find out|look up|study)/, "research_web"],
+      [/(verify|fact check|validate).*(fact|claim|source)/, "verify_facts"],
+      [/(research report|findings report)/, "create_research_report"]
+    ]
+  };
+  const inferred = intentRules[canonicalStudio]?.find(([pattern]) => pattern.test(compact))?.[1];
+  if (inferred && SUPPORTED_PLANNER_OPERATIONS[canonicalStudio]?.has(inferred)) return inferred;
+
+  return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
 }
 
 function validateNYXStructuredOutput(
