@@ -680,7 +680,21 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       const dh = sh * scale;
       const filters = { natural: "none", warm: "sepia(0.22) saturate(1.12)", cool: "saturate(0.92) hue-rotate(12deg)", mono: "grayscale(1)", vivid: "saturate(1.35) contrast(1.08)" };
       ctx.filter = [filters[colour] !== "none" ? filters[colour] : "", `brightness(${brightness}%)`, `contrast(${contrast}%)`, `saturate(${saturation}%)`].filter(Boolean).join(" ");
-      ctx.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh);
+      const directorMotion = clip?.directorMotion;
+      const shotDuration = Math.max(0.1, Number(clip?.end || clip?.duration || 1) - Number(clip?.start || 0));
+      const shotProgress = clamp(Math.max(0, playhead - Number(timelineItem?.start || 0)) / shotDuration, 0, 1);
+      const shotEase = shotProgress * shotProgress * (3 - 2 * shotProgress);
+      const motionValue = (from, to) => Number(from ?? 0) + (Number(to ?? from ?? 0) - Number(from ?? 0)) * shotEase;
+      const shotZoom = directorMotion ? motionValue(directorMotion.zoomFrom ?? 1, directorMotion.zoomTo ?? 1) : 1;
+      const shotPanX = directorMotion ? motionValue(directorMotion.panXFrom, directorMotion.panXTo) : 0;
+      const shotPanY = directorMotion ? motionValue(directorMotion.panYFrom, directorMotion.panYTo) : 0;
+      const shotRotation = directorMotion ? motionValue(directorMotion.rotationFrom, directorMotion.rotationTo) : 0;
+      ctx.save();
+      ctx.translate(width / 2 + width * shotPanX / 100, height / 2 + height * shotPanY / 100);
+      ctx.rotate(shotRotation * Math.PI / 180);
+      ctx.scale(shotZoom, shotZoom);
+      ctx.drawImage(source, -dw / 2, -dh / 2, dw, dh);
+      ctx.restore();
       ctx.filter = "none";
       previewOverlays.forEach(previewItem => {
         const { layer, media: overlay } = previewItem;
