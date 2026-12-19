@@ -1172,7 +1172,10 @@ export default function StudioWorkspace({
     if (sourceExecutionId && sourceExecutionId !== activeOperation.executionId) return false;
     if (!currentQueue) return false;
     const refreshedAsset = refreshedAssetRecord || contractAsset;
-    currentQueue.savedAssets.push(refreshedAsset);
+    currentQueue.savedAssets = [
+      ...(currentQueue.savedAssets || []).filter(item => item.id !== refreshedAsset.id),
+      refreshedAsset
+    ];
     const ledgerOperation = currentQueue.operations.find(item => item.ledgerExecutionId === activeOperation.ledgerExecutionId);
     if (ledgerOperation) await persistStudioLedger(currentQueue, ledgerOperation, {
       status: activeOperation.requiresExplicitCompletion ? "dispatched" : "succeeded",
@@ -1186,7 +1189,7 @@ export default function StudioWorkspace({
     activeStudioOperationRef.current = null;
     clearStudioExecutionTimeout();
     dispatchNextStudioOperation();
-    return true;
+    return refreshedAsset;
   }
 
   // Mobile browsers may suspend timers while NYX is backgrounded. On return,
