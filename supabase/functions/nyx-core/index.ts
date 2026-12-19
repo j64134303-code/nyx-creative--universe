@@ -7937,6 +7937,52 @@ async function handleEngineStatusRequest(request: Request): Promise<Response> {
     });
   }
 }
+async function handleConversationIntentRequest(request: Request, body: Record<string, unknown>): Promise<Response> {
+  const corsHeaders = getCorsHeaders(request.headers.get("origin"));
+  await authenticateRequest(request);
+  if (safeString(body.studioId, 40) !== "film") throw new Error("Conversation intent classification is scoped to Film & Video.");
+  const message = safeString(body.message, 2_000).trim();
+  if (!message) throw new Error("A current creator message is required.");
+  const history = Array.isArray(body.history) ? body.history.slice(-10).map((item: unknown) => {
+    if (!isPlainObject(item)) return null;
+    const role = item.role === "assistant" ? "assistant" : item.role === "user" ? "user" : null;
+    return role ? { role, content: safeString(item.content, 900) } : null;
+  }).filter(Boolean) as NYXProviderMessage[] : [];
+  const activeWorkflow = isPlainObject(body.activeWorkflow) ? body.activeWorkflow : {};
+  const messages: NYXProviderMessage[] = [
+    { role: "system", content: [
+      "Classify the creator's CURRENT conversational intent in an ongoing Film & Video workspace.",
+      "Use conversational meaning, recent dialogue and active workflow state, not fixed keywords or phrase lists.",
+      "Return JSON only: {intent: approve|continue|revise|clarify|cancel|question|new_request|unclear, confidence: number, reason: short string}.",
+      "approve means clear authorization of the exact pending video estimate shown. Questions, uncertainty, conditions, edits or ambiguous replies are NOT approval.",
+      "continue means continue the existing unfinished/saved production, not create a new project or restart planning.",
+      "revise means change existing work; clarify means request information; cancel means stop; question means answer only; new_request means distinct task.",
+      "When uncertain, return unclear with confidence below 0.8. Never infer spending approval from politeness or vague acknowledgement."
+    ].join("\n") },
+    ...history,
+    { role: "user", content: JSON.stringify({
+      currentMessage: message,
+      activeWorkflow: {
+        hasPendingVideoEstimate: activeWorkflow.hasPendingVideoEstimate === true,
+        videoEstimate: activeWorkflow.videoEstimate ?? null,
+        hasActiveProject: activeWorkflow.hasActiveProject === true,
+        hasUnfinishedFilmRun: activeWorkflow.hasUnfinishedFilmRun === true
+      },
+      task: "Classify only the current message in its context."
+    }) }
+  ];
+  const result = await runNYXIntelligence(messages, { maxInputChars: 4_500, maxTokens: 250, jsonMode: true });
+  let parsed: Record<string, unknown>;
+  try { parsed = JSON.parse(result.content); } catch { throw new Error("NYX could not safely interpret the follow-up. No production action was started."); }
+  const allowed = new Set(["approve", "continue", "revise", "clarify", "cancel", "question", "new_request", "unclear"]);
+  const intent = typeof parsed.intent === "string" && allowed.has(parsed.intent) ? parsed.intent : "unclear";
+  const confidence = Math.max(0, Math.min(1, Number(parsed.confidence) || 0));
+  const safeIntent = intent === "approve" && activeWorkflow.hasPendingVideoEstimate !== true ? "unclear" : intent;
+  return new Response(JSON.stringify({ success: true, intent: { intent: safeIntent, confidence, reason: safeString(parsed.reason, 180) }, provider: result.provider }), {
+    status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" }
+  });
+}
+
 async function handleNYXRequest(
   request: Request,
   body: Record<string, unknown>
@@ -9539,7 +9585,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       );
     }
 
-    if (body.action === "engine_status") {
+    if (body.action === "classify_conversation_intent") {\n      return await handleConversationIntentRequest(request, body);\n    }\n    if (body.action === "engine_status") {
       return await handleEngineStatusRequest(request);
     }
     isVideoAction = typeof body.action === "string" && (body.action.startsWith("video_") || body.action === "film_narration" || body.action === "film_transcribe" || body.action === "character_generate_image" || body.action === "film_music_search" || body.action === "film_analyze_shots" || body.action === "film_research" || body.action === "research_import_media");
