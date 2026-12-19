@@ -73,3 +73,50 @@ export function normalizeStudioFailureEvidence(result = {}) {
   evidence.safeToReplay = canSafelyReplayStudioFailure(evidence);
   return evidence;
 }
+
+
+/**
+ * Durable, truthful run monitor snapshot.
+ * The ledger is the source of truth; a dispatched operation is still running,
+ * never silently counted as complete. This snapshot is safe to persist after
+ * every ledger transition and to rebuild after a page interruption.
+ */
+export function buildStudioSupervisorSnapshot(queue = {}) {
+  const operations = Array.isArray(queue.ledgerOperations)
+    ? queue.ledgerOperations
+    : Array.isArray(queue.operations) ? queue.operations : [];
+  const rows = operations.map(operation => ({
+    studioId: String(operation?.studioId || ""),
+    operation: String(operation?.operation || ""),
+    executionId: String(operation?.ledgerExecutionId || operation?.executionId || ""),
+    status: String(operation?.ledgerState?.status || "planned"),
+    errorCode: operation?.ledgerState?.error_code || null,
+    assetIds: Array.isArray(operation?.ledgerState?.asset_ids) ? operation.ledgerState.asset_ids : [],
+    handoffReady: operation?.ledgerState?.handoff_ready === true
+  }));
+  const count = status => rows.filter(row => row.status === status).length;
+  const terminalCount = rows.filter(row => ["succeeded", "failed", "skipped"].includes(row.status)).length;
+  const runningCount = count("dispatched");
+  const pendingCount = rows.length - terminalCount - runningCount;
+  const failedCount = count("failed");
+  const skippedCount = count("skipped");
+  const complete = rows.length > 0 && terminalCount === rows.length;
+  const phase = complete
+    ? (failedCount || skippedCount ? "needs_attention" : "complete")
+    : runningCount ? "running" : "queued";
+
+  return {
+    schemaVersion: 1,
+    productionRunId: String(queue.id || queue.productionRunId || ""),
+    phase,
+    total: rows.length,
+    queued: pendingCount,
+    running: runningCount,
+    succeeded: count("succeeded"),
+    failed: failedCount,
+    skipped: skippedCount,
+    complete,
+    requiresAttention: failedCount > 0 || skippedCount > 0,
+    operations: rows
+  };
+}
