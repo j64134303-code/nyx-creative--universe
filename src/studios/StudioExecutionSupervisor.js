@@ -44,3 +44,32 @@ export function getInterruptedStudioDisposition(row) {
       : "failure_not_proven_safe_to_replay"
   };
 }
+
+
+/**
+ * Normalize failure callbacks from every studio into one durable evidence shape.
+ * Missing evidence stays unknown: the supervisor must not infer that work is safe
+ * to replay merely because a studio reported an error.
+ */
+export function normalizeStudioFailureEvidence(result = {}) {
+  const errorCode = String(result.errorCode || result.error_code || "unspecified_studio_failure").slice(0, 120);
+  const retryable = result.retryable === true;
+  const sideEffectsStarted = typeof result.sideEffectsStarted === "boolean"
+    ? result.sideEffectsStarted
+    : null;
+  const evidence = {
+    schemaVersion: 1,
+    studioId: String(result.studioId || "").slice(0, 80),
+    operation: String(result.operation || "").slice(0, 120),
+    executionId: String(result.executionId || "").slice(0, 160),
+    errorCode,
+    retryable,
+    sideEffectsStarted,
+    phase: String(result.phase || result.stage || "unknown").slice(0, 80),
+    provider: String(result.provider || "").slice(0, 100),
+    message: String(result.error || result.message || "execution failed").slice(0, 500),
+    evidenceSource: "studio_failure_callback"
+  };
+  evidence.safeToReplay = canSafelyReplayStudioFailure(evidence);
+  return evidence;
+}
