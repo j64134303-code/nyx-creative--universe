@@ -139,7 +139,8 @@ export function buildStudioSupervisorSnapshot(queue = {}) {
     })),
     operations: rows,
     adaptationHistory: Array.isArray(queue.adaptationHistory) ? queue.adaptationHistory.slice(-20) : [],
-    runReview: buildStudioRunReview(queue)
+    runReview: buildStudioRunReview(queue),
+    adaptivePlan: buildStudioAdaptivePlan(queue)
   };
 }
 
@@ -247,5 +248,60 @@ export function buildStudioRunReview(queue = {}) {
     blockers: failed.map(stage => ({ stageId: stage.stageId, status: stage.status, errorCode: stage.errorCode })),
     unverifiedStages: unverified.map(stage => ({ stageId: stage.stageId, missingAssetIds: stage.missingAssetIds })),
     stages
+  };
+}
+
+
+/**
+ * Reconcile the creator-approved work order against the latest ledger.
+ * This resumes approved work, waits for in-flight work, or signals that a
+ * fresh semantic plan is required. It never fabricates replacement tasks.
+ */
+export function buildStudioAdaptivePlan(queue = {}) {
+  const operations = Array.isArray(queue.operations) ? queue.operations : [];
+  const review = buildStudioRunReview(queue);
+  const brief = String(queue.originalBrief || queue.brief || queue.manifest?.brief || "").trim();
+  const verified = new Set(review.stages.filter(stage => stage.verified).map(stage => stage.stageId));
+  const keyOf = operation => String(operation?.studioId || "") + ":" + String(operation?.operation || "");
+  const active = operations.filter(operation => (operation?.ledgerState?.status || "planned") === "dispatched");
+  const pending = operations.filter(operation => (operation?.ledgerState?.status || "planned") === "planned");
+  const failed = operations.filter(operation => ["failed", "skipped"].includes(operation?.ledgerState?.status));
+  const dependencySatisfied = dependency => {
+    const [studioId, operationName] = String(dependency || "").split(":", 2);
+    const matching = operations.filter(candidate =>
+      candidate?.studioId === studioId && (!operationName || candidate?.operation === operationName)
+    );
+    return !matching.length || matching.every(candidate => verified.has(keyOf(candidate)));
+  };
+  const ready = pending.filter(operation =>
+    (Array.isArray(operation?.dependsOn) ? operation.dependsOn : []).every(dependencySatisfied)
+  );
+  const blocked = pending.filter(operation => !ready.includes(operation));
+  let strategy = "continue_approved_work";
+  let reason = "Only already-approved, unfinished operations are eligible to continue.";
+  if (active.length) {
+    strategy = "wait_for_active_operations";
+    reason = "An operation is already dispatched; reconcile its result before scheduling dependent work.";
+  } else if (failed.length || (blocked.length && !ready.length)) {
+    strategy = "request_semantic_replan";
+    reason = "The approved plan cannot safely continue as written. The semantic planner must reconsider the original request and verified results.";
+  } else if (!pending.length && review.state === "verified_stages_complete") {
+    strategy = "final_project_review";
+    reason = "All planned studio handoffs are verified; check the project's required final deliverables.";
+  } else if (!brief) {
+    strategy = "recover_original_brief";
+    reason = "The original creator request is missing, so NYX must recover it before replanning.";
+  }
+  return {
+    schemaVersion: 1, strategy, reason, originalBrief: brief,
+    productionRunId: review.productionRunId,
+    verifiedStageIds: [...verified],
+    activeOperations: active.map(keyOf),
+    readyOperations: ready.map(keyOf),
+    blockedOperations: blocked.map(keyOf),
+    failedOperations: failed.map(keyOf),
+    remainingApprovedOperations: pending.map(keyOf),
+    replacementOperations: [],
+    requiresSemanticPlanner: strategy === "request_semantic_replan" || strategy === "recover_original_brief"
   };
 }
