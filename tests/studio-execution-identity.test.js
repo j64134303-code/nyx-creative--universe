@@ -159,16 +159,17 @@ test("Film conversational intent classification gates recovery without phrase ma
 });
 
 
-// Regression coverage for production brief intent classification.
-test("a full production brief mentioning continue and unfinished production starts a new run, not recovery", async () => {
+// Regression coverage for semantic production follow-up classification.
+test("Film follow-up classification distinguishes a new brief from continuing the existing production", async () => {
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
-  const condition = workspace.match(/const explicitResumeRequest = \(([\s\S]*?)\n      \) \|\| \(!universalMode && studioId === "film" && \(shortContinuationAcknowledgement \|\| affirmativeContinuation\)\);/);
-  assert.ok(condition, "resume intent condition exists");
-  const directive = /^\s*(?:please\s+)?(?:continue|resume|pick\s+up|carry\s+on)\b/i;
-  const priorWork = /\b(?:existing|saved|previous|interrupted|unfinished|last\s+run|where\s+we\s+left\s+off)\b/i;
-  const isExplicitResume = text => directive.test(text) && priorWork.test(text);
-  const fullBrief = "NYX END-TO-END PRODUCTION TEST. Independent studios should continue if another studio fails. Recover any unfinished production run only when one belongs to this conversation.";
-  assert.equal(isExplicitResume(fullBrief), false);
-  assert.equal(isExplicitResume("Continue the existing saved production run"), true);
+  const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+  assert.match(workspace, /action: "classify_conversation_intent"/);
+  assert.match(workspace, /history: messages\.filter/);
+  assert.match(workspace, /hasUnfinishedFilmRun:/);
+  assert.match(workspace, /conversationalIntent\?\.intent === "continue"/);
+  assert.match(core, /continue means the creator wants NYX to continue the existing unfinished\/saved production/);
+  assert.match(core, /new_request means distinct task/);
+  assert.match(core, /When uncertain, return unclear with confidence below 0\.8/);
+  assert.doesNotMatch(workspace, /shortContinuationAcknowledgement|affirmativeContinuation|explicitFilmApproval/);
 });
