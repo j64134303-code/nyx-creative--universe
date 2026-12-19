@@ -2042,17 +2042,23 @@ test("Film delivery defaults to MP4 and only selects WebM when the creator expli
 test("Film Studio creates reusable native visual assets and preserves exact short runtimes", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  const visuals = await read("../src/studios/FilmProceduralVisuals.js");
+  const sceneImages = await read("../src/studios/FilmSceneImageGenerator.js");
   const audio = await read("../src/studios/FilmAudioComposer.js");
-  assert.match(editor, /createProceduralFilmVisual/);
+  assert.match(editor, /generateFilmCharacterReference, generateFilmSceneImage/);
   assert.match(editor, /canCreateNativeVisual = autoCommand\.studioShowcase !== true && !forceAudioOnly && !requiresRealFootage/);
-  assert.match(editor, /onSaveVisual\(visualFile/);
+  assert.match(editor, /onSaveVisual\(generatedScene\.file/);
   assert.match(editor, /setClips\(\[\.\.\.existingClips, \.\.\.directedClips\]\)/);
   assert.match(editor, /setAutoExportId\(autoCommand\.id\)/);
+  assert.match(editor, /imageProvider: generatedScene\.provider/);
+  assert.match(editor, /providerAssetId: generatedScene\.providerAssetId/);
   assert.match(workspace, /onSaveVisual=\{async \(file, metadata\) =>/);
   assert.match(workspace, /assetType: "image"/);
-  assert.match(visuals, /canvas\.toBlob/);
-  assert.match(visuals, /sceneType/);
+  assert.match(sceneImages, /buildFilmSceneImagePrompt/);
+  assert.match(sceneImages, /imageMode: "character-reference"/);
+  assert.match(sceneImages, /imageMode: "creative"/);
+  assert.match(sceneImages, /referenceAssetIds/);
+  assert.match(sceneImages, /productionBible/);
+  assert.doesNotMatch(sceneImages, /A young woman discovers mysterious letters/);
   const characterRenderer = visuals.slice(visuals.indexOf("function drawDirectedCharacters"), visuals.indexOf("function drawProceduralScene"));
   assert.ok(characterRenderer.indexOf("const conflict =") < characterRenderer.indexOf("const raised ="), "character conflict state must be initialized before raised-arm direction reads it");
   assert.match(visuals, /sceneType: \/rooftop\|garden\|city skyline\|urban garden\|magical seed\|planting/);
