@@ -6454,6 +6454,53 @@ const SUPPORTED_PLANNER_OPERATIONS: Record<string, Set<string>> = {
  * lead and assign every other studio with real work as support. For an empty
  * conversational plan, keep a valid lead or use the neutral compatibility host.
  */
+/**
+ * Stem export is a deliverable of Music's create_beat arrangement operation.
+ * The Music engine already renders and saves its four stems with the stereo mix;
+ * a separate Audio:renderStems planner step has no independent executor and
+ * would incorrectly stop the whole run before Music starts.
+ */
+function foldMusicStemExportIntoArrangement(plan: Record<string, unknown>): void {
+  if (!Array.isArray(plan.operations)) return;
+  const operations = plan.operations.filter(isPlainObject) as Array<Record<string, unknown>>;
+  const hasMusicArrangement = operations.some(operation =>
+    normalizeNYXPlannerStudioId(String(operation.studioId || "")) === "music" &&
+    normalizeNYXPlannerOperationName("music", String(operation.operation || "")) === "create_beat"
+  );
+  if (!hasMusicArrangement) return;
+
+  const stemExportActions = new Set(["renderstems", "exportstems", "createstems", "stems"]);
+  const redundant = new Set<string>();
+  const kept = operations.filter(operation => {
+    const studioId = normalizeNYXPlannerStudioId(String(operation.studioId || ""));
+    const action = String(operation.operation || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (studioId === "audio" && stemExportActions.has(action)) {
+      redundant.add("audio:" + String(operation.operation || ""));
+      return false;
+    }
+    return true;
+  });
+
+  if (!redundant.size) return;
+  const musicOperation = kept.find(operation =>
+    normalizeNYXPlannerStudioId(String(operation.studioId || "")) === "music" &&
+    normalizeNYXPlannerOperationName("music", String(operation.operation || "")) === "create_beat"
+  );
+  if (musicOperation) {
+    const parameters = isPlainObject(musicOperation.parameters) ? musicOperation.parameters : {};
+    musicOperation.parameters = { ...parameters, arrangement: true, mode: "instrumental_arrangement" };
+  }
+  for (const operation of kept) {
+    if (Array.isArray(operation.dependsOn)) {
+      operation.dependsOn = operation.dependsOn.filter((dependency: unknown) =>
+        typeof dependency !== "string" ||
+        ![...redundant].some(key => dependency.toLowerCase() === key.toLowerCase())
+      );
+    }
+  }
+  plan.operations = kept;
+}
+
 function normalizePlannerStudioAssignments(plan: Record<string, unknown>): void {
   const canonicalStudios = new Set(Object.keys(SUPPORTED_PLANNER_OPERATIONS));
   const operations = Array.isArray(plan.operations) ? plan.operations : [];
@@ -6509,6 +6556,10 @@ function assertStructuredPlannerEnvelope(content: string): void {
       ? nested.executionPlan
       : null;
   if (!plan) throw new Error("The AI planner response is missing its execution plan.");
+
+  // Fold stem export into Music's real arrangement renderer before deriving
+  // studio ownership. The four stems are saved by the same Music operation.
+  foldMusicStemExportIntoArrangement(plan);
 
   // Never let invented orchestration labels block valid specialist work.
   // The registered operations—not the model's lead/supporting labels—define
