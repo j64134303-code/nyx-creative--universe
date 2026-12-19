@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createStudioWorkerAssignment, validateStudioWorkerCompletion } from "../src/studios/StudioWorkerRuntime.js";
+import { createStudioWorkerAssignment, validateStudioWorkerCompletion, createStudioWorkerState, transitionStudioWorkerState, recordStudioWorkerCheckpoint } from "../src/studios/StudioWorkerRuntime.js";
+import { STUDIO_EXECUTION_ROUTES, getStudioExecutionRoute } from "../src/studios/StudioExecutionPipeline.js";
 
 const studios = [
   ["film","render_video"],["music","create_beat"],["books","write_book"],
@@ -76,4 +77,45 @@ test("worker rejects an asset owned by a different studio", () => {
   });
   assert.equal(report.accepted, false);
   assert.ok(report.errors.includes("no_verified_handoff_ready_deliverable"));
+});
+
+
+test("every registered action in every studio has a worker route and output contract", () => {
+  for (const [studioId, studioRoute] of Object.entries(STUDIO_EXECUTION_ROUTES)) {
+    for (const operation of studioRoute.operations) {
+      const route = getStudioExecutionRoute({ studioId, operation, parameters: {} });
+      assert.ok(route, studioId + ":" + operation + " must have a real route");
+      const assignment = createStudioWorkerAssignment({
+        operation: { studioId, operation, parameters: {} },
+        executionId: studioId + "-" + operation,
+        productionRunId: "all-routes"
+      });
+      assert.equal(assignment.studioId, studioId);
+      assert.ok(assignment.outputContract.deliverables.length > 0);
+      assert.ok(assignment.engine.module);
+    }
+  }
+});
+
+test("worker lifecycle records checkpoints and prevents unsafe state transitions", () => {
+  const assignment = createStudioWorkerAssignment({
+    operation: { studioId: "animation", operation: "create_animation", parameters: {} },
+    executionId: "animation-lifecycle", productionRunId: "run-lifecycle"
+  });
+  let state = createStudioWorkerState(assignment);
+  assert.equal(state.state, "assigned");
+  state = transitionStudioWorkerState(state, "running", "Engine started.");
+  state = recordStudioWorkerCheckpoint(state, "scene-layout", 35, "Scene layout is ready.");
+  assert.equal(state.progress, 35);
+  assert.equal(state.checkpoints.length, 1);
+  assert.throws(() => recordStudioWorkerCheckpoint(state, "backwards", 20), /cannot move backwards/);
+  state = transitionStudioWorkerState(state, "blocked", "A required source file is missing.");
+  assert.equal(state.blockers.length, 1);
+  state = transitionStudioWorkerState(state, "running", "Required source file supplied.");
+  assert.equal(state.blockers.length, 0);
+  state = transitionStudioWorkerState(state, "completed", "Animation file saved.");
+  state = transitionStudioWorkerState(state, "verified", "Executor checked the saved output.");
+  assert.equal(state.state, "verified");
+  assert.equal(state.progress, 100);
+  assert.throws(() => transitionStudioWorkerState(state, "running"), /cannot transition/);
 });
