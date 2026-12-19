@@ -334,8 +334,8 @@ test("an empty planner response still routes explicit Film video creation to the
   assert.match(workspace, /createFilmVideoGenerationFallbackOperation\([\s\S]{0,120}originalFilmBrief \|\| finalCreatorMessage/);
   assert.match(workspace, /mode: "create",[\s\S]{0,80}leadStudio: "film"/);
   const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
-  assert.match(generator, /setGeneratedPrompt\(approvedPrompt\)/);
-  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, generatedPrompt \|\| prompt\)/);
+  assert.match(generator, /setGeneratedPrompt\(scene\.prompt\)/);
+  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, generatedPrompt \|\| prompt, \{/);
 });
 
 test("specialist production workspaces load on demand instead of inflating the initial studio bundle", async () => {
@@ -1496,7 +1496,7 @@ test("Original AI-video generation sends one deduplicated brief within Kling's 1
   assert.match(workspace, /buildOriginalVideoPrompt\(projectHistoryMessages, creatorMessage\)/);
   assert.match(workspace, /latestBrief\.slice\(0, 1000\)/);
   assert.doesNotMatch(workspace, /\.join\("\\n\\n"\)\.slice\(-16000\)/);
-  assert.match(generator, /const approvedPrompt = String\(prompt \|\| request\?\.prompt \|\| ""\)\.trim\(\)\.slice\(0, 1000\)/);
+  assert.match(generator, /promptText: scene\.prompt/);
   assert.match(generator, /promptText: approvedPrompt/);
   assert.match(core, /Kling accepts up to 1,000/);
 });
@@ -1509,9 +1509,9 @@ test("Every auto-directed film starts music and scene-audio discovery by default
   assert.match(editor, /audioSearchBrief/);
   assert.match(editor, /scene-matched sound effects and field recordings/);
   assert.match(editor, /composeOriginalFallback/);
-  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, generatedPrompt \|\| prompt\)/);
+  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, generatedPrompt \|\| prompt, \{/);
   assert.match(workspace, /autoAudioWithEdit: true/);
-  assert.match(workspace, /Automatically complete the sound design for the newly saved AI-generated video/);
+  assert.match(workspace, /Assemble the complete approved AI-generated moving-video shots/);
 });
 
 test("Saved AI video is scoped into its own edit while audio preparation continues into assembly", async () => {
@@ -1536,7 +1536,7 @@ test("Film export refuses a silent or missing soundtrack when automatic sound de
 
 test("AI-video follow-on sound design selects the exact saved source before archive relevance filters", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  const sourceSelection = editor.indexOf("const requestedSourceAssetIds = Array.isArray(autoCommand.sourceAssetIds)");
+  const sourceSelection = editor.indexOf("const requestedSourceOrder = Array.isArray(autoCommand.sourceAssetIds)");
   const visualSelection = editor.indexOf("const allVisualAssets = assets", sourceSelection);
   const laterScope = editor.indexOf("const scopedDurationReadyAssets", visualSelection);
   assert.ok(sourceSelection >= 0 && visualSelection > sourceSelection && laterScope > visualSelection);
