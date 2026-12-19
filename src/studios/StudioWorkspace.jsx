@@ -1869,10 +1869,9 @@ export default function StudioWorkspace({
       const hasSubstantiveCurrentBrief = previousMessages.some(item =>
         item?.role === "user" &&
         typeof item.content === "string" &&
-        item.content.trim().length >= 80 &&
-        /\b(video|film|production|story|scene|edit|create)\b/i.test(item.content)
+        item.content.trim().length >= 60
       );
-      if (!universalMode && studioId === "film" && projectForRequest && !hasSubstantiveCurrentBrief) {
+      if (projectForRequest && !hasSubstantiveCurrentBrief) {
         const priorProjectConversations = conversations
           .filter(item => item.id !== threadId && item.project_id === projectForRequest)
           .sort((a, b) => new Date(b.updated_at || b.created_at || 0).getTime() - new Date(a.updated_at || a.created_at || 0).getTime())
@@ -1883,15 +1882,13 @@ export default function StudioWorkspace({
             const containsOriginalBrief = priorMessages.some(item =>
               item?.role === "user" &&
               typeof item.content === "string" &&
-              item.content.trim().length >= 80 &&
-              /\b(video|film|production|story|scene|edit|create)\b/i.test(item.content)
+              item.content.trim().length >= 60
             );
             if (containsOriginalBrief) {
               const originalBrief = [...priorMessages].reverse().find(item =>
                 item?.role === "user" &&
                 typeof item.content === "string" &&
-                item.content.trim().length >= 80 &&
-                /\b(video|film|production|story|scene|edit|create)\b/i.test(item.content)
+                item.content.trim().length >= 60
               );
               const recentProjectMessages = [...priorMessages.slice(-10), ...previousMessages.slice(-10)]
                 .filter(item => !originalBrief || item.id !== originalBrief.id);
@@ -1899,7 +1896,7 @@ export default function StudioWorkspace({
               break;
             }
           } catch (historyError) {
-            console.warn("NYX could not recover prior same-project Film context.", historyError);
+            console.warn("NYX could not recover prior same-project studio context.", historyError);
           }
         }
       }
