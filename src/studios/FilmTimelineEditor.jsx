@@ -7,6 +7,7 @@ import { analyzeMotionSequence } from "./FilmMotionQuality";
 import { buildMp4ExportProfiles, findSupportedMp4ExportProfile } from "./FilmExportCompatibility.js";
 import { supabase } from "../lib/supabase";
 import { createProceduralFilmVisual, resolveFilmVisualDuration } from "./FilmProceduralVisuals.js";
+import { generateFilmCharacterReference, generateFilmSceneImage } from "./FilmSceneImageGenerator.js";
 import { buildDirectedFilmScenePlan, validateDirectedFilmScenePlan } from "./FilmSceneDirector.js";
 
 async function verifyRenderedVideoBlob(blob, expectedDuration) {
@@ -2472,7 +2473,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       if (canCreateNativeVisual && autoVisualCommandRef.current !== autoCommand.id) {
         autoVisualCommandRef.current = autoCommand.id;
         lastAutoCommandRef.current = autoCommand.id;
-        setMessage("NYX is creating an original visual scene locally and adding it to the editable timeline…");
+        setMessage("NYX is generating the directed film scenes and consistent character identity references, then saving them to the editable timeline…");
         (async () => {
           try {
             const aspect = ["9:16", "16:9", "1:1"].includes(autoCommand.aspectRatio) ? autoCommand.aspectRatio : "9:16";
@@ -2507,15 +2508,48 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             if (!sceneValidation.valid) throw new Error("NYX's directed scene plan failed validation: " + sceneValidation.errors.join(" "));
             const savedScenes = [];
             let sceneCursor = 0;
-            for (const scene of scenePlan.scenes) {
-              const visualFile = await createProceduralFilmVisual({
-                prompt: [autoCommand.prompt, scene.visualPrompt, scene.title, scene.action].filter(Boolean).join("\n"),
-                visualSpec: { ...(autoCommand.visualSpec || {}), ...scene.visualSpec, title: scene.title, sceneDescription: scene.description },
-                aspectRatio: aspect
+            // Create one saved identity reference per story character, then reuse
+            // those same references in each shot where that character appears.
+            // The suspense benchmark is just another brief; no plot, character,
+            // shot count or visual style is hard-coded here.
+            const characterCanon = Array.isArray(scenePlan.productionBible?.characterBible)
+              ? scenePlan.productionBible.characterBible
+              : Object.values(scenePlan.productionBible?.characterBible || {});
+            const referenceByCharacterId = new Map();
+            for (const character of characterCanon) {
+              if (!character?.name) continue;
+              const key = String(character.id || character.name).toLowerCase();
+              const identity = await generateFilmCharacterReference({
+                projectId,
+                character,
+                productionBible: scenePlan.productionBible
               });
-              const savedScene = await onSaveVisual(visualFile, {
+              referenceByCharacterId.set(key, identity);
+            }
+            for (const scene of scenePlan.scenes) {
+              const sceneCharacters = Array.isArray(scene.characters) ? scene.characters : [];
+              const sceneReferenceIds = sceneCharacters.map(character => {
+                const key = String(character.id || character.name || "").toLowerCase();
+                return referenceByCharacterId.get(key)?.id || character.identityReferenceId || "";
+              }).filter(Boolean).slice(0, 4);
+              const generatedScene = await generateFilmSceneImage({
+                projectId,
+                filmBrief: autoCommand.prompt,
+                scene,
+                productionBible: scenePlan.productionBible,
+                aspectRatio: aspect,
+                referenceAssetIds: sceneReferenceIds
+              });
+              const savedScene = await onSaveVisual(generatedScene.file, {
                 createdBy: "nyx-directed-film-scene-engine",
-                visualType: "directed-scene-illustration",
+                visualType: "ai-generated-cinematic-scene",
+                imageProvider: generatedScene.provider,
+                imageModel: generatedScene.model,
+                providerAssetId: generatedScene.providerAssetId,
+                imageGenerationPrompt: generatedScene.prompt,
+                referenceAssetIds: generatedScene.referenceAssetIds,
+                generatedLocally: false,
+                noExternalProvider: false,
                 prompt: String(autoCommand.prompt || "").slice(0, 1200),
                 sceneId: scene.id,
                 sceneNumber: scene.sceneNumber,
@@ -2546,8 +2580,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
                 productionBible: scenePlan.productionBible,
                 directorManifestVersion: scenePlan.version,
                 visualSpec: scene.visualSpec,
-                generatedLocally: true,
-                noExternalProvider: true
+                imageDimensions: generatedScene.dimensions,
+                imageAspectRatio: generatedScene.aspectRatio
               });
               if (!savedScene?.id) throw new Error("NYX created scene " + scene.sceneNumber + " but could not save it to Project Files.");
               savedScenes.push({ scene, asset: savedScene, start: sceneCursor });
@@ -2575,7 +2609,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             }));
             setClips([...existingClips, ...directedClips]);
             setAutoExportId(autoCommand.id);
-            setMessage("NYX directed and saved " + existingClips.length + " verified source scene(s) plus " + savedScenes.length + " distinct original scene(s), covering " + targetDuration + " seconds with character actions and continuity notes. Preparing the MP4 render…");
+            setMessage("NYX generated and saved " + existingClips.length + " verified source scene(s) plus " + savedScenes.length + " AI-generated cinematic scene(s), reusing character identity references and preserving the director bible across " + targetDuration + " seconds. Preparing the MP4 render…");
           } catch (visualError) {
             const message = visualError?.message || "NYX could not create the original visual scene.";
             setError(message);
