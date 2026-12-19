@@ -477,9 +477,10 @@ test("multi-artifact Music and Books operations wait for every saved file before
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research"\]\.includes\(operation\.studioId\)/);
  assert.match(workspace,/if \(activeOperation\.requiresExplicitCompletion\) return/);
  assert.match(workspace,/onOperationCompleted=\{result => handleStudioOperationCompleted\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
- assert.match(music,/await confirmStudioAssetHandoff\(onProjectSaved, asset,execution\.id\)/);
- assert.match(music,/for\(const stemAsset of stemAssets\)await confirmStudioAssetHandoff\(onProjectSaved, stemAsset,execution\.id\)/);
- assert.match(music,/onOperationCompleted\?\.\(\{studioId:"music",operation:op\.operation,executionId:execution\.id\}\)/);
+ assert.match(music,/verifyProjectAudioAsset\(savedAsset\)/);
+ assert.match(music,/verifiedAssets\.length!==5/);
+ assert.match(music,/for\(const savedAsset of \[mixAsset,\.\.\.stemAssets\]\)/);
+ assert.match(music,/onOperationCompleted\?\.\(\{studioId:"music",operation:op\.operation,executionId:execution\.id,verifiedAudioExportSet:true/);
  assert.match(books,/await confirmStudioAssetHandoff\(onProjectSaved, manuscriptAsset, execution\.id\)/);
  assert.match(books,/await confirmStudioAssetHandoff\(onProjectSaved, epubAsset, execution\.id\)/);
  assert.match(books,/onOperationCompleted\?\.\(\{studioId:"books",operation:operation\.operation,executionId:execution\.id\}\)/);
