@@ -59,6 +59,8 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
     setTask(null);
     setBatchApproved(false);
     setSceneIndex(0);
+    setReferenceAssetIds([]);
+    setActorReferenceConsent(false);
     setError("");
     try {
       const nextPrompt = String(request.prompt);
