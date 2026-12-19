@@ -1,8 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
-import { saveProjectAsset } from "./ProjectAssets";
+import { saveProjectAsset, verifyProjectAudioAsset } from "./ProjectAssets";
 import { BEAT_GENRES, generateArrangement, generateBeat } from "./BeatMakerEngine";
 
+async function assertGeneratedWav(blob,label){
+ if(!(blob instanceof Blob)||blob.size<=44)throw new Error("The "+label+" export is empty or too small to be a WAV file.");
+ const header=new Uint8Array(await blob.slice(0,12).arrayBuffer());
+ const ascii=bytes=>String.fromCharCode(...bytes);
+ if(header.length<12||ascii(header.subarray(0,4))!=="RIFF"||ascii(header.subarray(8,12))!=="WAVE")throw new Error("The "+label+" export failed its WAV header check.");
+}
 function download(blob,name){
  const url=URL.createObjectURL(blob),link=document.createElement("a");
  link.href=url;link.download=name;document.body.appendChild(link);link.click();link.remove();
@@ -29,10 +35,30 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperation
    if(projectId){
     setBusy(true);
     const file=new File([result.blob],"nyx-"+next.genre+"-"+result.bpm+"bpm"+(result.arrangement?"-arrangement":"")+".wav",{type:"audio/wav"});
-    saveProjectAsset({projectId,studioId:"music",file,assetType:"audio",metadata:{deliverableType:result.arrangement?"instrumental-arrangement-mix-wav":"generated-beat-wav",...next,bpm:result.bpm,bars:result.bars,sampleRate:result.sampleRate,durationSeconds:result.durationSeconds,engine:result.arrangement?"NYX procedural multi-stem arrangement engine":"NYX procedural beat engine",createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}})
-     .then(async asset=>{await confirmStudioAssetHandoff(onProjectSaved, asset,execution.id);if(result.stems?.length){const stemAssets=await Promise.all(result.stems.map(stem=>{const stemFile=new File([stem.blob],"nyx-"+next.genre+"-"+result.bpm+"bpm-"+stem.id+".wav",{type:"audio/wav"});return saveProjectAsset({projectId,studioId:"music",file:stemFile,assetType:"audio",metadata:{deliverableType:"instrumental-arrangement-stem",stemId:stem.id,stemName:stem.label,genre:next.genre,bpm:result.bpm,bars:result.bars,key:result.key,scale:result.scale,createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}});}));for(const stemAsset of stemAssets)await confirmStudioAssetHandoff(onProjectSaved, stemAsset,execution.id);}setStatus(result.arrangement?"Instrumental mix and "+(result.stems||[]).length+" stems saved to NYX Project Files.":"Beat generated from your chat instruction and saved to NYX Project Files.");onOperationCompleted?.({studioId:"music",operation:op.operation,executionId:execution.id});})
-     .catch(err=>{setError(err.message||"Music generated but could not be saved completely.");onOperationFailed?.({studioId:"music",operation:op.operation,error:err.message||"Music save failed."});})
-     .finally(()=>setBusy(false));
+    (async()=>{
+     if(!result.arrangement)throw new Error("The chat production request requires a complete multi-stem instrumental arrangement.");
+     const expectedStemIds=["rhythm","bass","chords","melody"];
+     const actualStemIds=(result.stems||[]).map(stem=>stem.id);
+     if(actualStemIds.length!==expectedStemIds.length||expectedStemIds.some(id=>!actualStemIds.includes(id)))throw new Error("NYX did not generate the complete drums, bass, chords and melody stem set.");
+     await assertGeneratedWav(result.blob,"stereo mix");
+     for(const stem of result.stems)await assertGeneratedWav(stem.blob,stem.label);
+     const mixAsset=await saveProjectAsset({projectId,studioId:"music",file,assetType:"audio",metadata:{deliverableType:"instrumental-arrangement-mix-wav",...next,bpm:result.bpm,bars:result.bars,sampleRate:result.sampleRate,durationSeconds:result.durationSeconds,engine:"NYX procedural multi-stem arrangement engine",createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}});
+     const stemAssets=await Promise.all(result.stems.map(stem=>{
+      const stemFile=new File([stem.blob],"nyx-"+next.genre+"-"+result.bpm+"bpm-"+stem.id+".wav",{type:"audio/wav"});
+      return saveProjectAsset({projectId,studioId:"music",file:stemFile,assetType:"audio",metadata:{deliverableType:"instrumental-arrangement-stem",stemId:stem.id,stemName:stem.label,genre:next.genre,bpm:result.bpm,bars:result.bars,key:result.key,scale:result.scale,createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation}});
+     }));
+     const verifiedAssets=[];
+     for(const savedAsset of [mixAsset,...stemAssets]){
+      await confirmStudioAssetHandoff(onProjectSaved,savedAsset,execution.id);
+      const verified=await verifyProjectAudioAsset(savedAsset);
+      const registered=await confirmStudioAssetHandoff(onProjectSaved,verified,execution.id);
+      verifiedAssets.push(registered);
+     }
+     const verifiedStemIds=verifiedAssets.filter(asset=>asset.metadata?.deliverableType==="instrumental-arrangement-stem").map(asset=>asset.metadata?.stemId);
+     if(verifiedAssets.length!==5||!verifiedAssets.some(asset=>asset.metadata?.deliverableType==="instrumental-arrangement-mix-wav")||expectedStemIds.some(id=>!verifiedStemIds.includes(id))||verifiedAssets.some(asset=>asset.metadata?.playbackVerified!==true||!asset.signedUrl))throw new Error("NYX could not verify all five stored WAV files. The Music job will not be marked complete.");
+     setStatus("Stereo mix and all four stems saved and verified in NYX Project Files.");
+     onOperationCompleted?.({studioId:"music",operation:op.operation,executionId:execution.id,verifiedAudioExportSet:true,verifiedAssetIds:verifiedAssets.map(asset=>asset.id)});
+    })().catch(err=>{setError(err.message||"Music generated but could not be saved and verified completely.");onOperationFailed?.({studioId:"music",operation:op.operation,error:err.message||"Music save or verification failed."});}).finally(()=>setBusy(false));
    }else {const reason="No project is available to save the generated music.";setStatus(reason);onOperationFailed?.({studioId:"music",operation:op.operation,error:reason});}
   }catch(err){setError(err.message||"Beat generation failed.");onOperationFailed?.({studioId:"music",operation:op.operation,error:err.message||"Beat generation failed."});}
  },[execution,projectId,onProjectSaved,onOperationCompleted,onOperationFailed]);
