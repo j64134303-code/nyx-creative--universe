@@ -1883,7 +1883,7 @@ export default function StudioWorkspace({
               await persistStudioLedger(recoveredQueue, operation, {
                 status: "failed",
                 error_code: "interrupted_output_unverified",
-                error_message: "The stage was dispatched before interruption, but no verified completion was recorded. NYX is holding it to prevent duplicate work.",
+                error_message: operation.ledgerState?.error_code === "saved_output_after_failed_callback" ? "A saved output exists but completion was not verified. NYX is holding it to prevent duplicate work." : "The stage was dispatched before interruption, but no verified completion was recorded. NYX is holding it to prevent duplicate work.",
                 started_at: operation.ledgerState.started_at || previousRow.started_at || null,
                 finished_at: null
               });
