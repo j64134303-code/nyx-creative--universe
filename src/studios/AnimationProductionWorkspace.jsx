@@ -49,7 +49,7 @@ export default function AnimationProductionWorkspace({projectId,onProjectSaved,o
   const requestedAsset=String(p.characterAssetId||p.referenceAssetId||"");
   const matchedAsset=identityAssets.find(asset=>asset.id===requestedAsset)||identityAssets.find(asset=>p.characterName&&String(asset.metadata?.characterName||"").toLowerCase()===String(p.characterName).toLowerCase())||identityAssets[0];
   const nextPreset=ANIMATION_PRESETS.some(item=>item.id===p.preset)?p.preset:(characterRequested?"character-bounce":"bounce");
-  const nextDuration=Math.max(1,Math.min(3600,Number(p.durationSeconds||p.duration)||5));
+  const requestedDuration=Number(p.durationSeconds||p.duration)||5;if(requestedDuration>3600){const reason="This animation renderer supports up to 60 minutes per shot. NYX must divide a longer scene into separate directed shots before rendering.";setError(reason);setStatus("");autoSaveAfterRender.current=false;onOperationFailed?.({studioId:"animation",operation:op.operation,error:reason});return;}const nextDuration=Math.max(1,requestedDuration);
   const requestedDimension=p.dimension==="3d"||p.mode3d===true||/\b3d\b|three[- ]dimensional/i.test(String(execution.message||""))?"3d":"2d";
   setDimension(requestedDimension);
   setPreset(nextPreset);setTitle(String(p.title||p.characterName||"NYX Animation"));setDuration(nextDuration);
