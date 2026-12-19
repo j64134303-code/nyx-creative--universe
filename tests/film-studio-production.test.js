@@ -2982,3 +2982,27 @@ test("Film MP4 export chooses memory-safe profiles and retries when on-disk stre
   assert.match(editor, /new StreamTarget\(writable, \{ chunked: true, chunkSize: 1024 \* 1024 \}\)/);
   assert.match(editor, /new BufferTarget\(\)/);
 });
+
+
+test("Film director normalizes natural-language whitespace and estimates spoken dialogue duration by words", () => {
+  const firstDialogue = "One two three four five six seven eight nine ten";
+  const plan = buildDirectedFilmScenePlan({
+    targetDuration: 12,
+    characterBible: [
+      { id: "mara", name: "Mara", visualDescription: "A woman with short dark hair and a teal sweater." },
+      { id: "eli", name: "Eli", visualDescription: "A man with close-cropped hair and a charcoal coat." }
+    ],
+    scenePlan: [{
+      id: "whitespace-regression",
+      title: "A quiet exchange",
+      description: "Mara   hears   a   sound   outside.",
+      durationSeconds: 12,
+      characters: [
+        { id: "mara", name: "Mara", action: "turns toward the door", emotion: "uneasy", dialogue: firstDialogue },
+        { id: "eli", name: "Eli", action: "waits by the window", emotion: "concerned", dialogue: "Did you hear that?" }
+      ]
+    }]
+  });
+  assert.equal(plan.scenes[0].description, "Mara hears a sound outside.");
+  assert.ok(Math.abs(plan.dialogueCueSheet[1].startSeconds - (firstDialogue.split(/\\s+/).length / 2.6 + 0.22)) < 0.001);
+});
