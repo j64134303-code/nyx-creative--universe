@@ -72,7 +72,7 @@ const posePresets={
  crouch:{leftThigh:[.95,0,0],rightThigh:[-.95,0,0],leftShin:[-1.15,0,0],rightShin:[1.15,0,0],spine:[-.18,0,0]},
  startled:{leftUpperArm:[0,0,2.05],rightUpperArm:[0,0,-2.05],leftForearm:[0,0,.65],rightForearm:[0,0,-.65],spine:[-.08,0,0]}
 };
-let scene={version:1,objects:[],keyframes:[],skeleton:{bones:boneDefinitions.map(b=>({...b,rotation:[0,0,0]})),pose:posePresets[pose]?pose:"walk"},boneKeyframes:[]},yaw=0,pitch=0,distance=8,drag=null,disposed=false;
+let scene={version:1,objects:[],keyframes:[],skeleton:{bones:boneDefinitions.map(b=>({...b,rotation:clone(posePresets[pose]?.[b.name]||[0,0,0])})),pose:posePresets[pose]?pose:"walk"},boneKeyframes:[]},yaw=0,pitch=0,distance=8,drag=null,disposed=false;
  const pointerDown=e=>{drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture?.(e.pointerId);};
  const pointerMove=e=>{if(!drag)return;yaw+=(e.clientX-drag.x)*.008;pitch=Math.max(-1.25,Math.min(1.25,pitch+(e.clientY-drag.y)*.008));drag={x:e.clientX,y:e.clientY};};
  const pointerUp=()=>{drag=null;};
