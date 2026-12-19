@@ -106,7 +106,7 @@ export function buildDirectedFilmScenePlan(command = {}) {
   }
   const rawScenes = supplied.length ? supplied.slice(0, 500) : DEFAULT_BEATS;
   const suppliedCharacterBible = Array.isArray(characterBibleInput) ? characterBibleInput : Object.values(characterBibleInput || {});
-  const fallbackCharacters = suppliedCharacterBible.length ? suppliedCharacterBible : [{ id: "lead-character", name: "Lead character", appearance: "Consistent lead character", wardrobeColor: "#62516f" }];
+  const fallbackCharacters = command.requireStorySpecificPlan === true ? [] : suppliedCharacterBible.length ? suppliedCharacterBible : [{ id: "lead-character", name: "Lead character", appearance: "Consistent lead character", wardrobeColor: "#62516f" }];
   const durations = resolveSceneDuration(rawScenes, supplied, targetDuration);
   const actualRuntime = durations.reduce((sum, value) => sum + value, 0);
   const projectCharacters = normalizeCharacters(fallbackCharacters, characterBibleInput).map(character => ({
@@ -129,7 +129,7 @@ export function buildDirectedFilmScenePlan(command = {}) {
       ? scene.characters
       : Array.isArray(scene?.performances) && scene.performances.length
         ? scene.performances
-        : fallbackCharacters.map((item, characterIndex) => ({
+        : command.requireStorySpecificPlan === true ? [] : fallbackCharacters.map((item, characterIndex) => ({
             ...item,
             action: scene?.action || (index === 0 ? "survey the surroundings" : DEFAULT_BEATS[index % DEFAULT_BEATS.length].action),
             emotion: scene?.emotion || DEFAULT_BEATS[index % DEFAULT_BEATS.length].emotion,
