@@ -2130,6 +2130,8 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
   const visuals = await read("../src/studios/FilmProceduralVisuals.js");
   const audio = await read("../src/studios/FilmAudioComposer.js");
   assert.match(editor, /generateFilmCharacterReference, generateFilmSceneImage/);
+  assert.match(editor, /const usedCharacterIds = new Set\(scenePlan\.scenes\.flatMap/);
+  assert.match(editor, /character\.identityReferenceId/);
   assert.match(editor, /canCreateNativeVisual = autoCommand\.studioShowcase !== true && !forceAudioOnly && !requiresRealFootage/);
   assert.match(editor, /onSaveVisual\(generatedScene\.file/);
   assert.match(editor, /setClips\(\[\.\.\.existingClips, \.\.\.directedClips\]\)/);
