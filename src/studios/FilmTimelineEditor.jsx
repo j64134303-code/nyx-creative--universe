@@ -2066,6 +2066,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       fadeOut: 0.35
     }]);
     if (voiceCaptions.length) setCaptions(current => [...current.filter(item => !String(item.id || "").startsWith("nyx-voice-caption-")), ...voiceCaptions]);
+    const dialogueDuration = voiceCaptions.reduce((maximum, caption) => Math.max(maximum, Number(caption.end) || 0), 0);
+    if (dialogueDuration > 0) setAudioTracks(current => current.map(track => track.assetId === saved.id ? { ...track, outPoint: dialogueDuration } : track));
     setNarrationScript(result.script || "");
     setNarrationBrief(result.script || "");
     const partialNotice = result.partial ? " Partial voice generation: " + (result.completedSegments || result.chunks.length) + " of " + (result.totalSegments || "all") + " segments were saved. " + (result.warning || "") : "";
