@@ -7,9 +7,56 @@ import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalF
 import { orderStudioOperations, selectStudioHandoffAssets, normalizeStudioOperationDependencies } from "../src/studios/StudioExecutionPipeline.js";
 import { buildDirectedFilmScenePlan, validateDirectedFilmScenePlan } from "../src/studios/FilmSceneDirector.js";
 import { buildFilmVideoSceneQueue } from "../src/studios/FilmVideoProductionQueue.js";
+import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "../src/studios/FilmDirectorResponse.js";
 import { buildFilmSceneImagePrompt } from "../src/studios/FilmScenePrompt.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
+test("Film Director extracts scene plans from the NYX work order, JSON response and saved deliverables", () => {
+  const scene = {
+    id: "opening", title: "The first letter", storyPurpose: "Introduce the mystery",
+    description: "Mara opens her apartment door and finds a sealed letter.",
+    location: "Apartment doorway", timeOfDay: "Night", durationSeconds: 10,
+    shotType: "medium close-up", cameraMovement: "slow push-in", cameraLens: "50mm",
+    framing: "Mara foreground, dark corridor behind", lighting: "cool hallway light",
+    continuityNotes: "Mara wears the same teal sweater.", transitionIn: "fade up",
+    transitionOut: "cut on the letter", characters: [{
+      id: "mara", name: "Mara", visualDescription: "Young woman with short coiled dark hair",
+      wardrobe: "Deep teal sweater", action: "Pick up the envelope", emotion: "uneasy"
+    }],
+    shots: [{
+      id: "opening-a", title: "Door reveal", durationSeconds: 10,
+      description: "Mara opens the door and looks down at the envelope.",
+      action: "Reach for the letter", shotType: "medium close-up",
+      cameraMovement: "slow push-in", cameraLens: "50mm",
+      framing: "Mara foreground, envelope in lower frame", lighting: "cool hallway light"
+    }]
+  };
+  const fromOperation = extractFilmDirectorScenePlan({
+    executionPlan: { operations: [{ studioId: "film", operation: "create_timeline", parameters: { scenePlan: [scene] } }] }
+  });
+  const fromResponse = extractFilmDirectorScenePlan({
+    response: JSON.stringify({ executionPlan: { operations: [{ studioId: "film", operation: "create_timeline", parameters: { scenePlan: [scene] } }] } })
+  });
+  const fromDeliverable = extractFilmDirectorScenePlan({
+    deliverables: [{ content: JSON.stringify({ scenePlan: [scene] }) }]
+  });
+  for (const plan of [fromOperation, fromResponse, fromDeliverable]) {
+    assert.equal(plan.length, 1);
+    assert.equal(validateFilmDirectorScenePlan(plan, 10).valid, true);
+  }
+});
+
+test("Film Director rejects incomplete, oversized and incorrectly timed shot plans", () => {
+  const result = validateFilmDirectorScenePlan([{
+    id: "long", title: "Long scene", storyPurpose: "Build tension",
+    description: "A long unbroken shot", location: "Apartment", timeOfDay: "Night",
+    durationSeconds: 60, shotType: "wide", cameraMovement: "static", cameraLens: "35mm",
+    framing: "Centered", lighting: "low key", characters: []
+  }], 60);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => /divided into directed shots/.test(error)));
+});
+
 test("Film video queue converts the director scene plan into separate moving-video shots", () => {
   const queue = buildFilmVideoSceneQueue({
     prompt: "Create a suspenseful short film about a woman receiving mysterious letters.",
@@ -73,14 +120,16 @@ test("the Film video queue hands every saved shot to the editor in directed orde
   assert.match(generator, /isLast: sceneIndex === sceneQueue\.length - 1/);
   assert.match(workspace, /scenePlan: videoScenePlan/);
   assert.match(workspace, /INTERNAL FILM DIRECTOR PASS/);
-  assert.match(workspace, /directorPass\.executionPlan\?\.operations/);
-  assert.match(workspace, /directorResponseText = String\(directorPass\.response \|\| ""\)/);
-  assert.match(workspace, /directorJsonCandidates/);
-  assert.match(workspace, /JSON\.parse\(candidate\)/);
-  assert.match(workspace, /directorResponsePlan\?\.operations/);
-  assert.match(workspace, /Return ONLY valid JSON/);
+  assert.match(workspace, /extractFilmDirectorScenePlan\\(output\\)/);
+  assert.match(workspace, /validateFilmDirectorScenePlan\\(videoScenePlan, videoTargetDuration\\)/);
+  assert.match(workspace, /One structured repair attempt/);
+  assert.match(workspace, /directorValidation\\.errors/);
   assert.match(workspace, /No provider credits were spent/);
   assert.match(workspace, /never ask the creator to write a shot list/);
+  assert.match(generator, /saveGeneratedVideo\\(\\)/);
+  assert.match(generator, /inspection\\?\\.verdict !== "PASS"/);
+  assert.match(core, /FILM DIRECTOR CONTRACT — REQUIRED FOR EVERY NEW VIDEO/);
+  assert.match(core, /nested shots array/);
   assert.match(workspace, /sourceAssetIds/);
   assert.match(editor, /requestedSourceOrder/);
   assert.match(editor, /requestedSourceOrder \? requestedSourceOrder\.size : 24/);
