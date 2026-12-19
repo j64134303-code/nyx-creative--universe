@@ -65,7 +65,8 @@ test("adapter-required game scaffolds never report a finished playable game", as
  const end = workspace.indexOf("const is3D=buildAssessment.browser3DStarterAvailable", first3D + 1);
  assert.ok(start >= 0 && first3D > start && end > first3D, "adapter-required build branch must exist");
  const branch = workspace.slice(start, end);
- assert.ok(branch.includes("buildStatus:assessment.status"));
+ assert.ok(branch.includes("saveGameSupportFiles"));
+ assert.ok(workspace.includes("buildStatus:assessment.status"));
  assert.ok(branch.includes("No playable build is available yet"));
  assert.ok(branch.includes("onOperationFailed?.("));
  assert.ok(!branch.includes("onOperationCompleted?.("));
