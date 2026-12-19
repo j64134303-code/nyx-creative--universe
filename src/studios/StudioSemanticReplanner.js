@@ -1,9 +1,18 @@
-import { getStudioExecutionRoute, orderStudioOperations } from "./StudioExecutionPipeline.js";
+import { getStudioExecutionRoute, normalizeStudioOperationName, orderStudioOperations } from "./StudioExecutionPipeline.js";
 
 export const MAX_SEMANTIC_REPLANS_PER_RUN = 1;
 
 function operationKey(operation) {
-  return String(operation?.studioId || "") + ":" + String(operation?.operation || "");
+  return String(operation?.studioId || "") + ":" + normalizeStudioOperationName(operation?.studioId, operation?.operation);
+}
+
+function normalizeDependency(dependency) {
+  const value = String(dependency || "").trim();
+  const separator = value.indexOf(":");
+  if (separator < 0) return value;
+  const studioId = value.slice(0, separator);
+  const operation = value.slice(separator + 1);
+  return studioId && operation ? studioId + ":" + normalizeStudioOperationName(studioId, operation) : value;
 }
 
 function safeBrief(queue) {
@@ -88,7 +97,10 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
   const supersededKeys = new Set();
   const seen = new Set();
   const maxOperations = Math.max(1, Math.min(24, Number(options.maxOperations) || 24));
-  for (const candidate of candidates) {
+  for (const rawCandidate of candidates) {
+    const candidate = rawCandidate && typeof rawCandidate === "object"
+      ? { ...rawCandidate, operation: normalizeStudioOperationName(rawCandidate.studioId, rawCandidate.operation) }
+      : rawCandidate;
     const key = operationKey(candidate);
     if (!candidate || !candidate.studioId || !candidate.operation || !candidate.parameters || typeof candidate.parameters !== "object" || Array.isArray(candidate.parameters)) {
       rejected.push({ key, reason: "invalid_operation_shape" });
@@ -115,7 +127,7 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
       rejected.push({ key, reason: "failed_operation_repeated_without_change" });
       continue;
     }
-    const replaces = String(candidate.replaces || "").trim();
+    const replaces = normalizeDependency(candidate.replaces);
     if (replaces && !failedByKey.has(replaces)) {
       rejected.push({ key, reason: "replacement_reference_not_a_failed_stage" });
       continue;
@@ -129,7 +141,7 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
     accepted.push({
       ...candidate,
       parameters: { ...candidate.parameters },
-      dependsOn: Array.isArray(candidate.dependsOn) ? [...candidate.dependsOn] : [],
+      dependsOn: Array.isArray(candidate.dependsOn) ? candidate.dependsOn.map(normalizeDependency) : [],
       optionalDependsOn: Array.isArray(candidate.optionalDependsOn) ? [...candidate.optionalDependsOn] : []
     });
     if (accepted.length >= maxOperations) break;
