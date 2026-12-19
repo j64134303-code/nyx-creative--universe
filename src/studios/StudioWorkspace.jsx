@@ -2932,17 +2932,41 @@ export default function StudioWorkspace({
             message: [
               "INTERNAL FILM DIRECTOR PASS — planning only; do not generate media or spend provider credits.",
               "Create the complete original, story-specific scene and shot breakdown for this creator's film.",
-              "Return it inside a Film create operation's parameters.scenePlan (or parameters.scenes).",
-              "Every scene must have a stable id, title, storyPurpose, description, location, timeOfDay, characters with stable ids, visualDescription, wardrobe, action and emotion, props, soundCues, shotType, cameraMovement, cameraLens, framing, lighting, continuityNotes, transition and durationSeconds.",
+              "Return ONLY valid JSON, with no Markdown fences or commentary, using this exact outer shape: {\"executionPlan\":{\"mode\":\"create\",\"operations\":[{\"studioId\":\"film\",\"operation\":\"create_timeline\",\"parameters\":{\"scenePlan\":[...]}}]}}.",
+              "Do not return a prose-only answer. Put the full scene array in parameters.scenePlan. Every scene must have a stable id, title, storyPurpose, description, location, timeOfDay, characters with stable ids, visualDescription, wardrobe, action and emotion, props, soundCues, shotType, cameraMovement, cameraLens, framing, lighting, continuityNotes, transition and durationSeconds.",
               "Use multiple distinct shots where needed. Every generated video shot must be 3–30 seconds; split longer dramatic scenes into separate shots. Give shots stable ids, durationSeconds, description/action, shotType, cameraMovement, framing and lighting.",
               "Make the scene durations add exactly to the requested runtime. Do not use a generic or previously tested story template. Preserve the creator's genre, premise and intended ending.",
-              "CREATOR'S ORIGINAL BRIEF:\n" + creatorMessage
-            ].join("\n"),
+              "CREATOR'S ORIGINAL BRIEF:\\n" + creatorMessage
+            ].join("\\n"),
             history: [],
             projectId: projectForRequest || null,
-            workspaceContext: "Internal director planning pass for the current Film project. Return structured scenePlan data in executionPlan.operations. This pass must not start video, image, audio or paid generation."
+            workspaceContext: "Internal director planning pass for the current Film project. Return valid JSON in the exact executionPlan.operations shape requested, with story-specific scenePlan data. This pass must not start video, image, audio or paid generation."
           });
-          const directorOperation = (directorPass.executionPlan?.operations || []).find(operation =>
+          // CORE may return its structured plan in executionPlan or serialize the
+          // same plan into the assistant response. Recover both forms instead of
+          // discarding a valid director result because of a response-envelope mismatch.
+          const directorResponseText = String(directorPass.response || "").trim();
+          const directorJsonCandidates = [
+            directorResponseText,
+            ...(directorResponseText.match(/```(?:json)?\\s*([\\s\\S]*?)```/gi) || [])
+              .map(block => block.replace(/^```(?:json)?\\s*/i, "").replace(/```$/, "").trim()),
+            ...(directorResponseText.includes("{") && directorResponseText.includes("}")
+              ? [directorResponseText.slice(directorResponseText.indexOf("{"), directorResponseText.lastIndexOf("}") + 1)]
+              : [])
+          ];
+          let directorResponsePlan = null;
+          for (const candidate of directorJsonCandidates) {
+            try {
+              const parsed = JSON.parse(candidate);
+              directorResponsePlan = parsed.executionPlan || parsed;
+              if (directorResponsePlan && typeof directorResponsePlan === "object") break;
+            } catch { /* Try the next bounded JSON representation. */ }
+          }
+          const directorOperations = [
+            ...(Array.isArray(directorPass.executionPlan?.operations) ? directorPass.executionPlan.operations : []),
+            ...(Array.isArray(directorResponsePlan?.operations) ? directorResponsePlan.operations : [])
+          ];
+          const directorOperation = directorOperations.find(operation =>
             operation.studioId === "film" && [
               operation.parameters?.scenePlan,
               operation.parameters?.scenes,
@@ -2954,7 +2978,8 @@ export default function StudioWorkspace({
           const directorParameters = directorOperation?.parameters || {};
           videoScenePlan = directorParameters.scenePlan || directorParameters.scenes ||
             directorParameters.shotList || directorParameters.sceneDirections ||
-            directorParameters.storyboard || [];
+            directorParameters.storyboard || directorResponsePlan?.scenePlan ||
+            directorResponsePlan?.scenes || [];
           if (!Array.isArray(videoScenePlan) && Array.isArray(videoScenePlan?.scenes)) {
             videoScenePlan = videoScenePlan.scenes;
           }
