@@ -1,4 +1,5 @@
 import { orderStudioOperations, normalizeStudioOperationName } from "./StudioExecutionPipeline.js";
+import { getInterruptedStudioDisposition } from "./StudioExecutionSupervisor.js";
 
 const DEFAULT_STUDIO_ORDER = [
   "research", "characters", "books", "voice", "music", "audio",
@@ -7,7 +8,7 @@ const DEFAULT_STUDIO_ORDER = [
 
 export function hasRecoverableStudioRun(rows) {
   return (Array.isArray(rows) ? rows : []).some(row =>
-    ["planned", "dispatched", "failed", "skipped"].includes(String(row?.status || ""))
+    ["planned", "dispatched", "failed", "skipped", "needs_reconciliation"].includes(String(row?.status || ""))
   );
 }
 
@@ -171,6 +172,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
   const failedOperations = [];
   const pendingOperations = [];
   const skippedOperations = [];
+  const blockedOperations = [];
   const errors = [];
 
   for (const operation of ledgerOperations) {
@@ -208,17 +210,41 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       pendingOperations.push(operation);
       continue;
     }
-    if (row.status === "planned" || row.status === "dispatched") {
-      if (row.status === "dispatched") {
+    if (row.status === "dispatched" || row.status === "needs_reconciliation") {
+      const disposition = getInterruptedStudioDisposition(row);
+      if (disposition.action === "reconcile") {
         operation.ledgerState = {
           ...operation.ledgerState,
-          status: "planned",
-          error_code: null,
-          error_message: null,
-          started_at: null,
+          status: "needs_reconciliation",
+          error_code: "interrupted_output_unverified",
+          error_message: "This stage was dispatched before the browser stopped, but its final output was not verified. NYX will not repeat it automatically.",
           finished_at: null
         };
+        blockedOperations.push({
+          studioId: operation.studioId,
+          operation: operation.operation,
+          reason: disposition.reason
+        });
+        failedOperations.push({
+          studioId: operation.studioId,
+          operation: operation.operation,
+          reason: "interrupted_output_unverified"
+        });
+        errors.push(operation.studioId + ": output needs reconciliation before it can safely be repeated.");
+        continue;
       }
+      operation.ledgerState = {
+        ...operation.ledgerState,
+        status: "planned",
+        error_code: null,
+        error_message: null,
+        started_at: null,
+        finished_at: null
+      };
+      pendingOperations.push(operation);
+      continue;
+    }
+    if (row.status === "planned") {
       pendingOperations.push(operation);
     }
   }
@@ -234,6 +260,22 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
   );
   const characterRow = runRows.find(row => row.studio_id === "characters" && row.status === "succeeded");
   const characterAssetIds = Array.isArray(characterRow?.asset_ids) ? characterRow.asset_ids : [];
+  const filmLedgerRow = runRows.find(row => row.studio_id === "film");
+  const filmDisposition = getInterruptedStudioDisposition(filmLedgerRow);
+  const filmNeedsReconciliation = filmDisposition.action === "reconcile";
+  if (filmNeedsReconciliation) {
+    blockedOperations.push({
+      studioId: "film",
+      operation: filmLedgerRow?.operation || "film_production",
+      reason: filmDisposition.reason
+    });
+    failedOperations.push({
+      studioId: "film",
+      operation: filmLedgerRow?.operation || "film_production",
+      reason: "interrupted_output_unverified"
+    });
+    errors.push("Film: the editor/export was interrupted before a final video could be verified. NYX will not render it again automatically.");
+  }
 
   return {
     id: runId,
@@ -247,6 +289,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
     failedOperations,
     completedOperations,
     skippedOperations,
+    blockedOperations,
     errors,
     ledgerErrors: [],
     knownAssets: Array.isArray(assets) ? assets : [],
@@ -254,6 +297,6 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
     characterAssetIds,
     projectId,
     conversationId,
-    filmCommand: snapshot.filmCommand || null
+    filmCommand: filmNeedsReconciliation ? null : (snapshot.filmCommand || null)
   };
 }
