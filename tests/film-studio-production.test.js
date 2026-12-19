@@ -474,7 +474,7 @@ test("Film narration captions survive WAV timing decode issues and automatic scr
   assert.match(editor, /In June 2024, a generation took to the streets/);
   assert.doesNotMatch(editor, /const kenyaNarrationScript = "Interviewer:/);
   assert.doesNotMatch(editor, /const kenyaNarrationScript = "[^"]*I’m sorry/);
-  assert.match(editor, /createNarrationTrack\(suppliedScript \|\| String\(autoCommand\.prompt \|\| ""\), voice, direction, wantsDialogue, Boolean\(suppliedScript\), buildDirectedFilmScenePlan\(\{ \.\.\.autoCommand, requireStorySpecificPlan: autoCommand\.autoDirector === true, targetDuration: requestedDirectedRuntime \}\)\.dialogueCueSheet \|\| \[\]\)/);
+  assert.match(editor, /createNarrationTrack\(suppliedScript \|\| String\(autoCommand\.prompt \|\| ""\), voice, direction, wantsDialogue, Boolean\(suppliedScript\), buildDirectedFilmScenePlan\(\{ \.\.\.autoCommand, requireStorySpecificPlan: autoCommand\.autoDirector === true && autoCommand\.createVisuals === true, targetDuration: requestedDirectedRuntime \}\)\.dialogueCueSheet \|\| \[\]\)/);
 });
 
 test("Automatic Film polish removes duplicate text and corrects music-track classification", async () => {
@@ -2563,7 +2563,7 @@ test("Film respects a supplied scene-by-scene character performance and camera p
 
 test("Film editor renders separate directed scenes instead of holding one generated still for the whole runtime", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(editor, /buildDirectedFilmScenePlan\(\{ \.\.\.autoCommand, requireStorySpecificPlan: autoCommand\.autoDirector === true, targetDuration: remainingDuration/);
+  assert.match(editor, /buildDirectedFilmScenePlan\(\{ \.\.\.autoCommand, requireStorySpecificPlan: autoCommand\.autoDirector === true && autoCommand\.createVisuals === true, targetDuration: remainingDuration/);
   assert.match(editor, /for \(const scene of scenePlan\.scenes\)/);
   assert.match(editor, /characterPerformances: scene\.characters/);
   assert.match(editor, /scene\.durationSeconds/);
