@@ -411,3 +411,82 @@ export function hasStudioExecutionOperation(execution, studioId) {
     .some(operation => operation?.studioId === studioId &&
       route.operations.includes(normalizeStudioOperationName(studioId, operation.operation)));
 }
+
+
+/**
+ * Final planner preflight at the browser execution boundary.
+ * The server validates the model envelope; this second check verifies that
+ * every requested operation still has a real local engine after aliases,
+ * dependency normalization and product-specific routing have been applied.
+ */
+export function prepareStudioExecutionPlan(plan, preferredOrder = DEFAULT_STUDIO_OPERATION_ORDER) {
+  if (!plan || typeof plan !== "object" || !Array.isArray(plan.operations)) {
+    throw new Error("NYX cannot start because the planner did not provide a structured operation list.");
+  }
+  if (plan.operations.length > 24) {
+    throw new Error("NYX cannot start more than 24 operations in one production run.");
+  }
+
+  const operations = normalizeStudioOperationDependencies(plan.operations);
+  const seen = new Set();
+  const operationStudios = new Set();
+
+  for (const [index, operation] of operations.entries()) {
+    const key = String(operation?.studioId || "") + ":" + String(operation?.operation || "");
+    if (!operation?.studioId || !operation?.operation || !operation?.parameters || typeof operation.parameters !== "object" || Array.isArray(operation.parameters)) {
+      throw new Error("NYX stopped before execution: operation " + (index + 1) + " is missing its studio, action or structured settings.");
+    }
+    if (seen.has(key)) {
+      throw new Error("NYX stopped before execution because the plan contains duplicate work: " + key + ".");
+    }
+    seen.add(key);
+    operationStudios.add(operation.studioId);
+    if (!getStudioExecutionRoute(operation)) {
+      throw new Error("NYX cannot execute " + key + " because that studio has no connected production engine for this action.");
+    }
+  }
+
+  for (const [studioId, count] of [...operations.reduce((counts, operation) => {
+    counts.set(operation.studioId, (counts.get(operation.studioId) || 0) + 1);
+    return counts;
+  }, new Map()).entries()]) {
+    if (studioId !== "film" && count > 1) {
+      throw new Error("NYX received more than one separate action for " + studioId + ", but that studio currently accepts one combined action per run. The planner must combine those instructions before execution.");
+    }
+  }
+
+  const leadStudio = String(plan.leadStudio || "");
+  const supportingStudios = Array.isArray(plan.supportingStudios) ? plan.supportingStudios : [];
+  if (operations.length && !operationStudios.has(leadStudio)) {
+    throw new Error("NYX cannot start because the lead studio has no executable responsibility in this work order.");
+  }
+  for (const studioId of operationStudios) {
+    if (studioId !== leadStudio && !supportingStudios.includes(studioId)) {
+      throw new Error("NYX cannot start because " + studioId + " has an action but is missing from the planner's studio assignments.");
+    }
+  }
+  for (const studioId of supportingStudios) {
+    if (!operationStudios.has(studioId)) {
+      throw new Error("NYX cannot assign " + studioId + " as a collaborator without giving it a concrete action.");
+    }
+  }
+
+  // This also rejects dependency cycles before any studio is dispatched.
+  const orderedOperations = orderStudioOperations(operations, preferredOrder);
+  return {
+    ...plan,
+    operations,
+    orderedOperations,
+    assignedStudios: [...operationStudios],
+    preflight: {
+      valid: true,
+      operationCount: operations.length,
+      studioCount: operationStudios.size,
+      checkedRoutes: operations.map(operation => ({
+        studioId: operation.studioId,
+        operation: operation.operation,
+        executionMode: getStudioExecutionRoute(operation).executionMode
+      }))
+    }
+  };
+}
