@@ -15,7 +15,6 @@ import { createGame3DProfile, GAME_3D_SYSTEM_CATALOG } from "./Game3DSystems.js"
 import { inspectGame3DAsset, createGame3DAssetManifest } from "./Game3DAssetPipeline.js";
 const Game3DAssetPreview = React.lazy(() => import("./Game3DAssetPreview.jsx"));
 import Game3DRigEditor, { createDefaultGame3DRig } from "./Game3DRigEditor.jsx";
-import Game3DAssetPreview from "./Game3DAssetPreview.jsx";
 import { applyGameMaturityGate } from "./GameMaturityGate.js";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
