@@ -1445,6 +1445,24 @@ export default function StudioWorkspace({
     setError("");
     try {
       const project = await createUserProject({ title: enteredTitle, leadStudioId: studioId });
+      // A newly-created project is an independent production boundary. Clear
+      // every transient artifact from the previous project before opening it.
+      clearStudioExecutionTimeout();
+      activeStudioOperationRef.current = null;
+      studioExecutionQueueRef.current = null;
+      filmVideoQueueAssetsRef.current = {};
+      setStudioExecution(null);
+      setFilmEditCommand(null);
+      setFilmRenderedVideo(null);
+      setFilmVideoRequest(null);
+      setProjectAssets([]);
+      setAssetError("");
+      setActiveConversationId(null);
+      setConversationType("conversation");
+      setConversationTitle("");
+      setContextDraft("");
+      setMessages([]);
+      setMessage("");
       setProjects(items => [project, ...items.filter(item => item.id !== project.id)]);
       setProjectId(project.id);
       try { localStorage.setItem("nyx-active-project-id", project.id); } catch {}
