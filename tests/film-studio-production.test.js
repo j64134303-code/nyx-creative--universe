@@ -270,10 +270,25 @@ test("an empty planner response still routes explicit Film video creation to the
   assert.match(workspace, /mode: "create",[\s\S]{0,80}leadStudio: "film"/);
 });
 
+test("specialist production workspaces load on demand instead of inflating the initial studio bundle", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const lazyComponents = [
+    "BookProductionWorkspace", "AudiobookProductionWorkspace", "BeatMakerWorkspace",
+    "GameProductionWorkspace", "VoiceProductionWorkspace", "ResearchProductionWorkspace",
+    "AudioProductionWorkspace", "AnimationProductionWorkspace", "MarketingProductionWorkspace",
+    "ComedyProductionWorkspace", "FilmTimelineEditor"
+  ];
+  for (const component of lazyComponents) {
+    assert.match(workspace, new RegExp("const " + component + " = React\\.lazy\\(\\(\\) => import\\("));
+  }
+  assert.match(workspace, /<React\.Suspense fallback=\{<div className="nyx-workspace-loading"/);
+  assert.match(workspace, /<FilmTimelineEditor[\\s\\S]*?autoCommand=\{filmEditCommand\}/);
+});
+
 test("Film Studio mounts footage retrieval and the conversational timeline editor", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /import VideoRetrievalEngine from "\.\/VideoRetrievalEngine"/);
-  assert.match(workspace, /import FilmTimelineEditor from "\.\/FilmTimelineEditor"/);
+  assert.match(workspace, /const FilmTimelineEditor = React\.lazy\(\(\) => import\("\.\/FilmTimelineEditor"\)\);/);
   assert.match(workspace, /className="nyx-film-production-workspace"/);
   assert.match(workspace, /Production workspace[\s\S]*Footage · storyboard · editing · sound · subtitles · export/);
   assert.ok(workspace.indexOf('className="nyx-film-production-workspace"') < workspace.indexOf('<section className="nyx-chat-scroll">'), "the optional production workspace must sit within the studio above the conversation, without replacing it");
