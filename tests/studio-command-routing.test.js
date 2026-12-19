@@ -490,7 +490,7 @@ test("semantic continuation resumes saved Film runs instead of invoking a new pl
  assert.match(workspace,/conversationalIntent\?\.intent === "continue"/);
  assert.match(workspace,/resolveRecoverableProjectRun/);
  assert.match(workspace,/conversationId: activeConversationId/);
- assert.match(workspace,/NYX did not create a new run/);
+ assert.match(workspace,/No new run was created/);
  assert.match(workspace,/if \(explicitResumeRequest\)/);
  assert.doesNotMatch(workspace,/shortContinuationAcknowledgement|affirmativeContinuation/);
 });
