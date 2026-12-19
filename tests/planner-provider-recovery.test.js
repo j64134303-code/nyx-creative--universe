@@ -151,11 +151,14 @@ test("planner canonicalizes natural studio names and music-composition action sy
 });
 
 
-test("Music stem export is folded into the registered Music arrangement executor", async () => {
+test("Music stem export and file verification remain inside the Music Worker completion contract", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  assert.match(core, /function foldMusicStemExportIntoArrangement/);
  assert.match(core, /normalizeNYXPlannerOperationName\("music", String\(operation\.operation \|\| ""\)\) === "create_beat"/);
- assert.match(core, /musicOperation\.parameters = \{ \.\.\.parameters, arrangement: true, mode: "instrumental_arrangement" \}/);
+ assert.match(core, /exportStems: true/);
+ assert.match(core, /verifyExports: true/);
+ assert.match(core, /verificationActions\.has\(action\)/);
+ assert.match(core, /studioId === "music" && verificationActions\.has\(action\)/);
  assert.match(core, /studioId === "audio" && stemExportActions\.has\(action\)/);
  assert.match(core, /foldMusicStemExportIntoArrangement\(plan\);[\s\S]{0,250}normalizePlannerStudioAssignments\(plan\);/);
 });
