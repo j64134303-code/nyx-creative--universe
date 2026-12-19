@@ -5339,7 +5339,8 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
     voice: { synthesizespeech: "generate_voice", synthesizevoice: "generate_voice", generatenarration: "generate_voice" },
     music: {
       composemusic: "create_beat", createmusic: "create_beat", producemusic: "create_beat",
-      composeinstrumental: "create_beat", composeinstrument: "create_beat", createinstrument: "create_beat",
+      composeinstrumental: "create_beat",
+      createinstrumental: "create_beat", composeinstrument: "create_beat", createinstrument: "create_beat",
       composeandrenderinstrumental: "create_beat", composeandrendertrack: "create_beat",
       composeandrender: "create_beat", renderinstrumental: "create_beat",
       createinstrumentaltrack: "create_beat", composeinstrumentaltrack: "create_beat",
