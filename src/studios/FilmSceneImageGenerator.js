@@ -108,11 +108,10 @@ export async function generateFilmSceneImage({
   } finally {
     URL.revokeObjectURL(previewUrl);
   }
-  const safeName = clean(scene.title || "film-scene", 80).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "film-scene";
-  const extension = (blob.type || data.asset.mime_type || "image/png").split("/")[1].replace("jpeg", "jpg");
   return {
-    file: new File([blob], safeName + "-" + (scene.sceneNumber || 1) + "." + extension, { type: blob.type || data.asset.mime_type || "image/png" }),
+    file: null,
     providerAssetId: data.asset.id,
+    mimeType: blob.type || data.asset.mime_type || "image/png",
     provider: data.provider || "cloudflare-workers-ai",
     model: data.model || null,
     prompt,
