@@ -59,14 +59,9 @@ function resolveSceneDuration(rawScenes, supplied, targetDuration) {
   const remaining = Math.max(flexibleCount * 0.25, targetDuration - fixedTotal);
   const flexibleDuration = flexibleCount ? remaining / flexibleCount : 0;
   let durations = requested.map(value => value ?? flexibleDuration);
-  // Supplied scene timings are director decisions, not values to squeeze into
-  // an arbitrary runtime. Only un-timed scenes share the remaining target.
-  // If authored scenes exceed the requested runtime, preserve their timing.
-  const total = durations.reduce((a, b) => a + b, 0);
-  if (!flexibleCount && total < targetDuration && durations.length) {
-    const extra = (targetDuration - total) / durations.length;
-    durations = durations.map(value => value + extra);
-  }
+  // Supplied scene timings are director decisions. Never stretch or
+  // compress them to satisfy a nominal runtime. The requested runtime is
+  // only a budget for scenes whose director has not assigned a duration.
   return durations;
 }
 
