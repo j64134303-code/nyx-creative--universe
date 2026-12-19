@@ -64,3 +64,21 @@ test("legacy one-time resets restore saved projects and conversations instead of
   assert.doesNotMatch(workspace, /hideIdsInApp\(APP_HIDDEN_PROJECTS_KEY, items\.map/);
   assert.doesNotMatch(workspace, /hideIdsInApp\(APP_HIDDEN_HISTORY_KEY, rows\.map/);
 });
+
+test("creating a new project clears the previous project's production state", () => {
+  const start = workspace.indexOf("async function handleCreateProject()");
+  const end = workspace.indexOf("\\n  async function handleRenameThread", start);
+  assert.ok(start >= 0 && end > start, "new project handler must exist");
+  const handler = workspace.slice(start, end);
+  for (const expected of [
+    "clearStudioExecutionTimeout()",
+    "studioExecutionQueueRef.current = null",
+    "filmVideoQueueAssetsRef.current = {}",
+    "setStudioExecution(null)",
+    "setFilmEditCommand(null)",
+    "setFilmRenderedVideo(null)",
+    "setFilmVideoRequest(null)",
+    "setProjectAssets([])",
+    "setProjectId(project.id)"
+  ]) assert.ok(handler.includes(expected), "missing new-project reset: " + expected);
+});
