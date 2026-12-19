@@ -51,10 +51,10 @@ test("planner preflight rejects missing collaborator assignments", () => {
 test("planner preflight rejects dependency cycles before any operation is dispatched", () => {
   assert.throws(() => prepareStudioExecutionPlan(plan({
     operations: [
-      { studioId: "music", operation: "create_beat", parameters: {}, dependsOn: ["audio"] },
-      { studioId: "audio", operation: "mix_audio", parameters: {}, dependsOn: ["music"] }
+      { studioId: "games", operation: "create_game", parameters: {}, dependsOn: ["characters"] },
+      { studioId: "characters", operation: "generate_character", parameters: {}, dependsOn: ["games"] }
     ],
-    supportingStudios: ["audio"]
+    supportingStudios: ["characters"]
   })), /cycle or unresolved ordering/);
 });
 
