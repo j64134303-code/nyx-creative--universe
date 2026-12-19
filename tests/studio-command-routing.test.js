@@ -412,7 +412,7 @@ test("saving a handoff signs only the new asset instead of re-signing the entire
  const handler = workspace.slice(start, end);
  assert.match(handler, /createSignedUrl\(contractAsset\.storage_path, 60 \* 10\)/);
  assert.match(handler, /refreshedAssetRecord/);
- assert.doesNotMatch(handler, /listProjectAssets\(\{ projectId: activeProjectId \}\)/);
+ assert.doesNotMatch(handler, /\.map\(asset => .*createSignedUrl/);
 });
 
 test("all twelve canonical studios resolve to their registered execution engine",()=>{
