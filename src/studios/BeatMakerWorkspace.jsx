@@ -28,7 +28,7 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperation
   handledExecution.current=execution.id;
   const p=op.parameters||{};
   const wantsArrangement=p.arrangement===true||p.mode==="instrumental_arrangement";
-  const next={genre:BEAT_GENRES.includes(String(p.genre||"").toLowerCase())?String(p.genre).toLowerCase():"hip-hop",bpm:Number(p.bpm)||100,bars:Number(p.bars)||(wantsArrangement?32:4),swing:Number(p.swing)||0,key:["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"].includes(p.key)?p.key:"C",scale:["major","minor","pentatonic"].includes(p.scale)?p.scale:"minor"};
+  const next={genre:BEAT_GENRES.includes(String(p.genre||"").toLowerCase())?String(p.genre).toLowerCase():"hip-hop",bpm:Number(p.bpm)||100,bars:Number(p.bars)||(wantsArrangement?16:4),swing:Number(p.swing)||0,key:["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"].includes(p.key)?p.key:"C",scale:["major","minor","pentatonic"].includes(p.scale)?p.scale:"minor"};
   setGenre(next.genre);setBpm(next.bpm);setBars(next.bars);setSwing(next.swing);setKey(next.key);setScale(next.scale);
   try{
    const result=wantsArrangement?generateArrangement(next):generateBeat(next);setBeat(result);setAudioUrl(URL.createObjectURL(result.blob));setStatus(result.arrangement?"Your chat instruction generated an instrumental arrangement. Saving its mix and stems to NYX…":"Your chat instruction generated a beat. Saving it to NYX…");
