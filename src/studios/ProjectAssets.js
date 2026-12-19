@@ -170,6 +170,48 @@ export async function listProjectAssets({ projectId, studioId } = {}) {
   }));
 }
 
+function verifyPlayableAudioUrl(url) {
+  return new Promise((resolve, reject) => {
+    const audio = new Audio();
+    let durationSeconds = 0;
+    let metadataReady = false;
+    let canPlay = false;
+    let settled = false;
+    const timeout = setTimeout(() => finish(new Error("The stored WAV did not become playable in the browser before the verification timeout.")), 20000);
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      if (error) reject(error); else resolve(value);
+    };
+    const complete = () => {
+      if (metadataReady && canPlay && Number.isFinite(durationSeconds) && durationSeconds > 0 && audio.readyState >= 3) {
+        finish(null, durationSeconds);
+      }
+    };
+    audio.preload = "auto";
+    audio.onloadedmetadata = () => {
+      durationSeconds = Number(audio.duration);
+      metadataReady = Number.isFinite(durationSeconds) && durationSeconds > 0;
+      if (!metadataReady) {
+        finish(new Error("The stored WAV has no readable audio duration."));
+        return;
+      }
+      complete();
+    };
+    audio.oncanplay = () => {
+      canPlay = true;
+      complete();
+    };
+    audio.onerror = () => finish(new Error("The stored WAV could not be decoded for browser playback."));
+    audio.src = url;
+    audio.load();
+  });
+}
+
 /** Verify the actual stored WAV object, not only the in-memory Blob or database row. */
 export async function verifyProjectAudioAsset(asset) {
   const user = await getOwner();
@@ -225,12 +267,14 @@ export async function verifyProjectAudioAsset(asset) {
   if (header.length < 12 || ascii(header.subarray(0, 4)) !== "RIFF" || ascii(header.subarray(8, 12)) !== "WAVE") {
     throw new Error("The saved file does not contain a valid RIFF/WAVE audio header.");
   }
+  const durationSeconds = await verifyPlayableAudioUrl(signed.signedUrl);
   const metadata = {
     ...(record.metadata || {}),
     playbackVerified: true,
-    playbackVerification: "stored-wav-object-range-read-and-riff-wave-header-checked",
+    playbackVerification: "stored-wav-object-header-checked-and-browser-audio-decoded",
     playbackVerifiedAt: new Date().toISOString(),
-    playbackVerifiedBytes: 12
+    playbackVerifiedBytes: 12,
+    playbackDurationSeconds: durationSeconds
   };
   const { data: updated, error: updateError } = await supabase
     .from("nyx_project_assets")
