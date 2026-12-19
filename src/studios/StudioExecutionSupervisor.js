@@ -95,7 +95,7 @@ export function buildStudioSupervisorSnapshot(queue = {}) {
     handoffReady: operation?.ledgerState?.handoff_ready === true
   }));
   const count = status => rows.filter(row => row.status === status).length;
-  const terminalCount = rows.filter(row => ["succeeded", "failed", "skipped"].includes(row.status)).length;
+  const terminalCount = rows.filter(row => ["succeeded", "failed", "skipped", "superseded"].includes(row.status)).length;
   const runningCount = count("dispatched");
   const pendingCount = rows.length - terminalCount - runningCount;
   const failedCount = count("failed");
@@ -229,7 +229,7 @@ export function buildStudioRunReview(queue = {}) {
   const pending = stages.filter(stage => ["planned", "dispatched"].includes(stage.status));
   const failed = stages.filter(stage => ["failed", "skipped"].includes(stage.status));
   const unverified = stages.filter(stage => stage.status === "succeeded" && !stage.verified);
-  const allVerified = stages.length > 0 && stages.every(stage => stage.verified);
+  const allVerified = stages.length > 0 && stages.every(stage => stage.verified || stage.status === "superseded");
   const nextAction = pending.length
     ? "continue_pending_stages"
     : failed.length
