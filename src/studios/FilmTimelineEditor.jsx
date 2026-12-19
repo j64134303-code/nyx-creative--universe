@@ -1214,7 +1214,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         createQuality: bitrate => new Quality({ bitrate })
       });
       if (!selectedProfile) {
-        throw new Error("This browser does not expose an MP4-compatible video encoder (H.264, VP9 or VP8). NYX checked smaller mobile export profiles and could not start a playable MP4 on this device.");
+        throw new Error(!supportsOnDiskStreaming
+          ? "This phone has no on-disk video storage available, and none of its supported MP4 profiles fits the safe in-memory export limit. Open NYX in Chrome with site storage enabled or shorten the edit."
+          : "This browser does not expose an MP4-compatible video encoder (H.264, VP9 or VP8). NYX checked smaller mobile export profiles and could not start a playable MP4 on this device.");
       }
       width = selectedProfile.width;
       height = selectedProfile.height;
