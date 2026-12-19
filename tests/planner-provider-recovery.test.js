@@ -54,13 +54,16 @@ test("planner rejects work orders that cannot be executed by a registered studio
 
 test("planner executor allowlist stays identical to the twelve registered workspace routes", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
- const routes = await read("../src/studios/StudioExecutionPipeline.js");
+ const routeFile = await read("../src/studios/StudioExecutionPipeline.js");
+ const routeStart = routeFile.indexOf("export const STUDIO_EXECUTION_ROUTES");
+ const routeEnd = routeFile.indexOf("export const STUDIO_DOCUMENT_OPERATIONS", routeStart);
+ const routes = routeFile.slice(routeStart, routeEnd);
  const start = core.indexOf("const SUPPORTED_PLANNER_OPERATIONS");
  const end = core.indexOf("function assertStructuredPlannerEnvelope", start);
  const allowlist = core.slice(start, end);
  const studios = ["film", "music", "books", "voice", "games", "marketing", "characters", "audio", "animation", "comedy", "audiobooks", "research"];
  for (const studio of studios) {
-  const routeMatch = routes.match(new RegExp(studio + ": \\{[\\s\\S]*?operations: \\[(.*?)\\]"));
+  const routeMatch = routes.match(new RegExp("(?:^|\\\\n)\\\\s*" + studio + ": \\\\{[\\s\\S]*?operations: \\\\[(.*?)\\\\]", "m"));
   const allowedMatch = allowlist.match(new RegExp(studio + ": new Set\\(\\[(.*?)\\]\\)"));
   assert.ok(routeMatch, "missing registered route for " + studio);
   assert.ok(allowedMatch, "missing planner allowlist for " + studio);
