@@ -804,7 +804,7 @@ test("Film dialogue is generated from scene cues and audio/captions retain scene
   assert.match(core, /director-supplied character dialogue cues/);
   assert.doesNotMatch(core, /Why don't you support the existing government/);
   assert.match(editor, /dialogueCues = \[\]/);
-  assert.match(editor, /dialogueCues\);/);
+  assert.match(editor, /dialogueCues \}\);/);
   assert.match(editor, /const requested = Number\(chunk\.startSeconds\)/);
   assert.match(editor, /start: cueStart/);
   assert.match(editor, /startAt: 0/);
@@ -2058,6 +2058,7 @@ test("Film Studio creates reusable native visual assets and preserves exact shor
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const sceneImages = await read("../src/studios/FilmSceneImageGenerator.js");
+  const visuals = await read("../src/studios/FilmProceduralVisuals.js");
   const audio = await read("../src/studios/FilmAudioComposer.js");
   assert.match(editor, /generateFilmCharacterReference, generateFilmSceneImage/);
   assert.match(editor, /canCreateNativeVisual = autoCommand\.studioShowcase !== true && !forceAudioOnly && !requiresRealFootage/);
