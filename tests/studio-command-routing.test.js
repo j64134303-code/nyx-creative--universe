@@ -899,3 +899,15 @@ test("natural-language understanding is not limited to universal chat or one stu
  assert.doesNotMatch(directive,/universalMode\s*\?/);
  assert.match(studioEngine,/\$\{creatorLanguageDirective\}/);
 });
+
+
+test("conversation intent is passed into every studio planner as live workflow context",()=>{
+ const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
+ const engine=readFileSync(new URL("../src/studios/StudioEngine.js",import.meta.url),"utf8");
+ assert.match(workspace,/conversationIntent: conversationalIntent/);
+ assert.match(workspace,/conversationalIntent\?\.intent === "question" && conversationalIntent\.confidence >= 0\.8/);
+ assert.match(workspace,/executionPlan = executionPlan \? \{ \.\.\.executionPlan, mode: "discuss", operations: \[\] \} : null/);
+ assert.match(engine,/conversationIntent = null/);
+ assert.match(engine,/CURRENT CONVERSATION INTENT — INTERPRETED FROM THE CREATOR'S MESSAGE AND RECENT HISTORY/);
+ assert.match(engine,/A question is read-only: answer it without creating production operations/);
+});
