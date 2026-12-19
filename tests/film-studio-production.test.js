@@ -119,7 +119,7 @@ test("Long Film creation cannot silently fall back to a generic scene template",
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
   assert.match(engine, /STORY-SPECIFIC SCENE PLAN/);
   assert.match(engine, /do not reuse a fixed five-beat sequence/);
-  assert.match(editor, /requireStorySpecificPlan: autoCommand\.autoDirector === true && requestedDirectedRuntime > 30/);
+  assert.match(editor, /requireStorySpecificPlan: autoCommand\.autoDirector === true && autoCommand\.createVisuals === true/);
   assert.match(director, /requireStorySpecificPlan === true && !supplied\.length/);
   assert.throws(() => buildDirectedFilmScenePlan({
     autoDirector: true,
@@ -127,6 +127,7 @@ test("Long Film creation cannot silently fall back to a generic scene template",
     targetDuration: 60,
     prompt: "Create a 60-second original narrative film."
   }), /No generic template will be substituted/);
+  assert.throws(() => buildDirectedFilmScenePlan({ requireStorySpecificPlan: true, targetDuration: 15, prompt: "Create a 15-second original short." }), /No generic template will be substituted/, "short original films also require their own story plan");
 });
 
 test("studio execution respects declared dependencies instead of only fixed studio order", () => {
