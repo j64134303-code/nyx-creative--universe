@@ -6463,33 +6463,42 @@ const SUPPORTED_PLANNER_OPERATIONS: Record<string, Set<string>> = {
 function foldMusicStemExportIntoArrangement(plan: Record<string, unknown>): void {
   if (!Array.isArray(plan.operations)) return;
   const operations = plan.operations.filter(isPlainObject) as Array<Record<string, unknown>>;
-  const hasMusicArrangement = operations.some(operation =>
+  const musicOperation = operations.find(operation =>
     normalizeNYXPlannerStudioId(String(operation.studioId || "")) === "music" &&
     normalizeNYXPlannerOperationName("music", String(operation.operation || "")) === "create_beat"
   );
-  if (!hasMusicArrangement) return;
+  if (!musicOperation) return;
 
+  // Exporting stems and checking the exported files are completion requirements
+  // of the Music arrangement job, not additional studio operations. The Worker
+  // and Executor own artifact validation after the Music engine returns.
   const stemExportActions = new Set(["renderstems", "exportstems", "createstems", "stems"]);
+  const verificationActions = new Set([
+    "verifyexportedaudio", "verifyaudioexports", "verifyexports", "verifyaudio",
+    "validateaudioexports", "validateexports", "verifyfiles", "checkexportedfiles"
+  ]);
   const redundant = new Set<string>();
   const kept = operations.filter(operation => {
     const studioId = normalizeNYXPlannerStudioId(String(operation.studioId || ""));
     const action = String(operation.operation || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    if (studioId === "audio" && stemExportActions.has(action)) {
-      redundant.add("audio:" + String(operation.operation || ""));
+    const isMusicVerification = studioId === "music" && verificationActions.has(action);
+    const isAudioStemExport = studioId === "audio" && stemExportActions.has(action);
+    if (isMusicVerification || isAudioStemExport) {
+      redundant.add(studioId + ":" + String(operation.operation || ""));
       return false;
     }
     return true;
   });
 
-  if (!redundant.size) return;
-  const musicOperation = kept.find(operation =>
-    normalizeNYXPlannerStudioId(String(operation.studioId || "")) === "music" &&
-    normalizeNYXPlannerOperationName("music", String(operation.operation || "")) === "create_beat"
-  );
-  if (musicOperation) {
-    const parameters = isPlainObject(musicOperation.parameters) ? musicOperation.parameters : {};
-    musicOperation.parameters = { ...parameters, arrangement: true, mode: "instrumental_arrangement" };
-  }
+  const parameters = isPlainObject(musicOperation.parameters) ? musicOperation.parameters : {};
+  musicOperation.parameters = {
+    ...parameters,
+    arrangement: true,
+    mode: "instrumental_arrangement",
+    exportStems: true,
+    verifyExports: true
+  };
+
   for (const operation of kept) {
     if (Array.isArray(operation.dependsOn)) {
       operation.dependsOn = operation.dependsOn.filter((dependency: unknown) =>
