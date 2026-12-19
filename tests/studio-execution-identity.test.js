@@ -169,7 +169,7 @@ test("Every studio follow-up classification distinguishes a new brief from conti
   assert.match(workspace, /hasUnfinishedRun:/);
   assert.match(workspace, /conversationalIntent\?\.intent === "continue"/);
   assert.match(core, /continue means the creator wants NYX to continue the existing unfinished\/saved production/);
-  assert.match(core, /new_request means distinct task/);
+  assert.match(core, /new_request means a distinct task/);
   assert.match(core, /When uncertain, return unclear with confidence below 0\.8/);
   assert.doesNotMatch(workspace, /shortContinuationAcknowledgement|affirmativeContinuation|explicitFilmApproval/);
 });
