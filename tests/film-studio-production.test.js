@@ -2620,6 +2620,20 @@ test("Film director preserves authored long scene durations instead of squeezing
   assert.equal(validateDirectedFilmScenePlan(plan).valid, true);
 });
 
+test("Film director never stretches fully authored scene timings to fill a nominal runtime", () => {
+  const plan = buildDirectedFilmScenePlan({
+    targetDuration: 300,
+    scenePlan: [
+      { id: "quiet", durationSeconds: 18, characters: [] },
+      { id: "turn", durationSeconds: 27, characters: [] }
+    ]
+  });
+  assert.deepEqual(plan.scenes.map(scene => scene.durationSeconds), [18, 27]);
+  assert.equal(plan.targetDuration, 45);
+  assert.equal(plan.requestedTargetDuration, 300);
+  assert.equal(validateDirectedFilmScenePlan(plan).valid, true);
+});
+
 test("Film director allocates only untimed scenes from the remaining requested runtime", () => {
   const plan = buildDirectedFilmScenePlan({
     targetDuration: 180,
