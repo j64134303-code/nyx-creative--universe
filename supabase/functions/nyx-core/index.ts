@@ -5310,21 +5310,48 @@ function parseNestedResponsePayload(value: unknown): Record<string, unknown> | n
   }
 }
 
+function normalizeNYXPlannerStudioId(studioId: string): string {
+  const raw = String(studioId || "").trim().toLowerCase();
+  const compact = raw.replace(/[^a-z0-9]/g, "");
+  const aliases: Record<string, string> = {
+    filmvideo: "film", filmvideostudio: "film", videostudio: "film",
+    musicstudio: "music", musicproduction: "music", musicproductionstudio: "music",
+    bookswriting: "books", booksandwriting: "books", writingstudio: "books",
+    storytellingvoice: "voice", storytellingandvoice: "voice", voicestudio: "voice",
+    gamecreation: "games", gamestudio: "games",
+    marketingstudio: "marketing", characterstudio: "characters",
+    audioproduction: "audio", audioproductionstudio: "audio",
+    animationstudio: "animation", comedyentertainment: "comedy",
+    comedyandentertainment: "comedy", audiobookproduction: "audiobooks",
+    audiobookstudio: "audiobooks", researchdiscovery: "research",
+    researchanddiscovery: "research", researchstudio: "research"
+  };
+  return aliases[compact] || raw;
+}
+
 function normalizeNYXPlannerOperationName(studioId: string, operation: string): string {
   const raw = String(operation || "").trim();
   const compact = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
   const aliases: Record<string, Record<string, string>> = {
-    research: { search: "research_web" },
-    books: { writestory: "write_book" },
+    research: { search: "research_web", searchweb: "research_web", conductresearch: "research_web" },
+    books: { writestory: "write_book", writebook: "write_book" },
     film: { writescreenplay: "develop_script", qualitycheck: "quality_check", assembletimeline: "create_timeline", editvideo: "render_video" },
     voice: { synthesizespeech: "generate_voice", synthesizevoice: "generate_voice", generatenarration: "generate_voice" },
-    music: { composemusic: "create_beat" },
+    music: {
+      composemusic: "create_beat", createmusic: "create_beat", producemusic: "create_beat",
+      composeinstrumental: "create_beat", createinstrumental: "create_beat",
+      createinstrumentaltrack: "create_beat", composeinstrumentaltrack: "create_beat",
+      composetrack: "create_beat", createtrack: "create_beat", arrange: "create_beat",
+      arrangemusic: "create_beat", createarrangement: "create_beat",
+      makebeat: "create_beat", producebeat: "create_beat", generatebeat: "create_beat",
+      composebeat: "create_beat", createmusicalarrangement: "create_beat"
+    },
     audio: { generatesoundeffects: "create_sound_effect", searchaudio: "create_sound_effect", mixaudio: "mix_audio", mixtracks: "mix_audio" },
     animation: { animatestoryboard: "create_animation" },
     marketing: { createcampaign: "create_campaign" }
   };
-  return aliases[String(studioId || "").toLowerCase()]?.[compact] ||
-    raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\s-]+/g, "_").toLowerCase();
+  return aliases[normalizeNYXPlannerStudioId(studioId)]?.[compact] ||
+    raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
 }
 
 function validateNYXStructuredOutput(
@@ -5353,7 +5380,8 @@ function validateNYXStructuredOutput(
     .slice(0, 24)
     .filter(isPlainObject)
     .map((operation) => {
-      const studioId = getSafeText(operation.studioId, "unknown", 80);
+      const rawStudioId = getSafeText(operation.studioId, "unknown", 80);
+      const studioId = normalizeNYXPlannerStudioId(rawStudioId);
       const parameters = isPlainObject(operation.parameters) ? { ...operation.parameters } : {};
       const operationName = normalizeNYXPlannerOperationName(studioId, getSafeText(operation.operation, "complete_requested_work", 120));
       if (studioId === "audio" && operationName === "create_sound_effect") {
@@ -6501,12 +6529,15 @@ function assertStructuredPlannerEnvelope(content: string): void {
 
   for (const [index, operation] of plan.operations.entries()) {
     if (!isPlainObject(operation)) throw new Error("Planner operation " + (index + 1) + " is not an object.");
-    const studioId = typeof operation.studioId === "string" ? operation.studioId : "";
-    const operationName = typeof operation.operation === "string"
-      ? normalizeNYXPlannerOperationName(studioId, operation.operation)
-      : "";
+    const rawStudioId = typeof operation.studioId === "string" ? operation.studioId : "";
+    const studioId = normalizeNYXPlannerStudioId(rawStudioId);
+    if (studioId !== rawStudioId) operation.studioId = studioId;
+    const rawOperationName = typeof operation.operation === "string" ? operation.operation : "";
+    const operationName = normalizeNYXPlannerOperationName(studioId, rawOperationName);
+    if (operationName !== rawOperationName) operation.operation = operationName;
     if (!canonicalStudios.has(studioId) || !SUPPORTED_PLANNER_OPERATIONS[studioId]?.has(operationName)) {
-      throw new Error("Planner operation " + (index + 1) + " has no connected studio executor.");
+      throw new Error("Planner operation " + (index + 1) + " has no connected studio executor (" +
+        (rawStudioId || "missing studio") + ":" + (rawOperationName || "missing action") + ").");
     }
     if (!isPlainObject(operation.parameters)) {
       throw new Error("Planner operation " + (index + 1) + " is missing structured parameters.");
