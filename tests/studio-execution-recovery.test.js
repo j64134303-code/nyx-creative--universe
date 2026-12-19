@@ -181,7 +181,7 @@ test("recovery rebuilds the queue, keeps completed work, holds unsafe retries, a
   assert.equal(queue.baseExecution.message, "Create a film with all studios.");
 });
 
-test("failed and skipped stages are queued for explicit recovery without marking them complete", () => {
+test("failed stages are held and skipped stages are safely requeued", () => {
   const failed = ledgerRow("books", "write_book", "failed", { error_code: "provider_timeout" });
   const skipped = ledgerRow("voice", "generate_voice", "skipped", { error_message: "books_dependency_failed" });
   const queue = buildStudioRecoveryQueue({ rows: [failed, skipped], assets: [], projectId: "project-1", conversationId: "conversation-1" });
@@ -205,7 +205,7 @@ test("a run from another conversation in the same project is never recovered", (
   }), null);
 });
 
-test("explicit project recovery can resume one versioned run after its original chat thread changes",()=>{
+test("explicit project recovery preserves unsafe failed work for review",()=>{
  const row=ledgerRow("audio","create_sound_effect","failed");
  assert.equal(buildStudioRecoveryQueue({
   rows:[row],assets:[],projectId:"project-1",conversationId:"new-conversation"
