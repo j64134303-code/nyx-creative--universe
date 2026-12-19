@@ -7436,8 +7436,8 @@ async function handleRunwayVideoAction(
       if (!runwayResponse.ok || typeof runwayData.id !== "string") {
         const providerErrorValue = runwayData?.error?.message || runwayData?.message || runwayData?.detail || runwayData?.error || "";
         const providerDetail = (typeof providerErrorValue === "string" ? providerErrorValue : JSON.stringify(providerErrorValue))
-          .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
-          .replace(/(api[_-]?key|secret|token)\\s*[:=]\\s*\\S+/gi, "$1=[redacted]")
+          .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+          .replace(/(api[_-]?key|secret|token)\s*[:=]\s*\S+/gi, "$1=[redacted]")
           .slice(0, 500);
         const message = runwayResponse.status === 429
           ? "Runway is busy or rate-limited. Please wait before trying again."
