@@ -170,6 +170,79 @@ export async function listProjectAssets({ projectId, studioId } = {}) {
   }));
 }
 
+/** Verify the actual stored WAV object, not only the in-memory Blob or database row. */
+export async function verifyProjectAudioAsset(asset) {
+  const user = await getOwner();
+  if (!asset?.id) throw new Error("A saved project audio asset is required for playback verification.");
+  const { data: record, error: lookupError } = await supabase
+    .from("nyx_project_assets")
+    .select("id, project_id, user_id, storage_bucket, storage_path, studio_id, asset_type, metadata, mime_type, size_bytes, file_name")
+    .eq("id", asset.id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (lookupError || !record) throw new Error("NYX could not reopen the saved audio file from Project Files.");
+  await assertProjectOwner(record.project_id, user.id);
+  if (record.asset_type !== "audio" || record.studio_id !== "music" ||
+      String(record.mime_type || "").toLowerCase() !== "audio/wav" ||
+      Number(record.size_bytes || 0) <= 44) {
+    throw new Error("The saved Music export is not a non-empty WAV audio file.");
+  }
+  const { data: signed, error: signedError } = await supabase.storage
+    .from(record.storage_bucket || BUCKET)
+    .createSignedUrl(record.storage_path, 60 * 5);
+  if (signedError || !signed?.signedUrl) {
+    throw new Error("NYX could not create a secure URL to verify the saved WAV: " + (signedError?.message || "URL unavailable"));
+  }
+  const response = await fetch(signed.signedUrl, { headers: { Range: "bytes=0-11" } });
+  if (!response.ok) throw new Error("NYX could not read the saved WAV file for verification (HTTP " + response.status + ").");
+  let header;
+  if (response.body?.getReader) {
+    const reader = response.body.getReader();
+    const chunks = [];
+    let length = 0;
+    try {
+      while (length < 12) {
+        const part = await reader.read();
+        if (part.done) break;
+        chunks.push(part.value);
+        length += part.value.byteLength;
+      }
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+    header = new Uint8Array(Math.min(length, 12));
+    let offset = 0;
+    for (const chunk of chunks) {
+      const take = Math.min(chunk.byteLength, header.length - offset);
+      if (take <= 0) break;
+      header.set(chunk.subarray(0, take), offset);
+      offset += take;
+    }
+  } else {
+    header = new Uint8Array(await response.arrayBuffer()).subarray(0, 12);
+  }
+  const ascii = bytes => String.fromCharCode(...bytes);
+  if (header.length < 12 || ascii(header.subarray(0, 4)) !== "RIFF" || ascii(header.subarray(8, 12)) !== "WAVE") {
+    throw new Error("The saved file does not contain a valid RIFF/WAVE audio header.");
+  }
+  const metadata = {
+    ...(record.metadata || {}),
+    playbackVerified: true,
+    playbackVerification: "stored-wav-object-range-read-and-riff-wave-header-checked",
+    playbackVerifiedAt: new Date().toISOString(),
+    playbackVerifiedBytes: 12
+  };
+  const { data: updated, error: updateError } = await supabase
+    .from("nyx_project_assets")
+    .update({ metadata })
+    .eq("id", record.id)
+    .eq("user_id", user.id)
+    .select("*")
+    .single();
+  if (updateError || !updated) throw new Error("The WAV is readable, but NYX could not save its verification record.");
+  return { ...updated, signedUrl: signed.signedUrl };
+}
+
 export async function verifyResearchMediaPlayback(asset) {
   const user = await getOwner();
   if (!asset?.id) throw new Error("NYX did not return a saved video asset to verify.");
