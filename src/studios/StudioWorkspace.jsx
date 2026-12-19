@@ -661,7 +661,7 @@ export default function StudioWorkspace({
         return;
       }
       parameters.chapterAudioAssetIds = voiceChapterIds;
-      parameters.title = parameters.title || "A Small Beginning";
+      parameters.title = parameters.title || parameters.projectTitle || parameters.bookTitle || "NYX Audiobook";
     }
     const operation = { ...sourceOperation, parameters };
     const executionId = queue.id + "-operation-" + queue.nextIndex;
@@ -2696,8 +2696,8 @@ export default function StudioWorkspace({
               if ((!suppliedText || /^asset:\/\//i.test(suppliedText)) && completeScriptText) {
                 parameters.script = completeScriptText.slice(0, 12000);
               }
-              parameters.title = parameters.title || "A Small Beginning — Audiobook";
-              parameters.chapterTitle = parameters.chapterTitle || "A Small Beginning";
+              parameters.title = parameters.title || parameters.projectTitle || parameters.bookTitle || "NYX Audiobook";
+              parameters.chapterTitle = parameters.chapterTitle || parameters.chapterNumber && ("Chapter " + parameters.chapterNumber) || "Chapter";
             }
             if (operation.studioId === "voice" && ["generate_voice", "direct_performance"].includes(normalizedOperation)) {
               const suppliedScript = String(parameters.script || parameters.text || parameters.narrationScript || "").trim();
