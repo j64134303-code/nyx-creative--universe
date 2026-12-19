@@ -72,6 +72,9 @@ test("the Film video queue hands every saved shot to the editor in directed orde
   assert.match(workspace, /sourceAssetIds/);
   assert.match(editor, /requestedSourceOrder/);
   assert.match(editor, /requestedSourceOrder \? requestedSourceOrder\.size : 24/);
+  assert.match(editor, /asset\.asset_type === "video"/);
+  assert.match(editor, /will not substitute still images or export an incomplete film/);
+  assert.match(workspace, /requireVideoOnlySources: true/);
 });
 
 
