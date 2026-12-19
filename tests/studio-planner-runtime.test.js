@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { prepareStudioExecutionPlan } from "../src/studios/StudioExecutionPipeline.js";
-import { buildStudioSupervisorSnapshot } from "../src/studios/StudioExecutionSupervisor.js";
+import { buildStudioSupervisorSnapshot, buildStudioAdaptationDecision } from "../src/studios/StudioExecutionSupervisor.js";
 
 const plan = (overrides = {}) => ({
   mode: "create",
@@ -133,4 +133,29 @@ test("supervisor exposes the active operation, next work and exact blockers", ()
   assert.equal(snapshot.nextOperations[0].studioId, "film");
   assert.equal(snapshot.blockers[0].errorCode, "provider_timeout");
   assert.equal(snapshot.verifiedComplete, false);
+});
+
+
+test("supervisor continues independent work and blocks transitive required dependents after failure", () => {
+  const failed = { studioId: "music", operation: "create_beat", ledgerState: { status: "failed" } };
+  const decision = buildStudioAdaptationDecision({ operations: [
+    failed,
+    { studioId: "audio", operation: "mix_audio", dependsOn: ["music:create_beat"], ledgerState: { status: "planned" } },
+    { studioId: "film", operation: "develop_script", dependsOn: [], ledgerState: { status: "planned" } },
+    { studioId: "animation", operation: "create_animation", dependsOn: ["audio"], ledgerState: { status: "planned" } }
+  ] }, failed, { errorCode: "provider_timeout", safeToReplay: false });
+  assert.deepEqual(decision.blockedOperations, ["audio:mix_audio", "animation:create_animation"]);
+  assert.deepEqual(decision.continuingOperations, ["film:develop_script"]);
+  assert.deepEqual(decision.replacementOperations, []);
+  assert.equal(decision.safeToReplay, false);
+});
+
+test("supervisor does not let optional handoffs block independent operations", () => {
+  const failed = { studioId: "music", operation: "create_beat", ledgerState: { status: "failed" } };
+  const decision = buildStudioAdaptationDecision({ operations: [
+    failed,
+    { studioId: "marketing", operation: "create_campaign", dependsOn: [], optionalDependsOn: ["music"], ledgerState: { status: "planned" } }
+  ] }, failed, { errorCode: "provider_timeout" });
+  assert.deepEqual(decision.blockedOperations, []);
+  assert.deepEqual(decision.continuingOperations, ["marketing:create_campaign"]);
 });
