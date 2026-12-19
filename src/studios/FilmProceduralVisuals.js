@@ -207,6 +207,15 @@ export async function createProceduralFilmVisual({ prompt = "", visualSpec = {},
   return new File([blob], safeName + ".png", { type: "image/png" });
 }
 
+export function parseRequestedFilmDuration(message = "") {
+  const text = String(message || "");
+  const match = text.match(/\b(\d+(?:\.\d+)?)\s*[- ]?\s*(seconds?|secs?|s|minutes?|mins?)\b/i);
+  if (!match) return null;
+  const amount = Number(match[1]);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const seconds = /^(?:minutes?|mins?)$/i.test(match[2]) ? amount * 60 : amount;
+  return Math.min(3600, Math.max(0.5, seconds));
+}
 export function resolveFilmVisualDuration(command, fallback = 10) {
   const requested = Number(command?.targetDuration);
   const fallbackValue = Number(fallback);

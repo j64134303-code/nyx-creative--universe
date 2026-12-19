@@ -111,7 +111,7 @@ function composeMusic(context, duration, prompt) {
 
 function composeSoundscape(context, duration, prompt) {
   const text = String(prompt || "");
-  if (/\\b(tone|hum|drone|low background)\\b/i.test(text)) {
+  if (/\b(tone|hum|drone|low background)\b/i.test(text)) {
     addTone(context, 110, 0, duration, 0.012, "sine");
     addTone(context, 220, 0, duration, 0.004, "sine", 3);
   }
