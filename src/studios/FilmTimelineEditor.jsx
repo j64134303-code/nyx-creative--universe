@@ -1406,13 +1406,20 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         );
         const dialogueWindows = effectiveAudioTracks
           .filter(track => !track.muted && (track.type === "dialogue" || track.containsDialogue === true))
-          .map(track => {
+          .flatMap(track => {
+            const trackStart = Math.max(0, Number(track.startAt) || 0);
+            if (Array.isArray(track.dialogueCueRanges) && track.dialogueCueRanges.length) {
+              return track.dialogueCueRanges.map(range => ({
+                start: trackStart + Math.max(0, Number(range.start) || 0),
+                end: trackStart + Math.max(0, Number(range.end) || 0)
+              }));
+            }
             const sourceStart = Math.max(0, Number(track.inPoint) || 0);
             const sourceEnd = Number(track.outPoint);
             const duration = Number.isFinite(sourceEnd) && sourceEnd > sourceStart
               ? sourceEnd - sourceStart
               : Number(assets.find(asset => asset.id === track.assetId)?.metadata?.durationSeconds) || 0;
-            return { start: Math.max(0, Number(track.startAt) || 0), end: Math.max(0, Number(track.startAt) || 0) + duration };
+            return [{ start: trackStart, end: trackStart + duration }];
           })
           .filter(window => window.end > window.start)
           .sort((a, b) => a.start - b.start)
@@ -2093,7 +2100,8 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       outPoint: null,
       volume: 92,
       fadeIn: 0.12,
-      fadeOut: 0.35
+      fadeOut: 0.35,
+      dialogueCueRanges: voiceCaptions.map(caption => ({ start: caption.start, end: caption.end }))
     }]);
     if (voiceCaptions.length) setCaptions(current => [...current.filter(item => !String(item.id || "").startsWith("nyx-voice-caption-")), ...voiceCaptions]);
     const dialogueDuration = voiceCaptions.reduce((maximum, caption) => Math.max(maximum, Number(caption.end) || 0), 0);
