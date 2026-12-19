@@ -151,7 +151,7 @@ export function buildDirectedFilmScenePlan(command = {}) {
         timing: clean(cue?.timing || "throughout", 80),
         priority: clean(cue?.priority || "supporting", 40),
         offsetSeconds: clamp(cue?.offsetSeconds ?? cue?.offset ?? 0, 0, Math.max(0, durationSeconds - 0.25)),
-        durationSeconds: clamp(cue?.durationSeconds ?? cue?.duration ?? durationSeconds, 0.25, durationSeconds)
+        durationSeconds: clamp(cue?.durationSeconds ?? cue?.duration ?? (durationSeconds - clamp(cue?.offsetSeconds ?? cue?.offset ?? 0, 0, Math.max(0, durationSeconds - 0.25))), 0.25, Math.max(0.25, durationSeconds - clamp(cue?.offsetSeconds ?? cue?.offset ?? 0, 0, Math.max(0, durationSeconds - 0.25))))
       });
     return {
       id: clean(scene?.id || scene?.sceneId || "scene-" + (index + 1), 80),
