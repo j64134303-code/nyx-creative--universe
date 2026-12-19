@@ -2666,3 +2666,15 @@ test("Film-to-Animation handoff preserves long scene durations and records WebM 
   assert.match(animation, /requestedDuration>3600/);
   assert.match(animation, /divide a longer scene into separate directed shots/);
 });
+
+test("Film soundtrack carries music across long timelines without repeating dialogue or one-shot effects", async () => {
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(editor, /track\.loop === true/);
+  assert.match(editor, /track\.type === "music" && loopWindowDuration \/ playbackRate < remainingTimeline - 0\.1/);
+  assert.match(editor, /source\.loop = true/);
+  assert.match(editor, /source\.loopStart = offset/);
+  assert.match(editor, /source\.loopEnd = offset \+ loopWindowDuration/);
+  assert.match(editor, /source\.stop\(startTime \+ clipPlaybackDuration\)/);
+  assert.match(editor, /source\.start\(startTime, offset, clipBufferDuration\)/);
+  assert.match(editor, /never repeat dialogue or one-shot effects/);
+});
