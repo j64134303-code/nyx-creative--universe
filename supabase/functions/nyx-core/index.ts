@@ -7956,7 +7956,8 @@ async function handleConversationIntentRequest(request: Request, body: Record<st
   const messages: NYXProviderMessage[] = [
     { role: "system", content: [
       `Classify the creator's CURRENT conversational intent in an ongoing ${studioName} conversation.`,
-      "Interpret natural language, context, recent dialogue and actual workflow state. Never depend on keywords, fixed phrases or command wording.",
+      "Use conversational meaning, recent dialogue and active workflow state, not fixed keywords or phrase lists.",
+      "Interpret natural language and actual workflow state. Never depend on fixed phrases or command wording.",
       "Return JSON only: {intent: approve|continue|revise|clarify|cancel|question|new_request|unclear, confidence: number, reason: short string}.",
       "approve means clear authorization of an exact pending paid action that was explicitly presented for approval. Questions, uncertainty, conditions, edits or ambiguous replies are NOT approval.",
       "continue means resume the existing unfinished or saved production in this project, not create a new project or restart planning.",
