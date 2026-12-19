@@ -79,6 +79,7 @@ export function buildDirectedFilmScenePlan(command = {}) {
         : Array.isArray(command.sceneDirections?.scenes) ? command.sceneDirections.scenes
           : Array.isArray(command.storyboard) ? command.storyboard
             : Array.isArray(command.storyboard?.scenes) ? command.storyboard.scenes : [];
+  if (command.requireStorySpecificPlan === true && !supplied.length) throw new Error("NYX’s director did not return a story-specific scene plan for this film. No generic template will be substituted.");
   const rawScenes = supplied.length ? supplied.slice(0, 500) : DEFAULT_BEATS;
   const suppliedCharacterBible = Array.isArray(characterBibleInput) ? characterBibleInput : Object.values(characterBibleInput || {});
   const fallbackCharacters = suppliedCharacterBible.length ? suppliedCharacterBible : [{ id: "lead-character", name: "Lead character", appearance: "Consistent lead character", wardrobeColor: "#62516f" }];
