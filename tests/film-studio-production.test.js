@@ -2034,7 +2034,7 @@ test("Studio deliverables are filtered by their responsible workspace", async ()
 
 test("Film delivery defaults to MP4 and only selects WebM when the creator explicitly asks for it", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.ok(workspace.includes("explicitlyRequestsWebm = /\\\\bwebm\\\\b/i.test(creatorBrief)"));
+  assert.ok(workspace.includes("explicitlyRequestsWebm = /\\bwebm\\b/i.test(creatorBrief)"));
   assert.match(workspace, /parameters\.outputFormat = explicitlyRequestsWebm \? "webm" : "mp4"/);
 });
 
