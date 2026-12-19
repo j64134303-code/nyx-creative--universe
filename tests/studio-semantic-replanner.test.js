@@ -1,0 +1,73 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan } from "../src/studios/StudioSemanticReplanner.js";
+
+test("semantic recovery preserves the original creator brief and uses actual saved asset evidence", () => {
+  const queue = {
+    originalBrief: "Create a suspense film with original music.",
+    operations: [
+      { studioId: "music", operation: "create_beat", ledgerState: { status: "succeeded", handoff_ready: true, asset_ids: ["beat-1"] } },
+      { studioId: "audio", operation: "mix_audio", ledgerState: { status: "failed", error_code: "provider_timeout" } }
+    ],
+    savedAssets: [{ id: "beat-1", studio_id: "music", asset_type: "audio", mime_type: "audio/wav", metadata: { handoffReady: true } }]
+  };
+  const request = buildStudioSemanticReplanRequest(queue);
+  assert.match(request.message, /Create a suspense film with original music/);
+  assert.match(request.message, /beat-1/);
+  assert.match(request.message, /provider_timeout/);
+  assert.match(request.workspaceContext, /Planning only/);
+});
+
+test("semantic recovery rejects unregistered, duplicate and already verified operations", () => {
+  const queue = {
+    operations: [
+      { studioId: "music", operation: "create_beat", parameters: { bpm: 90 }, ledgerState: { status: "succeeded", handoff_ready: true } }
+    ]
+  };
+  const result = mergeStudioSemanticReplan(queue, { mode: "create", operations: [
+    { studioId: "music", operation: "create_beat", parameters: { bpm: 100 } },
+    { studioId: "unknown", operation: "make_magic", parameters: {} },
+    { studioId: "books", operation: "write_book", parameters: { title: "A" } },
+    { studioId: "books", operation: "write_book", parameters: { title: "B" } }
+  ] });
+  assert.equal(result.operations.length, 1);
+  assert.equal(result.operations[0].studioId, "books");
+  assert.ok(result.rejected.some(item => item.reason === "already_verified_do_not_repeat"));
+  assert.ok(result.rejected.some(item => item.reason === "unregistered_studio_operation"));
+  assert.ok(result.rejected.some(item => item.reason === "duplicate_replan_operation"));
+});
+
+test("semantic recovery never repeats an unchanged failed action", () => {
+  const queue = {
+    operations: [{ studioId: "audio", operation: "mix_audio", parameters: { assetIds: ["x"] }, ledgerState: { status: "failed" } }]
+  };
+  const result = mergeStudioSemanticReplan(queue, { mode: "create", operations: [
+    { studioId: "audio", operation: "mix_audio", parameters: { assetIds: ["x"] } },
+    { studioId: "audio", operation: "mix_audio", parameters: { assetIds: ["y"] } }
+  ] });
+  assert.equal(result.operations.length, 1);
+  assert.deepEqual(result.operations[0].parameters.assetIds, ["y"]);
+  assert.ok(result.rejected.some(item => item.reason === "failed_operation_repeated_without_change"));
+});
+
+test("semantic recovery does not route Film or Character generation around their dedicated path", () => {
+  const result = mergeStudioSemanticReplan({}, { mode: "create", operations: [
+    { studioId: "film", operation: "render_video", parameters: {} },
+    { studioId: "characters", operation: "generate_character", parameters: {} }
+  ] });
+  assert.equal(result.operations.length, 0);
+  assert.equal(result.rejected.length, 2);
+});
+
+test("semantic recovery removes satisfied dependencies and rejects dependencies on failed stages", () => {
+  const queue = { operations: [
+    { studioId: "music", operation: "create_beat", ledgerState: { status: "succeeded", handoff_ready: true } },
+    { studioId: "audio", operation: "create_sound_effect", ledgerState: { status: "failed" } }
+  ] };
+  const result = mergeStudioSemanticReplan(queue, { mode: "create", operations: [
+    { studioId: "books", operation: "write_book", parameters: {}, dependsOn: ["music:create_beat"] },
+    { studioId: "animation", operation: "create_animation", parameters: {}, dependsOn: ["audio:create_sound_effect"] }
+  ] });
+  assert.deepEqual(result.operations.map(item => item.studioId), ["books"]);
+  assert.deepEqual(result.operations[0].dependsOn, []);
+});
