@@ -6135,7 +6135,33 @@ async function generateNYXStructuredResponse(
             "Select only the specialist studios and executable operations genuinely required by the task. Use ordinary human meaning, not trigger words or keyword lists.",
             "Use safe, reversible defaults for nonessential details. Ask a question only if a missing detail makes execution impossible or unsafe.",
             "Do not claim that research, media, files, or studio work has completed unless the supplied result proves it.",
-            "The original creator request is in CURRENT EXECUTION INPUT above. The malformed response is only material to repair."
+            "The original creator request is in CURRENT EXECUTION INPUT above. The malformed response is only material to repair.",
+            "MANDATORY OUTPUT CONTRACT — include every top-level field below. Never omit executionPlan, even when its operations array is empty:",
+            JSON.stringify({
+              response: "Short natural-language update; do not claim unperformed work.",
+              summary: "Short outcome summary.",
+              deliverables: [],
+              sources: [],
+              followUpQuestion: null,
+              productionStatus: "planning",
+              memoryUpdate: null,
+              projectCanon: null,
+              executionPlan: {
+                mode: "create",
+                leadStudio: "one canonical studio id",
+                supportingStudios: [],
+                preserveExistingAssets: true,
+                researchRequired: false,
+                operations: [{
+                  studioId: "canonical studio id",
+                  operation: "registered operation id",
+                  parameters: {},
+                  dependsOn: []
+                }],
+                clarification: null
+              }
+            }),
+            "For a conversational turn, still include executionPlan with mode conversation and operations []. For an executable request, include the real registered operation(s), structured parameters and dependencies. Do not return a plan roster instead of this JSON object."
           ].join("\n")
         }
       ];
