@@ -257,3 +257,21 @@ test("adaptive planner requests semantic replanning after failure without invent
   assert.equal(plan.requiresSemanticPlanner, true);
   assert.deepEqual(plan.replacementOperations, []);
 });
+
+test("supervisor treats an explicitly replaced failed stage as resolved only alongside verified replacement work", () => {
+  const snapshot = buildStudioSupervisorSnapshot({
+    id: "run-replaced-stage",
+    ledgerOperations: [
+      { studioId: "audio", operation: "mix_audio", ledgerState: { status: "superseded", handoff_ready: false } },
+      { studioId: "audio", operation: "create_sound_effect", ledgerState: { status: "succeeded", handoff_ready: true, asset_ids: ["sfx-1"] } }
+    ],
+    savedAssets: [{
+      id: "sfx-1", studio_id: "audio", size_bytes: 512, mime_type: "audio/wav",
+      metadata: { handoffReady: true, artifactValidation: { valid: true } }
+    }]
+  });
+  assert.equal(snapshot.complete, true);
+  assert.equal(snapshot.verifiedComplete, true);
+  assert.equal(snapshot.runReview.state, "verified_stages_complete");
+  assert.equal(snapshot.blockers.length, 0);
+});
