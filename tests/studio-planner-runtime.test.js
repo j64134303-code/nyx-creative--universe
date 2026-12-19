@@ -54,6 +54,7 @@ test("planner preflight rejects dependency cycles before any operation is dispat
       { studioId: "games", operation: "create_game", parameters: {}, dependsOn: ["characters"] },
       { studioId: "characters", operation: "generate_character", parameters: {}, dependsOn: ["games"] }
     ],
+    leadStudio: "games",
     supportingStudios: ["characters"]
   })), /cycle or unresolved ordering/);
 });
