@@ -2892,17 +2892,26 @@ export default function StudioWorkspace({
       try { localStorage.removeItem(pendingMessageKey); } catch {}
       if (isVideoCreationRequest && studioId === "film" && projectForRequest) {
         const videoPlanOperation = (executionPlan?.operations || []).find(operation =>
-          operation.studioId === "film" && Array.isArray(operation.parameters?.scenePlan) && operation.parameters.scenePlan.length
+          operation.studioId === "film" && [
+            operation.parameters?.scenePlan,
+            operation.parameters?.scenes,
+            operation.parameters?.shotList
+          ].some(value => Array.isArray(value) && value.length)
         );
-        const videoScenePlan = output.scenePlan || videoPlanOperation?.parameters?.scenePlan || [];
+        const videoPlanParameters = videoPlanOperation?.parameters || {};
+        const videoScenePlan = output.scenePlan || videoPlanParameters.scenePlan ||
+          videoPlanParameters.scenes || videoPlanParameters.shotList || [];
         const videoTargetDuration = Number(
-          output.targetDuration || videoPlanOperation?.parameters?.targetDuration ||
-          videoPlanOperation?.parameters?.durationSeconds || parseRequestedFilmDuration(creatorMessage)
+          output.targetDuration || videoPlanParameters.targetDuration ||
+          videoPlanParameters.durationSeconds || parseRequestedFilmDuration(creatorMessage)
         );
         setFilmVideoRequest({
           id: "film-video-" + Date.now().toString(36),
           prompt: output.videoPrompt || creatorMessage,
           scenePlan: videoScenePlan,
+          characterBible: output.characterBible || videoPlanParameters.characterBible || [],
+          locationBible: output.locationBible || videoPlanParameters.locationBible || [],
+          propBible: output.propBible || videoPlanParameters.propBible || [],
           targetDuration: Number.isFinite(videoTargetDuration) && videoTargetDuration > 0 ? videoTargetDuration : undefined,
           mode: "ai-generation"
         });
