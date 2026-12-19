@@ -70,6 +70,31 @@ test("The suspense-film benchmark is handled as a supplied brief, not a hardcode
   assert.doesNotMatch(musicalImagePrompt, /mysterious letters|apartment hallway|Mara/);
 });
 
+test("Film director schedules multiple character dialogue cues in natural speaking order", () => {
+  const plan = buildDirectedFilmScenePlan({
+    prompt: "A tense conversation in a quiet train station.",
+    targetDuration: 24,
+    characterBible: [
+      { id: "aya", name: "Aya", visualDescription: "A woman in a rust coat." },
+      { id: "noah", name: "Noah", visualDescription: "A man in a grey jacket." }
+    ],
+    scenePlan: [{
+      id: "station-conversation",
+      title: "Last train",
+      description: "Aya and Noah speak before the last train arrives.",
+      durationSeconds: 24,
+      characters: [
+        { id: "aya", name: "Aya", dialogue: "You said you would come back before the last train.", emotion: "hurt" },
+        { id: "noah", name: "Noah", dialogue: "I tried, but I was afraid to tell you what happened.", emotion: "regret" }
+      ]
+    }]
+  });
+  assert.equal(plan.dialogueCueSheet.length, 2);
+  assert.equal(plan.dialogueCueSheet[0].startSeconds, 0);
+  assert.ok(plan.dialogueCueSheet[1].startSeconds > plan.dialogueCueSheet[0].startSeconds);
+  assert.ok(plan.dialogueCueSheet.every(cue => cue.sceneId === "station-conversation"));
+});
+
 test("Long Film creation cannot silently fall back to a generic scene template", async () => {
   const engine = await read("../src/studios/StudioEngine.js");
   const director = await read("../src/studios/FilmSceneDirector.js");
