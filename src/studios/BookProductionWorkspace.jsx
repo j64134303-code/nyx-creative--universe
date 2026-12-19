@@ -116,7 +116,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
           await confirmStudioAssetHandoff(onProjectSaved, epubAsset, execution.id);
           setStatus("Book manuscript and EPUB generated from chat and saved to NYX Project Files.");
         } else setStatus("Book manuscript saved. Add any missing book details to export the EPUB.");
-        onOperationCompleted?.({studioId:"books",operation:operation.operation});
+        onOperationCompleted?.({studioId:"books",operation:operation.operation,executionId:execution.id});
       } catch (err) { setError(err.message || "Book content generated but could not be saved."); onOperationFailed?.({studioId:"books",operation:operation.operation,error:err.message||"Book manuscript save failed."}); }
       finally { setBusy(""); }
     })();
