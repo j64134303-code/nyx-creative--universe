@@ -1535,7 +1535,7 @@ export default function StudioWorkspace({
     event?.preventDefault?.();
     const creatorMessage = String(overrideMessage ?? message).trim();
     if ((!creatorMessage && stagedAttachments.length === 0) || loading) return;
-    const explicitFilmApproval = /^(?:yes|yeah|yep|sure|approved|approve|do it|go ahead|proceed|complete the task|finish it|then do it)[.!…\\s]*$/i.test(creatorMessage);
+    const explicitFilmApproval = /^(?:yes|yeah|yep|sure|approved|approve|do it|go ahead|proceed|complete the task|finish it|then do it)[.!…\s]*$/i.test(creatorMessage);
     // Conversational approval belongs to the active AI-video estimate. Do not
     // send it back through CORE as a fresh planning request.
     if (studioId === "film" && filmVideoRequest?.mode === "ai-generation" && explicitFilmApproval && stagedAttachments.length === 0) {
@@ -1589,7 +1589,7 @@ export default function StudioWorkspace({
       // Continue request must locate the saved project/run, never create an
       // empty project and then incorrectly report that no run exists.
       const shortContinuationAcknowledgement = /^(?:ok(?:ay)?[.!…\s]*|(?:ok(?:ay)?[\s,]*)?(?:continue|resume|go\s+on|carry\s+on)[.!…\s]*)$/i.test(finalCreatorMessage);
-      const affirmativeContinuation = /^(?:yes|yeah|yep|sure|approved|approve|do it|go ahead|proceed|complete the task|finish it|then do it)[.!…\\s]*$/i.test(finalCreatorMessage);
+      const affirmativeContinuation = /^(?:yes|yeah|yep|sure|approved|approve|do it|go ahead|proceed|complete the task|finish it|then do it)[.!…\s]*$/i.test(finalCreatorMessage);
       const explicitResumeRequest = (
         /^\s*(?:please\s+)?(?:continue|resume|pick\s+up|carry\s+on)\b/i.test(finalCreatorMessage) &&
         /\b(?:existing|saved|previous|interrupted|unfinished|last\s+run|where\s+we\s+left\s+off)\b/i.test(finalCreatorMessage)
