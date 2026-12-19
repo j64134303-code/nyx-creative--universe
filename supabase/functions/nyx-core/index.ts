@@ -5351,7 +5351,7 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
     marketing: { createcampaign: "create_campaign" }
   };
   return aliases[normalizeNYXPlannerStudioId(studioId)]?.[compact] ||
-    raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
+    raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\s-]+/g, "_").toLowerCase();
 }
 
 function validateNYXStructuredOutput(
@@ -6457,7 +6457,12 @@ function normalizePlannerStudioAssignments(plan: Record<string, unknown>): void 
   const operations = Array.isArray(plan.operations) ? plan.operations : [];
   const operationStudios = [...new Set(operations
     .filter(isPlainObject)
-    .map(operation => typeof operation.studioId === "string" ? operation.studioId : "")
+    .map(operation => {
+      const rawStudioId = typeof operation.studioId === "string" ? operation.studioId : "";
+      const studioId = normalizeNYXPlannerStudioId(rawStudioId);
+      if (studioId && studioId !== rawStudioId) operation.studioId = studioId;
+      return studioId;
+    })
     .filter(studioId => canonicalStudios.has(studioId)))];
 
   if (operationStudios.length > 0) {
