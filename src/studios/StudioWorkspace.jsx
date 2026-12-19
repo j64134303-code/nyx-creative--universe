@@ -4547,6 +4547,7 @@ export default function StudioWorkspace({
           execution={{...studioExecution, studioId: "comedy"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
+          onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         /></React.Suspense>}
         {studioExecution && isStudioDocumentOperation(studioExecution.plan?.operations?.[0]) && <StudioDocumentWorkspace
