@@ -337,3 +337,51 @@ test("only an executor that explicitly proves no side effects may authorize inte
     errorCode: "provider_unavailable_before_execution", attemptCount: 0
   }).retry, false);
 });
+
+
+test("failed operations with an already-saved output are held for reconciliation instead of duplicated", () => {
+  const failed = ledgerRow("books", "write_book", "failed");
+  const assets = [{
+    id: "partial-book",
+    project_id: "project-1",
+    studio_id: "books",
+    metadata: {
+      productionRunId: "run-1",
+      studioOperation: "write_book",
+      artifactValidation: { valid: true },
+      deliverableType: "editable-book-manuscript"
+    }
+  }];
+  const queue = buildStudioRecoveryQueue({
+    rows: [failed],
+    assets,
+    projectId: "project-1",
+    conversationId: "conversation-1"
+  });
+  assert.equal(queue.operations.some(item => item.studioId === "books"), false);
+  assert.equal(queue.blockedOperations.some(item => item.reason === "saved_output_requires_reconciliation"), true);
+  assert.equal(queue.failedOperations.some(item => item.studioId === "books"), true);
+});
+
+test("failed Film work with a saved file is not rendered a second time", () => {
+  const film = ledgerRow("film", "render_video", "failed");
+  const assets = [{
+    id: "partial-film",
+    project_id: "project-1",
+    studio_id: "film",
+    metadata: {
+      productionRunId: "run-1",
+      studioOperation: "render_video",
+      artifactValidation: { valid: true },
+      deliverableType: "video/webm"
+    }
+  }];
+  const queue = buildStudioRecoveryQueue({
+    rows: [film],
+    assets,
+    projectId: "project-1",
+    conversationId: "conversation-1"
+  });
+  assert.equal(queue.filmCommand, null);
+  assert.equal(queue.blockedOperations.some(item => item.studioId === "film"), true);
+});
