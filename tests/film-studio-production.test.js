@@ -840,6 +840,9 @@ test("automatic soundtrack discovery uses structured creator intent and licensed
   assert.match(editor, /composeOriginalFallback/);
   assert.match(editor, /page_size: "20"/);
   assert.match(editor, /importOpenverseAudio\(candidate, task\.type, task\.startAt \|\| 0/);
+  assert.match(editor, /outPoint: Number\(requestedDuration\) > 0/);
+  assert.match(editor, /task\.durationSeconds\);/);
+  assert.match(editor, /const dialogueDuration = voiceCaptions\.reduce/);
   assert.doesNotMatch(editor, /const moodTerms = \[/);
 });
 
