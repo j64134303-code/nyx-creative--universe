@@ -1805,7 +1805,7 @@ test("Film render confirmations retain the original brief and requested runtime"
   assert.match(workspace, /\["create_timeline", "render_video"\]\.includes\(operation\.operation\)/);
   assert.match(workspace, /buildOriginalVideoPrompt\(projectHistoryMessages, creatorMessage\)/);
   assert.match(workspace, /filmPlanParameters\.targetDuration \?\? filmPlanParameters\.durationSeconds/);
-  assert.match(workspace, /targetDuration: Math\.min\(3600, Math\.max\(0\.5, requestedFilmDuration\)\)/);
+  assert.match(workspace, /targetDuration: Math\\.min\\(86400, Math\\.max\\(0\\.25, requestedFilmDuration\\)\\)/);
   assert.match(workspace, /preserveTimeline: executionPlan\?\.mode !== "create" && executionPlan\?\.preserveExistingAssets !== false && !requestsFreshFilmTimeline/);
   assert.match(workspace, /autoDirector: executionPlan\?\.mode === "create" \|\| requestsFreshFilmTimeline/);
 });
@@ -2143,7 +2143,7 @@ test("Character Studio falls back to a saved local PNG when Cloudflare image aut
 test("fresh Film runs exclude stale project footage and size the animation handoff to the requested film runtime", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(workspace, /parameters\.durationSeconds = Math\.min\(60, Math\.max\(1, requestedDuration\)\)/);
+  assert.match(workspace, /parameters\\.durationSeconds = Math\\.min\\(86400, Math\\.max\\(0\\.25, requestedDuration\\)\\)/);
   assert.match(workspace, /createVisuals: generatedVisualAssets\.length === 0/);
   assert.match(editor, /A fresh chat production may consume only assets created by that run/);
   assert.match(editor, /asset\.metadata\?\.productionRunId === autoCommand\.productionRunId/);
