@@ -396,6 +396,8 @@ test("an empty planner response still routes explicit Film video creation to the
   assert.match(workspace, /const explicitlyRequestedVideo = routedLeadStudioId === "film"[\\s\\S]*?isExplicitFilmVideoCreationRequest\\(creatorMessage\\)/);
   assert.match(workspace, /if \\(explicitlyRequestedVideo && !plannedOperations\\.some\\([\\s\\S]*?operation\\.operation === "generate_video"/);
   assert.match(workspace, /const isVideoCreationRequest = explicitlyRequestedVideo/);
+  assert.match(workspace, /const requestedDurationFromBrief = parseRequestedFilmDuration\\(creatorMessage\\)/);
+  assert.match(workspace, /requestedDurationFromBrief \\|\\| output\\.targetDuration/);
   assert.ok(workspace.includes("plannedOperations = [...plannedOperations, fallbackOperation]"));
   assert.ok(workspace.includes('["create_timeline", "generate_video"].includes(operation.operation)'));
   assert.match(workspace, /createFilmVideoGenerationFallbackOperation\([\s\S]{0,120}originalFilmBrief \|\| finalCreatorMessage/);
