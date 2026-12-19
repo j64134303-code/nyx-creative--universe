@@ -2760,7 +2760,7 @@ export default function StudioWorkspace({
             }
             if (operation.studioId === "film" && normalizedOperation === "render_video") {
               const creatorBrief = String(creatorMessage || "");
-              const explicitlyRequestsWebm = /\bwebm\\b/i.test(creatorBrief) && !/\bmp4\\b/i.test(creatorBrief);
+              const explicitlyRequestsWebm = /\bwebm\b/i.test(creatorBrief) && !/\bmp4\b/i.test(creatorBrief);
               // MP4 is NYX's default delivery format. Only choose WebM when the
               // creator explicitly asks for WebM instead of MP4.
               parameters.outputFormat = explicitlyRequestsWebm ? "webm" : "mp4";
