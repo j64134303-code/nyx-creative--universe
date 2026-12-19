@@ -1404,6 +1404,24 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         const hasDialogueTrack = effectiveAudioTracks.some(track =>
           !track.muted && (track.type === "dialogue" || track.containsDialogue === true)
         );
+        const dialogueWindows = effectiveAudioTracks
+          .filter(track => !track.muted && (track.type === "dialogue" || track.containsDialogue === true))
+          .map(track => {
+            const sourceStart = Math.max(0, Number(track.inPoint) || 0);
+            const sourceEnd = Number(track.outPoint);
+            const duration = Number.isFinite(sourceEnd) && sourceEnd > sourceStart
+              ? sourceEnd - sourceStart
+              : Number(assets.find(asset => asset.id === track.assetId)?.metadata?.durationSeconds) || 0;
+            return { start: Math.max(0, Number(track.startAt) || 0), end: Math.max(0, Number(track.startAt) || 0) + duration };
+          })
+          .filter(window => window.end > window.start)
+          .sort((a, b) => a.start - b.start)
+          .reduce((merged, window) => {
+            const previous = merged[merged.length - 1];
+            if (previous && window.start <= previous.end + 0.08) previous.end = Math.max(previous.end, window.end);
+            else merged.push({ ...window });
+            return merged;
+          }, []);
         if (soloActive) prepared.forEach(item => { if (item.asset.asset_type === "video") item.element.muted = true; });
         for (const track of effectiveAudioTracks) {
           if (track.muted || (soloActive && !track.solo)) continue;
@@ -1439,7 +1457,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             : Math.min(available, requestedDuration, remainingTimeline * playbackRate);
           const clipPlaybackDuration = shouldLoop ? remainingTimeline : clipBufferDuration / playbackRate;
           const level = clamp(track.volume ?? 80, 0, 100) / 100 *
-            (track.type === "music" && hasDialogueTrack && track.isFullMix !== true ? 0.32 : 1);
+            (track.type === "music" && hasDialogueTrack && !dialogueWindows.length && track.isFullMix !== true ? 0.32 : 1);
           const fadeIn = Math.min(clipPlaybackDuration, Math.max(0, Number(track.fadeIn) || 0));
           const fadeOut = Math.min(clipPlaybackDuration, Math.max(0, Number(track.fadeOut) || 0));
           const startTime = audioContext.currentTime + startAt;
@@ -1448,6 +1466,18 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           if (fadeOut) {
             gain.gain.setValueAtTime(level, Math.max(startTime + fadeIn, startTime + clipPlaybackDuration - fadeOut));
             gain.gain.linearRampToValueAtTime(0, startTime + clipPlaybackDuration);
+          }
+          if (track.type === "music" && track.isFullMix !== true && dialogueWindows.length) {
+            const duckLevel = level * 0.32;
+            for (const window of dialogueWindows) {
+              const duckStart = audioContext.currentTime + Math.max(startAt + fadeIn, window.start - 0.12);
+              const duckEnd = audioContext.currentTime + Math.min(startAt + clipPlaybackDuration - fadeOut, window.end + 0.2);
+              if (duckEnd <= duckStart + 0.18) continue;
+              gain.gain.setValueAtTime(level, duckStart);
+              gain.gain.linearRampToValueAtTime(duckLevel, duckStart + 0.12);
+              gain.gain.setValueAtTime(duckLevel, Math.max(duckStart + 0.12, duckEnd - 0.18));
+              gain.gain.linearRampToValueAtTime(level, duckEnd);
+            }
           }
           source.buffer = audioBuffer;
           source.playbackRate.value = playbackRate;
