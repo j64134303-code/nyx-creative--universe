@@ -25,7 +25,7 @@ test("planner failures never become an unrelated deterministic Film production",
 test("planner repairs provider output that is truncated or missing the execution-plan envelope", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  const start = core.indexOf("function assertStructuredPlannerEnvelope");
- const end = core.indexOf("async function generateNYXStructuredResponse", start);
+ const end = core.indexOf("function buildNYXResponseData", start);
  const guard = core.slice(start, end);
  assert.match(guard, /extractJSONContent\(content\)/);
  assert.match(guard, /typeof plan\.mode !== "string"/);
@@ -39,7 +39,7 @@ test("planner repairs provider output that is truncated or missing the execution
 test("planner rejects work orders that cannot be executed by a registered studio", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  const start = core.indexOf("const SUPPORTED_PLANNER_OPERATIONS");
- const end = core.indexOf("async function generateNYXStructuredResponse", start);
+ const end = core.indexOf("function buildNYXResponseData", start);
  const validator = core.slice(start, end);
  for (const studio of ["film", "music", "books", "voice", "games", "marketing", "characters", "audio", "animation", "comedy", "audiobooks", "research"]) {
   assert.match(validator, new RegExp(studio + ": new Set"));
