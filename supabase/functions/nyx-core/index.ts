@@ -6417,6 +6417,37 @@ const SUPPORTED_PLANNER_OPERATIONS: Record<string, Set<string>> = {
   research: new Set(["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts", "create_research_report", "create_document"])
 };
 
+/**
+ * Derive orchestration assignments from the executable work itself.
+ * The model may invent or mistype lead/supporting IDs even when its operation
+ * list is valid. Operations are authoritative: choose their first studio as
+ * lead and assign every other studio with real work as support. For an empty
+ * conversational plan, keep a valid lead or use the neutral compatibility host.
+ */
+function normalizePlannerStudioAssignments(plan: Record<string, unknown>): void {
+  const canonicalStudios = new Set(Object.keys(SUPPORTED_PLANNER_OPERATIONS));
+  const operations = Array.isArray(plan.operations) ? plan.operations : [];
+  const operationStudios = [...new Set(operations
+    .filter(isPlainObject)
+    .map(operation => typeof operation.studioId === "string" ? operation.studioId : "")
+    .filter(studioId => canonicalStudios.has(studioId)))];
+
+  if (operationStudios.length > 0) {
+    const requestedLead = typeof plan.leadStudio === "string" ? plan.leadStudio : "";
+    const leadStudio = operationStudios.includes(requestedLead)
+      ? requestedLead
+      : operationStudios[0];
+    plan.leadStudio = leadStudio;
+    plan.supportingStudios = operationStudios.filter(studioId => studioId !== leadStudio);
+    return;
+  }
+
+  if (typeof plan.leadStudio !== "string" || !canonicalStudios.has(plan.leadStudio)) {
+    plan.leadStudio = "film";
+  }
+  plan.supportingStudios = [];
+}
+
 function assertStructuredPlannerEnvelope(content: string): void {
   const extracted = extractJSONContent(content);
   if (!extracted) throw new Error("The AI planner returned incomplete JSON.");
@@ -6443,6 +6474,11 @@ function assertStructuredPlannerEnvelope(content: string): void {
       ? nested.executionPlan
       : null;
   if (!plan) throw new Error("The AI planner response is missing its execution plan.");
+
+  // Never let invented orchestration labels block valid specialist work.
+  // The registered operations—not the model's lead/supporting labels—define
+  // which studios actually own this request.
+  normalizePlannerStudioAssignments(plan);
 
   const allowedModes = new Set(["conversation", "research", "edit", "create", "handoff", "clarification"]);
   const canonicalStudios = new Set(Object.keys(SUPPORTED_PLANNER_OPERATIONS));
