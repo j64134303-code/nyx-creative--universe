@@ -2907,6 +2907,7 @@ export default function StudioWorkspace({
         );
         setFilmVideoRequest({
           id: "film-video-" + Date.now().toString(36),
+          productionRunId: baseExecution.id,
           prompt: output.videoPrompt || creatorMessage,
           scenePlan: videoScenePlan,
           characterBible: output.characterBible || videoPlanParameters.characterBible || [],
@@ -4485,7 +4486,11 @@ export default function StudioWorkspace({
                 const sourceAssetIds = nextAssets.map(item => item.id);
                 const completeDuration = nextAssets.reduce((sum, item) => sum + item.duration, 0);
                 const sceneBrief = String(filmVideoRequest?.prompt || savedPrompt || "").trim().slice(0, 900);
-                const pendingFilmCommand = studioExecutionQueueRef.current?.filmCommand || filmEditCommand || {};
+                const activeQueue = studioExecutionQueueRef.current;
+                const queueCommandMatches = activeQueue?.projectId === getExecutionProjectId() &&
+                  activeQueue?.filmCommand?.productionRunId === filmVideoRequest?.productionRunId;
+                const savedCommandMatches = filmEditCommand?.productionRunId === filmVideoRequest?.productionRunId;
+                const pendingFilmCommand = queueCommandMatches ? activeQueue.filmCommand : savedCommandMatches ? filmEditCommand : {};
                 const finalFilmCommand = {
                   ...pendingFilmCommand,
                   id: "film-ai-assembly-" + queueKey,
