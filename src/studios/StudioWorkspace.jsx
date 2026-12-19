@@ -20,6 +20,7 @@ import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./F
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue, hasRecoverableStudioRun, resolveRecoverableProjectRun } from "./StudioExecutionRecovery.js";
+import { decideSafeStudioRetry } from "./StudioExecutionSupervisor.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -667,8 +668,8 @@ export default function StudioWorkspace({
       parameters.title = parameters.title || parameters.projectTitle || parameters.bookTitle || "NYX Audiobook";
     }
     const operation = { ...sourceOperation, parameters };
-    const executionId = queue.id + "-operation-" + queue.nextIndex;
-    activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, startedAt: Date.now(), requiresExplicitCompletion: ["music", "books", "voice", "audiobooks", "research"].includes(operation.studioId) };
+    const executionId = queue.id + "-operation-" + queue.nextIndex + (sourceOperation.supervisorAttempt ? "-retry-" + sourceOperation.supervisorAttempt : "");
+    activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, startedAt: Date.now(), requiresExplicitCompletion: ["music", "books", "voice", "audiobooks", "research"].includes(operation.studioId), supervisorAttempt: Number(sourceOperation.supervisorAttempt) || 0 };
     // Mount the owning workspace and arm its timeout BEFORE waiting for the
     // network-backed ledger write. On mobile, a slow/hung Supabase request must
     // never prevent a studio from starting or leave the shared queue without a
@@ -795,10 +796,52 @@ export default function StudioWorkspace({
     activeStudioOperationRef.current = null;
     const queue = studioExecutionQueueRef.current;
     if (queue) {
+      const failedLedgerOperation = queue.operations.find(item => item.ledgerExecutionId === active.ledgerExecutionId);
+      const retryDecision = decideSafeStudioRetry({
+        retryable: result?.retryable,
+        sideEffectsStarted: result?.sideEffectsStarted,
+        errorCode: result?.errorCode || result?.error_code,
+        attemptCount: active.supervisorAttempt || 0
+      });
+      if (retryDecision.retry && failedLedgerOperation) {
+        const retryOperation = {
+          ...failedLedgerOperation,
+          supervisorAttempt: retryDecision.attemptCount,
+          ledgerState: {
+            ...(failedLedgerOperation.ledgerState || {}),
+            status: "planned",
+            error_code: null,
+            error_message: null,
+            started_at: null,
+            finished_at: null,
+            details: {
+              ...(failedLedgerOperation.ledgerState?.details || {}),
+              supervisor: {
+                ...(failedLedgerOperation.ledgerState?.details?.supervisor || {}),
+                attempts: retryDecision.attemptCount,
+                lastReason: retryDecision.reason
+              }
+            }
+          }
+        };
+        queue.operations.splice(queue.nextIndex, 0, retryOperation);
+        await persistStudioLedger(queue, retryOperation, {
+          status: "planned",
+          error_code: null,
+          error_message: null,
+          started_at: null,
+          finished_at: null,
+          details: retryOperation.ledgerState.details
+        });
+        setError("NYX detected a temporary failure before any work was started. It is safely retrying this stage once.");
+        dispatchNextStudioOperation();
+        return;
+      }
       queue.failedOperations = [...(queue.failedOperations || []), {
         studioId: result.studioId,
         operation: result.operation,
-        executionId: active.executionId
+        executionId: active.executionId,
+        reason: retryDecision.reason
       }];
       queue.errors = [...(queue.errors || []), result.studioId + ": " + String(result.error || "execution failed").slice(0, 300)];
       const ledgerOperation = queue.operations.find(item => item.ledgerExecutionId === active.ledgerExecutionId);
@@ -1792,7 +1835,7 @@ export default function StudioWorkspace({
           const withAssets = buildStudioRecoveryQueue({
             rows: runRows, assets: recoveredAssets, projectId: projectForRequest, conversationId: activeConversationId
           });
-          if (withAssets && (withAssets.operations.length || withAssets.filmCommand)) {
+          if (withAssets && (withAssets.operations.length || withAssets.filmCommand || withAssets.blockedOperations?.length)) {
             recoveredQueue = withAssets;
             break;
           }
@@ -1805,7 +1848,7 @@ export default function StudioWorkspace({
             rows: selectedRunFullRows, assets: recoveredAssets, projectId: projectForRequest,
             conversationId: activeConversationId, allowConversationMismatch: true
           });
-          if (projectScopedQueue && (projectScopedQueue.operations.length || projectScopedQueue.filmCommand)) {
+          if (projectScopedQueue && (projectScopedQueue.operations.length || projectScopedQueue.filmCommand || projectScopedQueue.blockedOperations?.length)) {
             recoveredQueue = projectScopedQueue;
           }
         }
@@ -1831,11 +1874,20 @@ export default function StudioWorkspace({
         } else {
           setProjectAssets(recoveredAssets);
           studioExecutionQueueRef.current = recoveredQueue;
-          setError("Resuming saved production run " + recoveredQueue.id + ". Completed work will be preserved; pending stages will continue.");
+          setError("Resuming saved production run " + recoveredQueue.id + ". Completed work will be preserved; pending stages will continue." + (recoveredQueue.blockedOperations?.length ? " " + recoveredQueue.blockedOperations.length + " interrupted stage(s) are held for output verification so NYX does not duplicate unfinished work." : ""));
           const rowsByExecutionId = new Map((selectedRunFullRows || []).map(row => [row.execution_id, row]));
           for (const operation of recoveredQueue.ledgerOperations) {
             const previousRow = rowsByExecutionId.get(operation.ledgerExecutionId);
             if (previousRow?.production_run_id === recoveredQueue.id &&
+                previousRow.status === "dispatched" && operation.ledgerState?.status === "needs_reconciliation") {
+              await persistStudioLedger(recoveredQueue, operation, {
+                status: "needs_reconciliation",
+                error_code: "interrupted_output_unverified",
+                error_message: "The stage was dispatched before interruption, but no verified completion was recorded. NYX is holding it to prevent duplicate work.",
+                started_at: operation.ledgerState.started_at || previousRow.started_at || null,
+                finished_at: null
+              });
+            } else if (previousRow?.production_run_id === recoveredQueue.id &&
                 previousRow.status === "dispatched" && operation.ledgerState?.status === "planned") {
               await persistStudioLedger(recoveredQueue, operation, {
                 status: "planned",
