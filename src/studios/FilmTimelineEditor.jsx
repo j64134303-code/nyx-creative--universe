@@ -2146,7 +2146,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             const windows = await Promise.race([
               analyzeVideoShotWindows(asset.signedUrl, duration, {
                 shotLength,
-                prompt: autoCommand.prompt,
+                prompt: task.queries?.[0] || autoCommand.prompt,
                 // Fallback cuts use only this same decoded source file. They do
                 // not claim visual understanding and never introduce unrelated media.
                 allowDeterministicFallback: true,
@@ -2653,8 +2653,24 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       }
       // Every full auto-directed production receives an automatic soundtrack and scene soundscape.
       // Explicit audio requests also work independently of full-film assembly.
-      const plannedAudioRequests = (Array.isArray(autoCommand.audioRequests) ? autoCommand.audioRequests : [])
+      const directorAudioPlan = buildDirectedFilmScenePlan({ ...autoCommand, targetDuration: requestedDirectedRuntime });
+      const directorSoundRequests = (Array.isArray(directorAudioPlan.soundCueSheet) ? directorAudioPlan.soundCueSheet : [])
+        .map(cue => ({
+          type: "sfx",
+          query: String(cue.cue || "").trim(),
+          startAt: Math.max(0, Number(cue.startSeconds) || 0),
+          preserveExact: true
+        }));
+      const plannedAudioRequests = [
+        ...(Array.isArray(autoCommand.audioRequests) ? autoCommand.audioRequests : []),
+        ...directorSoundRequests
+      ]
         .filter(item => item && typeof item === "object" && typeof item.query === "string" && item.query.trim())
+        .filter((item, index, list) => list.findIndex(candidate =>
+          String(candidate.type || "sfx").toLowerCase() === String(item.type || "sfx").toLowerCase() &&
+          String(candidate.query).trim().toLowerCase() === String(item.query).trim().toLowerCase() &&
+          Math.max(0, Number(candidate.startAt) || 0) === Math.max(0, Number(item.startAt) || 0)
+        ) === index)
         .slice(0, 8)
         .map(item => ({
           type: String(item.type || "sfx").toLowerCase(),
@@ -2686,7 +2702,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
               startAt: request.startAt,
               queries: [...new Set([
                 request.query,
-                String(autoCommand.audioSearchBrief || "").slice(0, 220),
+                String(autoCommand.audioSearchBrief || directorAudioPlan.editorial?.musicDirection || "").slice(0, 220),
                 String(autoCommand.prompt || "").slice(0, 220)
               ].map(value => value.trim()).filter(Boolean))]
             });
