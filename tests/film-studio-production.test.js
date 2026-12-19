@@ -549,7 +549,7 @@ test("Direct Film timeline edits use the shared NYX CORE controller before edito
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const coreCall = workspace.indexOf("const coreFilmResponse = await runStudioRequest(");
   const planRead = workspace.indexOf("let executionPlan = coreFilmResponse?.executionPlan", coreCall);
-  const editorDispatch = workspace.indexOf("setFilmEditCommand({", planRead);
+  const editorDispatch = workspace.indexOf("setFilmEditCommand(nextFilmEditCommand)", planRead);
   assert.ok(coreCall >= 0 && planRead > coreCall && editorDispatch > planRead);
   assert.match(workspace.slice(coreCall, planRead), /history: projectHistoryMessages/);
   assert.match(workspace.slice(coreCall, planRead), /projectId: projectForRequest \|\| null/);
@@ -1529,7 +1529,7 @@ test("Saved AI video is scoped into its own edit while audio preparation continu
   assert.match(editor, /!autoCommand\.autoAudioWithEdit/);
   assert.match(workspace, /autoAudioWithEdit: true/);
   assert.match(workspace, /sourceAssetIds/);
-  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, generatedPrompt \|\| prompt\)/);
+  assert.match(generator, /onSaveVideo\(data\.asset \|\| null, duration, generatedPrompt \|\| prompt, \{/);
 });
 
 test("Film export refuses a silent or missing soundtrack when automatic sound design is required", async () => {
@@ -1728,7 +1728,7 @@ test("Direct Film timeline commands pass through the shared NYX CORE chat contro
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const coreCall = workspace.indexOf("const coreFilmResponse = await runStudioRequest(");
   const planRead = workspace.indexOf("let executionPlan = coreFilmResponse?.executionPlan", coreCall);
-  const command = workspace.indexOf("setFilmEditCommand({", planRead);
+  const command = workspace.indexOf("setFilmEditCommand(nextFilmEditCommand)", planRead);
   assert.ok(coreCall >= 0 && planRead > coreCall && command > planRead);
   assert.match(workspace.slice(coreCall, planRead), /history: projectHistoryMessages/);
   assert.match(workspace.slice(coreCall, planRead), /projectId: projectForRequest \|\| null/);
