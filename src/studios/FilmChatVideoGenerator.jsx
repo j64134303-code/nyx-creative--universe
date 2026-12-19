@@ -315,7 +315,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
         </div>
       )}
       {error && <p className="nyx-media-error">{error}</p>}
-      <small>AI video generation uses provider credits. NYX requests your approval before every paid render. Normal editing of your own uploaded media does not use Runway generation credits.</small>
+      <small>AI video generation uses provider credits. NYX requests one approval for the full directed shot list before any paid render begins. Normal editing of your own uploaded media does not use Runway generation credits.</small>
     </section>
   );
 }
