@@ -2854,7 +2854,7 @@ test("optional studio dependencies never delay independent execution order", () 
 test("Books preflight requires the same minimum chapter length as the Books workspace", async () => {
   const core = await read("../supabase/functions/nyx-core/index.ts");
   assert.ok(core.includes("hasContentDeliverable(/book|chapter|manuscript|novel|short.?story/i, 1)"));
-  assert.match(core, /maxTokens: 8_192/);
+  assert.match(core, /maxTokens: 1_800/);
 });
 
 
