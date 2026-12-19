@@ -6,8 +6,61 @@ import { analyzeMotionSequence } from "../src/studios/FilmMotionQuality.js";
 import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "../src/studios/FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets, normalizeStudioOperationDependencies } from "../src/studios/StudioExecutionPipeline.js";
 import { buildDirectedFilmScenePlan, validateDirectedFilmScenePlan } from "../src/studios/FilmSceneDirector.js";
+import { buildFilmSceneImagePrompt } from "../src/studios/FilmScenePrompt.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
+
+test("The suspense-film benchmark is handled as a supplied brief, not a hardcoded Film template", () => {
+  const suspenseBrief = "Create a suspenseful 60-second animated short about Mara, a young woman who discovers mysterious letters outside her apartment door.";
+  const suspenseCharacter = {
+    id: "mara",
+    name: "Mara",
+    visualDescription: "A young woman with warm brown skin, short coiled dark hair, a small silver ear cuff and expressive dark eyes.",
+    wardrobe: "Deep teal knit sweater, charcoal trousers and worn house slippers.",
+    wardrobeColor: "#245b61"
+  };
+  const suspenseScenes = [
+    { id: "suspense-01", title: "An envelope at dawn", description: "Mara opens her apartment door and notices a cream envelope on the mat.", storyPurpose: "Introduce the unexplained intrusion.", durationSeconds: 12, shotType: "wide-to-medium", cameraMovement: "slow push toward the threshold", location: "Apartment hallway", timeOfDay: "dawn", characters: [{ ...suspenseCharacter, action: "notices the envelope", emotion: "uneasy curiosity", blocking: "inside the doorway" }], soundCues: ["quiet apartment room tone", "soft paper rustle"] },
+    { id: "suspense-02", title: "The handwriting", description: "Mara studies the unfamiliar handwriting and hears a faint sound behind the door.", storyPurpose: "Build uncertainty and tension.", durationSeconds: 20, shotType: "close-up", cameraMovement: "restrained handheld drift", location: "Apartment interior", timeOfDay: "morning", characters: [{ ...suspenseCharacter, action: "turns the envelope over and listens", emotion: "fear held in check" }], soundCues: ["paper handling", "single distant footstep"] },
+    { id: "suspense-03", title: "Someone is still there", description: "Mara looks through the peephole and sees the hallway empty, then finds a second letter.", storyPurpose: "Deliver the reveal and leave a final question.", durationSeconds: 28, shotType: "extreme close-up to wide", cameraMovement: "slow pull back", location: "Apartment door", timeOfDay: "morning", characters: [{ ...suspenseCharacter, action: "steps back from the peephole", emotion: "shaken disbelief" }], soundCues: ["door latch", "low hallway ambience"] }
+  ];
+  const suspensePlan = buildDirectedFilmScenePlan({
+    prompt: suspenseBrief,
+    title: "The Letters",
+    targetDuration: 60,
+    aspectRatio: "16:9",
+    characterBible: [suspenseCharacter],
+    scenePlan: suspenseScenes
+  });
+  assert.equal(suspensePlan.scenes.length, 3);
+  assert.equal(suspensePlan.targetDuration, 60);
+  assert.deepEqual(suspensePlan.scenes.map(scene => scene.durationSeconds), [12, 20, 28]);
+  assert.equal(validateDirectedFilmScenePlan(suspensePlan).valid, true);
+  const suspenseImagePrompt = buildFilmSceneImagePrompt({
+    filmBrief: suspenseBrief,
+    scene: suspensePlan.scenes[1],
+    productionBible: suspensePlan.productionBible
+  });
+  assert.match(suspenseImagePrompt, /Mara/);
+  assert.match(suspenseImagePrompt, /The handwriting/);
+  assert.match(suspenseImagePrompt, /unfamiliar handwriting/);
+  assert.match(suspenseImagePrompt, /Deep teal knit sweater/);
+  assert.match(suspenseImagePrompt, /paper handling/);
+
+  const musicalBrief = "Create a joyful animated musical about a tiny robot learning to dance in a floating city.";
+  const musicalCharacter = { id: "pip", name: "Pip", visualDescription: "A small brass-and-cobalt robot with round amber eyes and spring-like ankles.", wardrobe: "A bright orange scarf." };
+  const musicalPlan = buildDirectedFilmScenePlan({
+    prompt: musicalBrief,
+    targetDuration: 45,
+    characterBible: [musicalCharacter],
+    scenePlan: [{ id: "music-01", title: "First rhythm", description: "Pip hears a street drummer and tries a new dance step.", durationSeconds: 15, action: "attempts a dance step", characters: [musicalCharacter] }, { id: "music-02", title: "The whole city dances", description: "Neighbours join Pip on the floating plaza.", durationSeconds: 30, action: "dances with the crowd", characters: [musicalCharacter] }]
+  });
+  const musicalImagePrompt = buildFilmSceneImagePrompt({ filmBrief: musicalBrief, scene: musicalPlan.scenes[0], productionBible: musicalPlan.productionBible });
+  assert.match(musicalImagePrompt, /floating city/);
+  assert.match(musicalImagePrompt, /Pip/);
+  assert.match(musicalImagePrompt, /street drummer/);
+  assert.doesNotMatch(musicalImagePrompt, /mysterious letters|apartment hallway|Mara/);
+});
 
 test("studio execution respects declared dependencies instead of only fixed studio order", () => {
   const operations = [
