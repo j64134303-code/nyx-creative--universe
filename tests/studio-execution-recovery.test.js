@@ -158,7 +158,7 @@ test("Music completion is recovered for a saved beat or a full mix-and-stems arr
   ]), true);
 });
 
-test("recovery rebuilds the queue, keeps completed work, retries interrupted work, and restores Film direction", () => {
+test("recovery rebuilds the queue, keeps completed work, holds unsafe retries, and restores Film direction", () => {
   const books = ledgerRow("books", "write_book", "failed", { error_code: "no_chapter" });
   const music = ledgerRow("music", "create_beat", "dispatched", {
     handoff_ready: true,
