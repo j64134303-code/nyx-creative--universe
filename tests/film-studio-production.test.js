@@ -1501,7 +1501,7 @@ test("Automatic full-film export requires music and only requires separate sound
 
 test("Automatic sound tracks are tied to the current production command and import through NYX CORE", async () => {
   const editor = await read("../src/studios/FilmTimelineEditor.jsx");
-  assert.match(editor, /async function importOpenverseAudio\(item, requestedType = "music", startAt = 0, playbackRate = 1, autoCommandId = ""\)/);
+  assert.match(editor, /async function importOpenverseAudio\(item, requestedType = "music", startAt = 0, playbackRate = 1, autoCommandId = "", requestedDuration = null\)/);
   assert.match(editor, /onImportAudio\(item\)/);
   assert.match(editor, /autoCommandId: autoCommandId \|\| null/);
   assert.match(editor, /importOpenverseAudio\(candidate, task\.type, task\.startAt \|\| 0/);
