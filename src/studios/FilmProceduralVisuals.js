@@ -270,14 +270,14 @@ export function routeFilmVideoOperationToLocal(operation) {
 export function createFilmVideoGenerationFallbackOperation(message = "", fallbackDuration = 5) {
   const brief = String(message || "").trim();
   if (!brief) return null;
-  const durationMatch = brief.match(/\\b(\\d+(?:\\.\\d+)?)\\s*[- ]?\\s*(?:seconds?|secs?|s)\\b/i);
-  const minuteMatch = brief.match(/\\b(\\d+(?:\\.\\d+)?)\\s*[- ]?\\s*(?:minutes?|mins?)\\b/i);
+  const durationMatch = brief.match(/\b(\d+(?:\.\d+)?)\s*[- ]?\s*(?:seconds?|secs?|s)\b/i);
+  const minuteMatch = brief.match(/\b(\d+(?:\.\d+)?)\s*[- ]?\s*(?:minutes?|mins?)\b/i);
   const requestedDuration = durationMatch ? Number(durationMatch[1]) : minuteMatch ? Number(minuteMatch[1]) * 60 : Number(fallbackDuration);
   const targetDuration = Math.max(3, Math.min(1800, Number.isFinite(requestedDuration) && requestedDuration > 0 ? requestedDuration : 5));
-  const aspectRatio = /\\b16\\s*:\\s*9\\b|\\bhorizontal\\b|\\blandscape\\b/i.test(brief)
+  const aspectRatio = /\b16\s*:\s*9\b|\bhorizontal\b|\blandscape\b/i.test(brief)
     ? "16:9"
-    : /\\b1\\s*:\\s*1\\b|\\bsquare\\b/i.test(brief) ? "1:1" : "9:16";
-  const titleMatch = brief.match(/\\b(?:titled|called)\\s+[“\\"']?([^”\\"'\\n.]{2,100})/i);
+    : /\b1\s*:\s*1\b|\bsquare\b/i.test(brief) ? "1:1" : "9:16";
+  const titleMatch = brief.match(/\b(?:titled|called)\s+[“\"']?([^”\"'\n.]{2,100})/i);
   const title = titleMatch?.[1]?.trim() || "NYX Film Production";
   return {
     studioId: "film",
