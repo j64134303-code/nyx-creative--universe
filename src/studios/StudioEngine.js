@@ -139,7 +139,7 @@ export async function runStudioRequest({
     "- Avoid defaulting to generic fantasy tropes. Make each character internally coherent, distinctive and specific to the creator's world."
   ].join("\n") : "";
 
-  const filmProductionDirective = studio.id === "film" && !universalMode ? [
+  const filmProductionDirective = studio.id === "film" ? [
     "FILM & VIDEO PRODUCTION DIRECTIVE:",
     "- NON-NEGOTIABLE INTERACTION: the creator makes films and performs every edit by typing in chat or speaking through voice dictation. Never require the creator to drag clips, arrange a timeline, move layers, adjust sliders, configure export panels, or operate manual editing controls. Treat the editor as an internal production engine and execute supported changes from natural-language instructions.",
     "- DEFAULT EXPERIENCE: act as an automatic, command-led filmmaker and editor. Understand conversational requests, infer sensible professional defaults, coordinate the studios and available engines, perform the work, and return the result in chat. Ask one essential question only when the work genuinely cannot proceed without it.",
