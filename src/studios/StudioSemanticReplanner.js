@@ -76,7 +76,6 @@ export function buildStudioSemanticReplanRequest(queue = {}) {
  */
 export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, options = {}) {
   const operations = Array.isArray(queue.operations) ? queue.operations : [];
-  const existingKeys = new Set(operations.map(operationKey));
   const verifiedKeys = new Set(operations
     .filter(operation => operation?.ledgerState?.status === "succeeded" && operation?.ledgerState?.handoff_ready === true)
     .map(operationKey));
