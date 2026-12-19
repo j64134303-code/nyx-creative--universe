@@ -95,7 +95,7 @@ test("NYX planner rejects inconsistent studio assignments and accidental product
  const start = core.indexOf("function assertNYXPlannerConsistency");
  const end = core.indexOf("function buildNYXResponseData", start);
  const guard = core.slice(start, end);
- assert.match(guard, /supportSet\\.has\\(leadStudio\\)/);
+ assert.ok(guard.includes("supportSet.has(leadStudio)"));
  assert.match(guard, /has no concrete executable operation/);
  assert.match(guard, /missing from the collaboration plan/);
  assert.match(guard, /multiple operations/);
