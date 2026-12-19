@@ -4111,9 +4111,20 @@ export default function StudioWorkspace({
                   setProjectAssets(refreshed);
                 }}
                 onSaveVisual={async (file, metadata) => {
-                  const saved = await saveProjectAsset({ projectId: getExecutionProjectId(), studioId: "film", file, assetType: "image", metadata });
+                  const activeProjectId = getExecutionProjectId();
+                  if (metadata?.providerAssetId) {
+                    const refreshed = await listProjectAssets({ projectId: activeProjectId });
+                    setProjectAssets(refreshed);
+                    const providerAsset = refreshed.find(asset => asset.id === metadata.providerAssetId);
+                    if (!providerAsset || providerAsset.studio_id !== "film" || providerAsset.asset_type !== "image") {
+                      throw new Error("The generated Film scene was not saved under the active Film project. NYX will not create a duplicate or add an unverified asset.");
+                    }
+                    await handleStudioProjectAssetSaved(providerAsset);
+                    return providerAsset;
+                  }
+                  const saved = await saveProjectAsset({ projectId: activeProjectId, studioId: "film", file, assetType: "image", metadata });
                   await handleStudioProjectAssetSaved(saved);
-                  const refreshed = await listProjectAssets({ projectId: getExecutionProjectId() });
+                  const refreshed = await listProjectAssets({ projectId: activeProjectId });
                   setProjectAssets(refreshed);
                   return refreshed.find(asset => asset.id === saved.id) || saved;
                 }}
