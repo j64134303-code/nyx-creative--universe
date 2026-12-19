@@ -5091,6 +5091,7 @@ type NYXExecutionPlan = {
     operation: string;
     parameters: Record<string, unknown>;
     dependsOn: string[];
+    replaces?: string;
   }>;
   clarification: string | null;
 };
@@ -5374,7 +5375,10 @@ function validateNYXStructuredOutput(
         parameters,
         dependsOn: getSafeArray(operation.dependsOn, 8)
           .filter((item): item is string => typeof item === "string")
-          .map(item => item.slice(0, 80))
+          .map(item => item.slice(0, 80)),
+        ...(typeof operation.replaces === "string" && operation.replaces.trim()
+          ? { replaces: operation.replaces.trim().slice(0, 160) }
+          : {})
       };
     });
   // A final qualityCheck is a verification requirement on the render itself,
@@ -5523,7 +5527,7 @@ function buildStructuredOutputInstructions(
     '  "productionStatus": "planning",',
     '  "memoryUpdate": null,',
     '  "projectCanon": null,',
-    '  "executionPlan": { "mode": "conversation", "leadStudio": "planner-selected canonical studio id", "supportingStudios": [], "preserveExistingAssets": true, "researchRequired": false, "operations": [], "clarification": null }',
+    '  "executionPlan": { "mode": "conversation", "leadStudio": "planner-selected canonical studio id", "supportingStudios": [], "preserveExistingAssets": true, "researchRequired": false, "operations": [{ "studioId": "canonical studio id", "operation": "registered operation id", "parameters": {}, "dependsOn": [], "replaces": "optional failed stage key (studioId:operation) when this operation repairs it" }], "clarification": null }',
     "}",
     "",
     "DELIVERABLE RULES",
