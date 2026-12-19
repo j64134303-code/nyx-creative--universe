@@ -257,11 +257,38 @@ export function createLocalFilmVideoFallbackOperation(message = "", fallbackDura
   };
 }
 
-export function routeFilmVideoOperationToLocal(operation, fallbackDuration = 30) {
-  if (!operation || operation.studioId !== "film" || operation.operation !== "generate_video") return operation;
-  const parameters = operation.parameters && typeof operation.parameters === "object" ? operation.parameters : {};
-  const requested = Number(parameters.targetDuration ?? parameters.durationSeconds ?? parameters.duration ?? fallbackDuration);
-  const targetDuration = Math.max(0.25, Math.min(86400, Number.isFinite(requested) && requested > 0 ? requested : fallbackDuration));
-  const aspectRatio = ["9:16", "16:9", "1:1"].includes(parameters.aspectRatio) ? parameters.aspectRatio : "9:16";
-  return { ...operation, operation: "create_timeline", parameters: { ...parameters, createVisuals: true, targetDuration, aspectRatio, outputFormat: "mp4" } };
+/**
+ * Original AI video must remain on the real video-provider route.
+ * The local timeline renderer is for editing and assembling actual clips;
+ * it must never silently substitute still-image scenes for a requested video.
+ */
+export function routeFilmVideoOperationToLocal(operation) {
+  return operation;
+}
+
+/** Recover a missing planner operation without downgrading video to still images. */
+export function createFilmVideoGenerationFallbackOperation(message = "", fallbackDuration = 5) {
+  const brief = String(message || "").trim();
+  if (!brief) return null;
+  const durationMatch = brief.match(/\\b(\\d+(?:\\.\\d+)?)\\s*[- ]?\\s*(?:seconds?|secs?|s)\\b/i);
+  const minuteMatch = brief.match(/\\b(\\d+(?:\\.\\d+)?)\\s*[- ]?\\s*(?:minutes?|mins?)\\b/i);
+  const requestedDuration = durationMatch ? Number(durationMatch[1]) : minuteMatch ? Number(minuteMatch[1]) * 60 : Number(fallbackDuration);
+  const targetDuration = Math.max(3, Math.min(1800, Number.isFinite(requestedDuration) && requestedDuration > 0 ? requestedDuration : 5));
+  const aspectRatio = /\\b16\\s*:\\s*9\\b|\\bhorizontal\\b|\\blandscape\\b/i.test(brief)
+    ? "16:9"
+    : /\\b1\\s*:\\s*1\\b|\\bsquare\\b/i.test(brief) ? "1:1" : "9:16";
+  const titleMatch = brief.match(/\\b(?:titled|called)\\s+[“\\"']?([^”\\"'\\n.]{2,100})/i);
+  const title = titleMatch?.[1]?.trim() || "NYX Film Production";
+  return {
+    studioId: "film",
+    operation: "generate_video",
+    parameters: {
+      title,
+      promptText: brief.slice(0, 1000),
+      requestedDurationSeconds: targetDuration,
+      durationSeconds: Math.min(30, Math.max(3, Math.round(targetDuration))),
+      aspectRatio
+    },
+    dependsOn: []
+  };
 }
