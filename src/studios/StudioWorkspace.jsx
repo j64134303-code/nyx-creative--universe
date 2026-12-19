@@ -20,7 +20,7 @@ import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./F
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue, hasRecoverableStudioRun, resolveRecoverableProjectRun } from "./StudioExecutionRecovery.js";
-import { decideSafeStudioRetry, normalizeStudioFailureEvidence } from "./StudioExecutionSupervisor.js";
+import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot } from "./StudioExecutionSupervisor.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -385,6 +385,7 @@ export default function StudioWorkspace({
     const ledgerDetails = {
       ...(state.details || {}),
       schemaVersion: 1,
+      executionSupervisor: buildStudioSupervisorSnapshot(queue),
       dependsOn: operation.dependsOn || [],
       optionalDependsOn: operation.optionalDependsOn || [],
       operationSnapshot: {
