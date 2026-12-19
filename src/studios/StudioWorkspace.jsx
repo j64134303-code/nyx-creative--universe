@@ -21,6 +21,7 @@ import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue, hasRecoverableStudioRun, resolveRecoverableProjectRun } from "./StudioExecutionRecovery.js";
 import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision } from "./StudioExecutionSupervisor.js";
+import { createStudioWorkerAssignment, validateStudioWorkerCompletion } from "./StudioWorkerRuntime.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -670,7 +671,12 @@ export default function StudioWorkspace({
     }
     const operation = { ...sourceOperation, parameters };
     const executionId = queue.id + "-operation-" + queue.nextIndex + (sourceOperation.supervisorAttempt ? "-retry-" + sourceOperation.supervisorAttempt : "");
-    activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, startedAt: Date.now(), requiresExplicitCompletion: ["music", "books", "voice", "audiobooks", "research"].includes(operation.studioId), supervisorAttempt: Number(sourceOperation.supervisorAttempt) || 0 };
+    const workerAssignment = createStudioWorkerAssignment({
+      operation, executionId, productionRunId: queue.id, route: engineRoute,
+      upstreamAssets: handoffAssets, originalBrief: queue.originalBrief || queue.baseExecution?.originalBrief || queue.baseExecution?.message || "",
+      attempt: sourceOperation.supervisorAttempt || 0
+    });
+    activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, workerAssignment, startedAt: Date.now(), requiresExplicitCompletion: ["music", "books", "voice", "audiobooks", "research"].includes(operation.studioId), supervisorAttempt: Number(sourceOperation.supervisorAttempt) || 0 };
     // Mount the owning workspace and arm its timeout BEFORE waiting for the
     // network-backed ledger write. On mobile, a slow/hung Supabase request must
     // never prevent a studio from starting or leave the shared queue without a
@@ -687,7 +693,8 @@ export default function StudioWorkspace({
       plan: { ...queue.baseExecution.plan, operations: [operation] },
       productionManifest: queue.productionManifest || null,
       handoffAssets: upstreamAssetManifest,
-      handoffAssetRecords: handoffAssets
+      handoffAssetRecords: handoffAssets,
+      workerAssignment
     });
 
     const operationTimeoutMs = operation.studioId === "film" ? 240000 : operation.studioId === "audiobooks" ? 900000 : operation.studioId === "books" ? 240000 : operation.studioId === "research" ? 180000 : operation.studioId === "voice" ? 140000 : operation.studioId === "audio" ? 600000 : 90000;
@@ -751,11 +758,17 @@ export default function StudioWorkspace({
         ...savedArtifacts,
         ...(existingArtifactValidation?.valid ? [verifiedExistingArtifact] : [])
       ].filter((asset, index, all) => all.findIndex(item => item.id === asset.id) === index);
+      const workerReport = validateStudioWorkerCompletion({
+        assignment: active.workerAssignment,
+        result,
+        artifacts: savedArtifacts,
+        verifiedExistingArtifact: existingArtifactValidation?.valid ? verifiedExistingArtifact : null
+      });
       const ledgerOperation = queue.operations.find(item =>
         item.studioId === result.studioId && item.operation === result.operation &&
         item.ledgerExecutionId === active.ledgerExecutionId
       );
-      if (!completionArtifacts.length) {
+      if (!workerReport.accepted || !completionArtifacts.length) {
         queue.failedOperations = [...(queue.failedOperations || []), {
           studioId: result.studioId,
           operation: result.operation,
@@ -765,7 +778,8 @@ export default function StudioWorkspace({
         queue.errors = [...(queue.errors || []), result.studioId + ": completion callback arrived without a verified saved project artifact"];
         if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
           status: "failed", error_code: "no_verified_saved_artifact",
-          error_message: "The studio signalled completion without saving a verified deliverable.",
+          error_message: "The Worker report failed verification: " + workerReport.errors.join(", "),
+          details: { ...(ledgerOperation?.ledgerState?.details || {}), workerReport },
           finished_at: new Date().toISOString()
         });
         setError("NYX did not accept " + result.studioId + " as complete because it did not save a verified deliverable. Dependent studios will not receive a phantom handoff.");
@@ -782,6 +796,7 @@ export default function StudioWorkspace({
         status: "succeeded",
         asset_ids: completionArtifacts.map(asset => asset.id),
         handoff_ready: completionArtifacts.some(asset => asset.metadata?.handoffReady === true),
+        details: { ...(ledgerOperation?.ledgerState?.details || {}), workerReport },
         finished_at: new Date().toISOString()
       });
     }
