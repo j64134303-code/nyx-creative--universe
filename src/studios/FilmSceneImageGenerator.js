@@ -2,7 +2,7 @@ import { supabase } from "../lib/supabase";
 
 import { buildFilmSceneImagePrompt } from "./FilmScenePrompt.js";
 
-const clean = (value, limit = 1200) => String(value ?? "").replace(/\\s+/g, " ").trim().slice(0, limit);
+const clean = (value, limit = 1200) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
 
 async function invokeImageGeneration(body) {
   const { data, error } = await supabase.functions.invoke("nyx-core", { body });
