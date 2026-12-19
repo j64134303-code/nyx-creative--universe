@@ -2742,7 +2742,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
       }
       // Every full auto-directed production receives an automatic soundtrack and scene soundscape.
       // Explicit audio requests also work independently of full-film assembly.
-      const directorAudioPlan = buildDirectedFilmScenePlan({ ...autoCommand, targetDuration: requestedDirectedRuntime });
+      const directorAudioPlan = buildDirectedFilmScenePlan({ ...autoCommand, requireStorySpecificPlan: autoCommand.autoDirector === true && requestedDirectedRuntime > 30, targetDuration: requestedDirectedRuntime });
       const directorSoundRequests = (Array.isArray(directorAudioPlan.soundCueSheet) ? directorAudioPlan.soundCueSheet : [])
         .map(cue => ({
           type: "sfx",
