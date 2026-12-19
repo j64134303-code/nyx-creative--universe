@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildStudioRecoveryQueue, hasCompleteExplicitStudioOutputSet, hasRecoverableStudioRun, resolveRecoverableProjectRun } from "../src/studios/StudioExecutionRecovery.js";
+import { decideSafeStudioRetry } from "../src/studios/StudioExecutionSupervisor.js";
 
 function ledgerRow(studioId, operation, status, extra = {}) {
   const executionId = "run-1-operation-" + studioId;
@@ -251,4 +252,88 @@ test("recovery collapses legacy aliases and preserves a successful equivalent op
   assert.equal(queue.operations.some(item =>
     item.studioId === "voice" && item.operation === "generate_voice"
   ), false);
+});
+
+
+test("interrupted dispatched studio work is held for reconciliation instead of replayed", () => {
+  const interrupted = ledgerRow("books", "write_book", "dispatched");
+  const pending = ledgerRow("voice", "generate_voice", "planned");
+  pending.details.operationSnapshot.dependsOn = ["books"];
+  const queue = buildStudioRecoveryQueue({
+    rows: [interrupted, pending],
+    assets: [],
+    projectId: "project-1",
+    conversationId: "conversation-1"
+  });
+  assert.equal(queue.operations.some(item => item.studioId === "books"), false);
+  assert.equal(queue.blockedOperations.some(item => item.studioId === "books"), true);
+  assert.equal(queue.failedOperations.some(item => item.studioId === "books" && item.reason === "interrupted_output_unverified"), true);
+  assert.equal(queue.operations.some(item => item.studioId === "voice"), true);
+  assert.equal(queue.filmCommand.id, "film-command-1");
+  assert.equal(hasRecoverableStudioRun([ledgerRow("books", "write_book", "needs_reconciliation")]), true);
+});
+
+test("an interrupted Film export is not silently launched again", () => {
+  const film = ledgerRow("film", "render_video", "dispatched");
+  const queue = buildStudioRecoveryQueue({
+    rows: [film],
+    assets: [],
+    projectId: "project-1",
+    conversationId: "conversation-1"
+  });
+  assert.equal(queue.filmCommand, null);
+  assert.equal(queue.blockedOperations.some(item => item.studioId === "film"), true);
+});
+
+test("a completed Film export is not repeated during recovery", () => {
+  const film = ledgerRow("film", "render_video", "succeeded");
+  const queue = buildStudioRecoveryQueue({
+    rows: [film],
+    assets: [],
+    projectId: "project-1",
+    conversationId: "conversation-1"
+  });
+  assert.equal(queue.filmCommand, null);
+});
+
+test("only explicitly safe pre-side-effect transient failures receive one automatic retry", () => {
+  assert.deepEqual(decideSafeStudioRetry({
+    retryable: true,
+    sideEffectsStarted: false,
+    errorCode: "network_before_execution",
+    attemptCount: 0
+  }), {
+    retry: true,
+    reason: "verified_transient_failure_before_side_effect",
+    attemptCount: 1
+  });
+  assert.equal(decideSafeStudioRetry({
+    retryable: true,
+    sideEffectsStarted: true,
+    errorCode: "network_before_execution",
+    attemptCount: 0
+  }).retry, false);
+  assert.equal(decideSafeStudioRetry({
+    retryable: true,
+    sideEffectsStarted: false,
+    errorCode: "unknown",
+    attemptCount: 0
+  }).retry, false);
+  assert.equal(decideSafeStudioRetry({
+    retryable: true,
+    sideEffectsStarted: false,
+    errorCode: "network_before_execution",
+    attemptCount: 1
+  }).retry, false);
+});
+
+test("only an executor that explicitly proves no side effects may authorize interrupted replay", () => {
+  assert.equal(decideSafeStudioRetry({
+    retryable: true, sideEffectsStarted: false,
+    errorCode: "provider_unavailable_before_execution", attemptCount: 0
+  }).retry, true);
+  assert.equal(decideSafeStudioRetry({
+    retryable: true, sideEffectsStarted: true,
+    errorCode: "provider_unavailable_before_execution", attemptCount: 0
+  }).retry, false);
 });
