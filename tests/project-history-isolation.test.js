@@ -67,7 +67,7 @@ test("legacy one-time resets restore saved projects and conversations instead of
 
 test("creating a new project clears the previous project's production state", () => {
   const start = workspace.indexOf("async function handleCreateProject()");
-  const end = workspace.indexOf("\\n  async function handleRenameThread", start);
+  const end = workspace.indexOf("\n  async function handleRenameThread", start);
   assert.ok(start >= 0 && end > start, "new project handler must exist");
   const handler = workspace.slice(start, end);
   for (const expected of [
