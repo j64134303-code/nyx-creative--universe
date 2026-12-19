@@ -215,6 +215,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
     if (!task?.id || savingTaskRef.current === task.id || savedTaskRef.current === task.id || terminalStatus !== "SUCCEEDED" || (inspection?.verdict !== "PASS" && !creatorApproved && !forceCreatorApproval)) return;
     savingTaskRef.current = task.id;
     setSaving(true); setSaveMessage(""); setError("");
+    let fileSaved = false;
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("nyx-core", {
         body: { action: "video_save", studioId: "film", projectId, taskId: task.id, creatorApproved: forceCreatorApproval || creatorApproved, inspectionVerdict: inspection?.verdict || "UNAVAILABLE" }
@@ -222,6 +223,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
       if (invokeError) throw invokeError;
       if (!data?.success || !data?.saved) throw new Error(data?.error || "NYX could not save this video.");
       savedTaskRef.current = task.id;
+      fileSaved = true;
       setSaveMessage(data.message || "Saved to this NYX project's Files.");
       if (onSaveVideo) await onSaveVideo(data.asset || null, duration, generatedPrompt || prompt, {
         queueId, sceneIndex, totalScenes: sceneQueue.length,
@@ -239,7 +241,9 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
         setStatus("All " + sceneQueue.length + " directed video shots are generated, inspected and saved. NYX is handing the complete footage sequence to the editor.");
       }
     } catch (err) {
-      setError("The video is ready, but NYX could not save it to Project Files: " + (err.message || "save failed"));
+      setError(fileSaved
+        ? "The video is saved in Project Files, but NYX could not hand it to the Film editor: " + (err.message || "editor handoff failed")
+        : "The video is ready, but NYX could not save it to Project Files: " + (err.message || "save failed"));
     } finally {
       savingTaskRef.current = "";
       setSaving(false);
