@@ -100,5 +100,5 @@ test("NYX planner rejects inconsistent studio assignments and accidental product
  assert.match(guard, /missing from the collaboration plan/);
  assert.match(guard, /multiple operations/);
  assert.match(guard, /conversational or clarification response cannot start production/);
- assert.match(core, /assertNYXPlannerConsistency(plan)/);
+ assert.ok(core.includes("assertNYXPlannerConsistency(plan)"));
 });
