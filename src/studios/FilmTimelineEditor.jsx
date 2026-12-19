@@ -2459,7 +2459,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         // include real image/video outputs from every completed specialist.
         if (requestedSourceAssetIds) {
           return requestedSourceAssetIds.has(asset.id) &&
-            ["image", "video"].includes(asset.asset_type) &&
+            (autoCommand.requireVideoOnlySources === true
+              ? asset.asset_type === "video"
+              : ["image", "video"].includes(asset.asset_type)) &&
             asset.metadata?.handoffReady !== false &&
             Boolean(asset.signedUrl);
         }
@@ -2499,6 +2501,13 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         : b.relevance - a.relevance || String(a.asset.created_at || "").localeCompare(String(b.asset.created_at || "")))
       .slice(0, requestedSourceOrder ? requestedSourceOrder.size : 24)
       .map(item => item.asset);
+    if (requestedSourceOrder && allVisualAssets.length !== requestedSourceOrder.size) {
+      const availableIds = new Set(allVisualAssets.map(asset => asset.id));
+      const missingCount = [...requestedSourceOrder.keys()].filter(id => !availableIds.has(id)).length;
+      setError("NYX stopped film assembly because " + missingCount + " of the approved source video clips could not be loaded. It will not substitute still images or export an incomplete film.");
+      setMessage("Waiting for every saved moving-video shot to be available in Project Files.");
+      return;
+    }
     const videosAwaitingDuration = allVisualAssets.filter(asset =>
       asset.asset_type === "video" &&
       !(Number(asset.metadata?.durationSeconds || asset.metadata?.duration) > 0) &&
