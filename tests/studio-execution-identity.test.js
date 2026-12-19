@@ -238,3 +238,25 @@ test("every specialist completion callback carries the active execution identity
   }
  }
 });
+
+
+test("NYX execution supervisor retries only explicit pre-side-effect transient failures", async () => {
+ const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+ const supervisor = await readFile(new URL("../src/studios/StudioExecutionSupervisor.js", import.meta.url), "utf8");
+ assert.match(workspace, /decideSafeStudioRetry\(/);
+ assert.match(workspace, /queue\.operations\.splice\(queue\.nextIndex, 0, retryOperation\)/);
+ assert.match(workspace, /-retry-/);
+ assert.match(supervisor, /MAX_SAFE_AUTOMATIC_RETRIES = 1/);
+ assert.match(supervisor, /sideEffectsStarted !== false/);
+ assert.match(supervisor, /SAFE_PRE_SIDE_EFFECT_FAILURES/);
+});
+
+test("recovery reports uncertain stages instead of silently duplicating them", async () => {
+ const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+ const recovery = await readFile(new URL("../src/studios/StudioExecutionRecovery.js", import.meta.url), "utf8");
+ assert.match(recovery, /status: "needs_reconciliation"/);
+ assert.match(recovery, /interrupted_output_unverified/);
+ assert.match(recovery, /blockedOperations/);
+ assert.match(workspace, /blockedOperations\?\.length/);
+ assert.match(workspace, /does not repeat it automatically|does not duplicate unfinished work/);
+});
