@@ -6001,6 +6001,53 @@ function completeExplicitAllStudioExecutionPlan(
   return parsed;
 }
 
+function assertStructuredPlannerEnvelope(content: string): void {
+  const extracted = extractJSONContent(content);
+  if (!extracted) {
+    throw new Error("The AI planner returned incomplete JSON.");
+  }
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(extracted);
+  } catch {
+    throw new Error("The AI planner returned invalid JSON.");
+  }
+
+  if (!isPlainObject(payload)) {
+    throw new Error("The AI planner response is not a structured work order.");
+  }
+
+  // Some providers nest the actual work order inside response as a JSON string.
+  let nested: Record<string, unknown> | null = null;
+  if (typeof payload.response === "string") {
+    const nestedText = extractJSONContent(payload.response);
+    if (nestedText) {
+      try {
+        const candidate: unknown = JSON.parse(nestedText);
+        if (isPlainObject(candidate)) nested = candidate;
+      } catch {
+        // The outer response may still contain the complete canonical schema.
+      }
+    }
+  }
+
+  const plan = isPlainObject(payload.executionPlan)
+    ? payload.executionPlan
+    : nested && isPlainObject(nested.executionPlan)
+      ? nested.executionPlan
+      : null;
+
+  if (
+    !plan ||
+    typeof plan.mode !== "string" ||
+    typeof plan.leadStudio !== "string" ||
+    !Array.isArray(plan.operations)
+  ) {
+    throw new Error("The AI planner response is missing required execution-plan fields.");
+  }
+}
+
 async function generateNYXStructuredResponse(
   context: RequestContext,
   orchestration: Orchestration,
@@ -6092,6 +6139,7 @@ async function generateNYXStructuredResponse(
   }
 
   try {
+    assertStructuredPlannerEnvelope(result.content);
     parsed = parseNYXOutput(result.content);
   } catch (initialParseError) {
     // A provider may answer successfully but return malformed or incomplete
@@ -6126,6 +6174,7 @@ async function generateNYXStructuredResponse(
         repairMessages,
         { maxInputChars: 9_000, maxTokens: 1_800, jsonMode: true }
       );
+      assertStructuredPlannerEnvelope(result.content);
       parsed = parseNYXOutput(result.content);
     } catch (repairError) {
       const rawFailure = repairError instanceof Error ? repairError.message : String(repairError || "Unknown structured-output repair failure");
