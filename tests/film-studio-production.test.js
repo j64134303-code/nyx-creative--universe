@@ -2678,3 +2678,19 @@ test("Film soundtrack carries music across long timelines without repeating dial
   assert.match(editor, /source\.stop\(startTime \+ clipPlaybackDuration\)/);
   assert.match(editor, /source\.start\(startTime, offset, clipBufferDuration\)/);
 });
+
+test("Film animation can render a character-canon 3D rig with directed action poses", async () => {
+  const engine = await read("../src/studios/Animation3DEngine.js");
+  const animation = await read("../src/studios/AnimationProductionWorkspace.jsx");
+  assert.match(engine, /create3DAnimationRenderer\(canvas,\{colour="#b68ae8",character=\{\},pose="walk"\}/);
+  assert.match(engine, /wardrobeColor=resolveCharacterColor/);
+  assert.match(engine, /skinColor=resolveCharacterColor/);
+  assert.match(engine, /hairColor=resolveCharacterColor/);
+  assert.match(engine, /reach:\{/);
+  assert.match(engine, /crouch:\{/);
+  assert.match(engine, /startled:\{/);
+  assert.match(animation, /create3DAnimationRenderer\(canvas,\{colour,character:characterDesign,pose:characterPose\}\)/);
+  assert.match(animation, /if\(requestedDimension==="3d"\)\{autoSaveAfterRender\.current=true/);
+  assert.match(animation, /characterDesign:dimension==="3d"\?characterDesign:null/);
+  assert.doesNotMatch(animation, /This 3D renderer creates a procedural rig; it cannot yet reproduce/);
+});
