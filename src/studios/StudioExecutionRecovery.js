@@ -8,7 +8,7 @@ const DEFAULT_STUDIO_ORDER = [
 
 export function hasRecoverableStudioRun(rows) {
   return (Array.isArray(rows) ? rows : []).some(row =>
-    ["planned", "dispatched", "failed", "skipped", "needs_reconciliation"].includes(String(row?.status || ""))
+    ["planned", "dispatched", "failed", "skipped"].includes(String(row?.status || ""))
   );
 }
 
@@ -197,7 +197,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
     if (row.status === "failed" && savedOperationEvidence.length) {
       operation.ledgerState = {
         ...operation.ledgerState,
-        status: "needs_reconciliation",
+        status: "failed",
         error_code: "saved_output_after_failed_callback",
         error_message: "A project file from this operation exists, but the operation did not record a verified completion. NYX will inspect it rather than create a duplicate.",
         finished_at: null
@@ -238,7 +238,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       pendingOperations.push(operation);
       continue;
     }
-    if (row.status === "dispatched" || row.status === "needs_reconciliation") {
+    if (getInterruptedStudioDisposition(row).action === "reconcile") {
       const disposition = getInterruptedStudioDisposition(row);
       if (disposition.action === "reconcile") {
         operation.ledgerState = {
