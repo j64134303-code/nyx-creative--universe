@@ -100,23 +100,43 @@ export function buildStudioSupervisorSnapshot(queue = {}) {
   const pendingCount = rows.length - terminalCount - runningCount;
   const failedCount = count("failed");
   const skippedCount = count("skipped");
+  const succeededCount = count("succeeded");
+  const failedRows = rows.filter(row => row.status === "failed" || row.status === "skipped");
+  const unverifiedRows = rows.filter(row => row.status === "succeeded" && !row.handoffReady);
   const complete = rows.length > 0 && terminalCount === rows.length;
+  const verifiedComplete = complete && failedCount === 0 && skippedCount === 0 && unverifiedRows.length === 0;
+  const activeOperation = rows.find(row => row.status === "dispatched") || null;
+  const nextOperations = rows.filter(row => row.status === "planned").slice(0, 5);
   const phase = complete
-    ? (failedCount || skippedCount ? "needs_attention" : "complete")
+    ? (verifiedComplete ? "complete" : "needs_attention")
     : runningCount ? "running" : "queued";
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     productionRunId: String(queue.id || queue.productionRunId || ""),
     phase,
     total: rows.length,
     queued: pendingCount,
     running: runningCount,
-    succeeded: count("succeeded"),
+    succeeded: succeededCount,
     failed: failedCount,
     skipped: skippedCount,
     complete,
-    requiresAttention: failedCount > 0 || skippedCount > 0,
+    verifiedComplete,
+    requiresAttention: failedCount > 0 || skippedCount > 0 || unverifiedRows.length > 0,
+    activeOperation,
+    nextOperations,
+    blockers: failedRows.map(row => ({
+      studioId: row.studioId,
+      operation: row.operation,
+      status: row.status,
+      errorCode: row.errorCode
+    })),
+    unverifiedOutputs: unverifiedRows.map(row => ({
+      studioId: row.studioId,
+      operation: row.operation,
+      executionId: row.executionId
+    })),
     operations: rows
   };
 }
