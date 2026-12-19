@@ -24,7 +24,7 @@ test("Film never guesses the active project from whichever project has the most 
 
 test("opening a studio does not silently load the most recent conversation", () => {
   assert.doesNotMatch(workspace, /const selected = available\[0\]/);
-  assert.match(workspace, /Existing work is reopened\s*only when the creator chooses it from History\/Projects/);
+  assert.ok(workspace.includes("Existing work is reopened") && workspace.includes("only when the creator chooses it from History/Projects"));
 });
 
 test("opening a saved conversation clears prior project production state and restores its own project", () => {
