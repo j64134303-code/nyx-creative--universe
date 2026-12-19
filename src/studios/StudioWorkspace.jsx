@@ -20,7 +20,7 @@ import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./F
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
 import { buildStudioRecoveryQueue, hasRecoverableStudioRun, resolveRecoverableProjectRun } from "./StudioExecutionRecovery.js";
-import { canSafelyReplayStudioFailure, decideSafeStudioRetry } from "./StudioExecutionSupervisor.js";
+import { canSafelyReplayStudioFailure, decideSafeStudioRetry, normalizeStudioFailureEvidence } from "./StudioExecutionSupervisor.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -794,13 +794,17 @@ export default function StudioWorkspace({
         (result?.executionId && active.executionId !== result.executionId)) return;
     clearStudioExecutionTimeout();
     activeStudioOperationRef.current = null;
+    const failureEvidence = normalizeStudioFailureEvidence({
+      ...result,
+      studioId: result?.studioId || active.studioId,
+      operation: result?.operation || active.operation,
+      executionId: result?.executionId || active.executionId
+    });
     const queue = studioExecutionQueueRef.current;
     if (queue) {
       const failedLedgerOperation = queue.operations.find(item => item.ledgerExecutionId === active.ledgerExecutionId);
       const retryDecision = decideSafeStudioRetry({
-        retryable: result?.retryable,
-        sideEffectsStarted: result?.sideEffectsStarted,
-        errorCode: result?.errorCode || result?.error_code,
+        ...failureEvidence,
         attemptCount: active.supervisorAttempt || 0
       });
       if (retryDecision.retry && failedLedgerOperation) {
@@ -819,7 +823,8 @@ export default function StudioWorkspace({
               supervisor: {
                 ...(failedLedgerOperation.ledgerState?.details?.supervisor || {}),
                 attempts: retryDecision.attemptCount,
-                lastReason: retryDecision.reason
+                lastReason: retryDecision.reason,
+                failureEvidence
               }
             }
           }
@@ -844,11 +849,8 @@ export default function StudioWorkspace({
             ...(failedLedgerOperation.ledgerState?.details || {}),
             supervisor: {
               ...(failedLedgerOperation.ledgerState?.details?.supervisor || {}),
-              safeToReplay: canSafelyReplayStudioFailure({
-                retryable: result?.retryable,
-                sideEffectsStarted: result?.sideEffectsStarted,
-                errorCode: result?.errorCode || result?.error_code
-              })
+              safeToReplay: failureEvidence.safeToReplay,
+              failureEvidence
             }
           }
         };
@@ -862,13 +864,21 @@ export default function StudioWorkspace({
       queue.errors = [...(queue.errors || []), result.studioId + ": " + String(result.error || "execution failed").slice(0, 300)];
       const ledgerOperation = queue.operations.find(item => item.ledgerExecutionId === active.ledgerExecutionId);
       if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
-        status: "failed", error_code: "studio_operation_failed",
-        error_message: String(result.error || result.message || "execution failed").slice(0, 500),
-        finished_at: new Date().toISOString()
+        status: "failed", error_code: failureEvidence.errorCode,
+        error_message: failureEvidence.message,
+        finished_at: new Date().toISOString(),
+        details: {
+          ...(ledgerOperation.ledgerState?.details || {}),
+          supervisor: {
+            ...(ledgerOperation.ledgerState?.details?.supervisor || {}),
+            safeToReplay: failureEvidence.safeToReplay,
+            failureEvidence
+          }
+        }
       });
     }
     setStudioExecution(null);
-    setError(result?.error || result?.message || ("NYX could not complete " + result.studioId + " " + result.operation + ". Independent stages will continue; dependent stages will be skipped."));
+    setError(failureEvidence.message || ("NYX could not complete " + result.studioId + " " + result.operation + ". Independent stages will continue; dependent stages will be skipped."));
     dispatchNextStudioOperation();
   }
 
