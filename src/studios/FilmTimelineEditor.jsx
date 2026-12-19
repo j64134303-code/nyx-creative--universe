@@ -2561,7 +2561,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             const allCharacterCanon = Array.isArray(scenePlan.productionBible?.characterBible)
               ? scenePlan.productionBible.characterBible
               : Object.values(scenePlan.productionBible?.characterBible || {});
-            const usedCharacterIds = new Set((scenePlan.productionBible?.characterIdsUsed || []).map(value => String(value).toLowerCase()));
+            const usedCharacterIds = new Set(scenePlan.scenes.flatMap(scene =>
+              (Array.isArray(scene.characters) ? scene.characters : [])
+                .map(character => String(character?.id || character?.name || "").toLowerCase())
+            ));
             const characterCanon = allCharacterCanon.filter(character =>
               usedCharacterIds.has(String(character?.id || character?.name || "").toLowerCase())
             ).slice(0, 8);
@@ -2569,6 +2572,10 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
             for (const character of characterCanon) {
               if (!character?.name) continue;
               const key = String(character.id || character.name).toLowerCase();
+              if (character.identityReferenceId) {
+                referenceByCharacterId.set(key, { id: character.identityReferenceId, name: character.name });
+                continue;
+              }
               const identity = await generateFilmCharacterReference({
                 projectId,
                 character,
