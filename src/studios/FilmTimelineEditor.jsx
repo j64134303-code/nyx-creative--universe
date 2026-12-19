@@ -2678,7 +2678,7 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
         (async () => {
           const tasks = [];
           for (const request of plannedAudioRequests) {
-            const exactMedia = request.preserveExact || ["viral", "meme", "recording"].includes(request.type);
+            const exactMedia = request.type === "sfx" || request.preserveExact || ["viral", "meme", "recording"].includes(request.type);
             tasks.push({
               type: request.type === "music" ? "music" : "sfx",
               intentType: request.type,
@@ -2717,6 +2717,9 @@ export default function FilmTimelineEditor({ assets = [], musicSettings = {}, pr
           try {
             let originalCount = 0;
             const composeOriginalFallback = async task => {
+              if (task.type !== "music") {
+                throw new Error("NYX will not replace a real-world sound effect or Foley recording with generic synthesized noise. A licensed recording is required for this cue.");
+              }
               const durationSeconds = Math.max(0.5, Math.min(300, Number(autoCommand.targetDuration || duration || 30)));
               const generatedFile = await createFilmAudioFile({
                 kind: task.type,
