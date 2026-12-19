@@ -6,17 +6,23 @@ function durationValue(value) {
   return Number.isFinite(duration) && duration > 0 ? duration : null;
 }
 
-function shotPrompt(brief, scene, shot, index, count) {
-  const characterCanon = asArray(scene.characters).map(character => [
-    character.name,
-    character.visualDescription || character.appearance,
-    character.wardrobe,
-    character.wardrobeColor,
-    character.emotion,
-    character.action
-  ].filter(Boolean).join(": ")).filter(Boolean).join("; ");
-  const locationCanon = scene.locationDescription || scene.location || "";
-  const props = asArray(scene.props).map(prop => typeof prop === "string" ? prop : [prop.name, prop.description].filter(Boolean).join(": ")).join("; ");
+function shotPrompt(brief, scene, shot, index, count, bibles = {}) {
+  const characterEntries = asArray(scene.characters).length ? asArray(scene.characters) : asArray(bibles.characterBible);
+  const characterCanon = characterEntries.map(character => {
+    const canon = asArray(bibles.characterBible).find(item =>
+      String(item.id || item.characterId || item.name || "").toLowerCase() === String(character.id || character.characterId || character.name || "").toLowerCase()
+    ) || {};
+    return [character.name || canon.name, character.visualDescription || character.appearance || canon.visualDescription || canon.appearance,
+      character.wardrobe || canon.wardrobe || canon.costume, character.wardrobeColor || canon.wardrobeColor,
+      character.emotion, character.action].filter(Boolean).join(": ");
+  }).filter(Boolean).join("; ");
+  const locationRef = scene.location || scene.locationId || "";
+  const locationCanonEntry = asArray(bibles.locationBible).find(item =>
+    String(item.id || item.name || "").toLowerCase() === String(locationRef).toLowerCase()
+  ) || {};
+  const locationCanon = scene.locationDescription || locationCanonEntry.description || locationCanonEntry.visualDescription || locationRef;
+  const propEntries = asArray(scene.props).length ? asArray(scene.props) : asArray(bibles.propBible);
+  const props = propEntries.map(prop => typeof prop === "string" ? prop : [prop.name, prop.description || prop.visualDescription].filter(Boolean).join(": ")).join("; ");
   const continuity = [
     scene.continuityNotes,
     scene.visualContinuity,
@@ -48,7 +54,7 @@ function shotPrompt(brief, scene, shot, index, count) {
  * jobs. Long scenes must arrive as directed shots; NYX never silently truncates
  * a requested film or fabricates repeated shots to fill its runtime.
  */
-export function buildFilmVideoSceneQueue({ prompt, scenePlan, targetDuration, aspectRatio = "9:16" } = {}) {
+export function buildFilmVideoSceneQueue({ prompt, scenePlan, targetDuration, aspectRatio = "9:16", characterBible = [], locationBible = [], propBible = [] } = {}) {
   const brief = clean(prompt, 1000);
   if (!brief) throw new Error("The film brief is missing.");
   const scenes = asArray(scenePlan);
@@ -100,7 +106,7 @@ export function buildFilmVideoSceneQueue({ prompt, scenePlan, targetDuration, as
       id: clean(item.shot.id || item.scene.id + "-shot-" + (item.shotIndex + 1), 100) || "shot-" + (index + 1),
       sceneId: clean(item.scene.id || "scene-" + (item.sceneIndex + 1), 100),
       title: clean(item.shot.title || item.shot.id || item.scene.title || "Scene " + (item.sceneIndex + 1), 120),
-      prompt: shotPrompt(brief, item.scene, item.shot, item.sceneIndex, scenes.length),
+      prompt: shotPrompt(brief, item.scene, item.shot, item.sceneIndex, scenes.length, { characterBible, locationBible, propBible }),
       duration: Math.round(shotDuration),
       ratio: normalizedRatio
     };
