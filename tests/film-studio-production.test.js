@@ -2312,9 +2312,11 @@ test("All studios preserve requested genres and support mature themes with age a
 });
 
 
-test("Film follow-ups recover the original brief from the same project's earlier conversation", async () => {
+test("every studio recovers the original brief from the same project's earlier conversation", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /const hasSubstantiveCurrentBrief = previousMessages\.some/);
+  assert.match(workspace, /if \(projectForRequest && !hasSubstantiveCurrentBrief\)/);
+  assert.doesNotMatch(workspace, /!universalMode && studioId === "film" && projectForRequest/);
   assert.match(workspace, /item\.project_id === projectForRequest/);
   assert.match(workspace, /listStudioMessages\(priorConversation\.id\)/);
   assert.match(workspace, /const originalBrief = \[\.\.\.priorMessages\]/);
