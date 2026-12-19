@@ -6,9 +6,61 @@ import { analyzeMotionSequence } from "../src/studios/FilmMotionQuality.js";
 import { resolveFilmVisualDuration, routeFilmVideoOperationToLocal, createLocalFilmVideoFallbackOperation, createFilmVideoGenerationFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "../src/studios/FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets, normalizeStudioOperationDependencies } from "../src/studios/StudioExecutionPipeline.js";
 import { buildDirectedFilmScenePlan, validateDirectedFilmScenePlan } from "../src/studios/FilmSceneDirector.js";
+import { buildFilmVideoSceneQueue } from "../src/studios/FilmVideoProductionQueue.js";
 import { buildFilmSceneImagePrompt } from "../src/studios/FilmScenePrompt.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
+test("Film video queue converts the director scene plan into separate moving-video shots", () => {
+  const queue = buildFilmVideoSceneQueue({
+    prompt: "Create a suspenseful short film about a woman receiving mysterious letters.",
+    targetDuration: 60,
+    aspectRatio: "16:9",
+    scenePlan: [
+      { id: "opening", title: "The first letter", durationSeconds: 20, description: "She opens the door and finds a letter.", characters: [{ name: "Mara", visualDescription: "Short coiled dark hair", wardrobe: "Teal sweater" }] },
+      { id: "clue", title: "The handwriting", durationSeconds: 20, shots: [
+        { id: "clue-close", durationSeconds: 10, description: "She examines the handwriting.", shotType: "close-up" },
+        { id: "clue-listen", durationSeconds: 10, description: "She hears a sound behind the door.", cameraMovement: "slow push-in" }
+      ] },
+      { id: "reveal", title: "The second letter", durationSeconds: 20, description: "A second letter appears outside." }
+    ]
+  });
+  assert.equal(queue.length, 4);
+  assert.equal(queue.reduce((sum, shot) => sum + shot.duration, 0), 60);
+  assert.ok(queue.every(shot => shot.duration >= 3 && shot.duration <= 30));
+  assert.ok(queue.every(shot => shot.prompt.includes("fully moving video footage")));
+  assert.ok(queue[0].prompt.includes("Teal sweater"));
+  assert.equal(queue[0].ratio, "1280:720");
+  assert.equal(queue[1].title, "clue-close");
+});
+
+test("Film video queue refuses to truncate long films or silently repeat oversized scenes", () => {
+  assert.throws(() => buildFilmVideoSceneQueue({
+    prompt: "Create a 60-second film.",
+    targetDuration: 60,
+    scenePlan: [{ id: "one", title: "One long scene", durationSeconds: 60, description: "A continuous action." }]
+  }), /divide longer scenes into distinct shots/);
+  assert.throws(() => buildFilmVideoSceneQueue({
+    prompt: "Create a 60-second film.",
+    targetDuration: 60
+  }), /director's scene and shot breakdown/);
+  assert.throws(() => buildFilmVideoSceneQueue({
+    prompt: "Create a short film.",
+    targetDuration: 45,
+    scenePlan: [
+      { id: "one", durationSeconds: 20, description: "First scene." },
+      { id: "two", durationSeconds: 20, description: "Second scene." }
+    ]
+  }), /shot plan totals 40 seconds/);
+});
+
+test("NYX estimates all directed shots together before any paid video generation", async () => {
+  const core = await read("../supabase/functions/nyx-core/index.ts");
+  assert.match(core, /action === "video_estimate_batch"/);
+  assert.match(core, /durations\.length > 40/);
+  assert.match(core, /estimatedCredits = sceneEstimates\.reduce/);
+  assert.match(core, /approvedCredits !== expectedCredits/);
+});
+
 
 test("The suspense-film benchmark is handled as a supplied brief, not a hardcoded Film template", () => {
   const suspenseBrief = "Create a suspenseful 60-second animated short about Mara, a young woman who discovers mysterious letters outside her apartment door.";
