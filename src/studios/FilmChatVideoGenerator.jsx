@@ -258,6 +258,16 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
     }
   }
 
+  // After the creator approves the complete batch estimate, automatically
+  // save every shot that passes visual inspection and advance the queue. A
+  // failed or uncertain inspection still pauses for creator review.
+  useEffect(() => {
+    if (!batchApproved || terminalStatus !== "SUCCEEDED" || !outputUrl ||
+        inspection?.verdict !== "PASS" || !task?.id || saving ||
+        savedTaskRef.current === task.id || savingTaskRef.current === task.id) return;
+    void saveGeneratedVideo();
+  }, [batchApproved, terminalStatus, outputUrl, inspection?.verdict, task?.id, saving, sceneIndex]);
+
   if (request?.mode !== "ai-generation" || !request?.id) return null;
   return (
     <section className="nyx-film-inline-generator" aria-live="polite">
