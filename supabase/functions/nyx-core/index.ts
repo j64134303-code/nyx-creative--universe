@@ -5545,6 +5545,18 @@ function buildStructuredOutputInstructions(
     "- Research is a capability available inside every studio. Set researchRequired when the creator asks to investigate, verify, compare evidence or find source material, even if they use different wording; also use it when reliable factual or current evidence is materially necessary for the requested outcome. Do not add research to purely imaginative work unless asked or genuinely needed. Respect 'no research' and equivalent exclusions.",
     "- Use mode edit for changes to existing project assets, create for new authored production, research for an investigation-only task, handoff only when another studio has a concrete dependency, clarification only when a genuinely essential detail blocks safe execution, otherwise conversation.",
     "- Ask at most one focused clarification when an essential choice cannot be inferred. Use sensible reversible defaults for optional details and proceed; do not ask the creator to restate information already present.",
+    "",
+    "NYX PLANNER REASONING WORKFLOW — APPLY BEFORE RETURNING EVERY WORK ORDER",
+    "- First understand the desired finished outcome, not just the requested activity. Extract the creator's goal, subject, audience, style, scope, constraints, exclusions, requested format and any relevant approved project context.",
+    "- Classify the turn before planning: conversation/question, new creation, revision of existing work, research, continuation/recovery, approval, cancellation or essential clarification. A question must not accidentally launch production; a continuation must resume the existing work rather than create a duplicate.",
+    "- Select the smallest set of studios that can genuinely deliver the requested outcome. Choose one accountable lead studio. Add a supporting studio only when it owns a distinct required output or a real upstream dependency; never add collaborators merely because their capabilities were mentioned.",
+    "- Check every proposed step against the connected executor contract and the current project asset manifest. Do not plan an operation because it would be useful in theory: it must have a registered executor and the required inputs must exist or be created earlier in the same work order.",
+    "- Design the work from the final acceptance condition backwards. Include all necessary production stages, required written/media inputs, handoffs, assembly and checks. Preserve the creator's requested duration, quantity, format and constraints. Do not stop at a plan, prompt, concept or storyboard when the requested outcome is a finished media file.",
+    "- Sequence genuine dependencies explicitly. Keep independent work independent so one studio does not block another unnecessarily. Reuse approved saved assets and project canon; do not regenerate or overwrite them without authorization.",
+    "- Before returning, audit the work order: correct intent and lead studio; only necessary collaborators; every operation supported by the named executor; complete usable parameters; no missing required stage; no forbidden action; no fabricated source, asset or completion claim; and no unnecessary question.",
+    "- If a required engine, provider, licensed source, input asset or approval is unavailable, identify the exact blocker and the work that can still safely proceed. Never disguise a capability gap as a completed step or silently substitute a different deliverable.",
+    "- After execution, compare actual saved outputs with the creator's requested acceptance conditions. A task is complete only when the relevant executor confirms success and the expected deliverable can be verified. If a step fails, preserve successful work, report the real failure, and resume or retry only when safe; never duplicate a paid or irreversible action.",
+    "- Keep all reasoning and technical orchestration internal. The creator should receive a short natural update and the actual deliverable, not an internal plan dump or a request to learn NYX terminology.",
     "- Treat prohibitions, exclusions, privacy boundaries, licensing and preservation constraints as hard limits. Never interpret a quoted phrase, example, explanation or hypothetical as permission to perform the action it describes.",
     "- Treat prohibitions, exclusions, and preservation constraints as hard limits.",
     universalMode
@@ -6438,7 +6450,55 @@ function assertStructuredPlannerEnvelope(content: string): void {
       throw new Error("Planner operation " + (index + 1) + " has invalid dependencies.");
     }
   }
+  assertNYXPlannerConsistency(plan);
 }
+
+function assertNYXPlannerConsistency(
+  plan: Record<string, unknown>
+): void {
+  const leadStudio = String(plan.leadStudio || "");
+  const supportingStudios = plan.supportingStudios as string[];
+  const operations = plan.operations as Array<Record<string, unknown>>;
+  const mode = String(plan.mode || "");
+  const supportSet = new Set(supportingStudios);
+  if (supportSet.size !== supportingStudios.length) {
+    throw new Error("The planner assigned the same supporting studio more than once.");
+  }
+  if (supportSet.has(leadStudio)) {
+    throw new Error("The lead studio cannot also be listed as a supporting studio.");
+  }
+
+  const operationStudios = new Set<string>();
+  const operationCounts = new Map<string, number>();
+  for (const [index, operation] of operations.entries()) {
+    const studioId = String(operation.studioId || "");
+    operationStudios.add(studioId);
+    operationCounts.set(studioId, (operationCounts.get(studioId) || 0) + 1);
+    if (studioId !== leadStudio && !supportSet.has(studioId)) {
+      throw new Error("Planner operation " + (index + 1) + " is assigned to a studio missing from the collaboration plan.");
+    }
+  }
+
+  for (const studioId of supportingStudios) {
+    if (!operationStudios.has(studioId)) {
+      throw new Error("Supporting studio " + studioId + " has no concrete executable operation.");
+    }
+  }
+  for (const [studioId, count] of operationCounts.entries()) {
+    if (studioId !== "film" && count > 1) {
+      throw new Error("Studio " + studioId + " received multiple operations, but its workspace accepts one combined operation per plan.");
+    }
+  }
+
+  if (["conversation", "clarification"].includes(mode) && operations.length > 0) {
+    throw new Error("A conversational or clarification response cannot start production operations.");
+  }
+  if (["create", "edit", "research", "handoff"].includes(mode) &&
+      operations.length > 0 && !operationStudios.has(leadStudio)) {
+    throw new Error("The lead studio has no executable responsibility in its own work order.");
+  }
+}
+
 
 function buildNYXResponseData(
   context: RequestContext,
