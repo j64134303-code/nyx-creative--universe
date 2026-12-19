@@ -1,4 +1,4 @@
-const clean = (value, limit = 1200) => String(value ?? "").replace(/\\s+/g, " ").trim().slice(0, limit);
+const clean = (value, limit = 1200) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
 
 function normalizeCharacterList(value) {
   if (Array.isArray(value)) return value.filter(item => item && typeof item === "object");
@@ -36,5 +36,5 @@ export function buildFilmSceneImagePrompt({ filmBrief = "", scene = {}, producti
     "Continuity instruction: " + clean(scene.continuityNotes, 500),
     "Respect the exact scene action, character identities, costumes, geography, eyelines and visual direction. Compose a coherent film frame with cinematic depth, motivated lighting and readable staging.",
     "No text, captions, labels, watermarks, logos, borders or unrelated characters."
-  ].filter(Boolean).join("\\n");
+  ].filter(Boolean).join(String.fromCharCode(10));
 }
