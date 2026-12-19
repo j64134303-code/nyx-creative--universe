@@ -88,7 +88,7 @@ export function buildFilmVideoSceneQueue({ prompt, scenePlan, targetDuration, as
       rawShots.push({ scene, shot: {}, sceneIndex, shotIndex: 0, shotCount: 1 });
     }
   });
-  if (rawShots.length > 40) throw new Error("This film contains more than 40 generated shots. Split the production into separately directed sequences before rendering.");
+  if (rawShots.length > 200) throw new Error("This film contains more than 200 generated shots in one production queue. Split it into separately directed sequences before rendering.");
 
   const totalTarget = Number(targetDuration);
   const sceneDurations = scenes.map(scene => durationValue(scene));
