@@ -101,7 +101,7 @@ export function buildDirectedFilmScenePlan(command = {}) {
     texture: clean(command.texture || "Consistent film grain and image texture", 180),
     continuityRule: "Do not redesign a character, prop, location, costume, screen direction or lighting state between adjacent shots unless the story explicitly shows the change."
   };
-  const locations = normalizeBibleEntries(command.locationBible || command.locations || []);
+  const locations = normalizeBibleEntries(command.locationBible || command.locations || (command.location ? [command.location] : []));
   const props = normalizeBibleEntries(command.propBible || command.props || []);
   const scenes = rawScenes.map((scene, index) => {
     const requestedCharacters = Array.isArray(scene?.characters) && scene.characters.length
@@ -119,7 +119,9 @@ export function buildDirectedFilmScenePlan(command = {}) {
     const durationSeconds = durations[index];
     const defaultBeat = DEFAULT_BEATS[index % DEFAULT_BEATS.length];
     const sceneLocation = scene?.location || scene?.setting || command.location || "";
-    const sceneProps = uniqueText(asList(scene?.props || scene?.featuredProps));
+    const sceneProps = uniqueText(asList(scene?.props || scene?.featuredProps).map(prop =>
+      typeof prop === "string" ? prop : prop?.name || prop?.id || prop?.description || ""
+    ));
     const sceneSounds = asList(scene?.soundCues || scene?.soundDesign || scene?.sfx).map((cue, cueIndex) => typeof cue === "string"
       ? { id: slug(cue) + "-" + (cueIndex + 1), cue: clean(cue, 180), timing: "throughout", priority: "supporting" }
       : { id: clean(cue?.id || slug(cue?.cue || cue?.name) + "-" + (cueIndex + 1), 100), cue: clean(cue?.cue || cue?.name || cue?.description, 180), timing: clean(cue?.timing || "throughout", 80), priority: clean(cue?.priority || "supporting", 40) });
