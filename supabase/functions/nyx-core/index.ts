@@ -7370,11 +7370,19 @@ async function handleRunwayVideoAction(
           studio_id: "film",
           assigned_by_studio_id: "film",
           task_type: "runway_video_generation",
-          title: "Kling 4.0 shot — " + duration + "s",
+          title: "Kling 4.0 shot — " + String(body.sceneTitle || "Scene").slice(0, 80) + " · " + duration + "s",
           instructions: prompt,
           status: "queued",
-          sequence_no: 0,
-          input_context: { provider: "runway", model: "kling_4", ratio, duration, approvedCredits },
+          sequence_no: Number.isInteger(body.sceneIndex) && Number(body.sceneIndex) >= 0 && Number(body.sceneIndex) < 40
+            ? Number(body.sceneIndex) + 1 : 0,
+          input_context: {
+            provider: "runway", model: "kling_4", ratio, duration, approvedCredits,
+            productionQueueId: typeof body.queueId === "string" ? body.queueId.slice(0, 120) : null,
+            sceneIndex: Number.isInteger(body.sceneIndex) && Number(body.sceneIndex) >= 0 && Number(body.sceneIndex) < 40 ? Number(body.sceneIndex) : null,
+            sceneId: typeof body.sceneId === "string" ? body.sceneId.slice(0, 100) : null,
+            sceneTitle: typeof body.sceneTitle === "string" ? body.sceneTitle.slice(0, 120) : null,
+            shotCount: Number.isInteger(body.shotCount) && Number(body.shotCount) > 0 && Number(body.shotCount) <= 40 ? Number(body.shotCount) : null
+          },
           result: { status: "CREATING", estimatedCredits: expectedCredits }
         })
         .select("id, project_id, title, status, created_at, result")
@@ -7678,7 +7686,13 @@ async function handleRunwayVideoAction(
             runwayTaskId,
             nyxTaskId,
             visualInspectionVerdict: inspectionVerdict,
-            creatorApproved: body.creatorApproved === true
+            creatorApproved: body.creatorApproved === true,
+            productionQueueId: savedTask.input_context?.productionQueueId || null,
+            sceneIndex: savedTask.input_context?.sceneIndex ?? null,
+            sceneId: savedTask.input_context?.sceneId || null,
+            sceneTitle: savedTask.input_context?.sceneTitle || null,
+            durationSeconds: Number(savedTask.input_context?.duration) || null,
+            handoffReady: true
           }
         })
         .select("id, file_name, mime_type, size_bytes, created_at")
