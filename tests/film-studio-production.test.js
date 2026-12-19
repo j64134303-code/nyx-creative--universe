@@ -21,7 +21,7 @@ test("The suspense-film benchmark is handled as a supplied brief, not a hardcode
   };
   const suspenseScenes = [
     { id: "suspense-01", title: "An envelope at dawn", description: "Mara opens her apartment door and notices a cream envelope on the mat.", storyPurpose: "Introduce the unexplained intrusion.", durationSeconds: 12, shotType: "wide-to-medium", cameraMovement: "slow push toward the threshold", location: "Apartment hallway", timeOfDay: "dawn", characters: [{ ...suspenseCharacter, action: "notices the envelope", emotion: "uneasy curiosity", blocking: "inside the doorway" }], soundCues: ["quiet apartment room tone", "soft paper rustle"] },
-    { id: "suspense-02", title: "The handwriting", description: "Mara studies the unfamiliar handwriting and hears a faint sound behind the door.", storyPurpose: "Build uncertainty and tension.", durationSeconds: 20, shotType: "close-up", cameraMovement: "restrained handheld drift", location: "Apartment interior", timeOfDay: "morning", characters: [{ ...suspenseCharacter, action: "turns the envelope over and listens", emotion: "fear held in check" }], soundCues: ["paper handling", "single distant footstep"] },
+    { id: "suspense-02", title: "The handwriting", description: "Mara studies the unfamiliar handwriting and hears a faint sound behind the door.", visualPrompt: "Keep the cream envelope and its red seal identical to the previous shot.", storyPurpose: "Build uncertainty and tension.", durationSeconds: 20, shotType: "close-up", cameraMovement: "restrained handheld drift", location: "Apartment interior", props: ["Envelope"], timeOfDay: "morning", characters: [{ ...suspenseCharacter, action: "turns the envelope over and listens", emotion: "fear held in check" }], soundCues: ["paper handling", "single distant footstep"] },
     { id: "suspense-03", title: "Someone is still there", description: "Mara looks through the peephole and sees the hallway empty, then finds a second letter.", storyPurpose: "Deliver the reveal and leave a final question.", durationSeconds: 28, shotType: "extreme close-up to wide", cameraMovement: "slow pull back", location: "Apartment door", timeOfDay: "morning", characters: [{ ...suspenseCharacter, action: "steps back from the peephole", emotion: "shaken disbelief" }], soundCues: ["door latch", "low hallway ambience"] }
   ];
   const suspensePlan = buildDirectedFilmScenePlan({
@@ -30,6 +30,8 @@ test("The suspense-film benchmark is handled as a supplied brief, not a hardcode
     targetDuration: 60,
     aspectRatio: "16:9",
     characterBible: [suspenseCharacter],
+    locationBible: [{ id: "apartment-interior", name: "Apartment interior", description: "A narrow old apartment with a brass door, warm wooden floorboards and a dim wall sconce." }],
+    propBible: [{ id: "envelope", name: "Envelope", description: "A cream paper envelope with a tiny dark red wax seal and slightly worn edges." }],
     scenePlan: suspenseScenes
   });
   assert.equal(suspensePlan.scenes.length, 3);
@@ -46,6 +48,9 @@ test("The suspense-film benchmark is handled as a supplied brief, not a hardcode
   assert.match(suspenseImagePrompt, /unfamiliar handwriting/);
   assert.match(suspenseImagePrompt, /Deep teal knit sweater/);
   assert.match(suspenseImagePrompt, /paper handling/);
+  assert.match(suspenseImagePrompt, /brass door, warm wooden floorboards/);
+  assert.match(suspenseImagePrompt, /dark red wax seal/);
+  assert.match(suspenseImagePrompt, /identical to the previous shot/);
 
   const musicalBrief = "Create a joyful animated musical about a tiny robot learning to dance in a floating city.";
   const musicalCharacter = { id: "pip", name: "Pip", visualDescription: "A small brass-and-cobalt robot with round amber eyes and spring-like ankles.", wardrobe: "A bright orange scarf." };
