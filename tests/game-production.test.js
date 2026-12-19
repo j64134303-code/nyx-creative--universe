@@ -55,3 +55,18 @@ test("optional Game Studio 3D tooling is loaded only when creators use imported 
  assert.match(workspace, /import\("\.\/Game3DRuntimeAssetCompiler\.js"\)/);
  assert.match(workspace, /React\.lazy\(\(\) => import\("\.\/Game3DAssetPreview\.jsx"\)\)/);
 });
+
+
+test("adapter-required game scaffolds never report a finished playable game", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ const start = workspace.indexOf("if(buildAssessment.requiresEngineAdapter)");
+ const end = workspace.indexOf("const is3D=buildAssessment.browser3DStarterAvailable", start);
+ assert.ok(start >= 0 && end > start, "adapter-required build branch must exist");
+ const branch = workspace.slice(start, end);
+ assert.match(branch, /buildStatus:assessment\\.status/);
+ assert.match(branch, /No playable build is available yet/);
+ assert.match(branch, /onOperationFailed\\?\\./);
+ assert.doesNotMatch(branch, /onOperationCompleted\\?\\./);
+ assert.match(branch, /prototypeHtml\\?saveProjectAsset/);
+});
