@@ -280,6 +280,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
           <strong>Review before spending credits</strong>
           <p>{estimate.model || "Kling 4.0"} · {estimate.resolution || "720p"} · {estimate.shotCount || sceneQueue.length} moving shots · {estimate.totalDurationSeconds || duration} seconds · estimated {estimate.estimatedCredits} credits total.</p>
           <p>No credits will be used unless you approve the complete film estimate. After approval, NYX generates the directed shots one by one using this approved total.</p>
+          <ol>{sceneQueue.map((scene, index) => <li key={scene.id}>{scene.title} · {scene.duration}s</li>)}</ol>
           <button type="button" onClick={approveAndGenerate} disabled={busy}>Approve {estimate.estimatedCredits} credits & generate film</button>
           <button type="button" onClick={() => { setEstimate(null); setStatus("Generation cancelled. No credits were used."); }}>Cancel</button>
         </div>
