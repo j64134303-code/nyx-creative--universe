@@ -18,6 +18,7 @@ export default function FilmChatVideoGenerator({ request, projectId, assets = []
   const [sceneQueue, setSceneQueue] = useState([]);
   const [sceneIndex, setSceneIndex] = useState(0);
   const [queueId, setQueueId] = useState("");
+  const [batchApproved, setBatchApproved] = useState(false);
   const [task, setTask] = useState(null);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
