@@ -162,3 +162,19 @@ test("Music stem export and file verification remain inside the Music Worker com
  assert.match(core, /studioId === "audio" && stemExportActions\.has\(action\)/);
  assert.match(core, /foldMusicStemExportIntoArrangement\(plan\);[\s\S]{0,250}normalizePlannerStudioAssignments\(plan\);/);
 });
+
+
+test("planner resolves unfamiliar studio action wording by registered capability intent", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function normalizeNYXPlannerOperationName");
+ const end = core.indexOf("function validateNYXStructuredOutput", start);
+ const resolver = core.slice(start, end);
+ for (const studio of ["music", "audio", "voice", "film", "animation", "books", "audiobooks", "characters", "games", "marketing", "comedy", "research"]) {
+  assert.ok(resolver.includes(studio + ":"), "missing intent rules for " + studio);
+ }
+ assert.match(resolver, /compose\|compos\|creat\|mak\|produc\|arrang/);
+ assert.match(resolver, /SUPPORTED_PLANNER_OPERATIONS\[canonicalStudio\]\?\.has\(inferred\)/);
+ assert.match(resolver, /if \(explicitAlias\) return explicitAlias/);
+ assert.match(resolver, /return raw\.replace/);
+ assert.ok(resolver.includes('"create_beat"'), "instrumental composition language must resolve to Music's registered renderer");
+});
