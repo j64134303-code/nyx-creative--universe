@@ -102,3 +102,35 @@ test("supervisor monitor distinguishes fully successful runs from partial failur
   assert.equal(partial.skipped, 1);
   assert.equal(partial.requiresAttention, true);
 });
+
+
+test("supervisor only marks a run verified when every successful operation has a ready handoff", () => {
+  const pendingHandoff = buildStudioSupervisorSnapshot({
+    id: "run-unverified",
+    ledgerOperations: [
+      { studioId: "books", operation: "write_book", ledgerState: { status: "succeeded", handoff_ready: false } },
+      { studioId: "music", operation: "create_beat", ledgerState: { status: "succeeded", handoff_ready: true } }
+    ]
+  });
+  assert.equal(pendingHandoff.complete, true);
+  assert.equal(pendingHandoff.verifiedComplete, false);
+  assert.equal(pendingHandoff.phase, "needs_attention");
+  assert.equal(pendingHandoff.unverifiedOutputs.length, 1);
+  assert.equal(pendingHandoff.requiresAttention, true);
+});
+
+test("supervisor exposes the active operation, next work and exact blockers", () => {
+  const snapshot = buildStudioSupervisorSnapshot({
+    id: "run-guidance",
+    ledgerOperations: [
+      { studioId: "music", operation: "create_beat", ledgerState: { status: "succeeded", handoff_ready: true } },
+      { studioId: "audio", operation: "mix_audio", ledgerState: { status: "dispatched" } },
+      { studioId: "film", operation: "render_video", ledgerState: { status: "planned" } },
+      { studioId: "voice", operation: "generate_voice", ledgerState: { status: "failed", error_code: "provider_timeout" } }
+    ]
+  });
+  assert.equal(snapshot.activeOperation.studioId, "audio");
+  assert.equal(snapshot.nextOperations[0].studioId, "film");
+  assert.equal(snapshot.blockers[0].errorCode, "provider_timeout");
+  assert.equal(snapshot.verifiedComplete, false);
+});
