@@ -2150,11 +2150,18 @@ export default function StudioWorkspace({
             attachments: requestAttachments.map(file => ({ name: file.name, mimeType: file.mimeType, kind: file.kind, url: file.url, frames: file.frames || [], analysisWarning: file.analysisWarning || "" })),
             history: projectHistoryMessages,
             projectId: projectForRequest || null,
-            workspaceContext
+            workspaceContext,
+            conversationIntent: conversationalIntent
           });
           if (coreFilmResponse) output = coreFilmResponse;
           let executionPlan = coreFilmResponse?.executionPlan || null;
           let plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+          // A high-confidence read-only follow-up must never start a production
+          // queue, even if a planner mistakenly returns operations.
+          if (conversationalIntent?.intent === "question" && conversationalIntent.confidence >= 0.8) {
+            plannedOperations = [];
+            executionPlan = executionPlan ? { ...executionPlan, mode: "discuss", operations: [] } : null;
+          }
           return { coreFilmResponse, executionPlan, plannedOperations };
         })();
         coreFilmResponse = plannerResult.coreFilmResponse;
