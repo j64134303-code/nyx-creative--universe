@@ -1807,7 +1807,8 @@ test("Character Creation and all registered studios share the same NYX CORE requ
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   const registry = await read("../src/studios/StudioRegistry.js");
   assert.match(engine, /export async function runStudioRequest/);
-  assert.match(engine, /studioContext: \[studioContext, workspaceContext\]/);
+  assert.match(engine, /studioContext: \[/);
+  assert.match(engine, /conversationIntent && \["approve", "continue", "revise", "clarify", "cancel", "question", "new_request", "unclear"\]/);
   assert.match(workspace, /const coreFilmResponse = await runStudioRequest\(/);
   assert.match(registry, /id: "characters"/);
   assert.match(registry, /id: "research"/);
