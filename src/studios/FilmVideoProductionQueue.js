@@ -1,5 +1,5 @@
 const clean = (value, limit = 700) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
-const asArray = value => Array.isArray(value) ? value.filter(Boolean) : [];
+const asArray = value => Array.isArray(value) ? value.filter(Boolean) : value && typeof value === "object" ? Object.values(value).filter(Boolean) : [];
 
 function durationValue(value) {
   const duration = Number(value?.durationSeconds ?? value?.duration ?? value?.lengthSeconds);
@@ -8,7 +8,8 @@ function durationValue(value) {
 
 function shotPrompt(brief, scene, shot, index, count, bibles = {}) {
   const characterEntries = asArray(scene.characters).length ? asArray(scene.characters) : asArray(bibles.characterBible);
-  const characterCanon = characterEntries.map(character => {
+  const characterCanon = characterEntries.map(value => {
+    const character = typeof value === "string" ? { name: value } : value;
     const canon = asArray(bibles.characterBible).find(item =>
       String(item.id || item.characterId || item.name || "").toLowerCase() === String(character.id || character.characterId || character.name || "").toLowerCase()
     ) || {};
