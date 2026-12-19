@@ -4626,8 +4626,10 @@ async function runNYXIntelligence(
   // Structured plans can exceed the old 1,800-token ceiling. Use a bounded
   // 4,096-token budget and a compact, provider-neutral recovery request.
   const recoveryOptions: NYXProviderCallOptions = {
-    maxInputChars: Math.min(boundedOptions.maxInputChars ?? 14_000, 14_000),
-    maxTokens: Math.max(2_800, Math.min(4_096, boundedOptions.maxTokens ?? 4_096)),
+    // Keep fallback within the smaller output ceilings of free OpenRouter models,
+    // and leave TPM headroom for Groq rather than requesting a 4k-token answer.
+    maxInputChars: Math.min(boundedOptions.maxInputChars ?? 9_000, 9_000),
+    maxTokens: Math.max(1_600, Math.min(2_000, boundedOptions.maxTokens ?? 2_000)),
     jsonMode: false
   };
 
@@ -5552,7 +5554,7 @@ function buildStructuredOutputInstructions(
     "- Except for Film, whose editor aggregates all assigned Film stages, assign at most one executable operation per studio in a plan. Other production workspaces dispatch one operation per studio; combine that studio’s requested sub-tasks and dependencies into the chosen operation’s structured parameters rather than emitting extra operations that the workspace would not execute. Do not drop requested work: if one connected operation cannot complete the combined request, state the missing capability clearly.",
     "- Do not require special command words, prefixes, slash commands, keywords or studio-specific syntax. Interpret ordinary typed language and voice transcription by intent and context. Route the request to the responsible studio automatically; only ask a question when an essential detail is genuinely missing.",
     "- For Film & Video operations, use operation names edit_timeline, create_timeline, import_media, render_video, generate_video, prepare_audio, create_storyboard, develop_script, search_videos, search_images, search_documents, search_audio, or create_document. When a film needs a newly designed visual character, assign Character Studio as a concrete supporting studio with operation generate_character and parameters characterName, visualPrompt and characterBible. This operation must generate an actual image reference, not only a written description. Use the saved identity reference and canon across Film, Animation and Voice whenever those studios have concrete work.",
-    "- FILM DIRECTOR CONTRACT — REQUIRED FOR EVERY NEW VIDEO/FILM: For any Film request whose intended deliverable is moving video, put a complete story-specific scenePlan array in the Film operation parameters (prefer create_timeline; include generate_video when the plan is a direct AI video generation request). Do not return only a prompt, script, storyboard document, or generic beat list. Every scene must include id, title, storyPurpose, description, location, timeOfDay, durationSeconds, shotType, cameraMovement, cameraLens, framing, lighting, continuityNotes, transitionIn, transitionOut, props, soundCues and characters. Character entries must include stable id, name, visualDescription, wardrobe, action and emotion. Each scene longer than 30 seconds must contain a nested shots array; every shot needs a stable id, durationSeconds from 3 to 30, description/action, shotType, cameraMovement, cameraLens, framing and lighting. Nested shot durations must sum to their scene duration; all scene durations must sum to the requested target runtime. Do not force equal scene lengths, invent a generic template, or omit the ending. The scenePlan is an executable direction manifest for the Film editor and video queue, not a prose-only deliverable.",
+    "- FILM DIRECTOR CONTRACT — REQUIRED FOR EVERY NEW VIDEO/FILM: For any Film request whose intended deliverable is moving video, put a complete story-specific scenePlan array in the Film operation parameters (prefer create_timeline; include generate_video when the plan is a direct AI video generation request). Do not return only a prompt, script, storyboard document, or generic beat list. Every scene must include id, title, storyPurpose, description, location, timeOfDay, durationSeconds, shotType, cameraMovement, cameraLens, framing, lighting, continuityNotes, transitionIn, transitionOut, props, soundCues and characters. Character entries must include stable id, name, visualDescription, wardrobe, action and emotion. Each scene longer than 30 seconds must contain a nested shots array; every shot needs a stable id, durationSeconds from 3 to 30, description/action, shotType, cameraMovement, cameraLens, framing and lighting. Nested shot durations must sum to their scene duration; all scene durations must sum to the requested target runtime. Do not force equal scene lengths, invent a generic template, or omit the ending. The scenePlan is an executable direction manifest for the Film editor and video queue, not a prose-only deliverable. Keep the plan compact: use 3–6 story-specific scenes, each 3–30 seconds, with concise field values; avoid a scene longer than 30 seconds so nested shots are unnecessary. Make all scene durations sum exactly to the requested runtime. Do not spend output tokens on long prose, duplicate summaries or optional written deliverables when the creator asked for a film.",
     "- For Music operations, use create_beat for procedural rhythm beds. For an original instrumental arrangement, use create_beat with parameters.arrangement=true and explicit tempo, 4–16 bars, key and scale; the connected engine renders a stereo instrumental mix plus separate rhythm, bass, chord-pad and melody WAV stems and saves them to the project. This is an instrumental draft, not vocals, live instrument performance or professional mastering. Use write_song, create_lyrics or create_document for complete written songwriting deliverables. Do not issue arrange_music, create_melody or master_audio as completed Music jobs until their real executors are connected. If the creator asks to mix existing project audio, assign the concrete mix_audio operation to Audio Production instead of claiming Music has mixed it.",
     "- For Books & Storytelling operations, use write_book, write_chapter, revise_manuscript, edit_manuscript, create_cover_brief, format_ebook or create_document. Preserve chapter order, canon, genre, audience and creator-approved text. Put the complete chapter/manuscript text in deliverables[].content when requested.",
     "- For Audiobook operations, use narrate_chapter or assemble_audiobook for connected chapter narration and saved-WAV assembly; use create_document for a complete audiobook-ready script, narration text or pronunciation guide that the Audiobook workspace saves as a Project File. Do not issue edit_narration as an Audiobook operation because no Audiobook editor consumes it. When the creator asks to trim, change speed, balance, combine or otherwise mix already-saved narration audio, assign mix_audio to Audio Production with the exact saved audio assetIds and trackSettings; do not regenerate narration unless the creator explicitly asks for a new performance. Include exact chapter text, voice, delivery direction and pronunciation notes when generating narration.",
@@ -6069,7 +6071,7 @@ async function generateNYXStructuredResponse(
   try {
     result = await runNYXIntelligence(
       messages,
-      { maxInputChars: 14_000, maxTokens: 8_192, jsonMode: true }
+      { maxInputChars: 9_000, maxTokens: 1_800, jsonMode: true }
     );
   } catch (providerError) {
     const rawFailure = providerError instanceof Error ? providerError.message : String(providerError || "Unknown provider failure");
@@ -6122,7 +6124,7 @@ async function generateNYXStructuredResponse(
       ];
       result = await runNYXIntelligence(
         repairMessages,
-        { maxInputChars: 14_000, maxTokens: 6_144, jsonMode: true }
+        { maxInputChars: 9_000, maxTokens: 1_800, jsonMode: true }
       );
       parsed = parseNYXOutput(result.content);
     } catch (repairError) {
@@ -6177,7 +6179,7 @@ async function generateNYXStructuredResponse(
       ];
       const recoveredResult = await runNYXIntelligence(
         recoveryMessages,
-        { maxInputChars: 14_000, maxTokens: 4_096, jsonMode: true }
+        { maxInputChars: 9_000, maxTokens: 1_800, jsonMode: true }
       );
       const recoveredParsed = parseNYXOutput(recoveredResult.content);
       const recoveredOperations = recoveredParsed.executionPlan.operations;
