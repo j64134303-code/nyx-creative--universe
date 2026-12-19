@@ -60,6 +60,20 @@ test("NYX estimates all directed shots together before any paid video generation
   assert.match(core, /estimatedCredits = sceneEstimates\.reduce/);
   assert.match(core, /approvedCredits !== expectedCredits/);
 });
+test("the Film video queue hands every saved shot to the editor in directed order", async () => {
+  const generator = await read("../src/studios/FilmChatVideoGenerator.jsx");
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const editor = await read("../src/studios/FilmTimelineEditor.jsx");
+  assert.match(generator, /buildFilmVideoSceneQueue/);
+  assert.match(generator, /action: "video_estimate_batch"/);
+  assert.match(generator, /await startScene\(nextIndex\)/);
+  assert.match(generator, /isLast: sceneIndex === sceneQueue\.length - 1/);
+  assert.match(workspace, /scenePlan: videoScenePlan/);
+  assert.match(workspace, /sourceAssetIds/);
+  assert.match(editor, /requestedSourceOrder/);
+  assert.match(editor, /requestedSourceOrder \? requestedSourceOrder\.size : 24/);
+});
+
 
 
 test("The suspense-film benchmark is handled as a supplied brief, not a hardcoded Film template", () => {
