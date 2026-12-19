@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan } from "../src/studios/StudioSemanticReplanner.js";
 
 test("semantic recovery preserves the original creator brief and uses actual saved asset evidence", () => {
@@ -89,4 +90,12 @@ test("semantic recovery canonicalizes planner action aliases before queueing", (
   ] });
   assert.equal(result.operations.length, 1);
   assert.equal(result.operations[0].operation, "mix_audio");
+});
+
+test("NYX CORE preserves semantic replacement references through structured-output validation", () => {
+  const core = readFileSync(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+  assert.match(core, /replaces\?: string;/);
+  assert.match(core, /typeof operation\.replaces === "string"/);
+  assert.match(core, /replaces: operation\.replaces\.trim\(\)\.slice\(0, 160\)/);
+  assert.match(core, /optional failed stage key \(studioId:operation\)/);
 });
