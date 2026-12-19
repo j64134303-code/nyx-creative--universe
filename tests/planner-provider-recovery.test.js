@@ -50,6 +50,22 @@ test("structured repair repeats the complete execution schema in the final repai
  assert.match(repair, /Never omit executionPlan/);
 });
 
+test("planner derives lead and supporting studios from valid executable operations", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function normalizePlannerStudioAssignments");
+ const end = core.indexOf("function assertStructuredPlannerEnvelope", start);
+ const normalizer = core.slice(start, end);
+ assert.match(normalizer, /operationStudios\.includes\(requestedLead\)/);
+ assert.match(normalizer, /plan\.leadStudio = leadStudio/);
+ assert.match(normalizer, /plan\.supportingStudios = operationStudios\.filter/);
+ assert.match(normalizer, /plan\.leadStudio = "film"/);
+ const validatorStart = core.indexOf("function assertStructuredPlannerEnvelope");
+ const validatorEnd = core.indexOf("function assertNYXPlannerConsistency", validatorStart);
+ const validator = core.slice(validatorStart, validatorEnd);
+ assert.match(validator, /normalizePlannerStudioAssignments\(plan\)/);
+ assert.ok(validator.indexOf("normalizePlannerStudioAssignments(plan)") < validator.indexOf("unknown lead studio"));
+});
+
 test("planner rejects work orders that cannot be executed by a registered studio", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  const start = core.indexOf("const SUPPORTED_PLANNER_OPERATIONS");
