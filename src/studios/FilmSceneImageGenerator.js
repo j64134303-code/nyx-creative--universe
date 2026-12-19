@@ -92,7 +92,7 @@ export async function generateFilmSceneImage({
   const response = await fetch(data.asset.signedUrl);
   if (!response.ok) throw new Error("NYX generated the scene image but could not retrieve it for the editable Film timeline (HTTP " + response.status + ").");
   const blob = await response.blob();
-  if (!blob.size || !/^image\\/(png|jpeg|webp|gif)$/i.test(blob.type || data.asset.mime_type || "")) {
+  if (!blob.size || !/^image\/(png|jpeg|webp|gif)$/i.test(blob.type || data.asset.mime_type || "")) {
     throw new Error("NYX received an empty or unsupported generated scene image. The shot was not added to the film.");
   }
   const safeName = clean(scene.title || "film-scene", 80).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "film-scene";
