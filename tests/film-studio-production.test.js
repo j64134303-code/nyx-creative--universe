@@ -70,6 +70,21 @@ test("The suspense-film benchmark is handled as a supplied brief, not a hardcode
   assert.doesNotMatch(musicalImagePrompt, /mysterious letters|apartment hallway|Mara/);
 });
 
+test("Film director preserves authored sound-effect offsets and durations across scenes", () => {
+  const plan = buildDirectedFilmScenePlan({
+    prompt: "A quiet mystery in an old station.",
+    targetDuration: 18,
+    scenePlan: [
+      { id: "station-arrival", title: "Arrival", description: "A train leaves the platform.", durationSeconds: 10, soundCues: ["distant train rumble"] },
+      { id: "station-latch", title: "The latch", description: "A metal latch clicks in the empty waiting room.", durationSeconds: 8, soundCues: [{ cue: "metal latch click", offsetSeconds: 4, durationSeconds: 1.5, priority: "foreground" }] }
+    ]
+  });
+  const latch = plan.soundCueSheet.find(cue => cue.cue === "metal latch click");
+  assert.equal(latch.startSeconds, 14);
+  assert.equal(latch.endSeconds, 15.5);
+  assert.equal(latch.priority, "foreground");
+});
+
 test("Film director schedules multiple character dialogue cues in natural speaking order", () => {
   const plan = buildDirectedFilmScenePlan({
     prompt: "A tense conversation in a quiet train station.",
