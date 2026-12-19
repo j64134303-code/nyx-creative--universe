@@ -173,3 +173,19 @@ test("Film follow-up classification distinguishes a new brief from continuing th
   assert.match(core, /When uncertain, return unclear with confidence below 0\.8/);
   assert.doesNotMatch(workspace, /shortContinuationAcknowledgement|affirmativeContinuation|explicitFilmApproval/);
 });
+
+
+test("natural-language follow-up understanding is shared by every studio and the universal workspace", async () => {
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+  assert.match(workspace, /if \(hasConversationContext && stagedAttachments\.length === 0\)/);
+  assert.match(workspace, /studioId: universalMode \? "universal" : studioId/);
+  assert.match(workspace, /hasUnfinishedRun:/);
+  assert.match(workspace, /const explicitResumeRequest =\s*conversationalIntent\?\.intent === "continue"/);
+  assert.match(workspace, /const originalCreatorBrief = messages\.find/);
+  assert.match(core, /STUDIOS\.find\(studio => studio\.id === requestedStudioId\)/);
+  assert.match(core, /ongoing \$\{studioName\} conversation/);
+  assert.match(core, /hasPendingPaidApproval/);
+  assert.match(core, /hasUnfinishedRun:/);
+  assert.doesNotMatch(core, /Conversation intent classification is scoped to Film & Video/);
+});
