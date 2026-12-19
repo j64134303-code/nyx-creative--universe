@@ -189,3 +189,26 @@ test("natural-language follow-up understanding is shared by every studio and the
   assert.match(core, /hasUnfinishedRun:/);
   assert.doesNotMatch(core, /Conversation intent classification is scoped to Film & Video/);
 });
+
+
+test("animation, marketing, comedy and games report completion only after saved output", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+ const animation = await readFile(new URL("../src/studios/AnimationProductionWorkspace.jsx", import.meta.url), "utf8");
+ const marketing = await readFile(new URL("../src/studios/MarketingProductionWorkspace.jsx", import.meta.url), "utf8");
+ const comedy = await readFile(new URL("../src/studios/ComedyProductionWorkspace.jsx", import.meta.url), "utf8");
+ const games = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ for (const component of ["AnimationProductionWorkspace", "MarketingProductionWorkspace", "ComedyProductionWorkspace"]) {
+   const start = workspace.indexOf("<" + component);
+   const end = workspace.indexOf("</React.Suspense>}", start);
+   assert.ok(start >= 0 && end > start, component + " must be mounted for production runs");
+   assert.match(workspace.slice(start, end), /onOperationCompleted=/, component + " must report completion");
+ }
+ assert.match(animation, /onOperationCompleted\?\.\(\{studioId:"animation"/);
+ assert.match(marketing, /onOperationCompleted\?\.\(\{studioId:"marketing"/);
+ assert.match(comedy, /onOperationCompleted\?\.\(\{studioId:"comedy"/);
+ assert.match(games, /onOperationCompleted\?\.\(\{studioId:"games"/);
+ assert.match(animation, /await confirmStudioAssetHandoff[\s\S]{0,220}onOperationCompleted/);
+ assert.match(marketing, /await confirmStudioAssetHandoff[\s\S]{0,220}onOperationCompleted/);
+ assert.match(comedy, /await confirmStudioAssetHandoff[\s\S]{0,220}onOperationCompleted/);
+});
