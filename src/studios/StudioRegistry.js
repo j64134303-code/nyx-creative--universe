@@ -48,7 +48,7 @@ export const STUDIO_REGISTRY = [
       "Musical trends"
     ],
     collaborators: ["audio", "voice", "film", "marketing"],
-    production: "Includes original Music composition and beat generation, four-stem instrumental WAV exports, a dedicated songwriting executor for complete original lyrics and vocal direction, microphone recording and audio-file upload, stereo WAV conversion, automatic vocal tempo/pitch analysis, verified project recording storage, and offline vocal/instrumental mixing with vocal filtering and compression. Automatic note-by-note pitch correction, vocal harmonies, tempo time-stretch and advanced mastering are not yet connected; do not represent those stages as complete."
+    production: "Includes original Music composition and beat generation, four-stem instrumental WAV exports, a dedicated songwriting executor for complete original lyrics and vocal direction, microphone recording and audio-file upload, stereo WAV conversion, automatic vocal tempo/pitch analysis, verified project recording storage, and offline vocal/instrumental mixing with vocal EQ, compression, room reverb, slapback delay and peak normalization. Automatic note-by-note pitch correction, vocal harmonies, tempo time-stretch and advanced mastering are not yet connected; do not represent those stages as complete."
   },
   {
     id: "books",
