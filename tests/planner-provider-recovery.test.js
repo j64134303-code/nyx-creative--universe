@@ -170,6 +170,17 @@ test("planner resolves unfamiliar studio action wording by registered capability
 });
 
 
+test("invalid planner action labels are repaired deterministically from structured intent and the shared registry", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function resolvePlannerOperationOwner");
+ const end = core.indexOf("function normalizePlannerStudioAssignments", start);
+ const resolver = core.slice(start, end);
+ assert.match(resolver, /suppliedParameters: Record<string, unknown>/);
+ assert.match(resolver, /suppliedParameters\.prompt/);
+ assert.match(resolver, /const repairedOperation = normalizeNYXPlannerOperationName\(canonicalStudio, intent\)/);
+ assert.match(resolver, /SUPPORTED_PLANNER_OPERATIONS\[canonicalStudio\]\?\.has\(repairedOperation\)/);
+ assert.match(resolver, /unmatched work fails closed/);
+});
 test("Music render and export substeps fold into the registered arrangement renderer", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  const start = core.indexOf("function foldMusicStemExportIntoArrangement");
