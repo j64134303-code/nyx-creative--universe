@@ -254,6 +254,12 @@ export async function verifyImportedMusicAudioAsset(asset) {
   return { ...updated, signedUrl: signed.signedUrl, durationSeconds };
 }
 
+/** Verify a saved vocal or other Music audio take by reopening and decoding its private stored object. */
+export async function verifySavedAudioAsset(asset) {
+  if (!asset?.id) throw new Error("A saved Music audio asset is required for verification.");
+  return verifyImportedMusicAudioAsset(asset);
+}
+
 /** Verify the actual stored WAV object, not only the in-memory Blob or database row. */
 export async function verifyProjectAudioAsset(asset) {
   const user = await getOwner();
