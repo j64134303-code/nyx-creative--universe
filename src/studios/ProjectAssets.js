@@ -260,6 +260,50 @@ export async function verifySavedAudioAsset(asset) {
   return verifyImportedMusicAudioAsset(asset);
 }
 
+/** Reopen a saved Music lyrics document and persist exact-content verification. */
+export async function verifySavedDocumentAsset(asset, expectedContent) {
+  const user = await getOwner();
+  if (!asset?.id) throw new Error("A saved Music lyrics document is required for verification.");
+  const { data: record, error: lookupError } = await supabase
+    .from("nyx_project_assets")
+    .select("id, project_id, user_id, storage_bucket, storage_path, studio_id, asset_type, metadata, mime_type, size_bytes, file_name")
+    .eq("id", asset.id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (lookupError || !record) throw new Error("NYX could not reopen the lyrics document from Project Files.");
+  await assertProjectOwner(record.project_id, user.id);
+  if (record.asset_type !== "document" || record.studio_id !== "music" ||
+      !String(record.mime_type || "").toLowerCase().startsWith("text/") ||
+      Number(record.size_bytes || 0) <= 0) {
+    throw new Error("The saved Music lyrics asset is not a non-empty text document.");
+  }
+  const { data: signed, error: signedError } = await supabase.storage
+    .from(record.storage_bucket || BUCKET)
+    .createSignedUrl(record.storage_path, 60 * 5);
+  if (signedError || !signed?.signedUrl) throw new Error("NYX could not create a secure URL to verify the lyrics document.");
+  const response = await fetch(signed.signedUrl);
+  if (!response.ok) throw new Error("NYX could not reopen the saved lyrics document (HTTP " + response.status + ").");
+  const reopenedContent = await response.text();
+  if (!reopenedContent.trim() || (typeof expectedContent === "string" && reopenedContent !== expectedContent)) {
+    throw new Error("The saved lyrics document did not match the exact content NYX submitted.");
+  }
+  const metadata = {
+    ...(record.metadata || {}),
+    contentVerified: true,
+    contentVerification: "stored-lyrics-document-reopened-and-exact-content-matched",
+    contentVerifiedAt: new Date().toISOString()
+  };
+  const { data: updated, error: updateError } = await supabase
+    .from("nyx_project_assets")
+    .update({ metadata })
+    .eq("id", record.id)
+    .eq("user_id", user.id)
+    .select("*")
+    .single();
+  if (updateError || !updated) throw new Error("The lyrics document was readable, but NYX could not save its verification record.");
+  return { ...updated, signedUrl: signed.signedUrl };
+}
+
 /** Verify the actual stored WAV object, not only the in-memory Blob or database row. */
 export async function verifyProjectAudioAsset(asset) {
   const user = await getOwner();
