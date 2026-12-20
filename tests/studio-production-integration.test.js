@@ -2,6 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { STUDIO_EXECUTION_ROUTES, getStudioExecutionRoute, selectStudioHandoffAssets, normalizeStudioOperationDependencies, orderStudioOperations, selectAudioMixSourceAssets } from "../src/studios/StudioExecutionPipeline.js";
 const expected=["film","music","books","voice","games","marketing","characters","audio","animation","comedy","audiobooks","research"];
+import { enforceStudioIntakeGate } from "../src/studios/StudioIntakeGate.js";
+test("a clarification blocks every production operation until the creator answers", () => {
+ const gated = enforceStudioIntakeGate({mode:"create",clarification:"Which visual style should the film use?",operations:[{studioId:"film",operation:"render_video",parameters:{}}]});
+ assert.equal(gated.required,true); assert.equal(gated.plan.mode,"clarification"); assert.deepEqual(gated.operations,[]);
+});
+test("a clear creative brief passes through to the real studio executor", () => {
+ const operations=[{studioId:"books",operation:"write_book",parameters:{genre:"mystery"}}];
+ const gated=enforceStudioIntakeGate({mode:"create",clarification:null,operations});
+ assert.equal(gated.required,false); assert.deepEqual(gated.operations,operations);
+});
+
 test("all twelve studios have a mounted execution route and at least one operation",()=>{
  assert.deepEqual(Object.keys(STUDIO_EXECUTION_ROUTES).sort(),expected.slice().sort());
  for(const id of expected){const route=STUDIO_EXECUTION_ROUTES[id];assert.ok(route.component,id+" component");assert.ok(route.engineModule,id+" engine");assert.ok(route.operations.length,id+" operations");assert.equal(getStudioExecutionRoute({studioId:id,operation:route.operations[0]}),route);}
