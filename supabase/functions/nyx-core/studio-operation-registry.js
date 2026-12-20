@@ -79,7 +79,7 @@ const STUDIO_INTENT_RULES = Object.freeze({
     [/\b(epub|ebook|e-book|format for publication)\b/, "format_ebook"]
   ],
   voice: [
-    [/\b(narrat|read aloud|speak|voiceover|voice over|spoken performance|speech synthesis)\b/, "generate_voice"],
+    [/\b(narrat\w*|read.{0,30}aloud|speak|voiceover|voice over|spoken performance|speech synthesis)\b/, "generate_voice"],
     [/\b(direct|perform|act)\b/, "direct_performance"]
   ],
   games: [
