@@ -87,7 +87,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
             if (/test|story-bible|continuity|outline|notes/.test(fileName)) return false;
             if (["story-bible", "book-test", "test-document"].includes(deliverableType)) return false;
             return deliverableType === "editable-book-manuscript" ||
-              /-manuscript\\.md$/i.test(fileName);
+              /-manuscript\.md$/i.test(fileName);
           })
           .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
 
@@ -99,8 +99,8 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
           const markdown = await response.text();
           const parsed = parseSavedBookMarkdown(markdown, candidate.metadata || {});
           // Reject test fixtures and empty shells even if they carry a manuscript filename.
-          const wordCount = markdown.trim().split(/\\s+/).filter(Boolean).length;
-          const looksLikeTest = /(?:^|[\\s_-])test(?:$|[\\s_-])/i.test(
+          const wordCount = markdown.trim().split(/\s+/).filter(Boolean).length;
+          const looksLikeTest = /(?:^|[\s_-])test(?:$|[\s_-])/i.test(
             String(candidate.file_name || "") + " " + String(candidate.metadata?.title || parsed?.title || "")
           );
           if (!parsed || looksLikeTest || wordCount < 80) continue;
