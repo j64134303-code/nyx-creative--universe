@@ -30,7 +30,7 @@ export function createMusicTimingPlan({
     : clamp(Number(requestedBpm) || inferred, 50, 200);
   const seconds = clamp(Number(durationSeconds) > 0
     ? Number(durationSeconds)
-    : clamp(Number(targetMinutes) || 3, 0.25, 8) * 60, 15, 480);
+    : clamp(Number(targetMinutes) || 2, 0.25, 2) * 60, 15, 120);
   const secondsPerBar = 240 / bpm;
   const bars = clamp(Math.round(seconds / secondsPerBar), 1, 64);
   const actualSeconds = bars * secondsPerBar;
