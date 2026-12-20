@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { saveProjectAsset, verifyProjectAudioAsset } from "./ProjectAssets";
-import { BEAT_GENRES, CHORD_PROGRESSIONS, MUSIC_MOODS, generateArrangement, generateBeat } from "./BeatMakerEngine";
+import { BEAT_GENRES, CHORD_PROGRESSIONS, MUSIC_MOODS, getBeatPattern, generateArrangement, generateBeat } from "./BeatMakerEngine";
 
 async function assertGeneratedWav(blob,label){
  if(!(blob instanceof Blob)||blob.size<=44)throw new Error("The "+label+" export is empty or too small to be a WAV file.");
@@ -16,11 +16,11 @@ function download(blob,name){
 }
 export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperationCompleted,onOperationFailed,execution}){
  const handledExecution=useRef("");
- const [genre,setGenre]=useState("hip-hop"),[bpm,setBpm]=useState(100),[bars,setBars]=useState(4),[swing,setSwing]=useState(0),[key,setKey]=useState("C"),[scale,setScale]=useState("minor"),[kit,setKit]=useState("studio"),[humanize,setHumanize]=useState(.08),[variation,setVariation]=useState(true),[mood,setMood]=useState("emotional"),[progression,setProgression]=useState("emotional");
+ const [genre,setGenre]=useState("hip-hop"),[bpm,setBpm]=useState(100),[bars,setBars]=useState(4),[swing,setSwing]=useState(0),[key,setKey]=useState("C"),[scale,setScale]=useState("minor"),[kit,setKit]=useState("studio"),[humanize,setHumanize]=useState(.08),[variation,setVariation]=useState(true),[mood,setMood]=useState("emotional"),[progression,setProgression]=useState("emotional"),[patterns,setPatterns]=useState(()=>getBeatPattern("hip-hop"));
  const [beat,setBeat]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
  const [audioUrl,setAudioUrl]=useState("");
  useEffect(()=>()=>{if(audioUrl)URL.revokeObjectURL(audioUrl);},[audioUrl]);
- const make=(asArrangement=false)=>{setError("");setStatus("");try{const result=asArrangement?generateArrangement({genre,bpm,bars,swing,key,scale,kit,humanize,variation,mood,progression}):generateBeat({genre,bpm,bars,swing,kit,humanize,variation});setBeat(result);setAudioUrl(URL.createObjectURL(result.blob));setStatus(asArrangement?"Instrumental arrangement rendered with separate stems. Preview, download or save it.":"Beat generated. Preview or download the WAV.");}catch(err){setError(err.message||"Music generation failed.");}};
+ const make=(asArrangement=false)=>{setError("");setStatus("");try{const result=asArrangement?generateArrangement({genre,bpm,bars,swing,key,scale,kit,humanize,variation,mood,progression,patterns}):generateBeat({genre,bpm,bars,swing,kit,humanize,variation,patterns});setBeat(result);setAudioUrl(URL.createObjectURL(result.blob));setStatus(asArrangement?"Instrumental arrangement rendered with separate stems. Preview, download or save it.":"Beat generated. Preview or download the WAV.");}catch(err){setError(err.message||"Music generation failed.");}};
  useEffect(()=>{
   if(!execution?.id||execution.studioId!=="music"||handledExecution.current===execution.id)return;
   const op=(execution.plan?.operations||[]).find(item=>item.studioId==="music"&&item.operation==="create_beat");
@@ -28,10 +28,10 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperation
   handledExecution.current=execution.id;
   const p=op.parameters||{};
   const wantsArrangement=p.arrangement===true||p.mode==="instrumental_arrangement";
-  const next={genre:BEAT_GENRES.includes(String(p.genre||"").toLowerCase())?String(p.genre).toLowerCase():"hip-hop",bpm:Number(p.bpm)||100,bars:Number(p.bars)||(wantsArrangement?16:4),swing:Number(p.swing)||0,key:["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"].includes(p.key)?p.key:"C",scale:["major","minor","pentatonic"].includes(p.scale)?p.scale:"minor",mood:MUSIC_MOODS.includes(p.mood)?p.mood:"emotional",progression:Object.prototype.hasOwnProperty.call(CHORD_PROGRESSIONS,p.progression)?p.progression:"emotional",kit:["studio","808","lofi"].includes(p.kit)?p.kit:"studio",humanize:Math.max(0,Math.min(.2,Number(p.humanize??.08))),variation:p.variation!==false};
-  setGenre(next.genre);setBpm(next.bpm);setBars(next.bars);setSwing(next.swing);setKey(next.key);setScale(next.scale);setKit(next.kit);setHumanize(next.humanize);setVariation(next.variation);setMood(next.mood);setProgression(next.progression);
+  const next={genre:BEAT_GENRES.includes(String(p.genre||"").toLowerCase())?String(p.genre).toLowerCase():"hip-hop",bpm:Number(p.bpm)||100,bars:Number(p.bars)||(wantsArrangement?16:4),swing:Number(p.swing)||0,key:["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"].includes(p.key)?p.key:"C",scale:["major","minor","pentatonic"].includes(p.scale)?p.scale:"minor",mood:MUSIC_MOODS.includes(p.mood)?p.mood:"emotional",progression:Object.prototype.hasOwnProperty.call(CHORD_PROGRESSIONS,p.progression)?p.progression:"emotional",patterns:p.patterns&&typeof p.patterns==="object"?p.patterns:getBeatPattern(String(p.genre||"hip-hop").toLowerCase()),kit:["studio","808","lofi"].includes(p.kit)?p.kit:"studio",humanize:Math.max(0,Math.min(.2,Number(p.humanize??.08))),variation:p.variation!==false};
+  setGenre(next.genre);setBpm(next.bpm);setBars(next.bars);setSwing(next.swing);setKey(next.key);setScale(next.scale);setKit(next.kit);setHumanize(next.humanize);setVariation(next.variation);setMood(next.mood);setProgression(next.progression);setPatterns(next.patterns);
   try{
-   const result=wantsArrangement?generateArrangement(next):generateBeat(next);setBeat(result);setAudioUrl(URL.createObjectURL(result.blob));setStatus(result.arrangement?"Your chat instruction generated an instrumental arrangement. Saving its mix and stems to NYX…":"Your chat instruction generated a beat. Saving it to NYX…");
+   const result=wantsArrangement?generateArrangement({...next,patterns:next.patterns}):generateBeat({...next,patterns:next.patterns});setBeat(result);setAudioUrl(URL.createObjectURL(result.blob));setStatus(result.arrangement?"Your chat instruction generated an instrumental arrangement. Saving its mix and stems to NYX…":"Your chat instruction generated a beat. Saving it to NYX…");
    if(projectId){
     setBusy(true);
     const file=new File([result.blob],"nyx-"+next.genre+"-"+result.bpm+"bpm"+(result.arrangement?"-arrangement":"")+".wav",{type:"audio/wav"});
@@ -94,14 +94,14 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperation
    .nyx-beat-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.nyx-beat-workspace label{display:block;margin-bottom:5px;color:#cbb9db;font-size:10px}
    .nyx-beat-workspace input,.nyx-beat-workspace select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #49365f;border-radius:8px;background:#0b0712;color:white;font:inherit;font-size:12px}
    .nyx-beat-workspace button{margin:9px 7px 0 0;border:1px solid #60447a;border-radius:8px;padding:9px 11px;background:#241832;color:#eee1ff;font-size:11px}
-   .nyx-beat-workspace button.primary{background:#7137a5;border-color:#9b63c8}.nyx-beat-workspace audio{width:100%;margin-top:10px}
+   .nyx-beat-workspace button.primary{background:#7137a5;border-color:#9b63c8}.nyx-beat-workspace audio{width:100%;margin-top:10px}\n   .nyx-step-sequencer{margin-top:13px;padding:10px;border:1px solid #49365f;border-radius:10px;background:#0d0914}.nyx-step-sequencer strong{display:block;font-size:11px;margin-bottom:8px}.nyx-step-row{display:grid;grid-template-columns:48px 1fr;gap:7px;align-items:center;margin:7px 0}.nyx-step-row>label{margin:0!important;text-transform:capitalize}.nyx-step-grid{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}.nyx-step-grid button{min-width:0;margin:0;padding:6px 0;border-radius:4px;font-size:8px;background:#1a1422}.nyx-step-grid button.active{background:#8544b6;border-color:#c18de4;color:#fff}.nyx-step-sequencer small{display:block;color:#aa9ab9;font-size:9px;margin-top:7px}
    .nyx-beat-status{margin-top:9px;color:#b9edc9;font-size:11px}.nyx-beat-error{margin-top:9px;color:#ffb4c5;font-size:11px}
    @media(max-width:390px){.nyx-beat-grid{grid-template-columns:1fr}}
   `}</style>
   <h2>Music production</h2>
   <p>Build beats with selectable drum character, humanized timing and evolving fills. Compose instrumentals with mood, chord progression, key, scale and four independently downloadable stereo stems.</p>
   <div className="nyx-beat-grid">
-   <div><label htmlFor="nyx-beat-genre">Style</label><select id="nyx-beat-genre" value={genre} onChange={e=>setGenre(e.target.value)}>{BEAT_GENRES.map(item=><option key={item} value={item}>{item}</option>)}</select></div>
+   <div><label htmlFor="nyx-beat-genre">Style</label><select id="nyx-beat-genre" value={genre} onChange={e=>{setGenre(e.target.value);setPatterns(getBeatPattern(e.target.value));}}>{BEAT_GENRES.map(item=><option key={item} value={item}>{item}</option>)}</select></div>
    <div><label htmlFor="nyx-beat-bpm">Tempo · BPM</label><input id="nyx-beat-bpm" type="number" min="50" max="200" value={bpm} onChange={e=>setBpm(Number(e.target.value))}/></div>
    <div><label htmlFor="nyx-beat-bars">Length · bars</label><input id="nyx-beat-bars" type="number" min="1" max="64" value={bars} onChange={e=>setBars(Number(e.target.value))}/></div>
    <div><label htmlFor="nyx-beat-swing">Swing · {Math.round(swing*100)}%</label><input id="nyx-beat-swing" type="range" min="0" max="0.6" step="0.05" value={swing} onChange={e=>setSwing(Number(e.target.value))}/></div>
@@ -112,6 +112,14 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperation
    <div><label htmlFor="nyx-music-variation">Bar variations and fills</label><input id="nyx-music-variation" type="checkbox" checked={variation} onChange={e=>setVariation(e.target.checked)}/></div>
    <div><label htmlFor="nyx-music-mood">Composition mood</label><select id="nyx-music-mood" value={mood} onChange={e=>setMood(e.target.value)}>{MUSIC_MOODS.map(item=><option key={item} value={item}>{item}</option>)}</select></div>
    <div><label htmlFor="nyx-music-progression">Chord progression</label><select id="nyx-music-progression" value={progression} onChange={e=>setProgression(e.target.value)}>{Object.keys(CHORD_PROGRESSIONS).map(item=><option key={item} value={item}>{item}</option>)}</select></div>
+  </div>
+  <div className="nyx-step-sequencer" aria-label="16-step drum sequencer">
+   <strong>Drum step sequencer</strong>
+   {["kick","snare","hat"].map((layer,index)=><div className="nyx-step-row" key={layer}>
+    <label>{layer==="kick"?"Kick":layer==="snare"?"Snare":"Hi-hat"}</label>
+    <div className="nyx-step-grid">{patterns[layer].map((active,step)=><button key={step} type="button" aria-label={layer+" step "+(step+1)} aria-pressed={active} className={active?"active":""} onClick={()=>togglePatternStep(layer,step)}>{step+1}</button>)}</div>
+   </div>)}
+   <small>Tap steps to create your own rhythm. Pattern changes affect both beat and arrangement renders.</small>
   </div>
   <button type="button" className="primary" onClick={()=>make(false)}>Generate beat</button><button type="button" onClick={()=>make(true)}>Generate instrumental arrangement</button>
   {beat&&<><audio controls src={audioUrl}/><p>{beat.arrangement?"Instrumental arrangement":"Beat"} · {beat.genre} · {beat.bpm} BPM · {beat.bars} bars · {beat.durationSeconds.toFixed(1)} seconds</p><button type="button" onClick={()=>download(beat.blob,"nyx-"+genre+"-"+beat.bpm+"bpm.wav")}>Download mix WAV</button>{beat.stems?.map(stem=><button key={stem.id} type="button" onClick={()=>download(stem.blob,"nyx-"+genre+"-"+beat.bpm+"bpm-"+stem.id+".wav")}>Download {stem.label} stem</button>)}<button type="button" className="primary" disabled={busy} onClick={save}>{busy?"Saving…":beat.arrangement?"Save mix + stems in NYX":"Save beat in NYX"}</button></>}
