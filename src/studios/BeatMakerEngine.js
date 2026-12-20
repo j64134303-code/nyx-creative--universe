@@ -104,6 +104,26 @@ function addHat(samples,at,sr,velocity=1,open=false,kit="studio"){
   samples[i]+=(noise*.48+metallic*.16)*Math.exp(-t*decay)*velocity*(kit==="lofi"?.65:1);
  }
 }
+export function getBeatPattern(genre="hip-hop"){
+ const groove=GROOVES[genre]||GROOVES["hip-hop"];
+ return Object.fromEntries(["kick","snare","hat"].map(layer=>[layer,Array.from({length:16},(_,step)=>groove[layer].includes(step))]));
+}
+function normalizeGroovePatterns(patterns,fallback){
+ if(!patterns||typeof patterns!=="object")return fallback;
+ const result={...fallback};
+ for(const layer of ["kick","snare","hat"]){
+  const value=patterns[layer];
+  if(Array.isArray(value)){
+   const steps=value.length===16&&value.every(item=>typeof item==="boolean")
+    ?value.map((active,index)=>active?index:-1).filter(index=>index>=0)
+    :value.map(Number).filter(step=>Number.isInteger(step)&&step>=0&&step<16);
+   if(value.length===16&&value.every(item=>typeof item==="boolean"))result[layer]=steps;
+   else if(value.length<=16)result[layer]=[...new Set(steps)];
+  }
+ }
+ result.bass=fallback.bass;
+ return result;
+}
 function patternForBar(groove,bar,bars){
  const kick=[...groove.kick],snare=[...groove.snare],hat=[...groove.hat];
  if(bar%4===3){
@@ -160,10 +180,10 @@ function addSustain(buffer,start,duration,sampleRate,frequency,volume,wave="sine
  */
 export const CHORD_PROGRESSIONS=Object.freeze({emotional:[0,5,3,4],cinematic:[0,3,4,0],uplifting:[0,4,5,3],dark:[0,5,6,4],soulful:[0,3,4,3],amapiano:[0,5,3,4],classic:[0,3,5,4],tension:[0,6,5,4]});
 export const MUSIC_MOODS=Object.freeze(["emotional","cinematic","uplifting","dark","soulful","energetic","dreamy"]);
-export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key="C",scale="minor",sampleRate=44100,kit="studio",humanize=0.08,variation=true,mood="emotional",progression="emotional"}={}){
+export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key="C",scale="minor",sampleRate=44100,kit="studio",humanize=0.08,variation=true,mood="emotional",progression="emotional",patterns=null}={}){
  const tempo=clamp(bpm,50,200),maxBarDuration=240/tempo,maxBars=Math.max(4,Math.floor(80/maxBarDuration)),barCount=clamp(bars,4,Math.min(64,maxBars)),sr=clamp(sampleRate,22050,48000);
  const keyName=KEY_MIDI[key]!==undefined?key:"C",scaleName=SCALE_INTERVALS[scale]?scale:"minor",intervals=SCALE_INTERVALS[scaleName];
- const rhythm=generateBeat({genre,bpm:tempo,bars:barCount,swing,master:.68,sampleRate:sr,kit,humanize,variation});
+ const rhythm=generateBeat({genre,bpm:tempo,bars:barCount,swing,master:.68,sampleRate:sr,kit,humanize,variation,patterns});
  const bass=new Float32Array(rhythm.samples.length),chords=new Float32Array(rhythm.samples.length),melody=new Float32Array(rhythm.samples.length);
  const beatSeconds=60/tempo,stepSeconds=beatSeconds/4,barSeconds=beatSeconds*4,root=KEY_MIDI[keyName];
  const progressionDegrees=CHORD_PROGRESSIONS[progression]||CHORD_PROGRESSIONS.emotional,melodySteps=[0,3,5,8,10,12,14,15],moodName=MUSIC_MOODS.includes(mood)?mood:"emotional";
