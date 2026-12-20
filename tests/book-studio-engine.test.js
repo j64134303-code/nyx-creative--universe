@@ -21,8 +21,8 @@ test("continuity review detects duplicate chapter titles and repeated paragraphs
   const report = analyzeBookContinuity({
     title: "Continuity", author: "Writer",
     chapters: [
-      { title: "Arrival", content: "A repeated paragraph.\\n\\nA new paragraph with enough words to make the chapter longer than forty words. This sentence adds more detail for the test. Another sentence keeps the chapter comfortably above the short chapter threshold." },
-      { title: "arrival", content: "A repeated paragraph.\\n\\nThis is another chapter with sufficient text and more detail. It continues the scene with additional words so it is not flagged as unusually short." }
+      { title: "Arrival", content: "A repeated paragraph.\n\nA new paragraph with enough words to make the chapter longer than forty words. This sentence adds more detail for the test. Another sentence keeps the chapter comfortably above the short chapter threshold." },
+      { title: "arrival", content: "A repeated paragraph.\n\nThis is another chapter with sufficient text and more detail. It continues the scene with additional words so it is not flagged as unusually short." }
     ]
   });
   assert.ok(report.findings.some(item => item.code === "duplicate_chapter_title"));
