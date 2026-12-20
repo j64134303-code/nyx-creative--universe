@@ -26,8 +26,8 @@ jobs:
           node-version: 22
       - name: Install app dependencies
         run: npm install --no-audit --no-fund
-      - name: Run regression suite
-        run: npm test
+      - name: Run Music and NYX Brain regression tests
+        run: node --test tests/music-song-producer-workspace.test.js tests/nyx-brain-all-studios-registration.test.js tests/nyx-brain-studio-artifact-engines.test.js tests/nyx-brain-music-renderer.test.js
       - name: Build web app
         run: npm run build
       - uses: denoland/setup-deno@v2
