@@ -802,7 +802,7 @@ export default function StudioWorkspace({
     // Keep Song Producer mounted after the short-lived specialist execution
     // finishes. The chat response alone is not the workspace: this persistent
     // mount is where the creator can connect Suno and continue the song.
-    if (operation.studioId === "music" && ["produce_song", "write_song", "create_lyrics"].includes(operation.operation)) {
+    if (["produce_song", "write_song", "create_lyrics"].includes(operation.operation)) {
       setSongProducerPinnedExecution(mountedExecution);
     }
 
