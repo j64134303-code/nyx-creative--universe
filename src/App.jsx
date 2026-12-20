@@ -1080,7 +1080,11 @@ export default function App() {
   };
 
   const handleDeleteAllNYXData = async () => {
-    if (deleteDataPhrase !== "DELETE" || deletingData) return;
+    if (deletingData) return;
+    if (deleteDataPhrase.trim() !== "DELETE") {
+      setDeleteDataError("Type the exact word DELETE in capital letters to confirm permanent cleanup.");
+      return;
+    }
     setDeletingData(true);
     setDeleteDataError("");
     setDeleteDataResult(null);
@@ -1796,7 +1800,7 @@ export default function App() {
                       className="nyx-action-button"
                       style={{ borderColor: "#f87171", color: "#fca5a5" }}
                       onClick={handleDeleteAllNYXData}
-                      disabled={deleteDataPhrase !== "DELETE" || deletingData}
+                      disabled={deletingData}
                     >
                       {deletingData ? "Deleting NYX data…" : "Permanently delete everything"}
                     </button>
