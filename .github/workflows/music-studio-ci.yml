@@ -1,0 +1,32 @@
+name: Music Studio verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: music-studio-ci-main
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Test Music engines and Song Producer
+        run: node --test tests/music-song-producer-workspace.test.js tests/music-composition-engine.test.js tests/beat-maker-engine.test.js
+      - name: Build NYX web app
+        run: npm run build
