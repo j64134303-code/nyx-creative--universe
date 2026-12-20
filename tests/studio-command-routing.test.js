@@ -945,6 +945,6 @@ test("Song Producer stays mounted after the specialist queue clears so Suno conn
  assert.match(workspace,/const \[songProducerPinnedExecution, setSongProducerPinnedExecution\] = useState\(null\)/);
  assert.match(workspace,/setSongProducerPinnedExecution\(mountedExecution\)/);
  assert.match(workspace,/songProducerPinnedExecution && <section className="nyx-pinned-song-producer"/);
- assert.match(workspace,/<SongProducerWorkspace[\\s\\S]*?execution=\{\{\.\.\.songProducerPinnedExecution, studioId: "music"\}\}/);
+ assert.match(workspace,/<SongProducerWorkspace[\s\S]*?execution=\{\{\.\.\.songProducerPinnedExecution, studioId: "music"\}\}/);
  assert.match(workspace,/onClick=\{\(\) => setSongProducerPinnedExecution\(null\)\}/);
 });
