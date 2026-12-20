@@ -1767,7 +1767,15 @@ export default function StudioWorkspace({
               hasPendingPaidApproval: filmVideoRequest?.mode === "ai-generation",
               hasActiveProject: Boolean(projectId),
               hasUnfinishedRun: Boolean(studioExecutionQueueRef.current || activeStudioOperationRef.current || studioExecution),
-              activeOperation: activeStudioOperationRef.current?.operation || studioExecution?.plan?.operations?.[0]?.operation || null
+              activeOperation: activeStudioOperationRef.current?.operation || studioExecution?.plan?.operations?.[0]?.operation || null,
+              availableProjectAssets: (Array.isArray(projectAssets) ? projectAssets : []).slice(0, 20).map(asset => ({
+                name: asset.file_name || asset.name || "",
+                studioId: asset.studio_id || asset.studioId || "",
+                assetType: asset.asset_type || asset.assetType || "",
+                deliverableType: asset.metadata?.deliverableType || "",
+                stemId: asset.metadata?.stemId || "",
+                sizeBytes: asset.size_bytes || asset.sizeBytes || 0
+              }))
             }
           }
         });
