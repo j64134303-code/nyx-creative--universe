@@ -17,6 +17,7 @@ const Game3DAssetPreview = React.lazy(() => import("./Game3DAssetPreview.jsx"));
 import Game3DRigEditor, { createDefaultGame3DRig } from "./Game3DRigEditor.jsx";
 import { applyGameMaturityGate } from "./GameMaturityGate.js";
 import GameCreatorCompass from "./GameCreatorCompass.jsx";
+import { buildGameCreatorDiscoveryDocument } from "./GameCreatorKnowledge.js";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function fileName(value){return String(value||"nyx-game").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,65)||"nyx-game";}
@@ -33,6 +34,7 @@ async function saveGameSupportFiles({projectId,spec,assessment,execution,onProje
   {name:base+"-3d-character-rigs.json",content:JSON.stringify({skeletons:spec.skeletons||[],validation:spec.skeletonValidation||[]},null,2),type:"application/json",deliverableType:"game-3d-character-rigs"},
   {name:base+"-3d-system-catalog.json",content:JSON.stringify(GAME_3D_SYSTEM_CATALOG,null,2),type:"application/json",deliverableType:"game-3d-system-catalog"},
   {name:base+"-production-blueprint.md",content:buildGameProductionPlan(spec,assessment),type:"text/markdown;charset=utf-8",deliverableType:"game-production-blueprint"},
+  {name:base+"-creator-discovery-guide.md",content:buildGameCreatorDiscoveryDocument({title:spec.title,brief:spec.brief,dimension:assessment.browser3DStarterAvailable||/3d|first-person|third-person|open-world/i.test(spec.brief)?"3d":"2d",targetPlatforms:spec.targetPlatforms,multiplayer:Boolean(spec.multiplayer||["multiplayer","cooperative"].includes(spec.playerMode))}),type:"text/markdown;charset=utf-8",deliverableType:"game-creator-discovery-guide"},
   {name:base+"-player-guide.md",content:buildGamePlayerGuide(spec),type:"text/markdown;charset=utf-8",deliverableType:"game-player-guide"},
   {name:base+"-publishing-plan.md",content:buildGamePublishingPlan(spec),type:"text/markdown;charset=utf-8",deliverableType:"game-publishing-plan"}
  ];
