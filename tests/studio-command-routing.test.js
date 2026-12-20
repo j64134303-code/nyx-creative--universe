@@ -593,7 +593,7 @@ test("multi-artifact Music and Books operations wait for every saved file before
  const music=readFileSync(new URL("../src/studios/BeatMakerWorkspace.jsx",import.meta.url),"utf8");
  const books=readFileSync(new URL("../src/studios/BookProductionWorkspace.jsx",import.meta.url),"utf8");
  const assets=readFileSync(new URL("../src/studios/ProjectAssets.js",import.meta.url),"utf8");
- assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research"\]\.includes\(operation\.studioId\)/);
+ assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research", "games"\]\.includes\(operation\.studioId\)/);
  assert.match(workspace,/if \(activeOperation\.requiresExplicitCompletion\) return/);
  assert.match(workspace,/onOperationCompleted=\{result => handleStudioOperationCompleted\(\{ \.\.\.result, executionId: studioExecution\?\.id \|\| null \}\)\}/);
  assert.match(music,/verifyProjectAudioAsset\(savedAsset\)/);
@@ -732,7 +732,7 @@ test("Film productions automatically add Audio mixing when any Music, Voice or S
 
 
 test("Audiobook is an explicit-completion studio so multi-chapter narration cannot release dependents early", () => {
- assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research"\]\.includes\(operation\.studioId\)/);
+ assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research", "games"\]\.includes\(operation\.studioId\)/);
  assert.ok(workspace.includes("onOperationCompleted={result => handleStudioOperationCompleted"));
  const audiobook=readFileSync(new URL("../src/studios/AudiobookProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.ok(audiobook.includes("await confirmStudioAssetHandoff(onProjectSaved, asset, execution.id)"));
@@ -759,7 +759,7 @@ test("Voice waits for its saved Project Files handoff and explicitly completes i
  assert.match(voice,/handoffAccepted=await onProjectSaved\?\.\(asset,execution\.id\)/);
  assert.match(voice,/onOperationCompleted\?\.\(\{studioId:"voice",operation:op\.operation,executionId:execution\.id\}\)/);
  const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
- assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research"\]\.includes\(operation\.studioId\)/);
+ assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research", "games"\]\.includes\(operation\.studioId\)/);
  assert.match(workspace,/<VoiceProductionWorkspace[\s\S]*?onOperationCompleted=\{result => handleStudioOperationCompleted/);
 });
 
@@ -923,7 +923,7 @@ test("Research report assignments start the live research executor and hold the 
  assert.match(research,/\["research_web","search_images","search_videos","search_audio","search_documents","verify_facts","create_research_report","create_document"\]\.includes\(item\.operation\)/);
  assert.match(research,/action:"studio_research"/);
  assert.match(research,/onResearchAnswer\?\.\(\{executionId:execution\.id,research:nextResults,targetStudioId\}\)/);
- assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research"\]\.includes\(operation\.studioId\)/);
+ assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research", "games"\]\.includes\(operation\.studioId\)/);
  assert.match(workspace,/operation\.studioId === "research" \? 180000/);
 });
 
