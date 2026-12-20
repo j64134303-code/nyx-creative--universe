@@ -1,6 +1,6 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation } from "./studio-operation-registry.js";
+import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation, combineBooksStudioOperations } from "./studio-operation-registry.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
@@ -6627,8 +6627,19 @@ function normalizePlannerStudioAssignments(plan: Record<string, unknown>): void 
         (action.includes("asset") || action.includes("file") || action.includes("document"));
       return !isBooksSaveStep;
     });
-    plan.operations = operations;
   }
+
+  // Canonicalize every planner assignment before enforcing workspace limits.
+  operations = operations.map(operation => {
+    const rawStudioId = typeof operation.studioId === "string" ? operation.studioId : "";
+    const studioId = normalizeNYXPlannerStudioId(rawStudioId);
+    const rawOperation = typeof operation.operation === "string" ? operation.operation : "";
+    const owner = resolvePlannerOperationOwner(studioId, rawOperation, isPlainObject(operation.parameters) ? operation.parameters : {});
+    return { ...operation, studioId: owner.studioId || studioId, operation: owner.operation || rawOperation };
+  });
+  // The Books workspace accepts one combined manuscript workflow per run.
+  operations = combineBooksStudioOperations(operations);
+  plan.operations = operations;
 
   const operationStudios = [...new Set(operations
     .map(operation => {
