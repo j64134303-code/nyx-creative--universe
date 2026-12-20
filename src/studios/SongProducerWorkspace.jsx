@@ -471,20 +471,45 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     } finally { setBusy(false); }
   };
 
+  const downloadCredits = Number(sunoUsage?.download_credits_remaining ?? 0);
+  const remainingCredits = Number(sunoUsage?.credits_remaining ?? 0);
   return <section className="nyx-song-producer" aria-label="Automatic song producer">
     <h2>Automatic Song Producer</h2>
-    <p>Write the song, create its backing arrangement, record or import a sung vocal, then mix and verify the finished WAV.</p>
+    <p>NYX writes and saves the lyrics. Connect Suno to generate a complete sung song, or use NYX's native backing, recording and mixing workflow.</p>
     <label>Song title<input value={title} onChange={event => setTitle(event.target.value)} /></label>
     <label>Lyrics<textarea value={lyrics} onChange={event => setLyrics(event.target.value)} placeholder="Verses, chorus and bridge…" /></label>
-    <p>AI singing is not connected to NYX yet. This workspace records your own singing or imports a sung take; spoken narration is never presented as singing. Automatic note-by-note pitch correction is not enabled.</p>
-    {backingUrl && <div><p>Backing arrangement</p><audio controls preload="metadata" src={backingUrl} /></div>}
-    <label>Import a sung vocal<input type="file" accept="audio/*" onChange={importVocal} /></label>
-    <button type="button" disabled={busy || recording} onClick={startRecording}>Record vocal</button>
-    <button type="button" disabled={!recording} onClick={() => recorder.current?.stop()}>Stop recording</button>
-    <button type="button" disabled={busy || recording || !vocalBlob} onClick={finishSong}>{busy ? "Producing…" : "Mix and save finished song"}</button>
-    {vocalUrl && <audio controls src={vocalUrl} />}
-    {mixUrl && <><audio controls src={mixUrl} /><a href={mixUrl} download="nyx-finished-song.wav">Download finished WAV</a></>}
-    {analysis && <p>Vocal analysis · estimated {analysis.detectedBpm || "unknown"} BPM · average pitch estimate {analysis.averagePitchHz || "unknown"} Hz.</p>}
-    {error && <p role="alert">{error}</p>}{status && <p role="status">{status}</p>}
+
+    <section className="nyx-suno-connection" aria-label="Suno AI singer">
+      <h3>Suno AI singer</h3>
+      <p>Each Suno generation creates two takes and uses credits from your Suno account. NYX asks Suno to use expressive phrasing, natural dynamics and non-robotic vocal delivery.</p>
+      {sunoConnected ? <>
+        <p role="status">Suno connected to NYX{Number.isFinite(remainingCredits) ? " · " + remainingCredits + " generation credits remaining" : ""}.</p>
+        <button type="button" disabled={sunoBusy || busy} onClick={generateWithSuno}>{sunoBusy ? "Generating with Suno…" : "Generate two sung takes with Suno"}</button>
+        <button type="button" disabled={sunoBusy} onClick={disconnectSuno}>Disconnect Suno</button>
+        {downloadCredits === 0 && <p>There are currently no Suno download credits available. NYX can save and verify the Suno song links in Project Files, but cannot copy the MP3/WAV into NYX until Suno allows a download.</p>}
+      </> : <button type="button" disabled={sunoBusy} onClick={connectSuno}>{sunoBusy ? "Connecting…" : "Connect Suno to NYX"}</button>}
+      {sunoPendingIds.length > 0 && <button type="button" disabled={sunoBusy} onClick={checkSunoStatus}>Check Suno generation status</button>}
+      {sunoSongs.map((song, index) => {
+        const url = song.url || song.song_url || song.songUrl || song.audio_url;
+        return url ? <p key={song.id || song.clip_id || index}><a href={url} target="_blank" rel="noreferrer">Listen to Suno take {index + 1}</a></p> : null;
+      })}
+      {sunoError && <p role="alert">{sunoError}</p>}
+      {sunoStatus && <p role="status">{sunoStatus}</p>}
+    </section>
+
+    {!manualMode && <button type="button" disabled={busy || sunoBusy} onClick={useNativeRecording}>Use native backing and vocal recording instead</button>}
+    {manualMode && <section className="nyx-native-song-recording" aria-label="Native song recording workflow">
+      <h3>NYX native recording workflow</h3>
+      <p>This route creates a backing track, records or imports your actual singing, and saves a playback-verified stereo WAV. It does not synthesize an AI singer.</p>
+      {backingUrl && <div><p>Backing arrangement</p><audio controls preload="metadata" src={backingUrl} /></div>}
+      <label>Import a sung vocal<input type="file" accept="audio/*" onChange={importVocal} /></label>
+      <button type="button" disabled={busy || recording} onClick={startRecording}>Record vocal</button>
+      <button type="button" disabled={!recording} onClick={() => recorder.current?.stop()}>Stop recording</button>
+      <button type="button" disabled={busy || recording || !vocalBlob} onClick={finishSong}>{busy ? "Producing…" : "Mix and save finished song"}</button>
+      {vocalUrl && <audio controls src={vocalUrl} />}
+      {mixUrl && <><audio controls src={mixUrl} /><a href={mixUrl} download="nyx-finished-song.wav">Download finished WAV</a></>}
+      {analysis && <p>Vocal analysis · estimated {analysis.detectedBpm || "unknown"} BPM · average pitch estimate {analysis.averagePitchHz || "unknown"} Hz.</p>}
+      {error && <p role="alert">{error}</p>}{status && <p role="status">{status}</p>}
+    </section>}
   </section>;
 }
