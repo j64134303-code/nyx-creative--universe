@@ -4286,6 +4286,7 @@ export default function StudioWorkspace({
         />}
         {(studioId === "music" || (studioExecution && hasStudioExecutionOperation(studioExecution, "music"))) && <SongProducerWorkspace
           projectId={studioExecution?.projectId || projectId}
+          projectAssets={projectAssets}
           executionId={studioExecution?.id || null}
           onProjectSaved={handleStudioProjectAssetSaved}
         />}
