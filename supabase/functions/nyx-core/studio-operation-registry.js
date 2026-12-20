@@ -111,7 +111,7 @@ const STUDIO_INTENT_RULES = Object.freeze({
     [/\b(revise|rewrite|punch up)\b/, "revise_comedy"]
   ],
   audiobooks: [
-    [/\b(narrat|read aloud|voice)\b/, "narrate_chapter"],
+    [/\b(narrat|read.{0,30}aloud|voice)\b/, "narrate_chapter"],
     [/\b(assemble|compile|export|produce)\b/, "assemble_audiobook"]
   ],
   research: [
