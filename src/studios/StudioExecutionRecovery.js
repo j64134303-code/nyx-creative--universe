@@ -1,5 +1,6 @@
 import { orderStudioOperations, normalizeStudioOperationName } from "./StudioExecutionPipeline.js";
 import { getInterruptedStudioDisposition } from "./StudioExecutionSupervisor.js";
+import { createCreatorSampleReview, shouldRequireCreatorSampleReview } from "./StudioReviewCheckpoint.js";
 
 const DEFAULT_STUDIO_ORDER = [
   "research", "characters", "books", "voice", "music", "audio",
@@ -157,6 +158,8 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
   }[status] || 0);
   const ledgerOperations = [...operationGroups.values()].map(group =>
     group.sort((a, b) =>
+      Math.max(0, Number(b.ledgerState.details?.creatorReview?.revision || b.parameters?.sampleRevision || 0)) -
+        Math.max(0, Number(a.ledgerState.details?.creatorReview?.revision || a.parameters?.sampleRevision || 0)) ||
       recoveryStatusRank(b.ledgerState.status) - recoveryStatusRank(a.ledgerState.status) ||
       String(b.ledgerExecutionId).localeCompare(String(a.ledgerExecutionId))
     )[0]
@@ -331,6 +334,29 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
     asset.metadata?.studioOperation === filmLedgerRow?.operation &&
     asset.metadata?.artifactValidation?.valid !== false
   );
+  const pendingReviewRow = runRows.find(row =>
+    row.details?.creatorReview?.status === "awaiting_creator_review"
+  );
+  const pendingReviewAsset = pendingReviewRow
+    ? savedAssets.find(asset => asset.id === pendingReviewRow.details?.creatorReview?.artifactId)
+    : null;
+  const reviewCheckpoint = pendingReviewRow && pendingReviewAsset
+    ? createCreatorSampleReview({
+        runId,
+        operation: { studioId: pendingReviewRow.studio_id, operation: pendingReviewRow.operation },
+        artifact: pendingReviewAsset,
+        revision: pendingReviewRow.details?.creatorReview?.revision || 0
+      })
+    : null;
+  const reviewApproved = runRows.some(row => row.details?.creatorReview?.status === "approved");
+  const reviewRevisionCount = Math.max(0, ...runRows.map(row =>
+    Number(row.details?.creatorReview?.revision || row.details?.operationSnapshot?.parameters?.sampleRevision || 0)
+  ));
+  const reviewCheckpointRequired = shouldRequireCreatorSampleReview({
+    operations: ledgerOperations,
+    brief: snapshot.baseExecution?.message || "",
+    plan: snapshot.baseExecution?.plan || {}
+  });
   const filmDisposition = getInterruptedStudioDisposition(filmLedgerRow);
   const filmNeedsReconciliation = filmDisposition.action === "reconcile" ||
     (filmLedgerRow?.status === "failed" && filmSavedEvidence.length > 0);
@@ -358,6 +384,12 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
     ledgerOperations,
     requireAllStudioOutputs: new Set(ledgerOperations.map(operation => operation.studioId)).size === 12,
     operations: queueOperations,
+    reviewCheckpointRequired: reviewCheckpointRequired || Boolean(reviewCheckpoint),
+    reviewCheckpointCompleted: reviewApproved,
+    reviewCheckpointRevisionCount: reviewRevisionCount,
+    awaitingCreatorReview: Boolean(reviewCheckpoint),
+    reviewCheckpoint,
+    reviewCheckpointOperationId: pendingReviewRow?.execution_id || null,
     nextIndex: 0,
     savedAssets,
     failedOperations,
