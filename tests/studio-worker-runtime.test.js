@@ -131,7 +131,7 @@ test("Music arrangement Worker rejects a partial export set even when one WAV is
     size_bytes: 4096, signedUrl: "https://storage.example/mix",
     metadata: {
       studioExecutionId: "music-arrangement-1", deliverableType: "instrumental-arrangement-mix-wav",
-      handoffReady: true, playbackVerified: true
+      handoffReady: true, playbackVerified: true, channels: 2
     }
   };
   const report = validateStudioWorkerCompletion({
