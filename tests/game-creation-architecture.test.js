@@ -74,7 +74,8 @@ test("ordinary original 2D platformer requests do not get misrouted into the ada
   const spec = createGameProjectSpec({
     title: "My NYX Game",
     brief: "Create a simple playable 2D platform game with a character that can move, jump, collect coins and reach a finish point.",
-    platforms: ["browser"]
+    platforms: ["browser"],
+    sourceType: "original-world"
   });
   const assessment = assessGameBuildRequirements(spec);
   assert.equal(spec.adaptation.enabled, false);
