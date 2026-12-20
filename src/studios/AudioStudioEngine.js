@@ -19,7 +19,56 @@ export function generateSoundEffect(){
  throw new Error("Procedural audio generation is disabled for production. NYX requires a genuine source recording; no robotic substitute was generated.");
 }
 
-export function mixAudioTracks(tracks,{sampleRate=44100,normalize=true,peakLimit=0.98,maxDurationSeconds=180}={}){
+export const MASTERING_PRESETS=Object.freeze({
+ clean:{compressor:.18,saturation:.02,reverb:.03,delay:0,width:1,lowShelf:.02,highShelf:.02},
+ punch:{compressor:.58,saturation:.08,reverb:.01,delay:0,width:.96,lowShelf:.12,highShelf:.08},
+ warm:{compressor:.32,saturation:.16,reverb:.12,delay:.03,width:1.04,lowShelf:.18,highShelf:-.04},
+ cinematic:{compressor:.22,saturation:.04,reverb:.34,delay:.12,width:1.18,lowShelf:.08,highShelf:.12},
+ wide:{compressor:.2,saturation:.03,reverb:.1,delay:.04,width:1.35,lowShelf:.02,highShelf:.1}
+});
+function applyMasterBus(left,right,sr,effects={}){
+ const lowShelf=clamp(effects.lowShelf,-.4,.4),highShelf=clamp(effects.highShelf,-.4,.4);
+ const compressor=clamp(effects.compressor,0,1),saturation=clamp(effects.saturation,0,.5);
+ const reverb=clamp(effects.reverb,0,.6),delay=clamp(effects.delay,0,.35),width=clamp(effects.width,.5,1.5);
+ let lowL=0,lowR=0,envelope=0,gain=1;
+ const eqAlpha=1-Math.exp(-2*Math.PI*180/sr),attack=1-Math.exp(-1/(.012*sr)),release=1-Math.exp(-1/(.12*sr));
+ const threshold=.72,ratio=1+compressor*5,drive=1+saturation*5,normalizer=Math.tanh(drive);
+ const delayFrames=Math.max(1,Math.floor(sr*.31)),delayL=new Float32Array(delayFrames),delayR=new Float32Array(delayFrames);
+ const reverbTimes=[.0297,.0371,.0411].map(seconds=>Math.max(1,Math.floor(sr*seconds)));
+ const reverbL=reverbTimes.map(length=>new Float32Array(length)),reverbR=reverbTimes.map(length=>new Float32Array(length));
+ const reverbPositions=[0,0,0];
+ for(let i=0;i<left.length;i++){
+  let l=left[i],r=right[i];
+  lowL+=eqAlpha*(l-lowL);lowR+=eqAlpha*(r-lowR);
+  l+=lowL*lowShelf+(l-lowL)*highShelf;
+  r+=lowR*lowShelf+(r-lowR)*highShelf;
+  const level=Math.max(Math.abs(l),Math.abs(r)),coefficient=level>envelope?attack:release;
+  envelope+=coefficient*(level-envelope);
+  const target=envelope>threshold?Math.pow(threshold/envelope,1-1/ratio):1;
+  gain+=(target-gain)*(target<gain?.35:.025);
+  l*=gain;r*=gain;
+  if(saturation>0){l=Math.tanh(l*drive)/normalizer;r=Math.tanh(r*drive)/normalizer;}
+  const mid=(l+r)*.5,side=(l-r)*.5*width;
+  l=mid+side;r=mid-side;
+  if(delay>0){
+   const delayedL=delayL[i%delayFrames],delayedR=delayR[i%delayFrames];
+   delayL[i%delayFrames]=l+delayedL*.28;delayR[i%delayFrames]=r+delayedR*.28;
+   l+=delayedL*delay;r+=delayedR*delay;
+  }
+  if(reverb>0){
+   let wetL=0,wetR=0;
+   for(let tap=0;tap<reverbTimes.length;tap++){
+    const position=reverbPositions[tap],oldL=reverbL[tap][position],oldR=reverbR[tap][position];
+    reverbL[tap][position]=l+oldL*.52;reverbR[tap][position]=r+oldR*.52;
+    reverbPositions[tap]=(position+1)%reverbTimes[tap];
+    wetL+=oldL;wetR+=oldR;
+   }
+   l+=wetL*(reverb/3);r+=wetR*(reverb/3);
+  }
+  left[i]=l;right[i]=r;
+ }
+}
+export function mixAudioTracks(tracks,{sampleRate=44100,normalize=true,peakLimit=0.98,maxDurationSeconds=180,effects=null}={}){
  if(!Array.isArray(tracks)||!tracks.length)throw new Error("Add at least one audio track before mixing.");
  const sr=clamp(sampleRate,22050,48000),limit=clamp(maxDurationSeconds,1,180);
  const active=tracks.filter(track=>!track?.muted&&Array.isArray(track?.channels)&&track.channels[0] instanceof Float32Array&&track.channels[0].length);
@@ -57,5 +106,5 @@ export function mixAudioTracks(tracks,{sampleRate=44100,normalize=true,peakLimit
  const appliedGain=normalize&&peak>0?Math.min(peakLimit/peak,4):1;
  for(let i=0;i<frames;i++){left[i]*=appliedGain;right[i]*=appliedGain;}
  let outputPeak=0;for(let i=0;i<frames;i++)outputPeak=Math.max(outputPeak,Math.abs(left[i]),Math.abs(right[i]));
- return {blob:encodeStereoWav(left,right,sr),durationSeconds:frames/sr,sampleRate:sr,trackCount:active.length,peakBefore:peak,peakAfter:outputPeak,rmsBefore:Math.sqrt(sumSquares/frames),appliedGain};
+ return {blob:encodeStereoWav(left,right,sr),durationSeconds:frames/sr,sampleRate:sr,trackCount:active.length,peakBefore:peak,peakAfter:outputPeak,rmsBefore:Math.sqrt(sumSquares/frames),appliedGain,effectsApplied:effects?true:false};
 }
