@@ -209,8 +209,9 @@ export async function waitForSunoSongs(client, ids) {
   const missing = required.filter(name => args[name] === undefined);
   if (missing.length) throw new Error("NYX cannot safely wait for Suno because required fields are not mapped: " + missing.join(", ") + ".");
   const waited = unpackSunoToolResult(await client.callTool({ name: waitTool.name, arguments: args }));
-  const songs = waited.clips || waited.songs || waited.results || waited.items ||
+  const rawSongs = waited.clips || waited.songs || waited.results || waited.items ||
     (Array.isArray(waited) ? waited : []);
+  const songs = Array.isArray(rawSongs) ? rawSongs : Object.values(rawSongs || {});
   return { waited, songs };
 }
 
