@@ -618,6 +618,10 @@ export default function App() {
       openResearch();
       return;
     }
+    if (nextPage === "games") {
+      openStudioWorkspace(findStudio("games"));
+      return;
+    }
 
     setPage(nextPage);
   };
