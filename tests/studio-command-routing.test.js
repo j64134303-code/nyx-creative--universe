@@ -991,3 +991,9 @@ test("required intake blocks every deterministic media fallback before execution
  assert.match(workspace,/const explicitlyRequestedVideo = !plannerNeedsClarification &&/);
  assert.match(workspace,/if \(!plannerNeedsClarification && !plannedOperations\.length &&/);
 });
+
+
+test("Books planner maps generic write_text action to the registered story-writing executor",()=>{
+ assert.match(core,/books: \{ writestory: "write_book", writebook: "write_book", writetext: "write_book" \}/);
+ assert.match(core,/books: new Set\(\["write_book", "write_chapter", "revise_manuscript", "edit_manuscript", "format_ebook", "create_cover_brief", "create_document"\]\)/);
+});
