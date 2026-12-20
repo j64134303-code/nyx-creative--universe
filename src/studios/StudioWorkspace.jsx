@@ -798,7 +798,7 @@ export default function StudioWorkspace({
       attempt: sourceOperation.supervisorAttempt || 0
     });
     const workerState = transitionStudioWorkerState(createStudioWorkerState(workerAssignment), "running", "Specialist engine mounted and execution started.");
-    activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, workerAssignment, workerState, startedAt: Date.now(), requiresExplicitCompletion: ["music", "books", "voice", "audiobooks", "research"].includes(operation.studioId), supervisorAttempt: Number(sourceOperation.supervisorAttempt) || 0 };
+    activeStudioOperationRef.current = { executionId, ledgerExecutionId: operation.ledgerExecutionId, studioId: operation.studioId, operation: operation.operation, engineModule: engineRoute.engineModule, executionMode: engineRoute.executionMode, workerAssignment, workerState, startedAt: Date.now(), requiresExplicitCompletion: ["music", "books", "voice", "audiobooks", "research", "games"].includes(operation.studioId), supervisorAttempt: Number(sourceOperation.supervisorAttempt) || 0 };
     // Mount the owning workspace and arm its timeout BEFORE waiting for the
     // network-backed ledger write. On mobile, a slow/hung Supabase request must
     // never prevent a studio from starting or leave the shared queue without a
