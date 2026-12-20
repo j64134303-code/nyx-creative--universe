@@ -68,26 +68,73 @@ function wavBlob(samples,sampleRate){
   return new Blob([bytes],{type:"audio/wav"});
 }
 
-export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,sampleRate=44100}={}){
-  const groove=GROOVES[genre]||GROOVES["hip-hop"];
-  const tempo=clamp(bpm,50,200),barCount=clamp(bars,1,64),swingAmount=clamp(swing,0,0.6);
-  const sr=clamp(sampleRate,22050,48000);
-  const beatSeconds=60/tempo,stepSeconds=beatSeconds/4;
-  const duration=barCount*4*beatSeconds;
-  const samples=new Float32Array(Math.ceil(duration*sr));
-  for(let bar=0;bar<barCount;bar++){
-    for(let step=0;step<16;step++){
-      const swung=step%2===1?stepSeconds*swingAmount:0;
-      const at=Math.floor((bar*4*beatSeconds+step*stepSeconds+swung)*sr);
-      if(groove.kick.includes(step))addTone(samples,at,Math.floor(sr*0.22),sr,105,0.82,"sine",0.82);
-      if(groove.snare.includes(step)){addNoise(samples,at,Math.floor(sr*0.19),sr,0.28,22);addTone(samples,at,Math.floor(sr*0.12),sr,185,0.22,"square",0.3);}
-      if(groove.hat.includes(step))addNoise(samples,at,Math.floor(sr*0.045),sr,0.12,85);
-      if(groove.bass.includes(step))addTone(samples,at,Math.floor(sr*0.3),sr,55,0.34,"sine",0.12);
-    }
+function addKick(samples,at,sr,velocity=1,kit="studio"){
+ const length=Math.floor(sr*(kit==="lofi"?.30:.24)),end=Math.min(samples.length,at+length);
+ let phase=0;
+ for(let i=at;i<end;i++){
+  const t=(i-at)/sr,progress=(i-at)/Math.max(1,length);
+  const frequency=(kit==="808"?145:kit==="lofi"?82:118)*Math.exp(-t*(kit==="808"?8:13))+34;
+  phase+=2*Math.PI*frequency/sr;
+  const body=Math.sin(phase)*Math.exp(-t*(kit==="808"?5.5:10));
+  const click=(Math.random()*2-1)*Math.exp(-t*180)*.055;
+  samples[i]+=(body+click)*.88*velocity;
+ }
+}
+function addSnare(samples,at,sr,velocity=1,kit="studio"){
+ const length=Math.floor(sr*(kit==="lofi"?.24:.19)),end=Math.min(samples.length,at+length);
+ let seed=(at+31)*2654435761>>>0;
+ for(let i=at;i<end;i++){
+  seed=(1664525*seed+1013904223)>>>0;
+  const noise=(seed/4294967295)*2-1,t=(i-at)/sr;
+  const body=Math.sin(2*Math.PI*(kit==="lofi"?150:190)*t)*Math.exp(-t*24);
+  const snap=noise*Math.exp(-t*(kit==="lofi"?17:27));
+  samples[i]+=(snap*.30+body*.18)*velocity;
+ }
+}
+function addHat(samples,at,sr,velocity=1,open=false,kit="studio"){
+ const length=Math.floor(sr*(open?.16:.045)),end=Math.min(samples.length,at+length);
+ let seed=(at+97)*2246822519>>>0;
+ for(let i=at;i<end;i++){
+  seed=(1664525*seed+1013904223)>>>0;
+  const noise=(seed/4294967295)*2-1,t=(i-at)/sr;
+  const metallic=(Math.sin(2*Math.PI*6300*t)+Math.sin(2*Math.PI*9100*t)*.45+Math.sin(2*Math.PI*11700*t)*.25)/1.7;
+  const decay=open?18:92;
+  samples[i]+=(noise*.48+metallic*.16)*Math.exp(-t*decay)*velocity*(kit==="lofi"?.65:1);
+ }
+}
+function patternForBar(groove,bar,bars){
+ const kick=[...groove.kick],snare=[...groove.snare],hat=[...groove.hat];
+ if(bar%4===3){
+  if(!kick.includes(14))kick.push(14);
+  if(!snare.includes(15))snare.push(15);
+  if(!hat.includes(14))hat.push(14);
+ }
+ if(bar%2===1&&bars>2&&!hat.includes(15))hat.push(15);
+ return {kick,snare,hat};
+}
+export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,sampleRate=44100,kit="studio",humanize=0.08,variation=true,openHat=true}={}){
+ const groove=GROOVES[genre]||GROOVES["hip-hop"];
+ const tempo=clamp(bpm,50,200),barCount=clamp(bars,1,64),swingAmount=clamp(swing,0,0.6);
+ const sr=clamp(sampleRate,22050,48000),kitName=["studio","808","lofi"].includes(kit)?kit:"studio";
+ const humanization=clamp(humanize,0,.2),beatSeconds=60/tempo,stepSeconds=beatSeconds/4;
+ const duration=barCount*4*beatSeconds,samples=new Float32Array(Math.ceil(duration*sr));
+ for(let bar=0;bar<barCount;bar++){
+  const pattern=variation?patternForBar(groove,bar,barCount):groove;
+  for(let step=0;step<16;step++){
+   const swung=step%2===1?stepSeconds*swingAmount:0;
+   const micro=(step%4!==0&&humanization>0)?Math.sin((bar+1)*17+(step+1)*31)*stepSeconds*humanization:0;
+   const at=Math.max(0,Math.floor((bar*4*beatSeconds+step*stepSeconds+swung+micro)*sr));
+   const accent=step%4===0?1:step%2===0?.82:.68;
+   if(pattern.kick.includes(step))addKick(samples,at,sr,accent,kitName);
+   if(pattern.snare.includes(step))addSnare(samples,at,sr,accent,kitName);
+   if(pattern.hat.includes(step))addHat(samples,at,sr,accent*.72,openHat&&step===15&&bar%4===3,kitName);
+   if(step===10&&bar%4===3)addSnare(samples,at,sr,.22,kitName);
   }
-  const gain=clamp(master,0,1);
-  for(let i=0;i<samples.length;i++)samples[i]=Math.tanh(samples[i]*gain);
-  return {blob:wavBlob(samples,sr),samples,durationSeconds:duration,bpm:tempo,bars:barCount,genre,sampleRate:sr};
+ }
+ const gain=clamp(master,0,1);
+ let peak=0;
+ for(let i=0;i<samples.length;i++){samples[i]=Math.tanh(samples[i]*gain);peak=Math.max(peak,Math.abs(samples[i]));}
+ return {blob:wavBlob(samples,sr),samples,durationSeconds:duration,bpm:tempo,bars:barCount,genre,sampleRate:sr,kit:kitName,peak,variation:!!variation,humanize:humanization};
 }
 export const BEAT_GENRES=Object.keys(GROOVES);
 
