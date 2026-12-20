@@ -35,6 +35,8 @@ export const STUDIO_REGISTRY = [
     capabilities: [
       "Songwriting and complete lyric structures",
       "Complete song production",
+      "AI-sung full-song generation through official Suno MCP when connected",
+      "Verified Suno song-reference handoff into Project Files",
       "Vocal recording and vocal-take import",
       "Beat creation",
       "Melody and arrangement",
@@ -50,7 +52,7 @@ export const STUDIO_REGISTRY = [
       "Musical trends"
     ],
     collaborators: ["audio", "voice", "film", "marketing"],
-    production: "Includes original beat and four-stem instrumental composition, genre-aware automatic tempo and song-duration planning in 4/4, editable rhythm patterns, key/scale/chord/mood controls, stereo WAV mix and separate rhythm, bass, chord and melody stems. The Song Producer creates and saves a backing arrangement, records or imports a real sung vocal take, decodes and verifies the saved take, then aligns and mixes vocals with the instrumental into a verified stereo PCM WAV. Browser-generated arrangements are currently limited to 64 bars and a maximum three-minute render ceiling, with actual duration depending on tempo and bar count. AI singing is not yet connected; NYX never substitutes spoken narration for singing. Suno is connected to ChatGPT, not directly to NYX; direct Suno generation inside NYX requires authorized developer API access. Local mix/mastering presets are available; automatic note-by-note pitch correction and a full professional DAW workflow remain unsupported."
+    production: "Includes original beat and four-stem instrumental composition, genre-aware automatic tempo and song-duration planning in 4/4, editable rhythm patterns, key/scale/chord/mood controls, stereo WAV mix and separate rhythm, bass, chord and melody stems. The Song Producer saves original lyrics and can use the official Suno MCP after the user separately authorizes Suno inside NYX; Suno generates two sung takes per request using the user's Suno credits, and NYX saves verified song-reference links in Project Files. The Suno audio remains in the Suno library until a download credit is available; NYX must not claim a local audio file was saved when only a link exists. A native fallback records or imports a real sung vocal take, decodes and verifies it, then aligns and mixes it with the backing arrangement into a verified stereo PCM WAV. Browser-generated arrangements are currently limited to 64 bars and a maximum three-minute render ceiling, with actual duration depending on tempo and bar count. Vocal naturalness depends on Suno's output and is not guaranteed; spoken narration is never substituted for singing. Local mix/mastering presets are available; automatic note-by-note pitch correction and a full professional DAW workflow remain unsupported."
   },
   {
     id: "books",
