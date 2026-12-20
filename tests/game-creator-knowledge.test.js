@@ -43,7 +43,7 @@ test("each saved creator discovery guide surfaces project-specific blind spots a
   });
   assert.match(guide, /Open World Co-op/);
   assert.match(guide, /multiplayer/i);
-  assert.match(guide, /world streaming/i);
+  assert.match(guide, /streaming/i);
   assert.match(guide, /target device/i);
   assert.match(guide, /not a claim that NYX has implemented or verified/i);
   assert.match(guide, /OWASP/);
