@@ -1231,11 +1231,27 @@ export default function StudioWorkspace({
         // and can stall the sequential studio queue on mobile connections.
         let signedUrl = contractAsset.signedUrl || null;
         if (!signedUrl && contractAsset.storage_path) {
-          const { data: signed, error: signedError } = await supabase.storage
-            .from(contractAsset.storage_bucket || "nyx-project-assets")
-            .createSignedUrl(contractAsset.storage_path, 60 * 10);
-          if (signedError) throw signedError;
-          signedUrl = signed?.signedUrl || null;
+          let lastSignError = null;
+          // Mobile connections occasionally abort a signed-URL request even
+          // after the upload and asset row have committed. Retry only transient
+          // failures so one interrupted request cannot discard the whole stage.
+          for (let attempt = 0; attempt < 3 && !signedUrl; attempt += 1) {
+            try {
+              const { data: signed, error: signedError } = await supabase.storage
+                .from(contractAsset.storage_bucket || "nyx-project-assets")
+                .createSignedUrl(contractAsset.storage_path, 60 * 10);
+              if (signedError) throw signedError;
+              signedUrl = signed?.signedUrl || null;
+              if (!signedUrl) throw new Error("The saved file did not receive a secure playback URL.");
+            } catch (signError) {
+              lastSignError = signError;
+              const message = String(signError?.message || signError || "");
+              const transient = /abort|network|fetch|timeout|connection|temporar|502|503|504/i.test(message);
+              if (!transient || attempt === 2) break;
+              await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)));
+            }
+          }
+          if (!signedUrl) throw lastSignError || new Error("The saved file did not receive a secure playback URL.");
         }
         if (!signedUrl) throw new Error("The saved file did not receive a secure playback URL.");
         refreshedAssetRecord = { ...contractAsset, signedUrl };
@@ -1253,7 +1269,8 @@ export default function StudioWorkspace({
             }];
             queue.errors = [...(queue.errors || []), active.studioId + ": saved file refresh failed"];
             setStudioExecution(null);
-            setError("The " + active.studioId + " file was saved but its secure Project Files URL could not be refreshed. Independent stages will continue; dependent stages will be skipped.");
+            const refreshDetail = String(refreshError?.message || "secure URL unavailable").replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]").slice(0, 220);
+            setError("The " + active.studioId + " file was saved, but its secure Project Files URL could not be refreshed after retries (" + refreshDetail + "). Independent stages will continue; dependent stages will be skipped.");
             dispatchNextStudioOperation();
           }
         } else {
