@@ -158,8 +158,10 @@ test("Music stem export and file verification remain inside the Music Worker com
  assert.match(core, /exportStems: true/);
  assert.match(core, /verifyExports: true/);
  assert.match(core, /verificationActions\.has\(action\)/);
- assert.match(core, /studioId === "music" && verificationActions\.has\(action\)/);
- assert.match(core, /studioId === "audio" && stemExportActions\.has\(action\)/);
+ assert.match(core, /const isMusicArrangementOutput = studioId === "music" &&/);
+ assert.match(core, /\(verificationActions\.has\(action\) \|\| renderOutputActions\.has\(action\)\)/);
+ assert.match(core, /const isAudioStemExport = studioId === "audio" && stemExportActions\.has\(action\)/);
+ assert.match(core, /if \(isMusicArrangementOutput \|\| isAudioStemExport\)/);
  assert.match(core, /foldMusicStemExportIntoArrangement\(plan\);[\s\S]{0,250}normalizePlannerStudioAssignments\(plan\);/);
 });
 
