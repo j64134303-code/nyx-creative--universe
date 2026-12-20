@@ -19,7 +19,7 @@ test("chat-only studio workspaces keep the History and Projects menu accessible"
 
 test("Film never guesses the active project from whichever project has the most media", () => {
   assert.doesNotMatch(workspace, /bestMediaProject/);
-  assert.match(workspace, /const selectedProject = items\.find\(item => item\.id === savedProjectId\)/);
+  assert.match(workspace, /const selectedProject = visibleProjects\.find\(item => item\.id === savedProjectId\)/);
 });
 
 test("opening a studio does not silently load the most recent conversation", () => {
