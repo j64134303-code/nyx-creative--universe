@@ -132,7 +132,7 @@ test("Voice narration handoffs respect the endpoint limit and retry incomplete W
  assert.match(workspace,/parameters\.script = completeScriptText\.slice\(0, 3000\)/);
  assert.ok(voiceWorkspace.includes('screenplayFallback?.content||"").trim()'));
  assert.match(voiceWorkspace,/MAX_LONG_FORM_CHARACTERS = 9000/);
- assert.match(voiceWorkspace,/splitNarrationText\\(script, 2800\\)/);
+ assert.match(voiceWorkspace,/splitNarrationText\(script, 2800\)/);
  assert.match(core,/function splitNarrationText\(value: string, maxLength = 160\)/);
  assert.match(core,/setTimeout\(resolve, retryAttempt \* 900\)/);
  assert.match(core,/normalizeOrpheusWavPayload\(retryBytes\)/);
@@ -580,8 +580,8 @@ test("unverified MP4 completion text cannot become a narration script",()=>{
 });
 test("Voice does not save a partial Orpheus response as a complete narration",()=>{
  const voice=readFileSync(new URL("../src/studios/VoiceProductionWorkspace.jsx",import.meta.url),"utf8");
- assert.match(voice,/data\.partial\\s*===\\s*true/);
- assert.match(voice,/chunks\.length\\s*!==\\s*Number\\(data\.totalSegments\\)/);
+ assert.match(voice,/data\.partial\s*===\s*true/);
+ assert.match(voice,/chunks\.length\s*!==\s*Number\(data\.totalSegments\)/);
 });
 test("Books can recover a substantive chapter from explicit chapter fields or a complete response body",()=>{
  const books=readFileSync(new URL("../src/studios/BookProductionWorkspace.jsx",import.meta.url),"utf8");
