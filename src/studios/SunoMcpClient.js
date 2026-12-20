@@ -197,6 +197,23 @@ export async function getSunoAccountUsage(client) {
   return unpackSunoToolResult(await client.callTool({ name: tool.name, arguments: {} }));
 }
 
+export async function waitForSunoSongs(client, ids) {
+  const tools = await listSunoTools(client);
+  const waitTool = findTool(tools, "audio-wait");
+  if (!waitTool) throw new Error("The connected Suno account does not expose audio-wait.");
+  const properties = waitTool.inputSchema?.properties || {};
+  const required = waitTool.inputSchema?.required || [];
+  const args = {};
+  assignIfSupported(args, properties, ["ids", "clip_ids", "clipIds"], ids);
+  assignIfSupported(args, properties, ["until"], "complete");
+  const missing = required.filter(name => args[name] === undefined);
+  if (missing.length) throw new Error("NYX cannot safely wait for Suno because required fields are not mapped: " + missing.join(", ") + ".");
+  const waited = unpackSunoToolResult(await client.callTool({ name: waitTool.name, arguments: args }));
+  const songs = waited.clips || waited.songs || waited.results || waited.items ||
+    (Array.isArray(waited) ? waited : []);
+  return { waited, songs };
+}
+
 export async function generateSunoSong(client, { title, lyrics, style, durationSeconds }) {
   const tools = await listSunoTools(client);
   const createTool = findTool(tools, "audio-create");
@@ -224,17 +241,7 @@ export async function generateSunoSong(client, { title, lyrics, style, durationS
   const ids = Array.isArray(rawIds) ? rawIds : [rawIds].filter(Boolean);
   if (!ids.length) throw new Error("Suno accepted the request but did not return song IDs. Check your Suno library before retrying.");
 
-  const waitProperties = waitTool.inputSchema?.properties || {};
-  const waitRequired = waitTool.inputSchema?.required || [];
-  const waitArgs = {};
-  assignIfSupported(waitArgs, waitProperties, ["ids", "clip_ids", "clipIds"], ids);
-  assignIfSupported(waitArgs, waitProperties, ["until"], "complete");
-  const missingWait = waitRequired.filter(name => waitArgs[name] === undefined);
-  if (missingWait.length) throw new Error("NYX cannot safely wait for Suno because required fields are not mapped: " + missingWait.join(", ") + ".");
-
-  const waited = unpackSunoToolResult(await client.callTool({ name: waitTool.name, arguments: waitArgs }));
-  const songs = waited.clips || waited.songs || waited.results || waited.items ||
-    (Array.isArray(waited) ? waited : []);
+  const { waited, songs } = await waitForSunoSongs(client, ids);
   return { ids, created, waited, songs };
 }
 
