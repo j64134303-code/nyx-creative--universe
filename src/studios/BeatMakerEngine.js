@@ -157,7 +157,8 @@ export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,
  let peak=0;
  for(let i=0;i<samples.length;i++){samples[i]=Math.tanh(samples[i]*gain);peak=Math.max(peak,Math.abs(samples[i]));}
  const masteringName=Object.prototype.hasOwnProperty.call(MASTERING_PRESETS,mastering)?mastering:"clean";
- const rendered=mixAudioTracks([{channels:[samples],sampleRate:sr,gain:1,pan:0}],{sampleRate:sr,normalize:true,maxDurationSeconds:180,effects:masteringName});\n return {blob:rendered.blob,samples,durationSeconds:duration,bpm:tempo,bars:barCount,genre,sampleRate:sr,kit:kitName,peak,variation:!!variation,humanize:humanization,channels:2,mastering:masteringName};
+ const rendered=mixAudioTracks([{channels:[samples],sampleRate:sr,gain:1,pan:0}],{sampleRate:sr,normalize:true,maxDurationSeconds:180,effects:masteringName});
+ return {blob:rendered.blob,samples,durationSeconds:duration,bpm:tempo,bars:barCount,genre,sampleRate:sr,kit:kitName,peak,variation:!!variation,humanize:humanization,channels:2,mastering:masteringName};
 }
 export const BEAT_GENRES=Object.keys(GROOVES);
 
