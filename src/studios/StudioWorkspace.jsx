@@ -2415,7 +2415,7 @@ export default function StudioWorkspace({
       );
       if (completeSongRequest && !hasSongProducerOperation) {
         const musicOperations = plannedOperations.filter(operation => operation?.studioId === "music");
-        const lyricOperation = musicOperations.find(operation =>
+        let lyricOperation = musicOperations.find(operation =>
           ["write_song", "create_lyrics"].includes(operation.operation)
         );
         const lyricDeliverable = (Array.isArray(output?.deliverables) ? output.deliverables : []).find(item =>
@@ -2423,16 +2423,55 @@ export default function StudioWorkspace({
           [item?.content, item?.text, item?.markdown, item?.body].some(value => typeof value === "string" && value.trim())
         );
         const lyricParameters = lyricOperation?.parameters || {};
-        const lyrics = [
-          lyricParameters.lyrics,
-          lyricParameters.content,
-          lyricParameters.script,
-          lyricDeliverable?.content,
-          lyricDeliverable?.text,
-          lyricDeliverable?.markdown,
-          lyricDeliverable?.body,
-          /(?:\[?verse\s*1|\bchorus\b|\bbridge\b)/i.test(String(output?.response || "")) ? output.response : ""
+        let lyrics = [
+          lyricParameters.lyrics, lyricParameters.content, lyricParameters.script,
+          lyricDeliverable?.content, lyricDeliverable?.text, lyricDeliverable?.markdown, lyricDeliverable?.body,
+          /(?:\\[?verse\\s*1|\\bchorus\\b|\\bbridge\\b)/i.test(String(output?.response || "")) ? output.response : ""
         ].find(value => typeof value === "string" && value.trim()) || "";
+
+        // A route without actual lyrics is not enough. Ask Music Studio for a
+        // dedicated lyric-writing pass before the producer is opened. This pass
+        // generates text only; it never calls Suno or spends generation credits.
+        if (!lyrics.trim()) {
+          const lyricBrief = [
+            "Write the complete original lyrics for the creator's requested song.",
+            "Return a real, singable song, not an outline, explanation, production plan or placeholder.",
+            "Include a suitable title and clearly labelled sections: Verse 1, Chorus, Verse 2, Bridge if useful, and Final Chorus or Outro.",
+            "Write enough complete lines for roughly 2–3 minutes. Preserve the requested genre, mood, language, subject and constraints.",
+            "Use natural, memorable phrasing, a distinct hook, varied line lengths and emotionally believable language.",
+            "Return complete lyrics in the Music Studio write_song/create_lyrics operation parameters and/or a lyric deliverable containing the full text.",
+            "Creator's exact request: " + String(creatorMessage || finalCreatorMessage || "").slice(0, 4000)
+          ].join("\\n");
+          try {
+            const lyricPlanningResult = await runStudioRequest({
+              studioId: "music", universalMode: false, message: lyricBrief,
+              history: [], projectId: projectForRequest || null,
+              workspaceContext: "Focused songwriting pass for a new original song. Generate complete lyrics only; do not generate audio or call external providers."
+            });
+            const lyricPlanOperations = Array.isArray(lyricPlanningResult?.executionPlan?.operations)
+              ? lyricPlanningResult.executionPlan.operations : [];
+            const generatedLyricOperation = lyricPlanOperations.find(operation =>
+              operation?.studioId === "music" && ["write_song", "create_lyrics"].includes(operation.operation)
+            );
+            if (generatedLyricOperation) lyricOperation = generatedLyricOperation;
+            const generatedParameters = generatedLyricOperation?.parameters || {};
+            const generatedDeliverable = (Array.isArray(lyricPlanningResult?.deliverables) ? lyricPlanningResult.deliverables : []).find(item =>
+              /lyric|song/i.test(String(item?.type || "") + " " + String(item?.title || "")) &&
+              [item?.content, item?.text, item?.markdown, item?.body].some(value => typeof value === "string" && value.trim())
+            );
+            lyrics = [
+              generatedParameters.lyrics, generatedParameters.content, generatedParameters.script,
+              generatedDeliverable?.content, generatedDeliverable?.text,
+              generatedDeliverable?.markdown, generatedDeliverable?.body,
+              /(?:\\[?verse\\s*1|\\bchorus\\b|\\bbridge\\b)/i.test(String(lyricPlanningResult?.response || "")) ? lyricPlanningResult.response : ""
+            ].find(value => typeof value === "string" && value.trim()) || "";
+            if (generatedParameters.title) lyricParameters.title = generatedParameters.title;
+            if (generatedParameters.genre) lyricParameters.genre = generatedParameters.genre;
+            if (generatedParameters.mood) lyricParameters.mood = generatedParameters.mood;
+          } catch (lyricError) {
+            console.error("NYX focused songwriting pass failed:", lyricError);
+          }
+        }
         {
           const parameters = lyricOperation?.parameters || {};
           const songOperation = {
