@@ -6598,9 +6598,30 @@ function resolvePlannerOperationOwner(studioId: string, operation: string): { st
 
 function normalizePlannerStudioAssignments(plan: Record<string, unknown>): void {
   const canonicalStudios = new Set(Object.keys(SUPPORTED_PLANNER_OPERATIONS));
-  const operations = Array.isArray(plan.operations) ? plan.operations : [];
+  let operations = Array.isArray(plan.operations) ? plan.operations.filter(isPlainObject) : [];
+
+  // Books writing operations persist their completed manuscript through the
+  // shared document executor. A planner-generated follow-up such as
+  // save_asset/save_file/save_document is not a separate Books executor and
+  // must not invalidate an otherwise executable writing workflow.
+  const hasBooksWriter = operations.some(operation => {
+    const studioId = normalizeNYXPlannerStudioId(typeof operation.studioId === "string" ? operation.studioId : "");
+    const action = String(operation.operation || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const owner = resolvePlannerOperationOwner(studioId, action);
+    return owner.studioId === "books" && ["write_book", "write_chapter", "revise_manuscript", "edit_manuscript"].includes(owner.operation);
+  });
+  if (hasBooksWriter) {
+    operations = operations.filter(operation => {
+      const studioId = normalizeNYXPlannerStudioId(typeof operation.studioId === "string" ? operation.studioId : "");
+      const action = String(operation.operation || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const isBooksSaveStep = studioId === "books" && action.includes("save") &&
+        (action.includes("asset") || action.includes("file") || action.includes("document"));
+      return !isBooksSaveStep;
+    });
+    plan.operations = operations;
+  }
+
   const operationStudios = [...new Set(operations
-    .filter(isPlainObject)
     .map(operation => {
       const rawStudioId = typeof operation.studioId === "string" ? operation.studioId : "";
       const studioId = normalizeNYXPlannerStudioId(rawStudioId);
