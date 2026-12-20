@@ -529,7 +529,18 @@ export async function createStudioConversation({
     })
     .select("id, title, studio_id, project_id, conversation_type, context, created_at, updated_at")
     .single();
-  if (error || !data) throw new Error("NYX could not create this conversation. Check that the latest studio conversation migration has been applied.");
+  if (error || !data) {
+    const detail = [
+      error?.message,
+      error?.details,
+      error?.hint,
+      error?.code ? "Code: " + error.code : ""
+    ].filter(Boolean).join(" | ");
+    throw new Error(
+      "NYX could not create this conversation." +
+      (detail ? " " + detail : " The database returned no conversation row.")
+    );
+  }
   return data;
 }
 
