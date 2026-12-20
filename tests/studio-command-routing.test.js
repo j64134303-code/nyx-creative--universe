@@ -511,6 +511,13 @@ test("multi-artifact Music and Books operations wait for every saved file before
  assert.match(books,/onOperationCompleted\?\.\(\{studioId:"books",operation:operation\.operation,executionId:execution\.id\}\)/);
 });
 
+test("fresh song requests do not get trapped by an unrelated active production run",()=>{
+ assert.match(workspace,/const isNewSongCreationRequest =/);
+ assert.match(workspace,/!isNewSongCreationRequest/);
+ assert.match(workspace,/if \(isNewSongCreationRequest && \(studioExecutionQueueRef\.current \|\| activeStudioOperationRef\.current\)\)/);
+ assert.match(workspace,/leadStudioId: isNewSongCreationRequest \? "music"/);
+});
+
 test("semantic continuation resumes saved Film runs instead of invoking a new planner run",()=>{
  assert.match(workspace,/const explicitResumeRequest =\s*conversationalIntent\?\.intent === "continue"/);
  assert.match(workspace,/conversationalIntent\?\.intent === "continue"/);
