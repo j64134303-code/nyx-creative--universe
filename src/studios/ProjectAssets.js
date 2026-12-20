@@ -177,7 +177,7 @@ function verifyPlayableAudioUrl(url) {
     let metadataReady = false;
     let canPlay = false;
     let settled = false;
-    const timeout = setTimeout(() => finish(new Error("The stored WAV did not become playable in the browser before the verification timeout.")), 20000);
+    const timeout = setTimeout(() => finish(new Error("The stored audio file did not become playable in the browser before the verification timeout.")), 20000);
     const finish = (error, value) => {
       if (settled) return;
       settled = true;
@@ -197,7 +197,7 @@ function verifyPlayableAudioUrl(url) {
       durationSeconds = Number(audio.duration);
       metadataReady = Number.isFinite(durationSeconds) && durationSeconds > 0;
       if (!metadataReady) {
-        finish(new Error("The stored WAV has no readable audio duration."));
+        finish(new Error("The stored audio file has no readable audio duration."));
         return;
       }
       complete();
@@ -206,7 +206,7 @@ function verifyPlayableAudioUrl(url) {
       canPlay = true;
       complete();
     };
-    audio.onerror = () => finish(new Error("The stored WAV could not be decoded for browser playback."));
+    audio.onerror = () => finish(new Error("The stored audio file could not be decoded for browser playback."));
     audio.src = url;
     audio.load();
   });
