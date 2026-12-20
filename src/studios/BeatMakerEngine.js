@@ -35,7 +35,7 @@ const GROOVES = {
   latin: { kick:[0,6,8,14], snare:[4,12], hat:[0,3,4,7,8,11,12,15], bass:[0,3,6,8,11,14] }
 };
 
-function clamp(value,min,max){return Math.min(max,Math.max(min,Number(value)||min));}
+function clamp(value,min,max){const number=Number(value);return Math.min(max,Math.max(min,Number.isFinite(number)?number:min));}
 function addTone(buffer, start, duration, sampleRate, frequency, volume, kind="sine", sweep=0){
   const end=Math.min(buffer.length,start+duration);
   for(let i=start;i<end;i++){
