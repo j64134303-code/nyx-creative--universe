@@ -212,6 +212,48 @@ function verifyPlayableAudioUrl(url) {
   });
 }
 
+/** Verify an imported Music audio file by reopening its private stored object and decoding it in-browser. */
+export async function verifyImportedMusicAudioAsset(asset) {
+  const user = await getOwner();
+  if (!asset?.id) throw new Error("A saved imported music asset is required for playback verification.");
+  const { data: record, error: lookupError } = await supabase
+    .from("nyx_project_assets")
+    .select("id, project_id, user_id, storage_bucket, storage_path, studio_id, asset_type, metadata, mime_type, size_bytes, file_name")
+    .eq("id", asset.id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (lookupError || !record) throw new Error("NYX could not reopen the imported song from Project Files.");
+  await assertProjectOwner(record.project_id, user.id);
+  if (record.asset_type !== "audio" || record.studio_id !== "music" ||
+      !String(record.mime_type || "").toLowerCase().startsWith("audio/") ||
+      Number(record.size_bytes || 0) <= 0) {
+    throw new Error("The imported Music asset is not a non-empty audio file.");
+  }
+  const { data: signed, error: signedError } = await supabase.storage
+    .from(record.storage_bucket || BUCKET)
+    .createSignedUrl(record.storage_path, 60 * 5);
+  if (signedError || !signed?.signedUrl) {
+    throw new Error("NYX could not create a secure URL to verify the imported song: " + (signedError?.message || "URL unavailable"));
+  }
+  const durationSeconds = await verifyPlayableAudioUrl(signed.signedUrl);
+  const metadata = {
+    ...(record.metadata || {}),
+    playbackVerified: true,
+    playbackVerification: "stored-imported-audio-object-browser-decoded",
+    playbackVerifiedAt: new Date().toISOString(),
+    playbackDurationSeconds: durationSeconds
+  };
+  const { data: updated, error: updateError } = await supabase
+    .from("nyx_project_assets")
+    .update({ metadata })
+    .eq("id", record.id)
+    .eq("user_id", user.id)
+    .select("*")
+    .single();
+  if (updateError || !updated) throw new Error("The imported song plays, but NYX could not save its verification record.");
+  return { ...updated, signedUrl: signed.signedUrl, durationSeconds };
+}
+
 /** Verify the actual stored WAV object, not only the in-memory Blob or database row. */
 export async function verifyProjectAudioAsset(asset) {
   const user = await getOwner();
