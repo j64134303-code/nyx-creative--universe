@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildGameCreatorDiscovery, GAME_CREATOR_KNOWLEDGE, GAME_CREATION_LEVELS } from "../src/studios/GameCreatorKnowledge.js";
+import { buildGameCreatorDiscovery, buildGameCreatorDiscoveryDocument, GAME_CREATOR_KNOWLEDGE, GAME_CREATION_LEVELS } from "../src/studios/GameCreatorKnowledge.js";
 
 test("creator knowledge is broad, source-backed and has stable unique topics", () => {
   assert.ok(GAME_CREATOR_KNOWLEDGE.length >= 12);
@@ -31,4 +31,20 @@ test("six creation levels are cumulative and 3D starts at Level 1", () => {
   assert.deepEqual(GAME_CREATION_LEVELS.map(item => item.level), [1, 2, 3, 4, 5, 6]);
   assert.match(GAME_CREATION_LEVELS[0].requirement, /2D and 3D/i);
   assert.match(GAME_CREATION_LEVELS[5].requirement, /All earlier levels remain included/i);
+});
+
+test("each saved creator discovery guide surfaces project-specific blind spots and verification limits", () => {
+  const guide = buildGameCreatorDiscoveryDocument({
+    title: "Open World Co-op",
+    brief: "A 3D open-world online co-op adventure for Android",
+    dimension: "3d",
+    targetPlatforms: ["android", "browser"],
+    multiplayer: true
+  });
+  assert.match(guide, /Open World Co-op/);
+  assert.match(guide, /multiplayer/i);
+  assert.match(guide, /world streaming/i);
+  assert.match(guide, /target device/i);
+  assert.match(guide, /not a claim that NYX has implemented or verified/i);
+  assert.match(guide, /OWASP/);
 });
