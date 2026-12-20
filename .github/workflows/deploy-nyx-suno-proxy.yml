@@ -31,4 +31,4 @@ jobs:
             echo "Missing GitHub Actions secret: SUPABASE_ACCESS_TOKEN"
             exit 1
           fi
-          supabase functions deploy nyx-suno-proxy --project-ref wjlhqrzaihtsuhuyqcau
+          supabase functions deploy nyx-suno-proxy --project-ref wjlhqrzaihtsuhuyqcau --yes
