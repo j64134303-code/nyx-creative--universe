@@ -238,7 +238,14 @@ export async function generateSunoSong(client, { title, lyrics, style, durationS
   const lyricsField = assignIfSupported(args, properties, ["lyrics"], lyrics);
   if (!lyricsField) throw new Error("Suno's connected tool does not expose custom lyrics, so NYX stopped rather than generate the wrong words.");
   assignIfSupported(args, properties, ["title"], title);
-  assignIfSupported(args, properties, ["style", "style_prompt", "stylePrompt", "tags"], style);
+  const styleField = ["style", "style_prompt", "stylePrompt", "tags"].find(name =>
+    Object.prototype.hasOwnProperty.call(properties, name)
+  );
+  if (styleField && style) {
+    args[styleField] = properties[styleField]?.type === "array"
+      ? style.split(",").map(value => value.trim()).filter(Boolean)
+      : style;
+  }
   assignIfSupported(args, properties, ["instrumental"], false);
   assignIfSupported(args, properties, ["custom_mode", "customMode"], true);
   assignIfSupported(args, properties, ["idempotency_key", "idempotencyKey"], crypto.randomUUID());
