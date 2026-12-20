@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { STUDIO_EXECUTION_ROUTES } from "../src/studios/StudioExecutionPipeline.js";
+import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation } from "../supabase/functions/nyx-core/studio-operation-registry.js";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -71,36 +73,28 @@ test("planner rejects work orders that cannot be executed by a registered studio
  const start = core.indexOf("const SUPPORTED_PLANNER_OPERATIONS");
  const end = core.indexOf("function buildNYXResponseData", start);
  const validator = core.slice(start, end);
+ assert.match(validator, /Object\\.entries\\(STUDIO_OPERATION_REGISTRY\\)/);
+ assert.match(validator, /new Set<string>\\(entry\\.operations\\)/);
  for (const studio of ["film", "music", "books", "voice", "games", "marketing", "characters", "audio", "animation", "comedy", "audiobooks", "research"]) {
-  assert.match(validator, new RegExp(studio + ": new Set"));
+  assert.ok(STUDIO_OPERATION_REGISTRY[studio]?.operations.length, "missing shared operation registry for " + studio);
  }
- assert.match(validator, /!canonicalStudios\.has\(plan\.leadStudio\)/);
+ assert.match(validator, /!canonicalStudios\\.has\\(plan\\.leadStudio\\)/);
  assert.match(validator, /no connected studio executor/);
- assert.match(validator, /!isPlainObject\(operation\.parameters\)/);
- assert.match(core, /assertStructuredPlannerEnvelope\(recoveredResult\.content\)/);
- assert.match(core, /assertStructuredPlannerEnvelope\(repairedResult\.content\)/);
+ assert.match(validator, /!isPlainObject\\(operation\\.parameters\\)/);
+ assert.match(core, /assertStructuredPlannerEnvelope\\(recoveredResult\\.content\\)/);
+ assert.match(core, /assertStructuredPlannerEnvelope\\(repairedResult\\.content\\)/);
 });
 
 test("planner executor allowlist stays identical to the twelve registered workspace routes", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
- const routeFile = await read("../src/studios/StudioExecutionPipeline.js");
- const routeStart = routeFile.indexOf("export const STUDIO_EXECUTION_ROUTES");
- const routeEnd = routeFile.indexOf("export const STUDIO_DOCUMENT_OPERATIONS", routeStart);
- const routes = routeFile.slice(routeStart, routeEnd);
- const start = core.indexOf("const SUPPORTED_PLANNER_OPERATIONS");
- const end = core.indexOf("function assertStructuredPlannerEnvelope", start);
- const allowlist = core.slice(start, end);
  const studios = ["film", "music", "books", "voice", "games", "marketing", "characters", "audio", "animation", "comedy", "audiobooks", "research"];
  for (const studio of studios) {
-  const routeMatch = routes.match(new RegExp(String.raw`(?:^|\n)\s*${studio}: \{[\s\S]*?operations: \[(.*?)\]`, "m"));
-  const allowedMatch = allowlist.match(new RegExp(studio + ": new Set\\(\\[(.*?)\\]\\)"));
-  assert.ok(routeMatch, "missing registered route for " + studio);
-  assert.ok(allowedMatch, "missing planner allowlist for " + studio);
-  const parse = value => [...value.matchAll(/"([^"]+)"/g)].map(match => match[1]).sort();
-  assert.deepEqual(parse(allowedMatch[1]), parse(routeMatch[1]), studio + " planner operations must exactly match its registered executor route");
+  assert.ok(STUDIO_EXECUTION_ROUTES[studio], "missing registered route for " + studio);
+  assert.deepEqual(STUDIO_OPERATION_REGISTRY[studio].operations, STUDIO_EXECUTION_ROUTES[studio].operations, studio + " planner operations must exactly match its registered executor route");
  }
+ assert.ok(core.includes('from "./studio-operation-registry.js"'));
+ assert.match(core, /Object\\.entries\\(STUDIO_OPERATION_REGISTRY\\)/);
 });
-
 
 test("NYX planner applies an outcome-first reasoning and execution quality workflow", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
@@ -139,17 +133,10 @@ test("planner canonicalizes natural studio names and music-composition action sy
  const normalizers = core.slice(start, end);
  assert.match(normalizers, /musicproductionstudio: "music"/);
  for (const alias of ["composeinstrument", "composeinstrumental", "createinstrumental", "createinstrumentaltrack", "composeandrenderinstrumental", "composeandrendertrack", "composeandrender", "renderinstrumental", "arrangemusic", "makebeat", "producebeat", "generatebeat"]) {
-  assert.ok(normalizers.includes(alias + ": \"create_beat\""), "missing music operation alias " + alias);
+  assert.equal(normalizeRegisteredStudioOperation("music", alias), "create_beat", "missing music operation alias " + alias);
  }
- const validatorStart = core.indexOf("function assertStructuredPlannerEnvelope");
- const validatorEnd = core.indexOf("function assertNYXPlannerConsistency", validatorStart);
- const validator = core.slice(validatorStart, validatorEnd);
- assert.match(validator, /normalizeNYXPlannerStudioId\(rawStudioId\)/);
- assert.match(validator, /operation\.studioId = studioId/);
- assert.match(validator, /operation\.operation = operationName/);
- assert.match(validator, /rawStudioId \|\| "missing studio"/);
+ assert.match(core, /normalizeRegisteredStudioOperation\\(canonicalStudio, raw\\)/);
 });
-
 
 test("Music stem export and file verification remain inside the Music Worker completion contract", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
@@ -176,7 +163,8 @@ test("planner resolves unfamiliar studio action wording by registered capability
  }
  assert.match(resolver, /compose\|compos\|creat\|mak\|produc\|arrang/);
  assert.match(resolver, /SUPPORTED_PLANNER_OPERATIONS\[canonicalStudio\]\?\.has\(inferred\)/);
- assert.match(resolver, /if \(explicitAlias\) return explicitAlias/);
+ assert.match(resolver, /registeredOperation/);
+ assert.match(resolver, /pattern\.test\(intentText\)/);
  assert.match(resolver, /return raw\.replace/);
  assert.ok(resolver.includes('"create_beat"'), "instrumental composition language must resolve to Music's registered renderer");
 });
