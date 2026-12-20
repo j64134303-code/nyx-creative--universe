@@ -69,6 +69,22 @@ test("every game gets a useful player guide and publishing checklist", () => {
   assert.match(plan, /actual revenue/);
 });
 
+
+test("ordinary original 2D platformer requests do not get misrouted into the adaptation story engine", () => {
+  const spec = createGameProjectSpec({
+    title: "My NYX Game",
+    brief: "Create a simple playable 2D platform game with a character that can move, jump, collect coins and reach a finish point.",
+    platforms: ["browser"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(spec.adaptation.enabled, false);
+  assert.equal(spec.experienceType, "traditional-game");
+  assert.equal(spec.gameMode, "platformer");
+  assert.equal(assessment.browserAdaptationStarterAvailable, false);
+  assert.equal(assessment.browser2DStarterAvailable, true);
+  assert.equal(assessment.requiresEngineAdapter, false);
+});
+
 test("only actual built-in 2D modes are treated as playable browser starters", () => {
   const platformer = createGameProjectSpec({ genre: "platformer", platforms: ["browser"] });
   const platformerAssessment = assessGameBuildRequirements(platformer);
