@@ -61,11 +61,14 @@ test("dependent Audio and Animation operations receive saved upstream asset IDs"
 import { confirmStudioAssetHandoff } from "../src/studios/StudioAssetHandoff.js";
 
 
-test("Games preserves an explicit platformer request even if the planner supplies a generic mode", async () => {
+test("Games preserves an explicit platformer request from the user brief or planner context", async () => {
   const games = await read("../src/studios/GameProductionWorkspace.jsx");
-  assert.match(games, /const explicitPlatformer=\/\\b\(platformer\|platform game\|side\.\?scrolling\)\\b\/i\.test\(creatorBrief\)/);
+  assert.match(games, /const platformerRoutingContext=\[creatorBrief,JSON\.stringify\(p\),JSON\.stringify\(execution\.plan\|\|\{\}\)\]\.join\(" "\)/);
+  assert.match(games, /const explicitPlatformer=\/\\b\(platformer\|platform game\|2d platform\|platform jumper\|side\.\?scrolling\)\\b\/i\.test\(platformerRoutingContext\)/);
   assert.match(games, /genres:explicitPlatformer\?\["platformer"\]:\(p\.genres\|\|p\.genre\)/);
   assert.match(games, /gameMode:explicitPlatformer\?"platformer":\(p\.gameMode\|\|p\.mode\)/);
+  assert.match(games, /const simpleBrowserPlatformer=explicitPlatformer/);
+  assert.match(games, /if\(simpleBrowserPlatformer\)\{buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false/);
 });
 
 test("Games keeps one production operation open while all of its deliverables are registered", async () => {
