@@ -23,7 +23,7 @@ test("fresh universal chats do not auto-restore interrupted messages from an old
 test("Voice narrate_text planner operations normalize to the real speech executor",()=>{
  assert.equal(normalizeStudioOperationName("voice","narrate_text"),"generate_voice");
  assert.equal(normalizeStudioOperationName("voice","narrate"),"generate_voice");
- assert.match(core,/narratetext: "generate_voice"/);
+ assert.equal(STUDIO_OPERATION_REGISTRY.voice.aliases.narratetext,"generate_voice");
 });
 test("explicit Continue can recover one saved run from the active project after reopening it",()=>{
  assert.match(workspace,/eligibleRunGroups = \[\.\.\.groupedRuns\.values\(\)\]\.filter\(runRows => hasRecoverableStudioRun\(runRows\)\)/);
@@ -1058,17 +1058,20 @@ test("required intake blocks every deterministic media fallback before execution
 });
 
 
-test("Books planner maps generic write_text action to the registered story-writing executor",()=>{
- assert.match(core,/books:\s*\{[^}]*writestory:\s*"write_book"[^}]*writebook:\s*"write_book"[^}]*writetext:\s*"write_book"[^}]*\}/s);
- assert.match(core,/books: new Set\(\["write_book", "write_chapter", "revise_manuscript", "edit_manuscript", "format_ebook", "create_cover_brief", "create_document"\]\)/);
+test("Books planner maps generic write_text and outline requests to the registered story-writing executor",()=>{
+ assert.equal(STUDIO_OPERATION_REGISTRY.books.aliases.writestory,"write_book");
+ assert.equal(STUDIO_OPERATION_REGISTRY.books.aliases.writetext,"write_book");
+ assert.equal(STUDIO_OPERATION_REGISTRY.books.aliases.createoutline,"write_book");
+ assert.deepEqual(STUDIO_OPERATION_REGISTRY.books.operations,["write_book","write_chapter","format_ebook","revise_manuscript","edit_manuscript","create_cover_brief","create_document"]);
 });
 
 
 test("Books save-action aliases resolve to the real manuscript-writing executor",()=>{
- assert.match(core,/saveasset: "write_book", savefile: "write_book", savedocument: "write_book", saveasasset: "write_book"/);
+ for(const alias of ["saveasset","savefile","savedocument","saveasasset"]){
+  assert.equal(STUDIO_OPERATION_REGISTRY.books.aliases[alias],"write_book");
+ }
  const pipeline=readFileSync(new URL("../src/studios/StudioExecutionPipeline.js",import.meta.url),"utf8");
- assert.match(pipeline,/books: \{ writestory: "write_book",[^}]*saveasset: "write_book"[^}]*saveasasset: "write_book" \}/);
- assert.match(pipeline,/writebook: "write_book", writetext: "write_book"/);
+ assert.ok(pipeline.includes("STUDIO_OPERATION_REGISTRY.books.operations"));
  assert.match(core,/studioId === "books" && \["saveasset", "savefile", "savedocument", "saveasasset"\]\.includes\(compact\)/);
 });
 
