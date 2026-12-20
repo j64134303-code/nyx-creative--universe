@@ -269,8 +269,9 @@ test("document-only operations have an owning studio route and a real Project Fi
  assert.match(documentWorkspace,/handoffAccepted === false/);
  assert.match(documentWorkspace,/No placeholder file was saved/);
  assert.match(core,/Use only these canonical studio IDs and connected executors/);
- assert.match(core,/books: write_book, write_chapter/);
- assert.match(core,/audiobooks: create_document for a saved audiobook-ready script/);
+ assert.ok(STUDIO_OPERATION_REGISTRY.books.operations.includes("write_book"));
+ assert.ok(STUDIO_OPERATION_REGISTRY.audiobooks.operations.includes("create_document"));
+ assert.ok(core.includes("Object.entries(STUDIO_OPERATION_REGISTRY).map"));
  assert.match(contracts,/books: \{ name: "Books & Writing"/);
  assert.match(contracts,/audiobooks: \{ name: "Audiobook Production"/);
 });
