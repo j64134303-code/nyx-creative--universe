@@ -22,7 +22,7 @@ test("fresh universal chats do not auto-restore interrupted messages from an old
 });
 test("NYX CORE planner maps genre-specific platformer operation text to the registered game executor",()=>{
  assert.match(core, /platformer\|puzzle\|rpg\|role playing\|adventure\|racing/);
- assert.match(core, /\["create_game"\]/);
+ assert.match(core, /\[\/\(create\|build\|develop\|make\|prototype\).*\(game\|playable\|platformer\|puzzle\|rpg\|role playing\|adventure\|racing\|simulation\|strategy\|shooter\|runner\|sandbox\|arcade\)\/, "create_game"\]/);
 });
 
 test("Voice narrate_text planner operations normalize to the real speech executor",()=>{
