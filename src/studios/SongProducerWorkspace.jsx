@@ -267,7 +267,8 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
           vocalAssetSource: "saved-vocal-take", instrumentalAssetId: instrumental.id,
           vocalTempoBpm: vocalBpm, instrumentalTempoBpm: instrumentalBpm,
           vocalPitchEstimateHz: analysis?.averagePitchHz || null,
-          processing: ["vocal-high-pass-filter", "vocal-presence-eq", "vocal-air-shelf", "vocal-compression", "short-room-reverb", "slapback-delay", "instrumental-vocal-balance", "master-bus-compression", "peak-normalization"],\n          normalizationGainDb: 20 * Math.log10(mastering.gain), peakAfterNormalization: mastering.peakAfter,
+          processing: ["vocal-high-pass-filter", "vocal-presence-eq", "vocal-air-shelf", "vocal-compression", "short-room-reverb", "slapback-delay", "instrumental-vocal-balance", "master-bus-compression", "peak-normalization"],
+          normalizationGainDb: 20 * Math.log10(mastering.gain), peakAfterNormalization: mastering.peakAfter,
           timing: "both sources aligned at project start; no unverified time-stretch applied"
         }
       });
