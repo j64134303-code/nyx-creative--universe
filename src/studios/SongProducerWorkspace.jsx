@@ -99,7 +99,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
   const [sunoUsage, setSunoUsage] = useState(null), [sunoSongs, setSunoSongs] = useState([]);
   const [sunoPendingIds, setSunoPendingIds] = useState([]), [sunoBusy, setSunoBusy] = useState(false);
   const [sunoStatus, setSunoStatus] = useState(""), [sunoError, setSunoError] = useState("");
-  const sunoSessionRef = useRef(null);
+  const sunoSessionRef = useRef(null), sunoPopupRef = useRef(null);
 
   const refreshSunoUsage = async session => {
     const usage = await getSunoAccountUsage(session.client);
@@ -123,7 +123,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
 
   useEffect(() => {
     const handleSunoOAuthCallback = async event => {
-      if (event.origin !== window.location.origin || event.data?.type !== "nyx-suno-oauth-callback") return;
+      if (event.origin !== "https://nyx-creative--universe.pages.dev" || event.source !== sunoPopupRef.current || event.data?.type !== "nyx-suno-oauth-callback") return;
       const pending = sunoSessionRef.current;
       if (!pending) { setSunoError("The Suno sign-in session expired. Please connect Suno again."); return; }
       setSunoBusy(true); setSunoError(""); setSunoStatus("Finishing secure Suno authorization…");
@@ -131,6 +131,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
         const connected = await finishSunoMcpAuthorization(pending, event.data.search);
         sunoSessionRef.current = connected; setSunoSession(connected); setSunoConnected(true);
         setSunoStatus("Suno is connected to NYX.");
+        sunoPopupRef.current = null;
         await refreshSunoUsage(connected);
       } catch (err) {
         setSunoError(err.message || "NYX could not finish Suno authorization.");
@@ -177,13 +178,19 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
   };
 
   const connectSuno = async () => {
-    setSunoError(""); setSunoStatus("Opening secure Suno sign-in…");
+    setSunoError("");
+    if (window.location.origin !== "https://nyx-creative--universe.pages.dev") {
+      setSunoError("Open the production NYX link to connect Suno. Preview links cannot use the registered Suno callback.");
+      return;
+    }
+    setSunoStatus("Opening secure Suno sign-in…");
     const popup = window.open("about:blank", "nyx-suno-oauth", "popup,width=520,height=720");
     if (!popup) {
       setSunoError("NYX could not open the Suno sign-in window. Allow popups for NYX, then try again.");
       setSunoStatus("");
       return;
     }
+    sunoPopupRef.current = popup;
     setSunoBusy(true);
     try {
       const session = await connectSunoMcp(popup);
