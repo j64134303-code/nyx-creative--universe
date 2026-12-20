@@ -96,6 +96,16 @@ test("planner executor allowlist stays identical to the twelve registered worksp
  assert.ok(core.includes("Object.entries(STUDIO_OPERATION_REGISTRY)"));
 });
 
+test("planner's advertised executor list is generated from the same canonical registry", async () => {
+ const core = await read("../supabase/functions/nyx-core/index.ts");
+ const start = core.indexOf("function buildCompactStudioExecutorContract");
+ const end = core.indexOf("function buildDeterministicAudioFallback", start);
+ const contract = core.slice(start, end);
+ assert.ok(contract.includes("...Object.entries(STUDIO_OPERATION_REGISTRY).map"));
+ assert.ok(contract.includes("entry.operations.join"));
+ assert.doesNotMatch(contract, /"books: write_book, write_chapter/);
+ assert.doesNotMatch(contract, /"film: create_storyboard, develop_script/);
+});
 test("NYX planner applies an outcome-first reasoning and execution quality workflow", async () => {
  const core = await read("../supabase/functions/nyx-core/index.ts");
  const instructionsStart = core.indexOf("function buildStructuredOutputInstructions");
