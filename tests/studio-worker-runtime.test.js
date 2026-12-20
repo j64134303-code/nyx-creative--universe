@@ -154,7 +154,7 @@ test("Music arrangement Worker verifies the mix and all four stored, playable WA
     size_bytes: 4096, signedUrl: "https://storage.example/" + id,
     metadata: {
       studioExecutionId: "music-arrangement-2", deliverableType, stemId,
-      handoffReady: true, playbackVerified: true
+      handoffReady: true, playbackVerified: true, channels: 2
     }
   });
   const artifacts = [
