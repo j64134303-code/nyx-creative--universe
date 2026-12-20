@@ -54,6 +54,9 @@ test("explicit Continue recognizes a run whose operations all failed or were ski
  assert.equal(hasRecoverableStudioRun([ledgerRow("audio","create_sound_effect","failed")]),true);
  assert.equal(hasRecoverableStudioRun([ledgerRow("animation","create_animation","skipped")]),true);
  assert.equal(hasRecoverableStudioRun([ledgerRow("film","render_video","succeeded")]),false);
+ const awaitingReview=ledgerRow("games","create_game","succeeded");
+ awaitingReview.details.creatorReview={status:"awaiting_creator_review",artifactId:"asset-review-1"};
+ assert.equal(hasRecoverableStudioRun([awaitingReview]),true);
  assert.equal(hasRecoverableStudioRun([]),false);
 });
 
