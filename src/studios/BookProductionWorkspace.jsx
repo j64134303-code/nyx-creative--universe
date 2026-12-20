@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
-import { saveProjectAsset } from "./ProjectAssets";
+import { listProjectAssets, saveProjectAsset } from "./ProjectAssets";
 import { analyzeBookContinuity, buildBookEpub, buildBookMarkdown, buildBookText, normalizeBook, validateBook } from "./BookStudioEngine";
 
 function downloadBlob(blob, fileName) {
@@ -16,6 +16,32 @@ function downloadBlob(blob, fileName) {
 
 function safeName(value) {
   return String(value || "nyx-book").normalize("NFKD").replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "nyx-book";
+}
+
+function parseSavedBookMarkdown(markdown, metadata = {}) {
+  const source = String(markdown || "").replace(/^\\uFEFF/, "").replace(/\\r\\n/g, "\\n");
+  const title = source.match(/^#\\s+(.+)$/m)?.[1]?.trim() || metadata.title || "Untitled Book";
+  const author = source.match(/^\\*\\*By\\s+(.+?)\\*\\*$/m)?.[1]?.trim() || metadata.author || "";
+  const chapterMatches = [...source.matchAll(/^##\\s+(.+)$/gm)];
+  if (!chapterMatches.length) return null;
+  const chapters = chapterMatches.map((match, index) => {
+    const start = match.index + match[0].length;
+    const end = chapterMatches[index + 1]?.index ?? source.length;
+    return { title: match[1].trim(), content: source.slice(start, end).trim() };
+  }).filter(chapter => chapter.content);
+  if (!chapters.length) return null;
+  const firstChapterIndex = chapterMatches[0].index;
+  const preface = source.slice(0, firstChapterIndex)
+    .replace(/^#\\s+.+(?:\\n|$)/m, "")
+    .replace(/^\\*\\*By\\s+.+?\\*\\*(?:\\n|$)/m, "")
+    .trim();
+  return normalizeBook({
+    title,
+    author,
+    description: preface,
+    language: metadata.language || "en",
+    chapters
+  });
 }
 
 export default function BookProductionWorkspace({ projectId, onProjectSaved, onOperationCompleted, onOperationFailed, execution }) {
@@ -35,6 +61,55 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
   const continuity = useMemo(() => analyzeBookContinuity(book), [book]);
   const baseName = safeName(title);
   const updateChapter = (patch) => setChapters(items => items.map((item, index) => index === activeChapter ? { ...item, ...patch } : item));
+
+  // A project selection must restore its actual manuscript, not only its ID and file list.
+  useEffect(() => {
+    let active = true;
+    if (!projectId) {
+      setTitle("Untitled Book"); setAuthor(""); setDescription("");
+      setLanguage("en"); setChapters([{ title: "Chapter 1", content: "" }]);
+      setActiveChapter(0); setStatus(""); setError("");
+      return () => { active = false; };
+    }
+    setStatus("Loading this project's saved manuscript…");
+    setError("");
+    (async () => {
+      try {
+        const assets = await listProjectAssets({ projectId, studioId: "books" });
+        if (!active) return;
+        const manuscriptAssets = assets.filter(asset =>
+          asset.signedUrl &&
+          (asset.metadata?.deliverableType === "editable-book-manuscript" ||
+           /-manuscript\\.md$/i.test(asset.file_name || "") ||
+           /book|manuscript|novel|story/i.test((asset.file_name || "") + " " + (asset.metadata?.title || "")))
+        );
+        const manuscriptAsset = manuscriptAssets.find(asset =>
+          asset.metadata?.deliverableType === "editable-book-manuscript" || /-manuscript\\.md$/i.test(asset.file_name || "")
+        ) || manuscriptAssets[0];
+        if (!manuscriptAsset) {
+          setTitle("Untitled Book"); setAuthor(""); setDescription("");
+          setLanguage("en"); setChapters([{ title: "Chapter 1", content: "" }]);
+          setActiveChapter(0); setStatus("No saved manuscript was found in this project yet.");
+          return;
+        }
+        const response = await fetch(manuscriptAsset.signedUrl);
+        if (!response.ok) throw new Error("Could not download the saved manuscript (" + response.status + ").");
+        const markdown = await response.text();
+        const restored = parseSavedBookMarkdown(markdown, manuscriptAsset.metadata || {});
+        if (!restored) throw new Error("The saved file was found, but it did not contain readable chapter headings.");
+        if (!active) return;
+        setTitle(restored.title); setAuthor(restored.author); setDescription(restored.description);
+        setLanguage(restored.language); setChapters(restored.chapters); setActiveChapter(0);
+        setStatus("Loaded " + manuscriptAsset.file_name + " from this project's saved files.");
+      } catch (err) {
+        if (active) {
+          setStatus("");
+          setError(err.message || "Could not restore this project's saved manuscript.");
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, [projectId]);
   const addChapter = () => {
     const next = chapters.length + 1;
     setChapters(items => [...items, { title: "Chapter " + next, content: "" }]);
