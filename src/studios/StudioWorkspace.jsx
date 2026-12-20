@@ -2545,7 +2545,7 @@ export default function StudioWorkspace({
           .eq("id", projectForRequest);
         if (leadStudioSaveError) throw new Error("NYX could not save the selected lead studio for this project: " + leadStudioSaveError.message);
       }
-      if (routedLeadStudioId === "film" && isExplicitFilmVideoCreationRequest(finalCreatorMessage) && !hasFilmTimelineOperation) {
+      if (!plannerNeedsClarification && routedLeadStudioId === "film" && isExplicitFilmVideoCreationRequest(finalCreatorMessage) && !hasFilmTimelineOperation) {
         const fallbackOperation = createFilmVideoGenerationFallbackOperation(
           originalFilmBrief || finalCreatorMessage,
           requestedBriefDuration || 30
