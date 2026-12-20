@@ -8,7 +8,7 @@
 export const STUDIO_OPERATION_REGISTRY = Object.freeze({
   film: {
     operations: ["create_timeline", "render_video", "generate_video", "edit_timeline", "develop_script", "create_storyboard", "create_document"],
-    aliases: { writescreenplay: "develop_script", createscreenplay: "develop_script", qualitycheck: "render_video", assembletimeline: "create_timeline", editvideo: "render_video", createfilm: "create_timeline", makevideo: "create_timeline", shotlist: "create_storyboard" }
+    aliases: { writescreenplay: "develop_script", createscreenplay: "develop_script", qualitycheck: "quality_check", assembletimeline: "create_timeline", editvideo: "render_video", createfilm: "create_timeline", makevideo: "create_timeline", shotlist: "create_storyboard" }
   },
   music: {
     operations: ["create_beat", "produce_song", "write_song", "create_lyrics", "create_document"],
@@ -134,7 +134,7 @@ export function normalizeRegisteredStudioOperation(studioId, operation) {
   if (!entry) return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
   const compact = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
   const alias = entry.aliases[compact];
-  if (alias && entry.operations.includes(alias)) return alias;
+  if (alias && (entry.operations.includes(alias) || (id === "film" && alias === "quality_check"))) return alias;
   const intentText = raw.toLowerCase().replace(/[_-]+/g, " ").replace(/\\s+/g, " ").trim();
   const inferred = (STUDIO_INTENT_RULES[id] || []).find(([pattern, candidate]) =>
     pattern.test(intentText) && entry.operations.includes(candidate)
