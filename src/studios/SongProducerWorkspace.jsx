@@ -161,7 +161,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
   };
 
   const startRecording = async () => {
-    setError(""); setStatus("");
+    setError(""); setStatus(""); setAudioFile(null); setAnalysis(null);
     try {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
         throw new Error("This browser does not support microphone recording. Upload an audio file instead.");
@@ -196,7 +196,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
   };
 
   const chooseFile = async event => {
-    sourceRef.current = "uploaded_audio";
+    sourceRef.current = "uploaded_audio"; setAudioFile(null); setAnalysis(null);
     const file = event.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("audio/")) { setError("Choose an audio recording."); return; }
