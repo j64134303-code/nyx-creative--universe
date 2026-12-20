@@ -101,6 +101,7 @@ export function mixAudioTracks(tracks,{sampleRate=44100,normalize=true,peakLimit
    right[frame]+= (track.channels[1]?r:mono)*track.gain*balanceR*envelope;
   }
  }
+ if(effects){const settings=typeof effects==="string"?(MASTERING_PRESETS[effects]||MASTERING_PRESETS.clean):effects;applyMasterBus(left,right,sr,settings);}
  let peak=0,sumSquares=0;
  for(let i=0;i<frames;i++){peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));sumSquares+=(left[i]*left[i]+right[i]*right[i])*0.5;}
  const appliedGain=normalize&&peak>0?Math.min(peakLimit/peak,4):1;
