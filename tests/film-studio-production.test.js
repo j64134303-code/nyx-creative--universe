@@ -2313,17 +2313,19 @@ test("All studios preserve requested genres and support mature themes with age a
 });
 
 
-test("every studio recovers the original brief from the same project's earlier conversation", async () => {
+test("project continuity shares labelled context only inside the exact project and keeps chats separate", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.match(workspace, /const hasSubstantiveCurrentBrief = previousMessages\.some/);
-  assert.match(workspace, /if \(projectForRequest && !hasSubstantiveCurrentBrief\)/);
-  assert.doesNotMatch(workspace, /if \(!universalMode && studioId === "film" && projectForRequest && !hasSubstantiveCurrentBrief\)/);
-  assert.match(workspace, /item\.project_id === projectForRequest/);
-  assert.match(workspace, /listStudioMessages\(priorConversation\.id\)/);
-  assert.match(workspace, /const originalBrief = \[\.\.\.priorMessages\]/);
-  assert.match(workspace, /const recentProjectMessages = \[\.\.\.priorMessages\.slice\(-10\)/);
-  assert.match(workspace, /projectHistoryMessages = \[\.\.\.\(originalBrief/);
+  const engine = await read("../src/studios/StudioEngine.js");
+  const projectContext = await read("../src/studios/StudioProjectContext.js");
+  assert.match(workspace, /const projectHistoryMessages = previousMessages/);
+  assert.match(workspace, /listProjectConversations\(\{ projectId: projectForRequest \}\)/);
+  assert.match(workspace, /selectProjectMemoryThreads\(projectThreads, projectForRequest, threadId, 8\)/);
+  assert.match(workspace, /formatProjectMemoryThread\(item, await listStudioMessages\(item\.id\)\)/);
+  assert.match(workspace, /SAME-PROJECT MEMORY/);
   assert.match(workspace, /history: projectHistoryMessages/);
+  assert.match(engine, /\.eq\("project_id", projectId\)/);
+  assert.match(projectContext, /item\.project_id === projectId/);
+  assert.match(projectContext, /item\.id !== currentConversationId/);
 });
 
 test("Structured work orders nested in response text are recovered and missing written assets are repaired", async () => {
