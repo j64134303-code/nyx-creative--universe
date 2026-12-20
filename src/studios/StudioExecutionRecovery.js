@@ -9,7 +9,8 @@ const DEFAULT_STUDIO_ORDER = [
 
 export function hasRecoverableStudioRun(rows) {
   return (Array.isArray(rows) ? rows : []).some(row =>
-    ["planned", "dispatched", "failed", "skipped"].includes(String(row?.status || ""))
+    ["planned", "dispatched", "failed", "skipped"].includes(String(row?.status || "")) ||
+    row?.details?.creatorReview?.status === "awaiting_creator_review"
   );
 }
 
