@@ -2444,7 +2444,7 @@ export default function StudioWorkspace({
           };
           output = {
             ...(output || {}),
-            response: "NYX has routed your complete-song request to Music Studio's Song Producer. It will save the lyrics, create the backing arrangement, and finish only after a real sung vocal take is saved and verified. AI singing still needs its separate Suno connection."
+            response: "NYX has routed your complete-song request to Music Studio's Song Producer. It will save the lyrics and use the official Suno connection for two sung takes when you authorize it in NYX; the native backing-and-recording workflow remains available as a fallback."
           };
         }
       }
