@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BEAT_GENRES, generateArrangement, generateBeat } from "../src/studios/BeatMakerEngine.js";
+import { BEAT_GENRES, getBeatPattern, generateArrangement, generateBeat } from "../src/studios/BeatMakerEngine.js";
 
 test("beat engine creates downloadable PCM WAV for all included genre grooves", async () => {
   assert.ok(BEAT_GENRES.length >= 10);
@@ -86,4 +86,18 @@ test("instrumental composition responds to mood and chord progression choices", 
   const emotionalChords=new Uint8Array(await emotional.stems[2].blob.arrayBuffer());
   const cinematicChords=new Uint8Array(await cinematic.stems[2].blob.arrayBuffer());
   assert.notDeepEqual(emotionalChords,cinematicChords);
+});
+
+
+test("custom 16-step patterns replace genre defaults for beat and arrangement rendering", () => {
+  const custom=getBeatPattern("hip-hop");
+  custom.kick=Array(16).fill(false);
+  custom.kick[2]=true;
+  custom.snare=Array(16).fill(false);
+  custom.hat=Array(16).fill(false);
+  const customBeat=generateBeat({genre:"hip-hop",bpm:100,bars:1,patterns:custom,variation:false,humanize:0});
+  const defaultBeat=generateBeat({genre:"hip-hop",bpm:100,bars:1,variation:false,humanize:0});
+  assert.notDeepEqual(customBeat.samples,defaultBeat.samples);
+  const customArrangement=generateArrangement({genre:"hip-hop",bpm:100,bars:4,patterns:custom});
+  assert.equal(customArrangement.stems.length,4);
 });
