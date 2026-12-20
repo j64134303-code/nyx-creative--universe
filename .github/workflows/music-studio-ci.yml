@@ -23,9 +23,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install locked dependencies
+      - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Test Music engines and Song Producer
-        run: node --test tests/music-song-producer-workspace.test.js tests/music-composition-engine.test.js tests/beat-maker-engine.test.js
+        run: node --test tests/music-song-producer-workspace.test.js tests/music-composition-engine.test.js tests/beat-maker-engine.test.js tests/suno-mcp-client.test.js
       - name: Build NYX web app
         run: npm run build
