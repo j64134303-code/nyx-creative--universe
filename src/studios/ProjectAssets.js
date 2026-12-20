@@ -21,17 +21,29 @@ async function getOwner() {
 }
 
 async function assertProjectOwner(projectId, userId) {
-  if (!projectId) throw new Error("Select a shared project first.");
-  const { data, error } = await supabase
-    .from("nyx_projects")
-    .select("id")
-    .eq("id", projectId)
-    .eq("user_id", userId)
-    .maybeSingle();
+  const normalizedProjectId = String(projectId || "").trim();
+  if (!normalizedProjectId) throw new Error("Select a shared project first.");
+  if (!userId) throw new Error("NYX could not verify your signed-in account.");
 
-  if (error || !data) {
-    throw new Error("NYX could not verify access to this project.");
+  let lastError = null;
+  // A project can be created immediately before a studio run starts. Retry a
+  // short, transient empty/error response rather than failing the whole run.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const { data, error } = await supabase
+      .from("nyx_projects")
+      .select("id, user_id")
+      .eq("id", normalizedProjectId)
+      .eq("user_id", userId)
+      .limit(1)
+      .maybeSingle();
+
+    if (!error && data?.id === normalizedProjectId && data?.user_id === userId) return;
+    if (error) lastError = error;
+    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 180 * (attempt + 1)));
   }
+
+  const detail = lastError?.message ? " Database check: " + String(lastError.message).slice(0, 220) : "";
+  throw new Error("NYX could not verify access to project " + normalizedProjectId + " for the signed-in account." + detail + " No file was uploaded.");
 }
 
 export async function saveProjectAsset({
