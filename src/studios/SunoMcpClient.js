@@ -30,7 +30,8 @@ class SunoOAuthProvider {
   constructor(popup = null) {
     this.popup = popup;
     this.lastState = readStored("state") || "";
-    this.redirectUrl = new URL("/suno-callback.html", window.location.origin).toString();
+    this.redirectUrl = "https://nyx-creative--universe.pages.dev/suno-callback.html";
+    this.clientMetadataUrl = "https://nyx-creative--universe.pages.dev/suno-oauth-client.json";
     this.clientMetadata = {
       client_name: "NYX Creative Universe",
       redirect_uris: [this.redirectUrl],
