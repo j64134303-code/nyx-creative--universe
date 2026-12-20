@@ -6585,6 +6585,17 @@ function foldMusicStemExportIntoArrangement(plan: Record<string, unknown>): void
   plan.operations = kept;
 }
 
+function resolvePlannerOperationOwner(studioId: string, operation: string): { studioId: string; operation: string } {
+  const compact = String(operation || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  // Writing a story belongs to Books & Writing even when the planner
+  // mistakenly labels the action as a Voice task. Voice only narrates the
+  // saved/approved text in a separate generate_voice operation.
+  if (studioId === "voice" && ["writeshortstory", "writestory", "draftstory", "createshortstory", "writebook"].includes(compact)) {
+    return { studioId: "books", operation: "write_book" };
+  }
+  return { studioId, operation: normalizeNYXPlannerOperationName(studioId, operation) };
+}
+
 function normalizePlannerStudioAssignments(plan: Record<string, unknown>): void {
   const canonicalStudios = new Set(Object.keys(SUPPORTED_PLANNER_OPERATIONS));
   const operations = Array.isArray(plan.operations) ? plan.operations : [];
@@ -6593,8 +6604,11 @@ function normalizePlannerStudioAssignments(plan: Record<string, unknown>): void 
     .map(operation => {
       const rawStudioId = typeof operation.studioId === "string" ? operation.studioId : "";
       const studioId = normalizeNYXPlannerStudioId(rawStudioId);
-      if (studioId && studioId !== rawStudioId) operation.studioId = studioId;
-      return studioId;
+      const rawOperation = typeof operation.operation === "string" ? operation.operation : "";
+      const owner = resolvePlannerOperationOwner(studioId, rawOperation);
+      if (owner.studioId && owner.studioId !== rawStudioId) operation.studioId = owner.studioId;
+      if (owner.operation && owner.operation !== rawOperation) operation.operation = owner.operation;
+      return owner.studioId;
     })
     .filter(studioId => canonicalStudios.has(studioId)))];
 
