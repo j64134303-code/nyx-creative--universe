@@ -154,7 +154,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       activeRecorder.ondataavailable = event => { if (event.data?.size) chunks.current.push(event.data); };
       activeRecorder.onstop = () => {
         const blob = new Blob(chunks.current, { type: activeRecorder.mimeType || "audio/webm" });
-        setVocalBlob(blob); setVocalName("Recorded vocal take"); setRecording(false);
+        setVocalBlob(blob); setVocalName("Recorded vocal take"); setSavedVocal(null); setRecording(false);
         activeStream.getTracks().forEach(track => track.stop()); stream.current = null;
         setStatus(blob.size ? "Vocal take recorded. Save and mix it when ready." : "The recording was empty; please try again.");
       };
@@ -167,7 +167,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     const file = event.target.files?.[0];
     if (!file) return;
     if (!String(file.type || "").startsWith("audio/")) { setError("Choose an audio file for the sung vocal take."); return; }
-    setVocalBlob(file); setVocalName(file.name); setAnalysis(null); setError("");
+    setVocalBlob(file); setVocalName(file.name); setSavedVocal(null); setAnalysis(null); setError("");
     setStatus("Vocal take selected. NYX will decode it before saving.");
   };
 
@@ -200,6 +200,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       if (!backingAsset) {
         const assets = await listProjectAssets({ projectId, studioId: "music" });
         backingAsset = assets.find(asset => asset.metadata?.deliverableType === "instrumental-arrangement-mix-wav" && asset.metadata?.playbackVerified === true);
+        if (backingAsset) { setBacking(backingAsset); setBackingUrl(backingAsset.signedUrl || ""); }
       }
       if (!backingAsset?.signedUrl) throw new Error("Create and verify the backing arrangement before mixing vocals.");
       if (backingAsset.signedUrl) setBackingUrl(backingAsset.signedUrl);
