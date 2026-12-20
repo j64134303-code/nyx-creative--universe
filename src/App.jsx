@@ -70,6 +70,8 @@ class StudioWorkspaceErrorBoundary extends React.Component {
 }
 
 const STORAGE_KEY = "nyx-conversations-v1";
+const AISHA_HISTORY_CONVERSATION_ID = "e42a8c47-a6ef-4cb7-9ca5-f4a98a7da0f6";
+const isAishaProject = (project) => /aisha.*kenyan opportunity story/i.test(String(project?.title || ""));
 
 const STUDIOS = [
   { id: "film", name: "Film & Video", icon: Film, color: "#a78bfa", description: "Create films, scenes, videos and visual stories." },
@@ -399,7 +401,7 @@ export default function App() {
         setSavedProjectsError(error.message || "Could not load saved projects.");
         setSavedProjects([]);
       } else {
-        const rows = Array.isArray(data) ? data : [];
+        const rows = (Array.isArray(data) ? data : []).filter(isAishaProject);
         setSavedProjects(rows);
         setActiveSharedProjectId(current => {
           const selected = rows.some(project => project.id === current)
@@ -441,7 +443,7 @@ export default function App() {
         setSavedStudioConversationsError(error.message || "Could not load saved studio conversations.");
         setSavedStudioConversations([]);
       } else {
-        setSavedStudioConversations(Array.isArray(data) ? data : []);
+        setSavedStudioConversations((Array.isArray(data) ? data : []).filter(item => item.id === AISHA_HISTORY_CONVERSATION_ID));
       }
       setProjectConversationsLoading(false);
     })();
@@ -1405,21 +1407,6 @@ export default function App() {
                     </button>
                   </div>;
                 })}
-              {conversations.length > 0 ? (
-                <>
-                  <h3>Older device-only chats</h3>
-                  {conversations.map((conversation, index) => {
-                    const studio = findStudio(conversation.studioId);
-                    return <div className="nyx-project-item" key={"local-" + conversation.id}>
-                      <button type="button" onClick={() => openConversation(conversation)}>
-                        <span className="nyx-menu-number">{String(index + 1).padStart(2, "0")}</span>
-                        <span><strong>{conversation.title || "New conversation"}</strong><small>{studio?.name || "Studio"} · {formatDate(conversation.updatedAt)}</small></span>
-                      </button>
-                      <button type="button" onClick={() => deleteConversation(conversation.id)} aria-label="Delete conversation"><Trash2 size={16} /></button>
-                    </div>;
-                  })}
-                </>
-              ) : null}
             </>
           ) : menuSection === "projects" ? (
             <>
