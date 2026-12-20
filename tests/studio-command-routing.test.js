@@ -98,7 +98,8 @@ test("research handoffs are semantic and execute inside the requesting studio pr
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research"\]\.includes\(operation\.studioId\)/);
 });
 test("studio chat hands each structured operation to the workspace registered for its engine",()=>{
- assert.match(workspace,/const mountedExecution = \{/);\n assert.match(workspace,/setStudioExecution\(mountedExecution\)/);
+ assert.match(workspace,/const mountedExecution = \{/);
+ assert.match(workspace,/setStudioExecution\(mountedExecution\)/);
  for(const [id,name] of components){
   assert.ok(workspace.includes('hasStudioExecutionOperation(studioExecution, "'+id+'")'),id+" workspace is not mounted from the shared engine registry");
   assert.match(workspace,new RegExp(name+'[\\s\\S]{0,300}execution='));
@@ -891,7 +892,8 @@ test("studio dispatch starts the owning workspace and timeout without waiting fo
  assert.ok(mount>=0,"owning studio workspace is mounted");
  assert.ok(timeout>mount,"timeout is armed after mounting the workspace");
  assert.ok(ledger>timeout,"network-backed ledger persistence cannot gate studio startup");
- assert.match(dispatch,/setSongProducerPinnedExecution\(mountedExecution\)/);\n assert.doesNotMatch(dispatch.slice(mount,timeout),/await persistStudioLedger\(queue, sourceOperation/);
+ assert.match(dispatch,/setSongProducerPinnedExecution\(mountedExecution\)/);
+ assert.doesNotMatch(dispatch.slice(mount,timeout),/await persistStudioLedger\(queue, sourceOperation/);
 });
 
 test("Audio fallback uses the planner's semantic intent instead of creator trigger words",()=>{
