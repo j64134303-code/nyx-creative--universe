@@ -300,7 +300,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       if (hasPlayableLink) {
         await saveSunoReferenceDocument(songs, result.ids || [], lyricsAsset, result.waited || {});
       } else {
-        setSunoStatus("Suno is still generating your takes. Use Check Suno status shortly; NYX has not marked the song complete.");
+        setSunoStatus(result.waitError ? "Suno accepted the generation request. NYX could not check status yet; use Check Suno status shortly. No new generation is needed." : "Suno is still generating your takes. Use Check Suno status shortly; NYX has not marked the song complete.");
       }
       try { await refreshSunoUsage(session); } catch { /* generation result remains valid if usage refresh fails */ }
     } catch (err) {
