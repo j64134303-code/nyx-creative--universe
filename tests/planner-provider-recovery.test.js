@@ -73,16 +73,16 @@ test("planner rejects work orders that cannot be executed by a registered studio
  const start = core.indexOf("const SUPPORTED_PLANNER_OPERATIONS");
  const end = core.indexOf("function buildNYXResponseData", start);
  const validator = core.slice(start, end);
- assert.match(validator, /Object\\.entries\\(STUDIO_OPERATION_REGISTRY\\)/);
- assert.match(validator, /new Set<string>\\(entry\\.operations\\)/);
+ assert.match(validator, /Object\.entries\(STUDIO_OPERATION_REGISTRY\)/);
+ assert.match(validator, /new Set<string>\(entry\.operations\)/);
  for (const studio of ["film", "music", "books", "voice", "games", "marketing", "characters", "audio", "animation", "comedy", "audiobooks", "research"]) {
   assert.ok(STUDIO_OPERATION_REGISTRY[studio]?.operations.length, "missing shared operation registry for " + studio);
  }
- assert.match(validator, /!canonicalStudios\\.has\\(plan\\.leadStudio\\)/);
+ assert.match(validator, /!canonicalStudios\.has\(plan\.leadStudio\)/);
  assert.match(validator, /no connected studio executor/);
- assert.match(validator, /!isPlainObject\\(operation\\.parameters\\)/);
- assert.match(core, /assertStructuredPlannerEnvelope\\(recoveredResult\\.content\\)/);
- assert.match(core, /assertStructuredPlannerEnvelope\\(repairedResult\\.content\\)/);
+ assert.match(validator, /!isPlainObject\(operation\.parameters\)/);
+ assert.match(core, /assertStructuredPlannerEnvelope\(recoveredResult\.content\)/);
+ assert.match(core, /assertStructuredPlannerEnvelope\(repairedResult\.content\)/);
 });
 
 test("planner executor allowlist stays identical to the twelve registered workspace routes", async () => {
@@ -135,7 +135,7 @@ test("planner canonicalizes natural studio names and music-composition action sy
  for (const alias of ["composeinstrument", "composeinstrumental", "createinstrumental", "createinstrumentaltrack", "composeandrenderinstrumental", "composeandrendertrack", "composeandrender", "renderinstrumental", "arrangemusic", "makebeat", "producebeat", "generatebeat"]) {
   assert.equal(normalizeRegisteredStudioOperation("music", alias), "create_beat", "missing music operation alias " + alias);
  }
- assert.match(core, /normalizeRegisteredStudioOperation\\(canonicalStudio, raw\\)/);
+ assert.match(core, /normalizeRegisteredStudioOperation\(canonicalStudio, raw\)/);
 });
 
 test("Music stem export and file verification remain inside the Music Worker completion contract", async () => {
