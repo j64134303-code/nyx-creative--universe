@@ -110,6 +110,8 @@ export function createStudioWorkerAssignment({
         : operation.studioId === "music" && operation.operation === "produce_song"
           ? { requiredArtifactSet: {
               mixDeliverableType: "finished-song-mix-wav",
+              acceptedMixDeliverableTypes: ["finished-song-mix-wav", "suno-song-reference"],
+              externalReferenceDeliverableType: "suno-song-reference",
               stemDeliverableType: "song-vocal-recording",
               stemIds: [],
               additionalDeliverableTypes: ["song-vocal-recording"],
@@ -263,9 +265,10 @@ export function validateStudioWorkerCompletion({
       asset.studio_id === assignment.studioId &&
       asset.metadata?.studioExecutionId === assignment.executionId
     );
-    const mix = runAssets.find(asset =>
-      asset.metadata?.deliverableType === requiredSet.mixDeliverableType
-    );
+    const acceptedMixTypes = requiredSet.acceptedMixDeliverableTypes || [requiredSet.mixDeliverableType];
+    const mix = runAssets.find(asset => acceptedMixTypes.includes(asset.metadata?.deliverableType));
+    const isExternalSongReference = Boolean(mix && requiredSet.externalReferenceDeliverableType &&
+      mix.metadata?.deliverableType === requiredSet.externalReferenceDeliverableType);
     const stems = Object.fromEntries((requiredSet.stemIds || []).map(stemId => [
       stemId,
       runAssets.find(asset =>
@@ -274,7 +277,7 @@ export function validateStudioWorkerCompletion({
       ) || null
     ]));
     const missingStemIds = Object.entries(stems).filter(([, asset]) => !asset).map(([stemId]) => stemId);
-    const missingAdditionalDeliverableTypes = (requiredSet.additionalDeliverableTypes || []).filter(type =>
+    const missingAdditionalDeliverableTypes = isExternalSongReference ? [] : (requiredSet.additionalDeliverableTypes || []).filter(type =>
       !runAssets.some(asset => asset.metadata?.deliverableType === type &&
         asset.metadata?.playbackVerified === true && asset.metadata?.handoffReady === true &&
         Number(asset.size_bytes || 0) > 0 && Boolean(asset.signedUrl))
@@ -284,7 +287,7 @@ export function validateStudioWorkerCompletion({
         asset.metadata?.handoffReady === true && asset.metadata?.contentVerified === true && Number(asset.size_bytes || 0) > 0 &&
         Boolean(asset.signedUrl) && asset.metadata?.artifactValidation?.valid !== false)
     );
-    const candidatesToCheck = [mix, ...Object.values(stems)].filter(Boolean);
+    const candidatesToCheck = (isExternalSongReference ? [] : [mix, ...Object.values(stems)]).filter(Boolean);
     const invalidFiles = candidatesToCheck.filter(asset =>
       String(asset.mime_type || "").toLowerCase() !== requiredSet.mimeType ||
       Number(asset.size_bytes || 0) <= Number(requiredSet.minimumSizeBytes || 0) ||
@@ -294,7 +297,28 @@ export function validateStudioWorkerCompletion({
       asset.metadata?.artifactValidation?.valid === false ||
       !asset.signedUrl
     ).map(asset => String(asset.id));
-    const mixValid = Boolean(mix);
+    const externalSongUrls = Array.isArray(mix?.metadata?.externalSongUrls) ? mix.metadata.externalSongUrls : [];
+    const validExternalSongUrls = externalSongUrls.length > 0 && externalSongUrls.every(value => {
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" && (url.hostname === "suno.com" || url.hostname.endsWith(".suno.com") || url.hostname === "suno.ai" || url.hostname.endsWith(".suno.ai"));
+      } catch { return false; }
+    });
+    const externalSongReferenceValid = isExternalSongReference &&
+      mix.metadata?.externalProvider === "Suno" &&
+      mix.metadata?.contentVerified === true &&
+      mix.metadata?.handoffReady === true &&
+      ["streaming", "complete"].includes(String(mix.metadata?.sunoStatus || "").toLowerCase()) &&
+      String(mix.mime_type || "").toLowerCase().startsWith("text/") &&
+      Number(mix.size_bytes || 0) > 0 && Boolean(mix.signedUrl) && validExternalSongUrls;
+    const audioMixValid = !isExternalSongReference && Boolean(mix) &&
+      String(mix.mime_type || "").toLowerCase() === requiredSet.mimeType &&
+      Number(mix.size_bytes || 0) > Number(requiredSet.minimumSizeBytes || 0) &&
+      mix.metadata?.handoffReady === true &&
+      mix.metadata?.playbackVerified === true &&
+      Number(mix.metadata?.channels) === Number(requiredSet.channels || 2) &&
+      mix.metadata?.artifactValidation?.valid !== false && Boolean(mix.signedUrl);
+    const mixValid = externalSongReferenceValid || audioMixValid;
     requiredArtifactSetCheck = {
       valid: mixValid && missingStemIds.length === 0 && missingAdditionalDeliverableTypes.length === 0 && missingRequiredDocumentTypes.length === 0 && invalidFiles.length === 0,
       mixAssetId: mix?.id || null,
@@ -302,6 +326,8 @@ export function validateStudioWorkerCompletion({
       missingStemIds,
       missingAdditionalDeliverableTypes,
       missingRequiredDocumentTypes,
+      externalSongReference: isExternalSongReference,
+      externalSongUrls: externalSongReferenceValid ? externalSongUrls : [],
       invalidAssetIds: invalidFiles
     };
     if (!requiredArtifactSetCheck.valid) errors.push("required_audio_export_set_incomplete");
