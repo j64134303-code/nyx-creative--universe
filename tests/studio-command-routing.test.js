@@ -152,6 +152,11 @@ test("song-writing requests are routed to Song Producer, never the generic docum
  assert.match(workspace,/\["produce_song", "write_song", "create_lyrics"\]\.includes\(item\.operation\)/);
  assert.match(workspace,/lyrics\.trim\(\)\s*\?/);
  assert.match(workspace,/NYX has opened Music Studio.s Song Producer/);
+ assert.match(workspace,/Focused songwriting pass for a new original song/);
+ assert.match(workspace,/Write the complete original lyrics for the creator.s requested song/);
+ assert.match(workspace,/lyricPlanningResult = await runStudioRequest/);
+ assert.match(workspace,/generatedParameters\.lyrics/);
+ assert.match(workspace,/do not generate audio or call external providers/);
  assert.match(producer,/\["produce_song", "write_song", "create_lyrics"\]\.includes\(item\.operation\)/);
  assert.match(producer,/NYX has not supplied complete lyrics yet/);
 });
