@@ -43,3 +43,22 @@ test("instrumental arrangements cap very slow tempos to the three-minute render 
   assert.ok(result.durationSeconds<=80);
   assert.ok(result.bars<64);
 });
+
+
+test("enhanced beat engine exposes distinct drum kits and evolving bar variations", () => {
+  const studio=generateBeat({genre:"hip-hop",bpm:96,bars:8,kit:"studio",variation:true});
+  const lofi=generateBeat({genre:"hip-hop",bpm:96,bars:8,kit:"lofi",variation:true});
+  const staticPattern=generateBeat({genre:"hip-hop",bpm:96,bars:8,kit:"studio",variation:false});
+  assert.equal(studio.kit,"studio");
+  assert.equal(lofi.kit,"lofi");
+  assert.equal(studio.variation,true);
+  assert.notDeepEqual(studio.samples,lofi.samples);
+  assert.notDeepEqual(studio.samples,staticPattern.samples);
+  assert.ok(studio.humanize>=0);
+});
+
+test("enhanced beat generation is repeatable for identical settings", () => {
+  const first=generateBeat({genre:"afrobeat",bpm:108,bars:4,kit:"808",humanize:.1});
+  const second=generateBeat({genre:"afrobeat",bpm:108,bars:4,kit:"808",humanize:.1});
+  assert.deepEqual(first.samples,second.samples);
+});
