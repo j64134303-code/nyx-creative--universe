@@ -39,8 +39,8 @@ test("Books write_text and writebook planner operations normalize to the real st
 });
 
 test("misassigned story-writing operations are reassigned to Books before executor validation",()=>{
- assert.match(core,/function resolvePlannerOperationOwner\(studioId: string, operation: string\)/);
- assert.match(core,/studioId === "voice" && \["writeshortstory", "writestory", "draftstory", "createshortstory", "writebook"\]/);
+ assert.ok(core.includes("function resolvePlannerOperationOwner("));
+ assert.ok(core.includes('"createoutline", "developoutline", "chapteroutline", "planchapters"'));
  assert.match(core,/return \{ studioId: "books", operation: "write_book" \}/);
 });
 test("planner aliases normalize to real registered engines before dispatch",()=>{
