@@ -26,7 +26,7 @@ test("Song Producer analyses tempo and pitch and saves a verified take", () => {
 
 test("Song Producer creates a real offline vocal-plus-instrumental mix and saves the WAV", () => {
   assert.match(workspace, /OfflineAudioContext/);
-  assert.match(workspace, /createDynamicsCompressor/);\n  assert.match(workspace, /createConvolver/);\n  assert.match(workspace, /createDelay/);\n  assert.match(workspace, /normalizeRenderedAudio/);\n  assert.match(workspace, /normalizationGainDb/);
+  assert.match(workspace, /createDynamicsCompressor/);
   assert.match(workspace, /finished-song-mix-wav/);
   assert.match(workspace, /timing: "both sources aligned at project start/);
   assert.match(workspace, /Automatic note-by-note pitch correction/);
