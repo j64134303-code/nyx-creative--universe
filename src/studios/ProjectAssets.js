@@ -235,7 +235,7 @@ export async function verifyProjectAudioAsset(asset) {
   if (signedError || !signed?.signedUrl) {
     throw new Error("NYX could not create a secure URL to verify the saved WAV: " + (signedError?.message || "URL unavailable"));
   }
-  const response = await fetch(signed.signedUrl, { headers: { Range: "bytes=0-11" } });
+  const response = await fetch(signed.signedUrl, { headers: { Range: "bytes=0-43" } });
   if (!response.ok) throw new Error("NYX could not read the saved WAV file for verification (HTTP " + response.status + ").");
   let header;
   if (response.body?.getReader) {
@@ -243,7 +243,7 @@ export async function verifyProjectAudioAsset(asset) {
     const chunks = [];
     let length = 0;
     try {
-      while (length < 12) {
+      while (length < 44) {
         const part = await reader.read();
         if (part.done) break;
         chunks.push(part.value);
@@ -252,7 +252,7 @@ export async function verifyProjectAudioAsset(asset) {
     } finally {
       await reader.cancel().catch(() => {});
     }
-    header = new Uint8Array(Math.min(length, 12));
+    header = new Uint8Array(Math.min(length, 44));
     let offset = 0;
     for (const chunk of chunks) {
       const take = Math.min(chunk.byteLength, header.length - offset);
@@ -261,7 +261,7 @@ export async function verifyProjectAudioAsset(asset) {
       offset += take;
     }
   } else {
-    header = new Uint8Array(await response.arrayBuffer()).subarray(0, 12);
+    header = new Uint8Array(await response.arrayBuffer()).subarray(0, 44);
   }
   const ascii = bytes => String.fromCharCode(...bytes);
   if (header.length < 12 || ascii(header.subarray(0, 4)) !== "RIFF" || ascii(header.subarray(8, 12)) !== "WAVE") {
@@ -273,7 +273,7 @@ export async function verifyProjectAudioAsset(asset) {
     playbackVerified: true,
     playbackVerification: "stored-wav-object-header-checked-and-browser-audio-decoded",
     playbackVerifiedAt: new Date().toISOString(),
-    playbackVerifiedBytes: 12,
+    playbackVerifiedBytes: 44,\n    channels,\n    sampleRate,\n    bitsPerSample,
     playbackDurationSeconds: durationSeconds
   };
   const { data: updated, error: updateError } = await supabase
