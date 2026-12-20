@@ -69,10 +69,21 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperation
   setBusy(true);
   try{
    const file=new File([beat.blob],"nyx-"+genre+"-"+bpm+"bpm"+(beat.arrangement?"-arrangement":"")+".wav",{type:"audio/wav"});
+   await assertGeneratedWav(beat.blob,"mix");
+   for(const stem of beat.stems||[])await assertGeneratedWav(stem.blob,stem.label);
    const asset=await saveProjectAsset({projectId,studioId:"music",file,assetType:"audio",metadata:{deliverableType:beat.arrangement?"instrumental-arrangement-mix-wav":"generated-beat-wav",genre,bpm:beat.bpm,bars:beat.bars,swing,key:beat.key||key,scale:beat.scale||scale,kit:beat.kit||kit,humanize:beat.humanize??humanize,variation:beat.variation!==false,sampleRate:beat.sampleRate,durationSeconds:beat.durationSeconds,engine:beat.arrangement?"NYX enhanced stereo multi-stem composition engine":"NYX enhanced stereo beat engine",channels:beat.channels||2,mood:beat.mood||mood,progression:beat.progression||progression}});
-   await confirmStudioAssetHandoff(onProjectSaved, asset);
-   if(beat.stems?.length){const stemAssets=await Promise.all(beat.stems.map(stem=>{const stemFile=new File([stem.blob],"nyx-"+genre+"-"+beat.bpm+"bpm-"+stem.id+".wav",{type:"audio/wav"});return saveProjectAsset({projectId,studioId:"music",file:stemFile,assetType:"audio",metadata:{deliverableType:"instrumental-arrangement-stem",stemId:stem.id,stemName:stem.label,genre,bpm:beat.bpm,bars:beat.bars,key:beat.key,scale:beat.scale}});}));for(const stemAsset of stemAssets)await confirmStudioAssetHandoff(onProjectSaved, stemAsset);}
-   setStatus(beat.arrangement?"Instrumental mix and separate stems saved to NYX Project Files.":"Beat saved to NYX Project Files.");
+   const savedAssets=[asset];
+   if(beat.stems?.length){const stemAssets=await Promise.all(beat.stems.map(stem=>{const stemFile=new File([stem.blob],"nyx-"+genre+"-"+beat.bpm+"bpm-"+stem.id+".wav",{type:"audio/wav"});return saveProjectAsset({projectId,studioId:"music",file:stemFile,assetType:"audio",metadata:{deliverableType:"instrumental-arrangement-stem",stemId:stem.id,stemName:stem.label,genre,bpm:beat.bpm,bars:beat.bars,key:beat.key,scale:beat.scale,channels:2,mood:beat.mood,progression:beat.progression}});}));
+    savedAssets.push(...stemAssets);
+   }
+   const verifiedAssets=[];
+   for(const savedAsset of savedAssets){
+    await confirmStudioAssetHandoff(onProjectSaved,savedAsset);
+    const verified=await verifyProjectAudioAsset(savedAsset);
+    verifiedAssets.push(await confirmStudioAssetHandoff(onProjectSaved,verified));
+   }
+   if(verifiedAssets.length!==(beat.stems?.length||0)+1||verifiedAssets.some(item=>item.metadata?.playbackVerified!==true||item.metadata?.channels!==2))throw new Error("NYX saved the audio, but could not verify every stereo WAV export.");
+   setStatus(beat.arrangement?"Stereo mix and all stems saved and playback-verified in NYX Project Files.":"Stereo beat saved and playback-verified in NYX Project Files.");
   }catch(err){setError(err.message||"NYX could not save this beat.");}
   finally{setBusy(false);}
  };
