@@ -24,10 +24,12 @@ function encodeStereoWav(buffer) {
   return new Blob([bytes], { type: "audio/wav" });
 }
 
-async function decodeAudioBlob(blob) {
+async function decodeAudioBlob(blob, targetSampleRate = RATE) {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) throw new Error("This browser does not support audio decoding.");
-  const context = new Ctx();
+  let context;
+  try { context = new Ctx({ sampleRate: targetSampleRate }); }
+  catch { context = new Ctx(); }
   try { return await context.decodeAudioData(await blob.arrayBuffer()); }
   finally { await context.close().catch(() => {}); }
 }
@@ -203,12 +205,12 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
   const saveVocal = async () => {
     if (savedVocal?.asset?.metadata?.playbackVerified === true && savedVocal.asset.signedUrl) return savedVocal;
     if (!vocalBlob || !projectId) throw new Error("Record or import a sung vocal take first.");
-    const decoded = await decodeAudioBlob(vocalBlob), measured = analyseVocal(decoded);
+    const decoded = await decodeAudioBlob(vocalBlob, 22050), measured = analyseVocal(decoded);
     const extension = vocalBlob.type.includes("wav") ? ".wav" : vocalBlob.type.includes("ogg") ? ".ogg" : ".webm";
     const file = new File([vocalBlob], "nyx-song-vocal-take-" + Date.now() + extension, { type: vocalBlob.type || "audio/webm" });
     const saved = await saveProjectAsset({
       projectId, studioId: "music", file, assetType: "audio",
-      metadata: { deliverableType: "song-vocal-recording", title, sourceName: vocalName, detectedBpm: measured.detectedBpm, averagePitchHz: measured.averagePitchHz, durationSeconds: decoded.duration, studioExecutionId: execution?.id || null, studioOperation: "produce_song" }
+      metadata: { deliverableType: "song-vocal-recording", title, sourceName: vocalName, detectedBpm: measured.detectedBpm, averagePitchHz: measured.averagePitchHz, durationSeconds: decoded.duration, sampleRate: decoded.sampleRate, studioExecutionId: execution?.id || null, studioOperation: "produce_song" }
     });
     await confirmStudioAssetHandoff(onProjectSaved, saved, execution?.id);
     const verified = await verifySavedAudioAsset(saved);
@@ -218,7 +220,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     setSavedVocal({ asset: registered, decoded });
     if (vocalUrl) URL.revokeObjectURL(vocalUrl);
     setVocalUrl(URL.createObjectURL(vocalBlob));
-    return { asset: registered, decoded };
+    return { asset: registered };
   };
 
   const finishSong = async () => {
@@ -237,7 +239,8 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       const vocal = await saveVocal();
       const [backingResponse, vocalResponse] = await Promise.all([fetch(backingAsset.signedUrl), fetch(vocal.asset.signedUrl)]);
       if (!backingResponse.ok || !vocalResponse.ok) throw new Error("NYX could not reopen both saved audio sources.");
-      const [backingBuffer, vocalBuffer] = await Promise.all([decodeAudioBlob(await backingResponse.blob()), decodeAudioBlob(await vocalResponse.blob())]);
+      const targetSampleRate = Math.max(Number(backingAsset.metadata?.durationSeconds) || 0, Number(vocal.asset.metadata?.durationSeconds) || 0) > 90 ? 22050 : 44100;
+      const [backingBuffer, vocalBuffer] = await Promise.all([decodeAudioBlob(await backingResponse.blob(), targetSampleRate), decodeAudioBlob(await vocalResponse.blob(), targetSampleRate)]);
       const rendered = await renderVocalInstrumentalMix(vocalBuffer, backingBuffer);
       const wav = encodeStereoWav(rendered);
       const file = new File([wav], "nyx-finished-song.wav", { type: "audio/wav" });
