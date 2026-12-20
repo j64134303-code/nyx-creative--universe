@@ -3280,6 +3280,14 @@ export default function StudioWorkspace({
           ledgerOperations,
           requireAllStudioOutputs: new Set(ledgerOperations.map(operation => operation.studioId)).size === 12,
           operations: orderedOperations,
+          reviewCheckpointRequired: shouldRequireCreatorSampleReview({
+            operations: ledgerOperations,
+            brief: finalCreatorMessage,
+            plan: executionPlan
+          }),
+          reviewCheckpointCompleted: false,
+          reviewCheckpointRevisionCount: 0,
+          awaitingCreatorReview: false,
           nextIndex: 0,
           savedAssets: [],
           // Character Studio runs before the specialist queue so its image can
