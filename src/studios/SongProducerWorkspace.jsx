@@ -101,6 +101,46 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
   const [sunoStatus, setSunoStatus] = useState(""), [sunoError, setSunoError] = useState("");
   const sunoSessionRef = useRef(null);
 
+  const refreshSunoUsage = async session => {
+    const usage = await getSunoAccountUsage(session.client);
+    const account = usage?.suno_account || usage?.account || usage;
+    setSunoUsage(account || null);
+    return account;
+  };
+
+  useEffect(() => {
+    let active = true;
+    reconnectSunoMcp().then(async session => {
+      if (!active || !session) return;
+      sunoSessionRef.current = session; setSunoSession(session); setSunoConnected(true);
+      setSunoStatus("Suno is connected to NYX.");
+      try { await refreshSunoUsage(session); } catch { if (active) setSunoStatus("Suno is connected, but NYX could not read the current credit balance."); }
+    }).catch(() => {
+      if (active) setSunoStatus("Your Suno connection needs to be refreshed. Connect Suno again.");
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const handleSunoOAuthCallback = async event => {
+      if (event.origin !== window.location.origin || event.data?.type !== "nyx-suno-oauth-callback") return;
+      const pending = sunoSessionRef.current;
+      if (!pending) { setSunoError("The Suno sign-in session expired. Please connect Suno again."); return; }
+      setSunoBusy(true); setSunoError(""); setSunoStatus("Finishing secure Suno authorization…");
+      try {
+        const connected = await finishSunoMcpAuthorization(pending, event.data.search);
+        sunoSessionRef.current = connected; setSunoSession(connected); setSunoConnected(true);
+        setSunoStatus("Suno is connected to NYX.");
+        await refreshSunoUsage(connected);
+      } catch (err) {
+        setSunoError(err.message || "NYX could not finish Suno authorization.");
+        setSunoStatus("");
+      } finally { setSunoBusy(false); }
+    };
+    window.addEventListener("message", handleSunoOAuthCallback);
+    return () => window.removeEventListener("message", handleSunoOAuthCallback);
+  }, []);
+
   useEffect(() => () => {
     if (stream.current) stream.current.getTracks().forEach(track => track.stop());
     if (mixUrl) URL.revokeObjectURL(mixUrl);
