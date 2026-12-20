@@ -25,6 +25,7 @@ import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSuper
 import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan, MAX_SEMANTIC_REPLANS_PER_RUN } from "./StudioSemanticReplanner.js";
 import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudioWorkerState, validateStudioWorkerCompletion } from "./StudioWorkerRuntime.js";
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
+import { enforceStudioIntakeGate } from "./StudioIntakeGate.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -2403,6 +2404,10 @@ export default function StudioWorkspace({
         executionPlan = plannerResult.executionPlan;
         plannedOperations = plannerResult.plannedOperations;
       }
+      const intakeGate = enforceStudioIntakeGate(executionPlan);
+      executionPlan = intakeGate.plan;
+      plannedOperations = intakeGate.operations;
+      const plannerNeedsClarification = intakeGate.required;
       // Legacy NYX CORE remains manual-deploy only during the Brain migration.
       // Route complete-song requests locally as a safe additive fallback so the
       // Music Song Producer can run without deploying the legacy planner.
@@ -2413,7 +2418,7 @@ export default function StudioWorkspace({
       const hasSongProducerOperation = plannedOperations.some(operation =>
         operation?.studioId === "music" && operation?.operation === "produce_song"
       );
-      if (completeSongRequest && !hasSongProducerOperation) {
+      if (!plannerNeedsClarification && completeSongRequest && !hasSongProducerOperation) {
         const musicOperations = plannedOperations.filter(operation => operation?.studioId === "music");
         let lyricOperation = musicOperations.find(operation =>
           ["write_song", "create_lyrics"].includes(operation.operation)
@@ -2470,7 +2475,7 @@ export default function StudioWorkspace({
       const hasCharacterImageOperation = plannedOperations.some(operation =>
         operation?.studioId === "characters" && operation?.operation === "generate_character"
       );
-      if (explicitImageRequest && !hasCharacterImageOperation) {
+      if (!plannerNeedsClarification && explicitImageRequest && !hasCharacterImageOperation) {
         const imageOperation = {
           studioId: "characters",
           operation: "generate_character",
