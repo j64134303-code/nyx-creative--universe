@@ -57,15 +57,16 @@ function addNoise(buffer,start,duration,sampleRate,volume,decay){
     buffer[i]+=noise*volume*Math.exp(-t*decay);
   }
 }
-function wavBlob(samples,sampleRate){
-  const bytes=new Uint8Array(44+samples.length*2),view=new DataView(bytes.buffer);
-  const text=(offset,value)=>{for(let i=0;i<value.length;i++)bytes[offset+i]=value.charCodeAt(i);};
-  text(0,"RIFF");view.setUint32(4,bytes.length-8,true);text(8,"WAVE");text(12,"fmt ");
-  view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);
-  view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);
-  text(36,"data");view.setUint32(40,samples.length*2,true);
-  for(let i=0;i<samples.length;i++)view.setInt16(44+i*2,Math.round(Math.max(-1,Math.min(1,samples[i]))*32767),true);
-  return new Blob([bytes],{type:"audio/wav"});
+function wavBlob(samples,sampleRate,pan=0){
+ const frames=samples.length,bytes=new Uint8Array(44+frames*4),view=new DataView(bytes.buffer);
+ const text=(offset,value)=>{for(let i=0;i<value.length;i++)bytes[offset+i]=value.charCodeAt(i);};
+ const position=(clamp(pan,-1,1)+1)*Math.PI/4,leftGain=Math.cos(position),rightGain=Math.sin(position);
+ text(0,"RIFF");view.setUint32(4,bytes.length-8,true);text(8,"WAVE");text(12,"fmt ");
+ view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,2,true);
+ view.setUint32(24,sampleRate,true);view.setUint32(28,sampleRate*4,true);view.setUint16(32,4,true);view.setUint16(34,16,true);
+ text(36,"data");view.setUint32(40,frames*4,true);
+ for(let i=0;i<frames;i++){const sample=Math.max(-1,Math.min(1,samples[i]||0));view.setInt16(44+i*4,Math.round(sample*leftGain*32767),true);view.setInt16(46+i*4,Math.round(sample*rightGain*32767),true);}
+ return new Blob([bytes],{type:"audio/wav"});
 }
 
 function addKick(samples,at,sr,velocity=1,kit="studio"){
@@ -157,39 +158,46 @@ function addSustain(buffer,start,duration,sampleRate,frequency,volume,wave="sine
 /** Original instrumental arrangement with separate rhythm, bass, chord and melody stems.
  * This is a procedural instrumental draft, not a vocal performance or mastered commercial song.
  */
-export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key="C",scale="minor",sampleRate=44100,kit="studio",humanize=0.08,variation=true}={}){
+export const CHORD_PROGRESSIONS=Object.freeze({emotional:[0,5,3,4],cinematic:[0,3,4,0],uplifting:[0,4,5,3],dark:[0,5,6,4],soulful:[0,3,4,3],amapiano:[0,5,3,4],classic:[0,3,5,4],tension:[0,6,5,4]});
+export const MUSIC_MOODS=Object.freeze(["emotional","cinematic","uplifting","dark","soulful","energetic","dreamy"]);
+export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key="C",scale="minor",sampleRate=44100,kit="studio",humanize=0.08,variation=true,mood="emotional",progression="emotional"}={}){
  const tempo=clamp(bpm,50,200),maxBarDuration=240/tempo,maxBars=Math.max(4,Math.floor(80/maxBarDuration)),barCount=clamp(bars,4,Math.min(64,maxBars)),sr=clamp(sampleRate,22050,48000);
  const keyName=KEY_MIDI[key]!==undefined?key:"C",scaleName=SCALE_INTERVALS[scale]?scale:"minor",intervals=SCALE_INTERVALS[scaleName];
  const rhythm=generateBeat({genre,bpm:tempo,bars:barCount,swing,master:.68,sampleRate:sr,kit,humanize,variation});
  const bass=new Float32Array(rhythm.samples.length),chords=new Float32Array(rhythm.samples.length),melody=new Float32Array(rhythm.samples.length);
  const beatSeconds=60/tempo,stepSeconds=beatSeconds/4,barSeconds=beatSeconds*4,root=KEY_MIDI[keyName];
- const progression=[0,4,5,3],melodySteps=[0,5,8,12,15];
+ const progressionDegrees=CHORD_PROGRESSIONS[progression]||CHORD_PROGRESSIONS.emotional,melodySteps=[0,3,5,8,10,12,14,15],moodName=MUSIC_MOODS.includes(mood)?mood:"emotional";
  for(let bar=0;bar<barCount;bar++){
-  const degree=progression[bar%progression.length];
+  const degree=progressionDegrees[bar%progressionDegrees.length];
   const scaleNote=offset=>root+intervals[(degree+offset)%intervals.length]+Math.floor((degree+offset)/intervals.length)*12;
   const chordRoot=scaleNote(0);
   const barStart=Math.floor(bar*barSeconds*sr),sectionGain=bar===0?.68:(bar%4===0?1.12:1);
-  const chordNotes=[scaleNote(0),scaleNote(2),scaleNote(4)];
-  for(const note of chordNotes)addSustain(chords,barStart,Math.floor(barSeconds*.92*sr),sr,midiFrequency(note+12),.105*sectionGain,"triangle");
+  const chordNotes=[scaleNote(0),scaleNote(2),scaleNote(4),scaleNote(6)];
+  const voicing=moodName==="dreamy"?[1,1,2,2]:[0,0,1,1];
+  for(let voice=0;voice<chordNotes.length;voice++){const note=chordNotes[voice]+12+voicing[voice]*12;addSustain(chords,barStart,Math.floor(barSeconds*.92*sr),sr,midiFrequency(note),.075*sectionGain,voice%2?"triangle":"sine");}
   const groove=GROOVES[genre]||GROOVES["hip-hop"];
   for(const step of groove.bass){
    const at=Math.floor((bar*barSeconds+step*stepSeconds+(step%2?stepSeconds*clamp(swing,0,.6):0))*sr);
    addSustain(bass,at,Math.floor(sr*.34),sr,midiFrequency(chordRoot-12),.23,"sine");
   }
-  if(bar>=2&&bar<barCount-1){
-   for(let n=0;n<melodySteps.length;n++){
-    const step=melodySteps[n],at=barStart+Math.floor(step*stepSeconds*sr);
-    const scaleIndex=(bar*2+n*2+degree)%intervals.length,note=root+intervals[scaleIndex]+12;
-    addSustain(melody,at,Math.floor(sr*(n%2?.18:.26)),sr,midiFrequency(note),.095*sectionGain,n%2?"sine":"triangle");
+  if(bar>=1&&bar<barCount-1){
+   const phraseShift=moodName==="uplifting"?2:moodName==="dark"?-2:moodName==="dreamy"?1:0;
+   const activeSteps=moodName==="cinematic"?[0,2,4,6]:moodName==="energetic"?[0,1,2,3,4,5,6,7]:[0,2,3,5,7];
+   for(let n=0;n<activeSteps.length;n++){
+    const step=melodySteps[activeSteps[n]],at=barStart+Math.floor(step*stepSeconds*sr);
+    const scaleIndex=((bar*2+n*2+degree+phraseShift)%intervals.length+intervals.length)%intervals.length;
+    const note=root+intervals[scaleIndex]+(moodName==="dreamy"?24:12);
+    const duration=sr*(moodName==="cinematic"?.34:moodName==="energetic"?.12:n%2?.18:.26);
+    addSustain(melody,at,Math.floor(duration),sr,midiFrequency(note),.085*sectionGain,n%2?"sine":"triangle");
    }
   }
  }
  const stems=[
-  {id:"rhythm",label:"Drums & rhythm",blob:wavBlob(rhythm.samples,sr),channels:[rhythm.samples],gain:.88},
-  {id:"bass",label:"Bass",blob:wavBlob(bass,sr),channels:[bass],gain:1},
-  {id:"chords",label:"Chord pad",blob:wavBlob(chords,sr),channels:[chords],gain:1},
-  {id:"melody",label:"Melody",blob:wavBlob(melody,sr),channels:[melody],gain:1}
+  {id:"rhythm",label:"Drums & rhythm",blob:wavBlob(rhythm.samples,sr,0),channels:[rhythm.samples],gain:.88,pan:0},
+  {id:"bass",label:"Bass",blob:wavBlob(bass,sr,0),channels:[bass],gain:1,pan:0},
+  {id:"chords",label:"Chord pad",blob:wavBlob(chords,sr,-.28),channels:[chords],gain:1,pan:-.28},
+  {id:"melody",label:"Melody",blob:wavBlob(melody,sr,.28),channels:[melody],gain:1,pan:.28}
  ];
  const mixed=mixAudioTracks(stems.map(stem=>({channels:stem.channels,sampleRate:sr,gain:stem.gain,pan:0,playbackRate:1})),{sampleRate:sr,normalize:true,maxDurationSeconds:180});
- return {blob:mixed.blob,stems:stems.map(({id,label,blob})=>({id,label,blob})),durationSeconds:rhythm.durationSeconds,bpm:rhythm.bpm,bars:rhythm.bars,genre,key:keyName,scale:scaleName,kit:rhythm.kit,humanize:rhythm.humanize,variation:rhythm.variation,sampleRate:sr,arrangement:true};
+ return {blob:mixed.blob,stems:stems.map(({id,label,blob})=>({id,label,blob})),durationSeconds:rhythm.durationSeconds,bpm:rhythm.bpm,bars:rhythm.bars,genre,key:keyName,scale:scaleName,kit:rhythm.kit,humanize:rhythm.humanize,variation:rhythm.variation,mood:moodName,progression,sampleRate:sr,channels:2,arrangement:true};
 }
