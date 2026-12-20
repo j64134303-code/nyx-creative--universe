@@ -19,10 +19,10 @@ function safeName(value) {
 }
 
 function parseSavedBookMarkdown(markdown, metadata = {}) {
-  const source = String(markdown || "").replace(/^\\uFEFF/, "").replace(/\\r\\n/g, "\\n");
-  const title = source.match(/^#\\s+(.+)$/m)?.[1]?.trim() || metadata.title || "Untitled Book";
-  const author = source.match(/^\\*\\*By\\s+(.+?)\\*\\*$/m)?.[1]?.trim() || metadata.author || "";
-  const chapterMatches = [...source.matchAll(/^##\\s+(.+)$/gm)];
+  const source = String(markdown || "").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+  const title = source.match(/^#\s+(.+)$/m)?.[1]?.trim() || metadata.title || "Untitled Book";
+  const author = source.match(/^\*\*By\s+(.+?)\*\*$/m)?.[1]?.trim() || metadata.author || "";
+  const chapterMatches = [...source.matchAll(/^##\s+(.+)$/gm)];
   if (!chapterMatches.length) return null;
   const chapters = chapterMatches.map((match, index) => {
     const start = match.index + match[0].length;
@@ -32,8 +32,8 @@ function parseSavedBookMarkdown(markdown, metadata = {}) {
   if (!chapters.length) return null;
   const firstChapterIndex = chapterMatches[0].index;
   const preface = source.slice(0, firstChapterIndex)
-    .replace(/^#\\s+.+(?:\\n|$)/m, "")
-    .replace(/^\\*\\*By\\s+.+?\\*\\*(?:\\n|$)/m, "")
+    .replace(/^#\s+.+(?:\n|$)/m, "")
+    .replace(/^\*\*By\s+.+?\*\*(?:\n|$)/m, "")
     .trim();
   return normalizeBook({
     title,
@@ -80,11 +80,11 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
         const manuscriptAssets = assets.filter(asset =>
           asset.signedUrl &&
           (asset.metadata?.deliverableType === "editable-book-manuscript" ||
-           /-manuscript\\.md$/i.test(asset.file_name || "") ||
+           /-manuscript\.md$/i.test(asset.file_name || "") ||
            /book|manuscript|novel|story/i.test((asset.file_name || "") + " " + (asset.metadata?.title || "")))
         );
         const manuscriptAsset = manuscriptAssets.find(asset =>
-          asset.metadata?.deliverableType === "editable-book-manuscript" || /-manuscript\\.md$/i.test(asset.file_name || "")
+          asset.metadata?.deliverableType === "editable-book-manuscript" || /-manuscript\.md$/i.test(asset.file_name || "")
         ) || manuscriptAssets[0];
         if (!manuscriptAsset) {
           setTitle("Untitled Book"); setAuthor(""); setDescription("");
