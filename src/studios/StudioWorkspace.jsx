@@ -5,6 +5,7 @@ import { getStudio } from "./StudioRegistry";
 import BookProductionWorkspace from "./BookProductionWorkspace";
 import AudiobookProductionWorkspace from "./AudiobookProductionWorkspace";
 import BeatMakerWorkspace from "./BeatMakerWorkspace";
+import SongProducerWorkspace from "./SongProducerWorkspace";
 import GameProductionWorkspace from "./GameProductionWorkspace";
 import VoiceProductionWorkspace from "./VoiceProductionWorkspace";
 import ResearchProductionWorkspace from "./ResearchProductionWorkspace";
@@ -4282,6 +4283,11 @@ export default function StudioWorkspace({
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
+        />}
+        {(studioId === "music" || (studioExecution && hasStudioExecutionOperation(studioExecution, "music"))) && <SongProducerWorkspace
+          projectId={studioExecution?.projectId || projectId}
+          executionId={studioExecution?.id || null}
+          onProjectSaved={handleStudioProjectAssetSaved}
         />}
         {(studioId === "games" || (studioExecution && hasStudioExecutionOperation(studioExecution, "games"))) && <GameProductionWorkspace
           execution={studioExecution && hasStudioExecutionOperation(studioExecution, "games") ? {...studioExecution, studioId: "games"} : null}
