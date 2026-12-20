@@ -1,0 +1,243 @@
+import React, { useEffect, useRef, useState } from "react";
+import { saveProjectAsset, listProjectAssets, verifyProjectAudioAsset, verifySavedAudioAsset } from "./ProjectAssets";
+import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
+import { generateArrangement } from "./BeatMakerEngine";
+import { createMusicTimingPlan } from "./MusicCompositionEngine";
+
+const RATE = 44100;
+const clamp = (n, min, max) => Math.min(max, Math.max(min, Number.isFinite(Number(n)) ? Number(n) : min));
+
+function encodeStereoWav(buffer) {
+  const channels = 2, frames = buffer.length;
+  const bytes = new Uint8Array(44 + frames * channels * 2), view = new DataView(bytes.buffer);
+  const put = (offset, value) => { for (let i = 0; i < value.length; i++) bytes[offset + i] = value.charCodeAt(i); };
+  put(0, "RIFF"); view.setUint32(4, bytes.length - 8, true); put(8, "WAVE");
+  put(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
+  view.setUint16(22, channels, true); view.setUint32(24, RATE, true);
+  view.setUint32(28, RATE * channels * 2, true); view.setUint16(32, channels * 2, true);
+  view.setUint16(34, 16, true); put(36, "data"); view.setUint32(40, frames * channels * 2, true);
+  const left = buffer.getChannelData(0), right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
+  for (let i = 0; i < frames; i++) {
+    view.setInt16(44 + i * 4, Math.round(clamp(left[i], -1, 1) * 32767), true);
+    view.setInt16(46 + i * 4, Math.round(clamp(right[i], -1, 1) * 32767), true);
+  }
+  return new Blob([bytes], { type: "audio/wav" });
+}
+
+async function decodeAudioBlob(blob) {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) throw new Error("This browser does not support audio decoding.");
+  const context = new Ctx();
+  try { return await context.decodeAudioData(await blob.arrayBuffer()); }
+  finally { await context.close().catch(() => {}); }
+}
+
+function analyseVocal(buffer) {
+  const mono = buffer.getChannelData(0), stride = Math.max(1, Math.floor(buffer.sampleRate / 11025));
+  const samples = [];
+  for (let i = 0; i < mono.length; i += stride) samples.push(mono[i]);
+  const rate = buffer.sampleRate / stride;
+  let crossings = 0;
+  for (let i = 1; i < samples.length; i++) if (samples[i - 1] <= 0 && samples[i] > 0) crossings++;
+  const averagePitchHz = samples.length ? Number((crossings * rate / samples.length).toFixed(1)) : 0;
+  const windowSize = Math.max(1, Math.floor(rate * 0.01)), envelope = [];
+  for (let i = 0; i + windowSize < samples.length; i += windowSize) {
+    let energy = 0;
+    for (let j = 0; j < windowSize; j++) energy += samples[i + j] * samples[i + j];
+    envelope.push(Math.sqrt(energy / windowSize));
+  }
+  let bestLag = 0, bestScore = -Infinity;
+  for (let lag = 34; lag <= Math.min(109, Math.floor(envelope.length / 2)); lag++) {
+    let score = 0, count = 0;
+    for (let i = lag; i < envelope.length; i++) { score += envelope[i] * envelope[i - lag]; count++; }
+    score = count ? score / count : 0;
+    if (score > bestScore) { bestScore = score; bestLag = lag; }
+  }
+  const candidate = bestLag ? Math.round(6000 / bestLag) : 0;
+  return { detectedBpm: candidate >= 55 && candidate <= 180 ? candidate : 0, averagePitchHz };
+}
+
+async function renderVocalInstrumentalMix(vocalBuffer, backingBuffer) {
+  const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!Offline) throw new Error("This browser does not support offline audio mixing.");
+  const frames = Math.ceil(Math.max(vocalBuffer.duration, backingBuffer.duration) * RATE);
+  const offline = new Offline(2, frames, RATE);
+  const compressor = offline.createDynamicsCompressor();
+  compressor.threshold.value = -18; compressor.knee.value = 20;
+  compressor.ratio.value = 3; compressor.attack.value = 0.008; compressor.release.value = 0.18;
+  compressor.connect(offline.destination);
+  const add = (decoded, gainValue) => {
+    const normalized = offline.createBuffer(2, Math.ceil(decoded.duration * RATE), RATE);
+    for (let channel = 0; channel < 2; channel++) {
+      const input = decoded.getChannelData(Math.min(channel, decoded.numberOfChannels - 1));
+      const output = normalized.getChannelData(channel);
+      for (let i = 0; i < output.length; i++) {
+        const position = i * decoded.sampleRate / RATE, index = Math.floor(position), fraction = position - index;
+        const a = input[index] || 0, b = input[Math.min(index + 1, input.length - 1)] || 0;
+        output[i] = a + (b - a) * fraction;
+      }
+    }
+    const source = offline.createBufferSource(), gain = offline.createGain();
+    source.buffer = normalized; gain.gain.value = gainValue;
+    source.connect(gain); gain.connect(compressor); source.start(0);
+  };
+  // Both sources aligned at project start; no hidden timing offset is applied.
+  add(backingBuffer, 0.78); add(vocalBuffer, 1);
+  return offline.startRendering();
+}
+
+export default function SongProducerWorkspace({ projectId, onProjectSaved, onOperationCompleted, onOperationFailed, execution }) {
+  const handled = useRef("");
+  const recorder = useRef(null), stream = useRef(null), chunks = useRef([]);
+  const [title, setTitle] = useState("Untitled song"), [lyrics, setLyrics] = useState("");
+  const [genre, setGenre] = useState("afrobeat"), [mood, setMood] = useState("emotional");
+  const [minutes, setMinutes] = useState(2.5), [backing, setBacking] = useState(null);
+  const [vocalBlob, setVocalBlob] = useState(null), [vocalName, setVocalName] = useState("");
+  const [analysis, setAnalysis] = useState(null), [recording, setRecording] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [status, setStatus] = useState("");
+  const [mixUrl, setMixUrl] = useState(""), [vocalUrl, setVocalUrl] = useState("");
+
+  useEffect(() => () => {
+    if (stream.current) stream.current.getTracks().forEach(track => track.stop());
+    if (mixUrl) URL.revokeObjectURL(mixUrl);
+    if (vocalUrl) URL.revokeObjectURL(vocalUrl);
+  }, [mixUrl, vocalUrl]);
+
+  const buildBacking = async (parameters = {}) => {
+    if (!projectId) throw new Error("Open or create a NYX project first.");
+    const nextGenre = String(parameters.genre || genre).toLowerCase();
+    const nextMood = String(parameters.mood || mood).toLowerCase();
+    const target = clamp(parameters.durationMinutes ?? minutes, 0.25, 3);
+    const timing = createMusicTimingPlan({ genre: nextGenre, mood: nextMood, targetMinutes: target, durationSeconds: Number(parameters.durationSeconds) || undefined });
+    const result = generateArrangement({
+      genre: nextGenre, mood: nextMood, bpm: Number(parameters.bpm) || timing.bpm,
+      bars: Number(parameters.bars) || timing.bars, key: parameters.key || "C",
+      scale: parameters.scale || "minor", progression: parameters.progression || "emotional",
+      mastering: parameters.mastering || "clean", humanize: 0.08, variation: true
+    });
+    const file = new File([result.blob], "nyx-song-backing-" + nextGenre + "-" + result.bpm + "bpm.wav", { type: "audio/wav" });
+    const saved = await saveProjectAsset({
+      projectId, studioId: "music", file, assetType: "audio",
+      metadata: { deliverableType: "instrumental-arrangement-mix-wav", title, genre: nextGenre, mood: nextMood, bpm: result.bpm, bars: result.bars, durationSeconds: result.durationSeconds, channels: 2, createdBy: "NYX Song Producer" }
+    });
+    await confirmStudioAssetHandoff(onProjectSaved, saved, execution?.id);
+    const verified = await verifyProjectAudioAsset(saved);
+    const registered = await confirmStudioAssetHandoff(onProjectSaved, verified, execution?.id);
+    setBacking(registered); setGenre(nextGenre); setMood(nextMood); setMinutes(target);
+    return registered;
+  };
+
+  useEffect(() => {
+    if (!execution?.id || execution.studioId !== "music" || handled.current === execution.id) return;
+    const op = (execution.plan?.operations || []).find(item => item.studioId === "music" && item.operation === "produce_song");
+    if (!op) return;
+    handled.current = execution.id;
+    const p = op.parameters || {};
+    const lyricAsset = (execution.output?.deliverables || []).find(item => item.studioId === "music" && typeof item.content === "string" && /lyric|song/i.test(String(item.type || "") + " " + String(item.title || "")));
+    setTitle(String(p.title || lyricAsset?.title || "Untitled song"));
+    setLyrics(String(p.lyrics || p.script || lyricAsset?.content || ""));
+    setBusy(true); setStatus("Creating and saving the backing arrangement. A sung vocal take is still required.");
+    buildBacking(p).then(() => setStatus("Backing track saved and verified. Record or import a sung vocal take to finish the song."))
+      .catch(err => { setError(err.message || "Backing arrangement failed."); onOperationFailed?.({ studioId: "music", operation: "produce_song", executionId: execution.id, error: err.message || "Backing arrangement failed." }); })
+      .finally(() => setBusy(false));
+  }, [execution, projectId, onProjectSaved, onOperationFailed]);
+
+  const startRecording = async () => {
+    setError(""); setStatus("");
+    if (!projectId) { setError("Open or create a NYX project before recording."); return; }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") { setError("Microphone recording is unavailable in this browser; import a vocal file instead."); return; }
+    try {
+      const activeStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      stream.current = activeStream; chunks.current = [];
+      const type = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm"].find(value => MediaRecorder.isTypeSupported?.(value));
+      const activeRecorder = new MediaRecorder(activeStream, type ? { mimeType: type } : undefined);
+      activeRecorder.ondataavailable = event => { if (event.data?.size) chunks.current.push(event.data); };
+      activeRecorder.onstop = () => {
+        const blob = new Blob(chunks.current, { type: activeRecorder.mimeType || "audio/webm" });
+        setVocalBlob(blob); setVocalName("Recorded vocal take"); setRecording(false);
+        activeStream.getTracks().forEach(track => track.stop()); stream.current = null;
+        setStatus(blob.size ? "Vocal take recorded. Save and mix it when ready." : "The recording was empty; please try again.");
+      };
+      recorder.current = activeRecorder; activeRecorder.start(250); setRecording(true);
+      setStatus("Recording. Sing your lyrics over the backing track, then stop the take.");
+    } catch (err) { setError(err.message || "Microphone access was denied or unavailable."); }
+  };
+
+  const importVocal = event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!String(file.type || "").startsWith("audio/")) { setError("Choose an audio file for the sung vocal take."); return; }
+    setVocalBlob(file); setVocalName(file.name); setAnalysis(null); setError("");
+    setStatus("Vocal take selected. NYX will decode it before saving.");
+  };
+
+  const saveVocal = async () => {
+    if (!vocalBlob || !projectId) throw new Error("Record or import a sung vocal take first.");
+    const decoded = await decodeAudioBlob(vocalBlob), measured = analyseVocal(decoded);
+    const extension = vocalBlob.type.includes("wav") ? ".wav" : vocalBlob.type.includes("ogg") ? ".ogg" : ".webm";
+    const file = new File([vocalBlob], "nyx-song-vocal-take-" + Date.now() + extension, { type: vocalBlob.type || "audio/webm" });
+    const saved = await saveProjectAsset({
+      projectId, studioId: "music", file, assetType: "audio",
+      metadata: { deliverableType: "song-vocal-recording", title, sourceName: vocalName, detectedBpm: measured.detectedBpm, averagePitchHz: measured.averagePitchHz, durationSeconds: decoded.duration }
+    });
+    await confirmStudioAssetHandoff(onProjectSaved, saved, execution?.id);
+    const verified = await verifySavedAudioAsset(saved);
+    const registered = await confirmStudioAssetHandoff(onProjectSaved, verified, execution?.id);
+    if (registered.metadata?.playbackVerified !== true || !registered.signedUrl) throw new Error("NYX saved the vocal but could not verify playback.");
+    setAnalysis(measured);
+    if (vocalUrl) URL.revokeObjectURL(vocalUrl);
+    setVocalUrl(URL.createObjectURL(vocalBlob));
+    return { asset: registered, decoded };
+  };
+
+  const finishSong = async () => {
+    setError(""); setStatus(""); setBusy(true);
+    try {
+      if (!projectId) throw new Error("Open or create a NYX project first.");
+      let backingAsset = backing;
+      if (!backingAsset) {
+        const assets = await listProjectAssets({ projectId, studioId: "music" });
+        backingAsset = assets.find(asset => asset.metadata?.deliverableType === "instrumental-arrangement-mix-wav" && asset.metadata?.playbackVerified === true);
+      }
+      if (!backingAsset?.signedUrl) throw new Error("Create and verify the backing arrangement before mixing vocals.");
+      const vocal = await saveVocal();
+      const [backingResponse, vocalResponse] = await Promise.all([fetch(backingAsset.signedUrl), fetch(vocal.asset.signedUrl)]);
+      if (!backingResponse.ok || !vocalResponse.ok) throw new Error("NYX could not reopen both saved audio sources.");
+      const [backingBuffer, vocalBuffer] = await Promise.all([decodeAudioBlob(await backingResponse.blob()), decodeAudioBlob(await vocalResponse.blob())]);
+      const rendered = await renderVocalInstrumentalMix(vocalBuffer, backingBuffer);
+      const wav = encodeStereoWav(rendered);
+      const file = new File([wav], "nyx-finished-song.wav", { type: "audio/wav" });
+      const saved = await saveProjectAsset({
+        projectId, studioId: "music", file, assetType: "audio",
+        metadata: { deliverableType: "finished-song-mix-wav", title, genre, mood, channels: 2, sampleRate: RATE, sourceAssetIds: [backingAsset.id, vocal.asset.id], timing: "both sources aligned at project start; no timing offset", pitchCorrection: "Automatic note-by-note pitch correction is not enabled; the recorded vocal is preserved without artificial correction.", productionMethod: "OfflineAudioContext vocal-plus-instrumental stereo mix with dynamics compression" }
+      });
+      await confirmStudioAssetHandoff(onProjectSaved, saved, execution?.id);
+      const verified = await verifyProjectAudioAsset(saved);
+      const registered = await confirmStudioAssetHandoff(onProjectSaved, verified, execution?.id);
+      if (registered.metadata?.playbackVerified !== true || !registered.signedUrl) throw new Error("The finished song was saved but could not be playback-verified.");
+      if (mixUrl) URL.revokeObjectURL(mixUrl);
+      setMixUrl(URL.createObjectURL(wav));
+      setStatus("Finished vocal-plus-instrumental WAV saved and playback-verified in Project Files.");
+      onOperationCompleted?.({ studioId: "music", operation: "produce_song", executionId: execution?.id, finishedSongVerified: true, assetIds: [backingAsset.id, vocal.asset.id, registered.id] });
+    } catch (err) {
+      setError(err.message || "NYX could not finish the song.");
+      onOperationFailed?.({ studioId: "music", operation: "produce_song", executionId: execution?.id, error: err.message || "Song production failed." });
+    } finally { setBusy(false); }
+  };
+
+  return <section className="nyx-song-producer" aria-label="Automatic song producer">
+    <h2>Automatic Song Producer</h2>
+    <p>Write the song, create its backing arrangement, record or import a sung vocal, then mix and verify the finished WAV.</p>
+    <label>Song title<input value={title} onChange={event => setTitle(event.target.value)} /></label>
+    <label>Lyrics<textarea value={lyrics} onChange={event => setLyrics(event.target.value)} placeholder="Verses, chorus and bridge…" /></label>
+    <p>AI singing is not connected to NYX yet. This workspace records your own singing or imports a sung take; spoken narration is never presented as singing. Automatic note-by-note pitch correction is not enabled.</p>
+    <label>Import a sung vocal<input type="file" accept="audio/*" onChange={importVocal} /></label>
+    <button type="button" disabled={busy || recording} onClick={startRecording}>Record vocal</button>
+    <button type="button" disabled={!recording} onClick={() => recorder.current?.stop()}>Stop recording</button>
+    <button type="button" disabled={busy || recording || !vocalBlob} onClick={finishSong}>{busy ? "Producing…" : "Mix and save finished song"}</button>
+    {vocalUrl && <audio controls src={vocalUrl} />}
+    {mixUrl && <><audio controls src={mixUrl} /><a href={mixUrl} download="nyx-finished-song.wav">Download finished WAV</a></>}
+    {analysis && <p>Vocal analysis · estimated {analysis.detectedBpm || "unknown"} BPM · average pitch estimate {analysis.averagePitchHz || "unknown"} Hz.</p>}
+    {error && <p role="alert">{error}</p>}{status && <p role="status">{status}</p>}
+  </section>;
+}
