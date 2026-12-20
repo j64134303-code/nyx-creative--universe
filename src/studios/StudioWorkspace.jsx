@@ -23,6 +23,7 @@ import { buildStudioRecoveryQueue, hasRecoverableStudioRun, resolveRecoverablePr
 import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan } from "./StudioExecutionSupervisor.js";
 import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan, MAX_SEMANTIC_REPLANS_PER_RUN } from "./StudioSemanticReplanner.js";
 import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudioWorkerState, validateStudioWorkerCompletion } from "./StudioWorkerRuntime.js";
+import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -2101,23 +2102,10 @@ export default function StudioWorkspace({
       let projectWorkspaceMemory = "";
       if (projectForRequest) {
         const projectThreads = await listProjectConversations({ projectId: projectForRequest });
-        const recentThreads = projectThreads
-          .filter(item => item.id !== threadId && item.project_id === projectForRequest)
-          .slice(0, 8);
+        const recentThreads = selectProjectMemoryThreads(projectThreads, projectForRequest, threadId, 8);
         const threadMemories = await Promise.all(recentThreads.map(async item => {
           try {
-            const history = await listStudioMessages(item.id);
-            const excerpt = history
-              .filter(entry => ["user", "assistant"].includes(entry.role) && typeof entry.content === "string" && entry.content.trim())
-              .slice(-6)
-              .map(entry => (entry.role === "user" ? "Creator: " : "NYX: ") + entry.content.trim().slice(0, 900));
-            if (!excerpt.length) return "";
-            return [
-              "CHAT: " + String(item.title || "Untitled").slice(0, 100),
-              "STUDIO: " + String(item.studio_id || "unknown"),
-              "TYPE: " + String(item.conversation_type || "conversation"),
-              ...excerpt
-            ].join("\n");
+            return formatProjectMemoryThread(item, await listStudioMessages(item.id));
           } catch (historyError) {
             console.warn("NYX could not load a conversation from the active project.", historyError);
             return "";
