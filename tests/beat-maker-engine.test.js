@@ -83,5 +83,7 @@ test("instrumental composition responds to mood and chord progression choices", 
   const cinematic=generateArrangement({bpm:100,bars:4,mood:"cinematic",progression:"cinematic"});
   assert.equal(cinematic.mood,"cinematic");
   assert.equal(cinematic.progression,"cinematic");
-  const emotionalChords=new Uint8Array(await emotional.stems[2].blob.arrayBuffer());\n  const cinematicChords=new Uint8Array(await cinematic.stems[2].blob.arrayBuffer());\n  assert.notDeepEqual(emotionalChords,cinematicChords);
+  const emotionalChords=new Uint8Array(await emotional.stems[2].blob.arrayBuffer());
+  const cinematicChords=new Uint8Array(await cinematic.stems[2].blob.arrayBuffer());
+  assert.notDeepEqual(emotionalChords,cinematicChords);
 });
