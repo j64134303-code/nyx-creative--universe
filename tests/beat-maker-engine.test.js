@@ -101,3 +101,14 @@ test("custom 16-step patterns replace genre defaults for beat and arrangement re
   const customArrangement=generateArrangement({genre:"hip-hop",bpm:100,bars:4,patterns:custom});
   assert.equal(customArrangement.stems.length,4);
 });
+
+
+test("imported drum one-shots replace synthesized layers in rendered audio", () => {
+  const patterns={kick:Array(16).fill(false),snare:Array(16).fill(false),hat:Array(16).fill(false)};
+  patterns.kick[0]=true;
+  const sampleKit={kick:{samples:new Float32Array([.7,.6,.5,.4,.3,.2,.1]),sampleRate:44100,name:"user-kick.wav"}};
+  const result=generateBeat({genre:"hip-hop",bpm:100,bars:1,patterns,variation:false,humanize:0,sampleKit});
+  assert.deepEqual(result.customSampleLayers.map(item=>item.layer),["kick"]);
+  assert.equal(result.customSampleLayers[0].name,"user-kick.wav");
+  assert.ok(result.samples[0]>.3);
+});
