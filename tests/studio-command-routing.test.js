@@ -271,6 +271,15 @@ test("Animation Studio honours planner duration in the actual WebM recording and
 });
 
 
+test("NYX CORE understands the expanded Music and Beat Making controls in plain language",()=>{
+ assert.match(core,/For Music operations, use create_beat for beat production/);
+ assert.match(core,/genre, bpm, bars, swing, key, scale, kit/);
+ assert.match(core,/mood \(emotional, cinematic, uplifting, dark, soulful, energetic or dreamy\)/);
+ assert.match(core,/progression \(emotional, cinematic, uplifting, dark, soulful, amapiano, classic or tension\)/);
+ assert.match(core,/mastering \(clean, punch, warm, cinematic or wide\)/);
+ assert.match(core,/Never create a separate Audio operation just to export Music stems/);
+});
+ 
 test("Music chat can request a real instrumental mix and separate saved stems",()=>{
  const music=readFileSync(new URL("../src/studios/BeatMakerWorkspace.jsx",import.meta.url),"utf8");
  const engine=readFileSync(new URL("../src/studios/BeatMakerEngine.js",import.meta.url),"utf8");
