@@ -147,10 +147,14 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    return;
   }
   const next={title:String(p.title||title),mode:String(p.mode||p.gameMode||mode),instructions:String(p.instructions||p.mechanics||instructions),difficulty:String(p.difficulty||difficulty),playerColor,goalColor,localPlayers:Number(p.localPlayerCount??localPlayerCount)||1};
-  const creatorBrief=String(p.brief||p.prompt||p.idea||p.request||p.concept||p.description||p.story||p.mechanics||p.theme||next.instructions);
-  const explicitPlatformer=/\b(platformer|platform game|side.?scrolling)\b/i.test(creatorBrief);
+  const creatorBrief=String(p.brief||p.prompt||p.idea||p.request||p.userRequest||p.gameIdea||p.concept||p.description||p.story||p.mechanics||p.theme||execution.userMessage||execution.message||execution.request||execution.plan?.request||execution.plan?.brief||next.instructions);
+  const explicitPlatformer=/\b(platformer|platform game|2d platform|platform jumper|side.?scrolling)\b/i.test(creatorBrief);
   const projectSpec=createGameProjectSpec({title:next.title,brief:creatorBrief,genres:explicitPlatformer?["platformer"]:(p.genres||p.genre),gameMode:explicitPlatformer?"platformer":(p.gameMode||p.mode),experienceType:p.experienceType,worldScale:p.worldScale,camera:p.camera,artDirection:p.artDirection,audience:p.audience,playerMode:p.playerMode,multiplayer:p.multiplayer,localPlayerCount:next.localPlayers,requires3D:p.requires3D||dimension==="3d",sceneBlueprint:(p.requires3D||dimension==="3d")?scene:null,threeDProfile,assetManifest:threeDAssetManifest,skeletons:characterRigs,features:p.features,targetPlatforms:p.targetPlatforms||p.platforms||["browser"],coreMechanics:p.mechanics,sourceUniverse:p.sourceUniverse||p.sourceTitle,sourceTitle:p.sourceTitle,sourceType:p.sourceType||p.adaptationType,sourceMaterial:p.sourceMaterial,adaptationDirection:p.adaptationDirection,gameplayIdea:p.gameplayIdea,rightsStatus:p.rightsStatus,adultGame:p.adultGame||maturityInput.adultGame,matureContent:p.matureContent,ageRating:p.ageRating||ageRating,contentDescriptors:p.contentDescriptors||maturityInput.contentDescriptors,scenes:p.maturityScenes||maturityInput.scenes,monetization:p.monetization});
   setTargetPlatforms(projectSpec.targetPlatforms);setMonetization(projectSpec.monetization||[]);const buildAssessment=assessGameBuildRequirements(projectSpec);
+  // Simple original 2D platformers are supported by NYX Canvas 2D. Keep them out
+  // of the adapter-only branch when a broad/incomplete plan adds unrelated tags.
+  const simpleBrowserPlatformer=explicitPlatformer&&projectSpec.targetPlatforms.length===1&&projectSpec.targetPlatforms.includes("browser")&&!projectSpec.multiplayer&&!projectSpec.sourceUniverse&&!/\b3d\b|first-person|third-person|open-world|large-world/i.test([creatorBrief,projectSpec.camera,projectSpec.worldScale].join(" "))&&!["massive","planetary","persistent"].includes(projectSpec.worldScale);
+  if(simpleBrowserPlatformer){buildAssessment.browser2DStarterAvailable=true;buildAssessment.requiresEngineAdapter=false;buildAssessment.adapterRequirements=[];buildAssessment.status="browser-prototype-path-available";}
   const isAdaptation=buildAssessment.browserAdaptationStarterAvailable;
   next.mode=projectSpec.gameMode;
   const validMode=GAME_MODES.some(item=>item.id===next.mode)?next.mode:mode;
