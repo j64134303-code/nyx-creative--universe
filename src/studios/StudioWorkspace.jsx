@@ -26,6 +26,7 @@ import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan, MAX_SEMANT
 import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudioWorkerState, validateStudioWorkerCompletion } from "./StudioWorkerRuntime.js";
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
 import { enforceStudioIntakeGate } from "./StudioIntakeGate.js";
+import { shouldRequireCreatorSampleReview, createCreatorSampleReview } from "./StudioReviewCheckpoint.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -357,6 +358,8 @@ export default function StudioWorkspace({
   const [filmVideoApprovalRequest, setFilmVideoApprovalRequest] = useState(null);
   const filmVideoQueueAssetsRef = useRef({});
   const [studioExecution, setStudioExecution] = useState(null);
+  const [creatorSampleReview, setCreatorSampleReview] = useState(null);
+  const [creatorSampleFeedback, setCreatorSampleFeedback] = useState("");
   const [songProducerPinnedExecution, setSongProducerPinnedExecution] = useState(null);
   const studioExecutionQueueRef = useRef(null);
   const activeStudioOperationRef = useRef(null);
