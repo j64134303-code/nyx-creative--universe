@@ -944,6 +944,7 @@ test("conversation intent is passed into every studio planner as live workflow c
 test("Song Producer stays mounted after the specialist queue clears so Suno connection remains accessible",()=>{
  assert.match(workspace,/const \[songProducerPinnedExecution, setSongProducerPinnedExecution\] = useState\(null\)/);
  assert.match(workspace,/setSongProducerPinnedExecution\(mountedExecution\)/);
+ assert.match(workspace,/if \(\["produce_song", "write_song", "create_lyrics"\]\.includes\(operation\.operation\)\)/);
  assert.match(workspace,/songProducerPinnedExecution && <section className="nyx-pinned-song-producer"/);
  assert.match(workspace,/<SongProducerWorkspace[\s\S]*?execution=\{\{\.\.\.songProducerPinnedExecution, studioId: "music"\}\}/);
  assert.match(workspace,/onClick=\{\(\) => setSongProducerPinnedExecution\(null\)\}/);
