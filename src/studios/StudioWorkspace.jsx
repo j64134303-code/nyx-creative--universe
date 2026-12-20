@@ -2422,16 +2422,8 @@ export default function StudioWorkspace({
           /lyric|song/i.test(String(item?.type || "") + " " + String(item?.title || "")) &&
           [item?.content, item?.text, item?.markdown, item?.body].some(value => typeof value === "string" && value.trim())
         );
-        const lyricParameters = lyricOperation?.parameters || {};
-        let lyrics = [
-          lyricParameters.lyrics, lyricParameters.content, lyricParameters.script,
-          lyricDeliverable?.content, lyricDeliverable?.text, lyricDeliverable?.markdown, lyricDeliverable?.body,
-          /(?:\\[?verse\\s*1|\\bchorus\\b|\\bbridge\\b)/i.test(String(output?.response || "")) ? output.response : ""
-        ].find(value => typeof value === "string" && value.trim()) || "";
-
-        // Ask the creator for genre, subject, mood, language and vocal direction
-        // before writing lyrics. The Song Producer collects that brief first.
-        lyrics = "";
+        // Song preferences must be confirmed before NYX writes any lyrics.
+        const lyrics = "";
         {
           const parameters = lyricOperation?.parameters || {};
           const songOperation = {
