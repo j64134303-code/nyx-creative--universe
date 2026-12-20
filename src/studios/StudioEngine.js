@@ -533,14 +533,21 @@ export async function createStudioConversation({
 
 export async function listStudioMessages(conversationId) {
   await requireStudioUser();
-  const { data, error } = await supabase
-    .from("nyx_messages")
-    .select("id, role, content, metadata, created_at")
-    .eq("conversation_id", conversationId)
-    .order("created_at", { ascending: true })
-    .limit(500);
-  if (error) throw new Error("NYX could not load this conversation's history.");
-  return Promise.all((data || []).map(async item => {
+  const messages = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("nyx_messages")
+      .select("id, role, content, metadata, created_at")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw new Error("NYX could not load this conversation's history.");
+    const page = Array.isArray(data) ? data : [];
+    messages.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return Promise.all(messages.map(async item => {
     const metadata = item.metadata || {};
     const attachments = await Promise.all((metadata.attachments || []).map(async file => {
       if (!file?.path) return file;
