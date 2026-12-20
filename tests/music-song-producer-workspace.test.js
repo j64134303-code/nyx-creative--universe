@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { STUDIO_OPERATION_REGISTRY } from "../supabase/functions/nyx-core/studio-operation-registry.js";
 
 const workspace = readFileSync(new URL("../src/studios/SongProducerWorkspace.jsx", import.meta.url), "utf8");
 const planner = readFileSync(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
@@ -41,7 +42,8 @@ test("complete-song requests route to the registered producer and carry complete
   assert.match(planner, /produce_song/);
   assert.match(planner, /parameters\.lyrics/);
   assert.match(planner, /official Suno MCP/);
-  assert.match(routes, /"produce_song"/);
+  assert.ok(routes.includes("STUDIO_OPERATION_REGISTRY.music.operations"));
+  assert.ok(STUDIO_OPERATION_REGISTRY.music.operations.includes("produce_song"));
   assert.match(worker, /finished-song-mix-wav/);
   assert.match(worker, /song-vocal-recording/);
   assert.match(worker, /song-lyrics-document/);
