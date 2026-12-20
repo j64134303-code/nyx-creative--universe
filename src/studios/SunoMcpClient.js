@@ -210,7 +210,8 @@ export async function waitForSunoSongs(client, ids) {
   if (missing.length) throw new Error("NYX cannot safely wait for Suno because required fields are not mapped: " + missing.join(", ") + ".");
   const waited = unpackSunoToolResult(await client.callTool({ name: waitTool.name, arguments: args }));
   const rawSongs = waited.clips || waited.songs || waited.results || waited.items ||
-    (Array.isArray(waited) ? waited : []);
+    waited.data?.clips || waited.data?.songs ||
+    (Array.isArray(waited) ? waited : (waited.song_url || waited.songUrl || waited.audio_url ? [waited] : []));
   const songs = Array.isArray(rawSongs) ? rawSongs : Object.values(rawSongs || {});
   return { waited, songs };
 }
@@ -237,8 +238,9 @@ export async function generateSunoSong(client, { title, lyrics, style, durationS
   if (missing.length) throw new Error("NYX cannot safely call Suno because required fields are not mapped: " + missing.join(", ") + ".");
 
   const created = unpackSunoToolResult(await client.callTool({ name: createTool.name, arguments: args }));
-  const rawIds = created.clip_ids || created.clipIds || created.ids ||
-    (Array.isArray(created.clips) ? created.clips.map(clip => clip.id || clip.clip_id).filter(Boolean) : []);
+  const creationData = created.data || created.result || created;
+  const rawIds = creationData.clip_ids || creationData.clipIds || creationData.ids ||
+    (Array.isArray(creationData.clips) ? creationData.clips.map(clip => clip.id || clip.clip_id).filter(Boolean) : []);
   const ids = Array.isArray(rawIds) ? rawIds : [rawIds].filter(Boolean);
   if (!ids.length) throw new Error("Suno accepted the request but did not return song IDs. Check your Suno library before retrying.");
 
