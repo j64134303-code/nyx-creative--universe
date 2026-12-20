@@ -61,6 +61,13 @@ test("dependent Audio and Animation operations receive saved upstream asset IDs"
 import { confirmStudioAssetHandoff } from "../src/studios/StudioAssetHandoff.js";
 
 
+test("Games preserves an explicit platformer request even if the planner supplies a generic mode", async () => {
+  const games = await read("../src/studios/GameProductionWorkspace.jsx");
+  assert.match(games, /const explicitPlatformer=\/\\b\(platformer\|platform game\|side\.\?scrolling\)\\b\/i\.test\(creatorBrief\)/);
+  assert.match(games, /genres:explicitPlatformer\?\["platformer"\]:\(p\.genres\|\|p\.genre\)/);
+  assert.match(games, /gameMode:explicitPlatformer\?"platformer":\(p\.gameMode\|\|p\.mode\)/);
+});
+
 test("Games keeps one production operation open while all of its deliverables are registered", async () => {
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(workspace, /requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research", "games"\]\.includes\(operation\.studioId\)/);
