@@ -2389,7 +2389,7 @@ export default function StudioWorkspace({
       // Route complete-song requests locally as a safe additive fallback so the
       // Music Song Producer can run without deploying the legacy planner.
       const completeSongRequest =
-        /\b(make|create|produce|generate|compose|record|sing)\b[\s\S]{0,60}\b(song|track)\b|\b(full|complete|finished|singable)\s+(song|track)\b|\b(song|track)\b[\s\S]{0,35}\b(with vocals|with singing|sung vocals)\b/i.test(String(creatorMessage || finalCreatorMessage || "")) &&
+        /\b(make|create|produce|generate|compose|record|sing|write)\b[\s\S]{0,60}\b(song|track)\b|\b(full|complete|finished|singable)\s+(song|track)\b|\b(song|track)\b[\s\S]{0,50}\b(with vocals|with singing|sung vocals|i can sing|to sing|for me to sing)\b/i.test(String(creatorMessage || finalCreatorMessage || "")) &&
         conversationalIntent?.intent !== "question" &&
         (universalMode || studioId === "music");
       const hasSongProducerOperation = plannedOperations.some(operation =>
