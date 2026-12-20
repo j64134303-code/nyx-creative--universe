@@ -91,8 +91,8 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
   const recorder = useRef(null), stream = useRef(null), chunks = useRef([]);
   const [title, setTitle] = useState("Untitled song"), [lyrics, setLyrics] = useState("");
   const [genre, setGenre] = useState("afrobeat"), [mood, setMood] = useState("emotional");
-  const [minutes, setMinutes] = useState(2.5), [backing, setBacking] = useState(null);
-  const [vocalBlob, setVocalBlob] = useState(null), [vocalName, setVocalName] = useState("");
+  const [minutes, setMinutes] = useState(2.5), [backing, setBacking] = useState(null), [backingUrl, setBackingUrl] = useState("");
+  const [vocalBlob, setVocalBlob] = useState(null), [vocalName, setVocalName] = useState(""), [savedVocal, setSavedVocal] = useState(null);
   const [analysis, setAnalysis] = useState(null), [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [status, setStatus] = useState("");
   const [mixUrl, setMixUrl] = useState(""), [vocalUrl, setVocalUrl] = useState("");
@@ -118,12 +118,12 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     const file = new File([result.blob], "nyx-song-backing-" + nextGenre + "-" + result.bpm + "bpm.wav", { type: "audio/wav" });
     const saved = await saveProjectAsset({
       projectId, studioId: "music", file, assetType: "audio",
-      metadata: { deliverableType: "instrumental-arrangement-mix-wav", title, genre: nextGenre, mood: nextMood, bpm: result.bpm, bars: result.bars, durationSeconds: result.durationSeconds, channels: 2, createdBy: "NYX Song Producer" }
+      metadata: { deliverableType: "instrumental-arrangement-mix-wav", title, genre: nextGenre, mood: nextMood, bpm: result.bpm, bars: result.bars, durationSeconds: result.durationSeconds, channels: 2, createdBy: "NYX Song Producer", studioExecutionId: execution?.id || null, studioOperation: "produce_song" }
     });
     await confirmStudioAssetHandoff(onProjectSaved, saved, execution?.id);
     const verified = await verifyProjectAudioAsset(saved);
     const registered = await confirmStudioAssetHandoff(onProjectSaved, verified, execution?.id);
-    setBacking(registered); setGenre(nextGenre); setMood(nextMood); setMinutes(target);
+    setBacking(registered); setBackingUrl(registered.signedUrl || ""); setGenre(nextGenre); setMood(nextMood); setMinutes(target);
     return registered;
   };
 
@@ -172,19 +172,21 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
   };
 
   const saveVocal = async () => {
+    if (savedVocal?.asset?.metadata?.playbackVerified === true && savedVocal.asset.signedUrl) return savedVocal;
     if (!vocalBlob || !projectId) throw new Error("Record or import a sung vocal take first.");
     const decoded = await decodeAudioBlob(vocalBlob), measured = analyseVocal(decoded);
     const extension = vocalBlob.type.includes("wav") ? ".wav" : vocalBlob.type.includes("ogg") ? ".ogg" : ".webm";
     const file = new File([vocalBlob], "nyx-song-vocal-take-" + Date.now() + extension, { type: vocalBlob.type || "audio/webm" });
     const saved = await saveProjectAsset({
       projectId, studioId: "music", file, assetType: "audio",
-      metadata: { deliverableType: "song-vocal-recording", title, sourceName: vocalName, detectedBpm: measured.detectedBpm, averagePitchHz: measured.averagePitchHz, durationSeconds: decoded.duration }
+      metadata: { deliverableType: "song-vocal-recording", title, sourceName: vocalName, detectedBpm: measured.detectedBpm, averagePitchHz: measured.averagePitchHz, durationSeconds: decoded.duration, studioExecutionId: execution?.id || null, studioOperation: "produce_song" }
     });
     await confirmStudioAssetHandoff(onProjectSaved, saved, execution?.id);
     const verified = await verifySavedAudioAsset(saved);
     const registered = await confirmStudioAssetHandoff(onProjectSaved, verified, execution?.id);
     if (registered.metadata?.playbackVerified !== true || !registered.signedUrl) throw new Error("NYX saved the vocal but could not verify playback.");
     setAnalysis(measured);
+    setSavedVocal({ asset: registered, decoded });
     if (vocalUrl) URL.revokeObjectURL(vocalUrl);
     setVocalUrl(URL.createObjectURL(vocalBlob));
     return { asset: registered, decoded };
@@ -200,6 +202,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
         backingAsset = assets.find(asset => asset.metadata?.deliverableType === "instrumental-arrangement-mix-wav" && asset.metadata?.playbackVerified === true);
       }
       if (!backingAsset?.signedUrl) throw new Error("Create and verify the backing arrangement before mixing vocals.");
+      if (backingAsset.signedUrl) setBackingUrl(backingAsset.signedUrl);
       const vocal = await saveVocal();
       const [backingResponse, vocalResponse] = await Promise.all([fetch(backingAsset.signedUrl), fetch(vocal.asset.signedUrl)]);
       if (!backingResponse.ok || !vocalResponse.ok) throw new Error("NYX could not reopen both saved audio sources.");
@@ -209,7 +212,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       const file = new File([wav], "nyx-finished-song.wav", { type: "audio/wav" });
       const saved = await saveProjectAsset({
         projectId, studioId: "music", file, assetType: "audio",
-        metadata: { deliverableType: "finished-song-mix-wav", title, genre, mood, channels: 2, sampleRate: RATE, sourceAssetIds: [backingAsset.id, vocal.asset.id], timing: "both sources aligned at project start; no timing offset", pitchCorrection: "Automatic note-by-note pitch correction is not enabled; the recorded vocal is preserved without artificial correction.", productionMethod: "OfflineAudioContext vocal-plus-instrumental stereo mix with dynamics compression" }
+        metadata: { deliverableType: "finished-song-mix-wav", title, genre, mood, channels: 2, sampleRate: RATE, sourceAssetIds: [backingAsset.id, vocal.asset.id], timing: "both sources aligned at project start; no timing offset", pitchCorrection: "Automatic note-by-note pitch correction is not enabled; the recorded vocal is preserved without artificial correction.", productionMethod: "OfflineAudioContext vocal-plus-instrumental stereo mix with dynamics compression", studioExecutionId: execution?.id || null, studioOperation: "produce_song" }
       });
       await confirmStudioAssetHandoff(onProjectSaved, saved, execution?.id);
       const verified = await verifyProjectAudioAsset(saved);
@@ -231,6 +234,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     <label>Song title<input value={title} onChange={event => setTitle(event.target.value)} /></label>
     <label>Lyrics<textarea value={lyrics} onChange={event => setLyrics(event.target.value)} placeholder="Verses, chorus and bridge…" /></label>
     <p>AI singing is not connected to NYX yet. This workspace records your own singing or imports a sung take; spoken narration is never presented as singing. Automatic note-by-note pitch correction is not enabled.</p>
+    {backingUrl && <div><p>Backing arrangement</p><audio controls preload="metadata" src={backingUrl} /></div>}
     <label>Import a sung vocal<input type="file" accept="audio/*" onChange={importVocal} /></label>
     <button type="button" disabled={busy || recording} onClick={startRecording}>Record vocal</button>
     <button type="button" disabled={!recording} onClick={() => recorder.current?.stop()}>Stop recording</button>
