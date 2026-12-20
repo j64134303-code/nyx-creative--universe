@@ -1,4 +1,4 @@
-import { mixAudioTracks } from "./AudioStudioEngine.js";
+import { mixAudioTracks, MASTERING_PRESETS } from "./AudioStudioEngine.js";
 const GROOVES = {
   "hip-hop": { kick:[0,6,8,14], snare:[4,12], hat:[0,2,4,6,8,10,12,14], bass:[0,6,8,14] },
   trap: { kick:[0,3,7,8,11,14], snare:[4,12], hat:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], bass:[0,3,7,8,11,14] },
@@ -134,7 +134,7 @@ function patternForBar(groove,bar,bars){
  if(bar%2===1&&bars>2&&!hat.includes(15))hat.push(15);
  return {kick,snare,hat};
 }
-export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,sampleRate=44100,kit="studio",humanize=0.08,variation=true,openHat=true,patterns=null}={}){
+export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,sampleRate=44100,kit="studio",humanize=0.08,variation=true,openHat=true,patterns=null,mastering="clean"}={}){
  const groove=normalizeGroovePatterns(patterns,GROOVES[genre]||GROOVES["hip-hop"]);
  const tempo=clamp(bpm,50,200),barCount=clamp(bars,1,64),swingAmount=clamp(swing,0,0.6);
  const sr=clamp(sampleRate,22050,48000),kitName=["studio","808","lofi"].includes(kit)?kit:"studio";
@@ -156,7 +156,7 @@ export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,
  const gain=clamp(master,0,1);
  let peak=0;
  for(let i=0;i<samples.length;i++){samples[i]=Math.tanh(samples[i]*gain);peak=Math.max(peak,Math.abs(samples[i]));}
- return {blob:wavBlob(samples,sr),samples,durationSeconds:duration,bpm:tempo,bars:barCount,genre,sampleRate:sr,kit:kitName,peak,variation:!!variation,humanize:humanization,channels:2};
+ const masteringName=Object.prototype.hasOwnProperty.call(MASTERING_PRESETS,mastering)?mastering:"clean";\n const rendered=mixAudioTracks([{channels:[samples],sampleRate:sr,gain:1,pan:0}],{sampleRate:sr,normalize:true,maxDurationSeconds:180,effects:masteringName});\n return {blob:rendered.blob,samples,durationSeconds:duration,bpm:tempo,bars:barCount,genre,sampleRate:sr,kit:kitName,peak,variation:!!variation,humanize:humanization,channels:2,mastering:masteringName};
 }
 export const BEAT_GENRES=Object.keys(GROOVES);
 
@@ -180,10 +180,10 @@ function addSustain(buffer,start,duration,sampleRate,frequency,volume,wave="sine
  */
 export const CHORD_PROGRESSIONS=Object.freeze({emotional:[0,5,3,4],cinematic:[0,3,4,0],uplifting:[0,4,5,3],dark:[0,5,6,4],soulful:[0,3,4,3],amapiano:[0,5,3,4],classic:[0,3,5,4],tension:[0,6,5,4]});
 export const MUSIC_MOODS=Object.freeze(["emotional","cinematic","uplifting","dark","soulful","energetic","dreamy"]);
-export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key="C",scale="minor",sampleRate=44100,kit="studio",humanize=0.08,variation=true,mood="emotional",progression="emotional",patterns=null}={}){
+export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key="C",scale="minor",sampleRate=44100,kit="studio",humanize=0.08,variation=true,mood="emotional",progression="emotional",patterns=null,mastering="clean"}={}){
  const tempo=clamp(bpm,50,200),maxBarDuration=240/tempo,maxBars=Math.max(4,Math.floor(80/maxBarDuration)),barCount=clamp(bars,4,Math.min(64,maxBars)),sr=clamp(sampleRate,22050,48000);
  const keyName=KEY_MIDI[key]!==undefined?key:"C",scaleName=SCALE_INTERVALS[scale]?scale:"minor",intervals=SCALE_INTERVALS[scaleName];
- const rhythm=generateBeat({genre,bpm:tempo,bars:barCount,swing,master:.68,sampleRate:sr,kit,humanize,variation,patterns});
+ const rhythm=generateBeat({genre,bpm:tempo,bars:barCount,swing,master:.68,sampleRate:sr,kit,humanize,variation,patterns,mastering:"clean"});
  const bass=new Float32Array(rhythm.samples.length),chords=new Float32Array(rhythm.samples.length),melody=new Float32Array(rhythm.samples.length);
  const beatSeconds=60/tempo,stepSeconds=beatSeconds/4,barSeconds=beatSeconds*4,root=KEY_MIDI[keyName];
  const progressionDegrees=CHORD_PROGRESSIONS[progression]||CHORD_PROGRESSIONS.emotional,melodySteps=[0,3,5,8,10,12,14,15],moodName=MUSIC_MOODS.includes(mood)?mood:"emotional";
@@ -218,6 +218,6 @@ export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key
   {id:"chords",label:"Chord pad",blob:wavBlob(chords,sr,-.28),channels:[chords],gain:1,pan:-.28},
   {id:"melody",label:"Melody",blob:wavBlob(melody,sr,.28),channels:[melody],gain:1,pan:.28}
  ];
- const mixed=mixAudioTracks(stems.map(stem=>({channels:stem.channels,sampleRate:sr,gain:stem.gain,pan:stem.pan,playbackRate:1})),{sampleRate:sr,normalize:true,maxDurationSeconds:180});
- return {blob:mixed.blob,stems:stems.map(({id,label,blob})=>({id,label,blob})),durationSeconds:rhythm.durationSeconds,bpm:rhythm.bpm,bars:rhythm.bars,genre,key:keyName,scale:scaleName,kit:rhythm.kit,humanize:rhythm.humanize,variation:rhythm.variation,mood:moodName,progression,sampleRate:sr,channels:2,arrangement:true};
+ const masteringName=Object.prototype.hasOwnProperty.call(MASTERING_PRESETS,mastering)?mastering:"clean";\n const mixed=mixAudioTracks(stems.map(stem=>({channels:stem.channels,sampleRate:sr,gain:stem.gain,pan:stem.pan,playbackRate:1})),{sampleRate:sr,normalize:true,maxDurationSeconds:180,effects:masteringName});
+ return {blob:mixed.blob,stems:stems.map(({id,label,blob})=>({id,label,blob})),durationSeconds:rhythm.durationSeconds,bpm:rhythm.bpm,bars:rhythm.bars,genre,key:keyName,scale:scaleName,kit:rhythm.kit,humanize:rhythm.humanize,variation:rhythm.variation,mood:moodName,progression,mastering:masteringName,sampleRate:sr,channels:2,arrangement:true};
 }
