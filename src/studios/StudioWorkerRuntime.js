@@ -104,6 +104,7 @@ export function createStudioWorkerAssignment({
             stemDeliverableType: "instrumental-arrangement-stem",
             stemIds: ["rhythm", "bass", "chords", "melody"],
             mimeType: "audio/wav",
+            channels: 2,
             minimumSizeBytes: 44
           } }
         : {})
@@ -268,6 +269,7 @@ export function validateStudioWorkerCompletion({
       Number(asset.size_bytes || 0) <= Number(requiredSet.minimumSizeBytes || 0) ||
       asset.metadata?.handoffReady !== true ||
       asset.metadata?.playbackVerified !== true ||
+      Number(asset.metadata?.channels) !== Number(requiredSet.channels || 2) ||
       asset.metadata?.artifactValidation?.valid === false ||
       !asset.signedUrl
     ).map(asset => String(asset.id));
