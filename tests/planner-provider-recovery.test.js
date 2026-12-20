@@ -93,7 +93,7 @@ test("planner executor allowlist stays identical to the twelve registered worksp
   assert.deepEqual(STUDIO_OPERATION_REGISTRY[studio].operations, STUDIO_EXECUTION_ROUTES[studio].operations, studio + " planner operations must exactly match its registered executor route");
  }
  assert.ok(core.includes('from "./studio-operation-registry.js"'));
- assert.match(core, /Object\\.entries\\(STUDIO_OPERATION_REGISTRY\\)/);
+ assert.ok(core.includes("Object.entries(STUDIO_OPERATION_REGISTRY)"));
 });
 
 test("NYX planner applies an outcome-first reasoning and execution quality workflow", async () => {
