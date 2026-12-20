@@ -324,6 +324,11 @@ export default function App() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authMessage, setAuthMessage] = useState("");
+  const [deleteDataOpen, setDeleteDataOpen] = useState(false);
+  const [deleteDataPhrase, setDeleteDataPhrase] = useState("");
+  const [deletingData, setDeletingData] = useState(false);
+  const [deleteDataError, setDeleteDataError] = useState("");
+  const [deleteDataResult, setDeleteDataResult] = useState(null);
 
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -1074,6 +1079,47 @@ export default function App() {
     }
   };
 
+  const handleDeleteAllNYXData = async () => {
+    if (deleteDataPhrase !== "DELETE" || deletingData) return;
+    setDeletingData(true);
+    setDeleteDataError("");
+    setDeleteDataResult(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("nyx-delete-my-data", {
+        body: { confirm: "DELETE_MY_NYX_DATA" }
+      });
+      if (error) {
+        let detail = error.message || "NYX data cleanup failed.";
+        try {
+          const responseBody = await error.context?.json?.();
+          detail = responseBody?.error || responseBody?.message || detail;
+        } catch {}
+        throw new Error(detail);
+      }
+      if (!data?.success) throw new Error(data?.error || "NYX did not confirm that cleanup completed.");
+
+      setConversations([]);
+      setSavedProjects([]);
+      setSavedStudioConversations([]);
+      setSavedReels([]);
+      setActiveConversation(null);
+      setActiveStudio(null);
+      setWorkspaceConversationId(null);
+      setActiveSharedProjectId("");
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem("nyx-active-project-id");
+      } catch {}
+      setDeleteDataResult(data);
+      setDeleteDataOpen(false);
+      setDeleteDataPhrase("");
+    } catch (error) {
+      setDeleteDataError(error?.message || "NYX data cleanup failed. You can retry safely.");
+    } finally {
+      setDeletingData(false);
+    }
+  };
+
   const handleSignOut = async () => {
     try {
       const { error } = await supabase.auth.signOut();
@@ -1710,6 +1756,60 @@ export default function App() {
           </div>
 
           <EngineConnectionsPanel user={user} />
+
+          {user && (
+            <section className="nyx-settings-item" style={{ display: "block", border: "1px solid rgba(248,113,113,.35)", marginTop: 20 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <Trash2 size={19} color="#f87171" />
+                <strong>Delete all NYX data</strong>
+              </div>
+              <small style={{ display: "block", marginTop: 8 }}>
+                Permanently delete all your NYX projects, conversations, messages, research, studio runs, saved files, connected TikTok credentials and game-room data. This includes Aisha and every other project. Your NYX sign-in account will remain active.
+              </small>
+              {!deleteDataOpen ? (
+                <button
+                  type="button"
+                  className="nyx-action-button"
+                  style={{ marginTop: 12, borderColor: "#f87171", color: "#fca5a5" }}
+                  onClick={() => { setDeleteDataError(""); setDeleteDataPhrase(""); setDeleteDataOpen(true); }}
+                >
+                  <Trash2 size={17} /> Delete all my NYX data
+                </button>
+              ) : (
+                <div style={{ marginTop: 14, display: "grid", gap: 10 }}>
+                  <strong style={{ color: "#fca5a5" }}>This cannot be undone.</strong>
+                  <small>Type DELETE below, then confirm. Your login account will not be deleted.</small>
+                  <input
+                    aria-label="Type DELETE to confirm"
+                    value={deleteDataPhrase}
+                    onChange={(event) => setDeleteDataPhrase(event.target.value)}
+                    placeholder="Type DELETE"
+                    autoComplete="off"
+                  />
+                  {deleteDataError && <p className="nyx-chat-error" role="alert">{deleteDataError}</p>}
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <button type="button" className="nyx-action-button" onClick={() => { setDeleteDataOpen(false); setDeleteDataPhrase(""); }} disabled={deletingData}>
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="nyx-action-button"
+                      style={{ borderColor: "#f87171", color: "#fca5a5" }}
+                      onClick={handleDeleteAllNYXData}
+                      disabled={deleteDataPhrase !== "DELETE" || deletingData}
+                    >
+                      {deletingData ? "Deleting NYX data…" : "Permanently delete everything"}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {deleteDataResult && (
+                <p role="status" style={{ marginTop: 12, color: "#86efac" }}>
+                  NYX data deletion completed. Removed {deleteDataResult.totalDatabaseRowsDeleted || 0} database records and {Object.values(deleteDataResult.storageDeleted || {}).reduce((sum, count) => sum + count, 0)} stored files. Your sign-in account remains active.
+                </p>
+              )}
+            </section>
+          )}
 
           {user && (
             <button className="nyx-action-button" onClick={handleSignOut}>
