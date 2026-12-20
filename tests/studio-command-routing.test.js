@@ -30,6 +30,13 @@ test("explicit Continue can recover one saved run from the active project after 
  assert.match(workspace,/const selectedRunRows = projectRunResolution\.status === "selected"/);
  assert.match(workspace,/allowConversationMismatch: true/);
 });
+test("Books write_text and writebook planner operations normalize to the real story-writing executor",()=>{
+ assert.equal(normalizeStudioOperationName("books","write_text"),"write_book");
+ assert.equal(normalizeStudioOperationName("books","writebook"),"write_book");
+ assert.equal(normalizeStudioOperationName("books","write_story"),"write_book");
+ assert.match(core,/writetext: "write_book"/);
+});
+
 test("misassigned story-writing operations are reassigned to Books before executor validation",()=>{
  assert.match(core,/function resolvePlannerOperationOwner\(studioId: string, operation: string\)/);
  assert.match(core,/studioId === "voice" && \["writeshortstory", "writestory", "draftstory", "createshortstory", "writebook"\]/);
