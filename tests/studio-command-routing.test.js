@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { STUDIO_EXECUTION_ROUTES, STUDIO_DOCUMENT_OPERATIONS, getStudioExecutionRoute, hasStudioExecutionOperation, isStudioDocumentOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, normalizeStudioOperations } from "../src/studios/StudioExecutionPipeline.js";
+import { STUDIO_EXECUTION_ROUTES, STUDIO_DOCUMENT_OPERATIONS, getStudioExecutionRoute, hasStudioExecutionOperation, isStudioDocumentOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, normalizeStudioOperations, prepareStudioExecutionPlan } from "../src/studios/StudioExecutionPipeline.js";
 import { STUDIO_OPERATION_REGISTRY, combineBooksStudioOperations } from "../supabase/functions/nyx-core/studio-operation-registry.js";
 
 const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
@@ -1101,4 +1101,20 @@ test("multiple Books planner actions collapse into one complete write_book workf
  assert.equal(books[0].parameters.requestedOperations.length,3);
  assert.deepEqual(books[0].dependsOn,["research"]);
  assert.equal(plan.find(item=>item.studioId==="voice").operation,"generate_voice");
+});
+
+
+test("Books combined workflow passes the actual execution-plan validator", () => {
+ const prepared = prepareStudioExecutionPlan({
+  mode:"create",
+  leadStudio:"books",
+  supportingStudios:[],
+  operations:[
+   {studioId:"books",operation:"create_outline",parameters:{title:"A New Dawn",outline:["One","Two"]},dependsOn:[]},
+   {studioId:"books",operation:"write_book",parameters:{genre:"literary fiction",characters:["Amina"]},dependsOn:[]}
+  ]
+ });
+ assert.equal(prepared.operations.filter(item=>item.studioId==="books").length,1);
+ assert.equal(prepared.operations[0].operation,"write_book");
+ assert.equal(prepared.operations[0].parameters.combinedBooksWorkflow,true);
 });
