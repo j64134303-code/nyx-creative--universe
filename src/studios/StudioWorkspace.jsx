@@ -265,6 +265,21 @@ function getStorageKey(studioId) {
   return `nyx-studio-chat-${studioId}`;
 }
 
+function isInternalTestRequest(value) {
+  const text = String(value || "").trim();
+  if (!text) return false;
+  return /\\b(?:run|perform|execute|start|do)\\s+(?:a\\s+)?(?:quick\\s+)?(?:test|smoke test|regression test|qa check)\\b/i.test(text) ||
+    /\\b(?:test|testing)\\s+(?:the|this|all|every)\\s+(?:studio|workflow|engine|executor|routing|integration|pipeline|feature|chatbox|app)\\b/i.test(text) ||
+    /\\b(?:debug|regression test|smoke test|qa test|internal test)\\b/i.test(text) ||
+    /^test(?:ing)?\\s*[:—-]/i.test(text);
+}
+
+function isInternalTestConversation(item) {
+  const context = item?.context && typeof item.context === "object" ? item.context : {};
+  if (context.internalTest === true || context.visibility === "internal") return true;
+  return /^(?:test|testing|debug|qa|smoke test|regression test)(?:\\s|[:—-]|$)/i.test(String(item?.title || "").trim());
+}
+
 function makeConversationTitle(value) {
   const cleaned = String(value || "")
     .replace(/^(hey|hello|hi)\s+nyx[,.! ]*/i, "")
@@ -1451,7 +1466,7 @@ export default function StudioWorkspace({
     setProjectConversationsLoading(true);
     setProjectConversationsError("");
     listProjectConversations({ projectId })
-      .then(items => { if (active) setProjectConversations(items); })
+      .then(items => { if (active) setProjectConversations(items.filter(item => !isInternalTestConversation(item))); })
       .catch(err => {
         if (active) {
           setProjectConversations([]);
@@ -1507,7 +1522,7 @@ export default function StudioWorkspace({
           } catch {}
         }
         const hiddenHistory = readHiddenIds(APP_HIDDEN_HISTORY_KEY);
-        let available = rows.filter(item => !hiddenHistory.has(item.id));
+        let available = rows.filter(item => !hiddenHistory.has(item.id) && !isInternalTestConversation(item));
 
         // One-time, non-destructive migration of the old browser-only chat.
         // The original localStorage copy is intentionally retained as backup.
@@ -2007,7 +2022,12 @@ export default function StudioWorkspace({
         conversationalIntent?.intent === "continue" &&
         conversationalIntent.confidence >= 0.8 &&
         !isNewSongCreationRequest;
-      let projectForRequest = projectId;
+      const internalTestRequest = isInternalTestRequest(finalCreatorMessage);
+      // Internal studio checks are transient diagnostics, not creator projects.
+      // Keep them out of existing projects and normal History while preserving
+      // the conversation for the active session and its debugging feedback.
+      let projectForRequest = internalTestRequest ? "" : projectId;
+      if (internalTestRequest) pendingProjectId = null;
       if (isNewSongCreationRequest && (studioExecutionQueueRef.current || activeStudioOperationRef.current)) {
         projectForRequest = null;
       }
@@ -2247,7 +2267,11 @@ export default function StudioWorkspace({
           projectId: projectForRequest || null,
           title: conversationType === "task" ? "New task" : "New conversation",
           conversationType,
-          context: { notes: contextDraft, routingMode: universalMode ? "universal" : "studio" }
+          context: {
+            notes: contextDraft,
+            routingMode: universalMode ? "universal" : "studio",
+            ...(internalTestRequest ? { internalTest: true, visibility: "internal" } : {})
+          }
         });
         threadId = row.id;
         activeTitle = row.title;
