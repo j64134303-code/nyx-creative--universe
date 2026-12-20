@@ -5334,7 +5334,7 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
   const compact = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
   const aliases: Record<string, Record<string, string>> = {
     research: { search: "research_web", searchweb: "research_web", conductresearch: "research_web" },
-    books: { writestory: "write_book", writebook: "write_book", writetext: "write_book" },
+    books: { writestory: "write_book", writebook: "write_book", writetext: "write_book", saveasset: "write_book", savefile: "write_book", savedocument: "write_book", saveasasset: "write_book" },
     film: { writescreenplay: "develop_script", qualitycheck: "quality_check", assembletimeline: "create_timeline", editvideo: "render_video" },
     voice: { synthesizespeech: "generate_voice", synthesizevoice: "generate_voice", generatenarration: "generate_voice" },
     music: {
@@ -6591,6 +6591,12 @@ function resolvePlannerOperationOwner(studioId: string, operation: string): { st
   // mistakenly labels the action as a Voice task. Voice only narrates the
   // saved/approved text in a separate generate_voice operation.
   if (studioId === "voice" && ["writeshortstory", "writestory", "draftstory", "createshortstory", "writebook"].includes(compact)) {
+    return { studioId: "books", operation: "write_book" };
+  }
+  // Some planner variants describe the manuscript deliverable as a save action.
+  // Books owns persistence inside write_book, so normalize these labels to the
+  // real writing executor instead of dispatching a nonexistent save executor.
+  if (studioId === "books" && ["saveasset", "savefile", "savedocument", "saveasasset"].includes(compact)) {
     return { studioId: "books", operation: "write_book" };
   }
   return { studioId, operation: normalizeNYXPlannerOperationName(studioId, operation) };
