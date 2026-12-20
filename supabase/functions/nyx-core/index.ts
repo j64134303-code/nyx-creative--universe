@@ -5376,7 +5376,10 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
       [/(character).*(bible|profile|sheet|backstory)/, "create_character_bible"]
     ],
     games: [
-      [/(create|build|develop|make|prototype).*(game|playable)/, "create_game"],
+      // Planner models sometimes compress a genre brief into an operation-like
+      // string (for example, create__imple_2d_platformer). Resolve the genre
+      // term to the real game builder instead of rejecting a valid game brief.
+      [/(create|build|develop|make|prototype).*(game|playable|platformer|puzzle|rpg|role playing|adventure|racing|simulation|strategy|shooter|runner|sandbox|arcade)/, "create_game"],
       [/(create|build|design).*(level|map|world)/, "create_level"],
       [/(implement|build|code).*(mechanic|system|gameplay)/, "implement_mechanics"],
       [/(test|playtest|debug).*(game|level)/, "test_game"]
