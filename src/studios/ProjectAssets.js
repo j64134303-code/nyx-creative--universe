@@ -280,7 +280,10 @@ export async function verifyProjectAudioAsset(asset) {
     playbackVerified: true,
     playbackVerification: "stored-wav-object-header-checked-and-browser-audio-decoded",
     playbackVerifiedAt: new Date().toISOString(),
-    playbackVerifiedBytes: 44,\n    channels,\n    sampleRate,\n    bitsPerSample,
+    playbackVerifiedBytes: 44,
+    channels,
+    sampleRate,
+    bitsPerSample,
     playbackDurationSeconds: durationSeconds
   };
   const { data: updated, error: updateError } = await supabase
