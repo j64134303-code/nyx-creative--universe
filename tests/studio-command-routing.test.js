@@ -997,3 +997,12 @@ test("Books planner maps generic write_text action to the registered story-writi
  assert.match(core,/books: \{ writestory: "write_book", writebook: "write_book", writetext: "write_book" \}/);
  assert.match(core,/books: new Set\(\["write_book", "write_chapter", "revise_manuscript", "edit_manuscript", "format_ebook", "create_cover_brief", "create_document"\]\)/);
 });
+
+
+test("redundant Books save steps are removed when the manuscript writer already saves its deliverable",()=>{
+  const core = readFileSync(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+  assert.match(core,/Books writing operations persist their completed manuscript through the/);
+  assert.match(core,/const hasBooksWriter = operations\.some\(operation =>/);
+  assert.match(core,/const isBooksSaveStep = studioId === "books" && action\.includes\("save"\)/);
+  assert.match(core,/plan\.operations = operations/);
+});
