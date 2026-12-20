@@ -14,6 +14,11 @@ test("NYX exposes exactly twelve unique studios", () => {
   assert.deepEqual([...ids].sort(), [...expectedIds].sort());
 });
 
+test("Books and Voice registry labels match the official NYX studio names", () => {
+  assert.equal(getStudio("books")?.name, "Books & Writing");
+  assert.equal(getStudio("voice")?.name, "Storytelling & Voice");
+});
+
 test("every studio has a usable identity and capabilities", () => {
   for (const studio of STUDIO_REGISTRY) {
     assert.ok(studio.name?.trim(), studio.id + " needs a name");
