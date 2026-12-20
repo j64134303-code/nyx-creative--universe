@@ -149,7 +149,8 @@ test("song-writing requests are routed to Song Producer, never the generic docum
  assert.equal(isStudioDocumentOperation({studioId:"music",operation:"write_song"}),false);
  assert.equal(isStudioDocumentOperation({studioId:"music",operation:"create_lyrics"}),false);
  assert.match(workspace,/\["produce_song", "write_song", "create_lyrics"\]\.includes\(item\.operation\)/);
- assert.match(workspace,/lyrics\\.trim\\(\\)\\s*\\?/);\n assert.match(workspace,/NYX has opened Music Studio.s Song Producer/);
+ assert.match(workspace,/lyrics\.trim\(\)\s*\?/);
+ assert.match(workspace,/NYX has opened Music Studio.s Song Producer/);
  assert.match(producer,/\["produce_song", "write_song", "create_lyrics"\]\.includes\(item\.operation\)/);
  assert.match(producer,/NYX has not supplied complete lyrics yet/);
 });
