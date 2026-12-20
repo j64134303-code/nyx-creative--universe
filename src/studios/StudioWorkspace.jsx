@@ -1399,7 +1399,7 @@ export default function StudioWorkspace({
           // previously selected project: its clips, overlays and audio are
           // valid only when the creator explicitly reopens that project.
           try { localStorage.removeItem("nyx-active-project-id"); } catch {}
-          setProjects(items.filter(item => !readHiddenIds(APP_HIDDEN_PROJECTS_KEY).has(item.id)));
+          setProjects(items);
           setProjectId("");
           return;
         }
@@ -1413,8 +1413,8 @@ export default function StudioWorkspace({
             localStorage.removeItem("nyx-app-project-reset-v1");
           } catch {}
         }
-        const hiddenProjects = readHiddenIds(APP_HIDDEN_PROJECTS_KEY);
-        setProjects(items.filter(item => !hiddenProjects.has(item.id)));
+        // Database-owned projects must never disappear because of stale local hidden IDs.
+        setProjects(items);
 
         // Restore only an explicitly selected project. Never infer a project
         // from which one happens to contain the most media: that mixed tests
@@ -4539,7 +4539,6 @@ export default function StudioWorkspace({
               )}
             </> : studioMenuSection === "projects" ? <>
               <button type="button" className="nyx-history-new" onClick={handleCreateProject} disabled={projectsLoading || threadLoading || loading}>＋ New project</button>
-              <button type="button" className="nyx-history-task" onClick={() => { if (!window.confirm("Clear the Projects shown in this app? Supabase records and files will remain untouched.")) return; hideIdsInApp(APP_HIDDEN_PROJECTS_KEY, projects.map(item => item.id)); setProjects([]); setProjectId(""); setProjectAssets([]); try { localStorage.removeItem("nyx-active-project-id"); } catch {} }} disabled={!projects.length}>Clear app Projects</button>
               <div className="nyx-history-label">MAJOR PROJECTS · {projects.length}</div>
               {projectsLoading && <span className="nyx-thread-meta">Loading projects...</span>}
               {!projectsLoading && projects.length === 0 && <span className="nyx-thread-meta">No saved projects yet.</span>}
