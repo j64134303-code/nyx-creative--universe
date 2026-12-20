@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateArrangement, generateBeat } from "../src/studios/BeatMakerEngine.js";
+import { mixAudioTracks } from "../src/studios/AudioStudioEngine.js";
 
 function readHeader(blob){
  return blob.arrayBuffer().then(buffer=>({bytes:new Uint8Array(buffer),view:new DataView(buffer)}));
@@ -40,4 +41,19 @@ test("existing beat generation remains compatible and exposes source samples",()
  assert.equal(result.blob.type,"audio/wav");
  assert.ok(result.samples instanceof Float32Array);
  assert.equal(result.bars,4);
+});
+
+
+test("instrument mixer preserves center pan and applies per-track level and stereo placement", async()=>{
+ const samples=new Float32Array(2205).fill(.2);
+ const centered=mixAudioTracks([{channels:[samples],sampleRate:22050,gain:1,pan:0}],{sampleRate:22050});
+ const left=mixAudioTracks([{channels:[samples],sampleRate:22050,gain:1,pan:-1}],{sampleRate:22050});
+ const centerBytes=new Uint8Array(await centered.blob.arrayBuffer());
+ const leftBytes=new Uint8Array(await left.blob.arrayBuffer());
+ const centerView=new DataView(centerBytes.buffer),leftView=new DataView(leftBytes.buffer);
+ assert.ok(Math.abs(centerView.getInt16(44,true)-centerView.getInt16(46,true))<=1);
+ assert.ok(Math.abs(leftView.getInt16(44,true))>Math.abs(leftView.getInt16(46,true))*100);
+ const mixed=generateArrangement({bars:4,trackMix:{rhythm:{gain:.4,pan:-.5},bass:{gain:.8,pan:0},chords:{gain:.7,pan:-.2},melody:{gain:.6,pan:.5}}});
+ assert.equal(mixed.trackMix.rhythm.gain,.4);
+ assert.equal(mixed.trackMix.rhythm.pan,-.5);
 });
