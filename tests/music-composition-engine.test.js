@@ -23,9 +23,13 @@ test("explicit tempo and duration override automatic defaults", () => {
   assert.equal(plan.timeSignature, "4/4");
 });
 
-test("long song section map never exceeds the planned number of bars", () => {
+test("duration requests are honestly capped to the current three-minute renderer limit", () => {
   for (const targetMinutes of [3, 4, 5, 6, 8]) {
     const plan = createMusicTimingPlan({ genre: "pop", targetMinutes });
+    assert.ok(plan.seconds <= 180);
+    assert.ok(plan.bars >= 1 && plan.bars <= 64);
     assert.ok(plan.sections.reduce((sum, section) => sum + section.bars, 0) <= plan.bars);
   }
+  const threeMinutePlan = createMusicTimingPlan({ genre: "pop", targetMinutes: 3 });
+  assert.ok(threeMinutePlan.seconds > 120);
 });
