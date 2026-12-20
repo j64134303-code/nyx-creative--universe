@@ -3214,3 +3214,14 @@ test("project asset ownership checks retry transient visibility failures and pre
   assert.match(assets, /Database check:/);
   assert.match(assets, /No file was uploaded/);
 });
+
+
+test("saved project asset handoff retries transient signed-URL failures before failing the stage", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  const refresh = workspace.slice(workspace.indexOf("let signedUrl = contractAsset.signedUrl"), workspace.indexOf("refreshedAssetRecord = { ...contractAsset, signedUrl }"));
+  assert.match(refresh, /for \(let attempt = 0; attempt < 3 && !signedUrl; attempt \+= 1\)/);
+  assert.match(refresh, /createSignedUrl\(contractAsset\.storage_path, 60 \* 10\)/);
+  assert.match(refresh, /abort\|network\|fetch\|timeout\|connection/);
+  assert.match(refresh, /setTimeout\(resolve, 250 \* \(attempt \+ 1\)\)/);
+  assert.match(refresh, /lastSignError/);
+});
