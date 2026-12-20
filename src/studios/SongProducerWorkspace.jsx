@@ -162,7 +162,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       cleanLyrics,
       "",
       "## Production note",
-      "Lyrics saved by NYX Song Producer. Vocal performance and finished mix are stored as separate verified project assets."
+      "Lyrics saved by NYX Song Producer. The sung result is saved as a verified NYX audio file or a verified external Suno song reference."
     ].join("\n");
     const file = new File([document], safeTitle + "-lyrics.md", { type: "text/markdown" });
     const asset = await saveProjectAsset({
