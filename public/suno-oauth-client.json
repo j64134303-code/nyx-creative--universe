@@ -1,0 +1,16 @@
+{
+  "client_id": "https://nyx-creative--universe.pages.dev/suno-oauth-client.json",
+  "client_name": "NYX Creative Universe",
+  "application_type": "web",
+  "redirect_uris": [
+    "https://nyx-creative--universe.pages.dev/suno-callback.html"
+  ],
+  "grant_types": [
+    "authorization_code",
+    "refresh_token"
+  ],
+  "response_types": [
+    "code"
+  ],
+  "token_endpoint_auth_method": "none"
+}
