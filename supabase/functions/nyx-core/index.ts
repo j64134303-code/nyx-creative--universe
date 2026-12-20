@@ -5334,7 +5334,7 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
   const compact = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
   const aliases: Record<string, Record<string, string>> = {
     research: { search: "research_web", searchweb: "research_web", conductresearch: "research_web" },
-    books: { writestory: "write_book", writebook: "write_book" },
+    books: { writestory: "write_book", writebook: "write_book", writetext: "write_book" },
     film: { writescreenplay: "develop_script", qualitycheck: "quality_check", assembletimeline: "create_timeline", editvideo: "render_video" },
     voice: { synthesizespeech: "generate_voice", synthesizevoice: "generate_voice", generatenarration: "generate_voice" },
     music: {
