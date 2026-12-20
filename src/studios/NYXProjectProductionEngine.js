@@ -13,7 +13,7 @@ export const NYX_PROJECT_TYPES = Object.freeze({
   audiobook: { family: "publishing_audio", continuity: true, deliverables: ["narration_scripts", "chapter_audio", "assembled_audiobook"] },
   game: { family: "interactive", continuity: true, deliverables: ["game_design", "playable_build", "test_report"] },
   marketing_campaign: { family: "marketing", continuity: true, deliverables: ["campaign_strategy", "creative_assets", "content_calendar", "measurement_plan"] },
-  music: { family: "music", continuity: true, deliverables: ["composition", "arrangement", "mix", "stems"] },
+  music: { family: "music", continuity: true, deliverables: ["lyrics", "composition", "arrangement", "vocal_take", "finished_song_mix", "stems"] },
   voice: { family: "voice", continuity: true, deliverables: ["voice_direction", "narration_script", "voice_performance"] },
   audio_production: { family: "sound_design", continuity: true, deliverables: ["sound_design_brief", "source_recordings", "sound_mix", "source_attribution"] },
   character: { family: "character_design", continuity: true, deliverables: ["character_bible", "identity_reference", "canon_manifest"] },
