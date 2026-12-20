@@ -1,3 +1,5 @@
+import { STUDIO_OPERATION_REGISTRY, STUDIO_OPERATION_ALIASES } from "../../supabase/functions/nyx-core/studio-operation-registry.js";
+
 const DEFAULT_STUDIO_OPERATION_ORDER = [
   "characters", "books", "voice", "music", "audio",
   "animation", "comedy", "games", "audiobooks", "marketing",
@@ -90,17 +92,6 @@ export function orderStudioOperations(operations, preferredOrder = DEFAULT_STUDI
 }
 
 
-
-const STUDIO_OPERATION_ALIASES = Object.freeze({
-  research: { search: "research_web" },
-  books: { writestory: "write_book", writebook: "write_book", writetext: "write_book", saveasset: "write_book", savefile: "write_book", savedocument: "write_book", saveasasset: "write_book" },
-  film: { writescreenplay: "develop_script", qualitycheck: "quality_check", assembletimeline: "create_timeline", editvideo: "render_video" },
-  voice: { synthesizespeech: "generate_voice", synthesizevoice: "generate_voice", generatenarration: "generate_voice", narratetext: "generate_voice", narrate: "generate_voice", readtext: "generate_voice" },
-  music: { composemusic: "create_beat" },
-  audio: { generatesoundeffects: "create_sound_effect", searchaudio: "create_sound_effect", mixaudio: "mix_audio", mixtracks: "mix_audio" },
-  animation: { animatestoryboard: "create_animation" },
-  marketing: { createcampaign: "create_campaign" }
-});
 
 export function normalizeStudioOperationName(studioId, operation) {
   const raw = String(operation || "").trim();
@@ -296,73 +287,73 @@ export const STUDIO_EXECUTION_ROUTES = Object.freeze({
     component: "FilmTimelineEditor",
     engineModule: "FilmProceduralVisuals.js + FilmAudioComposer.js",
     executionMode: "lead-editor",
-    operations: ["create_timeline", "render_video", "generate_video", "edit_timeline", "develop_script", "create_storyboard", "create_document"]
+    operations: STUDIO_OPERATION_REGISTRY.film.operations
   },
   music: {
     component: "BeatMakerWorkspace",
     engineModule: "BeatMakerEngine.js + SongProducerWorkspace.jsx",
     executionMode: "local-audio-render",
-    operations: ["create_beat", "produce_song", "write_song", "create_lyrics", "create_document"]
+    operations: STUDIO_OPERATION_REGISTRY.music.operations
   },
   books: {
     component: "BookProductionWorkspace",
     engineModule: "BookStudioEngine.js + NYX CORE specialist writing",
     executionMode: "specialist-content-and-export",
-    operations: ["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript", "create_cover_brief", "create_document"]
+    operations: STUDIO_OPERATION_REGISTRY.books.operations
   },
   voice: {
     component: "VoiceProductionWorkspace",
     engineModule: "NYX CORE film_narration / Groq Orpheus",
     executionMode: "speech-render",
-    operations: ["generate_voice", "direct_performance", "create_document"]
+    operations: STUDIO_OPERATION_REGISTRY.voice.operations
   },
   games: {
     component: "GameProductionWorkspace",
     engineModule: "GameStudioEngine.js",
     executionMode: "html5-game-build",
-    operations: ["create_document", "create_game", "create_level", "implement_mechanics", "test_game"]
+    operations: STUDIO_OPERATION_REGISTRY.games.operations
   },
   marketing: {
     component: "MarketingProductionWorkspace",
     engineModule: "NYX CORE specialist executor create_campaign + MarketingProductionWorkspace campaign export",
     executionMode: "specialist-content-and-export",
-    operations: ["create_campaign", "create_content_calendar", "write_ad_copy", "create_brand_asset_brief", "create_document"]
+    operations: STUDIO_OPERATION_REGISTRY.marketing.operations
   },
   characters: {
     component: "CharacterCreationEngine",
     engineModule: "CharacterCreationEngine.js -> NYX CORE character_generate_image / Cloudflare Workers AI",
     executionMode: "image-render",
-    operations: ["generate_character", "create_character_bible", "create_document"]
+    operations: STUDIO_OPERATION_REGISTRY.characters.operations
   },
   audio: {
     component: "AudioProductionWorkspace",
     engineModule: "AudioStudioEngine.js",
     executionMode: "local-audio-render-and-mix",
-    operations: ["create_sound_effect", "mix_audio"]
+    operations: STUDIO_OPERATION_REGISTRY.audio.operations
   },
   animation: {
     component: "AnimationProductionWorkspace",
     engineModule: "AnimationStudioEngine.js + Animation3DEngine.js (WebGL)",
     executionMode: "2d-3d-canvas-animation-record",
-    operations: ["create_animation", "create_storyboard", "create_document"]
+    operations: STUDIO_OPERATION_REGISTRY.animation.operations
   },
   comedy: {
     component: "ComedyProductionWorkspace",
     engineModule: "NYX CORE specialist executor write_comedy_scene + ComedyProductionWorkspace script export",
     executionMode: "specialist-content-and-export",
-    operations: ["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy", "create_document"]
+    operations: STUDIO_OPERATION_REGISTRY.comedy.operations
   },
   audiobooks: {
     component: "AudiobookProductionWorkspace",
     engineModule: "AudiobookStudioEngine.js + NYX CORE film_narration / Groq Orpheus",
     executionMode: "chapter-speech-and-assembly",
-    operations: ["create_document", "narrate_chapter", "assemble_audiobook"]
+    operations: STUDIO_OPERATION_REGISTRY.audiobooks.operations
   },
   research: {
     component: "ResearchProductionWorkspace",
     engineModule: "NYX CORE research_web actions + ProjectAssets.js",
     executionMode: "live-research-and-verified-import",
-    operations: ["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts", "create_research_report", "create_document"]
+    operations: STUDIO_OPERATION_REGISTRY.research.operations
   }
 });
 
