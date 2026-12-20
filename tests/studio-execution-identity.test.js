@@ -262,3 +262,16 @@ test("recovery reports uncertain stages instead of silently duplicating them", a
  assert.match(workspace, /blockedOperations\?\.length/);
  assert.match(workspace, /does not repeat it automatically|does not duplicate unfinished work/);
 });
+
+
+test("internal studio checks are isolated from creator History and Projects", async () => {
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /function isInternalTestRequest\(value\)/);
+  assert.match(workspace, /context\.internalTest === true \|\| context\.visibility === "internal"/);
+  assert.match(workspace, /rows\.filter\(item => !hiddenHistory\.has\(item\.id\) && !isInternalTestConversation\(item\)\)/);
+  assert.match(workspace, /items\.filter\(item => !isInternalTestConversation\(item\)\)/);
+  assert.match(workspace, /const internalTestRequest = isInternalTestRequest\(finalCreatorMessage\)/);
+  assert.match(workspace, /let projectForRequest = internalTestRequest \? "" : projectId/);
+  assert.match(workspace, /let threadId = internalTestRequest \? null : activeConversationId/);
+  assert.match(workspace, /internalTest: true, visibility: "internal"/);
+});
