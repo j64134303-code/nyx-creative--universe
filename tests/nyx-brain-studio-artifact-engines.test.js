@@ -12,7 +12,7 @@ execFileSync("npx",["esbuild","supabase/functions/nyx-brain/studio-artifact-adap
 execFileSync("npx",["esbuild","supabase/functions/nyx-creative-audio-adapters.ts","--bundle","--format=esm","--platform=node","--outfile="+musicBundle],{stdio:"pipe"});
 execFileSync("npx",["esbuild","supabase/functions/nyx-brain/music-songwriting-adapter.ts","--bundle","--format=esm","--platform=node","--outfile="+songBundle],{stdio:"pipe"});
 const {validateArtifact,inspectPlayableGameHtml,createStudioArtifactAdapters}=await import(pathToFileURL(artifactBundle).href);
-const {renderMusicWav,createMusicCompositionAdapter}=await import(pathToFileURL(musicBundle).href);
+const {renderMusicWav,createMusicCompositionAdapter,inspectMusicSectionCoverage}=await import(pathToFileURL(musicBundle).href);
 const {createMusicSongwritingAdapter}=await import(pathToFileURL(songBundle).href);
 
 test("five document and interactive-artifact adapters register separately from voice and 3D engines",()=>{
@@ -92,4 +92,11 @@ test("Music songwriting is a real standalone executable capability with a docume
  const base={id:"song-1",studioId:"music",capabilityId:"music.songwriting",action:"write_song",objective:"Write a complete original song",inputs:{},dependsOn:[],optionalDependencyIds:[],outputContract:{kind:"document",description:"Complete song lyrics",requiredMetadata:["saved_asset","asset_id","download_reference"],requiredVerification:["storage_readback","file_integrity","download"]},approvalRequired:false,idempotencyKey:"song-1",timeoutMs:60000,retry:{maxAttempts:1,retryableErrors:[]}};
  assert.deepEqual(adapter.validate(base),{valid:true,errors:[]});
  assert.equal(adapter.validate({...base,outputContract:{...base.outputContract,kind:"audio"}}).valid,false);
+});
+
+test("Music full-song verification rejects arrangements with silent middle or final sections",()=>{
+ const complete={durationSeconds:90,events:[{startSeconds:2},{startSeconds:8},{startSeconds:35},{startSeconds:42},{startSeconds:68},{startSeconds:82}]};
+ const incomplete={durationSeconds:90,events:[{startSeconds:2},{startSeconds:8},{startSeconds:15},{startSeconds:22}]};
+ assert.deepEqual(inspectMusicSectionCoverage(complete),{passed:true,sections:[2,2,2]});
+ assert.deepEqual(inspectMusicSectionCoverage(incomplete),{passed:false,sections:[4,0,0]});
 });
