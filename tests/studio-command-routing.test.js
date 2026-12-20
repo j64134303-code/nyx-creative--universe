@@ -19,6 +19,11 @@ test("fresh universal chats do not auto-restore interrupted messages from an old
  assert.match(workspace,/if \(shouldRestorePendingMessage\) \{/);
  assert.match(workspace,/Retry remains an explicit action from that original history item/);
 });
+test("Voice narrate_text planner operations normalize to the real speech executor",()=>{
+ assert.equal(normalizeStudioOperationName("voice","narrate_text"),"generate_voice");
+ assert.equal(normalizeStudioOperationName("voice","narrate"),"generate_voice");
+ assert.match(core,/narratetext: "generate_voice"/);
+});
 test("explicit Continue can recover one saved run from the active project after reopening it",()=>{
  assert.match(workspace,/eligibleRunGroups = \[\.\.\.groupedRuns\.values\(\)\]\.filter\(runRows => hasRecoverableStudioRun\(runRows\)\)/);
  assert.match(workspace,/projectRunResolution = resolveRecoverableProjectRun\(eligibleRunGroups, requestedProjectRunTitle\)/);
