@@ -5,29 +5,33 @@ import { readFileSync } from "node:fs";
 const game = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
 const workspace = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
 
-test("test_game chat operation reopens the latest saved playable HTML project", () => {
+test("test_game chat operation reopens the latest saved playable HTML project but does not pass on reopen", () => {
   assert.match(workspace, /hasStudioExecutionOperation\(studioExecution, "games"\)/);
   assert.ok(game.includes(`"test_game"].includes(item.operation)`));
   assert.match(game, /listProjectAssets\(\{projectId,studioId:"games"\}\)/);
   assert.match(game, /deliverableType==="playable-html5-game"/);
   assert.match(game, /fetch\(savedGame\.signedUrl\)/);
   assert.match(game, /setPreviewHtml\(source\);setPreview\(true\)/);
+  assert.match(game, /NYX has not marked the test complete/);
+  assert.match(game, /setManualTestSession\(/);
   assert.match(game, /srcDoc=\{previewHtml\|\|html\}/);
-  assert.match(game, /automated gameplay assertions are not available yet/);
-  assert.match(game, /onOperationCompleted\?\.\(\{studioId:"games",operation:"test_game",executionId:execution\.id,verifiedExistingArtifact:true,verifiedAssetId:savedGame\.id\}\)/);
+  assert.match(game, /creator-attested-manual-playthrough/);
+  assert.match(game, /I played it from start to finish and it passed/);
+  assert.doesNotMatch(game, /onOperationCompleted\?\.\(\{studioId:"games",operation:"test_game",executionId:execution\.id,verifiedExistingArtifact:true,verifiedAssetId:savedGame\.id\}\)/);
   assert.match(game, /onOperationFailed\?\.\(\{studioId:"games",operation:"test_game"/);
   assert.match(workspace, /function handleStudioOperationCompleted\(result\)/);
   assert.match(workspace, /function handleStudioOperationFailed\(result\)/);
 });
 
-
-test("test_game completion proves the existing saved build instead of requiring a new upload", async () => {
- const { readFile } = await import("node:fs/promises");
- const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
- const game = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(game, /verifiedExistingArtifact:true,verifiedAssetId:savedGame\.id/);
- assert.match(workspace, /result\?\.verifiedExistingArtifact === true && result\?\.verifiedAssetId/);
- assert.match(workspace, /queue\.knownAssets \|\| \[\]/);
- assert.match(workspace, /validateStudioArtifact\(verifiedExistingArtifact, result\.studioId\)/);
- assert.match(workspace, /completionArtifacts\.map\(asset => asset\.id\)/);
+test("test_game completion requires creator-attested evidence against the existing saved build", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  const game = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(game, /verifiedExistingArtifact:true,verifiedAssetId:manualTestSession\.assetId/);
+  assert.match(workspace, /result\?\.verifiedExistingArtifact === true && result\?\.verifiedAssetId/);
+  assert.match(workspace, /queue\.knownAssets \|\| \[\]/);
+  assert.match(workspace, /validateStudioArtifact\(verifiedExistingArtifact, result\.studioId\)/);
+  assert.match(workspace, /completionArtifacts\.map\(asset => asset\.id\)/);
+  assert.match(workspace, /manualPlaytestEvidence: result\.manualPlaytestEvidence/);
+  assert.match(workspace, /operation\.operation === "test_game" \? 600000/);
 });
