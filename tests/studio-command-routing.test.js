@@ -20,6 +20,11 @@ test("fresh universal chats do not auto-restore interrupted messages from an old
  assert.match(workspace,/if \(shouldRestorePendingMessage\) \{/);
  assert.match(workspace,/Retry remains an explicit action from that original history item/);
 });
+test("NYX CORE planner maps genre-specific platformer operation text to the registered game executor",()=>{
+ assert.match(core, /platformer\|puzzle\|rpg\|role playing\|adventure\|racing/);
+ assert.match(core, /\["create_game"\]/);
+});
+
 test("Voice narrate_text planner operations normalize to the real speech executor",()=>{
  assert.equal(normalizeStudioOperationName("voice","narrate_text"),"generate_voice");
  assert.equal(normalizeStudioOperationName("voice","narrate"),"generate_voice");
