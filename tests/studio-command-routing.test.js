@@ -98,7 +98,7 @@ test("research handoffs are semantic and execute inside the requesting studio pr
  assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research"\]\.includes\(operation\.studioId\)/);
 });
 test("studio chat hands each structured operation to the workspace registered for its engine",()=>{
- assert.match(workspace,/setStudioExecution\(\{/);
+ assert.match(workspace,/const mountedExecution = \{/);\n assert.match(workspace,/setStudioExecution\(mountedExecution\)/);
  for(const [id,name] of components){
   assert.ok(workspace.includes('hasStudioExecutionOperation(studioExecution, "'+id+'")'),id+" workspace is not mounted from the shared engine registry");
   assert.match(workspace,new RegExp(name+'[\\s\\S]{0,300}execution='));
@@ -885,13 +885,13 @@ test("studio dispatch starts the owning workspace and timeout without waiting fo
  const dispatchStart=workspace.indexOf("async function dispatchNextStudioOperation()");
  const dispatchEnd=workspace.indexOf("async function handleStudioOperationCompleted",dispatchStart);
  const dispatch=workspace.slice(dispatchStart,dispatchEnd);
- const mount=dispatch.indexOf("setStudioExecution({");
+ const mount=dispatch.indexOf("const mountedExecution = {");
  const timeout=dispatch.indexOf("window.setTimeout(async () =>",mount);
  const ledger=dispatch.indexOf("void persistStudioLedger(queue, sourceOperation");
  assert.ok(mount>=0,"owning studio workspace is mounted");
  assert.ok(timeout>mount,"timeout is armed after mounting the workspace");
  assert.ok(ledger>timeout,"network-backed ledger persistence cannot gate studio startup");
- assert.doesNotMatch(dispatch.slice(mount,timeout),/await persistStudioLedger\(queue, sourceOperation/);
+ assert.match(dispatch,/setSongProducerPinnedExecution\(mountedExecution\)/);\n assert.doesNotMatch(dispatch.slice(mount,timeout),/await persistStudioLedger\(queue, sourceOperation/);
 });
 
 test("Audio fallback uses the planner's semantic intent instead of creator trigger words",()=>{
@@ -936,4 +936,13 @@ test("conversation intent is passed into every studio planner as live workflow c
  assert.match(engine,/conversationIntent = null/);
  assert.match(engine,/CURRENT CONVERSATION INTENT — INTERPRETED FROM THE CREATOR'S MESSAGE AND RECENT HISTORY/);
  assert.match(engine,/A question is read-only: answer it without creating production operations/);
+});
+
+
+test("Song Producer stays mounted after the specialist queue clears so Suno connection remains accessible",()=>{
+ assert.match(workspace,/const \[songProducerPinnedExecution, setSongProducerPinnedExecution\] = useState\(null\)/);
+ assert.match(workspace,/setSongProducerPinnedExecution\(mountedExecution\)/);
+ assert.match(workspace,/songProducerPinnedExecution && <section className="nyx-pinned-song-producer"/);
+ assert.match(workspace,/<SongProducerWorkspace[\\s\\S]*?execution=\{\{\.\.\.songProducerPinnedExecution, studioId: "music"\}\}/);
+ assert.match(workspace,/onClick=\{\(\) => setSongProducerPinnedExecution\(null\)\}/);
 });
