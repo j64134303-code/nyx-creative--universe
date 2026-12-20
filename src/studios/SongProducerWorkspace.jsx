@@ -118,7 +118,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     const file = new File([result.blob], "nyx-song-backing-" + nextGenre + "-" + result.bpm + "bpm.wav", { type: "audio/wav" });
     const saved = await saveProjectAsset({
       projectId, studioId: "music", file, assetType: "audio",
-      metadata: { deliverableType: "instrumental-arrangement-mix-wav", title, genre: nextGenre, mood: nextMood, bpm: result.bpm, bars: result.bars, durationSeconds: result.durationSeconds, channels: 2, createdBy: "NYX Song Producer", studioExecutionId: execution?.id || null, studioOperation: "produce_song" }
+      metadata: { deliverableType: "instrumental-arrangement-mix-wav", title, genre: nextGenre, mood: nextMood, bpm: result.bpm, bars: result.bars, durationSeconds: result.durationSeconds, sampleRate: result.sampleRate, channels: 2, createdBy: "NYX Song Producer", studioExecutionId: execution?.id || null, studioOperation: "produce_song" }
     });
     await confirmStudioAssetHandoff(onProjectSaved, saved, execution?.id);
     const verified = await verifyProjectAudioAsset(saved);
