@@ -1021,7 +1021,8 @@ test("Books planner maps generic write_text action to the registered story-writi
 test("Books save-action aliases resolve to the real manuscript-writing executor",()=>{
  assert.match(core,/saveasset: "write_book", savefile: "write_book", savedocument: "write_book", saveasasset: "write_book"/);
  const pipeline=readFileSync(new URL("../src/studios/StudioExecutionPipeline.js",import.meta.url),"utf8");
- assert.match(pipeline,/books: \{ writestory: "write_book", saveasset: "write_book", savefile: "write_book", savedocument: "write_book", saveasasset: "write_book" \}/);
+ assert.match(pipeline,/books: \{ writestory: "write_book",[^}]*saveasset: "write_book"[^}]*saveasasset: "write_book" \}/);
+ assert.match(pipeline,/writebook: "write_book", writetext: "write_book"/);
  assert.match(core,/studioId === "books" && \["saveasset", "savefile", "savedocument", "saveasasset"\]\.includes\(compact\)/);
 });
 
