@@ -210,14 +210,14 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     const file = new File([vocalBlob], "nyx-song-vocal-take-" + Date.now() + extension, { type: vocalBlob.type || "audio/webm" });
     const saved = await saveProjectAsset({
       projectId, studioId: "music", file, assetType: "audio",
-      metadata: { deliverableType: "song-vocal-recording", title, sourceName: vocalName, detectedBpm: measured.detectedBpm, averagePitchHz: measured.averagePitchHz, durationSeconds: decoded.duration, sampleRate: decoded.sampleRate, studioExecutionId: execution?.id || null, studioOperation: "produce_song" }
+      metadata: { deliverableType: "song-vocal-recording", title, sourceName: vocalName, detectedBpm: measured.detectedBpm, averagePitchHz: measured.averagePitchHz, durationSeconds: decoded.duration, analysisSampleRate: decoded.sampleRate, studioExecutionId: execution?.id || null, studioOperation: "produce_song" }
     });
     await confirmStudioAssetHandoff(onProjectSaved, saved, execution?.id);
     const verified = await verifySavedAudioAsset(saved);
     const registered = await confirmStudioAssetHandoff(onProjectSaved, verified, execution?.id);
     if (registered.metadata?.playbackVerified !== true || !registered.signedUrl) throw new Error("NYX saved the vocal but could not verify playback.");
     setAnalysis(measured);
-    setSavedVocal({ asset: registered, decoded });
+    setSavedVocal({ asset: registered });
     if (vocalUrl) URL.revokeObjectURL(vocalUrl);
     setVocalUrl(URL.createObjectURL(vocalBlob));
     return { asset: registered };
