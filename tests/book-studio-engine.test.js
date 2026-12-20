@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
-  normalizeBook, validateBook, bookToMarkdown, bookToEpubEntries,
+  analyzeBookContinuity, normalizeBook, validateBook, bookToMarkdown, bookToEpubEntries,
   buildBookEpub, buildBookText
 } from "../src/studios/BookStudioEngine.js";
 
@@ -16,6 +16,20 @@ const sample = {
     { title: "The Return", content: "A final chapter." }
   ]
 };
+
+test("continuity review detects duplicate chapter titles and repeated paragraphs", () => {
+  const report = analyzeBookContinuity({
+    title: "Continuity", author: "Writer",
+    chapters: [
+      { title: "Arrival", content: "A repeated paragraph.\\n\\nA new paragraph with enough words to make the chapter longer than forty words. This sentence adds more detail for the test. Another sentence keeps the chapter comfortably above the short chapter threshold." },
+      { title: "arrival", content: "A repeated paragraph.\\n\\nThis is another chapter with sufficient text and more detail. It continues the scene with additional words so it is not flagged as unusually short." }
+    ]
+  });
+  assert.ok(report.findings.some(item => item.code === "duplicate_chapter_title"));
+  assert.ok(report.findings.some(item => item.code === "repeated_paragraph"));
+  assert.equal(report.chapterCount, 2);
+  assert.ok(report.wordCount > 40);
+});
 
 test("book validation requires author and meaningful chapter content", () => {
   assert.equal(validateBook(sample).valid, true);
