@@ -1,5 +1,6 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { STUDIO_OPERATION_REGISTRY, STUDIO_OPERATION_ALIASES } from "./studio-operation-registry.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
@@ -5332,30 +5333,8 @@ function normalizeNYXPlannerStudioId(studioId: string): string {
 function normalizeNYXPlannerOperationName(studioId: string, operation: string): string {
   const raw = String(operation || "").trim();
   const compact = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const aliases: Record<string, Record<string, string>> = {
-    research: { search: "research_web", searchweb: "research_web", conductresearch: "research_web" },
-    books: { writestory: "write_book", writebook: "write_book", writetext: "write_book", saveasset: "write_book", savefile: "write_book", savedocument: "write_book", saveasasset: "write_book" },
-    film: { writescreenplay: "develop_script", qualitycheck: "quality_check", assembletimeline: "create_timeline", editvideo: "render_video" },
-    voice: { synthesizespeech: "generate_voice", synthesizevoice: "generate_voice", generatenarration: "generate_voice", narratetext: "generate_voice", narrate: "generate_voice", readtext: "generate_voice" },
-    music: {
-      createsong: "produce_song", producesong: "produce_song", makesong: "produce_song",
-      generatesong: "produce_song", completesong: "produce_song", fullsong: "produce_song",
-      singablesong: "produce_song",
-      composemusic: "create_beat", createmusic: "create_beat", producemusic: "create_beat",
-      composeinstrumental: "create_beat",
-      createinstrumental: "create_beat", composeinstrument: "create_beat", createinstrument: "create_beat",
-      composeandrenderinstrumental: "create_beat", composeandrendertrack: "create_beat",
-      composeandrender: "create_beat", renderinstrumental: "create_beat",
-      createinstrumentaltrack: "create_beat", composeinstrumentaltrack: "create_beat",
-      composetrack: "create_beat", createtrack: "create_beat", arrange: "create_beat",
-      arrangemusic: "create_beat", createarrangement: "create_beat",
-      makebeat: "create_beat", producebeat: "create_beat", generatebeat: "create_beat",
-      composebeat: "create_beat", createmusicalarrangement: "create_beat"
-    },
-    audio: { generatesoundeffects: "create_sound_effect", searchaudio: "create_sound_effect", mixaudio: "mix_audio", mixtracks: "mix_audio" },
-    animation: { animatestoryboard: "create_animation" },
-    marketing: { createcampaign: "create_campaign" }
-  };
+  const intentText = raw.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  const aliases = STUDIO_OPERATION_ALIASES;
   const canonicalStudio = normalizeNYXPlannerStudioId(studioId);
   const explicitAlias = aliases[canonicalStudio]?.[compact];
   if (explicitAlias) return explicitAlias;
@@ -5420,7 +5399,7 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
       [/(research report|findings report)/, "create_research_report"]
     ]
   };
-  const inferred = intentRules[canonicalStudio]?.find(([pattern]) => pattern.test(compact))?.[1];
+  const inferred = intentRules[canonicalStudio]?.find(([pattern]) => pattern.test(intentText))?.[1];
   if (inferred && SUPPORTED_PLANNER_OPERATIONS[canonicalStudio]?.has(inferred)) return inferred;
 
   return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
@@ -6064,6 +6043,11 @@ function buildCompactStudioExecutorContract(): string {
   return [
     "NYX STUDIO EXECUTOR CONTRACT — AUTHORITATIVE",
     "Return one JSON object matching the full NYX structured response contract. Never return a Markdown roster.",
+    "REGISTRY-LOCKED EXECUTION CONTRACT — MANDATORY FOR EVERY STUDIO:",
+    "- The shared STUDIO_OPERATION_REGISTRY is the sole authority for valid studio IDs and operation names. Emit only an operation registered for the assigned studio; never invent names such as create_outline, write_story_outline, render_stems or save_asset as separate executors.",
+    "- Translate the creator's ordinary language into the closest registered operation. Put the complete request, outline requirements, creative decisions, constraints and deliverable details in that operation's structured parameters.",
+    "- For Books & Writing, concept development, story development, novel planning, chapter outlines, character creation for a book and setting development all use write_book unless the request is specifically to draft a chapter, revise/edit a manuscript or format an ebook.",
+    "- Natural-language understanding is mandatory in all twelve studios. Do not require studio names, keywords, command syntax or exact operation phrases.",
     "Use only these canonical studio IDs and connected executors:",
     "film: create_storyboard, develop_script, create_document, create_timeline, edit_timeline, render_video, prepare_audio, generate_video, import_media, search_videos, search_images, search_documents, search_audio.",
     "- Music Studio owns complete original music creation: songs, instrumentals, beats, melodies, chord progressions, arrangements, genre-specific rhythm sections and instrument parts. Use create_beat; set parameters.arrangement=true for a full instrumental arrangement and preserve the requested genre, tempo, instrumentation, structure and exclusions. The local engine currently renders procedural parts to WAV/stems; do not claim sampled/live performances or vocal singing unless a connected voice/audio provider actually supplies them.",
@@ -6502,20 +6486,12 @@ async function generateNYXStructuredResponse(
    19. BUILD FINAL NYX RESPONSE
 ------------------------- */
 
-const SUPPORTED_PLANNER_OPERATIONS: Record<string, Set<string>> = {
-  film: new Set(["create_timeline", "render_video", "generate_video", "edit_timeline", "develop_script", "create_storyboard", "create_document"]),
-  music: new Set(["create_beat", "produce_song", "write_song", "create_lyrics", "create_document"]),
-  books: new Set(["write_book", "write_chapter", "revise_manuscript", "edit_manuscript", "format_ebook", "create_cover_brief", "create_document"]),
-  voice: new Set(["generate_voice", "direct_performance", "create_document"]),
-  games: new Set(["create_game", "create_level", "implement_mechanics", "test_game", "create_document"]),
-  marketing: new Set(["create_campaign", "create_content_calendar", "write_ad_copy", "create_brand_asset_brief", "create_document"]),
-  characters: new Set(["generate_character", "create_character_bible", "create_document"]),
-  audio: new Set(["create_sound_effect", "mix_audio"]),
-  animation: new Set(["create_animation", "create_storyboard", "create_document"]),
-  comedy: new Set(["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy", "create_document"]),
-  audiobooks: new Set(["create_document", "narrate_chapter", "assemble_audiobook"]),
-  research: new Set(["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts", "create_research_report", "create_document"])
-};
+const SUPPORTED_PLANNER_OPERATIONS: Record<string, Set<string>> = Object.fromEntries(
+  Object.entries(STUDIO_OPERATION_REGISTRY).map(([studioId, entry]) => [
+    studioId,
+    new Set<string>(entry.operations)
+  ])
+);
 
 /**
  * Derive orchestration assignments from the executable work itself.
