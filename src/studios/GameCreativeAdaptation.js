@@ -56,7 +56,7 @@ export function inferGameAdaptation(input = {}) {
     : "original-or-user-owned"), 80).toLowerCase();
   const sourceIsProtected = ["movie", "television-series", "song", "music-video", "book-or-comic"].includes(sourceType);
   return {
-    enabled: sourceType !== "original-world" || Boolean(explicit || input.sourceUniverse || input.adaptationSource || sourceTitle),
+    enabled: sourceType !== "original-world" || Boolean(input.sourceUniverse || input.adaptationSource || sourceTitle),
     genre: "creative-adaptation-and-imagination",
     sourceType,
     sourceTitle: sourceTitle || null,
