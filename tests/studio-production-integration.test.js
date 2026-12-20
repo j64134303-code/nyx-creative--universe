@@ -79,3 +79,17 @@ test("Research is optional enrichment for every studio except Film media import"
  const filmImport=operations.find(item=>item.studioId==="film"&&item.operation==="import_media");
  assert.deepEqual(filmImport.dependsOn,["research"]);
 });
+
+
+import { shouldRequireCreatorSampleReview, createCreatorSampleReview } from "../src/studios/StudioReviewCheckpoint.js";
+
+test("substantial multi-stage projects require a first-sample review",()=>{
+ assert.equal(shouldRequireCreatorSampleReview({operations:[{studioId:"books"},{studioId:"voice"}],brief:"Create a story"}),true);
+ assert.equal(shouldRequireCreatorSampleReview({operations:[{studioId:"games",operation:"create_game"}],brief:"Build an open-world survival game"}),true);
+ assert.equal(shouldRequireCreatorSampleReview({operations:[{studioId:"music",operation:"create_beat"}],brief:"Make a short beat"}),false);
+});
+
+test("creator review checkpoint only accepts a saved artifact tied to a run and studio operation",()=>{
+ assert.equal(createCreatorSampleReview({runId:"run-1",operation:{studioId:"music",operation:"produce_song"},artifact:{id:"asset-1"}}).status,"awaiting_creator_review");
+ assert.equal(createCreatorSampleReview({runId:"run-1",operation:{studioId:"music"},artifact:{}}),null);
+});
