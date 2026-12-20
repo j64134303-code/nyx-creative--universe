@@ -6559,21 +6559,51 @@ function foldMusicStemExportIntoArrangement(plan: Record<string, unknown>): void
   plan.operations = kept;
 }
 
-function resolvePlannerOperationOwner(studioId: string, operation: string): { studioId: string; operation: string } {
+function resolvePlannerOperationOwner(
+  studioId: string,
+  operation: string,
+  suppliedParameters: Record<string, unknown> = {}
+): { studioId: string; operation: string } {
   const compact = String(operation || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  // Writing a story belongs to Books & Writing even when the planner
-  // mistakenly labels the action as a Voice task. Voice only narrates the
-  // saved/approved text in a separate generate_voice operation.
-  if (studioId === "voice" && ["writeshortstory", "writestory", "draftstory", "createshortstory", "writebook"].includes(compact)) {
+  // Writing a story, book concept or outline belongs to Books & Writing even
+  // when the planner mistakenly labels it as a Voice task.
+  if (studioId === "voice" && [
+    "writeshortstory", "writestory", "draftstory", "createshortstory", "writebook",
+    "createoutline", "developoutline", "chapteroutline", "planchapters",
+    "developbookidea", "plannovel", "createbookplan", "writeoutline", "writestoryoutline"
+  ].includes(compact)) {
     return { studioId: "books", operation: "write_book" };
   }
-  // Some planner variants describe the manuscript deliverable as a save action.
-  // Books owns persistence inside write_book, so normalize these labels to the
-  // real writing executor instead of dispatching a nonexistent save executor.
+  // Books persists its own manuscript; save-file pseudo-operations are folded
+  // into the registered writer rather than dispatched as imaginary executors.
   if (studioId === "books" && ["saveasset", "savefile", "savedocument", "saveasasset"].includes(compact)) {
     return { studioId: "books", operation: "write_book" };
   }
-  return { studioId, operation: normalizeNYXPlannerOperationName(studioId, operation) };
+
+  const canonicalStudio = normalizeNYXPlannerStudioId(studioId);
+  const normalizedOperation = normalizeNYXPlannerOperationName(canonicalStudio, operation);
+  if (SUPPORTED_PLANNER_OPERATIONS[canonicalStudio]?.has(normalizedOperation)) {
+    return { studioId: canonicalStudio, operation: normalizedOperation };
+  }
+
+  // Deterministic registry-based repair: if the model's action label is vague
+  // or malformed, infer the registered executor from its structured task
+  // description. This never invents an operation; unmatched work fails closed.
+  const intent = [
+    suppliedParameters.intent, suppliedParameters.action, suppliedParameters.task,
+    suppliedParameters.goal, suppliedParameters.description, suppliedParameters.request,
+    suppliedParameters.prompt, suppliedParameters.brief, suppliedParameters.originalBrief,
+    suppliedParameters.creatorBrief
+  ].filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    .join(" ").slice(0, 12000);
+  if (intent) {
+    const repairedOperation = normalizeNYXPlannerOperationName(canonicalStudio, intent);
+    if (SUPPORTED_PLANNER_OPERATIONS[canonicalStudio]?.has(repairedOperation)) {
+      return { studioId: canonicalStudio, operation: repairedOperation };
+    }
+  }
+
+  return { studioId: canonicalStudio, operation: normalizedOperation };
 }
 
 function normalizePlannerStudioAssignments(plan: Record<string, unknown>): void {
@@ -6587,7 +6617,7 @@ function normalizePlannerStudioAssignments(plan: Record<string, unknown>): void 
   const hasBooksWriter = operations.some(operation => {
     const studioId = normalizeNYXPlannerStudioId(typeof operation.studioId === "string" ? operation.studioId : "");
     const action = String(operation.operation || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const owner = resolvePlannerOperationOwner(studioId, action);
+    const owner = resolvePlannerOperationOwner(studioId, action, isPlainObject(operation.parameters) ? operation.parameters : {});
     return owner.studioId === "books" && ["write_book", "write_chapter", "revise_manuscript", "edit_manuscript"].includes(owner.operation);
   });
   if (hasBooksWriter) {
@@ -6606,7 +6636,7 @@ function normalizePlannerStudioAssignments(plan: Record<string, unknown>): void 
       const rawStudioId = typeof operation.studioId === "string" ? operation.studioId : "";
       const studioId = normalizeNYXPlannerStudioId(rawStudioId);
       const rawOperation = typeof operation.operation === "string" ? operation.operation : "";
-      const owner = resolvePlannerOperationOwner(studioId, rawOperation);
+      const owner = resolvePlannerOperationOwner(studioId, rawOperation, isPlainObject(operation.parameters) ? operation.parameters : {});
       if (owner.studioId && owner.studioId !== rawStudioId) operation.studioId = owner.studioId;
       if (owner.operation && owner.operation !== rawOperation) operation.operation = owner.operation;
       return owner.studioId;
