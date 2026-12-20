@@ -12,7 +12,7 @@ test("main History lists saved cloud studio conversations and opens their exact 
   assert.match(app, /openSavedStudioConversation/);
   assert.match(app, /initialConversationId=\{workspaceConversationId\}/);
   assert.match(workspace, /initialConversationId = null/);
-  assert.match(workspace, /rows\.find\(item => item\.id === initialConversationId\)/);
+  assert.match(workspace, /rows\.find\(item => item\.id === initialConversationId && isAishaHistoryConversation\(item\)\)/);
   assert.match(workspace, /listStudioMessages\(selected\.id\)/);
 });
 
