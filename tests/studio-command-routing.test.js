@@ -1004,7 +1004,7 @@ test("required intake blocks every deterministic media fallback before execution
 
 
 test("Books planner maps generic write_text action to the registered story-writing executor",()=>{
- assert.match(core,/books: \{ writestory: "write_book", writebook: "write_book", writetext: "write_book" \}/);
+ assert.match(core,/books:\s*\{[^}]*writestory:\s*"write_book"[^}]*writebook:\s*"write_book"[^}]*writetext:\s*"write_book"[^}]*\}/s);
  assert.match(core,/books: new Set\(\["write_book", "write_chapter", "revise_manuscript", "edit_manuscript", "format_ebook", "create_cover_brief", "create_document"\]\)/);
 });
 
