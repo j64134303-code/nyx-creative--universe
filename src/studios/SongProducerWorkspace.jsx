@@ -81,14 +81,14 @@ function analyseVoice(buffer) {
   };
 }
 
-export default function SongProducerWorkspace({ projectId, onProjectSaved, executionId }) {
+export default function SongProducerWorkspace({ projectId, onProjectSaved, executionId, projectAssets = [] }) {
   const recorderRef = useRef(null);
   const streamRef = useRef(null);
   const chunksRef = useRef([]);\n  const sourceRef = useRef("microphone");
   const audioContextRef = useRef(null);
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [audioFile, setAudioFile] = useState(null);
+  const [audioFile, setAudioFile] = useState(null);\n  const [selectedInstrumentalId, setSelectedInstrumentalId] = useState("");\n  const [mixBusy, setMixBusy] = useState(false);
   const [analysis, setAnalysis] = useState(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -155,6 +155,65 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
     try { await inspect(file); } catch (err) { setError(err.message || "NYX could not analyse this audio file."); setStatus(""); }
   };
 
+  const makeFinishedMix = async () => {
+    const instrumental = projectAssets.find(asset => asset.id === selectedInstrumentalId);
+    if (!audioFile || !instrumental?.signedUrl || !projectId) { setError("Choose a saved instrumental and prepare a vocal take first."); return; }
+    setMixBusy(true); setError(""); setStatus("Mixing your vocal with the selected instrumental…");
+    let context;
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      context = new AudioContextClass();
+      const [vocalBuffer, instrumentalResponse] = await Promise.all([
+        context.decodeAudioData(await audioFile.arrayBuffer()),
+        fetch(instrumental.signedUrl)
+      ]);
+      if (!instrumentalResponse.ok) throw new Error("NYX could not reopen the selected instrumental from Project Files.");
+      const instrumentalBuffer = await context.decodeAudioData(await instrumentalResponse.arrayBuffer());
+      const sampleRate = 44100;
+      const duration = Math.max(vocalBuffer.duration, instrumentalBuffer.duration);
+      if (!Number.isFinite(duration) || duration <= 0 || duration > 180) throw new Error("The current song mix must be between 1 second and 3 minutes.");
+      const offline = new OfflineAudioContext(2, Math.ceil(duration * sampleRate), sampleRate);
+      const vocalSource = offline.createBufferSource(); vocalSource.buffer = vocalBuffer;
+      const vocalHighPass = offline.createBiquadFilter(); vocalHighPass.type = "highpass"; vocalHighPass.frequency.value = 75;
+      const vocalCompressor = offline.createDynamicsCompressor();
+      vocalCompressor.threshold.value = -22; vocalCompressor.knee.value = 18; vocalCompressor.ratio.value = 3;
+      vocalCompressor.attack.value = 0.008; vocalCompressor.release.value = 0.16;
+      const vocalGain = offline.createGain(); vocalGain.gain.value = 0.92;
+      const instrumentalSource = offline.createBufferSource(); instrumentalSource.buffer = instrumentalBuffer;
+      const instrumentalGain = offline.createGain(); instrumentalGain.gain.value = 0.62;
+      const masterCompressor = offline.createDynamicsCompressor();
+      masterCompressor.threshold.value = -3; masterCompressor.knee.value = 4; masterCompressor.ratio.value = 2;
+      masterCompressor.attack.value = 0.004; masterCompressor.release.value = 0.22;
+      vocalSource.connect(vocalHighPass); vocalHighPass.connect(vocalCompressor); vocalCompressor.connect(vocalGain); vocalGain.connect(masterCompressor);
+      instrumentalSource.connect(instrumentalGain); instrumentalGain.connect(masterCompressor);
+      masterCompressor.connect(offline.destination);
+      instrumentalSource.start(0); vocalSource.start(0);
+      const rendered = await offline.startRendering();
+      const wav = encodeWav(rendered);
+      const file = new File([wav], "nyx-finished-song-mix.wav", { type: "audio/wav" });
+      const vocalBpm = analysis?.detectedBpm || null;
+      const instrumentalBpm = Number(instrumental.metadata?.bpm || instrumental.metadata?.tempo || 0) || null;
+      const asset = await saveProjectAsset({
+        projectId, studioId: "music", file, assetType: "audio",
+        metadata: {
+          deliverableType: "finished-song-mix-wav", createdFromSongProducer: true,
+          vocalAssetSource: "saved-vocal-take", instrumentalAssetId: instrumental.id,
+          vocalTempoBpm: vocalBpm, instrumentalTempoBpm: instrumentalBpm,
+          vocalPitchEstimateHz: analysis?.averagePitchHz || null,
+          processing: ["vocal-high-pass-filter", "vocal-compression", "instrumental-vocal-balance", "master-bus-compression"],
+          timing: "both sources aligned at project start; no unverified time-stretch applied"
+        }
+      });
+      const verified = await verifyProjectAudioAsset(asset);
+      await confirmStudioAssetHandoff(onProjectSaved, verified, executionId || undefined);
+      setStatus("Finished vocal + instrumental mix saved and WAV playback verified in NYX Project Files. " +
+        (vocalBpm && instrumentalBpm && Math.abs(vocalBpm - instrumentalBpm) > 4
+          ? "Tempo estimates differ by more than 4 BPM; timing has not been stretched automatically."
+          : "Both tracks were mixed from the project start."));
+    } catch (err) { setError(err.message || "NYX could not render and verify the song mix."); setStatus(""); }
+    finally { await context?.close().catch(() => {}); setMixBusy(false); }
+  };
+
   const saveTake = async () => {
     if (!audioFile || !projectId) { setError("A recording and an active NYX project are required."); return; }
     setBusy(true); setError(""); setStatus("Saving and verifying your vocal take…");
@@ -193,8 +252,16 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
       <div><strong>{analysis.durationSeconds.toFixed(1)}s</strong><span>Take duration</span></div>
     </div>}
     {audioFile && <button className="primary" type="button" disabled={busy || !projectId} onClick={saveTake}>{busy ? "Saving…" : "Save verified vocal take"}</button>}
+    {audioFile && <div style={{ marginTop: 10 }}>
+      <label htmlFor="nyx-song-instrumental" style={{ display: "block", color: "#cbb9db", fontSize: 11, marginBottom: 5 }}>Choose the instrumental from this project's Music files</label>
+      <select id="nyx-song-instrumental" value={selectedInstrumentalId} onChange={event => setSelectedInstrumentalId(event.target.value)} style={{ width: "100%", padding: 10, borderRadius: 8, background: "#0b0712", color: "white", border: "1px solid #49365f" }}>
+        <option value="">Select instrumental WAV</option>
+        {projectAssets.filter(asset => ["audio","music"].includes(asset.asset_type) && asset.studio_id === "music" && asset.signedUrl && /instrumental|arrangement|beat|mix/i.test(String(asset.metadata?.deliverableType || asset.file_name || ""))).map(asset => <option key={asset.id} value={asset.id}>{asset.file_name || asset.metadata?.title || "Music instrumental"}</option>)}
+      </select>
+      <button className="primary" type="button" disabled={mixBusy || !selectedInstrumentalId || !projectId} onClick={makeFinishedMix}>{mixBusy ? "Mixing and verifying…" : "Mix vocal + instrumental and save finished WAV"}</button>
+    </div>}
     {status && <div className="nyx-song-status" role="status">{status}</div>}
     {error && <div className="nyx-song-error" role="alert">{error}</div>}
-    <p>Pitch and tempo analysis are active. Automatic pitch correction, vocal harmonies and final vocal mastering are not yet connected, so NYX will not claim those stages are complete.</p>
+    <p>Pitch and tempo analysis, vocal processing, and a real vocal-plus-instrumental WAV mix are active. Automatic note-by-note pitch correction, vocal harmonies, tempo time-stretch and advanced final mastering are not yet connected; NYX will not claim those stages are complete.</p>
   </section>;
 }
