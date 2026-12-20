@@ -176,6 +176,162 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     return registered;
   };
 
+  const connectSuno = async () => {
+    setSunoError(""); setSunoStatus("Opening secure Suno sign-in…");
+    const popup = window.open("about:blank", "nyx-suno-oauth", "popup,width=520,height=720");
+    if (!popup) {
+      setSunoError("NYX could not open the Suno sign-in window. Allow popups for NYX, then try again.");
+      setSunoStatus("");
+      return;
+    }
+    setSunoBusy(true);
+    try {
+      const session = await connectSunoMcp(popup);
+      sunoSessionRef.current = session; setSunoSession(session);
+      if (session.authRequired) {
+        setSunoStatus("Finish signing in to Suno in the popup. NYX will complete the connection when you return.");
+      } else {
+        setSunoConnected(true); setSunoStatus("Suno is connected to NYX.");
+        popup.close();
+        await refreshSunoUsage(session);
+      }
+    } catch (err) {
+      popup.close();
+      setSunoError(err.message || "NYX could not connect to the official Suno service.");
+      setSunoStatus("");
+    } finally { setSunoBusy(false); }
+  };
+
+  const disconnectSuno = async () => {
+    try { await disconnectSunoMcp(sunoSessionRef.current); } catch { /* local disconnect still proceeds */ }
+    sunoSessionRef.current = null; setSunoSession(null); setSunoConnected(false);
+    setSunoUsage(null); setSunoSongs([]); setSunoPendingIds([]);
+    setSunoStatus("Suno disconnected from this NYX browser session."); setSunoError("");
+  };
+
+  const saveSunoReferenceDocument = async (rawSongs, ids, lyricsAsset, waited = {}) => {
+    const entries = (Array.isArray(rawSongs) ? rawSongs : []).map((song, index) => ({
+      id: song.id || song.clip_id || song.song_id || ids[index] || "",
+      title: song.title || (title + " — Take " + (index + 1)),
+      url: song.song_url || song.songUrl || song.url || song.audio_url || "",
+      status: String(song.status || waited.status || "streaming").toLowerCase()
+    })).filter(song => {
+      try {
+        const url = new URL(song.url);
+        return url.protocol === "https:" && (url.hostname === "suno.com" || url.hostname.endsWith(".suno.com") || url.hostname === "suno.ai" || url.hostname.endsWith(".suno.ai"));
+      } catch { return false; }
+    });
+    if (!entries.length) throw new Error("Suno has not returned a playable song link yet. Check the generation status again shortly.");
+    const normalizedStatus = entries.every(song => ["complete", "completed"].includes(song.status)) ? "complete" : "streaming";
+    const urls = entries.map(song => song.url);
+    const safeTitle = String(title || "suno-song").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "suno-song";
+    const document = [
+      "# " + title,
+      "",
+      "Provider: Suno official MCP",
+      "Genre: " + genre + " · Mood: " + mood,
+      "Status: " + normalizedStatus,
+      "",
+      "## Generated takes",
+      ...entries.flatMap((song, index) => ["", "### Take " + (index + 1), "Song ID: " + song.id, "Status: " + song.status, "Listen: " + song.url]),
+      "",
+      "## Original lyrics",
+      "",
+      lyrics,
+      "",
+      "## NYX storage note",
+      "Suno saved the playable audio in the connected Suno library. NYX saved and verified these song links in Project Files. A local audio file has not been downloaded into NYX."
+    ].join("\n");
+    const file = new File([document], safeTitle + "-suno-song-reference.md", { type: "text/markdown" });
+    const asset = await saveProjectAsset({
+      projectId, studioId: "music", file, assetType: "document",
+      metadata: {
+        deliverableType: "suno-song-reference", externalProvider: "Suno",
+        externalSongUrls: urls, externalSongIds: entries.map(song => song.id).filter(Boolean),
+        sunoStatus: normalizedStatus, title, genre, mood,
+        studioExecutionId: execution?.id || null, studioOperation: "produce_song"
+      }
+    });
+    await confirmStudioAssetHandoff(onProjectSaved, asset, execution?.id);
+    const verified = await verifySavedDocumentAsset(asset, document);
+    if (verified.metadata?.contentVerified !== true || verified.metadata?.handoffReady !== true || !verified.signedUrl) {
+      throw new Error("Suno generated the song, but NYX could not verify its Project Files reference.");
+    }
+    setSunoSongs(entries); setSunoPendingIds([]);
+    setSunoStatus("Suno generated " + entries.length + " playable take link(s). NYX saved and verified the references in Project Files.");
+    onOperationCompleted?.({
+      studioId: "music", operation: "produce_song", executionId: execution?.id,
+      finishedSongVerified: true, externalSongReferenceVerified: true,
+      assetIds: [lyricsAsset?.id, verified.id].filter(Boolean)
+    });
+    return verified;
+  };
+
+  const generateWithSuno = async () => {
+    const session = sunoSessionRef.current;
+    if (!session?.connected || !session.client) { setSunoError("Connect your Suno account to NYX first."); return; }
+    if (!String(lyrics || "").trim()) { setSunoError("The song needs complete lyrics before Suno can sing it."); return; }
+    setSunoBusy(true); setSunoError(""); setSunoStatus("Saving lyrics and sending the song to Suno…");
+    try {
+      const lyricsAsset = await saveLyricsDocument(lyrics, title, genre, mood);
+      const bpm = Number(songParameters.bpm) || 100;
+      const style = [
+        genre, mood, "expressive natural lead singing", "human-like vocal phrasing",
+        "breath-aware lines", "clear consonants", "dynamic verse and chorus delivery",
+        "subtle natural timing and pitch variation", "organic musical performance",
+        "avoid robotic or spoken-word delivery", "tempo around " + bpm + " BPM"
+      ].join(", ");
+      const result = await generateSunoSong(session.client, {
+        title, lyrics, style,
+        durationSeconds: Number(songParameters.durationSeconds) || Math.round(minutes * 60)
+      });
+      setSunoPendingIds(result.ids || []);
+      const songs = result.songs || [];
+      setSunoSongs(songs);
+      const hasPlayableLink = songs.some(song => song.song_url || song.songUrl || song.url || song.audio_url);
+      if (hasPlayableLink) {
+        await saveSunoReferenceDocument(songs, result.ids || [], lyricsAsset, result.waited || {});
+      } else {
+        setSunoStatus("Suno is still generating your takes. Use Check Suno status shortly; NYX has not marked the song complete.");
+      }
+      try { await refreshSunoUsage(session); } catch { /* generation result remains valid if usage refresh fails */ }
+    } catch (err) {
+      setSunoError(err.message || "Suno could not generate this song.");
+      setSunoStatus("");
+    } finally { setSunoBusy(false); }
+  };
+
+  const checkSunoStatus = async () => {
+    const session = sunoSessionRef.current;
+    if (!session?.client || !sunoPendingIds.length) return;
+    setSunoBusy(true); setSunoError(""); setSunoStatus("Checking Suno generation status…");
+    try {
+      const result = await waitForSunoSongs(session.client, sunoPendingIds);
+      const songs = result.songs || [];
+      setSunoSongs(songs);
+      if (songs.some(song => song.song_url || song.songUrl || song.url || song.audio_url)) {
+        const lyricsAsset = await saveLyricsDocument(lyrics, title, genre, mood);
+        await saveSunoReferenceDocument(songs, sunoPendingIds, lyricsAsset, result.waited || {});
+      } else {
+        setSunoStatus("Suno is still processing the takes. Check again shortly.");
+      }
+    } catch (err) {
+      setSunoError(err.message || "NYX could not check Suno generation status.");
+      setSunoStatus("");
+    } finally { setSunoBusy(false); }
+  };
+
+  const useNativeRecording = async () => {
+    setManualMode(true); setBusy(true); setError(""); setStatus("Building the native backing arrangement…");
+    try {
+      await buildBacking(songParameters);
+      setStatus("Backing track saved and verified. Record or import your sung vocal to finish the song.");
+    } catch (err) {
+      setError(err.message || "Backing arrangement failed.");
+      onOperationFailed?.({ studioId: "music", operation: "produce_song", executionId: execution?.id, error: err.message || "Backing arrangement failed." });
+    } finally { setBusy(false); }
+  };
+
   const buildBacking = async (parameters = {}) => {
     if (!projectId) throw new Error("Open or create a NYX project first.");
     const nextGenre = String(parameters.genre || genre).toLowerCase();
