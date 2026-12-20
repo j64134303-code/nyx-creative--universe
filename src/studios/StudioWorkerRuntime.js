@@ -281,7 +281,7 @@ export function validateStudioWorkerCompletion({
     );
     const missingRequiredDocumentTypes = (requiredSet.requiredDocumentTypes || []).filter(type =>
       !runAssets.some(asset => asset.metadata?.deliverableType === type &&
-        asset.metadata?.handoffReady === true && Number(asset.size_bytes || 0) > 0 &&
+        asset.metadata?.handoffReady === true && asset.metadata?.contentVerified === true && Number(asset.size_bytes || 0) > 0 &&
         Boolean(asset.signedUrl) && asset.metadata?.artifactValidation?.valid !== false)
     );
     const candidatesToCheck = [mix, ...Object.values(stems)].filter(Boolean);
