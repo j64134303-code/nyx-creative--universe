@@ -89,7 +89,9 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
   const audioContextRef = useRef(null);
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [audioFile, setAudioFile] = useState(null);\n  const [selectedInstrumentalId, setSelectedInstrumentalId] = useState("");\n  const [mixBusy, setMixBusy] = useState(false);
+  const [audioFile, setAudioFile] = useState(null);
+  const [selectedInstrumentalId, setSelectedInstrumentalId] = useState("");
+  const [mixBusy, setMixBusy] = useState(false);
   const [analysis, setAnalysis] = useState(null);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -148,7 +150,8 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
     setRecording(false);
   };
 
-  const chooseFile = async event => {\n    sourceRef.current = "uploaded_audio";
+  const chooseFile = async event => {
+    sourceRef.current = "uploaded_audio";
     const file = event.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("audio/")) { setError("Choose an audio recording."); return; }
