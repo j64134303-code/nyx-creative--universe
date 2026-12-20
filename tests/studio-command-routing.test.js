@@ -276,7 +276,7 @@ test("Music chat can request a real instrumental mix and separate saved stems",(
  const engine=readFileSync(new URL("../src/studios/BeatMakerEngine.js",import.meta.url),"utf8");
  assert.match(core,/parameters\.arrangement=true/);
  assert.match(music,/p\.arrangement===true/);
- assert.match(music,/generateArrangement\(next\)/);
+ assert.match(music,/generateArrangement\(\{\.\.\.next,patterns:next\.patterns\}\)/);
  assert.match(music,/deliverableType:"instrumental-arrangement-stem"/);
  assert.match(engine,/export function generateArrangement/);
  assert.match(engine,/label:"Chord pad"/);
