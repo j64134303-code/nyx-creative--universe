@@ -216,13 +216,14 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       url: song.song_url || song.songUrl || song.url || song.audio_url || "",
       status: String(song.status || waited.status || "streaming").toLowerCase()
     })).filter(song => {
+      const playableStatus = !song.status || ["streaming", "complete", "completed", "ready", "success", "succeeded"].includes(song.status);
       try {
         const url = new URL(song.url);
-        return url.protocol === "https:" && (url.hostname === "suno.com" || url.hostname.endsWith(".suno.com") || url.hostname === "suno.ai" || url.hostname.endsWith(".suno.ai"));
+        return playableStatus && url.protocol === "https:" && (url.hostname === "suno.com" || url.hostname.endsWith(".suno.com") || url.hostname === "suno.ai" || url.hostname.endsWith(".suno.ai"));
       } catch { return false; }
     });
     if (!entries.length) throw new Error("Suno has not returned a playable song link yet. Check the generation status again shortly.");
-    const normalizedStatus = entries.every(song => ["complete", "completed"].includes(song.status)) ? "complete" : "streaming";
+    const normalizedStatus = entries.every(song => ["complete", "completed", "ready", "success", "succeeded"].includes(song.status)) ? "complete" : "streaming";
     const urls = entries.map(song => song.url);
     const safeTitle = String(title || "suno-song").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "suno-song";
     const document = [
