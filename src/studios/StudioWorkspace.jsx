@@ -2415,7 +2415,7 @@ export default function StudioWorkspace({
           lyricDeliverable?.body,
           /(?:\[?verse\s*1|\bchorus\b|\bbridge\b)/i.test(String(output?.response || "")) ? output.response : ""
         ].find(value => typeof value === "string" && value.trim()) || "";
-        if (lyrics.trim()) {
+        {
           const parameters = lyricOperation?.parameters || {};
           const songOperation = {
             studioId: "music",
@@ -2444,7 +2444,9 @@ export default function StudioWorkspace({
           };
           output = {
             ...(output || {}),
-            response: "NYX has routed your complete-song request to Music Studio's Song Producer. It will save the lyrics and use the official Suno connection for two sung takes when you authorize it in NYX; the native backing-and-recording workflow remains available as a fallback."
+            response: lyrics.trim()
+              ? "NYX has routed your complete-song request to Music Studio's Song Producer. It will save the lyrics and use the official Suno connection for two sung takes when you authorize it in NYX."
+              : "NYX has opened Music Studio's Song Producer. The planner did not supply complete lyrics, so no song has been generated or saved yet. You can connect Suno here; NYX must provide the lyrics before a sung take can be generated."
           };
         }
       }
@@ -4761,14 +4763,14 @@ export default function StudioWorkspace({
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         /></React.Suspense>}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "music") && !(studioExecution.plan?.operations || []).some(item => item.studioId === "music" && item.operation === "produce_song") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><BeatMakerWorkspace
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "music") && !(studioExecution.plan?.operations || []).some(item => item.studioId === "music" && ["produce_song", "write_song", "create_lyrics"].includes(item.operation)) && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><BeatMakerWorkspace
           execution={{...studioExecution, studioId: "music"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         /></React.Suspense>}
-        {studioExecution && (studioExecution.plan?.operations || []).some(item => item.studioId === "music" && item.operation === "produce_song") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading song producer…</div>}><SongProducerWorkspace
+        {studioExecution && (studioExecution.plan?.operations || []).some(item => item.studioId === "music" && ["produce_song", "write_song", "create_lyrics"].includes(item.operation)) && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading song producer…</div>}><SongProducerWorkspace
           execution={{...studioExecution, studioId: "music"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
