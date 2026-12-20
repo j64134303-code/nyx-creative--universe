@@ -34,4 +34,4 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check NYX Brain
-        run: deno check supabase/functions/nyx-brain/index.ts
+        run: deno check supabase/functions/nyx-brain/music-songwriting-adapter.ts supabase/functions/nyx-brain/nyx-creative-audio-adapters.ts
