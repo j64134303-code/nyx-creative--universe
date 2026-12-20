@@ -8336,6 +8336,9 @@ async function handleConversationIntentRequest(request: Request, body: Record<st
     { role: "system", content: [
       `Classify the creator's CURRENT conversational intent in an ongoing ${studioName} conversation.`,
       "Use conversational meaning, recent dialogue and active workflow state, not fixed keywords or phrase lists.",
+      "Resolve short or elliptical replies against the immediately preceding exchange and the active task. Replies such as 'every piece', 'all of them', 'each one', 'review it/them', 'where is it', and 'show me' refer to the deliverables or task already being discussed; do not treat them as a new unrelated creative request.",
+      "If the assistant just asked which deliverable to review and the creator replies 'every piece' or equivalent, classify it as a question/review follow-up covering every deliverable in the current run. Do not ask what kind of creative piece they mean when recent dialogue already establishes the task.",
+      "Never infer that a deliverable exists merely because an earlier assistant message claimed completion. Use availableProjectAssets and run state as evidence; if no saved outputs exist, preserve that fact.",
       "Interpret natural language and actual workflow state. Never depend on fixed phrases or command wording.",
       "Return JSON only: {intent: approve|continue|revise|clarify|cancel|question|new_request|unclear, confidence: number, reason: short string}.",
       "approve means clear authorization of an exact pending paid action that was explicitly presented for approval. Questions, uncertainty, conditions, edits or ambiguous replies are NOT approval.",
@@ -8353,7 +8356,17 @@ async function handleConversationIntentRequest(request: Request, body: Record<st
         videoEstimate: activeWorkflow.videoEstimate ?? null,
         hasActiveProject: activeWorkflow.hasActiveProject === true,
         hasUnfinishedRun: activeWorkflow.hasUnfinishedRun === true || activeWorkflow.hasUnfinishedFilmRun === true,
-        activeOperation: safeString(activeWorkflow.activeOperation, 120)
+        activeOperation: safeString(activeWorkflow.activeOperation, 120),
+        availableProjectAssets: Array.isArray(activeWorkflow.availableProjectAssets)
+          ? activeWorkflow.availableProjectAssets.slice(0, 20).filter(isPlainObject).map(asset => ({
+              name: safeString(asset.name, 180),
+              studioId: safeString(asset.studioId, 40),
+              assetType: safeString(asset.assetType, 40),
+              deliverableType: safeString(asset.deliverableType, 100),
+              stemId: safeString(asset.stemId, 40),
+              sizeBytes: Math.max(0, Number(asset.sizeBytes) || 0)
+            }))
+          : []
       },
       task: "Classify only the current message in its context."
     }) }
