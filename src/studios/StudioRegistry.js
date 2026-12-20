@@ -56,7 +56,7 @@ export const STUDIO_REGISTRY = [
   },
   {
     id: "books",
-    name: "Books & Storytelling Studio",
+    name: "Books & Writing",
     category: "Writing",
     purpose: "Create, develop, edit and prepare books and stories for publication.",
     capabilities: [
@@ -79,7 +79,7 @@ export const STUDIO_REGISTRY = [
   },
   {
     id: "voice",
-    name: "Voice Studio",
+    name: "Storytelling & Voice",
     category: "Voice Production",
     purpose: "Develop and produce expressive voices for narration and characters.",
     capabilities: [
