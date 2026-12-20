@@ -226,7 +226,7 @@ export async function waitForSunoSongs(client, ids) {
   return { waited, songs };
 }
 
-export async function generateSunoSong(client, { title, lyrics, style, durationSeconds }) {
+export async function generateSunoSong(client, { title, lyrics, style, durationSeconds, vocalGender }) {
   const tools = await listSunoTools(client);
   const createTool = findTool(tools, "audio-create");
   const waitTool = findTool(tools, "audio-wait");
@@ -243,6 +243,7 @@ export async function generateSunoSong(client, { title, lyrics, style, durationS
   assignIfSupported(args, properties, ["custom_mode", "customMode"], true);
   assignIfSupported(args, properties, ["idempotency_key", "idempotencyKey"], crypto.randomUUID());
   assignIfSupported(args, properties, ["duration_seconds", "durationSeconds", "duration"], durationSeconds);
+  assignIfSupported(args, properties, ["vocal_gender", "vocalGender"], vocalGender);
 
   const missing = required.filter(name => args[name] === undefined);
   if (missing.length) throw new Error("NYX cannot safely call Suno because required fields are not mapped: " + missing.join(", ") + ".");
