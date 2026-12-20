@@ -5,6 +5,7 @@ import { getStudio } from "./StudioRegistry";
 const BookProductionWorkspace = React.lazy(() => import("./BookProductionWorkspace"));
 const AudiobookProductionWorkspace = React.lazy(() => import("./AudiobookProductionWorkspace"));
 const BeatMakerWorkspace = React.lazy(() => import("./BeatMakerWorkspace"));
+const SongProducerWorkspace = React.lazy(() => import("./SongProducerWorkspace"));
 const GameProductionWorkspace = React.lazy(() => import("./GameProductionWorkspace"));
 const VoiceProductionWorkspace = React.lazy(() => import("./VoiceProductionWorkspace"));
 const ResearchProductionWorkspace = React.lazy(() => import("./ResearchProductionWorkspace"));
@@ -4697,7 +4698,14 @@ export default function StudioWorkspace({
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         /></React.Suspense>}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "music") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><BeatMakerWorkspace
+        {studioExecution && hasStudioExecutionOperation(studioExecution, "music") && !(studioExecution.plan?.operations || []).some(item => item.studioId === "music" && item.operation === "produce_song") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><BeatMakerWorkspace
+          execution={{...studioExecution, studioId: "music"}}
+          projectId={studioExecution?.projectId || projectId}
+          onProjectSaved={handleStudioProjectAssetSaved}
+          onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
+          onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
+        /></React.Suspense>}
+        {studioExecution && (studioExecution.plan?.operations || []).some(item => item.studioId === "music" && item.operation === "produce_song") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading song producer…</div>}><SongProducerWorkspace
           execution={{...studioExecution, studioId: "music"}}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
