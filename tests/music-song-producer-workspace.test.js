@@ -25,6 +25,7 @@ test("Song Producer analyses a vocal take and verifies the saved project asset",
   assert.match(workspace, /song-vocal-recording/);
   assert.match(workspace, /song-lyrics-document/);
   assert.match(workspace, /saveLyricsDocument/);
+  assert.match(workspace, /verifySavedDocumentAsset/);
 });
 
 test("Song Producer creates a real offline vocal-plus-instrumental mix and saves the WAV", () => {
