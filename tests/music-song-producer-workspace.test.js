@@ -6,6 +6,7 @@ const workspace = readFileSync(new URL("../src/studios/SongProducerWorkspace.jsx
 const planner = readFileSync(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
 const routes = readFileSync(new URL("../src/studios/StudioExecutionPipeline.js", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../src/studios/StudioWorkerRuntime.js", import.meta.url), "utf8");
+const workspaceRouter = readFileSync(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
 
 test("Song Producer records or imports real sung vocals and exports stereo PCM WAV", () => {
   assert.match(workspace, /getUserMedia/);
@@ -44,4 +45,6 @@ test("complete-song requests route to the registered producer and carry complete
   assert.match(worker, /finished-song-mix-wav/);
   assert.match(worker, /song-vocal-recording/);
   assert.match(worker, /song-lyrics-document/);
+  assert.match(workspaceRouter, /completeSongRequest/);
+  assert.match(workspaceRouter, /operation: "produce_song"/);
 });
