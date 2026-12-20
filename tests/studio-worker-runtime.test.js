@@ -166,7 +166,7 @@ test("Music arrangement Worker verifies the mix and all four stored, playable WA
     result: { studioId: "music", operation: "create_beat", executionId: "music-arrangement-2" },
     artifacts
   });
-  assert.equal(report.accepted, true);
+  assert.equal(report.accepted, true, JSON.stringify({errors:report.errors,requiredArtifactSetCheck:report.requiredArtifactSetCheck,artifactChecks:report.artifactChecks},null,2));
   assert.equal(report.requiredArtifactSetCheck.valid, true);
   assert.equal(report.artifactIds.length, 5);
 });
