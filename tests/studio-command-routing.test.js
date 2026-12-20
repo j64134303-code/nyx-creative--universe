@@ -143,6 +143,16 @@ test("planner defines natural-language operations for every non-Film production 
  assert.match(core,/Do not require special command words, prefixes, slash commands, keywords or studio-specific syntax/);
 });
 
+test("song-writing requests are routed to Song Producer, never the generic document saver",()=>{
+ const producer=readFileSync(new URL("../src/studios/SongProducerWorkspace.jsx",import.meta.url),"utf8");
+ assert.deepEqual(STUDIO_DOCUMENT_OPERATIONS.music,["create_document"]);
+ assert.equal(isStudioDocumentOperation({studioId:"music",operation:"write_song"}),false);
+ assert.equal(isStudioDocumentOperation({studioId:"music",operation:"create_lyrics"}),false);
+ assert.match(workspace,/\["produce_song", "write_song", "create_lyrics"\]\.includes\(item\.operation\)/);
+ assert.match(workspace,/if \(lyrics\.trim\(\)\)[\s\S]*?NYX has opened Music Studio's Song Producer/);
+ assert.match(producer,/\["produce_song", "write_song", "create_lyrics"\]\.includes\(item\.operation\)/);
+ assert.match(producer,/NYX has not supplied complete lyrics yet/);
+});
 test("document-only operations have an owning studio route and a real Project Files writer",()=>{
  const documentWorkspace=readFileSync(new URL("../src/studios/StudioDocumentWorkspace.jsx",import.meta.url),"utf8");
  const contracts=readFileSync(new URL("../src/studios/StudioProductionContract.js",import.meta.url),"utf8");
