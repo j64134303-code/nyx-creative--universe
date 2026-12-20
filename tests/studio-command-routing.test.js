@@ -829,7 +829,7 @@ test("Film continuation with no ledger starts the first run from the saved brief
 
 test("direct image requests always route to the real Character Studio renderer when the planner omits its image operation",()=>{
  assert.match(workspace,/const explicitImageRequest =/);
- assert.match(workspace,/if \(explicitImageRequest && !hasCharacterImageOperation\) \{/);
+ assert.match(workspace,/if \(!plannerNeedsClarification && explicitImageRequest && !hasCharacterImageOperation\) \{/);
  assert.match(workspace,/imageMode: "creative"/);
  assert.match(workspace,/width: 1024/);
  assert.match(workspace,/height: 576/);
