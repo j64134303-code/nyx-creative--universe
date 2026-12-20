@@ -125,7 +125,7 @@ test("research handoffs are semantic and execute inside the requesting studio pr
  assert.match(research,/studioId:effectiveRequestingStudioId/);
  assert.match(research,/confirmStudioAssetHandoff\(onProjectSaved, verifiedAsset,sourceExecutionId\)/);
  assert.match(research,/onOperationCompleted\?\.\(\{studioId:"research",operation:operation\.operation,executionId:execution\.id\}\)/);
- assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research"\]\.includes\(operation\.studioId\)/);
+ assert.match(workspace,/requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research", "games"\]\.includes\(operation\.studioId\)/);
 });
 test("studio chat hands each structured operation to the workspace registered for its engine",()=>{
  assert.match(workspace,/const mountedExecution = \{/);
