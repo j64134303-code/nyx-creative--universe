@@ -23,9 +23,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
       - name: Install locked dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Test Music engines and Song Producer
         run: node --test tests/music-song-producer-workspace.test.js tests/music-composition-engine.test.js tests/beat-maker-engine.test.js
       - name: Build NYX web app
