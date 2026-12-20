@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { STUDIO_EXECUTION_ROUTES, STUDIO_DOCUMENT_OPERATIONS, getStudioExecutionRoute, hasStudioExecutionOperation, isStudioDocumentOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, normalizeStudioOperations } from "../src/studios/StudioExecutionPipeline.js";
-import { STUDIO_OPERATION_REGISTRY } from "../supabase/functions/nyx-core/studio-operation-registry.js";
+import { STUDIO_OPERATION_REGISTRY, combineBooksStudioOperations } from "../supabase/functions/nyx-core/studio-operation-registry.js";
 
 const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
 const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
@@ -1082,4 +1082,23 @@ test("redundant Books save steps are removed when the manuscript writer already 
   assert.match(core,/const hasBooksWriter = operations\.some\(operation =>/);
   assert.match(core,/const isBooksSaveStep = studioId === "books" && action\.includes\("save"\)/);
   assert.match(core,/plan\.operations = operations/);
+});
+
+
+test("multiple Books planner actions collapse into one complete write_book workflow", () => {
+ const plan = combineBooksStudioOperations([
+  {studioId:"books",operation:"create_outline",parameters:{title:"A New Dawn",outline:["One","Two"]},dependsOn:[]},
+  {studioId:"books",operation:"write_book",parameters:{genre:"literary fiction",characters:["Amina"]},dependsOn:["research"]},
+  {studioId:"books",operation:"save_document",parameters:{format:"markdown"},dependsOn:[]},
+  {studioId:"voice",operation:"generate_voice",parameters:{script:"Chapter one"},dependsOn:["books"]}
+ ]);
+ const books = plan.filter(item=>item.studioId==="books");
+ assert.equal(books.length,1);
+ assert.equal(books[0].operation,"write_book");
+ assert.equal(books[0].parameters.title,"A New Dawn");
+ assert.equal(books[0].parameters.genre,"literary fiction");
+ assert.equal(books[0].parameters.combinedBooksWorkflow,true);
+ assert.equal(books[0].parameters.requestedOperations.length,3);
+ assert.deepEqual(books[0].dependsOn,["research"]);
+ assert.equal(plan.find(item=>item.studioId==="voice").operation,"generate_voice");
 });
