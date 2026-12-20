@@ -449,7 +449,7 @@ export default function StudioWorkspace({
     // timeout and completion callbacks can arrive close together on mobile;
     // without this guard they can advance nextIndex concurrently and replace
     // the active operation/timeout, leaving ledger rows stuck as dispatched.
-    if (!queue || activeStudioOperationRef.current) return;
+    if (!queue || queue.awaitingCreatorReview || activeStudioOperationRef.current) return;
     clearStudioExecutionTimeout();
     let sourceOperation = null;
     while (queue.nextIndex < queue.operations.length && !sourceOperation) {
@@ -850,6 +850,75 @@ export default function StudioWorkspace({
       status: "dispatched", execution_mode: engineRoute.executionMode,
       started_at: new Date().toISOString(), error_code: null, error_message: null
     });
+  }
+
+  async function handleCreatorSampleReview(action, feedback = "") {
+    const queue = studioExecutionQueueRef.current;
+    const checkpoint = creatorSampleReview;
+    if (!queue || !checkpoint || queue.id !== checkpoint.runId || !queue.awaitingCreatorReview) return;
+    const reviewedOperation = (queue.ledgerOperations || []).find(item =>
+      item.studioId === checkpoint.studioId &&
+      item.operation === checkpoint.operation &&
+      item.ledgerExecutionId === queue.reviewCheckpointOperationId
+    );
+    if (action === "approve") {
+      queue.reviewCheckpointCompleted = true;
+      queue.awaitingCreatorReview = false;
+      if (reviewedOperation) await persistStudioLedger(queue, reviewedOperation, {
+        status: "succeeded",
+        details: {
+          ...(reviewedOperation.ledgerState?.details || {}),
+          creatorReview: { status: "approved", artifactId: checkpoint.artifactId, reviewed_at: new Date().toISOString() }
+        }
+      });
+      setCreatorSampleReview(null);
+      setCreatorSampleFeedback("");
+      dispatchNextStudioOperation();
+      return;
+    }
+    const revision = String(feedback || "").trim();
+    if (!revision || !reviewedOperation) return;
+    queue.reviewCheckpointRevisionCount = (Number(queue.reviewCheckpointRevisionCount) || 0) + 1;
+    queue.awaitingCreatorReview = false;
+    queue.reviewCheckpointCompleted = false;
+    queue.originalBrief = String(queue.originalBrief || "") +
+      "\n\nCREATOR FEEDBACK ON FIRST SAMPLE (revision " + queue.reviewCheckpointRevisionCount + "):\n" + revision;
+    if (queue.baseExecution) queue.baseExecution.message = queue.originalBrief;
+    const revisionOperation = {
+      ...reviewedOperation,
+      ledgerExecutionId: queue.id + "-sample-revision-" + queue.reviewCheckpointRevisionCount,
+      supervisorAttempt: 0,
+      parameters: {
+        ...(reviewedOperation.parameters || {}),
+        creatorFeedback: revision,
+        sampleRevision: queue.reviewCheckpointRevisionCount
+      },
+      ledgerState: {
+        status: "planned",
+        error_code: null,
+        error_message: null,
+        asset_ids: [],
+        handoff_ready: false,
+        details: {
+          creatorReview: {
+            status: "revision_requested",
+            feedback: revision,
+            basedOnArtifactId: checkpoint.artifactId,
+            revision: queue.reviewCheckpointRevisionCount
+          }
+        }
+      }
+    };
+    queue.operations.splice(queue.nextIndex, 0, revisionOperation);
+    queue.ledgerOperations.push(revisionOperation);
+    queue.reviewCheckpointOperationId = revisionOperation.ledgerExecutionId;
+    await persistStudioLedger(queue, revisionOperation, {
+      status: "planned",
+      details: revisionOperation.ledgerState.details
+    });
+    setCreatorSampleReview(null);
+    setCreatorSampleFeedback("");
+    dispatchNextStudioOperation();
   }
 
   async function handleStudioOperationCompleted(result) {
