@@ -1744,6 +1744,8 @@ export default function StudioWorkspace({
       studioExecutionQueueRef.current = null;
       filmVideoQueueAssetsRef.current = {};
       setStudioExecution(null);
+      setCreatorSampleReview(null);
+      setCreatorSampleFeedback("");
       setFilmEditCommand(null);
       setFilmRenderedVideo(null);
       setFilmVideoRequest(null);
