@@ -152,7 +152,7 @@ test("song-writing requests are routed to Song Producer, never the generic docum
  assert.match(workspace,/\["produce_song", "write_song", "create_lyrics"\]\.includes\(item\.operation\)/);
  assert.match(workspace,/lyrics\.trim\(\)\s*\?/);
  assert.match(workspace,/NYX has opened Music Studio.s Song Producer/);
- assert.match(workspace,/Ask the creator for genre, subject, mood, language and vocal direction/);
+ assert.match(workspace,/Song preferences must be confirmed before NYX writes any lyrics/);
  assert.match(workspace,/intakeRequired: !String\(lyrics \|\| ""\)\.trim\(\)/);
  assert.match(producer,/What kind of song are we making\?/);
  assert.match(producer,/What should the song be about\?/);
