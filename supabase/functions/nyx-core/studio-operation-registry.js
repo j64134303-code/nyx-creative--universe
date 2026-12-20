@@ -143,3 +143,48 @@ export function normalizeRegisteredStudioOperation(studioId, operation) {
   if (inferred) return inferred[1];
   return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\s-]+/g, "_").toLowerCase();
 }
+
+
+/**
+ * Books & Writing has one production workspace per run. Fold a planner's
+ * outline, manuscript, chapter and save sub-steps into one write_book work
+ * order while preserving every instruction for the specialist writer.
+ */
+export function combineBooksStudioOperations(operations) {
+  const source = Array.isArray(operations) ? operations : [];
+  const books = source.filter(item => item?.studioId === "books");
+  const writing = new Set(["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript", "create_cover_brief", "create_document"]);
+  if (books.length < 2 || !books.some(item => writing.has(item.operation))) return source;
+
+  const firstWriter = books.find(item => ["write_book", "write_chapter", "revise_manuscript", "edit_manuscript"].includes(item.operation)) || books[0];
+  const steps = books.map(item => ({
+    operation: item.operation,
+    parameters: item.parameters && typeof item.parameters === "object" ? item.parameters : {}
+  }));
+  const mergedParameters = {};
+  for (const step of steps) {
+    for (const [key, value] of Object.entries(step.parameters)) {
+      if (value !== undefined && value !== null && value !== "" && mergedParameters[key] === undefined) {
+        mergedParameters[key] = value;
+      }
+    }
+  }
+  const combined = {
+    ...firstWriter,
+    studioId: "books",
+    operation: "write_book",
+    parameters: {
+      ...mergedParameters,
+      requestedOperations: steps,
+      combinedBooksWorkflow: true
+    },
+    dependsOn: [...new Set(books.flatMap(item => Array.isArray(item.dependsOn) ? item.dependsOn : []))],
+    optionalDependsOn: [...new Set(books.flatMap(item => Array.isArray(item.optionalDependsOn) ? item.optionalDependsOn : []))]
+  };
+  let inserted = false;
+  const result = source.filter(item => item?.studioId !== "books");
+  const firstIndex = source.findIndex(item => item?.studioId === "books");
+  result.splice(Math.min(firstIndex, result.length), 0, combined);
+  inserted = true;
+  return result;
+}
