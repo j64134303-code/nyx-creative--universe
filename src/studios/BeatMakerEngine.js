@@ -156,7 +156,7 @@ export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,
  const gain=clamp(master,0,1);
  let peak=0;
  for(let i=0;i<samples.length;i++){samples[i]=Math.tanh(samples[i]*gain);peak=Math.max(peak,Math.abs(samples[i]));}
- return {blob:wavBlob(samples,sr),samples,durationSeconds:duration,bpm:tempo,bars:barCount,genre,sampleRate:sr,kit:kitName,peak,variation:!!variation,humanize:humanization};
+ return {blob:wavBlob(samples,sr),samples,durationSeconds:duration,bpm:tempo,bars:barCount,genre,sampleRate:sr,kit:kitName,peak,variation:!!variation,humanize:humanization,channels:2};
 }
 export const BEAT_GENRES=Object.keys(GROOVES);
 
