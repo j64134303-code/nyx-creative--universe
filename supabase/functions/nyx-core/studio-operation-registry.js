@@ -94,8 +94,8 @@ const STUDIO_INTENT_RULES = Object.freeze({
     [/\b(ad copy|advertisement|sales copy)\b/, "write_ad_copy"]
   ],
   characters: [
-    [/\b(character|person|creature|hero|villain|mascot)\b/, "generate_character"],
-    [/\b(character bible|character profile|backstory|character sheet)\b/, "create_character_bible"]
+    [/\b(character bible|character profile|backstory|character sheet)\b/, "create_character_bible"],
+    [/\b(character|person|creature|hero|villain|mascot)\b/, "generate_character"]
   ],
   audio: [
     [/\b(mix|master|balance|combine|blend)\b/, "mix_audio"],
@@ -111,7 +111,7 @@ const STUDIO_INTENT_RULES = Object.freeze({
     [/\b(revise|rewrite|punch up)\b/, "revise_comedy"]
   ],
   audiobooks: [
-    [/\b(narrat|read.{0,30}aloud|voice)\b/, "narrate_chapter"],
+    [/\b(narrat\w*|read.{0,30}aloud|voiceover|voice over|spoken performance|speech synthesis)\b/, "narrate_chapter"],
     [/\b(assemble|compile|export|produce)\b/, "assemble_audiobook"]
   ],
   research: [
