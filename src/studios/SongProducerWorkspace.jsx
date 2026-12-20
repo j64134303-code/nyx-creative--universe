@@ -199,11 +199,11 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
         setSunoStatus("Finish signing in to Suno in the popup. NYX will complete the connection when you return.");
       } else {
         setSunoConnected(true); setSunoStatus("Suno is connected to NYX.");
-        popup.close();
+        popup.close(); sunoPopupRef.current = null;
         await refreshSunoUsage(session);
       }
     } catch (err) {
-      popup.close();
+      popup.close(); sunoPopupRef.current = null;
       setSunoError(err.message || "NYX could not connect to the official Suno service.");
       setSunoStatus("");
     } finally { setSunoBusy(false); }
