@@ -103,7 +103,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
 
   const refreshSunoUsage = async session => {
     const usage = await getSunoAccountUsage(session.client);
-    const account = usage?.suno_account || usage?.account || usage;
+    const account = usage?.suno_account || usage?.data?.suno_account || usage?.account || usage?.data?.account || usage;
     setSunoUsage(account || null);
     return account;
   };
