@@ -77,27 +77,43 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
       try {
         const assets = await listProjectAssets({ projectId, studioId: "books" });
         if (!active) return;
-        const manuscriptAssets = assets.filter(asset =>
-          asset.signedUrl &&
-          (asset.metadata?.deliverableType === "editable-book-manuscript" ||
-           /-manuscript\.md$/i.test(asset.file_name || "") ||
-           /book|manuscript|novel|story/i.test((asset.file_name || "") + " " + (asset.metadata?.title || "")))
-        );
-        const manuscriptAsset = manuscriptAssets.find(asset =>
-          asset.metadata?.deliverableType === "editable-book-manuscript" || /-manuscript\.md$/i.test(asset.file_name || "")
-        ) || manuscriptAssets[0];
-        if (!manuscriptAsset) {
+        // Only restore explicitly saved manuscript deliverables. Broad title matching
+        // ("story", "book", etc.) can accidentally open test notes or a Story Bible.
+        const manuscriptAssets = assets
+          .filter(asset => {
+            const fileName = String(asset.file_name || "").toLowerCase();
+            const deliverableType = String(asset.metadata?.deliverableType || "").toLowerCase();
+            if (!asset.signedUrl) return false;
+            if (/test|story-bible|continuity|outline|notes/.test(fileName)) return false;
+            if (["story-bible", "book-test", "test-document"].includes(deliverableType)) return false;
+            return deliverableType === "editable-book-manuscript" ||
+              /-manuscript\\.md$/i.test(fileName);
+          })
+          .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+
+        let manuscriptAsset = null;
+        let restored = null;
+        for (const candidate of manuscriptAssets) {
+          const response = await fetch(candidate.signedUrl);
+          if (!response.ok) continue;
+          const markdown = await response.text();
+          const parsed = parseSavedBookMarkdown(markdown, candidate.metadata || {});
+          // Reject test fixtures and empty shells even if they carry a manuscript filename.
+          const wordCount = markdown.trim().split(/\\s+/).filter(Boolean).length;
+          const looksLikeTest = /(?:^|[\\s_-])test(?:$|[\\s_-])/i.test(
+            String(candidate.file_name || "") + " " + String(candidate.metadata?.title || parsed?.title || "")
+          );
+          if (!parsed || looksLikeTest || wordCount < 80) continue;
+          manuscriptAsset = candidate;
+          restored = parsed;
+          break;
+        }
+        if (!manuscriptAsset || !restored) {
           setTitle("Untitled Book"); setAuthor(""); setDescription("");
           setLanguage("en"); setChapters([{ title: "Chapter 1", content: "" }]);
-          setActiveChapter(0); setStatus("No saved manuscript was found in this project yet.");
+          setActiveChapter(0); setStatus("No saved novel manuscript was found. Test files and Story Bibles are not treated as the novel.");
           return;
         }
-        const response = await fetch(manuscriptAsset.signedUrl);
-        if (!response.ok) throw new Error("Could not download the saved manuscript (" + response.status + ").");
-        const markdown = await response.text();
-        const restored = parseSavedBookMarkdown(markdown, manuscriptAsset.metadata || {});
-        if (!restored) throw new Error("The saved file was found, but it did not contain readable chapter headings.");
-        if (!active) return;
         setTitle(restored.title); setAuthor(restored.author); setDescription(restored.description);
         setLanguage(restored.language); setChapters(restored.chapters); setActiveChapter(0);
         setStatus("Loaded " + manuscriptAsset.file_name + " from this project's saved files.");
