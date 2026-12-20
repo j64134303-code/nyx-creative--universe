@@ -1,7 +1,14 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
-const SUPABASE_KEY = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY") || "";
+const PUBLISHABLE_KEY_CONFIG = (() => {
+  try { return JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}"); }
+  catch { return {}; }
+})();
+const PUBLISHABLE_KEY_ENV = String(PUBLISHABLE_KEY_CONFIG.default || "");
+const SUPABASE_KEY = Deno.env.get("SUPABASE_ANON_KEY") ||
+  Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ||
+  (PUBLISHABLE_KEY_ENV ? Deno.env.get(PUBLISHABLE_KEY_ENV) : "") || "";
 
 function isAllowedOrigin(origin: string) {
   return origin === "https://nyx-creative--universe.pages.dev" ||
@@ -55,7 +62,8 @@ Deno.serve(async (request: Request) => {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
-  const { data: userData, error: userError } = await supabase.auth.getUser();
+  const userToken = authorization.replace(/^Bearer\s+/i, "");
+  const { data: userData, error: userError } = await supabase.auth.getUser(userToken);
   if (userError || !userData?.user?.id) return jsonResponse(401, "Your NYX session is not valid. Sign in again.", cors);
 
   let payload: { url?: string; method?: string; headers?: Record<string, string>; body?: string | null };
