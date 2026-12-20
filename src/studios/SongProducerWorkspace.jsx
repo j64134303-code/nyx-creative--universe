@@ -286,7 +286,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       "# " + title,
       "",
       "Provider: Suno official MCP",
-      "Genre: " + genre + " · Mood: " + mood,
+      "Genre: " + genre + " · Mood: " + mood + " · Language: " + songLanguage + " · Vocal direction: " + songVocal,
       "Status: " + normalizedStatus,
       "",
       "## Generated takes",
@@ -542,7 +542,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     {!songBriefReady && <section className="nyx-song-intake" aria-label="Song creative brief">
       <h3>What kind of song are we making?</h3>
       <label>Song style<select value={genre} onChange={event => setGenre(event.target.value)}>
-        <option value="afrobeats">Afrobeats</option><option value="amapiano">Amapiano</option><option value="R&B">R&amp;B</option><option value="hip-hop">Hip-hop / Rap</option><option value="pop">Pop</option><option value="gospel">Gospel</option><option value="reggae">Reggae</option><option value="dancehall">Dancehall</option><option value="soul">Soul</option><option value="acoustic">Acoustic</option><option value="electronic">Electronic</option><option value="other">Experimental / other</option>
+        <option value="afrobeat">Afrobeats</option><option value="amapiano">Amapiano</option><option value="R&B">R&amp;B</option><option value="hip-hop">Hip-hop / Rap</option><option value="pop">Pop</option><option value="gospel">Gospel</option><option value="reggae">Reggae</option><option value="dancehall">Dancehall</option><option value="soul">Soul</option><option value="acoustic">Acoustic</option><option value="electronic">Electronic</option><option value="other">Experimental / other</option>
       </select></label>
       <label>What should the song be about?<textarea value={songSubject} onChange={event => setSongSubject(event.target.value)} placeholder="Love, heartbreak, ambition, a personal story…" rows={3} /></label>
       <label>Mood<select value={mood} onChange={event => setMood(event.target.value)}>
