@@ -268,16 +268,16 @@ function getStorageKey(studioId) {
 function isInternalTestRequest(value) {
   const text = String(value || "").trim();
   if (!text) return false;
-  return /\\b(?:run|perform|execute|start|do)\\s+(?:a\\s+)?(?:quick\\s+)?(?:test|smoke test|regression test|qa check)\\b/i.test(text) ||
-    /\\b(?:test|testing)\\s+(?:the|this|all|every)\\s+(?:studio|workflow|engine|executor|routing|integration|pipeline|feature|chatbox|app)\\b/i.test(text) ||
-    /\\b(?:debug|regression test|smoke test|qa test|internal test)\\b/i.test(text) ||
-    /^test(?:ing)?\\s*[:—-]/i.test(text);
+  return /\b(?:run|perform|execute|start|do)\s+(?:a\s+)?(?:quick\s+)?(?:test|smoke test|regression test|qa check)\b/i.test(text) ||
+    /\b(?:test|testing)\s+(?:the|this|all|every)\s+(?:studio|workflow|engine|executor|routing|integration|pipeline|feature|chatbox|app)\b/i.test(text) ||
+    /\b(?:debug|regression test|smoke test|qa test|internal test)\b/i.test(text) ||
+    /^test(?:ing)?\s*[:—-]/i.test(text);
 }
 
 function isInternalTestConversation(item) {
   const context = item?.context && typeof item.context === "object" ? item.context : {};
   if (context.internalTest === true || context.visibility === "internal") return true;
-  return /^(?:test|testing|debug|qa|smoke test|regression test)(?:\\s|[:—-]|$)/i.test(String(item?.title || "").trim());
+  return /^(?:test|testing|debug|qa|smoke test|regression test)(?:\s|[:—-]|$)/i.test(String(item?.title || "").trim());
 }
 
 function makeConversationTitle(value) {
