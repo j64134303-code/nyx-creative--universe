@@ -107,7 +107,17 @@ export function createStudioWorkerAssignment({
             channels: 2,
             minimumSizeBytes: 44
           } }
-        : {})
+        : operation.studioId === "music" && operation.operation === "produce_song"
+          ? { requiredArtifactSet: {
+              mixDeliverableType: "finished-song-mix-wav",
+              stemDeliverableType: "song-vocal-recording",
+              stemIds: [],
+              additionalDeliverableTypes: ["song-vocal-recording"],
+              mimeType: "audio/wav",
+              channels: 2,
+              minimumSizeBytes: 44
+            } }
+          : {})
     },
     workerRules: [
       "Understand the complete request, not just isolated keywords.",
@@ -263,6 +273,11 @@ export function validateStudioWorkerCompletion({
       ) || null
     ]));
     const missingStemIds = Object.entries(stems).filter(([, asset]) => !asset).map(([stemId]) => stemId);
+    const missingAdditionalDeliverableTypes = (requiredSet.additionalDeliverableTypes || []).filter(type =>
+      !runAssets.some(asset => asset.metadata?.deliverableType === type &&
+        asset.metadata?.playbackVerified === true && asset.metadata?.handoffReady === true &&
+        Number(asset.size_bytes || 0) > 0 && Boolean(asset.signedUrl))
+    );
     const candidatesToCheck = [mix, ...Object.values(stems)].filter(Boolean);
     const invalidFiles = candidatesToCheck.filter(asset =>
       String(asset.mime_type || "").toLowerCase() !== requiredSet.mimeType ||
@@ -275,10 +290,11 @@ export function validateStudioWorkerCompletion({
     ).map(asset => String(asset.id));
     const mixValid = Boolean(mix);
     requiredArtifactSetCheck = {
-      valid: mixValid && missingStemIds.length === 0 && invalidFiles.length === 0,
+      valid: mixValid && missingStemIds.length === 0 && missingAdditionalDeliverableTypes.length === 0 && invalidFiles.length === 0,
       mixAssetId: mix?.id || null,
       stemAssetIds: Object.fromEntries(Object.entries(stems).map(([stemId, asset]) => [stemId, asset?.id || null])),
       missingStemIds,
+      missingAdditionalDeliverableTypes,
       invalidAssetIds: invalidFiles
     };
     if (!requiredArtifactSetCheck.valid) errors.push("required_audio_export_set_incomplete");
