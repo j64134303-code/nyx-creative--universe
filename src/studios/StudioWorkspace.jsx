@@ -2129,7 +2129,7 @@ export default function StudioWorkspace({
           const withAssets = buildStudioRecoveryQueue({
             rows: runRows, assets: recoveredAssets, projectId: projectForRequest, conversationId: activeConversationId
           });
-          if (withAssets && (withAssets.operations.length || withAssets.filmCommand || withAssets.blockedOperations?.length)) {
+          if (withAssets && (withAssets.operations.length || withAssets.filmCommand || withAssets.blockedOperations?.length || withAssets.awaitingCreatorReview)) {
             recoveredQueue = withAssets;
             break;
           }
@@ -2142,7 +2142,7 @@ export default function StudioWorkspace({
             rows: selectedRunFullRows, assets: recoveredAssets, projectId: projectForRequest,
             conversationId: activeConversationId, allowConversationMismatch: true
           });
-          if (projectScopedQueue && (projectScopedQueue.operations.length || projectScopedQueue.filmCommand || projectScopedQueue.blockedOperations?.length)) {
+          if (projectScopedQueue && (projectScopedQueue.operations.length || projectScopedQueue.filmCommand || projectScopedQueue.blockedOperations?.length || projectScopedQueue.awaitingCreatorReview)) {
             recoveredQueue = projectScopedQueue;
           }
         }
@@ -2168,7 +2168,11 @@ export default function StudioWorkspace({
         } else {
           setProjectAssets(recoveredAssets);
           studioExecutionQueueRef.current = recoveredQueue;
-          setError("Resuming saved production run " + recoveredQueue.id + ". Completed work will be preserved; pending stages will continue." + (recoveredQueue.blockedOperations?.length ? " " + recoveredQueue.blockedOperations.length + " interrupted stage(s) are held for output verification so NYX does not duplicate unfinished work." : ""));
+          setCreatorSampleReview(recoveredQueue.reviewCheckpoint || null);
+          setCreatorSampleFeedback("");
+          setError(recoveredQueue.awaitingCreatorReview
+            ? "A saved first sample is waiting for your review. Production remains paused until you approve it or request changes."
+            : "Resuming saved production run " + recoveredQueue.id + ". Completed work will be preserved; pending stages will continue." + (recoveredQueue.blockedOperations?.length ? " " + recoveredQueue.blockedOperations.length + " interrupted stage(s) are held for output verification so NYX does not duplicate unfinished work." : ""));
           const rowsByExecutionId = new Map((selectedRunFullRows || []).map(row => [row.execution_id, row]));
           for (const operation of recoveredQueue.ledgerOperations) {
             const previousRow = rowsByExecutionId.get(operation.ledgerExecutionId);
