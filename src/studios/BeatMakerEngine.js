@@ -36,6 +36,11 @@ const GROOVES = {
 };
 
 function clamp(value,min,max){const number=Number(value);return Math.min(max,Math.max(min,Number.isFinite(number)?number:min));}
+function humanFeel(bar,step,layer=0){
+ let seed=(((bar+1)*374761393)^((step+1)*668265263)^((layer+1)*1442695041))>>>0;
+ seed=(seed^(seed>>>13))*1274126177>>>0;
+ return (seed/4294967295)*2-1;
+}
 function addTone(buffer, start, duration, sampleRate, frequency, volume, kind="sine", sweep=0){
   const end=Math.min(buffer.length,start+duration);
   for(let i=start;i<end;i++){
@@ -159,9 +164,9 @@ export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,
   const pattern=variation?patternForBar(groove,bar,barCount):groove;
   for(let step=0;step<16;step++){
    const swung=step%2===1?stepSeconds*swingAmount:0;
-   const micro=(step%4!==0&&humanization>0)?Math.sin((bar+1)*17+(step+1)*31)*stepSeconds*humanization:0;
+   const micro=(step%4!==0&&humanization>0)?humanFeel(bar,step,1)*stepSeconds*humanization*.42:0;
    const at=Math.max(0,Math.floor((bar*4*beatSeconds+step*stepSeconds+swung+micro)*sr));
-   const accent=step%4===0?1:step%2===0?.82:.68;
+   const baseAccent=step%4===0?1:step%2===0?.82:.68;const accent=baseAccent*(1+humanFeel(bar,step,2)*humanization*.34);
    if(pattern.kick.includes(step)&&!addSample(samples,at,sampleKit?.kick,sr,accent))addKick(samples,at,sr,accent,kitName);
    if(pattern.snare.includes(step)&&!addSample(samples,at,sampleKit?.snare,sr,accent))addSnare(samples,at,sr,accent,kitName);
    if(pattern.hat.includes(step)&&!addSample(samples,at,sampleKit?.hat,sr,accent*.72))addHat(samples,at,sr,accent*.72,openHat&&step===15&&bar%4===3,kitName);
@@ -211,11 +216,11 @@ export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key
   const barStart=Math.floor(bar*barSeconds*sr),sectionGain=bar===0?.68:(bar%4===0?1.12:1);
   const chordNotes=[scaleNote(0),scaleNote(2),scaleNote(4),scaleNote(6)];
   const voicing=moodName==="dreamy"?[1,1,2,2]:[0,0,1,1];
-  for(let voice=0;voice<chordNotes.length;voice++){const note=chordNotes[voice]+12+voicing[voice]*12;addSustain(chords,barStart,Math.floor(barSeconds*.92*sr),sr,midiFrequency(note),.075*sectionGain,voice%2?"triangle":"sine");}
+  for(let voice=0;voice<chordNotes.length;voice++){const note=chordNotes[voice]+12+voicing[voice]*12;addSustain(chords,barStart,Math.floor(barSeconds*.92*sr),sr,midiFrequency(note),.075*sectionGain*(1+humanFeel(bar,voice,5)*humanization*.16),voice%2?"triangle":"sine");}
   const groove=GROOVES[genre]||GROOVES["hip-hop"];
   for(const step of groove.bass){
    const at=Math.floor((bar*barSeconds+step*stepSeconds+(step%2?stepSeconds*clamp(swing,0,.6):0))*sr);
-   addSustain(bass,at,Math.floor(sr*.34),sr,midiFrequency(chordRoot-12),.23,"sine");
+   const bassJitter=humanization?humanFeel(bar,step,3)*stepSeconds*humanization*.28:0;const bassAt=Math.max(barStart,at+Math.floor(bassJitter*sr));addSustain(bass,bassAt,Math.floor(sr*.34),sr,midiFrequency(chordRoot-12),.23*(1+humanFeel(bar,step,4)*humanization*.25),"sine");
   }
   if(bar>=1&&bar<barCount-1){
    const phraseShift=moodName==="uplifting"?2:moodName==="dark"?-2:moodName==="dreamy"?1:0;
@@ -225,7 +230,7 @@ export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key
     const scaleIndex=((bar*2+n*2+degree+phraseShift)%intervals.length+intervals.length)%intervals.length;
     const note=root+intervals[scaleIndex]+(moodName==="dreamy"?24:12);
     const duration=sr*(moodName==="cinematic"?.34:moodName==="energetic"?.12:n%2?.18:.26);
-    addSustain(melody,at,Math.floor(duration),sr,midiFrequency(note),.085*sectionGain,n%2?"sine":"triangle");
+    const melodyJitter=humanization?humanFeel(bar,step,6)*stepSeconds*humanization*.22:0;const melodyAt=Math.max(barStart,at+Math.floor(melodyJitter*sr));addSustain(melody,melodyAt,Math.floor(duration),sr,midiFrequency(note),.085*sectionGain*(1+humanFeel(bar,n,7)*humanization*.22),n%2?"sine":"triangle");
    }
   }
  }
