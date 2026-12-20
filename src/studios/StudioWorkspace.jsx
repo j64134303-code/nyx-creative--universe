@@ -2255,8 +2255,8 @@ export default function StudioWorkspace({
         }
       }
 
-      let threadId = activeConversationId;
-      let activeTitle = conversationTitle;
+      let threadId = internalTestRequest ? null : activeConversationId;
+      let activeTitle = internalTestRequest ? "" : conversationTitle;
       if (!threadId) {
         // In universal chat, the project-owning lead studio owns the saved thread.
         // Otherwise a Books request routed through the shared Film chat shell is
@@ -2279,7 +2279,7 @@ export default function StudioWorkspace({
         pendingConversationTitle = row.title;
         setActiveConversationId(row.id);
         setConversationTitle(row.title);
-        setConversations(items => [row, ...items]);
+        if (!internalTestRequest) setConversations(items => [row, ...items]);
       }
       if (threadId) pendingConversationId = threadId;
       if (projectForRequest) pendingProjectId = projectForRequest;
