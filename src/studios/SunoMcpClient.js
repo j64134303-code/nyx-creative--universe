@@ -26,6 +26,20 @@ function removeStored() {
   } catch { /* session storage may be unavailable */ }
 }
 
+export function readPendingSunoIds() {
+  const ids = readStored("pending-ids");
+  return Array.isArray(ids) ? ids : [];
+}
+
+export function savePendingSunoIds(ids) {
+  writeStored("pending-ids", Array.isArray(ids) ? ids : []);
+}
+
+export function clearPendingSunoIds() {
+  try { sessionStorage.removeItem(STORAGE_PREFIX + "pending-ids"); }
+  catch { /* session storage may be unavailable */ }
+}
+
 class SunoOAuthProvider {
   constructor(popup = null) {
     this.popup = popup;
