@@ -156,7 +156,8 @@ export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,
  const gain=clamp(master,0,1);
  let peak=0;
  for(let i=0;i<samples.length;i++){samples[i]=Math.tanh(samples[i]*gain);peak=Math.max(peak,Math.abs(samples[i]));}
- const masteringName=Object.prototype.hasOwnProperty.call(MASTERING_PRESETS,mastering)?mastering:"clean";\n const rendered=mixAudioTracks([{channels:[samples],sampleRate:sr,gain:1,pan:0}],{sampleRate:sr,normalize:true,maxDurationSeconds:180,effects:masteringName});\n return {blob:rendered.blob,samples,durationSeconds:duration,bpm:tempo,bars:barCount,genre,sampleRate:sr,kit:kitName,peak,variation:!!variation,humanize:humanization,channels:2,mastering:masteringName};
+ const masteringName=Object.prototype.hasOwnProperty.call(MASTERING_PRESETS,mastering)?mastering:"clean";
+ const rendered=mixAudioTracks([{channels:[samples],sampleRate:sr,gain:1,pan:0}],{sampleRate:sr,normalize:true,maxDurationSeconds:180,effects:masteringName});\n return {blob:rendered.blob,samples,durationSeconds:duration,bpm:tempo,bars:barCount,genre,sampleRate:sr,kit:kitName,peak,variation:!!variation,humanize:humanization,channels:2,mastering:masteringName};
 }
 export const BEAT_GENRES=Object.keys(GROOVES);
 
@@ -218,6 +219,7 @@ export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key
   {id:"chords",label:"Chord pad",blob:wavBlob(chords,sr,-.28),channels:[chords],gain:1,pan:-.28},
   {id:"melody",label:"Melody",blob:wavBlob(melody,sr,.28),channels:[melody],gain:1,pan:.28}
  ];
- const masteringName=Object.prototype.hasOwnProperty.call(MASTERING_PRESETS,mastering)?mastering:"clean";\n const mixed=mixAudioTracks(stems.map(stem=>({channels:stem.channels,sampleRate:sr,gain:stem.gain,pan:stem.pan,playbackRate:1})),{sampleRate:sr,normalize:true,maxDurationSeconds:180,effects:masteringName});
+ const masteringName=Object.prototype.hasOwnProperty.call(MASTERING_PRESETS,mastering)?mastering:"clean";
+ const mixed=mixAudioTracks(stems.map(stem=>({channels:stem.channels,sampleRate:sr,gain:stem.gain,pan:stem.pan,playbackRate:1})),{sampleRate:sr,normalize:true,maxDurationSeconds:180,effects:masteringName});
  return {blob:mixed.blob,stems:stems.map(({id,label,blob})=>({id,label,blob})),durationSeconds:rhythm.durationSeconds,bpm:rhythm.bpm,bars:rhythm.bars,genre,key:keyName,scale:scaleName,kit:rhythm.kit,humanize:rhythm.humanize,variation:rhythm.variation,mood:moodName,progression,mastering:masteringName,sampleRate:sr,channels:2,arrangement:true};
 }
