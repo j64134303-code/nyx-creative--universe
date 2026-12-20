@@ -81,7 +81,7 @@ test("film qualityCheck is folded into the real render verification instead of d
  assert.equal(jobs[0].parameters.qualityCheckRequested,true);
 });
 test("server planner validation canonicalizes the same legacy operation aliases",()=>{
- for(const name of ["normalizeNYXPlannerOperationName","STUDIO_OPERATION_REGISTRY","STUDIO_OPERATION_ALIASES","quality_check"]){
+ for(const name of ["normalizeNYXPlannerOperationName","STUDIO_OPERATION_REGISTRY","normalizeRegisteredStudioOperation","quality_check"]){
   assert.ok(core.includes(name),"server validator missing "+name);
  }
  const registry=readFileSync(new URL("../supabase/functions/nyx-core/studio-operation-registry.js",import.meta.url),"utf8");
@@ -205,6 +205,23 @@ test("ordinary-language operation descriptions normalize across all twelve studi
  for(const [studio,plainLanguage,operation] of cases){
   assert.equal(normalizeStudioOperationName(studio,plainLanguage),operation,studio+" natural-language mapping");
   assert.ok(STUDIO_OPERATION_REGISTRY[studio].operations.includes(operation),studio+" mapped to an unregistered executor");
+ }
+ const phraseCases=[
+  ["film","storyboard a short film","create_storyboard"],
+  ["music","compose an instrumental","create_beat"],
+  ["books","plan the chapters","write_book"],
+  ["voice","narrate this passage","generate_voice"],
+  ["games","build a playable prototype","create_game"],
+  ["marketing","promote my new shop","create_campaign"],
+  ["characters","design a creature","generate_character"],
+  ["audio","record outdoor ambience","create_sound_effect"],
+  ["animation","animate this character","create_animation"],
+  ["comedy","write a comedy scene","write_comedy_scene"],
+  ["audiobooks","read this chapter aloud","narrate_chapter"],
+  ["research","fact-check this claim","verify_facts"]
+ ];
+ for(const [studio,phrase,operation] of phraseCases){
+  assert.equal(normalizeStudioOperationName(studio,phrase),operation,studio+" phrase intent");
  }
  assert.match(core,/NATURAL LANGUAGE FIRST — UNIVERSAL NYX RULE/);
  assert.match(core,/REGISTRY-LOCKED EXECUTION CONTRACT — MANDATORY FOR EVERY STUDIO/);
