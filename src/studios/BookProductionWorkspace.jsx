@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { saveProjectAsset } from "./ProjectAssets";
-import { buildBookEpub, buildBookMarkdown, buildBookText, normalizeBook, validateBook } from "./BookStudioEngine";
+import { analyzeBookContinuity, buildBookEpub, buildBookMarkdown, buildBookText, normalizeBook, validateBook } from "./BookStudioEngine";
 
 function downloadBlob(blob, fileName) {
   const url = URL.createObjectURL(blob);
@@ -23,6 +23,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
   const [title, setTitle] = useState("Untitled Book");
   const [author, setAuthor] = useState("");
   const [description, setDescription] = useState("");
+  const [storyBible, setStoryBible] = useState({ characters: "", setting: "", timeline: "", style: "" });
   const [language, setLanguage] = useState("en");
   const [chapters, setChapters] = useState([{ title: "Chapter 1", content: "" }]);
   const [activeChapter, setActiveChapter] = useState(0);
@@ -31,6 +32,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
   const [error, setError] = useState("");
   const book = useMemo(() => normalizeBook({ title, author, description, language, chapters }), [title, author, description, language, chapters]);
   const validation = useMemo(() => validateBook(book), [book]);
+  const continuity = useMemo(() => analyzeBookContinuity(book), [book]);
   const baseName = safeName(title);
   const updateChapter = (patch) => setChapters(items => items.map((item, index) => index === activeChapter ? { ...item, ...patch } : item));
   const addChapter = () => {
@@ -122,6 +124,27 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
     })();
   }, [execution, projectId, onProjectSaved, onOperationCompleted, onOperationFailed]);
 
+  const saveStoryBible = async () => {
+    setError(""); setStatus("");
+    if (!projectId) { setError("Open or create a NYX project before saving story continuity notes."); return; }
+    const sections = [
+      ["Characters and relationships", storyBible.characters],
+      ["Setting and world rules", storyBible.setting],
+      ["Timeline and continuity", storyBible.timeline],
+      ["Voice, point of view and style", storyBible.style]
+    ].filter(([, value]) => String(value || "").trim());
+    if (!sections.length) { setError("Add at least one continuity note before saving the story bible."); return; }
+    setBusy("bible");
+    try {
+      const content = "# " + book.title + " — Story Bible\n\n" + sections.map(([heading, value]) => "## " + heading + "\n\n" + value.trim()).join("\n\n") + "\n";
+      const file = new File([content], baseName + "-story-bible.md", { type: "text/markdown;charset=utf-8" });
+      const asset = await saveProjectAsset({ projectId, studioId: "books", file, assetType: "document", metadata: { deliverableType: "story-bible", title: book.title, sections: sections.map(([heading]) => heading) } });
+      await confirmStudioAssetHandoff(onProjectSaved, asset);
+      setStatus("Story bible saved separately in NYX Project Files; it is not inserted into the reader-facing book.");
+    } catch (err) { setError(err.message || "NYX could not save the story bible."); }
+    finally { setBusy(""); }
+  };
+
   const saveManuscript = async () => {
     setError(""); setStatus("");
     if (!projectId) { setError("Open or create a NYX project before saving this manuscript."); return; }
@@ -169,7 +192,25 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
       <input id="nyx-book-chapter-title" value={chapters[activeChapter]?.title || ""} onChange={event => updateChapter({title:event.target.value})} />
       <label htmlFor="nyx-book-chapter-body" style={{marginTop:9}}>Chapter text</label>
       <textarea id="nyx-book-chapter-body" value={chapters[activeChapter]?.content || ""} onChange={event => updateChapter({content:event.target.value})} placeholder="Write or paste this chapter here..." />
-      <div className="nyx-book-count">{chapters.length} chapter(s) · {book.chapters.reduce((sum,chapter)=>sum+chapter.content.split(/\s+/).filter(Boolean).length,0)} words</div>
+      <div className="nyx-book-count">{continuity.chapterCount} chapter(s) · {continuity.wordCount} words</div>
+      <details style={{marginTop:12,padding:10,border:"1px solid #49365f",borderRadius:9}}>
+        <summary style={{cursor:"pointer",color:"#d9c5ee",fontSize:12}}>Story bible & continuity notes</summary>
+        <p style={{marginTop:8}}>Track character facts, relationships, world rules, timeline and narrative style. Saved separately from the reader-facing manuscript.</p>
+        <label htmlFor="nyx-book-characters">Characters and relationships</label>
+        <textarea id="nyx-book-characters" style={{minHeight:75}} value={storyBible.characters} onChange={event=>setStoryBible(value=>({...value,characters:event.target.value}))} placeholder="Names, motivations, relationships and facts that must not change…" />
+        <label htmlFor="nyx-book-setting">Setting and world rules</label>
+        <textarea id="nyx-book-setting" style={{minHeight:75}} value={storyBible.setting} onChange={event=>setStoryBible(value=>({...value,setting:event.target.value}))} placeholder="Locations, dates, culture and important rules…" />
+        <label htmlFor="nyx-book-timeline">Timeline and continuity</label>
+        <textarea id="nyx-book-timeline" style={{minHeight:75}} value={storyBible.timeline} onChange={event=>setStoryBible(value=>({...value,timeline:event.target.value}))} placeholder="Event sequence, elapsed time, ages and unresolved threads…" />
+        <label htmlFor="nyx-book-style">Voice, point of view and style</label>
+        <textarea id="nyx-book-style" style={{minHeight:75}} value={storyBible.style} onChange={event=>setStoryBible(value=>({...value,style:event.target.value}))} placeholder="Point of view, tense, tone, language and style rules…" />
+        <button type="button" disabled={!!busy} onClick={saveStoryBible}>{busy==="bible"?"Saving story bible…":"Save story bible in NYX"}</button>
+      </details>
+      <details style={{marginTop:9,padding:10,border:"1px solid #49365f",borderRadius:9}}>
+        <summary style={{cursor:"pointer",color:"#d9c5ee",fontSize:12}}>Manuscript check</summary>
+        <p style={{marginTop:8}}>Mechanical checks flag details for review; they do not judge literary quality or replace proofreading.</p>
+        {continuity.findings.length ? continuity.findings.map((finding,index)=><div key={finding.code+"-"+index} className="nyx-book-count" style={{marginTop:6,color:finding.type==="warning"?"#ffc18a":"#cbb9db"}}>{finding.message}</div>) : <div className="nyx-book-status">No duplicate chapter titles, repeated paragraphs or unusually short chapters were detected.</div>}
+      </details>
       <div className="nyx-book-actions">
         <button type="button" className="primary" onClick={()=>runExport("epub")}>Download EPUB</button>
         <button type="button" onClick={()=>runExport("markdown")}>Download manuscript</button>
