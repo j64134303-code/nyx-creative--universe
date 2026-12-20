@@ -116,7 +116,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
   const [audioFile, setAudioFile] = useState(null);
   const [selectedInstrumentalId, setSelectedInstrumentalId] = useState("");
   const [mixBusy, setMixBusy] = useState(false);
-  const instrumentalOptions = projectAssets.filter(asset => ["audio","music"].includes(asset.asset_type) && asset.studio_id === "music" && asset.signedUrl && /instrumental|arrangement|beat|mix|composition|score/i.test(String(asset.metadata?.deliverableType || asset.file_name || "")));
+  const instrumentalOptions = projectAssets.filter(asset => ["audio","music"].includes(asset.asset_type) && asset.studio_id === "music" && asset.signedUrl && /instrumental|arrangement|beat|composition|score/i.test(String(asset.metadata?.deliverableType || asset.file_name || "")));
   const selectedInstrumental = instrumentalOptions.find(asset => asset.id === selectedInstrumentalId) || null;
   const [analysis, setAnalysis] = useState(null);
   const [status, setStatus] = useState("");
