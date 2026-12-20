@@ -264,8 +264,15 @@ export async function verifyProjectAudioAsset(asset) {
     header = new Uint8Array(await response.arrayBuffer()).subarray(0, 44);
   }
   const ascii = bytes => String.fromCharCode(...bytes);
-  if (header.length < 12 || ascii(header.subarray(0, 4)) !== "RIFF" || ascii(header.subarray(8, 12)) !== "WAVE") {
-    throw new Error("The saved file does not contain a valid RIFF/WAVE audio header.");
+  if (header.length < 44 || ascii(header.subarray(0, 4)) !== "RIFF" || ascii(header.subarray(8, 12)) !== "WAVE") {
+    throw new Error("The saved file does not contain a complete RIFF/WAVE header.");
+  }
+  const wav = new DataView(header.buffer, header.byteOffset, header.byteLength);
+  const channels = wav.getUint16(22, true);
+  const sampleRate = wav.getUint32(24, true);
+  const bitsPerSample = wav.getUint16(34, true);
+  if (wav.getUint16(20, true) !== 1 || channels !== 2 || sampleRate < 22050 || bitsPerSample !== 16) {
+    throw new Error("The saved Music export is not a valid 16-bit stereo PCM WAV at a supported sample rate.");
   }
   const durationSeconds = await verifyPlayableAudioUrl(signed.signedUrl);
   const metadata = {
