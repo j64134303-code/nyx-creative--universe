@@ -437,3 +437,30 @@ test("the universal workspace persists structured failure evidence for superviso
   assert.match(workspace, /safeToReplay: failureEvidence\.safeToReplay/);
   assert.match(workspace, /error_code: failureEvidence\.errorCode/);
 });
+
+
+test("production recovery restores a pending first-sample creator review",()=>{
+ const row=ledgerRow("books","write_book","succeeded");
+ row.asset_ids=["asset-1"];
+ row.handoff_ready=true;
+ row.details.creatorReview={status:"awaiting_creator_review",artifactId:"asset-1",revision:1};
+ const asset={id:"asset-1",studio_id:"books",file_name:"sample.md",mime_type:"text/markdown",signedUrl:"https://files.example/sample.md",metadata:{productionRunId:"run-1",handoffReady:true,artifactValidation:{valid:true}}};
+ const queue=buildStudioRecoveryQueue({rows:[row],assets:[asset],projectId:"project-1",conversationId:"conversation-1"});
+ assert.equal(queue.awaitingCreatorReview,true);
+ assert.equal(queue.reviewCheckpoint.artifactId,"asset-1");
+ assert.equal(queue.reviewCheckpointOperationId,row.execution_id);
+ assert.equal(queue.reviewCheckpointRevisionCount,1);
+});
+
+test("production recovery prioritizes a requested sample revision over the earlier successful operation",()=>{
+ const original=ledgerRow("books","write_book","succeeded");
+ original.execution_id="run-1-operation-books";
+ const revision=ledgerRow("books","write_book","planned");
+ revision.execution_id="run-1-sample-revision-1";
+ revision.details.operationSnapshot.parameters.sampleRevision=1;
+ revision.details.creatorReview={status:"revision_requested",revision:1,feedback:"Make the opening warmer."};
+ const queue=buildStudioRecoveryQueue({rows:[original,revision],assets:[],projectId:"project-1",conversationId:"conversation-1"});
+ assert.equal(queue.operations.length,1);
+ assert.equal(queue.operations[0].ledgerExecutionId,revision.execution_id);
+ assert.equal(queue.operations[0].parameters.sampleRevision,1);
+});
