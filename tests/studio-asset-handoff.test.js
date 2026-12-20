@@ -60,6 +60,13 @@ test("dependent Audio and Animation operations receive saved upstream asset IDs"
 
 import { confirmStudioAssetHandoff } from "../src/studios/StudioAssetHandoff.js";
 
+
+test("Games keeps one production operation open while all of its deliverables are registered", async () => {
+  const workspace = await read("../src/studios/StudioWorkspace.jsx");
+  assert.match(workspace, /requiresExplicitCompletion: \["music", "books", "voice", "audiobooks", "research", "games"\]\.includes\(operation\.studioId\)/);
+  assert.match(workspace, /if \(activeOperation\.requiresExplicitCompletion\) return true/);
+});
+
 test("verified studio asset handoff preserves asset and execution identity", async () => {
   const asset = { id: "asset-1" };
   let received;
