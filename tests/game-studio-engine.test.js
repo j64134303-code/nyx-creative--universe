@@ -53,6 +53,18 @@ test("runner and platformer use grounded jump physics and mobile touch jump cont
  }
 });
 
+test("2D platformer collects every coin and gates the finish flag until the level is complete", () => {
+  const html = createGameHtml({ mode: "platformer", instructions: "Move, jump, collect coins and reach the finish." });
+  assert.match(html, /coins=C\.mode==="platformer"\?/);
+  assert.match(html, /coin\.collected=true;score\+\+/);
+  assert.match(html, /coins\.every\(coin=>coin\.collected\)/);
+  assert.match(html, /Level complete! All/);
+  assert.match(html, /Reach the flag after collecting every coin/);
+  const start = html.indexOf("<script>") + 8;
+  const end = html.indexOf("</script>", start);
+  assert.doesNotThrow(() => new Function(html.slice(start, end)), "platformer game script must parse");
+});
+
 test("2D shooter is a playable browser mode with firing and enemy waves", () => {
   const html = createGameHtml({ mode: "shooter" });
   assert.match(html, /shootQueued/);
