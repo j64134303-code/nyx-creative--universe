@@ -443,6 +443,25 @@ export async function listStudioConversations({ studioId }) {
   return Array.isArray(data) ? data : [];
 }
 
+/**
+ * Project history is deliberately queried by project_id, not by the active
+ * studio or browser's last-selected project. RLS still scopes rows to the
+ * signed-in creator. This gives studios shared project context without
+ * merging the actual chat threads together.
+ */
+export async function listProjectConversations({ projectId }) {
+  if (!projectId) return [];
+  await requireStudioUser();
+  const { data, error } = await supabase
+    .from("nyx_conversations")
+    .select("id, title, studio_id, project_id, conversation_type, context, created_at, updated_at")
+    .eq("project_id", projectId)
+    .order("updated_at", { ascending: false })
+    .limit(100);
+  if (error) throw new Error("NYX could not load this project's saved conversations.");
+  return Array.isArray(data) ? data.filter(item => item.project_id === projectId) : [];
+}
+
 function sanitizeUnicodeString(value) {
   const input = String(value ?? "");
   let output = "";
