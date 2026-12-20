@@ -1545,27 +1545,34 @@ export default function StudioWorkspace({
           setContextDraft("");
           let pendingMessage = null;
           const pendingKey = "nyx-studio-pending-message-v1-" + studioId;
-          try {
-            const savedPending = JSON.parse(localStorage.getItem(pendingKey) || "null");
-            const pendingTimestamp = typeof savedPending?.created_at === "number"
-              ? savedPending.created_at
-              : Date.parse(String(savedPending?.created_at || ""));
-            if (savedPending && typeof savedPending.content === "string" &&
-                Number.isFinite(pendingTimestamp) && Date.now() - pendingTimestamp < 24 * 60 * 60 * 1000 &&
-                ["sending", "failed"].includes(savedPending.metadata?.deliveryStatus)) {
-              pendingMessage = {
-                ...savedPending,
-                metadata: {
-                  ...(savedPending.metadata || {}),
-                  deliveryStatus: "failed",
-                  deliveryError: savedPending.metadata?.deliveryError || "The previous request was interrupted. Tap Retry to send it again."
-                }
-              };
-              localStorage.setItem(pendingKey, JSON.stringify(pendingMessage));
-            } else if (savedPending) {
-              localStorage.removeItem(pendingKey);
-            }
-          } catch {}
+          // A fresh universal chat is a clean conversation boundary. Keep any
+          // interrupted request in its original saved conversation/local
+          // recovery slot, but never inject it into the new overall chatbox.
+          // Retry remains an explicit action from that original history item.
+          const shouldRestorePendingMessage = !(universalMode && newProjectOnStart);
+          if (shouldRestorePendingMessage) {
+            try {
+              const savedPending = JSON.parse(localStorage.getItem(pendingKey) || "null");
+              const pendingTimestamp = typeof savedPending?.created_at === "number"
+                ? savedPending.created_at
+                : Date.parse(String(savedPending?.created_at || ""));
+              if (savedPending && typeof savedPending.content === "string" &&
+                  Number.isFinite(pendingTimestamp) && Date.now() - pendingTimestamp < 24 * 60 * 60 * 1000 &&
+                  ["sending", "failed"].includes(savedPending.metadata?.deliveryStatus)) {
+                pendingMessage = {
+                  ...savedPending,
+                  metadata: {
+                    ...(savedPending.metadata || {}),
+                    deliveryStatus: "failed",
+                    deliveryError: savedPending.metadata?.deliveryError || "The previous request was interrupted. Tap Retry to send it again."
+                  }
+                };
+                localStorage.setItem(pendingKey, JSON.stringify(pendingMessage));
+              } else if (savedPending) {
+                localStorage.removeItem(pendingKey);
+              }
+            } catch {}
+          }
           if (pendingMessage?.pendingConversationId) {
             setActiveConversationId(pendingMessage.pendingConversationId);
             setConversationType("conversation");
