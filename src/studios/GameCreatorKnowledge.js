@@ -13,7 +13,7 @@ export const GAME_CREATOR_KNOWLEDGE = Object.freeze([
     questions:["What can the player do every 10–30 seconds?","What choice belongs to the player rather than the story or cutscene?","What should a first-time player feel, learn and understand?"],
     checks:["Write a one-sentence player fantasy and target audience.","Define the core loop in 3–6 verbs.","Prototype the loop before producing many levels or assets."],
     risk:"If the loop is not enjoyable with placeholder art, expensive visuals will not fix it.",
-    sources:[["Godot: Introduction to game development","https://docs.godotengine.org/en/latest/getting_started/introduction/introduction_to_godot.html"],["Game design and iterative playtesting","https://oxford.edu.eu/training/introduction-to-game-design/1/"]]
+    sources:[["Godot: Introduction to game development","https://docs.godotengine.org/en/latest/getting_started/introduction/introduction_to_godot.html"],["MDA framework (AAAI)","https://aaai.org/papers/ws04-04-001-mda-a-formal-approach-to-game-design-and-game-research/"],["Game design and iterative playtesting","https://oxford.edu.eu/training/introduction-to-game-design/1/"]]
   },
   {
     id:"mechanics-and-systems",
@@ -24,7 +24,7 @@ export const GAME_CREATOR_KNOWLEDGE = Object.freeze([
     questions:["Which systems depend on each other?","Can players exploit an unintended combination?","What happens when a player ignores, repeats or breaks the intended sequence?"],
     checks:["Map the core loop and system dependencies.","Define win, loss, failure recovery and progression states.","Test combinations, edge cases and unexpected player behaviour."],
     risk:"Do not implement complex systems before identifying the player problem they solve.",
-    sources:[["Game design foundations and playtesting","https://oxford.edu.eu/training/introduction-to-game-design/1/"]]
+    sources:[["Game design foundations and playtesting","https://oxford.edu.eu/training/introduction-to-game-design/1/"],["MDA framework (AAAI)","https://aaai.org/papers/ws04-04-001-mda-a-formal-approach-to-game-design-and-game-research/"]]
   },
   {
     id:"genre-is-not-a-cage",
