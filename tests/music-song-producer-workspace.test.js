@@ -45,6 +45,10 @@ test("complete-song requests route to the registered producer and carry complete
   assert.match(worker, /finished-song-mix-wav/);
   assert.match(worker, /song-vocal-recording/);
   assert.match(worker, /song-lyrics-document/);
+  assert.match(worker, /suno-song-reference/);
+  assert.match(worker, /externalSongReferenceValid/);
+  assert.match(workspace, /connectSunoMcp/);
+  assert.match(workspace, /generateSunoSong/);
   assert.match(workspaceRouter, /completeSongRequest/);
   assert.match(workspaceRouter, /operation: "produce_song"/);
 });
