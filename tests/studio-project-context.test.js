@@ -43,6 +43,8 @@ test("project conversation lookup is explicitly scoped by the exact project id",
   assert.match(engine, /export async function listProjectConversations\(\{ projectId \}\)/);
   assert.match(engine, /\.eq\("project_id", projectId\)/);
   assert.match(engine, /filter\(item => item\.project_id === projectId\)/);
+  assert.match(engine, /export async function listUserProjects\(\)[\s\S]*?\.range\(offset, offset \+ pageSize - 1\)/);
+  assert.match(engine, /export async function listStudioConversations\(\{ studioId \}\)[\s\S]*?\.range\(offset, offset \+ pageSize - 1\)/);
   assert.match(workspace, /listProjectConversations\(\{ projectId: projectForRequest \}\)/);
   assert.match(workspace, /selectProjectMemoryThreads\(projectThreads, projectForRequest, threadId, 8\)/);
   assert.match(workspace, /SAME-PROJECT MEMORY/);
