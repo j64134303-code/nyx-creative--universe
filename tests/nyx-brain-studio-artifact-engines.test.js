@@ -32,7 +32,7 @@ test("artifact inspection rejects empty files before handoff", async () => {
 });
 
 test("artifact inspection verifies non-empty writing deliverables", async () => {
-  const result = await inspectStudioArtifactFile(makeFile("# Notes\nA complete draft.", "text/markdown", "notes.md"), "books", {});
+  const result = await inspectStudioArtifactFile(makeFile("# Notes\nA complete draft.", "text/markdown", "notes.md"), "characters", {});
   assert.equal(result.valid, true);
   assert.equal(result.status, "verified");
   assert.ok(result.checks.some(check => check.id === "text_content" && check.passed));
