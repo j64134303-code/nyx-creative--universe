@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
-import { saveProjectAsset, verifyProjectAudioAsset } from "./ProjectAssets";
+import { saveProjectAsset, verifyProjectAudioAsset, verifyImportedMusicAudioAsset } from "./ProjectAssets";
 import { BEAT_GENRES, CHORD_PROGRESSIONS, MUSIC_MOODS, getBeatPattern, generateArrangement, generateBeat } from "./BeatMakerEngine";
 import { MASTERING_PRESETS } from "./AudioStudioEngine.js";
 import { createMusicTimingPlan } from "./MusicCompositionEngine.js";
@@ -20,7 +20,7 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperation
  const handledExecution=useRef("");
  const [genre,setGenre]=useState("hip-hop"),[bpm,setBpm]=useState(100),[bars,setBars]=useState(4),[swing,setSwing]=useState(0),[key,setKey]=useState("C"),[scale,setScale]=useState("minor"),[kit,setKit]=useState("studio"),[humanize,setHumanize]=useState(.08),[variation,setVariation]=useState(true),[mood,setMood]=useState("emotional"),[progression,setProgression]=useState("emotional"),[patterns,setPatterns]=useState(()=>getBeatPattern("hip-hop")),[mastering,setMastering]=useState("clean"),[sampleKit,setSampleKit]=useState({}),[trackMix,setTrackMix]=useState({rhythm:{gain:.88,pan:0},bass:{gain:1,pan:0},chords:{gain:1,pan:-.28},melody:{gain:1,pan:.28}});
  const [beat,setBeat]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[status,setStatus]=useState("");
- const [audioUrl,setAudioUrl]=useState("");
+ const [audioUrl,setAudioUrl]=useState(""),[importFile,setImportFile]=useState(null),[importedSong,setImportedSong]=useState(null);
  const [autoTiming,setAutoTiming]=useState(true),[targetMinutes,setTargetMinutes]=useState(2);
  useEffect(()=>()=>{if(audioUrl)URL.revokeObjectURL(audioUrl);},[audioUrl]);
  const make=(asArrangement=false)=>{setError("");setStatus("");try{const timing=createMusicTimingPlan({genre,mood,targetMinutes,requestedBpm:autoTiming?undefined:bpm,autoTempo:autoTiming});const nextBpm=timing.bpm;const nextBars=autoTiming?timing.bars:bars;setBpm(nextBpm);setBars(nextBars);const result=asArrangement?generateArrangement({genre,bpm:nextBpm,bars:nextBars,swing,key,scale,kit,humanize,variation,mood,progression,patterns,mastering,sampleKit,trackMix}):generateBeat({genre,bpm:nextBpm,bars:nextBars,swing,kit,humanize,variation,patterns,mastering,sampleKit});setBeat({...result,timingPlan:createMusicTimingPlan({genre,mood,targetMinutes,requestedBpm:nextBpm,autoTempo:false})});setAudioUrl(URL.createObjectURL(result.blob));setStatus(asArrangement?"Instrumental arrangement rendered with automatic timing and separate stems. Preview, download or save it.":"Beat generated. Preview or download the WAV.");}catch(err){setError(err.message||"Music generation failed.");}};
@@ -90,6 +90,24 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperation
  };
  const clearDrumSample=layer=>setSampleKit(current=>{const next={...current};delete next[layer];return next;});
  const updateTrackMix=(track,field,value)=>setTrackMix(current=>({...current,[track]:{...current[track],[field]:Number(value)}}));
+ const importFinishedSong=async()=>{
+  setError("");setStatus("");
+  if(!projectId){setError("Open or create a NYX project before importing a finished song.");return;}
+  if(!importFile){setError("Choose a finished audio file first.");return;}
+  if(!String(importFile.type||"").toLowerCase().startsWith("audio/")){setError("Choose a supported audio file such as WAV or MP3.");return;}
+  setBusy(true);
+  try{
+   const asset=await saveProjectAsset({projectId,studioId:"music",file:importFile,assetType:"audio",metadata:{deliverableType:"imported-full-song-audio",sourceProvider:"external-audio-import",originalFilePreserved:true,importedIntoNyx:true}});
+   await confirmStudioAssetHandoff(onProjectSaved,asset);
+   const verified=await verifyImportedMusicAudioAsset(asset);
+   const registered=await confirmStudioAssetHandoff(onProjectSaved,verified);
+   if(registered.metadata?.playbackVerified!==true||!registered.signedUrl)throw new Error("The imported song was saved but NYX could not verify playback.");
+   setImportedSong({name:registered.file_name||importFile.name,url:registered.signedUrl,durationSeconds:registered.durationSeconds||registered.metadata?.playbackDurationSeconds});
+   setStatus("Finished song imported, saved in NYX Project Files and browser-playback verified.");
+   setImportFile(null);
+  }catch(err){setError(err.message||"NYX could not import and verify this finished song.");}
+  finally{setBusy(false);}
+ };
  const save=async()=>{
   setError("");setStatus("");
   if(!beat){setError("Generate a beat before saving.");return;}
@@ -129,6 +147,13 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperation
   `}</style>
   <h2>Music production</h2>
   <p>Build beats with selectable drum character, humanized timing and evolving fills. Compose instrumentals with mood, chord progression, key, scale and four independently downloadable stereo stems, with selectable mastering treatments.</p>
+  <div className="nyx-sample-library">
+   <strong>Import a finished song</strong>
+   <p>Bring in a Suno export or another audio file. NYX saves the original file to this project's Project Files and checks that the stored copy plays. WAV and MP3 support depends on your browser.</p>
+   <input aria-label="Choose finished song audio file" type="file" accept="audio/*" onChange={event=>setImportFile(event.target.files?.[0]||null)}/>
+   <button type="button" className="primary" disabled={busy||!importFile} onClick={importFinishedSong}>{busy?"Saving…":"Import and verify song"}</button>
+   {importedSong&&<div><strong>{importedSong.name}</strong><audio controls preload="metadata" src={importedSong.url}/></div>}
+  </div>
   <div className="nyx-beat-grid">
    <div><label htmlFor="nyx-music-auto-timing">Automatic tempo & song timing</label><input id="nyx-music-auto-timing" type="checkbox" checked={autoTiming} onChange={e=>setAutoTiming(e.target.checked)}/></div>
    <div><label htmlFor="nyx-music-target-minutes">Target song length · minutes</label><select id="nyx-music-target-minutes" value={targetMinutes} onChange={e=>setTargetMinutes(Number(e.target.value))}><option value="0.5">30 seconds</option><option value="1">1 minute</option><option value="1.5">1 minute 30 seconds</option><option value="2">2 minutes</option><option value="3">3 minutes (current renderer limit)</option></select></div>
