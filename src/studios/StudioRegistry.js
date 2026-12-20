@@ -48,7 +48,7 @@ export const STUDIO_REGISTRY = [
       "Musical trends"
     ],
     collaborators: ["audio", "voice", "film", "marketing"],
-    production: "Includes original beat and four-stem instrumental composition, genre-aware automatic tempo and song-duration planning in 4/4, editable rhythm patterns, key/scale/chord/mood controls, stereo WAV mix and separate rhythm, bass, chord and melody stems. Local mix/mastering presets are available. Original lyric/songwriting work can be planned by NYX, but this renderer does not generate sung vocal performances; connected voice narration is speech, not singing. Live instrument realism and a full professional DAW workflow remain outside the current engine."
+    production: "Includes original beat and four-stem instrumental composition, genre-aware automatic tempo and song-duration planning in 4/4, editable rhythm patterns, key/scale/chord/mood controls, stereo WAV mix and separate rhythm, bass, chord and melody stems. Browser-generated arrangements are currently limited to 64 bars and a maximum three-minute render ceiling, with actual duration depending on tempo and bar count. Finished external songs can be imported into a project and stored with browser playback verification. Local mix/mastering presets are available. Original lyric/songwriting work can be planned by NYX, but this renderer does not generate sung vocal performances; connected voice narration is speech, not singing. Suno is connected to ChatGPT, not directly to NYX; direct Suno generation inside NYX requires authorized developer API access. Live instrument realism and a full professional DAW workflow remain outside the current engine."
   },
   {
     id: "books",
