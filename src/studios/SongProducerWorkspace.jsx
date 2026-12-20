@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { saveProjectAsset, listProjectAssets, verifyProjectAudioAsset, verifySavedAudioAsset } from "./ProjectAssets";
+import { saveProjectAsset, listProjectAssets, verifyProjectAudioAsset, verifySavedAudioAsset, verifySavedDocumentAsset } from "./ProjectAssets";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { generateArrangement } from "./BeatMakerEngine";
 import { createMusicTimingPlan } from "./MusicCompositionEngine";
@@ -126,8 +126,9 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       projectId, studioId: "music", file, assetType: "document",
       metadata: { deliverableType: "song-lyrics-document", title: titleValue, genre: genreValue, mood: moodValue, studioExecutionId: execution?.id || null, studioOperation: "produce_song" }
     });
-    const registered = await confirmStudioAssetHandoff(onProjectSaved, asset, execution?.id);
-    if (!registered?.id || registered.metadata?.handoffReady !== true || !registered.signedUrl) throw new Error("NYX could not confirm the saved lyrics document in Project Files.");
+    await confirmStudioAssetHandoff(onProjectSaved, asset, execution?.id);
+    const registered = await verifySavedDocumentAsset(asset, document);
+    if (registered.metadata?.contentVerified !== true || registered.metadata?.handoffReady !== true || !registered.signedUrl) throw new Error("NYX could not verify the saved lyrics document in Project Files.");
     setSavedLyricsAsset(registered); setSavedLyricsText(cleanLyrics);
     return registered;
   };
