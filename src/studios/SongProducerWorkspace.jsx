@@ -352,7 +352,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     const file = new File([result.blob], "nyx-song-backing-" + nextGenre + "-" + result.bpm + "bpm.wav", { type: "audio/wav" });
     const saved = await saveProjectAsset({
       projectId, studioId: "music", file, assetType: "audio",
-      metadata: { deliverableType: "instrumental-arrangement-mix-wav", title, genre: nextGenre, mood: nextMood, bpm: result.bpm, bars: result.bars, durationSeconds: result.durationSeconds, sampleRate: result.sampleRate, channels: 2, createdBy: "NYX Song Producer", studioExecutionId: execution?.id || null, studioOperation: "produce_song" }
+      metadata: { deliverableType: "instrumental-arrangement-mix-wav", title: songTitle, genre: nextGenre, mood: nextMood, bpm: result.bpm, bars: result.bars, durationSeconds: result.durationSeconds, sampleRate: result.sampleRate, channels: 2, createdBy: "NYX Song Producer", studioExecutionId: execution?.id || null, studioOperation: "produce_song" }
     });
     await confirmStudioAssetHandoff(onProjectSaved, saved, execution?.id);
     const verified = await verifyProjectAudioAsset(saved);
@@ -370,10 +370,16 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     const lyricAsset = (execution.output?.deliverables || []).find(item => item.studioId === "music" && typeof item.content === "string" && /lyric|song/i.test(String(item.type || "") + " " + String(item.title || "")));
     setTitle(String(p.title || lyricAsset?.title || "Untitled song"));
     setLyrics(String(p.lyrics || p.script || lyricAsset?.content || ""));
-    setBusy(true); setStatus("Creating and saving the backing arrangement. A sung vocal take is still required.");
-    buildBacking(p).then(() => setStatus("Backing track saved and verified. Record or import a sung vocal take to finish the song."))
-      .catch(err => { setError(err.message || "Backing arrangement failed."); onOperationFailed?.({ studioId: "music", operation: "produce_song", executionId: execution.id, error: err.message || "Backing arrangement failed." }); })
-      .finally(() => setBusy(false));
+    setSongParameters(p);
+    if (p.provider === "manual") {
+      setManualMode(true); setBusy(true); setStatus("Creating and saving the native backing arrangement…");
+      buildBacking(p).then(() => setStatus("Backing track saved and verified. Record or import a sung vocal take to finish the song."))
+        .catch(err => { setError(err.message || "Backing arrangement failed."); onOperationFailed?.({ studioId: "music", operation: "produce_song", executionId: execution.id, error: err.message || "Backing arrangement failed." }); })
+        .finally(() => setBusy(false));
+    } else {
+      setManualMode(false);
+      setStatus("Connect Suno to generate the complete AI-sung song, or choose the native recording workflow.");
+    }
   }, [execution, projectId, onProjectSaved, onOperationFailed]);
 
   const startRecording = async () => {
