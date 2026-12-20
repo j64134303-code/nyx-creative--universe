@@ -3,7 +3,7 @@ import { saveProjectAsset, verifyProjectAudioAsset } from "./ProjectAssets";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 
 function encodeWav(buffer) {
-  const channels = Math.min(2, buffer.numberOfChannels);
+  const channels = 2;
   const frames = buffer.length;
   const bytes = new ArrayBuffer(44 + frames * channels * 2);
   const view = new DataView(bytes);
@@ -15,7 +15,7 @@ function encodeWav(buffer) {
   view.setUint16(34, 16, true); put(36, "data"); view.setUint32(40, frames * channels * 2, true);
   let offset = 44;
   for (let i = 0; i < frames; i++) for (let channel = 0; channel < channels; channel++) {
-    const source = buffer.getChannelData(channel);
+    const source = buffer.getChannelData(Math.min(channel, buffer.numberOfChannels - 1));
     const value = Math.max(-1, Math.min(1, source[i] || 0));
     view.setInt16(offset, Math.round(value * 32767), true); offset += 2;
   }
@@ -30,7 +30,7 @@ function analyseVoice(buffer) {
     for (let i = 0; i < source.length; i++) mono[i] += source[i] / buffer.numberOfChannels;
   }
   const frameSize = Math.max(1024, Math.floor(sampleRate * 0.04));
-  const hop = Math.max(256, Math.floor(frameSize / 2));
+  const hop = Math.max(256, Math.floor(frameSize / 2), Math.floor(mono.length / 180));
   const midiCounts = new Map();
   let pitchSum = 0, pitchCount = 0;
   for (let start = 0; start + frameSize < mono.length; start += hop) {
@@ -84,7 +84,7 @@ function analyseVoice(buffer) {
 export default function SongProducerWorkspace({ projectId, onProjectSaved, executionId }) {
   const recorderRef = useRef(null);
   const streamRef = useRef(null);
-  const chunksRef = useRef([]);
+  const chunksRef = useRef([]);\n  const sourceRef = useRef("microphone");
   const audioContextRef = useRef(null);
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -124,7 +124,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
         throw new Error("This browser does not support microphone recording. Upload an audio file instead.");
       }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-      streamRef.current = stream; chunksRef.current = [];
+      streamRef.current = stream; chunksRef.current = []; sourceRef.current = "microphone";
       const preferred = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm"].find(type => MediaRecorder.isTypeSupported(type));
       const recorder = new MediaRecorder(stream, preferred ? { mimeType: preferred } : undefined);
       recorderRef.current = recorder;
@@ -147,7 +147,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
     setRecording(false);
   };
 
-  const chooseFile = async event => {
+  const chooseFile = async event => {\n    sourceRef.current = "uploaded_audio";
     const file = event.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("audio/")) { setError("Choose an audio recording."); return; }
@@ -161,7 +161,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
     try {
       const asset = await saveProjectAsset({
         projectId, studioId: "music", file: audioFile, assetType: "audio",
-        metadata: { deliverableType: "song-vocal-recording", createdFromSongProducer: true, analysis, source: recording ? "microphone" : "uploaded_audio", productionRunId: executionId || null }
+        metadata: { deliverableType: "song-vocal-recording", createdFromSongProducer: true, analysis, source: sourceRef.current, productionRunId: executionId || null }
       });
       const verified = await verifyProjectAudioAsset(asset);
       await confirmStudioAssetHandoff(onProjectSaved, verified, executionId || undefined);
