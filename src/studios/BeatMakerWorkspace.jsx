@@ -3,7 +3,7 @@ import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { saveProjectAsset, verifyProjectAudioAsset } from "./ProjectAssets";
 import { BEAT_GENRES, CHORD_PROGRESSIONS, MUSIC_MOODS, getBeatPattern, generateArrangement, generateBeat } from "./BeatMakerEngine";
 
-async function assertGeneratedWav(blob,label){
+async async function assertGeneratedWav(blob,label){
  if(!(blob instanceof Blob)||blob.size<=44)throw new Error("The "+label+" export is empty or too small to be a WAV file.");
  const header=new Uint8Array(await blob.slice(0,44).arrayBuffer());
  const ascii=bytes=>String.fromCharCode(...bytes);
@@ -62,6 +62,7 @@ export default function BeatMakerWorkspace({projectId,onProjectSaved,onOperation
    }else {const reason="No project is available to save the generated music.";setStatus(reason);onOperationFailed?.({studioId:"music",operation:op.operation,error:reason});}
   }catch(err){setError(err.message||"Beat generation failed.");onOperationFailed?.({studioId:"music",operation:op.operation,error:err.message||"Beat generation failed."});}
  },[execution,projectId,onProjectSaved,onOperationCompleted,onOperationFailed]);
+ const togglePatternStep=(layer,step)=>setPatterns(current=>({...current,[layer]:current[layer].map((active,index)=>index===step?!active:active)}));
  const save=async()=>{
   setError("");setStatus("");
   if(!beat){setError("Generate a beat before saving.");return;}
