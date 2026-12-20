@@ -324,6 +324,9 @@ export default function StudioWorkspace({
   const [error, setError] = useState("");
   const [loadedStudioId, setLoadedStudioId] = useState(null);
   const [conversations, setConversations] = useState([]);
+  const [projectConversations, setProjectConversations] = useState([]);
+  const [projectConversationsLoading, setProjectConversationsLoading] = useState(false);
+  const [projectConversationsError, setProjectConversationsError] = useState("");
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [conversationType, setConversationType] = useState("conversation");
   const [conversationTitle, setConversationTitle] = useState("");
@@ -1435,6 +1438,30 @@ export default function StudioWorkspace({
       .finally(() => { if (active) setProjectsLoading(false); });
     return () => { active = false; };
   }, [newProjectOnStart]);
+
+  useEffect(() => {
+    let active = true;
+    if (!projectId) {
+      setProjectConversations([]);
+      setProjectConversationsError("");
+      setProjectConversationsLoading(false);
+      return () => { active = false; };
+    }
+
+    setProjectConversationsLoading(true);
+    setProjectConversationsError("");
+    listProjectConversations({ projectId })
+      .then(items => { if (active) setProjectConversations(items); })
+      .catch(err => {
+        if (active) {
+          setProjectConversations([]);
+          setProjectConversationsError(err.message || "Could not load this project's conversations.");
+        }
+      })
+      .finally(() => { if (active) setProjectConversationsLoading(false); });
+
+    return () => { active = false; };
+  }, [projectId]);
 
   useEffect(() => {
     let active = true;
@@ -4573,10 +4600,13 @@ export default function StudioWorkspace({
                 </button>
               ))}
               {projectId && <>
-                <div className="nyx-history-label">PROJECT WORK · {conversations.filter(item => item.project_id === projectId).length}</div>
-                {conversations.filter(item => item.project_id === projectId).map(item => (
+                <div className="nyx-history-label">PROJECT WORK · {projectConversations.length}</div>
+                {projectConversationsLoading && <span className="nyx-thread-meta">Loading work from all studios...</span>}
+                {projectConversationsError && <span className="nyx-thread-meta" role="alert">{projectConversationsError}</span>}
+                {!projectConversationsLoading && !projectConversationsError && projectConversations.length === 0 && <span className="nyx-thread-meta">No conversations have been saved to this project yet.</span>}
+                {projectConversations.map(item => (
                   <button type="button" key={item.id} className={`nyx-history-item ${item.id === activeConversationId ? "active" : ""}`} onClick={() => openThread(item)}>
-                    {item.conversation_type === "task" ? "✦ " : "◌ "}{item.title || "Untitled work"}
+                    {item.conversation_type === "task" ? "✦ " : "◌ "}{item.title || "Untitled work"} <small style={{ opacity: 0.7, marginLeft: 5 }}>{item.studio_id || "Shared"}</small>
                   </button>
                 ))}
                 <div className="nyx-history-label">PROJECT FILES · {projectAssets.length}</div>
