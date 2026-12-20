@@ -25,3 +25,10 @@ test("Different instrument timbres produce distinct playable waveforms",()=>{
  assert.notDeepEqual(piano,bell);
 });
 test.after(()=>rmSync(dir,{recursive:true,force:true}));
+
+test("Full-song verification rejects arrangements with silent middle or final sections",()=>{
+ const complete={durationSeconds:90,events:[{startSeconds:2},{startSeconds:8},{startSeconds:35},{startSeconds:42},{startSeconds:68},{startSeconds:82}]};
+ const incomplete={durationSeconds:90,events:[{startSeconds:2},{startSeconds:8},{startSeconds:15},{startSeconds:22}]};
+ assert.deepEqual(music.inspectMusicSectionCoverage(complete),{passed:true,sections:[2,2,2]});
+ assert.deepEqual(music.inspectMusicSectionCoverage(incomplete),{passed:false,sections:[4,0,0]});
+});

@@ -48,7 +48,7 @@ export const STUDIO_REGISTRY = [
       "Musical trends"
     ],
     collaborators: ["audio", "voice", "film", "marketing"],
-    production: "Includes a local procedural beat engine and original four-stem instrumental drafts (rhythm, bass, chord pad and melody) with genre, tempo, key and scale controls, stereo WAV mix and separate stem exports. Vocals, live instrument performances and professional mixing/mastering are not yet supported."
+    production: "Includes original Music composition and beat generation, four-stem instrumental WAV exports, a dedicated songwriting executor for complete original lyrics and vocal direction, microphone recording and audio-file upload, stereo WAV conversion, automatic vocal tempo/pitch analysis, verified project recording storage, and offline vocal/instrumental mixing with vocal EQ, compression, room reverb, slapback delay and peak normalization. Automatic note-by-note pitch correction, vocal harmonies, tempo time-stretch and advanced mastering are not yet connected; do not represent those stages as complete."
   },
   {
     id: "books",

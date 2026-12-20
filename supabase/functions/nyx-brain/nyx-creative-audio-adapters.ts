@@ -66,6 +66,11 @@ export function renderMusicWav(score:Awaited<ReturnType<MusicModel["generateMusi
  return new Uint8Array(buffer);
 }
 
+export function inspectMusicSectionCoverage(score:{durationSeconds:number;events:Array<{startSeconds:number}>}):{passed:boolean;sections:number[]}{
+ const sections=[0,1,2].map(section=>score.events.filter(event=>event.startSeconds>=score.durationSeconds*section/3&&event.startSeconds<score.durationSeconds*(section+1)/3).length);
+ return {passed:sections.every(count=>count>=2),sections};
+}
+
 export function createMusicCompositionAdapter():StudioAdapter{
  const charter=getStudioCapabilities("music").find(item=>item.id==="music.compose")!;
  const capability:StudioCapability={...charter,availability:"implemented",
@@ -92,7 +97,9 @@ export function createMusicCompositionAdapter():StudioAdapter{
    }
    const score=await model.generateMusicScore({goal:ctx.intent.goal,constraints:{...ctx.operation.inputs,creatorConstraints:ctx.intent.constraints},researchEvidence:evidence});
    const bytes=renderMusicWav(score);if(bytes.length<44||String.fromCharCode(...bytes.slice(0,4))!=="RIFF"||String.fromCharCode(...bytes.slice(8,12))!=="WAVE")return failure(ctx,"MUSIC_RENDER_INVALID","NYX did not produce a valid WAV file.");
-   const decoded=decodePcmWav(bytes);let peak=0;for(const channel of decoded.samples)for(const sample of channel)peak=Math.max(peak,Math.abs(sample));const instruments=[...new Set(score.events.map(event=>event.instrument||"piano"))];const checks=[{name:"original_note_arrangement",passed:score.events.length>=8,detail:score.events.length+" original note events rendered."},{name:"instrument_timbres",passed:instruments.length>=1,detail:instruments.join(", ")+" procedural timbre(s) rendered."},{name:"stereo_pcm_decode",passed:decoded.channels===2&&decoded.sampleRate===44100,detail:"Decoded "+decoded.channels+" channel(s) at "+decoded.sampleRate+" Hz."},{name:"peak_headroom",passed:peak<=.9,detail:"Decoded peak "+peak.toFixed(4)+"; output target is at or below -0.9 dBFS."},{name:"duration",passed:score.durationSeconds>=5&&score.durationSeconds<=60,detail:score.durationSeconds+" seconds."}];
+   const decoded=decodePcmWav(bytes);let peak=0;for(const channel of decoded.samples)for(const sample of channel)peak=Math.max(peak,Math.abs(sample));const instruments=[...new Set(score.events.map(event=>event.instrument||"piano"))];const sectionAudit=inspectMusicSectionCoverage(score);const sectionCoverage=sectionAudit.sections;
+   const checks=[{name:"original_note_arrangement",passed:score.events.length>=8,detail:score.events.length+" original note events rendered."},{name:"instrument_timbres",passed:instruments.length>=1,detail:instruments.join(", ")+" procedural timbre(s) rendered."},{name:"full_song_section_coverage",passed:sectionAudit.passed,detail:"Note events in intro/early, middle and final song thirds: "+sectionCoverage.join("/")+"."},{name:"stereo_pcm_decode",passed:decoded.channels===2&&decoded.sampleRate===44100,detail:"Decoded "+decoded.channels+" channel(s) at "+decoded.sampleRate+" Hz."},{name:"peak_headroom",passed:peak<=.9,detail:"Decoded peak "+peak.toFixed(4)+"; output target is at or below -0.9 dBFS."},{name:"duration",passed:score.durationSeconds>=5&&score.durationSeconds<=180,detail:score.durationSeconds+" seconds (maximum three-minute song render)."}];
+   if(checks.some(check=>!check.passed))return {...failure(ctx,"MUSIC_ARRANGEMENT_QUALITY_FAILED","The generated arrangement did not cover the full requested song or failed audio checks; no WAV was saved."),quality:{passed:false,checks}};
    const saved=await saveVerifiedAsset(ctx.services?.client,{userId:ctx.userId,projectId:ctx.projectId,runId:ctx.runId,operationId:ctx.operation.id,studioId:"music",kind:ctx.operation.outputContract.kind,title:score.title,fileName:"nyx-original-composition.wav",mimeType:"audio/wav",bytes,
     metadata:{generator:"nyx-procedural-music-renderer",tempo:score.tempo,durationSeconds:score.durationSeconds,noteEvents:score.events.length,sampleRate:44100,channels:2,instruments,peak,encoding:"PCM16"},
     provenance:{sourceOperationId:ctx.operation.id,studioId:"music",sourceType:"generated",checks:["original_composition","wav_render"]},verificationChecks:checks});

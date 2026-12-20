@@ -34,6 +34,7 @@ export const STUDIO_CATALOG: Record<StudioId, StudioCapability[]> = {
   ],
   music: [
     capability("music","music.compose","Music composition","Compose original music from mood, genre, tempo, key, structure, melody, harmony and instrumentation.",["music","audio"],["compose","arrange","instrument","stem_render"],["musical_structure","timing","clip_integrity","stem_decode"]),
+    capability("music","music.songwriting","Songwriting and lyric production","Write complete original songs with lyrical arcs, hooks, sections, rhyme, meter and vocal performance direction.",["document"],["write_song"],["lyrical_structure","hook_quality","section_completeness","brief_alignment"]),
     capability("music","music.mix_master","Mixing and mastering","Balance, process and export supported music stems and masters.",["audio"],["mix","master","export_stems","export_master"],["peak","clipping","loudness","decode","playback"],["Sampled instrument realism and advanced DAW features depend on available engines."])
   ],
   books: [

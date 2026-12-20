@@ -1,0 +1,37 @@
+name: Test NYX automatic song producer
+
+on:
+  push:
+    branches:
+      - feature/automatic-song-producer
+  pull_request:
+    branches:
+      - rebuild/nyx-intelligence-core
+    paths:
+      - "src/studios/**"
+      - "supabase/functions/nyx-brain/**"
+      - "tests/**"
+      - "package.json"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install app dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run Music and NYX Brain regression tests
+        run: node --test tests/music-song-producer-workspace.test.js tests/nyx-brain-all-studios-registration.test.js tests/nyx-brain-studio-artifact-engines.test.js tests/nyx-brain-music-renderer.test.js
+      - name: Build web app
+        run: npm run build
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check NYX Brain
+        run: deno check supabase/functions/nyx-brain/music-songwriting-adapter.ts supabase/functions/nyx-brain/nyx-creative-audio-adapters.ts

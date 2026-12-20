@@ -23,6 +23,7 @@ import { createBookEpubAdapter } from "./book-epub-adapter.ts";
 import { createMarketingVisualAdapter } from "./marketing-visual-adapter.ts";
 import { createVoiceAdapter } from "./voice-adapter.ts";
 import { createMusicCompositionAdapter } from "./nyx-creative-audio-adapters.ts";
+import { createMusicSongwritingAdapter } from "./music-songwriting-adapter.ts";
 import { createAudiobookAdapter } from "./nyx-audiobook-adapter.ts";
 import { transcribeVoiceAttachments } from "./voice-input.ts";
 import { assessMediaContent } from "./media-content-verification.ts";
@@ -46,7 +47,7 @@ registerStudioAdapter(createResearchAdapter());
 for (const adapter of artifactAdapters) if (!["film","characters","books","marketing"].includes(adapter.studioId)) registerStudioAdapter(adapter);
 registerStudioAdapter(combineStudioAdapters(create3DModelAdapter(), create2DMotionAdapter(), createRigged3DSceneAdapter()));
 registerStudioAdapter(createVoiceAdapter(Deno.env.get("GROQ_API_KEY") || ""));
-registerStudioAdapter(combineStudioAdapters(createMusicCompositionAdapter(), createMusicMasteringAdapter()));
+registerStudioAdapter(combineStudioAdapters(createMusicCompositionAdapter(), createMusicSongwritingAdapter(), createMusicMasteringAdapter()));
 if (Deno.env.get("GROQ_API_KEY")) registerStudioAdapter(createAudiobookAdapter());
 
 const ALLOWED_ORIGINS = new Set([

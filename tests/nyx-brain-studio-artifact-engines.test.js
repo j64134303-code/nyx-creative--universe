@@ -7,11 +7,13 @@ import {join} from "node:path";
 import {pathToFileURL} from "node:url";
 
 const temp=mkdtempSync(join(tmpdir(),"nyx-studio-engines-"));
-const artifactBundle=join(temp,"artifact.mjs"),musicBundle=join(temp,"music.mjs");
+const artifactBundle=join(temp,"artifact.mjs"),musicBundle=join(temp,"music.mjs"),songBundle=join(temp,"song.mjs");
 execFileSync("npx",["esbuild","supabase/functions/nyx-brain/studio-artifact-adapters.ts","--bundle","--format=esm","--platform=node","--outfile="+artifactBundle],{stdio:"pipe"});
 execFileSync("npx",["esbuild","supabase/functions/nyx-creative-audio-adapters.ts","--bundle","--format=esm","--platform=node","--outfile="+musicBundle],{stdio:"pipe"});
+execFileSync("npx",["esbuild","supabase/functions/nyx-brain/music-songwriting-adapter.ts","--bundle","--format=esm","--platform=node","--outfile="+songBundle],{stdio:"pipe"});
 const {validateArtifact,inspectPlayableGameHtml,createStudioArtifactAdapters}=await import(pathToFileURL(artifactBundle).href);
 const {renderMusicWav,createMusicCompositionAdapter}=await import(pathToFileURL(musicBundle).href);
+const {createMusicSongwritingAdapter}=await import(pathToFileURL(songBundle).href);
 
 test("five document and interactive-artifact adapters register separately from voice and 3D engines",()=>{
  const ids=createStudioArtifactAdapters().map(adapter=>adapter.studioId);
@@ -81,3 +83,13 @@ test("Music engine renders a real RIFF WAV file from original note events",()=>{
 });
 
 rmSync(temp,{recursive:true,force:true});
+
+test("Music songwriting is a real standalone executable capability with a document output contract",()=>{
+ const adapter=createMusicSongwritingAdapter();
+ assert.equal(adapter.studioId,"music");
+ assert.equal(adapter.capabilities[0].availability,"implemented");
+ assert.deepEqual(adapter.capabilities[0].operationKinds,["write_song"]);
+ const base={id:"song-1",studioId:"music",capabilityId:"music.songwriting",action:"write_song",objective:"Write a complete original song",inputs:{},dependsOn:[],optionalDependencyIds:[],outputContract:{kind:"document",description:"Complete song lyrics",requiredMetadata:["saved_asset","asset_id","download_reference"],requiredVerification:["storage_readback","file_integrity","download"]},approvalRequired:false,idempotencyKey:"song-1",timeoutMs:60000,retry:{maxAttempts:1,retryableErrors:[]}};
+ assert.deepEqual(adapter.validate(base),{valid:true,errors:[]});
+ assert.equal(adapter.validate({...base,outputContract:{...base.outputContract,kind:"audio"}}).valid,false);
+});
