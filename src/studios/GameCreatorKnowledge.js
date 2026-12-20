@@ -179,3 +179,30 @@ export const GAME_CREATION_LEVELS = Object.freeze([
   { level:5, name:"Advanced production systems", requirement:"Integrate world building, physics, animation, AI, audio, cinematics, procedural systems, asset pipelines, profiling and optimisation." },
   { level:6, name:"Complete production and play station", requirement:"Provide editing, testing, playable builds, save/reopen, export, target-device validation, release preparation and publishing handoff. All earlier levels remain included." }
 ]);
+
+export function buildGameCreatorDiscoveryDocument({ title = "Untitled game", brief = "", dimension = "", targetPlatforms = [], multiplayer = false } = {}) {
+  const topics = buildGameCreatorDiscovery({ brief, dimension, targetPlatforms, multiplayer });
+  const lines = [
+    "# Creator Discovery Guide — " + String(title || "Untitled game").replace(/[\r\n#]/g, " ").slice(0, 120),
+    "",
+    "This guide surfaces design and production questions that are easy to miss. It is advisory research, not a claim that NYX has implemented or verified the listed capabilities.",
+    "",
+    "## Project context",
+    "",
+    "- Dimension: " + (dimension || "not yet selected"),
+    "- Target platforms: " + ((Array.isArray(targetPlatforms) ? targetPlatforms : [targetPlatforms]).filter(Boolean).join(", ") || "not yet selected"),
+    "- Brief: " + String(brief || "No detailed brief supplied yet.").slice(0, 1200),
+    "",
+    "## Discovery topics"
+  ];
+  for (const topic of topics) {
+    lines.push("", "### " + topic.title, "", topic.insight, "", "**Easy-to-miss detail:** " + topic.hidden, "", "**Questions to explore:**");
+    for (const question of topic.questions) lines.push("- " + question);
+    lines.push("", "**Production checks:**");
+    for (const check of topic.checks) lines.push("- " + check);
+    lines.push("", "**Risk:** " + topic.risk, "", "**Sources:**");
+    for (const [label, url] of topic.sources) lines.push("- [" + label + "](" + url + ")");
+  }
+  lines.push("", "## Verification boundary", "", "A plan, source link, generated file, automated unit test or successful frontend build does not prove that the requested game works in the live studio. Verify each required mechanic, saved/reopened project, target device, multiplayer path and release requirement separately.");
+  return lines.join("\n");
+}
