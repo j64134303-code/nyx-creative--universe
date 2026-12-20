@@ -927,8 +927,9 @@ export default function StudioWorkspace({
     clearStudioExecutionTimeout();
     activeStudioOperationRef.current = null;
     const queue = studioExecutionQueueRef.current;
+    let savedArtifacts = [];
     if (queue) {
-      const savedArtifacts = (queue.savedAssets || []).filter(asset =>
+      savedArtifacts = (queue.savedAssets || []).filter(asset =>
         asset.studio_id === result.studioId && asset.id &&
         asset.metadata?.artifactValidation?.valid !== false
       );
