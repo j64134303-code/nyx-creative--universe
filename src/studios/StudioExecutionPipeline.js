@@ -1,4 +1,4 @@
-import { STUDIO_OPERATION_REGISTRY, STUDIO_OPERATION_ALIASES } from "../../supabase/functions/nyx-core/studio-operation-registry.js";
+import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation } from "../../supabase/functions/nyx-core/studio-operation-registry.js";
 
 const DEFAULT_STUDIO_OPERATION_ORDER = [
   "characters", "books", "voice", "music", "audio",
@@ -94,12 +94,7 @@ export function orderStudioOperations(operations, preferredOrder = DEFAULT_STUDI
 
 
 export function normalizeStudioOperationName(studioId, operation) {
-  const raw = String(operation || "").trim();
-  if (!raw) return "";
-  const compact = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const alias = STUDIO_OPERATION_ALIASES[String(studioId || "").toLowerCase()]?.[compact];
-  if (alias) return alias;
-  return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\s-]+/g, "_").toLowerCase();
+  return normalizeRegisteredStudioOperation(studioId, operation);
 }
 
 /** Canonicalize planner aliases before dependency ordering and engine lookup. */
