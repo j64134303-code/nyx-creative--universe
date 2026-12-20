@@ -48,7 +48,7 @@ export const STUDIO_REGISTRY = [
       "Musical trends"
     ],
     collaborators: ["audio", "voice", "film", "marketing"],
-    production: "Includes a local procedural beat engine and original four-stem instrumental drafts (rhythm, bass, chord pad and melody) with genre, tempo, key and scale controls, stereo WAV mix and separate stem exports. Vocals, live instrument performances and professional mixing/mastering are not yet supported."
+    production: "Includes original beat and four-stem instrumental composition, genre-aware automatic tempo and song-duration planning in 4/4, editable rhythm patterns, key/scale/chord/mood controls, stereo WAV mix and separate rhythm, bass, chord and melody stems. Local mix/mastering presets are available. Original lyric/songwriting work can be planned by NYX, but this renderer does not generate sung vocal performances; connected voice narration is speech, not singing. Live instrument realism and a full professional DAW workflow remain outside the current engine."
   },
   {
     id: "books",
