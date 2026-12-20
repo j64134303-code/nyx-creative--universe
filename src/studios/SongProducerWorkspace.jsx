@@ -311,12 +311,12 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
     <h2>Automatic Song Producer · Vocal Studio</h2>
     <p>Record your own voice or upload a vocal take. NYX converts it to a project WAV, analyses the tempo and vocal pitch, and saves a verified recording. Your voice is never replaced or fabricated.</p>
     <label htmlFor="nyx-song-instrumental" style={{ display: "block", color: "#cbb9db", fontSize: 11, margin: "10px 0 5px" }}>Optional: choose the song instrumental to record along with</label>
-    <select id="nyx-song-instrumental" value={selectedInstrumentalId} onChange={event => setSelectedInstrumentalId(event.target.value)} style={{ width: "100%", padding: 10, borderRadius: 8, background: "#0b0712", color: "white", border: "1px solid #49365f" }}>
+    <select id="nyx-song-instrumental" disabled={recording || mixBusy} value={selectedInstrumentalId} onChange={event => setSelectedInstrumentalId(event.target.value)} style={{ width: "100%", padding: 10, borderRadius: 8, background: "#0b0712", color: "white", border: "1px solid #49365f" }}>
       <option value="">Record without an instrumental preview</option>
       {instrumentalOptions.map(asset => <option key={asset.id} value={asset.id}>{asset.file_name || asset.metadata?.title || "Music instrumental"}</option>)}
     </select>
     {selectedInstrumental?.signedUrl && <audio ref={instrumentalAudioRef} controls preload="none" src={selectedInstrumental.signedUrl} style={{ width: "100%", margin: "8px 0" }} />}
-    <button className="primary" type="button" disabled={recording || busy || !projectId} onClick={startRecording}>Record vocals</button>
+    <button className="primary" type="button" disabled={recording || busy || mixBusy || !projectId} onClick={startRecording}>Record vocals</button>
     <button type="button" disabled={!recording} onClick={stopRecording}>Stop recording</button>
     <label className="upload" htmlFor="nyx-song-vocal-upload">Upload vocals</label>
     <input id="nyx-song-vocal-upload" type="file" accept="audio/*" onChange={chooseFile}/>
@@ -325,9 +325,9 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
       <div><strong>{analysis.mostFrequentNote || "—"}</strong><span>Most frequent pitch note</span></div>
       <div><strong>{analysis.durationSeconds.toFixed(1)}s</strong><span>Take duration</span></div>
     </div>}
-    {audioFile && <button className="primary" type="button" disabled={busy || !projectId} onClick={saveTake}>{busy ? "Saving…" : "Save verified vocal take"}</button>}
+    {audioFile && <button className="primary" type="button" disabled={busy || mixBusy || !projectId} onClick={saveTake}>{busy ? "Saving…" : "Save verified vocal take"}</button>}
     {audioFile && <div style={{ marginTop: 10 }}>
-      <button className="primary" type="button" disabled={mixBusy || !selectedInstrumentalId || !projectId} onClick={makeFinishedMix}>{mixBusy ? "Mixing and verifying…" : "Mix vocal + instrumental and save finished WAV"}</button>
+      <button className="primary" type="button" disabled={mixBusy || busy || !selectedInstrumentalId || !projectId} onClick={makeFinishedMix}>{mixBusy ? "Mixing and verifying…" : "Mix vocal + instrumental and save finished WAV"}</button>
     </div>}
     {status && <div className="nyx-song-status" role="status">{status}</div>}
     {error && <div className="nyx-song-error" role="alert">{error}</div>}
