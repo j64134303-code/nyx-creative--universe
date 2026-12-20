@@ -10,15 +10,21 @@ export async function listUserProjects() {
   if (sessionError) throw new Error("NYX could not verify your session. Please try again.");
   if (!sessionData?.session?.user) throw new Error("Please sign in to select a shared project.");
 
-  const { data, error } = await supabase
-    .from("nyx_projects")
-    .select("id, title, created_at")
-    .eq("user_id", sessionData.session.user.id)
-    .order("created_at", { ascending: false })
-    .limit(100);
-
-  if (error) throw new Error("NYX could not load your saved projects.");
-  return Array.isArray(data) ? data : [];
+  const projects = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("nyx_projects")
+      .select("id, title, created_at")
+      .eq("user_id", sessionData.session.user.id)
+      .order("created_at", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw new Error("NYX could not load your saved projects.");
+    const page = Array.isArray(data) ? data : [];
+    projects.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return projects;
 }
 
 export async function createUserProject({ title, leadStudioId = null }) {
@@ -433,14 +439,21 @@ async function requireStudioUser() {
 
 export async function listStudioConversations({ studioId }) {
   await requireStudioUser();
-  const { data, error } = await supabase
-    .from("nyx_conversations")
-    .select("id, title, studio_id, project_id, conversation_type, context, created_at, updated_at")
-    .eq("studio_id", studioId)
-    .order("updated_at", { ascending: false })
-    .limit(100);
-  if (error) throw new Error("NYX could not load your saved studio conversations.");
-  return Array.isArray(data) ? data : [];
+  const conversations = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("nyx_conversations")
+      .select("id, title, studio_id, project_id, conversation_type, context, created_at, updated_at")
+      .eq("studio_id", studioId)
+      .order("updated_at", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw new Error("NYX could not load your saved studio conversations.");
+    const page = Array.isArray(data) ? data : [];
+    conversations.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return conversations;
 }
 
 /**
@@ -452,14 +465,21 @@ export async function listStudioConversations({ studioId }) {
 export async function listProjectConversations({ projectId }) {
   if (!projectId) return [];
   await requireStudioUser();
-  const { data, error } = await supabase
-    .from("nyx_conversations")
-    .select("id, title, studio_id, project_id, conversation_type, context, created_at, updated_at")
-    .eq("project_id", projectId)
-    .order("updated_at", { ascending: false })
-    .limit(100);
-  if (error) throw new Error("NYX could not load this project's saved conversations.");
-  return Array.isArray(data) ? data.filter(item => item.project_id === projectId) : [];
+  const conversations = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from("nyx_conversations")
+      .select("id, title, studio_id, project_id, conversation_type, context, created_at, updated_at")
+      .eq("project_id", projectId)
+      .order("updated_at", { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw new Error("NYX could not load this project's saved conversations.");
+    const page = Array.isArray(data) ? data.filter(item => item.project_id === projectId) : [];
+    conversations.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return conversations;
 }
 
 function sanitizeUnicodeString(value) {
