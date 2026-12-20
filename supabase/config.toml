@@ -9,3 +9,6 @@ verify_jwt = false
 
 [functions.nyx-livekit-admin]
 verify_jwt = false
+
+[functions.nyx-suno-proxy]
+verify_jwt = false
