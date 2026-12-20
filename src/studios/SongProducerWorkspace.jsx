@@ -374,7 +374,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
 
   useEffect(() => {
     if (!execution?.id || execution.studioId !== "music" || handled.current === execution.id) return;
-    const op = (execution.plan?.operations || []).find(item => item.studioId === "music" && item.operation === "produce_song");
+    const op = (execution.plan?.operations || []).find(item => item.studioId === "music" && ["produce_song", "write_song", "create_lyrics"].includes(item.operation));
     if (!op) return;
     handled.current = execution.id;
     const p = op.parameters || {};
@@ -389,7 +389,9 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
         .finally(() => setBusy(false));
     } else {
       setManualMode(false);
-      setStatus("Connect Suno to generate the complete AI-sung song, or choose the native recording workflow.");
+      setStatus(String(p.lyrics || p.script || lyricAsset?.content || "").trim()
+        ? "Connect Suno to generate the complete AI-sung song, or choose the native recording workflow."
+        : "Song Producer is ready, but NYX has not supplied complete lyrics yet. No song has been generated. Add or generate the lyrics before requesting sung takes.");
     }
   }, [execution, projectId, onProjectSaved, onOperationFailed]);
 
