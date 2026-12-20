@@ -287,11 +287,14 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
         genre, mood, "expressive natural lead singing", "human-like vocal phrasing",
         "breath-aware lines", "clear consonants", "dynamic verse and chorus delivery",
         "subtle natural timing and pitch variation", "organic musical performance",
-        "avoid robotic or spoken-word delivery", "tempo around " + bpm + " BPM"
-      ].join(", ");
+        "natural breath sounds and subtle vocal imperfections", "avoid robotic, spoken-word, heavily autotuned or overprocessed delivery",
+        songParameters.vocalDirection || songParameters.vocalStyle || "",
+        "tempo around " + bpm + " BPM"
+      ].filter(Boolean).join(", ");
       const result = await generateSunoSong(session.client, {
         title, lyrics, style,
-        durationSeconds: Number(songParameters.durationSeconds) || Math.round(minutes * 60)
+        durationSeconds: Number(songParameters.durationSeconds) || Math.round(minutes * 60),
+        vocalGender: songParameters.vocalGender || songParameters.voiceGender
       });
       setSunoPendingIds(result.ids || []);
       const songs = result.songs || [];
