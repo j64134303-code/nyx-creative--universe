@@ -5319,7 +5319,7 @@ function normalizeNYXPlannerStudioId(studioId: string): string {
     musicstudio: "music", musicproduction: "music", musicproductionstudio: "music",
     bookswriting: "books", booksandwriting: "books", writingstudio: "books",
     storytellingvoice: "voice", storytellingandvoice: "voice", voicestudio: "voice",
-    gamecreation: "games", gamestudio: "games",
+    gamecreation: "games", gamecreationgames: "games", gamestudio: "games",
     marketingstudio: "marketing", characterstudio: "characters",
     audioproduction: "audio", audioproductionstudio: "audio",
     animationstudio: "animation", comedyentertainment: "comedy",
