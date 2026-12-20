@@ -18,7 +18,9 @@ test("Song Producer records or imports real vocals and exports stereo PCM WAV", 
 test("Song Producer analyses tempo and pitch and saves a verified take", () => {
   assert.match(workspace, /detectedBpm/);
   assert.match(workspace, /averagePitchHz/);
-  assert.match(workspace, /verifyProjectAudioAsset/);
+  assert.match(workspace, /listProjectAssets/);
+  assert.match(workspace, /verifySavedAudioAsset/);
+  assert.match(workspace, /playbackVerified: true/);
   assert.match(workspace, /song-vocal-recording/);
 });
 
