@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { saveProjectAsset, verifyProjectAudioAsset } from "./ProjectAssets";
+import { saveProjectAsset, listProjectAssets } from "./ProjectAssets";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 
 function encodeWav(buffer) {
@@ -20,6 +20,29 @@ function encodeWav(buffer) {
     view.setInt16(offset, Math.round(value * 32767), true); offset += 2;
   }
   return new Blob([bytes], { type: "audio/wav" });
+}
+
+async function verifySavedAudioAsset(asset, projectId) {
+  const projectAssets = await listProjectAssets({ projectId, studioId: "music" });
+  const saved = projectAssets.find(item => item.id === asset.id);
+  if (!saved?.signedUrl) throw new Error("NYX could not reopen the saved WAV from this project's Project Files.");
+  const response = await fetch(saved.signedUrl);
+  if (!response.ok) throw new Error("NYX could not read the saved WAV for playback verification.");
+  const bytes = await response.arrayBuffer();
+  if (bytes.byteLength !== Number(saved.size_bytes)) throw new Error("The saved WAV size does not match the uploaded recording.");
+  const ascii = (offset, length) => String.fromCharCode(...new Uint8Array(bytes, offset, length));
+  if (bytes.byteLength < 44 || ascii(0, 4) !== "RIFF" || ascii(8, 4) !== "WAVE") throw new Error("The saved file does not contain a complete WAV header.");
+  const header = new DataView(bytes, 0, 44);
+  if (header.getUint16(20, true) !== 1 || header.getUint16(22, true) !== 2 || header.getUint16(34, true) !== 16) {
+    throw new Error("The saved WAV is not stereo PCM16 audio.");
+  }
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  const context = new AudioContextClass();
+  try {
+    const decoded = await context.decodeAudioData(bytes.slice(0));
+    if (decoded.numberOfChannels !== 2 || !Number.isFinite(decoded.duration) || decoded.duration <= 0) throw new Error("The saved WAV could not be decoded as playable stereo audio.");
+    return { ...saved, signedUrl: saved.signedUrl, playbackVerified: true, playbackDurationSeconds: decoded.duration };
+  } finally { await context.close().catch(() => {}); }
 }
 
 function analyseVoice(buffer) {
@@ -208,7 +231,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
           timing: "both sources aligned at project start; no unverified time-stretch applied"
         }
       });
-      const verified = await verifyProjectAudioAsset(asset);
+      const verified = await verifySavedAudioAsset(asset, projectId);
       await confirmStudioAssetHandoff(onProjectSaved, verified, executionId || undefined);
       setStatus("Finished vocal + instrumental mix saved and WAV playback verified in NYX Project Files. " +
         (vocalBpm && instrumentalBpm && Math.abs(vocalBpm - instrumentalBpm) > 4
@@ -226,7 +249,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
         projectId, studioId: "music", file: audioFile, assetType: "audio",
         metadata: { deliverableType: "song-vocal-recording", createdFromSongProducer: true, analysis, source: sourceRef.current, productionRunId: executionId || null }
       });
-      const verified = await verifyProjectAudioAsset(asset);
+      const verified = await verifySavedAudioAsset(asset, projectId);
       await confirmStudioAssetHandoff(onProjectSaved, verified, executionId || undefined);
       setStatus("Your vocal take is saved in this project's NYX Project Files and passed WAV playback verification.");
     } catch (err) { setError(err.message || "NYX could not save and verify your vocal take."); setStatus(""); }
