@@ -20,6 +20,11 @@ test("explicit Continue can recover one saved run from the active project after 
  assert.match(workspace,/const selectedRunRows = projectRunResolution\.status === "selected"/);
  assert.match(workspace,/allowConversationMismatch: true/);
 });
+test("misassigned story-writing operations are reassigned to Books before executor validation",()=>{
+ assert.match(core,/function resolvePlannerOperationOwner\(studioId: string, operation: string\)/);
+ assert.match(core,/studioId === "voice" && \["writeshortstory", "writestory", "draftstory", "createshortstory", "writebook"\]/);
+ assert.match(core,/return \{ studioId: "books", operation: "write_book" \}/);
+});
 test("planner aliases normalize to real registered engines before dispatch",()=>{
  const cases=[
   ["research","search","research_web"],
