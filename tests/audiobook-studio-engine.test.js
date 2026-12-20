@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { combineWavFiles, decodeBase64Audio } from "../src/studios/AudiobookStudioEngine.js";
+import { combineWavFiles, decodeBase64Audio, splitNarrationText } from "../src/studios/AudiobookStudioEngine.js";
 
 function wav(samples) {
   const bytes = new Uint8Array(44 + samples.length);
@@ -12,6 +12,15 @@ function wav(samples) {
   view.setUint16(32,2,true);view.setUint16(34,16,true);text(36,"data");view.setUint32(40,samples.length,true);
   bytes.set(samples,44);return bytes;
 }
+
+test("splits long narration into complete provider-safe batches", () => {
+  const source = ("A sentence that must remain intact. ").repeat(400);
+  const parts = splitNarrationText(source, 2800);
+  assert.ok(parts.length > 1);
+  assert.ok(parts.every(part => part.length <= 2800));
+  assert.ok(parts.every(part => part.length > 0));
+  assert.equal(parts.join(" ").replace(/\\s+/g, " ").trim(), source.replace(/\\s+/g, " ").trim());
+});
 
 test("joins PCM WAV chapter segments and updates RIFF/data lengths", async () => {
   const combined=combineWavFiles([wav([1,2,3,4]),wav([5,6,7,8])]);
