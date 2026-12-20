@@ -14,6 +14,11 @@ const components=[
  ["comedy","ComedyProductionWorkspace"],["research","ResearchProductionWorkspace"]
 ];
 
+test("fresh universal chats do not auto-restore interrupted messages from an older request",()=>{
+ assert.match(workspace,/const shouldRestorePendingMessage = !\(universalMode && newProjectOnStart\)/);
+ assert.match(workspace,/if \(shouldRestorePendingMessage\) \{/);
+ assert.match(workspace,/Retry remains an explicit action from that original history item/);
+});
 test("explicit Continue can recover one saved run from the active project after reopening it",()=>{
  assert.match(workspace,/eligibleRunGroups = \[\.\.\.groupedRuns\.values\(\)\]\.filter\(runRows => hasRecoverableStudioRun\(runRows\)\)/);
  assert.match(workspace,/projectRunResolution = resolveRecoverableProjectRun\(eligibleRunGroups, requestedProjectRunTitle\)/);
