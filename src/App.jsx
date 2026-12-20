@@ -1532,6 +1532,7 @@ export default function App() {
           projects={savedProjects}
           activeProjectId={activeSharedProjectId}
           onNavigate={navigate}
+          onOpenGameCreation={() => openStudioWorkspace(findStudio("games"))}
         />
       ) : page === "reels" ? (
         <section className="nyx-page-content">
