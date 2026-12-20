@@ -5206,6 +5206,33 @@ export default function StudioWorkspace({
             <small>A post link alone is not a video file. Use an official creator-enabled download URL.</small>
           </div>
         )}
+        {creatorSampleReview && (
+          <section className="nyx-creator-sample-review" aria-live="polite" aria-label="Review first production sample" style={{ margin: "12px", padding: "16px", border: "1px solid #7355a5", borderRadius: "14px", background: "#120c1c", color: "#f4efff" }}>
+            <div style={{ fontSize: "12px", letterSpacing: ".08em", color: "#bca5ee", fontWeight: 700 }}>CREATOR REVIEW · PRODUCTION PAUSED</div>
+            <h3 style={{ margin: "8px 0" }}>Your first sample is ready</h3>
+            <p style={{ margin: "0 0 10px", color: "#d5cbe8" }}>
+              {getStudio(creatorSampleReview.studioId)?.name || creatorSampleReview.studioId} has saved a verified sample. Review it before NYX continues the remaining stages.
+            </p>
+            {creatorSampleReview.signedUrl && creatorSampleReview.mimeType.startsWith("image/") && (
+              <img src={creatorSampleReview.signedUrl} alt="First production sample" style={{ display: "block", width: "100%", maxHeight: "320px", objectFit: "contain", borderRadius: "10px", background: "#08060d" }} />
+            )}
+            {creatorSampleReview.signedUrl && creatorSampleReview.mimeType.startsWith("audio/") && (
+              <audio controls src={creatorSampleReview.signedUrl} style={{ width: "100%" }}>Audio sample preview</audio>
+            )}
+            {creatorSampleReview.signedUrl && creatorSampleReview.mimeType.startsWith("video/") && (
+              <video controls src={creatorSampleReview.signedUrl} style={{ width: "100%", maxHeight: "320px", borderRadius: "10px", background: "#08060d" }}>Video sample preview</video>
+            )}
+            {creatorSampleReview.signedUrl && (
+              <p style={{ margin: "8px 0" }}><a href={creatorSampleReview.signedUrl} target="_blank" rel="noreferrer" style={{ color: "#c7aaff" }}>Open saved sample: {creatorSampleReview.fileName}</a></p>
+            )}
+            <label style={{ display: "block", margin: "12px 0 6px", fontWeight: 600 }} htmlFor="nyx-creator-sample-feedback">What should NYX change? (optional if approving)</label>
+            <textarea id="nyx-creator-sample-feedback" rows={3} value={creatorSampleFeedback} onChange={event => setCreatorSampleFeedback(event.target.value)} placeholder="Describe the changes you want…" style={{ width: "100%", boxSizing: "border-box", borderRadius: "9px", padding: "10px", color: "#fff", background: "#0b0712", border: "1px solid #55416d" }} />
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "10px" }}>
+              <button type="button" onClick={() => handleCreatorSampleReview("approve")} style={{ padding: "10px 14px", borderRadius: "9px", border: 0, background: "#7653b7", color: "#fff", fontWeight: 700 }}>Approve sample & continue</button>
+              <button type="button" onClick={() => handleCreatorSampleReview("revise", creatorSampleFeedback)} disabled={!creatorSampleFeedback.trim()} style={{ padding: "10px 14px", borderRadius: "9px", border: "1px solid #7355a5", background: "transparent", color: "#eee5ff", opacity: creatorSampleFeedback.trim() ? 1 : .5 }}>Request changes</button>
+            </div>
+          </section>
+        )}
         <footer className="nyx-chat-composer">
           <form onSubmit={handleSubmit}>
             <AttachmentPicker
