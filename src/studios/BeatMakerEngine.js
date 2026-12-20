@@ -70,13 +70,14 @@ function wavBlob(samples,sampleRate){
 
 function addKick(samples,at,sr,velocity=1,kit="studio"){
  const length=Math.floor(sr*(kit==="lofi"?.30:.24)),end=Math.min(samples.length,at+length);
- let phase=0;
+ let phase=0,seed=(at+71)*3266489917>>>0;
  for(let i=at;i<end;i++){
   const t=(i-at)/sr,progress=(i-at)/Math.max(1,length);
   const frequency=(kit==="808"?145:kit==="lofi"?82:118)*Math.exp(-t*(kit==="808"?8:13))+34;
   phase+=2*Math.PI*frequency/sr;
   const body=Math.sin(phase)*Math.exp(-t*(kit==="808"?5.5:10));
-  const click=(Math.random()*2-1)*Math.exp(-t*180)*.055;
+  seed=(1664525*seed+1013904223)>>>0;
+  const click=((seed/4294967295)*2-1)*Math.exp(-t*180)*.055;
   samples[i]+=(body+click)*.88*velocity;
  }
 }
@@ -156,10 +157,10 @@ function addSustain(buffer,start,duration,sampleRate,frequency,volume,wave="sine
 /** Original instrumental arrangement with separate rhythm, bass, chord and melody stems.
  * This is a procedural instrumental draft, not a vocal performance or mastered commercial song.
  */
-export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key="C",scale="minor",sampleRate=44100}={}){
+export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key="C",scale="minor",sampleRate=44100,kit="studio",humanize=0.08,variation=true}={}){
  const tempo=clamp(bpm,50,200),maxBarDuration=240/tempo,maxBars=Math.max(4,Math.floor(80/maxBarDuration)),barCount=clamp(bars,4,Math.min(64,maxBars)),sr=clamp(sampleRate,22050,48000);
  const keyName=KEY_MIDI[key]!==undefined?key:"C",scaleName=SCALE_INTERVALS[scale]?scale:"minor",intervals=SCALE_INTERVALS[scaleName];
- const rhythm=generateBeat({genre,bpm:tempo,bars:barCount,swing,master:.68,sampleRate:sr});
+ const rhythm=generateBeat({genre,bpm:tempo,bars:barCount,swing,master:.68,sampleRate:sr,kit,humanize,variation});
  const bass=new Float32Array(rhythm.samples.length),chords=new Float32Array(rhythm.samples.length),melody=new Float32Array(rhythm.samples.length);
  const beatSeconds=60/tempo,stepSeconds=beatSeconds/4,barSeconds=beatSeconds*4,root=KEY_MIDI[keyName];
  const progression=[0,4,5,3],melodySteps=[0,5,8,12,15];
@@ -190,5 +191,5 @@ export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key
   {id:"melody",label:"Melody",blob:wavBlob(melody,sr),channels:[melody],gain:1}
  ];
  const mixed=mixAudioTracks(stems.map(stem=>({channels:stem.channels,sampleRate:sr,gain:stem.gain,pan:0,playbackRate:1})),{sampleRate:sr,normalize:true,maxDurationSeconds:180});
- return {blob:mixed.blob,stems:stems.map(({id,label,blob})=>({id,label,blob})),durationSeconds:rhythm.durationSeconds,bpm:rhythm.bpm,bars:rhythm.bars,genre,key:keyName,scale:scaleName,sampleRate:sr,arrangement:true};
+ return {blob:mixed.blob,stems:stems.map(({id,label,blob})=>({id,label,blob})),durationSeconds:rhythm.durationSeconds,bpm:rhythm.bpm,bars:rhythm.bars,genre,key:keyName,scale:scaleName,kit:rhythm.kit,humanize:rhythm.humanize,variation:rhythm.variation,sampleRate:sr,arrangement:true};
 }
