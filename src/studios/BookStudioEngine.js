@@ -26,6 +26,28 @@ export function validateBook(book) {
   return { valid: errors.length === 0, errors, book: normalized };
 }
 
+/** Mechanical editorial checks; findings are prompts for human review, not claims about story quality. */
+export function analyzeBookContinuity(input) {
+  const book = normalizeBook(input);
+  const findings = [];
+  const titles = new Map();
+  const paragraphs = new Map();
+  for (let index = 0; index < book.chapters.length; index += 1) {
+    const chapter = book.chapters[index];
+    const titleKey = chapter.title.toLocaleLowerCase();
+    if (titles.has(titleKey)) findings.push({ type: "warning", code: "duplicate_chapter_title", message: 'Chapter title "' + chapter.title + '" is repeated.', chapters: [titles.get(titleKey) + 1, index + 1] });
+    else titles.set(titleKey, index);
+    const words = chapter.content.split(/\\s+/).filter(Boolean).length;
+    if (words > 0 && words < 40) findings.push({ type: "review", code: "short_chapter", message: chapter.title + " is very short (" + words + " words); check whether it is intentional.", chapters: [index + 1] });
+    for (const paragraph of chapter.content.split(/\\n\\s*\\n/).map(value => value.trim()).filter(Boolean)) {
+      const key = paragraph.toLocaleLowerCase().replace(/\\s+/g, " ");
+      if (paragraphs.has(key)) findings.push({ type: "warning", code: "repeated_paragraph", message: "A paragraph is repeated in " + paragraphs.get(key) + " and " + chapter.title + ".", chapters: [paragraphs.get(key), chapter.title] });
+      else paragraphs.set(key, chapter.title);
+    }
+  }
+  return { chapterCount: book.chapters.length, wordCount: book.chapters.reduce((sum, chapter) => sum + chapter.content.split(/\\s+/).filter(Boolean).length, 0), findings };
+}
+
 export function bookToMarkdown(input) {
   const book = normalizeBook(input);
   const parts = ["# " + book.title, "", "**By " + book.author + "**", ""];
