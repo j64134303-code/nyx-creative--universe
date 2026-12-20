@@ -1002,7 +1002,7 @@ export default function StudioWorkspace({
         status: "succeeded",
         asset_ids: completionArtifacts.map(asset => asset.id),
         handoff_ready: completionArtifacts.some(asset => asset.metadata?.handoffReady === true),
-        details: { ...(ledgerOperation?.ledgerState?.details || {}), workerReport, workerState: transitionStudioWorkerState(transitionStudioWorkerState(active.workerState, "completed", "Studio reported a saved deliverable."), "verified", "Executor verified the saved deliverable."), ...(result?.manualPlaytestEvidence ? { manualPlaytestEvidence: result.manualPlaytestEvidence } : {}) },
+        details: { ...(ledgerOperation?.ledgerState?.details || {}), workerReport, workerState: transitionStudioWorkerState(transitionStudioWorkerState(active.workerState, "completed", result?.manualPlaytestEvidence ? "Creator attested a full manual playthrough." : "Studio reported a saved deliverable."), "verified", "Executor verified the saved artifact and recorded the reported completion evidence."), ...(result?.manualPlaytestEvidence ? { manualPlaytestEvidence: result.manualPlaytestEvidence } : {}) },
         finished_at: new Date().toISOString()
       });
     }
