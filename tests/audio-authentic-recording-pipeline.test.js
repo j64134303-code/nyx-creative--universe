@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { STUDIO_OPERATION_REGISTRY } from "../supabase/functions/nyx-core/studio-operation-registry.js";
 
 const workspace=readFileSync(new URL("../src/studios/AudioProductionWorkspace.jsx",import.meta.url),"utf8");
 const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
@@ -38,7 +39,8 @@ test("Audio source search rejects unsupported licences and requires saved projec
 
 
 test("Audio Production receives only connected creation and mixing operations",()=>{
- assert.match(pipeline,/operations: \["create_sound_effect", "mix_audio"\]/);
+ assert.ok(pipeline.includes("STUDIO_OPERATION_REGISTRY.audio.operations"));
+ assert.deepEqual(STUDIO_OPERATION_REGISTRY.audio.operations,["create_sound_effect","mix_audio"]);
  assert.match(workspace,/\["create_sound_effect","mix_audio"\]\.includes\(item\.operation\)/);
  assert.match(workspace,/const queryLayers=\["birds","wind","leaves","rustle","laughter","crystal","guitar","lion","owl","elephant","insects","water","ocean","rain","thunder","piano","strings","flute","brass","fire","traffic","engine","crowd","footsteps","percussion"\]/);
  assert.match(core,/operation\.studioId === "audio" && operation\.operation === "search_audio"[\s\S]*?operation: "create_sound_effect"/);
