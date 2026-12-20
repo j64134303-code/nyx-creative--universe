@@ -91,6 +91,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
   const recorder = useRef(null), stream = useRef(null), chunks = useRef([]);
   const [title, setTitle] = useState("Untitled song"), [lyrics, setLyrics] = useState("");
   const [genre, setGenre] = useState("afrobeat"), [mood, setMood] = useState("emotional");
+  const [savedLyricsAsset, setSavedLyricsAsset] = useState(null), [savedLyricsText, setSavedLyricsText] = useState("");
   const [minutes, setMinutes] = useState(2.5), [backing, setBacking] = useState(null), [backingUrl, setBackingUrl] = useState("");
   const [vocalBlob, setVocalBlob] = useState(null), [vocalName, setVocalName] = useState(""), [savedVocal, setSavedVocal] = useState(null);
   const [analysis, setAnalysis] = useState(null), [recording, setRecording] = useState(false);
@@ -103,10 +104,43 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     if (vocalUrl) URL.revokeObjectURL(vocalUrl);
   }, [mixUrl, vocalUrl]);
 
+  const saveLyricsDocument = async (textValue = lyrics, titleValue = title, genreValue = genre, moodValue = mood) => {
+    const cleanLyrics = String(textValue || "").trim();
+    if (!cleanLyrics) throw new Error("NYX did not provide complete song lyrics. The song cannot be marked complete without them.");
+    if (savedLyricsAsset?.metadata?.handoffReady === true && savedLyricsText === cleanLyrics && savedLyricsAsset.signedUrl) return savedLyricsAsset;
+    const safeTitle = String(titleValue || "untitled-song").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "untitled-song";
+    const document = [
+      "# " + String(titleValue || "Untitled song"),
+      "",
+      "Genre: " + genreValue + " · Mood: " + moodValue,
+      "",
+      "## Original lyrics",
+      "",
+      cleanLyrics,
+      "",
+      "## Production note",
+      "Lyrics saved by NYX Song Producer. Vocal performance and finished mix are stored as separate verified project assets."
+    ].join("\n");
+    const file = new File([document], safeTitle + "-lyrics.md", { type: "text/markdown" });
+    const asset = await saveProjectAsset({
+      projectId, studioId: "music", file, assetType: "document",
+      metadata: { deliverableType: "song-lyrics-document", title: titleValue, genre: genreValue, mood: moodValue, studioExecutionId: execution?.id || null, studioOperation: "produce_song" }
+    });
+    const registered = await confirmStudioAssetHandoff(onProjectSaved, asset, execution?.id);
+    if (!registered?.id || registered.metadata?.handoffReady !== true || !registered.signedUrl) throw new Error("NYX could not confirm the saved lyrics document in Project Files.");
+    setSavedLyricsAsset(registered); setSavedLyricsText(cleanLyrics);
+    return registered;
+  };
+
   const buildBacking = async (parameters = {}) => {
     if (!projectId) throw new Error("Open or create a NYX project first.");
     const nextGenre = String(parameters.genre || genre).toLowerCase();
     const nextMood = String(parameters.mood || mood).toLowerCase();
+    const songTitle = String(parameters.title || title || "Untitled song");
+    const songLyrics = String(parameters.lyrics || parameters.script || lyrics || "").trim();
+    if (!songLyrics) throw new Error("NYX did not provide complete lyrics for this song.");
+    setTitle(songTitle); setLyrics(songLyrics);
+    await saveLyricsDocument(songLyrics, songTitle, nextGenre, nextMood);
     const target = clamp(parameters.durationMinutes ?? minutes, 0.25, 3);
     const timing = createMusicTimingPlan({ genre: nextGenre, mood: nextMood, targetMinutes: target, durationSeconds: Number(parameters.durationSeconds) || undefined });
     const result = generateArrangement({
@@ -204,6 +238,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       }
       if (!backingAsset?.signedUrl) throw new Error("Create and verify the backing arrangement before mixing vocals.");
       if (backingAsset.signedUrl) setBackingUrl(backingAsset.signedUrl);
+      const lyricsAsset = await saveLyricsDocument(lyrics, title, genre, mood);
       const vocal = await saveVocal();
       const [backingResponse, vocalResponse] = await Promise.all([fetch(backingAsset.signedUrl), fetch(vocal.asset.signedUrl)]);
       if (!backingResponse.ok || !vocalResponse.ok) throw new Error("NYX could not reopen both saved audio sources.");
@@ -222,7 +257,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       if (mixUrl) URL.revokeObjectURL(mixUrl);
       setMixUrl(URL.createObjectURL(wav));
       setStatus("Finished vocal-plus-instrumental WAV saved and playback-verified in Project Files.");
-      onOperationCompleted?.({ studioId: "music", operation: "produce_song", executionId: execution?.id, finishedSongVerified: true, assetIds: [backingAsset.id, vocal.asset.id, registered.id] });
+      onOperationCompleted?.({ studioId: "music", operation: "produce_song", executionId: execution?.id, finishedSongVerified: true, assetIds: [lyricsAsset.id, backingAsset.id, vocal.asset.id, registered.id] });
     } catch (err) {
       setError(err.message || "NYX could not finish the song.");
       onOperationFailed?.({ studioId: "music", operation: "produce_song", executionId: execution?.id, error: err.message || "Song production failed." });
