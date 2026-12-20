@@ -47,7 +47,7 @@ test("project conversation lookup is explicitly scoped by the exact project id",
   assert.match(engine, /export async function listStudioConversations\(\{ studioId \}\)[\s\S]*?\.range\(offset, offset \+ pageSize - 1\)/);
   assert.match(engine, /export async function listStudioMessages\(conversationId\)[\s\S]*?\.range\(offset, offset \+ pageSize - 1\)/);
   assert.match(workspace, /listProjectConversations\(\{ projectId: projectForRequest \}\)/);
-  assert.match(workspace, /listProjectConversations\\(\\{ projectId \\}\\)[\\s\\S]*?setProjectConversations\\(items\\.filter\\(isAishaHistoryConversation\\)\\)/);
+  assert.match(workspace, /listProjectConversations\(\{ projectId \}\)[\s\S]*?setProjectConversations\(items\.filter\(isAishaHistoryConversation\)\)/);
   assert.match(workspace, /PROJECT WORK · \{projectConversations\.length\}/);
   assert.match(workspace, /Loading work from all studios/);
   assert.match(workspace, /projectConversations\.map\(item =>/);
