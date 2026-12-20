@@ -2211,8 +2211,12 @@ export default function StudioWorkspace({
       let threadId = activeConversationId;
       let activeTitle = conversationTitle;
       if (!threadId) {
+        // In universal chat, the project-owning lead studio owns the saved thread.
+        // Otherwise a Books request routed through the shared Film chat shell is
+        // stored as Film history and cannot be found from Books & Writing.
+        const conversationStudioId = universalMode ? (routedLeadStudioId || studioId) : studioId;
         const row = await createStudioConversation({
-          studioId,
+          studioId: conversationStudioId,
           projectId: projectForRequest || null,
           title: conversationType === "task" ? "New task" : "New conversation",
           conversationType,
