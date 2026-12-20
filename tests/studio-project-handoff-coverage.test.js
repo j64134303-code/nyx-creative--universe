@@ -6,7 +6,7 @@ const cases = [
   ["Game", "../src/studios/GameProductionWorkspace.jsx", /\.then\(async asset=>\{await confirmStudioAssetHandoff\(onProjectSaved, asset,execution\.id\);/],
   ["Audio", "../src/studios/AudioProductionWorkspace.jsx", /await confirmStudioAssetHandoff\(onProjectSaved, asset\);setStatus\("Stereo mix saved/],
   ["Voice", "../src/studios/VoiceProductionWorkspace.jsx", /await confirmStudioAssetHandoff\(onProjectSaved, asset\);setStatus\("Voice performance saved/],
-  ["Music", "../src/studios/BeatMakerWorkspace.jsx", /await confirmStudioAssetHandoff\(onProjectSaved, asset\);/],
+  ["Music", "../src/studios/BeatMakerWorkspace.jsx", /await verifyProjectAudioAsset\(savedAsset\)/],
   ["Audiobook", "../src/studios/AudiobookProductionWorkspace.jsx", /await confirmStudioAssetHandoff\(onProjectSaved, saved\);/]
 ];
 
