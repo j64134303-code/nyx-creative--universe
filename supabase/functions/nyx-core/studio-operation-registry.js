@@ -62,62 +62,62 @@ export const STUDIO_OPERATION_ALIASES = Object.freeze(
 
 const STUDIO_INTENT_RULES = Object.freeze({
   film: [
-    [/\\b(screenplay|screen play|film script|movie script)\\b/, "develop_script"],
-    [/\\b(storyboard|shot list|visual shot plan)\\b/, "create_storyboard"],
-    [/\\b(timeline|edit sequence|assemble footage)\\b/, "create_timeline"],
-    [/\\b(render|export|finish|produce)\\b/, "render_video"]
+    [/\b(screenplay|screen play|film script|movie script)\b/, "develop_script"],
+    [/\b(storyboard|shot list|visual shot plan)\b/, "create_storyboard"],
+    [/\b(timeline|edit sequence|assemble footage)\b/, "create_timeline"],
+    [/\b(render|export|finish|produce)\b/, "render_video"]
   ],
   music: [
-    [/\\b(song|singable track|vocal track)\\b/, "produce_song"],
-    [/\\b(lyrics|verses|chorus|song words)\\b/, "create_lyrics"],
-    [/\\b(beat|instrumental|melody|music arrangement|soundtrack)\\b/, "create_beat"]
+    [/\b(song|singable track|vocal track)\b/, "produce_song"],
+    [/\b(lyrics|verses|chorus|song words)\b/, "create_lyrics"],
+    [/\b(beat|instrumental|melody|music arrangement|soundtrack)\b/, "create_beat"]
   ],
   books: [
-    [/\\b(outline|chapter plan|plan (?:the )?chapters|chapter[- ]by[- ]chapter|book idea|novel idea|story idea|storyline|story world|character arc|plot structure|develop.{0,50}\\b(?:book|novel|story)\\b|shape (?:the )?(?:central )?idea)\\b/, "write_book"],
-    [/\\b(chapter|scene)\\b/, "write_chapter"],
-    [/\\b(revise|rewrite|edit|polish)\\b/, "revise_manuscript"],
-    [/\\b(epub|ebook|e-book|format for publication)\\b/, "format_ebook"]
+    [/\b(outline|chapter plan|plan (?:the )?chapters|chapter[- ]by[- ]chapter|book idea|novel idea|story idea|storyline|story world|character arc|plot structure|develop.{0,50}\b(?:book|novel|story)\b|shape (?:the )?(?:central )?idea)\b/, "write_book"],
+    [/\b(chapter|scene)\b/, "write_chapter"],
+    [/\b(revise|rewrite|edit|polish)\b/, "revise_manuscript"],
+    [/\b(epub|ebook|e-book|format for publication)\b/, "format_ebook"]
   ],
   voice: [
-    [/\\b(narrat|read aloud|speak|voiceover|voice over|spoken performance|speech synthesis)\\b/, "generate_voice"],
-    [/\\b(direct|perform|act)\\b/, "direct_performance"]
+    [/\b(narrat|read aloud|speak|voiceover|voice over|spoken performance|speech synthesis)\b/, "generate_voice"],
+    [/\b(direct|perform|act)\b/, "direct_performance"]
   ],
   games: [
-    [/\\b(game|playable prototype|video game)\\b/, "create_game"],
-    [/\\b(level|map|world|environment)\\b/, "create_level"],
-    [/\\b(mechanic|gameplay system|combat system)\\b/, "implement_mechanics"],
-    [/\\b(playtest|test|debug)\\b/, "test_game"]
+    [/\b(game|playable prototype|video game)\b/, "create_game"],
+    [/\b(level|map|world|environment)\b/, "create_level"],
+    [/\b(mechanic|gameplay system|combat system)\b/, "implement_mechanics"],
+    [/\b(playtest|test|debug)\b/, "test_game"]
   ],
   marketing: [
-    [/\\b(campaign|launch|promotion|promote|marketing strategy|brand launch)\\b/, "create_campaign"],
-    [/\\b(content calendar|posting schedule|content plan)\\b/, "create_content_calendar"],
-    [/\\b(ad copy|advertisement|sales copy)\\b/, "write_ad_copy"]
+    [/\b(campaign|launch|promotion|promote|marketing strategy|brand launch)\b/, "create_campaign"],
+    [/\b(content calendar|posting schedule|content plan)\b/, "create_content_calendar"],
+    [/\b(ad copy|advertisement|sales copy)\b/, "write_ad_copy"]
   ],
   characters: [
-    [/\\b(character|person|creature|hero|villain|mascot)\\b/, "generate_character"],
-    [/\\b(character bible|character profile|backstory|character sheet)\\b/, "create_character_bible"]
+    [/\b(character|person|creature|hero|villain|mascot)\b/, "generate_character"],
+    [/\b(character bible|character profile|backstory|character sheet)\b/, "create_character_bible"]
   ],
   audio: [
-    [/\\b(mix|master|balance|combine|blend)\\b/, "mix_audio"],
-    [/\\b(sound effect|foley|ambience|soundscape|field recording|environmental sound)\\b/, "create_sound_effect"]
+    [/\b(mix|master|balance|combine|blend)\b/, "mix_audio"],
+    [/\b(sound effect|foley|ambience|soundscape|field recording|environmental sound)\b/, "create_sound_effect"]
   ],
   animation: [
-    [/\\b(animate|animation|moving character|motion sequence)\\b/, "create_animation"],
-    [/\\b(storyboard|frame plan)\\b/, "create_storyboard"]
+    [/\b(animate|animation|moving character|motion sequence)\b/, "create_animation"],
+    [/\b(storyboard|frame plan)\b/, "create_storyboard"]
   ],
   comedy: [
-    [/\\b(stand.?up|monologue)\\b/, "write_standup"],
-    [/\\b(sketch|comedy scene|funny scene|joke)\\b/, "write_sketch"],
-    [/\\b(revise|rewrite|punch up)\\b/, "revise_comedy"]
+    [/\b(stand.?up|monologue)\b/, "write_standup"],
+    [/\b(sketch|comedy scene|funny scene|joke)\b/, "write_sketch"],
+    [/\b(revise|rewrite|punch up)\b/, "revise_comedy"]
   ],
   audiobooks: [
-    [/\\b(narrat|read aloud|voice)\\b/, "narrate_chapter"],
-    [/\\b(assemble|compile|export|produce)\\b/, "assemble_audiobook"]
+    [/\b(narrat|read aloud|voice)\b/, "narrate_chapter"],
+    [/\b(assemble|compile|export|produce)\b/, "assemble_audiobook"]
   ],
   research: [
-    [/\\b(verify|fact check|fact-check|validate)\\b/, "verify_facts"],
-    [/\\b(report|findings|research summary)\\b/, "create_research_report"],
-    [/\\b(research|investigate|look into|find out|compare evidence|find sources)\\b/, "research_web"]
+    [/\b(verify|fact check|fact-check|validate)\b/, "verify_facts"],
+    [/\b(report|findings|research summary)\b/, "create_research_report"],
+    [/\b(research|investigate|look into|find out|compare evidence|find sources)\b/, "research_web"]
   ]
 });
 
@@ -131,14 +131,14 @@ export function normalizeRegisteredStudioOperation(studioId, operation) {
   const raw = String(operation || "").trim();
   if (!raw) return "";
   const entry = STUDIO_OPERATION_REGISTRY[id];
-  if (!entry) return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
+  if (!entry) return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\s-]+/g, "_").toLowerCase();
   const compact = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
   const alias = entry.aliases[compact];
   if (alias && (entry.operations.includes(alias) || (id === "film" && alias === "quality_check"))) return alias;
-  const intentText = raw.toLowerCase().replace(/[_-]+/g, " ").replace(/\\s+/g, " ").trim();
+  const intentText = raw.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
   const inferred = (STUDIO_INTENT_RULES[id] || []).find(([pattern, candidate]) =>
     pattern.test(intentText) && entry.operations.includes(candidate)
   );
   if (inferred) return inferred[1];
-  return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\\s-]+/g, "_").toLowerCase();
+  return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\s-]+/g, "_").toLowerCase();
 }
