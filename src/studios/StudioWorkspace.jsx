@@ -274,11 +274,9 @@ function isInternalTestRequest(value) {
     /^test(?:ing)?\s*[:—-]/i.test(text);
 }
 
-function isInternalTestConversation(item) {
-  const context = item?.context && typeof item.context === "object" ? item.context : {};
-  if (context.internalTest === true || context.visibility === "internal") return true;
-  return /^(?:test|testing|debug|qa|smoke test|regression test)(?:\s|[:—-]|$)/i.test(String(item?.title || "").trim());
-}
+const AISHA_HISTORY_CONVERSATION_ID = "e42a8c47-a6ef-4cb7-9ca5-f4a98a7da0f6";
+const isAishaHistoryConversation = (item) => item?.id === AISHA_HISTORY_CONVERSATION_ID;
+const isAishaProject = (project) => /aisha.*kenyan opportunity story/i.test(String(project?.title || ""));
 
 function makeConversationTitle(value) {
   const cleaned = String(value || "")
@@ -1412,12 +1410,13 @@ export default function StudioWorkspace({
     listUserProjects()
       .then(async items => {
         if (!active) return;
+        const visibleProjects = items.filter(isAishaProject);
         if (newProjectOnStart) {
           // A new chat is a new production run. Never inherit the browser's
           // previously selected project: its clips, overlays and audio are
           // valid only when the creator explicitly reopens that project.
           try { localStorage.removeItem("nyx-active-project-id"); } catch {}
-          setProjects(items);
+          setProjects(visibleProjects);
           setProjectId("");
           return;
         }
@@ -1425,7 +1424,7 @@ export default function StudioWorkspace({
         // Restore those records once; do not silently hide creator projects.
         if (localStorage.getItem("nyx-app-project-reset-v1") === "1") {
           const hidden = readHiddenIds(APP_HIDDEN_PROJECTS_KEY);
-          for (const item of items) hidden.delete(item.id);
+          for (const item of visibleProjects) hidden.delete(item.id);
           try {
             localStorage.setItem(APP_HIDDEN_PROJECTS_KEY, JSON.stringify([...hidden]));
             localStorage.removeItem("nyx-app-project-reset-v1");
@@ -1441,7 +1440,7 @@ export default function StudioWorkspace({
           try { return localStorage.getItem("nyx-active-project-id") || ""; }
           catch { return ""; }
         })();
-        const selectedProject = items.find(item => item.id === savedProjectId) || null;
+        const selectedProject = visibleProjects.find(item => item.id === savedProjectId) || null;
         const next = selectedProject?.id || "";
         try {
           if (next) localStorage.setItem("nyx-active-project-id", next);
@@ -1466,7 +1465,7 @@ export default function StudioWorkspace({
     setProjectConversationsLoading(true);
     setProjectConversationsError("");
     listProjectConversations({ projectId })
-      .then(items => { if (active) setProjectConversations(items.filter(item => !isInternalTestConversation(item))); })
+      .then(items => { if (active) setProjectConversations(items.filter(isAishaHistoryConversation)); })
       .catch(err => {
         if (active) {
           setProjectConversations([]);
@@ -1522,45 +1521,15 @@ export default function StudioWorkspace({
           } catch {}
         }
         const hiddenHistory = readHiddenIds(APP_HIDDEN_HISTORY_KEY);
-        let available = rows.filter(item => !hiddenHistory.has(item.id) && !isInternalTestConversation(item));
+        let available = rows.filter(item => !hiddenHistory.has(item.id) && isAishaHistoryConversation(item));
 
-        // One-time, non-destructive migration of the old browser-only chat.
-        // The original localStorage copy is intentionally retained as backup.
-        if (rows.length === 0 && localStorage.getItem(APP_HIDE_LEGACY_KEY) !== "1") {
-          let legacy = [];
-          try {
-            const saved = localStorage.getItem(getStorageKey(studioId));
-            const parsed = saved ? JSON.parse(saved) : [];
-            if (Array.isArray(parsed)) legacy = parsed;
-          } catch {}
-          if (legacy.length > 0) {
-            const first = legacy.find(item => item.role === "user")?.content || "Earlier studio work";
-            const migrated = await createStudioConversation({
-              studioId,
-              projectId: projectId || null,
-              title: makeConversationTitle(first),
-              conversationType: "conversation",
-              context: { migratedFromBrowserHistory: true }
-            });
-            for (const item of legacy) {
-              if (!item?.content || !["user", "assistant"].includes(item.role)) continue;
-              await saveStudioMessage({
-                conversationId: migrated.id,
-                role: item.role,
-                content: item.content,
-                metadata: { sources: item.sources || [], provider: item.provider || null, migrated: true }
-              });
-            }
-            available = [migrated];
-          }
-        }
         if (!active) return;
         setConversations(available);
         if (initialConversationId) {
           // Explicit app History selection may target an older conversation
           // hidden from the workspace's default recent list. It remains
           // accessible by its exact saved ID.
-          const selected = rows.find(item => item.id === initialConversationId);
+          const selected = rows.find(item => item.id === initialConversationId && isAishaHistoryConversation(item));
           if (!selected) {
             setActiveConversationId(null);
             setMessages([]);
