@@ -1,6 +1,6 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { STUDIO_OPERATION_REGISTRY, STUDIO_OPERATION_ALIASES } from "./studio-operation-registry.js";
+import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation } from "./studio-operation-registry.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
@@ -5332,12 +5332,10 @@ function normalizeNYXPlannerStudioId(studioId: string): string {
 
 function normalizeNYXPlannerOperationName(studioId: string, operation: string): string {
   const raw = String(operation || "").trim();
-  const compact = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
   const intentText = raw.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
-  const aliases = STUDIO_OPERATION_ALIASES;
   const canonicalStudio = normalizeNYXPlannerStudioId(studioId);
-  const explicitAlias = aliases[canonicalStudio]?.[compact];
-  if (explicitAlias) return explicitAlias;
+  const registeredOperation = normalizeRegisteredStudioOperation(canonicalStudio, raw);
+  if (SUPPORTED_PLANNER_OPERATIONS[canonicalStudio]?.has(registeredOperation)) return registeredOperation;
 
   // Resolve unfamiliar wording by the capability it describes, scoped to the
   // selected specialist. This maps intent to registered actions, never to a
