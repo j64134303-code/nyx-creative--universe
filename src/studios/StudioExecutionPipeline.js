@@ -300,7 +300,7 @@ export const STUDIO_EXECUTION_ROUTES = Object.freeze({
   },
   music: {
     component: "BeatMakerWorkspace",
-    engineModule: "BeatMakerEngine.js",
+    engineModule: "BeatMakerEngine.js + SongProducerWorkspace.jsx",
     executionMode: "local-audio-render",
     operations: ["create_beat", "produce_song", "write_song", "create_lyrics", "create_document"]
   },
