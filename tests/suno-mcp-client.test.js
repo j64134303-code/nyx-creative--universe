@@ -6,6 +6,7 @@ const client = readFileSync(new URL("../src/studios/SunoMcpClient.js", import.me
 const producer = readFileSync(new URL("../src/studios/SongProducerWorkspace.jsx", import.meta.url), "utf8");
 const proxy = readFileSync(new URL("../supabase/functions/nyx-suno-proxy/index.ts", import.meta.url), "utf8");
 const callback = readFileSync(new URL("../public/suno-callback.html", import.meta.url), "utf8");
+const oauthClientMetadata = readFileSync(new URL("../public/suno-oauth-client.json", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../src/studios/StudioWorkerRuntime.js", import.meta.url), "utf8");
 
 test("NYX uses the official Suno MCP endpoint with OAuth and PKCE session state", () => {
@@ -14,6 +15,8 @@ test("NYX uses the official Suno MCP endpoint with OAuth and PKCE session state"
   assert.match(client, /finishAuth/);
   assert.match(client, /saveCodeVerifier/);
   assert.match(client, /sessionStorage/);
+  assert.match(client, /clientMetadataUrl/);
+  assert.match(oauthClientMetadata, /suno-oauth-client\.json/);
 });
 
 test("Suno proxy authenticates NYX users and only forwards to Suno-owned HTTPS hosts", () => {
