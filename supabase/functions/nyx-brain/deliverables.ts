@@ -36,7 +36,9 @@ function safeFileName(value: string): string {
 }
 
 async function sha256Hex(bytes:Uint8Array):Promise<string>{
-  const digest=await crypto.subtle.digest("SHA-256",bytes);
+  const stableBuffer=new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(stableBuffer).set(bytes);
+  const digest=await crypto.subtle.digest("SHA-256",stableBuffer);
   return [...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
 }
 
@@ -81,6 +83,7 @@ export async function saveVerifiedAsset(client: any, input: SaveAssetInput): Pro
     }).select("id").single();
     if(assetInsert.error) throw new Error("Project asset record could not be saved: "+assetInsert.error.message);
     projectAssetId=assetInsert.data.id;
+    if(!projectAssetId) throw new Error("Project asset record did not return its saved identifier.");
 
     const downloadBlob = await client.storage.from(BUCKET).download(storagePath);
     if(downloadBlob.error || !downloadBlob.data) throw new Error("NYX could not read the saved deliverable back from storage.");
