@@ -40,7 +40,7 @@ test("Song Producer creates a real offline vocal-plus-instrumental mix and saves
 test("complete-song requests route to the registered producer and carry complete lyrics", () => {
   assert.match(planner, /produce_song/);
   assert.match(planner, /parameters\.lyrics/);
-  assert.match(planner, /AI singing is not yet connected/);
+  assert.match(planner, /official Suno MCP/);
   assert.match(routes, /"produce_song"/);
   assert.match(worker, /finished-song-mix-wav/);
   assert.match(worker, /song-vocal-recording/);
