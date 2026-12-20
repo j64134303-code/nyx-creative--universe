@@ -104,7 +104,8 @@ export function normalizeStudioOperations(operations) {
     return { ...operation, operation: normalizeStudioOperationName(studioId, operation?.operation) };
   }).filter(operation => !(String(operation?.studioId || "").toLowerCase() === "film" &&
     String(operation?.operation || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "saveproject"));
-  const combined = combineBooksStudioOperations(normalized);\n  const hasRender = combined.some(operation =>
+  const combined = combineBooksStudioOperations(normalized);
+  const hasRender = combined.some(operation =>
     operation?.studioId === "film" && ["render_video", "generate_video"].includes(operation.operation)
   );
   const qualityCheckRequested = combined.some(operation =>
