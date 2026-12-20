@@ -74,7 +74,7 @@ const GENRE_HINTS = Object.freeze([
   [/\b(cooking|restaurant|chef)\b/i, "cooking"],
   [/\b(fishing)\b/i, "fishing"],
   [/\b(hunting)\b/i, "hunting"],
-  [/\b(parkour|precision platform)\b/i, "platformer"],
+  [/\b(platformer|platform game|side.?scrolling|parkour|precision platform)\b/i, "platformer"],
   [/\b(idle game|incremental|clicker)\b/i, "idle"],
   [/\b(social deduction|werewolf game|among us)\b/i, "social-deduction"],
   [/\b(heist|bank robbery)\b/i, "heist"],
