@@ -4902,8 +4902,8 @@ export default function StudioWorkspace({
             </div>
           </details>
         )}
-        {studioExecution && hasStudioExecutionOperation(studioExecution, "books") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><BookProductionWorkspace
-          execution={{...studioExecution, studioId: "books"}}
+        {studioId === "books" && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading book workspace…</div>}><BookProductionWorkspace
+          execution={studioExecution && hasStudioExecutionOperation(studioExecution, "books") ? {...studioExecution, studioId: "books"} : null}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
