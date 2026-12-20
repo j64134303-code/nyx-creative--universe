@@ -76,6 +76,8 @@ Keep a rights ledger for every model, image, font, sound, voice, story, code dep
 - Godot's profiling guide explains why optimisation should be based on profiler evidence: https://docs.godotengine.org/en/latest/engine_details/development/profiling/
 - Google Play's review preparation guide covers privacy policy, ads, target audience, content rating, data safety and required declarations: https://support.google.com/googleplay/android-developer/answer/9859455
 
+- Hunicke, LeBlanc and Zubek's MDA framework formalises the relationship between mechanics, dynamics and player-facing aesthetics, supporting iterative design from intended experience back to implementation: https://aaai.org/papers/ws04-04-001-mda-a-formal-approach-to-game-design-and-game-research/
+
 ## NYX honesty rules
 
 1. Distinguish **code present**, **automated test passed**, **provider connected**, **live workflow passed**, **creator accepted**, and **target-device verified**. They are different states.
