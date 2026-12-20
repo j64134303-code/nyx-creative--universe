@@ -93,7 +93,7 @@ export function orderStudioOperations(operations, preferredOrder = DEFAULT_STUDI
 
 const STUDIO_OPERATION_ALIASES = Object.freeze({
   research: { search: "research_web" },
-  books: { writestory: "write_book" },
+  books: { writestory: "write_book", saveasset: "write_book", savefile: "write_book", savedocument: "write_book", saveasasset: "write_book" },
   film: { writescreenplay: "develop_script", qualitycheck: "quality_check", assembletimeline: "create_timeline", editvideo: "render_video" },
   voice: { synthesizespeech: "generate_voice", synthesizevoice: "generate_voice", generatenarration: "generate_voice" },
   music: { composemusic: "create_beat" },
