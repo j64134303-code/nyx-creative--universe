@@ -2581,7 +2581,7 @@ export default function StudioWorkspace({
           output = { ...(output || {}), response: "NYX has prepared an original video-generation task. Review the provider estimate before approving any paid render; no still-image substitute will be used." };
         }
       }
-      if (!plannedOperations.length && /###\s*Operations|\*\*Operation:\*\*|asset:\/\//i.test(String(output?.response || ""))) {
+      if (!plannerNeedsClarification && !plannedOperations.length && /###\s*Operations|\*\*Operation:\*\*|asset:\/\//i.test(String(output?.response || ""))) {
         throw new Error("NYX returned a planning roster instead of an executable work order. No studio operations were started and no MP4 was rendered.");
       }
 
@@ -2674,7 +2674,8 @@ export default function StudioWorkspace({
       // generate_video operation; that omission must never downgrade the job
       // into a text-only production. Add the real provider operation before
       // any specialist work is dispatched.
-      const explicitlyRequestedVideo = routedLeadStudioId === "film" &&
+      const explicitlyRequestedVideo = !plannerNeedsClarification &&
+        routedLeadStudioId === "film" &&
         isExplicitFilmVideoCreationRequest(creatorMessage);
       if (explicitlyRequestedVideo && !plannedOperations.some(operation =>
         operation.studioId === "film" && operation.operation === "generate_video"
