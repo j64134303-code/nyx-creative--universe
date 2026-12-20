@@ -23,6 +23,8 @@ test("Song Producer analyses a vocal take and verifies the saved project asset",
   assert.match(workspace, /verifySavedAudioAsset/);
   assert.match(workspace, /playbackVerified/);
   assert.match(workspace, /song-vocal-recording/);
+  assert.match(workspace, /song-lyrics-document/);
+  assert.match(workspace, /saveLyricsDocument/);
 });
 
 test("Song Producer creates a real offline vocal-plus-instrumental mix and saves the WAV", () => {
@@ -40,4 +42,5 @@ test("complete-song requests route to the registered producer and carry complete
   assert.match(routes, /"produce_song"/);
   assert.match(worker, /finished-song-mix-wav/);
   assert.match(worker, /song-vocal-recording/);
+  assert.match(worker, /song-lyrics-document/);
 });
