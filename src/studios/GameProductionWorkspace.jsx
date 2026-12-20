@@ -16,6 +16,7 @@ import { inspectGame3DAsset, createGame3DAssetManifest } from "./Game3DAssetPipe
 const Game3DAssetPreview = React.lazy(() => import("./Game3DAssetPreview.jsx"));
 import Game3DRigEditor, { createDefaultGame3DRig } from "./Game3DRigEditor.jsx";
 import { applyGameMaturityGate } from "./GameMaturityGate.js";
+import GameCreatorCompass from "./GameCreatorCompass.jsx";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function fileName(value){return String(value||"nyx-game").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,65)||"nyx-game";}
@@ -189,6 +190,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
  .nyx-game-status{margin-top:9px;color:#b9edc9;font-size:11px}.nyx-game-error{margin-top:9px;color:#ffb4c5;font-size:11px}
  @media(max-width:390px){.nyx-game-grid{grid-template-columns:1fr}.nyx-game-preview{height:370px}}
  `}</style>
+ <GameCreatorCompass brief={instructions} dimension={dimension} targetPlatforms={targetPlatforms} multiplayer={Number(localPlayerCount)>1}/>
  <h2>Offline local multiplayer</h2><p>Play together on one device without an internet connection. Players can use separate keyboard layouts or connected gamepads. Standard 2D/3D prototypes support up to eight configured seats; the board-game specialist supports two local turns. Other specialist modes still need their own local co-op adapters. The number of usable controllers depends on the device and browser.</p>
  <label htmlFor="nyx-game-local-player-count">Local player count</label><select id="nyx-game-local-player-count" value={localPlayerCount} onChange={e=>setLocalPlayerCount(e.target.value)}>{Array.from({length:8},(_,i)=><option key={i+1} value={String(i+1)} disabled={mode==="board"&&i>1}>{i+1} {i===0?"player":"players"}</option>)}</select>
  <div className="nyx-game-status">Controls: Player 1 — WASD / touch; Player 2 — arrow keys; Players 3–4 — IJKL / TFGH; additional players — gamepads.</div>
