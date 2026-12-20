@@ -1,0 +1,61 @@
+/**
+ * Canonical NYX studio operation registry.
+ *
+ * This is the single source of truth consumed by the browser execution router
+ * and NYX CORE planner validator. Keep natural-language aliases here too so
+ * planner wording can never silently drift away from real executors.
+ */
+export const STUDIO_OPERATION_REGISTRY = Object.freeze({
+  film: {
+    operations: ["create_timeline", "render_video", "generate_video", "edit_timeline", "develop_script", "create_storyboard", "create_document"],
+    aliases: { writescreenplay: "develop_script", createscreenplay: "develop_script", qualitycheck: "render_video", assembletimeline: "create_timeline", editvideo: "render_video", createfilm: "create_timeline", makevideo: "create_timeline", shotlist: "create_storyboard" }
+  },
+  music: {
+    operations: ["create_beat", "produce_song", "write_song", "create_lyrics", "create_document"],
+    aliases: { createsong: "produce_song", producesong: "produce_song", makesong: "produce_song", generatesong: "produce_song", completesong: "produce_song", fullsong: "produce_song", singablesong: "produce_song", composemusic: "create_beat", createmusic: "create_beat", producemusic: "create_beat", composeinstrumental: "create_beat", createinstrumental: "create_beat", composeinstrument: "create_beat", createinstrument: "create_beat", composeandrenderinstrumental: "create_beat", composeandrendertrack: "create_beat", composeandrender: "create_beat", renderinstrumental: "create_beat", createinstrumentaltrack: "create_beat", composeinstrumentaltrack: "create_beat", composetrack: "create_beat", createtrack: "create_beat", arrange: "create_beat", arrangemusic: "create_beat", createarrangement: "create_beat", makebeat: "create_beat", producebeat: "create_beat", generatebeat: "create_beat", composebeat: "create_beat", createmusicalarrangement: "create_beat" }
+  },
+  books: {
+    operations: ["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript", "create_cover_brief", "create_document"],
+    aliases: { writestory: "write_book", writebook: "write_book", writetext: "write_book", saveasset: "write_book", savefile: "write_book", savedocument: "write_book", saveasasset: "write_book", createoutline: "write_book", developoutline: "write_book", chapteroutline: "write_book", planchapters: "write_book", developbookidea: "write_book", developbook: "write_book", plannovel: "write_book", createbookplan: "write_book", writeoutline: "write_book", createchapter: "write_chapter", draftchapter: "write_chapter", editbook: "edit_manuscript", revisebook: "revise_manuscript", exportebook: "format_ebook", createbookcoverbrief: "create_cover_brief" }
+  },
+  voice: {
+    operations: ["generate_voice", "direct_performance", "create_document"],
+    aliases: { synthesizespeech: "generate_voice", synthesizevoice: "generate_voice", generatenarration: "generate_voice", narratetext: "generate_voice", narrate: "generate_voice", readtext: "generate_voice", speaktext: "generate_voice", performdialogue: "direct_performance", directvoice: "direct_performance" }
+  },
+  games: {
+    operations: ["create_document", "create_game", "create_level", "implement_mechanics", "test_game"],
+    aliases: { buildgame: "create_game", makegame: "create_game", developgame: "create_game", prototypegame: "create_game", createworld: "create_level", buildlevel: "create_level", designlevel: "create_level", buildmechanics: "implement_mechanics", createmechanics: "implement_mechanics", playtest: "test_game", debuggame: "test_game" }
+  },
+  marketing: {
+    operations: ["create_campaign", "create_content_calendar", "write_ad_copy", "create_brand_asset_brief", "create_document"],
+    aliases: { createcampaign: "create_campaign", launchcampaign: "create_campaign", planmarketing: "create_campaign", createcalendar: "create_content_calendar", contentcalendar: "create_content_calendar", writead: "write_ad_copy", createadcopy: "write_ad_copy", brandbrief: "create_brand_asset_brief" }
+  },
+  characters: {
+    operations: ["generate_character", "create_character_bible", "create_document"],
+    aliases: { designcharacter: "generate_character", drawcharacter: "generate_character", createcharacter: "generate_character", characterbible: "create_character_bible", characterprofile: "create_character_bible", createcreature: "generate_character" }
+  },
+  audio: {
+    operations: ["create_sound_effect", "mix_audio"],
+    aliases: { generatesoundeffects: "create_sound_effect", searchaudio: "create_sound_effect", createsound: "create_sound_effect", sounddesign: "create_sound_effect", createsoundscape: "create_sound_effect", mixaudio: "mix_audio", mixtracks: "mix_audio", masteraudio: "mix_audio" }
+  },
+  animation: {
+    operations: ["create_animation", "create_storyboard", "create_document"],
+    aliases: { animatestoryboard: "create_animation", animatecharacter: "create_animation", createanimation: "create_animation", storyboard: "create_storyboard", createframeplan: "create_storyboard" }
+  },
+  comedy: {
+    operations: ["write_sketch", "write_standup", "write_comedy_scene", "revise_comedy", "create_document"],
+    aliases: { writesketch: "write_sketch", createsketch: "write_sketch", writestandup: "write_standup", standup: "write_standup", comedybit: "write_sketch", createsketchscene: "write_comedy_scene", revisejokes: "revise_comedy" }
+  },
+  audiobooks: {
+    operations: ["create_document", "narrate_chapter", "assemble_audiobook"],
+    aliases: { narratebook: "narrate_chapter", narratechapter: "narrate_chapter", createaudiobook: "assemble_audiobook", assemblechapters: "assemble_audiobook", exportaudiobook: "assemble_audiobook" }
+  },
+  research: {
+    operations: ["research_web", "search_images", "search_videos", "search_audio", "search_documents", "verify_facts", "create_research_report", "create_document"],
+    aliases: { search: "research_web", searchweb: "research_web", conductresearch: "research_web", investigate: "research_web", findsources: "research_web", verifyclaims: "verify_facts", factcheck: "verify_facts", researchreport: "create_research_report", writereport: "create_research_report" }
+  }
+});
+
+export const STUDIO_OPERATION_ALIASES = Object.freeze(
+  Object.fromEntries(Object.entries(STUDIO_OPERATION_REGISTRY).map(([studioId, entry]) => [studioId, entry.aliases]))
+);
