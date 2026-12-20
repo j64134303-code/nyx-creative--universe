@@ -581,7 +581,7 @@ test("unverified MP4 completion text cannot become a narration script",()=>{
 test("Voice does not save a partial Orpheus response as a complete narration",()=>{
  const voice=readFileSync(new URL("../src/studios/VoiceProductionWorkspace.jsx",import.meta.url),"utf8");
  assert.match(voice,/data\.partial\\s*===\\s*true/);
- assert.match(voice,/chunks\.length!==Number\(data\.totalSegments\)/);
+ assert.match(voice,/chunks\.length\\s*!==\\s*Number\\(data\.totalSegments\\)/);
 });
 test("Books can recover a substantive chapter from explicit chapter fields or a complete response body",()=>{
  const books=readFileSync(new URL("../src/studios/BookProductionWorkspace.jsx",import.meta.url),"utf8");
