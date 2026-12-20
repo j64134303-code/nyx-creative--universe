@@ -50,3 +50,17 @@ test("multitrack mixer places tracks at their requested start offsets",async()=>
  assert.equal(view.getInt16(44,true),0);
  assert.ok(Math.abs(view.getInt16(44+11025*4,true))>0);
 });
+
+
+test("mastering presets apply compression, tone shaping, saturation and stereo effects", async()=>{
+ const samples=new Float32Array(22050);
+ for(let i=0;i<samples.length;i++)samples[i]=Math.sin(i/8)*.65;
+ const clean=mixAudioTracks([{channels:[samples],sampleRate:22050,gain:1,pan:0}],{sampleRate:22050,effects:"clean"});
+ const cinematic=mixAudioTracks([{channels:[samples],sampleRate:22050,gain:1,pan:0}],{sampleRate:22050,effects:"cinematic"});
+ const cleanBytes=new Uint8Array(await clean.blob.arrayBuffer());
+ const cinematicBytes=new Uint8Array(await cinematic.blob.arrayBuffer());
+ assert.equal(clean.effectsApplied,true);
+ assert.equal(cinematic.effectsApplied,true);
+ assert.notDeepEqual(cleanBytes,cinematicBytes);
+ assert.ok(cinematic.peakAfter<=.981);
+});
