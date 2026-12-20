@@ -107,7 +107,8 @@ const STUDIO_INTENT_RULES = Object.freeze({
   ],
   comedy: [
     [/\b(stand.?up|monologue)\b/, "write_standup"],
-    [/\b(sketch|comedy scene|funny scene|joke)\b/, "write_sketch"],
+    [/\b(comedy scene|funny scene)\b/, "write_comedy_scene"],
+    [/\b(sketch|joke)\b/, "write_sketch"],
     [/\b(revise|rewrite|punch up)\b/, "revise_comedy"]
   ],
   audiobooks: [
