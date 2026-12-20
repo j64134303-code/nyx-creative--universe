@@ -73,7 +73,7 @@ const STUDIO_INTENT_RULES = Object.freeze({
     [/\\b(beat|instrumental|melody|music arrangement|soundtrack)\\b/, "create_beat"]
   ],
   books: [
-    [/\\b(outline|chapter plan|plan (?:the )?chapters|chapter[- ]by[- ]chapter|book idea|novel idea|story idea|storyline|story world|character arc|plot structure|develop(?:ing)? (?:a )?(?:book|novel|story)|shape (?:the )?(?:central )?idea)\\b/, "write_book"],
+    [/\\b(outline|chapter plan|plan (?:the )?chapters|chapter[- ]by[- ]chapter|book idea|novel idea|story idea|storyline|story world|character arc|plot structure|develop.{0,50}\\b(?:book|novel|story)\\b|shape (?:the )?(?:central )?idea)\\b/, "write_book"],
     [/\\b(chapter|scene)\\b/, "write_chapter"],
     [/\\b(revise|rewrite|edit|polish)\\b/, "revise_manuscript"],
     [/\\b(epub|ebook|e-book|format for publication)\\b/, "format_ebook"]
