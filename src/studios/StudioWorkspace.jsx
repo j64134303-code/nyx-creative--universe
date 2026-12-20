@@ -1853,10 +1853,20 @@ export default function StudioWorkspace({
       // empty project and then incorrectly report that no run exists.
       // NYX CORE interprets follow-ups from the conversation and active workflow,
       // not from a list of trigger phrases.
+      // A fresh song-creation request must not be swallowed as a semantic
+      // continuation merely because another studio queue is active. Keep the
+      // old run intact and give the new song its own project when necessary.
+      const isNewSongCreationRequest =
+        conversationalIntent?.intent !== "question" &&
+        /\\b(make|create|produce|generate|compose|record|sing|write)\\b[\\s\\S]{0,60}\\b(song|track)\\b|\\b(full|complete|finished|singable)\\s+(song|track)\\b|\\b(song|track)\\b[\\s\\S]{0,50}\\b(with vocals|with singing|sung vocals|i can sing|to sing|for me to sing)\\b/i.test(String(finalCreatorMessage || ""));
       const explicitResumeRequest =
         conversationalIntent?.intent === "continue" &&
-        conversationalIntent.confidence >= 0.8;
+        conversationalIntent.confidence >= 0.8 &&
+        !isNewSongCreationRequest;
       let projectForRequest = projectId;
+      if (isNewSongCreationRequest && (studioExecutionQueueRef.current || activeStudioOperationRef.current)) {
+        projectForRequest = null;
+      }
       let createdProjectForRequest = false;
       // A resumed conversation already knows its project even when the
       // browser's active-project cache is empty or points at another project.
@@ -1879,7 +1889,7 @@ export default function StudioWorkspace({
       if (!projectForRequest && !explicitResumeRequest) {
         const quickProject = await createUserProject({
           title: (universalMode ? "NYX Creative Project" : studio.name) + " — " + new Date().toLocaleDateString(),
-          leadStudioId: universalMode ? null : studioId
+          leadStudioId: isNewSongCreationRequest ? "music" : universalMode ? null : studioId
         });
         projectForRequest = quickProject.id;
         pendingProjectId = quickProject.id;
