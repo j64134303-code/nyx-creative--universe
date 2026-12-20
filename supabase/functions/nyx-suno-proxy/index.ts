@@ -54,11 +54,12 @@ Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (request.method !== "POST") return jsonResponse(405, "Use POST for the authenticated Suno proxy.", cors);
 
-  if (!SUPABASE_URL || !SUPABASE_KEY) return jsonResponse(500, "NYX Supabase authentication is not configured.", cors);
+  const supabaseKey = SUPABASE_KEY || request.headers.get("apikey") || "";
+  if (!SUPABASE_URL || !supabaseKey) return jsonResponse(500, "NYX Supabase authentication is not configured.", cors);
   const authorization = request.headers.get("authorization") || "";
   if (!authorization.toLowerCase().startsWith("bearer ")) return jsonResponse(401, "Sign in to NYX before using Suno.", cors);
 
-  const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  const supabase = createClient(SUPABASE_URL, supabaseKey, {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
