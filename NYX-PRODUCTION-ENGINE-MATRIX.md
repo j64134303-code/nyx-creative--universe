@@ -179,3 +179,31 @@ NYX is not production-approved until:
 - Audio Production remains separate from Music Studio: Music owns full songs, beats and complete arrangements; Audio owns sound effects, scene ambience, emotional sound design, foley-style cues and short musical sound elements. Film and other studios can request these Audio layers through normal project orchestration.
 - The renderer emits actual PCM WAV data and records its render mode and source kind in asset metadata. Unknown requested layers fail explicitly instead of silently becoming a generic impact.
 - Important limitation: creature profiles and instrument cues in this local renderer are procedural synthesis, not authentic animal field recordings or sampled/live performances. This is a usable first sound-design engine, not yet the final realism standard. Real wildlife and acoustic Foley should be sourced through a verified reusable recording workflow, with licence and attribution retained. Do not claim realistic field-recorded sound until that path is connected and verified.
+
+
+## Game Creation source audit — 2026-12-20 (supersedes older Game Creation descriptions)
+
+The older entries above are stale for Game Creation. Current main-branch source contains a broader set of systems than the earlier 2D-only summary. This is a repository/source inspection, **not** a live creator acceptance test.
+
+### Code found on main
+- 2D Canvas game generator and multiple genre-specific browser starter engines.
+- Separate WebGL 3D browser starter, editable scene blueprint/object library, 3D camera/profile data and render-budget configuration.
+- 3D asset inspection for GLTF/GLB/OBJ/FBX; a Three.js runtime asset compiler; mesh preview; rig editor; skeleton and animation sampling/retargeting code.
+- Runtime/gameplay systems, physics foundations, procedural world/chunk generation, NPC/gameplay systems and project progress/save normalisation.
+- Local multiplayer controls, LAN WebRTC path, authenticated online room/server code, multiplayer session/transport logic and live-streaming/moderation interfaces.
+- Game project specifications, production/player/publishing documents, rights metadata, maturity profiles and a release gate.
+- A Game Creator Compass with research-backed design, asset-pipeline, accessibility, multiplayer, security, performance and release guidance has been added to the studio.
+
+### What is not thereby proven
+- The 3D renderer is a custom browser WebGL starter, not a full Godot/Unreal-class general-purpose engine. Importing or parsing a model is not proof that every material, texture, skin, animation, physics feature or shader works correctly in the playable runtime.
+- The presence of physics, AI, procedural world, multiplayer or streaming modules does not prove full game simulation, production-grade anti-cheat, resilient multi-region scale, public streaming or stable operation on creator devices.
+- The current workspace's own explanatory copy identifies limitations: some specialist local co-op adapters are missing; online 3D movement is not yet fully authoritative for all gameplay; authoritative physics/collision/anti-cheat and genre-specific simulation still need adapters and load tests; public broadcasting needs SFU/CDN infrastructure; native packages and console builds need platform adapters.
+- The Game Studio's visible release checklist requires creator playthrough, mechanics, guide/accessibility, rights, and target-device checks. A saved HTML prototype or green automated test is not a release approval.
+- The prior dedicated Game Studio workflows are configured for the feat/nyx-advanced-game-creation branch and pull requests, not ordinary main pushes. The main NYX Quality Check is the relevant automated check for main. Verify exact current run results for any new commit.
+
+### Current honest status
+**Code foundations present:** substantial 2D and 3D starter systems, scene/asset/rigging tools, multiple genre starters, save/export, multiplayer and streaming paths, release documentation, and creator guidance.
+
+**Live studio completion:** NOT VERIFIED by this source audit. No claim is made that any Game Creation level is complete. Levels 1–6 remain cumulative acceptance targets, with both 2D and 3D required from Level 1. Level 6 must include all earlier capabilities plus editing, testing, playing, saving/reopening, exporting, target-device validation and publishing handoff.
+
+**Next proof required:** run the complete main-branch test/build workflow; open the deployed signed-in Game Studio; run fresh 2D and 3D projects; import and animate a real GLB; save/reopen; test touch controls on Android; test two real devices for online play and disconnect recovery; test release gates. Record failures as failures and do not mark a level complete until the creator-facing workflow passes.
