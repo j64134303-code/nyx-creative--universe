@@ -7,6 +7,7 @@ const AudiobookProductionWorkspace = React.lazy(() => import("./AudiobookProduct
 const BeatMakerWorkspace = React.lazy(() => import("./BeatMakerWorkspace"));
 const SongProducerWorkspace = React.lazy(() => import("./SongProducerWorkspace"));
 const GameProductionWorkspace = React.lazy(() => import("./GameProductionWorkspace"));
+const GameCreatorCompass = React.lazy(() => import("./GameCreatorCompass"));
 const VoiceProductionWorkspace = React.lazy(() => import("./VoiceProductionWorkspace"));
 const ResearchProductionWorkspace = React.lazy(() => import("./ResearchProductionWorkspace"));
 const AudioProductionWorkspace = React.lazy(() => import("./AudioProductionWorkspace"));
@@ -4983,6 +4984,7 @@ export default function StudioWorkspace({
             />
           </React.Suspense>
         </section>}
+        {studioId === "games" && !(studioExecution && hasStudioExecutionOperation(studioExecution, "games")) && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading creator guidance…</div>}><GameCreatorCompass brief={messages.filter(item => item.role === "user").slice(-1)[0]?.content || ""}/></React.Suspense>}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "games") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><GameProductionWorkspace
           execution={{...studioExecution, studioId: "games"}}
           projectId={studioExecution?.projectId || projectId}
