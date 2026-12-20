@@ -22,6 +22,20 @@ function encodeWav(buffer) {
   return new Blob([bytes], { type: "audio/wav" });
 }
 
+function normalizeRenderedAudio(buffer, targetPeak = 0.891) {
+  let peak = 0;
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+    const samples = buffer.getChannelData(channel);
+    for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
+  }
+  const gain = peak > 0 ? Math.min(4, targetPeak / peak) : 1;
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+    const samples = buffer.getChannelData(channel);
+    for (let i = 0; i < samples.length; i++) samples[i] *= gain;
+  }
+  return { peakBefore: peak, gain, peakAfter: peak * gain };
+}
+
 async function verifySavedAudioAsset(asset, projectId) {
   const projectAssets = await listProjectAssets({ projectId, studioId: "music" });
   const saved = projectAssets.find(item => item.id === asset.id);
@@ -210,6 +224,8 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
       const offline = new OfflineAudioContext(2, Math.ceil(duration * sampleRate), sampleRate);
       const vocalSource = offline.createBufferSource(); vocalSource.buffer = vocalBuffer;
       const vocalHighPass = offline.createBiquadFilter(); vocalHighPass.type = "highpass"; vocalHighPass.frequency.value = 75;
+      const vocalPresence = offline.createBiquadFilter(); vocalPresence.type = "peaking"; vocalPresence.frequency.value = 3200; vocalPresence.Q.value = 0.85; vocalPresence.gain.value = 1.8;
+      const vocalAir = offline.createBiquadFilter(); vocalAir.type = "highshelf"; vocalAir.frequency.value = 9000; vocalAir.gain.value = 1.2;
       const vocalCompressor = offline.createDynamicsCompressor();
       vocalCompressor.threshold.value = -22; vocalCompressor.knee.value = 18; vocalCompressor.ratio.value = 3;
       vocalCompressor.attack.value = 0.008; vocalCompressor.release.value = 0.16;
@@ -219,11 +235,27 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
       const masterCompressor = offline.createDynamicsCompressor();
       masterCompressor.threshold.value = -3; masterCompressor.knee.value = 4; masterCompressor.ratio.value = 2;
       masterCompressor.attack.value = 0.004; masterCompressor.release.value = 0.22;
-      vocalSource.connect(vocalHighPass); vocalHighPass.connect(vocalCompressor); vocalCompressor.connect(vocalGain); vocalGain.connect(masterCompressor);
+      const roomImpulse = offline.createBuffer(2, Math.floor(sampleRate * 1.1), sampleRate);
+      for (let channel = 0; channel < 2; channel++) {
+        const impulse = roomImpulse.getChannelData(channel);
+        for (let i = 0; i < impulse.length; i++) {
+          const noise = Math.sin((i + 1) * (channel + 1) * 12.9898) * 43758.5453;
+          impulse[i] = (noise - Math.floor(noise)) * Math.pow(1 - i / impulse.length, 3) * 0.16;
+        }
+      }
+      const room = offline.createConvolver(); room.buffer = roomImpulse;
+      const roomGain = offline.createGain(); roomGain.gain.value = 0.13;
+      const slapDelay = offline.createDelay(0.3); slapDelay.delayTime.value = 0.085;
+      const slapGain = offline.createGain(); slapGain.gain.value = 0.09;
+      vocalSource.connect(vocalHighPass); vocalHighPass.connect(vocalPresence); vocalPresence.connect(vocalAir);
+      vocalAir.connect(vocalCompressor); vocalCompressor.connect(vocalGain); vocalGain.connect(masterCompressor);
+      vocalCompressor.connect(room); room.connect(roomGain); roomGain.connect(masterCompressor);
+      vocalCompressor.connect(slapDelay); slapDelay.connect(slapGain); slapGain.connect(masterCompressor);
       instrumentalSource.connect(instrumentalGain); instrumentalGain.connect(masterCompressor);
       masterCompressor.connect(offline.destination);
       instrumentalSource.start(0); vocalSource.start(0);
       const rendered = await offline.startRendering();
+      const mastering = normalizeRenderedAudio(rendered, 0.891);
       const wav = encodeWav(rendered);
       const file = new File([wav], "nyx-finished-song-mix.wav", { type: "audio/wav" });
       const vocalBpm = analysis?.detectedBpm || null;
@@ -235,7 +267,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
           vocalAssetSource: "saved-vocal-take", instrumentalAssetId: instrumental.id,
           vocalTempoBpm: vocalBpm, instrumentalTempoBpm: instrumentalBpm,
           vocalPitchEstimateHz: analysis?.averagePitchHz || null,
-          processing: ["vocal-high-pass-filter", "vocal-compression", "instrumental-vocal-balance", "master-bus-compression"],
+          processing: ["vocal-high-pass-filter", "vocal-presence-eq", "vocal-air-shelf", "vocal-compression", "short-room-reverb", "slapback-delay", "instrumental-vocal-balance", "master-bus-compression", "peak-normalization"],\n          normalizationGainDb: 20 * Math.log10(mastering.gain), peakAfterNormalization: mastering.peakAfter,
           timing: "both sources aligned at project start; no unverified time-stretch applied"
         }
       });
