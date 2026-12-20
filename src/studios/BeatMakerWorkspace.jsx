@@ -5,7 +5,7 @@ import { BEAT_GENRES, CHORD_PROGRESSIONS, MUSIC_MOODS, generateArrangement, gene
 
 async function assertGeneratedWav(blob,label){
  if(!(blob instanceof Blob)||blob.size<=44)throw new Error("The "+label+" export is empty or too small to be a WAV file.");
- const header=new Uint8Array(await blob.slice(0,12).arrayBuffer());
+ const header=new Uint8Array(await blob.slice(0,44).arrayBuffer());
  const ascii=bytes=>String.fromCharCode(...bytes);
  if(header.length<44||ascii(header.subarray(0,4))!=="RIFF"||ascii(header.subarray(8,12))!=="WAVE"||new DataView(header.buffer,header.byteOffset,header.byteLength).getUint16(22,true)!==2)throw new Error("The "+label+" export is not a valid stereo WAV file.");
 }
