@@ -28,9 +28,11 @@ export function createMusicTimingPlan({
   const bpm = autoTempo && !(Number(requestedBpm) > 0)
     ? inferred
     : clamp(Number(requestedBpm) || inferred, 50, 200);
+  // The current browser renderer is intentionally capped at three minutes.
+  // Longer songs require a streaming/off-device render path to avoid large mobile buffers.
   const seconds = clamp(Number(durationSeconds) > 0
     ? Number(durationSeconds)
-    : clamp(Number(targetMinutes) || 2, 0.25, 2) * 60, 15, 120);
+    : clamp(Number(targetMinutes) || 2, 0.25, 3) * 60, 15, 180);
   const secondsPerBar = 240 / bpm;
   const bars = clamp(Math.round(seconds / secondsPerBar), 1, 64);
   const actualSeconds = bars * secondsPerBar;
