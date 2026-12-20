@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { STUDIO_EXECUTION_ROUTES, STUDIO_DOCUMENT_OPERATIONS, getStudioExecutionRoute, hasStudioExecutionOperation, isStudioDocumentOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, normalizeStudioOperations } from "../src/studios/StudioExecutionPipeline.js";
+import { STUDIO_OPERATION_REGISTRY } from "../supabase/functions/nyx-core/studio-operation-registry.js";
 
 const workspace=readFileSync(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
 const core=readFileSync(new URL("../supabase/functions/nyx-core/index.ts",import.meta.url),"utf8");
@@ -34,7 +35,7 @@ test("Books write_text and writebook planner operations normalize to the real st
  assert.equal(normalizeStudioOperationName("books","write_text"),"write_book");
  assert.equal(normalizeStudioOperationName("books","writebook"),"write_book");
  assert.equal(normalizeStudioOperationName("books","write_story"),"write_book");
- assert.match(core,/writetext: "write_book"/);
+ assert.match(core,/STUDIO_OPERATION_REGISTRY/);
 });
 
 test("misassigned story-writing operations are reassigned to Books before executor validation",()=>{
@@ -80,9 +81,11 @@ test("film qualityCheck is folded into the real render verification instead of d
  assert.equal(jobs[0].parameters.qualityCheckRequested,true);
 });
 test("server planner validation canonicalizes the same legacy operation aliases",()=>{
- for(const name of ["normalizeNYXPlannerOperationName","writestory","synthesizespeech","synthesizevoice","composemusic","generatesoundeffects","searchaudio","animatestoryboard","quality_check"]){
+ for(const name of ["normalizeNYXPlannerOperationName","STUDIO_OPERATION_REGISTRY","STUDIO_OPERATION_ALIASES","quality_check"]){
   assert.ok(core.includes(name),"server validator missing "+name);
  }
+ const registry=readFileSync(new URL("../supabase/functions/nyx-core/studio-operation-registry.js",import.meta.url),"utf8");
+ for(const alias of ["writestory","synthesizespeech","synthesizevoice","composemusic","generatesoundeffects","searchaudio","animatestoryboard"]){ assert.ok(registry.includes(alias),"shared registry missing alias "+alias); }
  assert.match(core,/const qualityCheckRequested = normalizedOperations\.some/);
  assert.match(core,/parameters\.layers = effects/);
 });
@@ -174,11 +177,37 @@ test("all projects use adaptive creative intake and produce a tangible first sam
  ]) assert.ok(engine.includes(requirement),"missing universal project workflow rule: "+requirement);
 });
 
-test("planner defines natural-language operations for every non-Film production studio",()=>{
- for(const operation of ["create_beat","write_song","create_lyrics","write_book","write_chapter","create_cover_brief","narrate_chapter","generate_voice","create_game","create_campaign","create_brand_asset_brief","generate_character","create_character_bible","create_sound_effect","create_animation","create_storyboard","write_sketch","research_web","create_research_report"]){
-  assert.ok(core.includes(operation),"missing operation "+operation);
+test("one canonical operation registry serves every studio in planner validation and browser dispatch",()=>{
+ const ids=["film","music","books","voice","games","marketing","characters","audio","animation","comedy","audiobooks","research"];
+ assert.deepEqual(Object.keys(STUDIO_OPERATION_REGISTRY).sort(),ids.slice().sort());
+ for(const id of ids){
+  assert.deepEqual(STUDIO_EXECUTION_ROUTES[id].operations,STUDIO_OPERATION_REGISTRY[id].operations,id+" route/registry drift");
+  assert.ok(STUDIO_OPERATION_REGISTRY[id].operations.length,id+" has no executable operations");
  }
- assert.match(core,/Do not require special command words, prefixes, slash commands, keywords or studio-specific syntax/);
+ assert.match(core,/Object\.entries\(STUDIO_OPERATION_REGISTRY\)/);
+ assert.ok(core.includes('from "./studio-operation-registry.js"'));
+});
+test("ordinary-language operation descriptions normalize across all twelve studios",()=>{
+ const cases=[
+  ["film","write screenplay","develop_script"],
+  ["music","make song","produce_song"],
+  ["books","create outline","write_book"],
+  ["voice","narrate text","generate_voice"],
+  ["games","build game","create_game"],
+  ["marketing","launch campaign","create_campaign"],
+  ["characters","design character","generate_character"],
+  ["audio","sound design","create_sound_effect"],
+  ["animation","animate storyboard","create_animation"],
+  ["comedy","write standup","write_standup"],
+  ["audiobooks","narrate chapter","narrate_chapter"],
+  ["research","investigate","research_web"]
+ ];
+ for(const [studio,plainLanguage,operation] of cases){
+  assert.equal(normalizeStudioOperationName(studio,plainLanguage),operation,studio+" natural-language mapping");
+  assert.ok(STUDIO_OPERATION_REGISTRY[studio].operations.includes(operation),studio+" mapped to an unregistered executor");
+ }
+ assert.match(core,/NATURAL LANGUAGE FIRST — UNIVERSAL NYX RULE/);
+ assert.match(core,/REGISTRY-LOCKED EXECUTION CONTRACT — MANDATORY FOR EVERY STUDIO/);
 });
 
 test("song-writing requests are routed to Song Producer, never the generic document saver",()=>{
