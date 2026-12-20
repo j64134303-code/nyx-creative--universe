@@ -254,8 +254,12 @@ export async function generateSunoSong(client, { title, lyrics, style, durationS
   const ids = Array.isArray(rawIds) ? rawIds : [rawIds].filter(Boolean);
   if (!ids.length) throw new Error("Suno accepted the request but did not return song IDs. Check your Suno library before retrying.");
 
-  const { waited, songs } = await waitForSunoSongs(client, ids);
-  return { ids, created, waited, songs };
+  try {
+    const { waited, songs } = await waitForSunoSongs(client, ids);
+    return { ids, created, waited, songs, waitError: null };
+  } catch (error) {
+    return { ids, created, waited: { status: "pending" }, songs: [], waitError: error?.message || "Suno status check is still pending." };
+  }
 }
 
 export function clearSunoSession() {
