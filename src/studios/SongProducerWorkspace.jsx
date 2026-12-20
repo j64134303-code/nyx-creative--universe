@@ -256,7 +256,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, execu
       <label htmlFor="nyx-song-instrumental" style={{ display: "block", color: "#cbb9db", fontSize: 11, marginBottom: 5 }}>Choose the instrumental from this project's Music files</label>
       <select id="nyx-song-instrumental" value={selectedInstrumentalId} onChange={event => setSelectedInstrumentalId(event.target.value)} style={{ width: "100%", padding: 10, borderRadius: 8, background: "#0b0712", color: "white", border: "1px solid #49365f" }}>
         <option value="">Select instrumental WAV</option>
-        {projectAssets.filter(asset => ["audio","music"].includes(asset.asset_type) && asset.studio_id === "music" && asset.signedUrl && /instrumental|arrangement|beat|mix/i.test(String(asset.metadata?.deliverableType || asset.file_name || ""))).map(asset => <option key={asset.id} value={asset.id}>{asset.file_name || asset.metadata?.title || "Music instrumental"}</option>)}
+        {projectAssets.filter(asset => ["audio","music"].includes(asset.asset_type) && asset.studio_id === "music" && asset.signedUrl && /instrumental|arrangement|beat|mix|composition|score/i.test(String(asset.metadata?.deliverableType || asset.file_name || ""))).map(asset => <option key={asset.id} value={asset.id}>{asset.file_name || asset.metadata?.title || "Music instrumental"}</option>)}
       </select>
       <button className="primary" type="button" disabled={mixBusy || !selectedInstrumentalId || !projectId} onClick={makeFinishedMix}>{mixBusy ? "Mixing and verifying…" : "Mix vocal + instrumental and save finished WAV"}</button>
     </div>}
