@@ -152,13 +152,16 @@ test("song-writing requests are routed to Song Producer, never the generic docum
  assert.match(workspace,/\["produce_song", "write_song", "create_lyrics"\]\.includes\(item\.operation\)/);
  assert.match(workspace,/lyrics\.trim\(\)\s*\?/);
  assert.match(workspace,/NYX has opened Music Studio.s Song Producer/);
- assert.match(workspace,/Focused songwriting pass for a new original song/);
- assert.match(workspace,/Write the complete original lyrics for the creator.s requested song/);
- assert.match(workspace,/lyricPlanningResult = await runStudioRequest/);
- assert.match(workspace,/generatedParameters\.lyrics/);
- assert.match(workspace,/do not generate audio or call external providers/);
- assert.match(producer,/\["produce_song", "write_song", "create_lyrics"\]\.includes\(item\.operation\)/);
- assert.match(producer,/NYX has not supplied complete lyrics yet/);
+ assert.match(workspace,/Ask the creator for genre, subject, mood, language and vocal direction/);
+ assert.match(workspace,/intakeRequired: !String\(lyrics \|\| ""\)\.trim\(\)/);
+ assert.match(producer,/What kind of song are we making\?/);
+ assert.match(producer,/What should the song be about\?/);
+ assert.match(producer,/Language/);
+ assert.match(producer,/Vocal direction/);
+ assert.match(producer,/createSongFromBrief/);
+ assert.match(producer,/Song Producer creative intake confirmed by the creator/);
+ assert.match(producer,/NYX will not spend Suno credits at this step/);
+ assert.match(producer,/runStudioRequest/);
 });
 test("document-only operations have an owning studio route and a real Project Files writer",()=>{
  const documentWorkspace=readFileSync(new URL("../src/studios/StudioDocumentWorkspace.jsx",import.meta.url),"utf8");
