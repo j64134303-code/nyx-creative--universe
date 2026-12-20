@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { combineWavFiles, decodeBase64Audio, splitNarrationText } from "../src/studios/AudiobookStudioEngine.js";
 
 function wav(samples) {
@@ -13,13 +14,22 @@ function wav(samples) {
   bytes.set(samples,44);return bytes;
 }
 
+test("Voice Studio sends long scripts in bounded batches and rejects incomplete parts", async () => {
+  const workspace = await readFile(new URL("../src/studios/VoiceProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /MAX_LONG_FORM_CHARACTERS = 9000/);
+  assert.match(workspace, /splitNarrationText\(script, 2800\)/);
+  assert.match(workspace, /data\.partial === true/);
+  assert.match(workspace, /completedSegments !== totalSegments/);
+  assert.doesNotMatch(workspace, /\.slice\(0,3000\)/);
+});
+
 test("splits long narration into complete provider-safe batches", () => {
   const source = ("A sentence that must remain intact. ").repeat(400);
   const parts = splitNarrationText(source, 2800);
   assert.ok(parts.length > 1);
   assert.ok(parts.every(part => part.length <= 2800));
   assert.ok(parts.every(part => part.length > 0));
-  assert.equal(parts.join(" ").replace(/\\s+/g, " ").trim(), source.replace(/\\s+/g, " ").trim());
+  assert.equal(parts.join(" ").replace(/\s+/g, " ").trim(), source.replace(/\s+/g, " ").trim());
 });
 
 test("joins PCM WAV chapter segments and updates RIFF/data lengths", async () => {
