@@ -3204,3 +3204,13 @@ test("Film planning responses cannot claim a video is export-ready before the ed
   assert.match(workspace, /No rendered video has been verified or saved yet/);
   assert.match(workspace, /content: safePlannerResponse/);
 });
+
+
+test("project asset ownership checks retry transient visibility failures and preserve access diagnostics", async () => {
+  const assets = await read("../src/studios/ProjectAssets.js");
+  assert.match(assets, /for \(let attempt = 0; attempt < 3; attempt \+= 1\)/);
+  assert.match(assets, /\.select\("id, user_id"\)/);
+  assert.match(assets, /data\?\.id === normalizedProjectId && data\?\.user_id === userId/);
+  assert.match(assets, /Database check:/);
+  assert.match(assets, /No file was uploaded/);
+});
