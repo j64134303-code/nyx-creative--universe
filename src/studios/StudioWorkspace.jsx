@@ -4609,9 +4609,28 @@ export default function StudioWorkspace({
                     {item.conversation_type === "task" ? "✦ " : "◌ "}{item.title || "Untitled work"} <small style={{ opacity: 0.7, marginLeft: 5 }}>{item.studio_id || "Shared"}</small>
                   </button>
                 ))}
-                <div className="nyx-history-label">PROJECT FILES · {projectAssets.length}</div>
-                {projectAssets.map(asset => asset.signedUrl ? <div key={asset.id} className="nyx-project-file-item"><a className="nyx-history-item" href={asset.signedUrl} target="_blank" rel="noreferrer">↗ {asset.file_name || "Open project file"}</a>{asset.asset_type === "audio" ? <audio controls preload="metadata" src={asset.signedUrl} aria-label={"Play " + (asset.file_name || "project audio")} style={{ width: "100%", maxWidth: 300, margin: "4px 0 9px" }} /> : null}</div> : <span key={asset.id} className="nyx-thread-meta">{asset.file_name}</span>)}
-                {!projectAssets.length && <span className="nyx-thread-meta">Project files you add in Studio workspace & tools will appear here.</span>}
+                <div className="nyx-history-label" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <span>PROJECT FILES · {projectAssets.length}</span>
+                  <button type="button" className="nyx-history-task" disabled={assetsLoading} onClick={async () => {
+                    setAssetsLoading(true); setAssetError("");
+                    try {
+                      const refreshed = await listProjectAssets({ projectId });
+                      setProjectAssets(refreshed);
+                    } catch (err) {
+                      setAssetError(err.message || "Could not refresh this project's files.");
+                    } finally {
+                      setAssetsLoading(false);
+                    }
+                  }}>{assetsLoading ? "Refreshing…" : "Refresh files"}</button>
+                </div>
+                {assetsLoading && <span className="nyx-thread-meta" role="status">Loading every studio's saved project files…</span>}
+                {assetError && <span className="nyx-thread-meta" role="alert">{assetError}</span>}
+                {projectAssets.map(asset => asset.signedUrl ? <div key={asset.id} className="nyx-project-file-item">
+                  <a className="nyx-history-item" href={asset.signedUrl} target="_blank" rel="noreferrer">↗ {asset.file_name || "Open project file"}</a>
+                  <small className="nyx-thread-meta" style={{ display: "block", padding: "0 10px 4px" }}>{String(asset.studio_id || "shared").toUpperCase()} · {asset.asset_type || "file"}</small>
+                  {asset.asset_type === "audio" ? <audio controls preload="metadata" src={asset.signedUrl} aria-label={"Play " + (asset.file_name || "project audio")} style={{ width: "100%", maxWidth: 300, margin: "4px 0 9px" }} /> : null}
+                </div> : <span key={asset.id} className="nyx-thread-meta">{asset.file_name} · secure link unavailable</span>)}
+                {!assetsLoading && !assetError && !projectAssets.length && <span className="nyx-thread-meta">No saved files were found for this project yet. Use Refresh files to check again.</span>}
               </>}
             </> : studioMenuSection === "media" ? (
               <div className="nyx-film-menu-checklist">
