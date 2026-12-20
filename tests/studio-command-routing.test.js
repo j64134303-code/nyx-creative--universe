@@ -977,3 +977,12 @@ test("Song Producer stays mounted after the specialist queue clears so Suno conn
  assert.match(workspace,/<SongProducerWorkspace[\s\S]*?execution=\{\{\.\.\.songProducerPinnedExecution, studioId: "music"\}\}/);
  assert.match(workspace,/onClick=\{\(\) => setSongProducerPinnedExecution\(null\)\}/);
 });
+
+
+test("required intake blocks every deterministic media fallback before execution",()=>{
+ assert.match(workspace,/if \(!plannerNeedsClarification && completeSongRequest && !hasSongProducerOperation\) \{/);
+ assert.match(workspace,/if \(!plannerNeedsClarification && explicitImageRequest && !hasCharacterImageOperation\) \{/);
+ assert.match(workspace,/if \(!plannerNeedsClarification && routedLeadStudioId === "film" && isExplicitFilmVideoCreationRequest\(finalCreatorMessage\)/);
+ assert.match(workspace,/const explicitlyRequestedVideo = !plannerNeedsClarification &&/);
+ assert.match(workspace,/if \(!plannerNeedsClarification && !plannedOperations\.length &&/);
+});
