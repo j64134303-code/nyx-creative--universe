@@ -78,10 +78,10 @@ test("beat and arrangement WAV exports are 16-bit stereo PCM", async () => {
   }
 });
 
-test("instrumental composition responds to mood and chord progression choices", () => {
+test("instrumental composition responds to mood and chord progression choices", async () => {
   const emotional=generateArrangement({bpm:100,bars:4,mood:"emotional",progression:"emotional"});
   const cinematic=generateArrangement({bpm:100,bars:4,mood:"cinematic",progression:"cinematic"});
   assert.equal(cinematic.mood,"cinematic");
   assert.equal(cinematic.progression,"cinematic");
-  assert.notDeepEqual(emotional.stems[2].blob,cinematic.stems[2].blob);
+  const emotionalChords=new Uint8Array(await emotional.stems[2].blob.arrayBuffer());\n  const cinematicChords=new Uint8Array(await cinematic.stems[2].blob.arrayBuffer());\n  assert.notDeepEqual(emotionalChords,cinematicChords);
 });
