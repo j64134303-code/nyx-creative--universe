@@ -988,6 +988,40 @@ export default function StudioWorkspace({
         finished_at: new Date().toISOString()
       });
     }
+    if (queue?.reviewCheckpointRequired && !queue.reviewCheckpointCompleted &&
+        !queue.awaitingCreatorReview && savedArtifacts?.length) {
+      const firstVerifiedSample = savedArtifacts.find(asset => asset.metadata?.handoffReady === true) || savedArtifacts[0];
+      const checkpoint = createCreatorSampleReview({
+        runId: queue.id,
+        operation: {
+          studioId: result.studioId,
+          operation: result.operation
+        },
+        artifact: firstVerifiedSample,
+        revision: queue.reviewCheckpointRevisionCount || 0
+      });
+      if (checkpoint) {
+        queue.awaitingCreatorReview = true;
+        queue.reviewCheckpointOperationId = active.ledgerExecutionId;
+        setCreatorSampleReview(checkpoint);
+        setCreatorSampleFeedback("");
+        const completedLedgerOperation = queue.ledgerOperations.find(item => item.ledgerExecutionId === active.ledgerExecutionId);
+        if (completedLedgerOperation) await persistStudioLedger(queue, completedLedgerOperation, {
+          status: "succeeded",
+          details: {
+            ...(completedLedgerOperation.ledgerState?.details || {}),
+            creatorReview: {
+              status: "awaiting_creator_review",
+              artifactId: checkpoint.artifactId,
+              revision: checkpoint.revision,
+              requested_at: new Date().toISOString()
+            }
+          }
+        });
+        setStudioExecution(null);
+        return;
+      }
+    }
     setStudioExecution(null);
     dispatchNextStudioOperation();
   }
