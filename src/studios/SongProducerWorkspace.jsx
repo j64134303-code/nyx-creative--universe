@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { saveProjectAsset, listProjectAssets, verifyProjectAudioAsset, verifySavedAudioAsset, verifySavedDocumentAsset } from "./ProjectAssets";
+import { runStudioRequest } from "./StudioEngine";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { generateArrangement } from "./BeatMakerEngine";
 import { createMusicTimingPlan } from "./MusicCompositionEngine";
@@ -88,6 +89,10 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
   const recorder = useRef(null), stream = useRef(null), chunks = useRef([]);
   const [title, setTitle] = useState("Untitled song"), [lyrics, setLyrics] = useState("");
   const [genre, setGenre] = useState("afrobeat"), [mood, setMood] = useState("emotional");
+  const [songSubject, setSongSubject] = useState("");
+  const [songLanguage, setSongLanguage] = useState("English");
+  const [songVocal, setSongVocal] = useState("Female lead");
+  const [songBriefReady, setSongBriefReady] = useState(false);
   const [savedLyricsAsset, setSavedLyricsAsset] = useState(null), [savedLyricsText, setSavedLyricsText] = useState("");
   const [minutes, setMinutes] = useState(2.5), [backing, setBacking] = useState(null), [backingUrl, setBackingUrl] = useState("");
   const [vocalBlob, setVocalBlob] = useState(null), [vocalName, setVocalName] = useState(""), [savedVocal, setSavedVocal] = useState(null);
@@ -175,6 +180,50 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     if (registered.metadata?.contentVerified !== true || registered.metadata?.handoffReady !== true || !registered.signedUrl) throw new Error("NYX could not verify the saved lyrics document in Project Files.");
     setSavedLyricsAsset(registered); setSavedLyricsText(cleanLyrics);
     return registered;
+  };
+
+
+  const createSongFromBrief = async () => {
+    const subject = String(songSubject || "").trim();
+    if (!subject) { setError("Tell NYX what the song should be about first."); return; }
+    setBusy(true); setError(""); setStatus("Writing your song from the creative brief…");
+    try {
+      const brief = [
+        "Write complete original, singable song lyrics using this approved creative brief.",
+        "Genre: " + genre + ". Mood: " + mood + ". Subject/story: " + subject + ".",
+        "Language: " + songLanguage + ". Vocal direction: " + songVocal + ".",
+        "Create a memorable original hook, Verse 1, Chorus, Verse 2, Bridge and Final Chorus/Outro.",
+        "Write enough complete lyrics for about 2–3 minutes. Do not invent a different subject or change the requested language.",
+        "Return full lyrics in a Music Studio write_song/create_lyrics operation and/or a lyric deliverable, plus a suitable title."
+      ].join("\n");
+      const result = await runStudioRequest({
+        studioId: "music", universalMode: false, message: brief,
+        history: [], projectId: projectId || null,
+        workspaceContext: "Song Producer creative intake confirmed by the creator. Generate complete lyrics only. Do not generate audio or call external providers."
+      });
+      const operation = (result?.executionPlan?.operations || []).find(item =>
+        item?.studioId === "music" && ["write_song", "create_lyrics", "produce_song"].includes(item.operation)
+      );
+      const params = operation?.parameters || {};
+      const deliverable = (result?.deliverables || []).find(item =>
+        /lyric|song/i.test(String(item?.type || "") + " " + String(item?.title || "")) &&
+        [item?.content, item?.text, item?.markdown, item?.body].some(value => typeof value === "string" && value.trim())
+      );
+      const fullLyrics = [
+        params.lyrics, params.content, params.script, deliverable?.content,
+        deliverable?.text, deliverable?.markdown, deliverable?.body,
+        /(?:verse\s*1|chorus|bridge)/i.test(String(result?.response || "")) ? result.response : ""
+      ].find(value => typeof value === "string" && value.trim()) || "";
+      if (!fullLyrics.trim()) throw new Error("NYX did not return complete lyrics. Your song brief is still here; try again.");
+      setTitle(String(params.title || deliverable?.title || "Untitled song"));
+      setLyrics(fullLyrics);
+      setSongParameters({ ...params, genre, mood, language: songLanguage, vocalDirection: songVocal });
+      setSongBriefReady(true);
+      setStatus("Your lyrics are ready. Review them, then choose when to generate the sung takes.");
+    } catch (err) {
+      setError(err.message || "NYX could not write the song from this brief.");
+      setStatus("");
+    } finally { setBusy(false); }
   };
 
   const connectSuno = async () => {
@@ -382,6 +431,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     setTitle(String(p.title || lyricAsset?.title || "Untitled song"));
     setLyrics(String(p.lyrics || p.script || lyricAsset?.content || ""));
     setSongParameters(p);
+    setSongBriefReady(Boolean(String(p.lyrics || p.script || lyricAsset?.content || "").trim()));
     if (p.provider === "manual") {
       setManualMode(true); setBusy(true); setStatus("Creating and saving the native backing arrangement…");
       buildBacking(p).then(() => setStatus("Backing track saved and verified. Record or import a sung vocal take to finish the song."))
@@ -391,7 +441,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       setManualMode(false);
       setStatus(String(p.lyrics || p.script || lyricAsset?.content || "").trim()
         ? "Connect Suno to generate the complete AI-sung song, or choose the native recording workflow."
-        : "Song Producer is ready, but NYX has not supplied complete lyrics yet. No song has been generated. Add or generate the lyrics before requesting sung takes.");
+        : "Choose your song style and story below. NYX will write the lyrics after you confirm the brief.");
     }
   }, [execution, projectId, onProjectSaved, onOperationFailed]);
 
@@ -488,7 +538,26 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
   const remainingCredits = sunoUsage?.credits_remaining == null ? null : Number(sunoUsage.credits_remaining);
   return <section className="nyx-song-producer" aria-label="Automatic song producer">
     <h2>Automatic Song Producer</h2>
-    <p>NYX writes and saves the lyrics. Connect Suno to generate a complete sung song, or use NYX's native backing, recording and mixing workflow.</p>
+    <p>First shape the song with NYX. Once you confirm the brief, NYX writes the lyrics and prepares the production.</p>
+    {!songBriefReady && <section className="nyx-song-intake" aria-label="Song creative brief">
+      <h3>What kind of song are we making?</h3>
+      <label>Song style<select value={genre} onChange={event => setGenre(event.target.value)}>
+        <option value="afrobeats">Afrobeats</option><option value="amapiano">Amapiano</option><option value="R&B">R&amp;B</option><option value="hip-hop">Hip-hop / Rap</option><option value="pop">Pop</option><option value="gospel">Gospel</option><option value="reggae">Reggae</option><option value="dancehall">Dancehall</option><option value="soul">Soul</option><option value="acoustic">Acoustic</option><option value="electronic">Electronic</option><option value="other">Experimental / other</option>
+      </select></label>
+      <label>What should the song be about?<textarea value={songSubject} onChange={event => setSongSubject(event.target.value)} placeholder="Love, heartbreak, ambition, a personal story…" rows={3} /></label>
+      <label>Mood<select value={mood} onChange={event => setMood(event.target.value)}>
+        <option value="emotional">Emotional</option><option value="romantic">Romantic</option><option value="uplifting">Uplifting</option><option value="energetic">Energetic</option><option value="dark">Dark / intense</option><option value="happy">Happy</option><option value="chill">Chill</option><option value="confident">Confident / empowering</option><option value="melancholic">Melancholic</option><option value="playful">Playful</option>
+      </select></label>
+      <label>Language<select value={songLanguage} onChange={event => setSongLanguage(event.target.value)}>
+        <option>English</option><option>Swahili</option><option>Sheng</option><option>English + Swahili</option><option>English + Sheng</option><option>Other / specify in story</option>
+      </select></label>
+      <label>Vocal direction<select value={songVocal} onChange={event => setSongVocal(event.target.value)}>
+        <option>Female lead</option><option>Male lead</option><option>Duet</option><option>Group vocals</option><option>Surprise me</option>
+      </select></label>
+      <button type="button" disabled={busy || !songSubject.trim()} onClick={createSongFromBrief}>{busy ? "Writing your song…" : "Create my song from this brief"}</button>
+      <small>You can refine the lyrics before authorizing any sung generation. NYX will not spend Suno credits at this step.</small>
+    </section>}
+    {songBriefReady && <>
     <label>Song title<input value={title} onChange={event => setTitle(event.target.value)} /></label>
     <label>Lyrics<textarea value={lyrics} onChange={event => setLyrics(event.target.value)} placeholder="Verses, chorus and bridge…" /></label>
 
@@ -524,5 +593,6 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       {analysis && <p>Vocal analysis · estimated {analysis.detectedBpm || "unknown"} BPM · average pitch estimate {analysis.averagePitchHz || "unknown"} Hz.</p>}
       {error && <p role="alert">{error}</p>}{status && <p role="status">{status}</p>}
     </section>}
+    </>}
   </section>;
 }
