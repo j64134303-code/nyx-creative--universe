@@ -8,7 +8,7 @@ test("Music verifies the mix and every stem before handoff completion", async ()
   assert.match(source, /for\(const savedAsset of savedAssets\)/);
   assert.ok(source.includes("await confirmStudioAssetHandoff(onProjectSaved,savedAsset,execution.id)"));
   assert.match(source, /await verifyProjectAudioAsset\(savedAsset\)/);
-  assert.match(source, /await confirmStudioAssetHandoff\(onProjectSaved,\s*verified\)/);
+  assert.ok(source.includes("const registered=await confirmStudioAssetHandoff(onProjectSaved,verified,execution.id)"));
   assert.match(source, /playbackVerified!==true/);
 });
 
