@@ -8,13 +8,13 @@ const RATE = 44100;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, Number.isFinite(Number(n)) ? Number(n) : min));
 
 function encodeStereoWav(buffer) {
-  const channels = 2, frames = buffer.length;
+  const channels = 2, frames = buffer.length, sampleRate = Number(buffer.sampleRate) || RATE;
   const bytes = new Uint8Array(44 + frames * channels * 2), view = new DataView(bytes.buffer);
   const put = (offset, value) => { for (let i = 0; i < value.length; i++) bytes[offset + i] = value.charCodeAt(i); };
   put(0, "RIFF"); view.setUint32(4, bytes.length - 8, true); put(8, "WAVE");
   put(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
-  view.setUint16(22, channels, true); view.setUint32(24, RATE, true);
-  view.setUint32(28, RATE * channels * 2, true); view.setUint16(32, channels * 2, true);
+  view.setUint16(22, channels, true); view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * channels * 2, true); view.setUint16(32, channels * 2, true);
   view.setUint16(34, 16, true); put(36, "data"); view.setUint32(40, frames * channels * 2, true);
   const left = buffer.getChannelData(0), right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
   for (let i = 0; i < frames; i++) {
@@ -60,25 +60,19 @@ function analyseVocal(buffer) {
 async function renderVocalInstrumentalMix(vocalBuffer, backingBuffer) {
   const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!Offline) throw new Error("This browser does not support offline audio mixing.");
-  const frames = Math.ceil(Math.max(vocalBuffer.duration, backingBuffer.duration) * RATE);
-  const offline = new Offline(2, frames, RATE);
+  const duration = Math.max(vocalBuffer.duration, backingBuffer.duration);
+  // Long mixes use 22.05 kHz to stay within mobile memory limits; short mixes retain up to 44.1 kHz.
+  const sampleRate = duration > 90 ? 22050 : Math.min(44100, Math.max(22050, Math.min(vocalBuffer.sampleRate, backingBuffer.sampleRate)));
+  const frames = Math.ceil(duration * sampleRate);
+  const offline = new Offline(2, frames, sampleRate);
   const compressor = offline.createDynamicsCompressor();
   compressor.threshold.value = -18; compressor.knee.value = 20;
   compressor.ratio.value = 3; compressor.attack.value = 0.008; compressor.release.value = 0.18;
   compressor.connect(offline.destination);
   const add = (decoded, gainValue) => {
-    const normalized = offline.createBuffer(2, Math.ceil(decoded.duration * RATE), RATE);
-    for (let channel = 0; channel < 2; channel++) {
-      const input = decoded.getChannelData(Math.min(channel, decoded.numberOfChannels - 1));
-      const output = normalized.getChannelData(channel);
-      for (let i = 0; i < output.length; i++) {
-        const position = i * decoded.sampleRate / RATE, index = Math.floor(position), fraction = position - index;
-        const a = input[index] || 0, b = input[Math.min(index + 1, input.length - 1)] || 0;
-        output[i] = a + (b - a) * fraction;
-      }
-    }
     const source = offline.createBufferSource(), gain = offline.createGain();
-    source.buffer = normalized; gain.gain.value = gainValue;
+    // Let Web Audio resample the original decoded buffer instead of allocating a second full-size copy.
+    source.buffer = decoded; gain.gain.value = gainValue;
     source.connect(gain); gain.connect(compressor); source.start(0);
   };
   // Both sources aligned at project start; no hidden timing offset is applied.
@@ -249,7 +243,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       const file = new File([wav], "nyx-finished-song.wav", { type: "audio/wav" });
       const saved = await saveProjectAsset({
         projectId, studioId: "music", file, assetType: "audio",
-        metadata: { deliverableType: "finished-song-mix-wav", title, genre, mood, channels: 2, sampleRate: RATE, sourceAssetIds: [backingAsset.id, vocal.asset.id], timing: "both sources aligned at project start; no timing offset", pitchCorrection: "Automatic note-by-note pitch correction is not enabled; the recorded vocal is preserved without artificial correction.", productionMethod: "OfflineAudioContext vocal-plus-instrumental stereo mix with dynamics compression", studioExecutionId: execution?.id || null, studioOperation: "produce_song" }
+        metadata: { deliverableType: "finished-song-mix-wav", title, genre, mood, channels: 2, sampleRate: rendered.sampleRate, sourceAssetIds: [backingAsset.id, vocal.asset.id], timing: "both sources aligned at project start; no timing offset", pitchCorrection: "Automatic note-by-note pitch correction is not enabled; the recorded vocal is preserved without artificial correction.", productionMethod: "OfflineAudioContext vocal-plus-instrumental stereo mix with dynamics compression", studioExecutionId: execution?.id || null, studioOperation: "produce_song" }
       });
       await confirmStudioAssetHandoff(onProjectSaved, saved, execution?.id);
       const verified = await verifyProjectAudioAsset(saved);
