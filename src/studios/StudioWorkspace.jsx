@@ -2404,10 +2404,19 @@ export default function StudioWorkspace({
         executionPlan = plannerResult.executionPlan;
         plannedOperations = plannerResult.plannedOperations;
       }
-      const intakeGate = enforceStudioIntakeGate(executionPlan);
+      const intakePlan = executionPlan && executionPlan.mode === "clarification" && !executionPlan.clarification
+        ? { ...executionPlan, clarification: output?.followUpQuestion || "" }
+        : executionPlan;
+      const intakeGate = enforceStudioIntakeGate(intakePlan);
       executionPlan = intakeGate.plan;
       plannedOperations = intakeGate.operations;
       const plannerNeedsClarification = intakeGate.required;
+      if (plannerNeedsClarification && output && typeof output.response === "string") {
+        const question = String(executionPlan?.clarification || "").trim();
+        if (question && !output.response.includes(question)) {
+          output = { ...output, response: output.response.trim() + "\n\n" + question };
+        }
+      }
       // Legacy NYX CORE remains manual-deploy only during the Brain migration.
       // Route complete-song requests locally as a safe additive fallback so the
       // Music Song Producer can run without deploying the legacy planner.
