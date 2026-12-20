@@ -84,7 +84,8 @@ function analyseVoice(buffer) {
 export default function SongProducerWorkspace({ projectId, onProjectSaved, executionId, projectAssets = [] }) {
   const recorderRef = useRef(null);
   const streamRef = useRef(null);
-  const chunksRef = useRef([]);\n  const sourceRef = useRef("microphone");
+  const chunksRef = useRef([]);
+  const sourceRef = useRef("microphone");
   const audioContextRef = useRef(null);
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
