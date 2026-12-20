@@ -356,6 +356,7 @@ export default function StudioWorkspace({
   const [filmVideoApprovalRequest, setFilmVideoApprovalRequest] = useState(null);
   const filmVideoQueueAssetsRef = useRef({});
   const [studioExecution, setStudioExecution] = useState(null);
+  const [songProducerPinnedExecution, setSongProducerPinnedExecution] = useState(null);
   const studioExecutionQueueRef = useRef(null);
   const activeStudioOperationRef = useRef(null);
   const studioExecutionTimeoutRef = useRef(null);
@@ -783,7 +784,7 @@ export default function StudioWorkspace({
     // timeout. The durable status write still starts before this dispatcher
     // returns, but it is no longer the gate that makes the engine visible.
     if (operation.studioId === "research") setResearchPanelOpen(true);
-    setStudioExecution({
+    const mountedExecution = {
       ...queue.baseExecution,
       id: executionId,
       productionRunId: queue.id,
@@ -796,7 +797,14 @@ export default function StudioWorkspace({
       handoffAssetRecords: handoffAssets,
       workerAssignment,
       workerState
-    });
+    };
+    setStudioExecution(mountedExecution);
+    // Keep Song Producer mounted after the short-lived specialist execution
+    // finishes. The chat response alone is not the workspace: this persistent
+    // mount is where the creator can connect Suno and continue the song.
+    if (operation.studioId === "music" && ["produce_song", "write_song", "create_lyrics"].includes(operation.operation)) {
+      setSongProducerPinnedExecution(mountedExecution);
+    }
 
     const operationTimeoutMs = operation.studioId === "film" ? 240000 : operation.studioId === "audiobooks" ? 900000 : operation.studioId === "books" ? 240000 : operation.studioId === "research" ? 180000 : operation.studioId === "voice" ? 140000 : operation.studioId === "audio" ? 600000 : 90000;
     studioExecutionTimeoutRef.current = window.setTimeout(async () => {
@@ -4770,13 +4778,21 @@ export default function StudioWorkspace({
           onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
           onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
         /></React.Suspense>}
-        {studioExecution && (studioExecution.plan?.operations || []).some(item => item.studioId === "music" && ["produce_song", "write_song", "create_lyrics"].includes(item.operation)) && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading song producer…</div>}><SongProducerWorkspace
-          execution={{...studioExecution, studioId: "music"}}
-          projectId={studioExecution?.projectId || projectId}
-          onProjectSaved={handleStudioProjectAssetSaved}
-          onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
-          onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
-        /></React.Suspense>}
+        {songProducerPinnedExecution && <section className="nyx-pinned-song-producer" aria-label="Music Studio Song Producer">
+          <div className="nyx-pinned-song-producer-heading">
+            <strong>Music Studio · Song Producer</strong>
+            <button type="button" onClick={() => setSongProducerPinnedExecution(null)} aria-label="Close Song Producer">Close</button>
+          </div>
+          <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading Song Producer…</div>}>
+            <SongProducerWorkspace
+              execution={{...songProducerPinnedExecution, studioId: "music"}}
+              projectId={songProducerPinnedExecution.projectId || projectId}
+              onProjectSaved={handleStudioProjectAssetSaved}
+              onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: songProducerPinnedExecution.id || null })}
+              onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: songProducerPinnedExecution.id || null })}
+            />
+          </React.Suspense>
+        </section>}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "games") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><GameProductionWorkspace
           execution={{...studioExecution, studioId: "games"}}
           projectId={studioExecution?.projectId || projectId}
