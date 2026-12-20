@@ -472,8 +472,8 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     } finally { setBusy(false); }
   };
 
-  const downloadCredits = Number(sunoUsage?.download_credits_remaining ?? 0);
-  const remainingCredits = Number(sunoUsage?.credits_remaining ?? 0);
+  const downloadCredits = sunoUsage?.download_credits_remaining == null ? null : Number(sunoUsage.download_credits_remaining);
+  const remainingCredits = sunoUsage?.credits_remaining == null ? null : Number(sunoUsage.credits_remaining);
   return <section className="nyx-song-producer" aria-label="Automatic song producer">
     <h2>Automatic Song Producer</h2>
     <p>NYX writes and saves the lyrics. Connect Suno to generate a complete sung song, or use NYX's native backing, recording and mixing workflow.</p>
@@ -484,7 +484,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       <h3>Suno AI singer</h3>
       <p>Each Suno generation creates two takes and uses credits from your Suno account. NYX asks Suno to use expressive phrasing, natural dynamics and non-robotic vocal delivery.</p>
       {sunoConnected ? <>
-        <p role="status">Suno connected to NYX{Number.isFinite(remainingCredits) ? " · " + remainingCredits + " generation credits remaining" : ""}.</p>
+        <p role="status">Suno connected to NYX{remainingCredits != null && Number.isFinite(remainingCredits) ? " · " + remainingCredits + " generation credits remaining" : ""}.</p>
         <button type="button" disabled={sunoBusy || busy} onClick={generateWithSuno}>{sunoBusy ? "Generating with Suno…" : "Generate two sung takes with Suno"}</button>
         <button type="button" disabled={sunoBusy} onClick={disconnectSuno}>Disconnect Suno</button>
         {downloadCredits === 0 && <p>There are currently no Suno download credits available. NYX can save and verify the Suno song links in Project Files, but cannot copy the MP3/WAV into NYX until Suno allows a download.</p>}
