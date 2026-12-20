@@ -359,7 +359,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
               <Gamepad2 size={34}/>
               <h3>{releasedOnly ? "No completed releases yet" : "Your game library is waiting"}</h3>
               <p>{releasedOnly ? "Only games explicitly marked complete and released appear in this view. Prototypes are not labelled as finished games." : "Create or save a playable game in Game Creation. It will appear here automatically."}</p>
-              {onNavigate && <button type="button" onClick={() => onNavigate("studio")}>Open Game Creation</button>}
+              {onNavigate && <button type="button" onClick={() => onNavigate("games")}>Open Game Creation</button>}
             </div>}
         </>
       )}
