@@ -1,4 +1,3 @@
-import "@modelcontextprotocol/client/shimsBrowser";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../lib/supabase";
 
