@@ -5336,7 +5336,7 @@ function normalizeNYXPlannerOperationName(studioId: string, operation: string): 
     research: { search: "research_web", searchweb: "research_web", conductresearch: "research_web" },
     books: { writestory: "write_book", writebook: "write_book", writetext: "write_book", saveasset: "write_book", savefile: "write_book", savedocument: "write_book", saveasasset: "write_book" },
     film: { writescreenplay: "develop_script", qualitycheck: "quality_check", assembletimeline: "create_timeline", editvideo: "render_video" },
-    voice: { synthesizespeech: "generate_voice", synthesizevoice: "generate_voice", generatenarration: "generate_voice" },
+    voice: { synthesizespeech: "generate_voice", synthesizevoice: "generate_voice", generatenarration: "generate_voice", narratetext: "generate_voice", narrate: "generate_voice", readtext: "generate_voice" },
     music: {
       createsong: "produce_song", producesong: "produce_song", makesong: "produce_song",
       generatesong: "produce_song", completesong: "produce_song", fullsong: "produce_song",
