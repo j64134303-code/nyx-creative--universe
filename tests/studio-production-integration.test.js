@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { STUDIO_EXECUTION_ROUTES, getStudioExecutionRoute, selectStudioHandoffAssets, normalizeStudioOperationDependencies, orderStudioOperations, selectAudioMixSourceAssets } from "../src/studios/StudioExecutionPipeline.js";
+import { STUDIO_OPERATION_REGISTRY } from "../supabase/functions/nyx-core/studio-operation-registry.js";
+import { createStudioWorkerAssignment } from "../src/studios/StudioWorkerRuntime.js";
 const expected=["film","music","books","voice","games","marketing","characters","audio","animation","comedy","audiobooks","research"];
 import { enforceStudioIntakeGate } from "../src/studios/StudioIntakeGate.js";
 test("a clarification blocks every production operation until the creator answers", () => {
@@ -13,6 +15,21 @@ test("a clear creative brief passes through to the real studio executor", () => 
  assert.equal(gated.required,false); assert.deepEqual(gated.operations,operations);
 });
 
+test("every registered studio operation creates a worker assignment with a verified project-save contract",()=>{
+ for(const [studioId,entry] of Object.entries(STUDIO_OPERATION_REGISTRY)){
+  for(const operation of entry.operations){
+   const assignment=createStudioWorkerAssignment({
+    operation:{studioId,operation,parameters:{creatorBrief:"Natural-language integration test request."}},
+    executionId:"registry-test-"+studioId+"-"+operation,
+    productionRunId:"registry-test-run"
+   });
+   assert.equal(assignment.studioId,studioId);
+   assert.equal(assignment.operation,operation);
+   assert.equal(assignment.outputContract.mustSaveToProject,true,studioId+"/"+operation);
+   assert.equal(assignment.outputContract.mustBeHandoffReady,true,studioId+"/"+operation);
+  }
+ }
+});
 test("all twelve studios have a mounted execution route and at least one operation",()=>{
  assert.deepEqual(Object.keys(STUDIO_EXECUTION_ROUTES).sort(),expected.slice().sort());
  for(const id of expected){const route=STUDIO_EXECUTION_ROUTES[id];assert.ok(route.component,id+" component");assert.ok(route.engineModule,id+" engine");assert.ok(route.operations.length,id+" operations");assert.equal(getStudioExecutionRoute({studioId:id,operation:route.operations[0]}),route);}
