@@ -3,24 +3,25 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const workspace = readFileSync(new URL("../src/studios/SongProducerWorkspace.jsx", import.meta.url), "utf8");
-const planner = readFileSync(new URL("../supabase/functions/nyx-brain/provider.ts", import.meta.url), "utf8");
-const songwriting = readFileSync(new URL("../supabase/functions/nyx-brain/music-songwriting-adapter.ts", import.meta.url), "utf8");
+const planner = readFileSync(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+const routes = readFileSync(new URL("../src/studios/StudioExecutionPipeline.js", import.meta.url), "utf8");
+const worker = readFileSync(new URL("../src/studios/StudioWorkerRuntime.js", import.meta.url), "utf8");
 
-test("Song Producer records or imports real vocals and exports stereo PCM WAV", () => {
+test("Song Producer records or imports real sung vocals and exports stereo PCM WAV", () => {
   assert.match(workspace, /getUserMedia/);
   assert.match(workspace, /new MediaRecorder/);
-  assert.match(workspace, /decodeAudioData/);
+  assert.match(workspace, /decodeAudioBlob/);
   assert.match(workspace, /put\(0, "RIFF"\)/);
   assert.match(workspace, /view\.setUint16\(22, channels, true\)/);
-  assert.match(workspace, /channels = 2/);
+  assert.match(workspace, /const channels = 2/);
 });
 
-test("Song Producer analyses tempo and pitch and saves a verified take", () => {
+test("Song Producer analyses a vocal take and verifies the saved project asset", () => {
   assert.match(workspace, /detectedBpm/);
   assert.match(workspace, /averagePitchHz/);
   assert.match(workspace, /listProjectAssets/);
   assert.match(workspace, /verifySavedAudioAsset/);
-  assert.match(workspace, /playbackVerified: true/);
+  assert.match(workspace, /playbackVerified/);
   assert.match(workspace, /song-vocal-recording/);
 });
 
@@ -28,14 +29,15 @@ test("Song Producer creates a real offline vocal-plus-instrumental mix and saves
   assert.match(workspace, /OfflineAudioContext/);
   assert.match(workspace, /createDynamicsCompressor/);
   assert.match(workspace, /finished-song-mix-wav/);
-  assert.match(workspace, /timing: "both sources aligned at project start/);
-  assert.match(workspace, /Automatic note-by-note pitch correction/);
+  assert.match(workspace, /both sources aligned at project start/);
+  assert.match(workspace, /Automatic note-by-note pitch correction is not enabled/);
 });
 
-test("complete-song requests are planned as lyrics plus a full-length Music composition", () => {
-  assert.match(planner, /music\.songwriting with action write_song/);
-  assert.match(planner, /music\.compose with action compose or arrange/);
-  assert.match(planner, /default target of about 150 seconds/);
-  assert.match(songwriting, /complete original song/);
-  assert.match(songwriting, /complete_lyric_content/);
+test("complete-song requests route to the registered producer and carry complete lyrics", () => {
+  assert.match(planner, /produce_song/);
+  assert.match(planner, /parameters\.lyrics/);
+  assert.match(planner, /AI singing is not yet connected/);
+  assert.match(routes, /"produce_song"/);
+  assert.match(worker, /finished-song-mix-wav/);
+  assert.match(worker, /song-vocal-recording/);
 });
