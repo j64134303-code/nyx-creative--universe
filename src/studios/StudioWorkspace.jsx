@@ -2385,6 +2385,69 @@ export default function StudioWorkspace({
         executionPlan = plannerResult.executionPlan;
         plannedOperations = plannerResult.plannedOperations;
       }
+      // Legacy NYX CORE remains manual-deploy only during the Brain migration.
+      // Route complete-song requests locally as a safe additive fallback so the
+      // Music Song Producer can run without deploying the legacy planner.
+      const completeSongRequest =
+        /\b(make|create|produce|generate|compose|record|sing)\b[\s\S]{0,60}\b(song|track)\b|\b(full|complete|finished|singable)\s+(song|track)\b|\b(song|track)\b[\s\S]{0,35}\b(with vocals|with singing|sung vocals)\b/i.test(String(creatorMessage || finalCreatorMessage || "")) &&
+        conversationalIntent?.intent !== "question" &&
+        (universalMode || studioId === "music");
+      const hasSongProducerOperation = plannedOperations.some(operation =>
+        operation?.studioId === "music" && operation?.operation === "produce_song"
+      );
+      if (completeSongRequest && !hasSongProducerOperation) {
+        const musicOperations = plannedOperations.filter(operation => operation?.studioId === "music");
+        const lyricOperation = musicOperations.find(operation =>
+          ["write_song", "create_lyrics"].includes(operation.operation)
+        );
+        const lyricDeliverable = (Array.isArray(output?.deliverables) ? output.deliverables : []).find(item =>
+          /lyric|song/i.test(String(item?.type || "") + " " + String(item?.title || "")) &&
+          [item?.content, item?.text, item?.markdown, item?.body].some(value => typeof value === "string" && value.trim())
+        );
+        const lyricParameters = lyricOperation?.parameters || {};
+        const lyrics = [
+          lyricParameters.lyrics,
+          lyricParameters.content,
+          lyricParameters.script,
+          lyricDeliverable?.content,
+          lyricDeliverable?.text,
+          lyricDeliverable?.markdown,
+          lyricDeliverable?.body,
+          /(?:\[?verse\s*1|\bchorus\b|\bbridge\b)/i.test(String(output?.response || "")) ? output.response : ""
+        ].find(value => typeof value === "string" && value.trim()) || "";
+        if (lyrics.trim()) {
+          const parameters = lyricOperation?.parameters || {};
+          const songOperation = {
+            studioId: "music",
+            operation: "produce_song",
+            parameters: {
+              ...parameters,
+              title: parameters.title || lyricDeliverable?.title || "Untitled song",
+              lyrics,
+              genre: parameters.genre || "afrobeat",
+              mood: parameters.mood || "emotional",
+              durationMinutes: Number(parameters.durationMinutes) || (Number(parameters.durationSeconds) > 0 ? Number(parameters.durationSeconds) / 60 : 2.5)
+            },
+            dependsOn: []
+          };
+          plannedOperations = [
+            ...plannedOperations.filter(operation => operation?.studioId !== "music"),
+            songOperation
+          ];
+          executionPlan = {
+            ...(executionPlan || {}),
+            mode: "create",
+            leadStudio: "music",
+            supportingStudios: [...new Set([...(executionPlan?.supportingStudios || []), ...plannedOperations.filter(operation => operation.studioId !== "music").map(operation => operation.studioId)])],
+            preserveExistingAssets: true,
+            operations: plannedOperations
+          };
+          output = {
+            ...(output || {}),
+            response: "NYX has routed your complete-song request to Music Studio's Song Producer. It will save the lyrics, create the backing arrangement, and finish only after a real sung vocal take is saved and verified. AI singing still needs its separate Suno connection."
+          };
+        }
+      }
       // A direct natural-language image request must reach Character Studio's real
       // Workers AI renderer even when the planner returns a prose-only roster.
       // This is a deterministic executor fallback, not a fake generated result.
