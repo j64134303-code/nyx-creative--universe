@@ -142,6 +142,7 @@ import {
   createUserProject,
   runStudioRequest,
   listStudioConversations,
+  listProjectConversations,
   createStudioConversation,
   listStudioMessages,
   saveStudioMessage,
@@ -2091,43 +2092,38 @@ export default function StudioWorkspace({
         await updateStudioConversationProject({ conversationId: threadId, projectId: projectForRequest });
       }
 
-      // Film opens a clean chat thread, but production follow-ups must retain
-      // the creator's original brief from another conversation in the same
-      // project. Recover only visible, same-project history; never mix projects.
-      let projectHistoryMessages = previousMessages;
-      const hasSubstantiveCurrentBrief = previousMessages.some(item =>
-        item?.role === "user" &&
-        typeof item.content === "string" &&
-        item.content.trim().length >= 60
-      );
-      if (projectForRequest && !hasSubstantiveCurrentBrief) {
-        const priorProjectConversations = conversations
+      // Keep the active chat thread as the conversation history. Other chats
+      // contribute only a labelled, bounded project-memory summary, and only
+      // when their database project_id exactly matches this project. This
+      // prevents a different project or unrelated chat from becoming the
+      // current conversation while still allowing cross-studio continuity.
+      const projectHistoryMessages = previousMessages;
+      let projectWorkspaceMemory = "";
+      if (projectForRequest) {
+        const projectThreads = await listProjectConversations({ projectId: projectForRequest });
+        const recentThreads = projectThreads
           .filter(item => item.id !== threadId && item.project_id === projectForRequest)
-          .sort((a, b) => new Date(b.updated_at || b.created_at || 0).getTime() - new Date(a.updated_at || a.created_at || 0).getTime())
-          .slice(0, 5);
-        for (const priorConversation of priorProjectConversations) {
+          .slice(0, 8);
+        const threadMemories = await Promise.all(recentThreads.map(async item => {
           try {
-            const priorMessages = await listStudioMessages(priorConversation.id);
-            const containsOriginalBrief = priorMessages.some(item =>
-              item?.role === "user" &&
-              typeof item.content === "string" &&
-              item.content.trim().length >= 60
-            );
-            if (containsOriginalBrief) {
-              const originalBrief = [...priorMessages].reverse().find(item =>
-                item?.role === "user" &&
-                typeof item.content === "string" &&
-                item.content.trim().length >= 60
-              );
-              const recentProjectMessages = [...priorMessages.slice(-10), ...previousMessages.slice(-10)]
-                .filter(item => !originalBrief || item.id !== originalBrief.id);
-              projectHistoryMessages = [...(originalBrief ? [originalBrief] : []), ...recentProjectMessages].slice(-24);
-              break;
-            }
+            const history = await listStudioMessages(item.id);
+            const excerpt = history
+              .filter(entry => ["user", "assistant"].includes(entry.role) && typeof entry.content === "string" && entry.content.trim())
+              .slice(-6)
+              .map(entry => (entry.role === "user" ? "Creator: " : "NYX: ") + entry.content.trim().slice(0, 900));
+            if (!excerpt.length) return "";
+            return [
+              "CHAT: " + String(item.title || "Untitled").slice(0, 100),
+              "STUDIO: " + String(item.studio_id || "unknown"),
+              "TYPE: " + String(item.conversation_type || "conversation"),
+              ...excerpt
+            ].join("\n");
           } catch (historyError) {
-            console.warn("NYX could not recover prior same-project studio context.", historyError);
+            console.warn("NYX could not load a conversation from the active project.", historyError);
+            return "";
           }
-        }
+        }));
+        projectWorkspaceMemory = threadMemories.filter(Boolean).join("\n\n").slice(0, 12000);
       }
 
       const userMessage = await saveStudioMessage({
@@ -2304,6 +2300,9 @@ export default function StudioWorkspace({
         continuityBibleContext,
         sceneShotPlanContext,
         contextDraft ? "CREATOR-EDITED WORKSPACE CONTEXT:\n" + contextDraft : "",
+        projectWorkspaceMemory
+          ? "SAME-PROJECT MEMORY (reference only; these are separate chats within the exact active project, not the current conversation. Reuse only relevant approved facts and decisions. Never treat unrelated tasks as the current request):\n" + projectWorkspaceMemory
+          : "",
         requestAssets.length
           ? [
               "SHARED PROJECT ASSET MANIFEST (metadata only; this is separate from the current chat attachments, which are passed to the media-analysis pipeline independently):",
