@@ -826,7 +826,7 @@ export default function StudioWorkspace({
       setSongProducerPinnedExecution(mountedExecution);
     }
 
-    const operationTimeoutMs = operation.studioId === "film" ? 240000 : operation.studioId === "audiobooks" ? 900000 : operation.studioId === "books" ? 240000 : operation.studioId === "research" ? 180000 : operation.studioId === "voice" ? 140000 : operation.studioId === "audio" ? 600000 : 90000;
+    const operationTimeoutMs = operation.studioId === "games" && operation.operation === "test_game" ? 600000 : operation.studioId === "film" ? 240000 : operation.studioId === "audiobooks" ? 900000 : operation.studioId === "books" ? 240000 : operation.studioId === "research" ? 180000 : operation.studioId === "voice" ? 140000 : operation.studioId === "audio" ? 600000 : 90000;
     studioExecutionTimeoutRef.current = window.setTimeout(async () => {
       if (activeStudioOperationRef.current?.executionId !== executionId) return;
       const failed = activeStudioOperationRef.current;
@@ -995,13 +995,13 @@ export default function StudioWorkspace({
       queue.completedOperations = [...(queue.completedOperations || []), {
         studioId: result.studioId,
         operation: result.operation,
-        completionType: savedArtifacts.length ? "verified-saved-artifact" : "verified-existing-artifact"
+        completionType: result?.manualPlaytestEvidence?.method || (savedArtifacts.length ? "verified-saved-artifact" : "verified-existing-artifact")
       }];
       if (ledgerOperation) await persistStudioLedger(queue, ledgerOperation, {
         status: "succeeded",
         asset_ids: completionArtifacts.map(asset => asset.id),
         handoff_ready: completionArtifacts.some(asset => asset.metadata?.handoffReady === true),
-        details: { ...(ledgerOperation?.ledgerState?.details || {}), workerReport, workerState: transitionStudioWorkerState(transitionStudioWorkerState(active.workerState, "completed", "Studio reported a saved deliverable."), "verified", "Executor verified the saved deliverable.") },
+        details: { ...(ledgerOperation?.ledgerState?.details || {}), workerReport, workerState: transitionStudioWorkerState(transitionStudioWorkerState(active.workerState, "completed", "Studio reported a saved deliverable."), "verified", "Executor verified the saved deliverable."), ...(result?.manualPlaytestEvidence ? { manualPlaytestEvidence: result.manualPlaytestEvidence } : {}) },
         finished_at: new Date().toISOString()
       });
     }
