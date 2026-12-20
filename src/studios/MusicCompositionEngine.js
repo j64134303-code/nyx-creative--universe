@@ -34,7 +34,7 @@ export function createMusicTimingPlan({
   const secondsPerBar = 240 / bpm;
   const bars = clamp(Math.round(seconds / secondsPerBar), 1, 64);
   const actualSeconds = bars * secondsPerBar;
-  const sections = bars >= 48
+  const sections = bars >= 56
     ? [
         { name: "Intro", bars: 4 }, { name: "Verse 1", bars: 12 },
         { name: "Chorus 1", bars: 8 }, { name: "Verse 2", bars: 12 },
