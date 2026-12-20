@@ -6,7 +6,7 @@ test("Music verifies the mix and every stem before handoff completion", async ()
   const source = await readFile(new URL("../src/studios/BeatMakerWorkspace.jsx", import.meta.url), "utf8");
   assert.match(source, /savedAssets\.push\(\.\.\.stemAssets\)/);
   assert.match(source, /for\(const savedAsset of savedAssets\)/);
-  assert.match(source, /await confirmStudioAssetHandoff\(onProjectSaved,\\s*savedAsset/);
+  assert.match(source, /await confirmStudioAssetHandoff\(onProjectSaved,\s*savedAsset/);
   assert.match(source, /await verifyProjectAudioAsset\(savedAsset\)/);
   assert.match(source, /await confirmStudioAssetHandoff\(onProjectSaved, verified\)/);
   assert.match(source, /playbackVerified!==true/);
