@@ -3,7 +3,7 @@ import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { saveProjectAsset, verifyProjectAudioAsset } from "./ProjectAssets";
 import { BEAT_GENRES, CHORD_PROGRESSIONS, MUSIC_MOODS, getBeatPattern, generateArrangement, generateBeat } from "./BeatMakerEngine";
 
-async async function assertGeneratedWav(blob,label){
+async function assertGeneratedWav(blob,label){
  if(!(blob instanceof Blob)||blob.size<=44)throw new Error("The "+label+" export is empty or too small to be a WAV file.");
  const header=new Uint8Array(await blob.slice(0,44).arrayBuffer());
  const ascii=bytes=>String.fromCharCode(...bytes);
