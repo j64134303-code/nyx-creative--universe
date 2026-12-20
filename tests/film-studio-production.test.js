@@ -393,7 +393,8 @@ test("an empty planner response still routes explicit Film video creation to the
   assert.equal(operation.parameters.aspectRatio, "9:16");
   assert.equal(createFilmVideoGenerationFallbackOperation(""), null);
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
-  assert.ok(workspace.includes('const explicitlyRequestedVideo = routedLeadStudioId === "film"'));
+  assert.ok(workspace.includes('const explicitlyRequestedVideo = !plannerNeedsClarification &&'));
+  assert.ok(workspace.includes('if (!plannerNeedsClarification && explicitImageRequest && !hasCharacterImageOperation)'));
   assert.ok(workspace.includes("isExplicitFilmVideoCreationRequest(creatorMessage)"));
   assert.ok(workspace.includes("if (explicitlyRequestedVideo && !plannedOperations.some(operation =>"));
   assert.ok(workspace.includes('operation.operation === "generate_video"'));
