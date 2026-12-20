@@ -62,3 +62,26 @@ test("enhanced beat generation is repeatable for identical settings", () => {
   const second=generateBeat({genre:"afrobeat",bpm:108,bars:4,kit:"808",humanize:.1});
   assert.deepEqual(first.samples,second.samples);
 });
+
+
+test("beat and arrangement WAV exports are 16-bit stereo PCM", async () => {
+  const beat=generateBeat({genre:"trap",bpm:140,bars:2});
+  const arrangement=generateArrangement({genre:"afrobeat",bpm:105,bars:4,mood:"cinematic",progression:"cinematic"});
+  for (const result of [beat,arrangement,...arrangement.stems]) {
+    const blob=result.blob;
+    const bytes=new Uint8Array(await blob.slice(0,44).arrayBuffer());
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    assert.equal(view.getUint16(20,true),1);
+    assert.equal(view.getUint16(22,true),2);
+    assert.equal(view.getUint32(24,true),44100);
+    assert.equal(view.getUint16(34,true),16);
+  }
+});
+
+test("instrumental composition responds to mood and chord progression choices", () => {
+  const emotional=generateArrangement({bpm:100,bars:4,mood:"emotional",progression:"emotional"});
+  const cinematic=generateArrangement({bpm:100,bars:4,mood:"cinematic",progression:"cinematic"});
+  assert.equal(cinematic.mood,"cinematic");
+  assert.equal(cinematic.progression,"cinematic");
+  assert.notDeepEqual(emotional.stems[2].blob,cinematic.stems[2].blob);
+});
