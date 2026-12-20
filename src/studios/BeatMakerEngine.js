@@ -149,7 +149,7 @@ function patternForBar(groove,bar,bars){
  if(bar%2===1&&bars>2&&!hat.includes(15))hat.push(15);
  return {kick,snare,hat};
 }
-export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,sampleRate=44100,kit="studio",humanize=0.08,variation=true,openHat=true,patterns=null,mastering="clean",sampleKit=null}={}){
+export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,sampleRate=44100,kit="studio",humanize=0.08,variation=true,openHat=true,patterns=null,mastering="clean",sampleKit=null,trackMix={}}={}){
  const groove=normalizeGroovePatterns(patterns,GROOVES[genre]||GROOVES["hip-hop"]);
  const tempo=clamp(bpm,50,200),barCount=clamp(bars,1,64),swingAmount=clamp(swing,0,0.6);
  const sr=clamp(sampleRate,22050,48000),kitName=["studio","808","lofi"].includes(kit)?kit:"studio";
@@ -230,12 +230,12 @@ export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key
   }
  }
  const stems=[
-  {id:"rhythm",label:"Drums & rhythm",blob:wavBlob(rhythm.samples,sr,0),channels:[rhythm.samples],gain:.88,pan:0},
-  {id:"bass",label:"Bass",blob:wavBlob(bass,sr,0),channels:[bass],gain:1,pan:0},
-  {id:"chords",label:"Chord pad",blob:wavBlob(chords,sr,-.28),channels:[chords],gain:1,pan:-.28},
-  {id:"melody",label:"Melody",blob:wavBlob(melody,sr,.28),channels:[melody],gain:1,pan:.28}
- ];
+  {id:"rhythm",label:"Drums & rhythm",channels:[rhythm.samples],gain:clamp(trackMix.rhythm?.gain??.88,0,2),pan:clamp(trackMix.rhythm?.pan??0,-1,1)},
+  {id:"bass",label:"Bass",channels:[bass],gain:clamp(trackMix.bass?.gain??1,0,2),pan:clamp(trackMix.bass?.pan??0,-1,1)},
+  {id:"chords",label:"Chord pad",channels:[chords],gain:clamp(trackMix.chords?.gain??1,0,2),pan:clamp(trackMix.chords?.pan??-.28,-1,1)},
+  {id:"melody",label:"Melody",channels:[melody],gain:clamp(trackMix.melody?.gain??1,0,2),pan:clamp(trackMix.melody?.pan??.28,-1,1)}
+ ].map(stem=>({...stem,blob:wavBlob(stem.channels[0],sr,stem.pan)}));
  const masteringName=Object.prototype.hasOwnProperty.call(MASTERING_PRESETS,mastering)?mastering:"clean";
  const mixed=mixAudioTracks(stems.map(stem=>({channels:stem.channels,sampleRate:sr,gain:stem.gain,pan:stem.pan,playbackRate:1})),{sampleRate:sr,normalize:true,maxDurationSeconds:180,effects:masteringName});
- return {blob:mixed.blob,stems:stems.map(({id,label,blob})=>({id,label,blob})),durationSeconds:rhythm.durationSeconds,bpm:rhythm.bpm,bars:rhythm.bars,genre,key:keyName,scale:scaleName,kit:rhythm.kit,humanize:rhythm.humanize,variation:rhythm.variation,mood:moodName,progression,mastering:masteringName,customSampleLayers:sampleLayerManifest(sampleKit),sampleRate:sr,channels:2,arrangement:true};
+ return {blob:mixed.blob,stems:stems.map(({id,label,blob})=>({id,label,blob})),durationSeconds:rhythm.durationSeconds,bpm:rhythm.bpm,bars:rhythm.bars,genre,key:keyName,scale:scaleName,kit:rhythm.kit,humanize:rhythm.humanize,variation:rhythm.variation,mood:moodName,progression,mastering:masteringName,trackMix:Object.fromEntries(stems.map(stem=>[stem.id,{gain:stem.gain,pan:stem.pan}])),customSampleLayers:sampleLayerManifest(sampleKit),sampleRate:sr,channels:2,arrangement:true};
 }
