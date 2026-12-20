@@ -27,9 +27,9 @@ export const MASTERING_PRESETS=Object.freeze({
  wide:{compressor:.2,saturation:.03,reverb:.1,delay:.04,width:1.35,lowShelf:.02,highShelf:.1}
 });
 function applyMasterBus(left,right,sr,effects={}){
- const lowShelf=clamp(effects.lowShelf,-.4,.4),highShelf=clamp(effects.highShelf,-.4,.4);
+ const lowShelf=clamp(effects.lowShelf??0,-.4,.4),highShelf=clamp(effects.highShelf??0,-.4,.4);
  const compressor=clamp(effects.compressor,0,1),saturation=clamp(effects.saturation,0,.5);
- const reverb=clamp(effects.reverb,0,.6),delay=clamp(effects.delay,0,.35),width=clamp(effects.width,.5,1.5);
+ const reverb=clamp(effects.reverb,0,.6),delay=clamp(effects.delay,0,.35),width=clamp(effects.width??1,.5,1.5);
  let lowL=0,lowR=0,envelope=0,gain=1;
  const eqAlpha=1-Math.exp(-2*Math.PI*180/sr),attack=1-Math.exp(-1/(.012*sr)),release=1-Math.exp(-1/(.12*sr));
  const threshold=.72,ratio=1+compressor*5,drive=1+saturation*5,normalizer=Math.tanh(drive);
@@ -77,8 +77,8 @@ export function mixAudioTracks(tracks,{sampleRate=44100,normalize=true,peakLimit
  const inputBytes=active.reduce((sum,track)=>sum+track.channels.slice(0,2).reduce((bytes,channel)=>bytes+channel.length*4,0),0);
  if(inputBytes>64*1024*1024)throw new Error("These tracks exceed the mobile-safe 64 MB decoded-audio limit. Shorten the tracks or mix fewer at a time.");
  const prepared=active.map(track=>{
-  const channels=track.channels.slice(0,2),inputRate=clamp(track.sampleRate,8000,192000);
-  const speed=clamp(track.playbackRate,0.25,4),gain=clamp(track.gain,0,2),pan=clamp(track.pan,-1,1),start=Math.max(0,Number(track.startSeconds)||0);
+  const channels=track.channels.slice(0,2),inputRate=clamp(track.sampleRate??sr,8000,192000);
+  const speed=clamp(track.playbackRate??1,0.25,4),gain=clamp(track.gain??1,0,2),pan=clamp(track.pan??0,-1,1),start=Math.max(0,Number(track.startSeconds)||0);
   const length=Math.max(...channels.map(channel=>channel.length));
   return {channels,inputRate,speed,gain,pan,start,length,fadeIn:clamp(track.fadeInSeconds,0,10),fadeOut:clamp(track.fadeOutSeconds,0,10)};
  });
