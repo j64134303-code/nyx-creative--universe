@@ -3,6 +3,7 @@ import { saveProjectAsset, listProjectAssets, verifyProjectAudioAsset, verifySav
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { generateArrangement } from "./BeatMakerEngine";
 import { createMusicTimingPlan } from "./MusicCompositionEngine";
+import { connectSunoMcp, finishSunoMcpAuthorization, reconnectSunoMcp, disconnectSunoMcp, getSunoAccountUsage, generateSunoSong, waitForSunoSongs } from "./SunoMcpClient";
 
 const RATE = 44100;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, Number.isFinite(Number(n)) ? Number(n) : min));
@@ -93,6 +94,12 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
   const [analysis, setAnalysis] = useState(null), [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [status, setStatus] = useState("");
   const [mixUrl, setMixUrl] = useState(""), [vocalUrl, setVocalUrl] = useState("");
+  const [manualMode, setManualMode] = useState(false), [songParameters, setSongParameters] = useState({});
+  const [sunoSession, setSunoSession] = useState(null), [sunoConnected, setSunoConnected] = useState(false);
+  const [sunoUsage, setSunoUsage] = useState(null), [sunoSongs, setSunoSongs] = useState([]);
+  const [sunoPendingIds, setSunoPendingIds] = useState([]), [sunoBusy, setSunoBusy] = useState(false);
+  const [sunoStatus, setSunoStatus] = useState(""), [sunoError, setSunoError] = useState("");
+  const sunoSessionRef = useRef(null);
 
   useEffect(() => () => {
     if (stream.current) stream.current.getTracks().forEach(track => track.stop());
