@@ -50,8 +50,14 @@ class SunoOAuthProvider {
     if (context?.issuer) writeStored("client:" + context.issuer, information);
   }
 
-  tokens() { return readStored("tokens"); }
-  saveTokens(tokens) { writeStored("tokens", tokens); }
+  tokens(context) {
+    const issuerKey = context?.issuer ? "tokens:" + context.issuer : "tokens";
+    return readStored(issuerKey) || readStored("tokens");
+  }
+  saveTokens(tokens, context) {
+    if (context?.issuer) writeStored("tokens:" + context.issuer, tokens);
+    writeStored("tokens", tokens);
+  }
 
   state() {
     this.lastState = crypto.randomUUID();
@@ -61,6 +67,10 @@ class SunoOAuthProvider {
 
   saveDiscoveryState(state) { writeStored("discovery", state); }
   discoveryState() { return readStored("discovery"); }
+  saveAuthorizationServerUrl(url) { writeStored("authorization-server-url", url); }
+  authorizationServerUrl() { return readStored("authorization-server-url"); }
+  saveResourceUrl(url) { writeStored("resource-url", url); }
+  resourceUrl() { return readStored("resource-url"); }
 
   saveCodeVerifier(verifier) { writeStored("code-verifier", verifier); }
   codeVerifier() {
