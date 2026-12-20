@@ -113,6 +113,7 @@ export function createStudioWorkerAssignment({
               stemDeliverableType: "song-vocal-recording",
               stemIds: [],
               additionalDeliverableTypes: ["song-vocal-recording"],
+              requiredDocumentTypes: ["song-lyrics-document"],
               mimeType: "audio/wav",
               channels: 2,
               minimumSizeBytes: 44
@@ -278,6 +279,11 @@ export function validateStudioWorkerCompletion({
         asset.metadata?.playbackVerified === true && asset.metadata?.handoffReady === true &&
         Number(asset.size_bytes || 0) > 0 && Boolean(asset.signedUrl))
     );
+    const missingRequiredDocumentTypes = (requiredSet.requiredDocumentTypes || []).filter(type =>
+      !runAssets.some(asset => asset.metadata?.deliverableType === type &&
+        asset.metadata?.handoffReady === true && Number(asset.size_bytes || 0) > 0 &&
+        Boolean(asset.signedUrl) && asset.metadata?.artifactValidation?.valid !== false)
+    );
     const candidatesToCheck = [mix, ...Object.values(stems)].filter(Boolean);
     const invalidFiles = candidatesToCheck.filter(asset =>
       String(asset.mime_type || "").toLowerCase() !== requiredSet.mimeType ||
@@ -290,11 +296,12 @@ export function validateStudioWorkerCompletion({
     ).map(asset => String(asset.id));
     const mixValid = Boolean(mix);
     requiredArtifactSetCheck = {
-      valid: mixValid && missingStemIds.length === 0 && missingAdditionalDeliverableTypes.length === 0 && invalidFiles.length === 0,
+      valid: mixValid && missingStemIds.length === 0 && missingAdditionalDeliverableTypes.length === 0 && missingRequiredDocumentTypes.length === 0 && invalidFiles.length === 0,
       mixAssetId: mix?.id || null,
       stemAssetIds: Object.fromEntries(Object.entries(stems).map(([stemId, asset]) => [stemId, asset?.id || null])),
       missingStemIds,
       missingAdditionalDeliverableTypes,
+      missingRequiredDocumentTypes,
       invalidAssetIds: invalidFiles
     };
     if (!requiredArtifactSetCheck.valid) errors.push("required_audio_export_set_incomplete");
