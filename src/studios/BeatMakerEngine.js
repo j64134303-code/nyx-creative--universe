@@ -124,6 +124,21 @@ function normalizeGroovePatterns(patterns,fallback){
  result.bass=fallback.bass;
  return result;
 }
+function addSample(buffer,at,source,sampleRate,velocity=1){
+ if(!(source?.samples instanceof Float32Array)||!source.samples.length)return false;
+ const inputRate=clamp(source.sampleRate||sampleRate,8000,192000);
+ const outputLength=Math.min(buffer.length-at,Math.ceil(source.samples.length*sampleRate/inputRate));
+ for(let i=0;i<outputLength;i++){
+  const position=i*inputRate/sampleRate,index=Math.floor(position),fraction=position-index;
+  const a=source.samples[index]||0,b=source.samples[Math.min(index+1,source.samples.length-1)]||0;
+  buffer[at+i]+=(a+(b-a)*fraction)*velocity;
+ }
+ return outputLength>0;
+}
+function sampleLayerManifest(sampleKit){
+ return ["kick","snare","hat"].filter(layer=>sampleKit?.[layer]?.samples instanceof Float32Array&&sampleKit[layer].samples.length)
+  .map(layer=>({layer,name:String(sampleKit[layer].name||"Imported "+layer+" sample").slice(0,100),sampleRate:Number(sampleKit[layer].sampleRate)||44100}));
+}
 function patternForBar(groove,bar,bars){
  const kick=[...groove.kick],snare=[...groove.snare],hat=[...groove.hat];
  if(bar%4===3){
@@ -134,7 +149,7 @@ function patternForBar(groove,bar,bars){
  if(bar%2===1&&bars>2&&!hat.includes(15))hat.push(15);
  return {kick,snare,hat};
 }
-export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,sampleRate=44100,kit="studio",humanize=0.08,variation=true,openHat=true,patterns=null,mastering="clean"}={}){
+export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,sampleRate=44100,kit="studio",humanize=0.08,variation=true,openHat=true,patterns=null,mastering="clean",sampleKit=null}={}){
  const groove=normalizeGroovePatterns(patterns,GROOVES[genre]||GROOVES["hip-hop"]);
  const tempo=clamp(bpm,50,200),barCount=clamp(bars,1,64),swingAmount=clamp(swing,0,0.6);
  const sr=clamp(sampleRate,22050,48000),kitName=["studio","808","lofi"].includes(kit)?kit:"studio";
@@ -147,9 +162,9 @@ export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,
    const micro=(step%4!==0&&humanization>0)?Math.sin((bar+1)*17+(step+1)*31)*stepSeconds*humanization:0;
    const at=Math.max(0,Math.floor((bar*4*beatSeconds+step*stepSeconds+swung+micro)*sr));
    const accent=step%4===0?1:step%2===0?.82:.68;
-   if(pattern.kick.includes(step))addKick(samples,at,sr,accent,kitName);
-   if(pattern.snare.includes(step))addSnare(samples,at,sr,accent,kitName);
-   if(pattern.hat.includes(step))addHat(samples,at,sr,accent*.72,openHat&&step===15&&bar%4===3,kitName);
+   if(pattern.kick.includes(step)&&!addSample(samples,at,sampleKit?.kick,sr,accent))addKick(samples,at,sr,accent,kitName);
+   if(pattern.snare.includes(step)&&!addSample(samples,at,sampleKit?.snare,sr,accent))addSnare(samples,at,sr,accent,kitName);
+   if(pattern.hat.includes(step)&&!addSample(samples,at,sampleKit?.hat,sr,accent*.72))addHat(samples,at,sr,accent*.72,openHat&&step===15&&bar%4===3,kitName);
    if(step===10&&bar%4===3)addSnare(samples,at,sr,.22,kitName);
   }
  }
@@ -158,7 +173,7 @@ export function generateBeat({genre="hip-hop",bpm=100,bars=4,swing=0,master=0.8,
  for(let i=0;i<samples.length;i++){samples[i]=Math.tanh(samples[i]*gain);peak=Math.max(peak,Math.abs(samples[i]));}
  const masteringName=Object.prototype.hasOwnProperty.call(MASTERING_PRESETS,mastering)?mastering:"clean";
  const rendered=mixAudioTracks([{channels:[samples],sampleRate:sr,gain:1,pan:0}],{sampleRate:sr,normalize:true,maxDurationSeconds:180,effects:masteringName});
- return {blob:rendered.blob,samples,durationSeconds:duration,bpm:tempo,bars:barCount,genre,sampleRate:sr,kit:kitName,peak,variation:!!variation,humanize:humanization,channels:2,mastering:masteringName};
+ return {blob:rendered.blob,samples,durationSeconds:duration,bpm:tempo,bars:barCount,genre,sampleRate:sr,kit:kitName,peak,variation:!!variation,humanize:humanization,channels:2,mastering:masteringName,customSampleLayers:sampleLayerManifest(sampleKit)};
 }
 export const BEAT_GENRES=Object.keys(GROOVES);
 
@@ -182,10 +197,10 @@ function addSustain(buffer,start,duration,sampleRate,frequency,volume,wave="sine
  */
 export const CHORD_PROGRESSIONS=Object.freeze({emotional:[0,5,3,4],cinematic:[0,3,4,0],uplifting:[0,4,5,3],dark:[0,5,6,4],soulful:[0,3,4,3],amapiano:[0,5,3,4],classic:[0,3,5,4],tension:[0,6,5,4]});
 export const MUSIC_MOODS=Object.freeze(["emotional","cinematic","uplifting","dark","soulful","energetic","dreamy"]);
-export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key="C",scale="minor",sampleRate=44100,kit="studio",humanize=0.08,variation=true,mood="emotional",progression="emotional",patterns=null,mastering="clean"}={}){
+export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key="C",scale="minor",sampleRate=44100,kit="studio",humanize=0.08,variation=true,mood="emotional",progression="emotional",patterns=null,mastering="clean",sampleKit=null}={}){
  const tempo=clamp(bpm,50,200),maxBarDuration=240/tempo,maxBars=Math.max(4,Math.floor(80/maxBarDuration)),barCount=clamp(bars,4,Math.min(64,maxBars)),sr=clamp(sampleRate,22050,48000);
  const keyName=KEY_MIDI[key]!==undefined?key:"C",scaleName=SCALE_INTERVALS[scale]?scale:"minor",intervals=SCALE_INTERVALS[scaleName];
- const rhythm=generateBeat({genre,bpm:tempo,bars:barCount,swing,master:.68,sampleRate:sr,kit,humanize,variation,patterns,mastering:"clean"});
+ const rhythm=generateBeat({genre,bpm:tempo,bars:barCount,swing,master:.68,sampleRate:sr,kit,humanize,variation,patterns,mastering:"clean",sampleKit});
  const bass=new Float32Array(rhythm.samples.length),chords=new Float32Array(rhythm.samples.length),melody=new Float32Array(rhythm.samples.length);
  const beatSeconds=60/tempo,stepSeconds=beatSeconds/4,barSeconds=beatSeconds*4,root=KEY_MIDI[keyName];
  const progressionDegrees=CHORD_PROGRESSIONS[progression]||CHORD_PROGRESSIONS.emotional,melodySteps=[0,3,5,8,10,12,14,15],moodName=MUSIC_MOODS.includes(mood)?mood:"emotional";
@@ -222,5 +237,5 @@ export function generateArrangement({genre="hip-hop",bpm=100,bars=16,swing=0,key
  ];
  const masteringName=Object.prototype.hasOwnProperty.call(MASTERING_PRESETS,mastering)?mastering:"clean";
  const mixed=mixAudioTracks(stems.map(stem=>({channels:stem.channels,sampleRate:sr,gain:stem.gain,pan:stem.pan,playbackRate:1})),{sampleRate:sr,normalize:true,maxDurationSeconds:180,effects:masteringName});
- return {blob:mixed.blob,stems:stems.map(({id,label,blob})=>({id,label,blob})),durationSeconds:rhythm.durationSeconds,bpm:rhythm.bpm,bars:rhythm.bars,genre,key:keyName,scale:scaleName,kit:rhythm.kit,humanize:rhythm.humanize,variation:rhythm.variation,mood:moodName,progression,mastering:masteringName,sampleRate:sr,channels:2,arrangement:true};
+ return {blob:mixed.blob,stems:stems.map(({id,label,blob})=>({id,label,blob})),durationSeconds:rhythm.durationSeconds,bpm:rhythm.bpm,bars:rhythm.bars,genre,key:keyName,scale:scaleName,kit:rhythm.kit,humanize:rhythm.humanize,variation:rhythm.variation,mood:moodName,progression,mastering:masteringName,customSampleLayers:sampleLayerManifest(sampleKit),sampleRate:sr,channels:2,arrangement:true};
 }
