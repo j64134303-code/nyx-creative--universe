@@ -67,7 +67,7 @@ function readLocalGameProgress(assetId, userId) {
   }
 }
 
-export default function PlayStation({ user, projects = [], activeProjectId = "", onNavigate }) {
+export default function PlayStation({ user, projects = [], activeProjectId = "", onNavigate, onOpenGameCreation }) {
   const [games, setGames] = useState([]);
   const [projectAssets, setProjectAssets] = useState([]);
   const [releaseTarget, setReleaseTarget] = useState(null);
@@ -359,7 +359,10 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
               <Gamepad2 size={34}/>
               <h3>{releasedOnly ? "No completed releases yet" : "Your game library is waiting"}</h3>
               <p>{releasedOnly ? "Only games explicitly marked complete and released appear in this view. Prototypes are not labelled as finished games." : "Create or save a playable game in Game Creation. It will appear here automatically."}</p>
-              {onNavigate && <button type="button" onClick={() => onNavigate("games")}>Open Game Creation</button>}
+              {(onOpenGameCreation || onNavigate) && <button type="button" onClick={() => {
+                if (onOpenGameCreation) onOpenGameCreation();
+                else onNavigate("games");
+              }}>Open Game Creation</button>}
             </div>}
         </>
       )}
