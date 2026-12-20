@@ -3,7 +3,7 @@ import { saveProjectAsset, listProjectAssets, verifyProjectAudioAsset, verifySav
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { generateArrangement } from "./BeatMakerEngine";
 import { createMusicTimingPlan } from "./MusicCompositionEngine";
-import { connectSunoMcp, finishSunoMcpAuthorization, reconnectSunoMcp, disconnectSunoMcp, getSunoAccountUsage, generateSunoSong, waitForSunoSongs } from "./SunoMcpClient";
+import { connectSunoMcp, finishSunoMcpAuthorization, reconnectSunoMcp, disconnectSunoMcp, getSunoAccountUsage, generateSunoSong, waitForSunoSongs, readPendingSunoIds, savePendingSunoIds, clearPendingSunoIds } from "./SunoMcpClient";
 
 const RATE = 44100;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, Number.isFinite(Number(n)) ? Number(n) : min));
@@ -97,7 +97,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
   const [manualMode, setManualMode] = useState(false), [songParameters, setSongParameters] = useState({});
   const [sunoSession, setSunoSession] = useState(null), [sunoConnected, setSunoConnected] = useState(false);
   const [sunoUsage, setSunoUsage] = useState(null), [sunoSongs, setSunoSongs] = useState([]);
-  const [sunoPendingIds, setSunoPendingIds] = useState([]), [sunoBusy, setSunoBusy] = useState(false);
+  const [sunoPendingIds, setSunoPendingIds] = useState(() => readPendingSunoIds()), [sunoBusy, setSunoBusy] = useState(false);
   const [sunoStatus, setSunoStatus] = useState(""), [sunoError, setSunoError] = useState("");
   const sunoSessionRef = useRef(null), sunoPopupRef = useRef(null);
 
@@ -212,7 +212,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
   const disconnectSuno = async () => {
     try { await disconnectSunoMcp(sunoSessionRef.current); } catch { /* local disconnect still proceeds */ }
     sunoSessionRef.current = null; setSunoSession(null); setSunoConnected(false);
-    setSunoUsage(null); setSunoSongs([]); setSunoPendingIds([]);
+    setSunoUsage(null); setSunoSongs([]); setSunoPendingIds([]); clearPendingSunoIds();
     setSunoStatus("Suno disconnected from this NYX browser session."); setSunoError("");
   };
 
@@ -265,7 +265,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
     if (verified.metadata?.contentVerified !== true || verified.metadata?.handoffReady !== true || !verified.signedUrl) {
       throw new Error("Suno generated the song, but NYX could not verify its Project Files reference.");
     }
-    setSunoSongs(entries); setSunoPendingIds([]);
+    setSunoSongs(entries); setSunoPendingIds([]); clearPendingSunoIds();
     setSunoStatus("Suno generated " + entries.length + " playable take link(s). NYX saved and verified the references in Project Files.");
     onOperationCompleted?.({
       studioId: "music", operation: "produce_song", executionId: execution?.id,
@@ -296,7 +296,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
         durationSeconds: Number(songParameters.durationSeconds) || Math.round(minutes * 60),
         vocalGender: songParameters.vocalGender || songParameters.voiceGender
       });
-      setSunoPendingIds(result.ids || []);
+      setSunoPendingIds(result.ids || []); savePendingSunoIds(result.ids || []);
       const songs = result.songs || [];
       setSunoSongs(songs);
       const hasPlayableLink = songs.some(song => song.song_url || song.songUrl || song.url || song.audio_url);
@@ -495,11 +495,11 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       <p>Each Suno generation creates two takes and uses credits from your Suno account. NYX asks Suno to use expressive phrasing, natural dynamics and non-robotic vocal delivery.</p>
       {sunoConnected ? <>
         <p role="status">Suno connected to NYX{remainingCredits != null && Number.isFinite(remainingCredits) ? " · " + remainingCredits + " generation credits remaining" : ""}.</p>
-        <button type="button" disabled={sunoBusy || busy} onClick={generateWithSuno}>{sunoBusy ? "Generating with Suno…" : "Generate two sung takes with Suno"}</button>
+        <button type="button" disabled={sunoBusy || busy || sunoPendingIds.length > 0} onClick={generateWithSuno}>{sunoBusy ? "Generating with Suno…" : "Generate two sung takes with Suno"}</button>
         <button type="button" disabled={sunoBusy} onClick={disconnectSuno}>Disconnect Suno</button>
         {downloadCredits === 0 && <p>There are currently no Suno download credits available. NYX can save and verify the Suno song links in Project Files, but cannot copy the MP3/WAV into NYX until Suno allows a download.</p>}
       </> : <button type="button" disabled={sunoBusy} onClick={connectSuno}>{sunoBusy ? "Connecting…" : "Connect Suno to NYX"}</button>}
-      {sunoPendingIds.length > 0 && <button type="button" disabled={sunoBusy} onClick={checkSunoStatus}>Check Suno generation status</button>}
+      {sunoPendingIds.length > 0 && <button type="button" disabled={!sunoConnected || sunoBusy} onClick={checkSunoStatus}>Check Suno generation status</button>}
       {sunoSongs.map((song, index) => {
         const url = song.url || song.song_url || song.songUrl || song.audio_url;
         return url ? <p key={song.id || song.clip_id || index}><a href={url} target="_blank" rel="noreferrer">Listen to Suno take {index + 1}</a></p> : null;
@@ -508,7 +508,7 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       {sunoStatus && <p role="status">{sunoStatus}</p>}
     </section>
 
-    {!manualMode && <button type="button" disabled={busy || sunoBusy} onClick={useNativeRecording}>Use native backing and vocal recording instead</button>}
+    {!manualMode && <button type="button" disabled={busy || sunoBusy || sunoPendingIds.length > 0} onClick={useNativeRecording}>Use native backing and vocal recording instead</button>}
     {manualMode && <section className="nyx-native-song-recording" aria-label="Native song recording workflow">
       <h3>NYX native recording workflow</h3>
       <p>This route creates a backing track, records or imports your actual singing, and saves a playback-verified stereo WAV. It does not synthesize an AI singer.</p>
