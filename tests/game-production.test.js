@@ -179,6 +179,10 @@ test("creator-directed original browser 2D games bypass blueprint-only routing a
  assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
  assert.match(workspace, /const isCompleteBrowserGame=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation/);
  assert.match(workspace, /creatorDirected:true/);
+ assert.match(workspace, /const creatorBrief=String\(execution\.userMessage\|\|execution\.message\|\|execution\.request/);
+ assert.match(workspace, /const explicitBrowser2DRequest=/);
+ assert.match(workspace, /requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\)/);
+ assert.match(workspace, /requires3D:explicitBrowser2DRequest\?false/);
  assert.match(workspace, /prototypeOnly:!isCompleteBrowserGame,finishedGame:isCompleteBrowserGame/);
  assert.match(workspace, /if\(isCompleteBrowserGame&&prototypeAsset\)/);
 });
