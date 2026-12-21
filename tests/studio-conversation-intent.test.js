@@ -119,3 +119,28 @@ test("acknowledgement after a progress update continues only the active task", (
   ];
   assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history })?.intent, "continue");
 });
+
+
+test("the exact Subway Escape planning response is treated as active work", () => {
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "Planning the creation of Level 1 for Subway Escape: Night Shift as described." }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history })?.intent, "continue");
+});
+
+test("a complete game brief is not sent back through generic concept intake", () => {
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "I need a bit more information. Could you share the core idea or theme for the game, including genre, setting, key mechanics or source inspiration?" }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history })?.intent, "continue");
+});
+
+test("a complete game brief continues after NYX says planning has started", () => {
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "Planning has started for Subway Escape: Night Shift Level 1." }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history })?.intent, "continue");
+});
