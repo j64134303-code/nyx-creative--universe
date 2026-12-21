@@ -92,6 +92,13 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
   const localProgressPendingRef = useRef(false);
 
   useEffect(() => {
+    if (!selected) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [selected]);
+
+  useEffect(() => {
     let alive = true;
     if (!user) {
       setGames([]);
@@ -365,14 +372,14 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
         .nyx-play-card small{color:#b9abc9}
         .nyx-play-card button,.nyx-play-actions button{border:1px solid #72539b;background:#38234e;color:#fff;border-radius:10px;padding:10px;display:flex;align-items:center;justify-content:center;gap:7px}
         .nyx-play-tag{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#d6c2ff}
-        .nyx-play-stage{position:fixed;inset:0;z-index:1000;background:#08060d;display:flex;flex-direction:column;color:#fff}
-        .nyx-play-stage header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#140d1d;border-bottom:1px solid #49365f}
-        .nyx-play-stage header strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .nyx-play-actions{display:flex;gap:7px;flex-shrink:0}
-        .nyx-play-actions button{padding:8px;background:#261735}
-        .nyx-play-frame{width:100%;height:100%;border:0;background:#050505;flex:1}
-        .nyx-play-empty{padding:22px;border:1px dashed #59466d;border-radius:14px;color:#c9bdd8;text-align:center}
-        .nyx-play-error{color:#ffb4c5;background:#28131f;padding:10px;border-radius:10px;margin:10px 0}
+        .nyx-play-stage{position:fixed;inset:0;z-index:1000;width:100vw;height:100vh;height:100dvh;overflow:hidden;background:#000;color:#fff;isolation:isolate}
+        .nyx-play-stage header{position:absolute;z-index:4;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 9px) max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));background:linear-gradient(180deg,rgba(8,5,15,.82),rgba(8,5,15,.28),transparent);border:0;pointer-events:none}
+        .nyx-play-stage header strong{max-width:45vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 5px #000}
+        .nyx-play-actions{display:flex;gap:7px;flex-shrink:0;pointer-events:auto}
+        .nyx-play-actions button{padding:8px 10px;background:rgba(27,17,42,.78);border-color:#8065a5;backdrop-filter:blur(10px)}
+        .nyx-play-frame{position:absolute;inset:0;display:block;width:100%;height:100%;height:100dvh;border:0;background:#000}
+        .nyx-play-stage .nyx-play-empty,.nyx-play-stage .nyx-play-error{position:absolute;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 32px));margin:0;padding:18px;border:1px solid #59466d;border-radius:14px;color:#f5efff;background:rgba(18,12,29,.94);text-align:center;box-shadow:0 15px 50px #0009}
+        .nyx-play-stage .nyx-play-error[role="status"]{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);transform:translateX(-50%);font-size:12px;pointer-events:none}
         .nyx-release-overlay{position:fixed;inset:0;z-index:1100;background:rgba(5,3,9,.88);display:grid;place-items:center;padding:16px}
         .nyx-release-panel{width:min(560px,100%);max-height:88vh;overflow:auto;background:#171020;border:1px solid #59436f;border-radius:16px;padding:18px;color:#f5efff}
         .nyx-release-panel h2{margin:0 0 8px}.nyx-release-panel p{color:#c9bdd8;line-height:1.5}
@@ -381,7 +388,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
         .nyx-release-reasons{margin:12px 0;padding:10px;background:#241622;border-radius:10px;color:#f4c2d2;font-size:12px}
         .nyx-release-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
         .nyx-release-actions button:disabled{opacity:.45;cursor:not-allowed}
-        @media(max-width:520px){.nyx-play-stage header{align-items:flex-start}.nyx-play-stage header strong{max-width:38vw}.nyx-play-actions button span{display:none}}
+        @media(max-width:520px){.nyx-play-stage header strong{max-width:28vw;font-size:12px}.nyx-play-actions{gap:5px}.nyx-play-actions button{padding:7px}.nyx-play-actions button span{display:none}}
       `}</style>
 
       <div className="nyx-play-hero">
@@ -443,17 +450,17 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
         </div>
       </div>}
 
-      {selected && <div className="nyx-play-stage" role="dialog" aria-modal="true" aria-label={"Playing " + selected.file_name}>
+      {selected && <div id="nyx-game-player" className="nyx-play-stage" role="dialog" aria-modal="true" aria-label={"Playing " + selected.file_name}>
         <header>
           <strong>{String(selected.file_name || "NYX game").replace(/\.html?$/i, "")}</strong>
           <div className="nyx-play-actions">
             <button type="button" onClick={() => setSessionKey(value => value + 1)} title="Restart game"><RotateCcw size={17}/><span>Restart</span></button>
-            <button type="button" onClick={() => document.getElementById("nyx-play-frame")?.requestFullscreen?.()} title="Fullscreen"><Maximize2 size={17}/><span>Fullscreen</span></button>
-            <button type="button" onClick={closeGame} title="Close game">Close</button>
+            <button type="button" onClick={() => document.getElementById("nyx-game-player")?.requestFullscreen?.().catch?.(() => {})} title="Enter immersive full screen"><Maximize2 size={17}/><span>Full screen</span></button>
+            <button type="button" onClick={closeGame} title="Exit game and return to library">Exit</button>
           </div>
         </header>
         {progressStatus && <div className="nyx-play-error" role="status">{progressStatus}</div>}
-        {opening && <div className="nyx-play-empty">Opening game…</div>}
+        {opening && <div className="nyx-play-empty">Loading game…</div>}
         {openError && <div className="nyx-play-error" role="alert">{openError}</div>}
         {source && <iframe id="nyx-play-frame" key={sessionKey} className="nyx-play-frame" title={"NYX game: " + selected.file_name} srcDoc={source} onLoad={restoreGameProgress} sandbox="allow-scripts allow-pointer-lock allow-forms allow-modals" allow="fullscreen; gamepad" />}
       </div>}
