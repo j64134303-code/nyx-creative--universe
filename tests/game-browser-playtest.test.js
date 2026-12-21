@@ -186,6 +186,13 @@ test("NYX investigation game saves, restores and completes a case", { skip: !chr
     await page.locator("#culprit").selectOption("mara");
     await page.locator("#motive").selectOption("blackmail");
 
+    await page.waitForFunction(() => {
+      const latest = window.__nyxProgress?.at(-1);
+      return latest?.specialistState?.mode === "investigation"
+        && latest.specialistState.interviewed?.includes("mara")
+        && latest.specialistState.culprit === "mara"
+        && latest.specialistState.motive === "blackmail";
+    });
     const saved = await page.evaluate(() => window.__nyxProgress.at(-1));
     assert.equal(saved.dimension, "2d");
     assert.equal(saved.specialistState.mode, "investigation");
