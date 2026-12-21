@@ -66,7 +66,7 @@ const GENRE_HINTS = Object.freeze([
   [/\b(fighting game|fighting duel|beat.?em.?up|brawler)\b/i, "fighting"],
   [/\b(top.?down adventure|adventure game)\b/i, "adventure"],
   [/\b(police procedural|cop game|police game|police simulator|law enforcement game|patrol officer|detective police)\b/i, "police-procedural"],
-  [/\b(police simulation|police management|run a police department|police department sim)\b/i, "police-simulation"],
+  [/\b(police department management simulation|police department management|police simulation|police management|run a police department|police department sim)\b/i, "police-simulation"],
   [/\b(serial.?killer|serial murder|killer investigation|hunt a killer)\b/i, "serial-killer-thriller"],
   [/\b(slasher horror|masked killer|stalker horror)\b/i, "slasher-horror"],
   [/\b(paranormal horror|haunted house|ghost horror|demonic horror)\b/i, "paranormal-horror"],
