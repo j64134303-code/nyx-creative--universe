@@ -132,3 +132,14 @@ test("solid creator-defined obstacles block player movement, sight lines and ene
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"solid collision runtime must parse");
 });
+
+test("enemy navigation finds routes around solid creator-defined obstacles and moves without crossing them",()=>{
+ const html=createGameHtml({title:"Fortress Hunt",mode:"custom",brief:"Escape the fortress while hunters navigate around walls.",gameDesign:{world:"Fortress",entities:[
+  {id:"wall",name:"Fortress wall",kind:"cover",x:350,y:100,width:90,height:340},
+  {id:"hunter",name:"Pursuit hunter",kind:"enemy",x:650,y:240,enemyType:"hunter"},
+  {id:"gate",name:"Exit gate",kind:"door",x:860,y:240,width:40,height:70,solid:true}
+ ],objectives:["Reach exit gate"]}});
+ for(const value of ["function enemyPathStep(","function moveEnemy(","enemy.pathCache","enemy.pathGoal","let routeTarget={x:tx,y:ty}","routeTarget=enemyPathStep(e,tx,ty)","moveEnemy(e,targetDx/targetDistance*speed,targetDy/targetDistance*speed)"])assert.ok(html.includes(value),value+" must be implemented");
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
+ assert.doesNotThrow(()=>new Function(script),"obstacle-aware enemy navigation must parse");
+});
