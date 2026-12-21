@@ -134,12 +134,16 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   if(op.operation==="test_game"){
    if(!projectId){const reason="Testing needs a saved NYX game project.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});return;}
    (async()=>{
-    setBusy(true);setError("");setStatus("Opening the latest saved playable game…");
+    setBusy(true);setError("");setStatus("Opening this production run's saved playable game…");
     try{
+     const productionRunId=String(execution.productionRunId||"");
+     if(!productionRunId)throw new Error("NYX cannot safely test a game without its production-run identity. No other saved game was substituted.");
      const assets=await listProjectAssets({projectId,studioId:"games"});
-     const savedGame=assets.filter(asset=>asset.asset_type==="document"&&(asset.metadata?.deliverableType==="playable-html5-game"||asset.metadata?.deliverableType==="playable-html5-3d-prototype"||asset.metadata?.deliverableType==="playable-html5-adaptation-prototype") )
+     const savedGame=assets.filter(asset=>asset.asset_type==="document"&&
+       String(asset.metadata?.productionRunId||"")===productionRunId&&
+       (asset.metadata?.deliverableType==="playable-html5-game"||asset.metadata?.deliverableType==="playable-html5-3d-prototype"||asset.metadata?.deliverableType==="playable-html5-adaptation-prototype"))
       .sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))[0];
-     if(!savedGame)throw new Error("No saved playable game was found in this project. Create a game first.");
+     if(!savedGame)throw new Error("No verified playable game for this production run was found in Project Files. NYX will not test a different game's file.");
      const refreshedGame=await refreshProjectAssetUrl(savedGame);
      const response=await fetch(refreshedGame.signedUrl);
      if(!response.ok)throw new Error("NYX could not reopen the saved game for testing.");
