@@ -71,13 +71,15 @@ test("NYX 2D platformer can be completed through real keyboard gameplay", { skip
       mode: "platformer",
       instructions: "Collect every coin, avoid hazards and reach the finish."
     }));
+    await page.evaluate(() => { window.__nyxProgress = []; window.addEventListener("message", event => { if (event.data?.type === "NYX_GAME_PROGRESS") window.__nyxProgress.push(event.data.payload); }); });
     const hold = async (keys, milliseconds) => {
       for (const key of keys) await page.keyboard.down(key);
       await page.waitForTimeout(milliseconds);
       for (const key of [...keys].reverse()) await page.keyboard.up(key);
     };
     const waitForCoins = async count => {
-      await page.waitForFunction(value => document.querySelector("#coinCount")?.textContent === "Coins: " + value + " / 7", count, { timeout: 3000 });
+      try { await page.waitForFunction(value => document.querySelector("#coinCount")?.textContent === "Coins: " + value + " / 7", count, { timeout: 3000 }); }
+      catch (error) { const state = await page.evaluate(() => ({ hud: document.querySelector("#coinCount")?.textContent, status: document.querySelector("#status")?.textContent, progress: window.__nyxProgress.at(-1) || null })); throw new Error(error.message + " · gameplay state: " + JSON.stringify(state)); }
     };
 
     await hold(["d"], 100);
