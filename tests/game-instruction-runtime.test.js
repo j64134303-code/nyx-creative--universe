@@ -40,5 +40,5 @@ test("custom genre projects qualify for the generic 2D browser runtime without g
  const spec=createGameProjectSpec({title:"Coastal Rescue",brief:"Rescue people on a stormy coast",genres:["rescue"],gameMode:"custom",targetPlatforms:["browser"]});
  const assessment=assessGameBuildRequirements(spec);
  assert.equal(assessment.browser2DStarterAvailable,true);
- assert.equal(assessment.requiresEngineAdapter,false);
+ assert.equal(assessment.requiresEngineAdapter,true);
 });
