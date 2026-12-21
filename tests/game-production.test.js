@@ -75,6 +75,16 @@ test("adapter-required game scaffolds never report a finished playable game", as
 });
 
 
+test("simple browser platformers are saved as finished 2D games instead of prototypes", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace,/const isCompleteBrowserGame=simpleBrowserPlatformer&&!isAdaptation&&!buildAssessment\.browser3DStarterAvailable/);
+ assert.match(workspace,/prototypeType=isCompleteBrowserGame\?"playable-html5-game"/);
+ assert.match(workspace,/prototypeOnly:!isCompleteBrowserGame,finishedGame:isCompleteBrowserGame/);
+ assert.match(workspace,/if\(isCompleteBrowserGame&&prototypeAsset\)/);
+ assert.match(workspace,/finishedGame:true/);
+});
+
 test("chat-generated game artifacts are validated before the Games Studio saves them", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
