@@ -74,3 +74,22 @@ test("Level 1 recognizes horror, police, serial-killer and experimental subgenre
     assert.match(assessment.adapterRequirements.join(" "), /specialized gameplay engine/i, genre + " must identify its missing gameplay adapter");
   }
 });
+
+test("Level 1 recognizes the expanded game universe without falsely claiming missing engines", () => {
+  const cases = [
+    ["escape-room", "Build a multi-room escape room with hidden clues and combination locks."],
+    ["role-playing", "Create a fantasy RPG with character classes, quests, inventory and leveling."],
+    ["tank-combat", "Make a tank combat game with armored vehicles and fictional missile weapons."],
+    ["alien-survival", "Create an alien survival game on a hostile planet."],
+    ["extinct-animal-world", "Build a realistic prehistoric world with extinct animals and dinosaurs."],
+    ["rescue-adventure", "Create a rescue game saving survivors after a disaster."],
+    ["villain-simulator", "Let me play as the villain and build a fictional empire."]
+  ];
+  for (const [genre, brief] of cases) {
+    const spec = createGameProjectSpec({ title: "Expanded universe", brief, targetPlatforms: ["browser"] });
+    assert.ok(spec.genres.includes(genre), genre + " must be recognized");
+    const assessment = assessGameBuildRequirements(spec);
+    assert.equal(assessment.requiresEngineAdapter, true, genre + " must not be mislabeled as a finished built-in engine");
+    assert.match(assessment.adapterRequirements.join(" "), /specialized gameplay engine/i);
+  }
+});
