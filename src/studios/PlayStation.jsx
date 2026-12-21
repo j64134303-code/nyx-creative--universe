@@ -3,7 +3,7 @@ import { listProjectAssets, refreshProjectAssetUrl, updateProjectAssetMetadata, 
 import { isPlayableGameAsset, isCompletedGameRelease } from "./PlayStationLibrary.js";
 import { createGameProgressRecord, normalizeGameProgress } from "./GameProgress.js";
 import { assessGameRelease, createGameReleaseMetadata, GAME_RELEASE_CHECKS } from "./GameReleaseGate.js";
-import { Gamepad2, Play, RotateCcw, Maximize2, Search, Trophy, MonitorPlay } from "lucide-react";
+import { Gamepad2, Play, RotateCcw, Maximize2, Search, Trophy, MonitorPlay, ArrowLeft } from "lucide-react";
 
 const localProgressKey = (assetId, userId) => "nyx-game-progress:" + String(userId || "guest") + ":" + String(assetId || "");
 const localLibraryKey = (projectId, userId) => "nyx-play-station-library:" + String(userId || "guest") + ":" + String(projectId || "");
@@ -377,6 +377,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
         .nyx-play-stage header strong{max-width:45vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 5px #000}
         .nyx-play-actions{display:flex;gap:7px;flex-shrink:0;pointer-events:auto}
         .nyx-play-actions button{padding:8px 10px;background:rgba(27,17,42,.78);border-color:#8065a5;backdrop-filter:blur(10px)}
+        .nyx-play-actions .nyx-play-back{background:rgba(42,28,62,.92);border-color:#a78bfa;min-width:76px}
         .nyx-play-frame{position:absolute;inset:0;display:block;width:100%;height:100%;height:100dvh;border:0;background:#000}
         .nyx-play-stage .nyx-play-empty,.nyx-play-stage .nyx-play-error{position:absolute;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 32px));margin:0;padding:18px;border:1px solid #59466d;border-radius:14px;color:#f5efff;background:rgba(18,12,29,.94);text-align:center;box-shadow:0 15px 50px #0009}
         .nyx-play-stage .nyx-play-error[role="status"]{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);transform:translateX(-50%);font-size:12px;pointer-events:none}
@@ -456,7 +457,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
           <div className="nyx-play-actions">
             <button type="button" onClick={() => setSessionKey(value => value + 1)} title="Restart game"><RotateCcw size={17}/><span>Restart</span></button>
             <button type="button" onClick={() => { const player = document.getElementById("nyx-game-player"); if (player?.requestFullscreen) Promise.resolve(player.requestFullscreen()).catch(() => {}); }} title="Enter immersive full screen"><Maximize2 size={17}/><span>Full screen</span></button>
-            <button type="button" onClick={closeGame} title="Exit game and return to library">Exit</button>
+            <button type="button" className="nyx-play-back" onClick={closeGame} title="Back to game library" aria-label="Exit game and return to game library"><ArrowLeft size={19}/><span>Games</span></button>
           </div>
         </header>
         {progressStatus && <div className="nyx-play-error" role="status">{progressStatus}</div>}
