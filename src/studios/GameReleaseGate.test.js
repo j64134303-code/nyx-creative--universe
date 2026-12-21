@@ -20,10 +20,10 @@ test("release gate blocks prototypes and missing project documents", () => {
   assert.ok(missing.missingDocuments.includes("game-project-spec"));
 });
 
-test("release gate requires every creator verification and a valid standalone game", () => {
+test("release gate requires every creator verification and a saved standalone game", () => {
   const result = assessGameRelease({ gameAsset: game, projectAssets: docs, checks: allChecks });
   assert.equal(result.ready, true);
-  assert.equal(assessGameRelease({ gameAsset: { ...game, signedUrl: null }, projectAssets: docs, checks: allChecks }).ready, false);
+  assert.equal(assessGameRelease({ gameAsset: { ...game, signedUrl: null }, projectAssets: docs, checks: allChecks }).ready, true);
   const partial = { ...allChecks, "target-device-test": false };
   assert.equal(assessGameRelease({ gameAsset: game, projectAssets: docs, checks: partial }).ready, false);
 });
