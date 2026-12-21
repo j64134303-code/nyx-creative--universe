@@ -7,7 +7,7 @@ test("specialist genres are exposed as selectable playable game modes", () => {
   for (const id of ["racing", "puzzle", "tower-defense", "stealth", "tactical", "rhythm", "investigation", "horror"]) {
     assert.ok(GAME_MODES.some(mode => mode.id === id), "missing playable mode " + id);
   }
-  assert.equal(SPECIALIZED_GAME_MODES.length, 11);
+  assert.equal(SPECIALIZED_GAME_MODES.length, 12);
 });
 
 test("racing mode exports a standalone driving game with steering, acceleration and lap scoring", () => {
