@@ -5,9 +5,29 @@ import { createGameProjectSpec, buildGamePublishingPlan } from "../src/studios/G
 import { planGameStreamTopology } from "../src/studios/GameLiveStreaming.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGameHtml, buildGameFile, GAME_MODES, resolveGameEngineMode } from "../src/studios/GameStudioEngine.js";
+import { createGameHtml, buildGameFile, GAME_MODES, resolveGameEngineMode } from "../src/studios/GameStudioEngine.js";\nimport { createSolvablePuzzleTiles } from "../src/studios/GameGenrePlayableEngines.js";
 import { createGameSimulation } from "../src/studios/GameAdvancedSystems.js";
 import { createGameRuntime, buildGameRuntimeScript } from "../src/studios/GameRuntimeSystems.js";
+
+test("sliding puzzle shuffles only through legal moves, so every generated board is solvable", () => {
+  const samples = [0, 0.17, 0.33, 0.51, 0.72, 0.94];
+  for (const sample of samples) {
+    const tiles = createSolvablePuzzleTiles(() => sample, 160);
+    assert.equal(tiles.length, 16);
+    assert.deepEqual(tiles.map(tile => tile.v).sort((a, b) => a - b), Array.from({ length: 16 }, (_, index) => index));
+    const positions = new Map(tiles.map((tile, index) => [tile.v, index]));
+    let inversions = 0;
+    const numbered = tiles.filter(tile => tile.v !== 0).map(tile => tile.v);
+    for (let i = 0; i < numbered.length; i += 1) {
+      for (let j = i + 1; j < numbered.length; j += 1) if (numbered[i] > numbered[j]) inversions += 1;
+    }
+    const blankRowFromBottom = 4 - Math.floor(positions.get(0) / 4);
+    assert.equal((inversions + blankRowFromBottom) % 2, 1, "4x4 puzzle parity must match the solved board");
+  }
+  const html = createGameHtml({ mode: "puzzle" });
+  assert.match(html, /objects=shufflePuzzleTiles\(\)/);
+  assert.match(html, /const shufflePuzzleTiles=function createSolvablePuzzleTiles/);
+});
 
 test("game engine exports a playable standalone HTML5 canvas game", async () => {
   const html=createGameHtml({title:"NYX Adventure",mode:"topdown",instructions:"Explore the world"});
