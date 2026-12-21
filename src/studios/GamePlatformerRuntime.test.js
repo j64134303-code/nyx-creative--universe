@@ -30,3 +30,10 @@ test("platformer restarts its game state and reports progress to NYX", () => {
   assert.match(html, /addEventListener\("click",reset\)/);
   assert.match(html, /NYX_GAME_PROGRESS/);
 });
+
+
+test("platformer finish trigger is wide enough to register a completed run after the flag", () => {
+  const html = createGameHtml({ title: "Coin Quest", mode: "platformer" });
+  assert.match(html, /finishTrigger=\{x:890,y:402,w:70,h:98\}/);
+  assert.match(html, /overlap\(player,finishTrigger\)/);
+});
