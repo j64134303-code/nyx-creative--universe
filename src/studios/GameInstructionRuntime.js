@@ -55,13 +55,13 @@ function enemyPathStep(enemy,targetX,targetY){
  const cell=32,cols=30,rows=17,toCell=(x,y)=>({c:clamp(Math.floor(x/cell),0,cols-1),r:clamp(Math.floor(y/cell),0,rows-1)}),start=toCell(enemy.x+enemy.w/2,enemy.y+enemy.h/2),goal=toCell(targetX,targetY),goalKey=goal.r*cols+goal.c;
  if(!enemy.pathCache||frame-(enemy.pathFrame||0)>12||enemy.pathGoal!==goalKey){
   const startKey=start.r*cols+start.c,parent=new Int32Array(cols*rows);parent.fill(-1);const queue=[startKey];parent[startKey]=startKey;let found=-1;
-  for(let q=0;q<queue.length;q++){const key=queue[q],c=key%cols,r=Math.floor(key/cols);if(key===goalKey||Math.abs(c-goal.c)<=1&&Math.abs(r-goal.r)<=1){found=key;break;}
+  for(let q=0;q<queue.length;q++){const key=queue[q],c=key%cols,r=Math.floor(key/cols);if(key===goalKey){found=key;break;}
    for(const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const nc=c+dc,nr=r+dr;if(nc<0||nc>=cols||nr<0||nr>=rows)continue;const next=nr*cols+nc;if(parent[next]!==-1)continue;const px=nc*cell+cell/2,py=nr*cell+cell/2;if(next!==goalKey&&!canOccupy(px,py,Math.max(enemy.w,enemy.h)*.38,enemy))continue;if(dc&&dr&&(!canOccupy((c+dc)*cell+cell/2,r*cell+cell/2,Math.max(enemy.w,enemy.h)*.38,enemy)||!canOccupy(c*cell+cell/2,(r+dr)*cell+cell/2,Math.max(enemy.w,enemy.h)*.38,enemy)))continue;parent[next]=key;queue.push(next);}
   }
   const route=[];if(found>=0){let at=found;while(at!==startKey&&at!==parent[at]&&route.length<cols*rows){route.push({x:(at%cols)*cell+cell/2,y:Math.floor(at/cols)*cell+cell/2});at=parent[at];}route.reverse();}
   enemy.pathCache=route;enemy.pathFrame=frame;enemy.pathGoal=goalKey;
  }
- return enemy.pathCache?.[0]||{x:targetX,y:targetY};
+ while(enemy.pathCache?.length&&Math.hypot((enemy.x+enemy.w/2)-enemy.pathCache[0].x,(enemy.y+enemy.h/2)-enemy.pathCache[0].y)<20)enemy.pathCache.shift();return enemy.pathCache?.[0]||{x:targetX,y:targetY};
 }
 function moveEnemy(enemy,dx,dy){const nx=clamp(enemy.x+dx,0,960-enemy.w),ny=clamp(enemy.y+dy,0,540-enemy.h),r=Math.max(enemy.w,enemy.h)*.35;if(canOccupy(nx+enemy.w/2,enemy.y+enemy.h/2,r,enemy))enemy.x=nx;if(canOccupy(enemy.x+enemy.w/2,ny+enemy.h/2,r,enemy))enemy.y=ny;}
 
