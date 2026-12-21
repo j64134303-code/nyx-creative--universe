@@ -38,3 +38,9 @@ test("Coin Quest backs up movement and checkpoint progress even between coin pic
   assert.match(script, /lastProgressAt>1200/);
   assert.match(script, /playerY:player\.y/);
 });
+
+test("Restart replaces previously saved progress with a clean new game state", () => {
+  assert.match(script, /function reset\(saveProgress=false\)/);
+  assert.match(script, /if\(saveProgress\)publishProgress\(\)/);
+  assert.match(script, /addEventListener\("click",\(\)=>reset\(true\)\)/);
+});
