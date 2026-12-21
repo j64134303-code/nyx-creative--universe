@@ -76,8 +76,8 @@ export function normalizeGameProgress(input, expectedDimension = "") {
     coins: Array.isArray(input.coins) ? input.coins.slice(0, MAX_COLLECTION_ITEMS).map(item => ({ x: finite(item?.x), y: finite(item?.y), taken: item?.taken === true })) : [],
     localPlayers: Array.isArray(input.localPlayers) ? input.localPlayers.slice(0, 7).map(point).filter(Boolean) : [],
     runtimeState: normalizeRuntimeSave(input.runtimeState),
-    specialistState: isRecord(input.specialistState) ? (() => { try { return JSON.parse(JSON.stringify(input.specialistState)); } catch { return null; } })() : null
-  };
+    specialistState: isRecord(input.specialistState) ? (() => { try { return JSON.parse(JSON.stringify(input.specialistState)); } catch { return null; } })() : null,
+    campaignState: isRecord(input.campaignState) ? (() => {\n      const source = input.campaignState;\n      const levelProgress = {};\n      if (isRecord(source.levelProgress)) {\n        for (const [levelId, raw] of Object.entries(source.levelProgress)) {\n          if (!isRecord(raw)) continue;\n          levelProgress[String(levelId).slice(0, 100)] = {\n            coins: Array.isArray(raw.coins) ? raw.coins.map(item => ({ x: finite(item?.x), y: finite(item?.y), taken: item?.taken === true })) : [],\n            lives: finite(raw.lives, 3, 0, 3),\n            player: point(raw.player)\n          };\n        }\n      }\n      return {\n        activeLevelId: String(source.activeLevelId || "").slice(0, 100),\n        completedLevelIds: Array.isArray(source.completedLevelIds) ? source.completedLevelIds.map(id => String(id).slice(0, 100)) : [],\n        unlockedLevelIds: Array.isArray(source.unlockedLevelIds) ? source.unlockedLevelIds.map(id => String(id).slice(0, 100)) : [],\n        currentLevelIndex: Math.max(0, Math.floor(finite(source.currentLevelIndex, 0, 0, 1000000000))),\n        levelProgress\n      };\n    })() : null\n  };
   let serialized;
   try { serialized = JSON.stringify(progress); } catch { return null; }
   if (new TextEncoder().encode(serialized).byteLength > MAX_PROGRESS_BYTES) return null;
