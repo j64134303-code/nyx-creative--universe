@@ -271,3 +271,23 @@ test("every built-in 2D genre engine launches in Chromium with a real interactiv
     await browser.close();
   }
 });
+
+test("specialized 2D engines execute distinct player actions in Chromium without runtime errors", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.setContent(createGameHtml({ mode: "management" }));
+    await page.getByRole("button", { name: "Plant crop" }).click();
+    assert.match(await page.locator("#status").textContent(), /Crops: 1/);
+    await page.getByRole("button", { name: "Harvest" }).click();
+    assert.match(await page.locator("#status").textContent(), /Crops: 0/);
+    assert.match(await page.locator("#status").textContent(), /Coins: 13/);
+    await page.setContent(createGameHtml({ mode: "tower-defense" }));
+    await page.locator("canvas").click({ position: { x: 180, y: 180 } });
+    assert.deepEqual(errors, [], "specialized player actions must not throw browser runtime errors");
+  } finally {
+    await browser.close();
+  }
+});
