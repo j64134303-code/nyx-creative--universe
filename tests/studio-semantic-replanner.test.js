@@ -99,3 +99,16 @@ test("NYX CORE preserves semantic replacement references through structured-outp
   assert.match(core, /replaces: operation\.replaces\.trim\(\)\.slice\(0, 160\)/);
   assert.match(core, /optional failed stage key \(studioId:operation\)/);
 });
+
+
+test("semantic recovery rejects empty game operations instead of launching a duplicate default build", () => {
+  const queue = {
+    originalBrief: "Create Subway Escape: Night Shift as a fully playable 2D horror game.",
+    operations: [{ studioId: "games", operation: "create_level", parameters: { title: "Subway Escape: Night Shift" }, ledgerState: { status: "failed" } }]
+  };
+  const result = mergeStudioSemanticReplan(queue, { mode: "create", operations: [
+    { studioId: "games", operation: "create_game", parameters: {} }
+  ] });
+  assert.equal(result.operations.length, 0);
+  assert.ok(result.rejected.some(item => item.reason === "missing_creator_game_parameters"));
+});
