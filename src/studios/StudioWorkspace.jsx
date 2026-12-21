@@ -2117,9 +2117,15 @@ export default function StudioWorkspace({
         }
         let recoveredQueue = null;
         let recoveredAssets = [];
+        const activeCreatorBrief = [...messages].reverse().find(item =>
+          item?.role === "user" && typeof item.content === "string" &&
+          item.content.trim().length >= 60 &&
+          !["sending", "failed"].includes(item.metadata?.deliveryStatus)
+        )?.content?.trim() || "";
         const eligibleRunGroups = prioritizeRecoverableRunsForConversation(
           [...groupedRuns.values()].filter(runRows => hasRecoverableStudioRun(runRows)),
-          activeConversationId
+          activeConversationId,
+          activeCreatorBrief
         );
         const requestedProjectRunTitle = finalCreatorMessage.match(/[“"']([^”"']{2,100})[”"']/)?.[1]?.trim() || "";
         const projectRunResolution = resolveRecoverableProjectRun(eligibleRunGroups, requestedProjectRunTitle);
