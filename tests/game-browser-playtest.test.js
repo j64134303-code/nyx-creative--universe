@@ -160,6 +160,44 @@ test("NYX 2D platformer exposes responsive touch controls in mobile Chromium emu
 });
 
 
+
+test("NYX 2D campaign runtime loads and resumes a distinct saved Level 2", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    const campaign = {
+      version: 1, title: "The Long Journey", activeLevelId: "level-001", editingLevelId: "level-002",
+      levels: [
+        { id: "level-001", title: "The Green Valley", objective: "Find the valley crystals.", difficulty: "easy", environment: "forest", unlocked: true, completed: true },
+        { id: "level-002", title: "The Frozen Pass", objective: "Cross the frozen mountain and reach the beacon.", difficulty: "hard", environment: "snow", enemies: ["ice guardian"], mechanics: ["sliding"], unlocked: true, completed: false },
+        { id: "level-003", title: "The Volcanic Gate", objective: "Escape the volcanic gate.", difficulty: "expert", environment: "volcanic", enemies: ["lava sentinel"], unlocked: false, completed: false }
+      ]
+    };
+    await page.setContent(createGameHtml({ title: "The Long Journey", mode: "platformer", levelCampaign: campaign }));
+    assert.equal(await page.locator("#levelLabel").textContent(), "Level 1 / 3");
+    assert.match(await page.locator("#objective").textContent(), /valley crystals/i);
+    const saved = {
+      version: 1, dimension: "2d", score: 0, health: 3, frame: 30,
+      campaignState: {
+        activeLevelId: "level-002",
+        completedLevelIds: ["level-001"],
+        unlockedLevelIds: ["level-001", "level-002"],
+        currentLevelIndex: 1,
+        levelProgress: { "level-002": { coins: [], lives: 3, player: { x: 42, y: 462 } } }
+      }
+    };
+    await page.evaluate(payload => window.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*"), saved);
+    assert.equal(await page.locator("#levelLabel").textContent(), "Level 2 / 3");
+    assert.equal(await page.locator("#gameTitle").textContent(), "The Long Journey · The Frozen Pass");
+    assert.match(await page.locator("#objective").textContent(), /frozen mountain/i);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 test("NYX investigation game saves, restores and completes a case", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   try {
