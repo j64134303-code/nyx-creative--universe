@@ -4,9 +4,9 @@ export function diagnoseGameArtifact(html, errors = []) {
   const source = String(html || "");
   const issues = [];
   if (errors.includes("game_entrypoint_or_controls_missing")) {
-    const hasCanvas = /<canvas\\b/i.test(source);
-    const hasLoop = /requestAnimationFrame\\s*\\(/.test(source);
-    const hasNarrative = /id=["']choices["']/i.test(source) && /D\\.scenes/.test(source);
+    const hasCanvas = /<canvas\b/i.test(source);
+    const hasLoop = /requestAnimationFrame\s*\(/.test(source);
+    const hasNarrative = /id=["']choices["']/i.test(source) && /D\.scenes/.test(source);
     const hasInput = /(keydown|pointerdown|touchstart)/i.test(source);
     issues.push({
       code: "game_entrypoint_or_controls_missing",
@@ -45,15 +45,15 @@ function applySafeRepairs(html, diagnostics) {
   let source = String(html || "");
   const repairs = [];
   if (diagnostics.some(issue => issue.code === "game_mobile_viewport_missing") &&
-      !/<meta\\b[^>]*name=["']viewport["']/i.test(source) && /<head\\b[^>]*>/i.test(source)) {
-    source = source.replace(/<head\\b[^>]*>/i, match => match + '<meta name="viewport" content="width=device-width,initial-scale=1">');
+      !/<meta\b[^>]*name=["']viewport["']/i.test(source) && /<head\b[^>]*>/i.test(source)) {
+    source = source.replace(/<head\b[^>]*>/i, match => match + '<meta name="viewport" content="width=device-width,initial-scale=1">');
     repairs.push("inserted_mobile_viewport");
   }
   if (diagnostics.some(issue => issue.code === "game_canvas_touch_support_missing") &&
-      /<canvas\\b/i.test(source) && !/touch-action\\s*:\\s*none/i.test(source)) {
-    source = source.replace(/<canvas\\b([^>]*)>/i, (tag, attributes) => {
-      if (/\\bstyle\\s*=\\s*["']/i.test(attributes)) {
-        return tag.replace(/\\bstyle\\s*=\\s*(["'])(.*?)\\1/i, (_match, quote, style) =>
+      /<canvas\b/i.test(source) && !/touch-action\s*:\s*none/i.test(source)) {
+    source = source.replace(/<canvas\b([^>]*)>/i, (tag, attributes) => {
+      if (/\bstyle\s*=\s*["']/i.test(attributes)) {
+        return tag.replace(/\bstyle\s*=\s*(["'])(.*?)\1/i, (_match, quote, style) =>
           'style=' + quote + style + (style.trim().endsWith(";") || !style.trim() ? "" : ";") + "touch-action:none;" + quote);
       }
       return '<canvas' + attributes + ' style="touch-action:none;">';
