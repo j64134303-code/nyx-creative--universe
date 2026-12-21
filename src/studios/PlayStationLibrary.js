@@ -11,6 +11,7 @@ export const PLAYABLE_GAME_TYPES = Object.freeze([
  */
 export function isPlayableGameAsset(asset) {
   return asset?.asset_type === "document" &&
+    !asset.metadata?.supersededBy &&
     PLAYABLE_GAME_TYPES.includes(asset.metadata?.deliverableType) &&
     /\.html?$/i.test(String(asset.file_name || ""));
 }
