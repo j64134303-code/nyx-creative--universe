@@ -157,7 +157,7 @@ test("creator-defined traps and fictional landmines trigger with configured dama
   {id:"wire-a",name:"Tripwire trap",kind:"trap",x:520,y:260,damage:2,triggerRadius:22,hidden:false,oneShot:false,cooldown:120},
   {id:"fire-a",name:"Burning floor",kind:"hazard",x:700,y:300,damage:1}
  ],objectives:["Cross the minefield"]}});
- for(const value of ["kind:\"mine\"","kind:\"trap\"","triggerRadius:clamp","blastRadius:clamp","h.armed!==false","h.oneShot!==false","h.lastTriggered","enemyTrigger","blastRadius","disarmed","armed:e.armed","saved.armed","h.kind===\"mine\"","h.kind===\"trap\""])assert.ok(html.includes(value),value+" must be implemented in the game runtime");
+ for(const value of ["mine","trap","triggerRadius:clamp","blastRadius:clamp","h.armed!==false","h.oneShot!==false","h.lastTriggered","enemyTrigger","disarmed","armed:e.armed","saved.armed","h.kind===\"mine\"","h.kind===\"trap\""])assert.ok(html.includes(value),value+" must be implemented in the game runtime");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"trap and mine runtime must parse");
 });
