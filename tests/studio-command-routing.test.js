@@ -668,6 +668,14 @@ test("Audio Production accepts legacy planner effectsList and natural-language b
 });
 
 
+test("simple desktop-and-Android platformer requests use one responsive browser build and only the playable file enters the handoff queue", () => {
+  const games = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(games, /browserPlatformerRequest=explicitPlatformer[\s\S]{0,220}requestedTargetPlatforms=browserPlatformerRequest\?\["browser"\]/);
+  assert.match(games, /targetPlatforms:requestedTargetPlatforms/);
+  assert.doesNotMatch(games, /for\(const asset of assets\) await confirmStudioAssetHandoff/);
+  assert.match(games, /Register only the[\s\S]{0,220}primary playable build/);
+});
+
 test("Games reports every invalid or unsaved assigned operation as failed instead of leaving the queue dispatched", async () => {
   const games = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
   assert.match(games, /Games Studio did not receive a complete game concept[\s\S]{0,240}onOperationFailed/);
