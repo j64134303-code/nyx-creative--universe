@@ -30,6 +30,23 @@ function normalizeRunTitle(value) {
  * a project title in a later project). Near-tied candidates remain ambiguous:
  * NYX must never silently resume an arbitrary project.
  */
+/**
+ * Prefer unfinished runs created in the current chat before considering
+ * other unfinished runs in the same project. This lets natural-language
+ * follow-ups such as "finish creating it" resume the game the creator is
+ * actively discussing without guessing between unrelated project runs.
+ */
+export function prioritizeRecoverableRunsForConversation(runGroups, conversationId) {
+  const groups = Array.isArray(runGroups) ? runGroups : [];
+  if (!conversationId) return groups;
+  const matching = groups.filter(rows => Array.isArray(rows) && rows.some(row =>
+    row?.conversation_id === conversationId ||
+    row?.run_conversation_id === conversationId ||
+    row?.details?.runSnapshot?.conversationId === conversationId
+  ));
+  return matching.length ? matching : groups;
+}
+
 export function resolveRecoverableProjectRun(runGroups, requestedTitle = "") {
   const requested = normalizeRunTitle(requestedTitle);
   const candidates = (Array.isArray(runGroups) ? runGroups : [])
