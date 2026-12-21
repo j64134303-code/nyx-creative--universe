@@ -524,3 +524,11 @@ test("production recovery prioritizes a requested sample revision over the earli
  assert.equal(queue.operations[0].ledgerExecutionId,revision.execution_id);
  assert.equal(queue.operations[0].parameters.sampleRevision,1);
 });
+
+
+test("recovery fetches the versioned run snapshot with the operation rows in one request", async () => {
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /operation_snapshot:details->operationSnapshot,supervisor:details->supervisor,run_snapshot:details->runSnapshot/);
+  assert.doesNotMatch(workspace, /snapshotReadError/);
+  assert.match(workspace, /row\.execution_id === snapshotSummaryRow\.execution_id && row\.run_snapshot/);
+});
