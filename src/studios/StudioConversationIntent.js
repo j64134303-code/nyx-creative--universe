@@ -13,8 +13,7 @@ export function resolveDeterministicConversationContinuation({
   activeWorkflow = {}
 } = {}) {
   const current = String(message || "").trim();
-  if (!current || activeWorkflow.hasPendingPaidApproval === true ||
-      activeWorkflow.hasPendingVideoEstimate === true) return null;
+  if (!current) return null;
 
   const normalized = current.toLowerCase().replace(/[.!?]+$/g, "").trim();
   const acknowledgement =
@@ -34,6 +33,17 @@ export function resolveDeterministicConversationContinuation({
     lastBrief = content;
   }
   if (lastBriefIndex < 0 || !lastBrief) return null;
+
+  // A stale Film approval must not block a clearly different active brief
+  // (for example, a game request entered after leaving Film production).
+  // Only preserve the approval gate when the latest substantive brief is
+  // itself asking for a video/film render.
+  const isGameBrief = /\\b(?:game|gameplay|platformer|horror|subway|level|player|enemy|guard|combat|boss|mobile controls)\\b/i.test(lastBrief);
+  const isVideoBrief = /\\b(?:video|film|short film|reel|music video|render|export)\\b/i.test(lastBrief);
+  if (!isGameBrief && (
+    activeWorkflow.hasPendingPaidApproval === true ||
+    activeWorkflow.hasPendingVideoEstimate === true
+  ) && isVideoBrief) return null;
 
   // There must be a response after the brief. If the creator supplied the
   // brief as the current message, it is a new request, not a continuation.
