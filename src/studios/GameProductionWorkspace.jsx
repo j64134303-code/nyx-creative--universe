@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
-import { listProjectAssets, saveProjectAsset } from "./ProjectAssets";
+import { listProjectAssets, refreshProjectAssetUrl, saveProjectAsset } from "./ProjectAssets";
 import { buildGameFile, createGameHtml, GAME_MODES } from "./GameStudioEngine";
 import { createGame3DHtml, buildGame3DFile } from "./Game3DEngine.js";
 import { createGameSceneBlueprint, GAME_3D_OBJECT_LIBRARY, addGameSceneObject, updateGameSceneObject, removeGameSceneObject } from "./GameSceneBuilder.js";
@@ -130,10 +130,11 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
     setBusy(true);setError("");setStatus("Opening the latest saved playable game…");
     try{
      const assets=await listProjectAssets({projectId,studioId:"games"});
-     const savedGame=assets.filter(asset=>asset.asset_type==="document"&&(asset.metadata?.deliverableType==="playable-html5-game"||asset.metadata?.deliverableType==="playable-html5-3d-prototype"||asset.metadata?.deliverableType==="playable-html5-adaptation-prototype")&&asset.signedUrl)
+     const savedGame=assets.filter(asset=>asset.asset_type==="document"&&(asset.metadata?.deliverableType==="playable-html5-game"||asset.metadata?.deliverableType==="playable-html5-3d-prototype"||asset.metadata?.deliverableType==="playable-html5-adaptation-prototype") )
       .sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))[0];
      if(!savedGame)throw new Error("No saved playable game was found in this project. Create a game first.");
-     const response=await fetch(savedGame.signedUrl);
+     const refreshedGame=await refreshProjectAssetUrl(savedGame);
+     const response=await fetch(refreshedGame.signedUrl);
      if(!response.ok)throw new Error("NYX could not reopen the saved game for testing.");
      const source=await response.text();
      const normalizedSource=source.trim().toLowerCase();
