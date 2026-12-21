@@ -190,7 +190,7 @@ test("creator-designed planes, trains and marine squads are inferred and playabl
  assert.ok(inferred.entities.some(e=>e.kind==="vehicle"&&/train/i.test(e.name)));
  assert.ok(inferred.entities.some(e=>e.kind==="enemy"&&/marine/i.test(e.name)));
  const html=createGameHtml({title:"Sky Rail Rescue",mode:"custom",brief:"Board the rescue plane and reach the train.",gameDesign:{world:"Coastal airfield",entities:design.entities,objectives:["Board rescue plane"]}});
- for(const value of ["vehicleType","vehicleSpeed","Boarded ","Exited ","activeVehicle","driven.vehicleSpeed","kind===\\"vehicle\\""])assert.ok(html.includes(value),value+" must be supported by the playable runtime");
+  for(const value of ["vehicleType","vehicleSpeed","Boarded ","Exited ","activeVehicle","driven.vehicleSpeed",'kind==="vehicle"'])assert.ok(html.includes(value),value+" must be supported by the playable runtime");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"vehicle and marine runtime must parse");
 });
