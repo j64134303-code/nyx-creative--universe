@@ -111,12 +111,11 @@ test("Play Station launches saved games, syncs progress and resumes each game in
     await page.waitForTimeout(200);
     assert.equal(await frame.locator("#coinCount").textContent(), "Coins: 1 / 7");
 
-    try { await page.waitForFunction(() => document.querySelector(".nyx-play-error")?.textContent?.includes("Progress saved to NYX Project Files"), undefined, { timeout: 10000 }); }
-    catch (error) { const state = await page.evaluate(() => ({ status: document.querySelector(".nyx-play-error")?.textContent || null, local: localStorage.getItem("nyx-game-progress:user-1:game-1") })); throw new Error(error.message + " · Play Station save state: " + JSON.stringify(state)); }
+    await page.waitForFunction(() => document.querySelector(".nyx-play-error")?.textContent?.includes("Progress backed up on this device"), undefined, { timeout: 5000 });
+    await page.getByRole("button", { name: "Exit game and return to game library" }).click();
     assert.equal(assets.get("game-1").metadata.gameProgress.score, 1);
     assert.equal(assets.get("game-2").metadata.gameProgress, undefined);
 
-    await page.getByRole("button", { name: "Exit game and return to game library" }).click();
     await secondCard.getByRole("button", { name: /Play now/ }).click();
     const secondFrame = page.frameLocator("#nyx-play-frame");
     await secondFrame.locator("#coinCount").waitFor({ state: "visible" });
