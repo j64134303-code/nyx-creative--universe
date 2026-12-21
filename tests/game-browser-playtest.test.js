@@ -113,9 +113,7 @@ test("NYX 2D platformer can be completed through real keyboard gameplay", { skip
     await page.waitForTimeout(150);
     await hold(["d"], 250);
     await waitForCoins(7);
-    const savedPlayerX = await page.evaluate(() => window.__nyxProgress.at(-1)?.player?.x ?? 840);
-    const finishFrames = Math.max(1, Math.round((902 - savedPlayerX) / 4.8));
-    await holdFrames("d", finishFrames);
+    await hold(["d"], 150);
     await page.waitForTimeout(800);
     try { await page.waitForFunction(() => /LEVEL COMPLETE/i.test(document.querySelector("#status")?.textContent || ""), undefined, { timeout: 5000 }); }
     catch (error) { const state = await page.evaluate(() => ({ hud: document.querySelector("#coinCount")?.textContent, status: document.querySelector("#status")?.textContent, player: window.__nyxProgress.at(-1)?.player || null, progress: window.__nyxProgress.at(-1) || null })); throw new Error(error.message + " · finish state: " + JSON.stringify(state)); }
