@@ -103,11 +103,11 @@ test("creator-directed horror and escape-room browser games do not request a mis
     title: "Subway Escape: Night Shift",
     brief: "Create a 2D horror game in an abandoned subway with dark tunnels, a brass key, a hostile guard defending a locked emergency exit, combat and save/resume.",
     genres: ["horror"],
-    gameMode: "horror",
+    gameMode: "custom",
     platforms: ["browser"]
   });
   const assessment = assessGameBuildRequirements(horror);
-  assert.equal(horror.gameMode, "horror");
+  assert.equal(horror.gameMode, "custom");
   assert.equal(assessment.browser2DStarterAvailable, true);
   assert.equal(assessment.requiresEngineAdapter, false);
   assert.deepEqual(assessment.adapterRequirements, []);
