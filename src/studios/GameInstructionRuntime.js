@@ -37,7 +37,7 @@ export function normalizeInstructionGameDesign(input={},brief=""){
  }));
  const subwayEscape=/subway escape|abandoned underground subway/i.test(String(brief)+" "+String(raw.world||raw.environment||""));
  if(subwayEscape){
-  entities=entities.filter(entity=>!(entity.kind==="goal"&&/exit/i.test(entity.name)));
+  entities=entities.filter(entity=>!(entity.kind==="goal"&&/exit/i.test(entity.name))&&!(entity.kind==="item"&&/^(key|baton|weapon)$/i.test(entity.name)));
   const ensure=(name,kind,props)=>{
    const existing=entities.find(entity=>entity.kind===kind&&entity.name.toLowerCase()===name.toLowerCase());
    if(existing){Object.assign(existing,props);return existing;}
@@ -56,7 +56,7 @@ export function normalizeInstructionGameDesign(input={},brief=""){
  return {world:safe(subwayEscape?"Abandoned underground subway station · dark tunnels · flickering lights":(raw.world||raw.environment||raw.setting||brief.slice(0,140)||"Creator-designed world"),180),
   player:safe(raw.player?.name||raw.playerName||"Player",64),playerColor:color(raw.player?.color||raw.playerColor,"#a78bfa"),
   entities,objectives:objectives.length?objectives:["Explore the world and complete its objective."],
-  mechanics,weapon:{name:safe(raw.player?.weapon?.name||raw.weapon?.name||(subwayEscape?"Service baton":"Starter weapon"),64),mode:["ranged","projectile","melee"].includes(raw.player?.weapon?.mode||raw.weapon?.mode)?(raw.player?.weapon?.mode||raw.weapon?.mode):"melee",damage:clamp(raw.player?.weapon?.damage??raw.weapon?.damage??(subwayEscape?2:1),1,50),range:clamp(raw.player?.weapon?.range??raw.weapon?.range??(subwayEscape?78:86),24,700),cooldown:clamp(raw.player?.weapon?.cooldown??raw.weapon?.cooldown??(subwayEscape?22:18),6,600),projectileSpeed:clamp(raw.player?.weapon?.projectileSpeed??raw.weapon?.projectileSpeed??7,1,24)},description:safe(raw.description||brief,1200),camera:["top-down","side","arena"].includes(raw.camera)?raw.camera:"top-down",
+  mechanics,weapon:{name:safe(raw.player?.weapon?.name||raw.weapon?.name||(subwayEscape?"Fists":"Starter weapon"),64),mode:["ranged","projectile","melee"].includes(raw.player?.weapon?.mode||raw.weapon?.mode)?(raw.player?.weapon?.mode||raw.weapon?.mode):"melee",damage:clamp(raw.player?.weapon?.damage??raw.weapon?.damage??1,1,50),range:clamp(raw.player?.weapon?.range??raw.weapon?.range??(subwayEscape?38:86),24,700),cooldown:clamp(raw.player?.weapon?.cooldown??raw.weapon?.cooldown??(subwayEscape?30:18),6,600),projectileSpeed:clamp(raw.player?.weapon?.projectileSpeed??raw.weapon?.projectileSpeed??7,1,24)},description:safe(raw.description||brief,1200),camera:["top-down","side","arena"].includes(raw.camera)?raw.camera:"top-down",
   lives:clamp(raw.lives??(subwayEscape?5:3),1,20),timeLimit:clamp(raw.timeLimit??0,0,3600),equipment:{smartGlasses:raw.equipment?.smartGlasses!==false,binocularRange:clamp(raw.equipment?.binocularRange??2,1,4),nightVision:raw.equipment?.nightVision!==false,xrayRange:clamp(raw.equipment?.xrayRange??260,40,700),scanDuration:clamp(raw.equipment?.scanDuration??180,30,900),scanCooldown:clamp(raw.equipment?.scanCooldown??420,60,1800)}};
 }
 export function createInstructionDrivenGameHtml({title="NYX Original Game",instructions="",brief="",gameDesign={},levelCampaign=null}={}){
