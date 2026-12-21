@@ -310,12 +310,12 @@ export function createGameProjectSpec(input = {}) {
   const multiplayer = capabilities.multiplayer;
   const requestedLocalPlayerCount = normalizeGameLocalPlayerCount(input.localPlayerCount ?? input.localPlayers ?? 1);
   const localPlayerCount = inferredMode === "board" ? Math.min(2, requestedLocalPlayerCount) : requestedLocalPlayerCount;
-  const realismRequested = /\\b(realistic|photorealistic|photo.?real|lifelike|true.?to.?life|cinematic realism)\\b/i.test([brief, input.artDirection, input.artStyle].filter(Boolean).join(" "));
+  const realismRequested = /\b(realistic|photorealistic|photo.?real|lifelike|true.?to.?life|cinematic realism)\b/i.test([brief, input.artDirection, input.artStyle].filter(Boolean).join(" "));
   const visualFidelity = {
     target: realismRequested ? "realistic" : "creator-directed",
     characterRequirements: realismRequested ? ["consistent character proportions", "detailed faces and expressions", "anatomically coherent movement", "skeletal animation and retargeting"] : ["consistent character identity", "readable silhouettes", "genre-appropriate animation"],
     worldRequirements: realismRequested ? ["physically based materials", "believable lighting and shadows", "detailed environments and terrain", "weather and atmospheric effects", "scale-consistent props"] : ["coherent environment art", "consistent materials and lighting", "clear interactive landmarks"],
-    creatureRequirements: /\\b(extinct animal|prehistoric|dinosaur|creature|alien|wildlife)\\b/i.test(brief) ? ["species-specific anatomy and proportions", "distinct locomotion and behavior", "habitat-appropriate animation", "reference-checked visual design"] : [],
+    creatureRequirements: /\b(extinct animal|prehistoric|dinosaur|creature|alien|wildlife)\b/i.test(brief) ? ["species-specific anatomy and proportions", "distinct locomotion and behavior", "habitat-appropriate animation", "reference-checked visual design"] : [],
     qualityTarget: realismRequested ? "high" : "adaptive",
     verificationRequired: ["asset consistency", "animation review", "lighting review", "mobile performance budget"]
   };
