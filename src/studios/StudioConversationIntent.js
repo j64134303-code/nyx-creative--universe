@@ -52,16 +52,26 @@ export function resolveDeterministicConversationContinuation({
   const lastAssistantReply = assistantReplies.at(-1);
   if (!lastAssistantReply) return null;
   const assistantText = String(lastAssistantReply.content || "").trim();
-  // Do not treat "Ok" as execution approval when NYX is still asking for
-  // missing details, preferences, a choice, or explicit confirmation.
+  // A complete game brief must not be sent back through generic intake just
+  // because the planner asks for a "core idea", genre, setting or key features
+  // that the creator has already supplied.
+  const completeGameBrief =
+    /\b(?:game|gameplay)\b/i.test(lastBrief) &&
+    /\b(?:horror|platformer|adventure|puzzle|rpg|simulation|action)\b/i.test(lastBrief) &&
+    /\b(?:level|stage|world|station|forest|city|dungeon|subway|space)\b/i.test(lastBrief) &&
+    /\b(?:mobile|android|keyboard|controls|health|combat|enemy|guard|save|resume|objective|mission)\b/i.test(lastBrief) &&
+    /\b(?:create|build|make|develop)\b/i.test(lastBrief);
   const assistantAskedToProceed = /\b(?:shall i|should i|would you like me to|do you want me to)\b[\s\S]{0,70}\b(?:proceed|continue|start|build|create|finish|resume)\b/i.test(assistantText);
-  const assistantAskedForDetails = /\b(?:which|what kind|what type|tell me|please specify|could you|choose|select|what would you like|what do you want)\b/i.test(assistantText) ||
+  const genericBriefIntakeQuestion = /\b(?:core idea|theme|genre|setting|key mechanics|source inspiration|target platform|brief description|game concept)\b/i.test(assistantText);
+  const assistantAskedForDetails = /\b(?:which|what kind|what type|tell me|please specify|could you|choose|select|what would you like|what do you want|provide more details|share more details)\b/i.test(assistantText) ||
     (assistantText.endsWith("?") && !assistantAskedToProceed);
-  if (assistantAskedForDetails && acknowledgement) return null;
+  if (assistantAskedForDetails && acknowledgement &&
+      !(completeGameBrief && genericBriefIntakeQuestion)) return null;
 
   const genericAcknowledgement = /^(?:ok|okay|yes please)$/i.test(normalized);
-  const assistantIndicatesWork = /\b(?:planning (?:has )?started|work(?:ing)? (?:has )?started|production (?:has )?started|i(?:'m| am) working on|i(?:'ll| will) continue|continuing the existing|resuming the saved|resuming your|the next stage|run is underway|production is underway|i have started)\b/i.test(assistantText);
-  if (genericAcknowledgement && !assistantIndicatesWork && !assistantAskedToProceed) return null;
+  const assistantIndicatesWork = /\b(?:planning (?:has )?started|planning the creation|planning level|work(?:ing)? (?:has )?started|production (?:has )?started|i(?:'m| am) working on|i(?:'ll| will) continue|continuing the existing|resuming the saved|resuming your|the next stage|run is underway|production is underway|i have started)\b/i.test(assistantText);
+  if (genericAcknowledgement && !assistantIndicatesWork && !assistantAskedToProceed &&
+      !(completeGameBrief && genericBriefIntakeQuestion)) return null;
 
   if (statusQuestion) {
     return {
