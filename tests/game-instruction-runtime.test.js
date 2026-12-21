@@ -79,7 +79,7 @@ test("creator-defined investigation and puzzle mechanics implement inventory, ev
   {id:"archive",name:"Archive door",kind:"door",x:420,y:120,requiresItem:"Brass key"},
   {id:"laser",name:"Security laser",kind:"hazard",x:520,y:120,damage:2}
  ],objectives:["Collect the key","Open the archive"]}});
- for(const value of ["inventory=new Set()","evidence=new Set()","Night witness","I saw the archivist","Locked: requires ","Brass key","linkedTo",'kind===\"hazard\"',"inventory:[...inventory]","evidence:[...evidence]"])assert.ok(html.includes(value),value+" must be implemented");
+ for(const value of ["inventory=new Set()","evidence=new Set()","Night witness","I saw the archivist","Locked: requires ","Brass key","linkedTo",'h.kind!==\"hazard\"',"inventory:[...inventory]","evidence:[...evidence]"])assert.ok(html.includes(value),value+" must be implemented");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"investigation and puzzle runtime must parse");
 });
