@@ -79,7 +79,7 @@ test("adapter-required game scaffolds never report a finished playable game", as
 test("simple browser platformers are saved as finished 2D games instead of prototypes", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace,/const isCompleteBrowserGame=simpleBrowserPlatformer&&!isAdaptation&&!buildAssessment\.browser3DStarterAvailable/);
+ assert.match(workspace,/const isCompleteBrowserGame=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation&&!buildAssessment\.browser3DStarterAvailable/);
  assert.match(workspace,/prototypeType=isCompleteBrowserGame\?"playable-html5-game"/);
  assert.match(workspace,/prototypeOnly:!isCompleteBrowserGame,finishedGame:isCompleteBrowserGame/);
  assert.match(workspace,/if\(isCompleteBrowserGame&&prototypeAsset\)/);
@@ -163,6 +163,7 @@ test("NYX game self-repair refuses to invent missing gameplay and reports why th
 });
 
 test("creator-directed original browser 2D games bypass blueprint-only routing and save as playable games", async () => {
+ const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
  assert.match(workspace, /const isCompleteBrowserGame=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation/);
