@@ -23,7 +23,7 @@ export const GAME_GENRES = Object.freeze([...new Set([
   "strategy", "city-builder", "sandbox", "platformer", "puzzle", "rhythm", "music",
   "interactive-drama", "episodic-series", "visual-novel", "educational", "party",
   "multiplayer-social", "cooperative", "mystery", "detective", "thriller", "investigation", "life-simulation",
-  "farming", "management", "flight", "space", "fighting", "tower-defense", "police-procedural", "police-simulation", "serial-killer-thriller", "slasher-horror", "paranormal-horror", "psychological-horror", "survival-horror", "cosmic-horror", "found-footage-horror", "analog-horror", "asymmetric-horror", "escape-room", "immersive-sim", "experimental", "surreal-experimental", "time-loop", "nonlinear-narrative", "custom", "creative-adaptation-and-imagination", ...GAME_GENRE_CATALOG
+  "farming", "management", "flight", "space", "fighting", "tower-defense", "escape-room", "role-playing", "tank-combat", "alien-survival", "extinct-animal-world", "rescue-adventure", "villain-simulator", "police-procedural", "police-simulation", "serial-killer-thriller", "slasher-horror", "paranormal-horror", "psychological-horror", "survival-horror", "cosmic-horror", "found-footage-horror", "analog-horror", "asymmetric-horror", "escape-room", "immersive-sim", "experimental", "surreal-experimental", "time-loop", "nonlinear-narrative", "custom", "creative-adaptation-and-imagination", ...GAME_GENRE_CATALOG
 ])]);
 
 export const SUPPORTED_BROWSER_2D_MODES = Object.freeze(["collect", "runner", "topdown", "platformer", "shooter", "survival", ...SPECIALIZED_GAME_MODE_IDS]);
@@ -84,7 +84,14 @@ const GENRE_HINTS = Object.freeze([
   [/\b(found.?footage horror)\b/i, "found-footage-horror"],
   [/\b(analog horror)\b/i, "analog-horror"],
   [/\b(asymmetric horror|one versus many horror)\b/i, "asymmetric-horror"],
-  [/\b(escape room|escape-room game)\b/i, "escape-room"],
+  [/\b(escape room|escape-room game|trapped room|escape the facility)\b/i, "escape-room"],
+  [/\b(rpg|role.?playing game|action rpg|jrpg|mmorpg|level.?up|character class|questing)\b/i, "role-playing"],
+  [/\b(tank game|tank battle|tank combat|armored vehicle combat|armoured vehicle combat)\b/i, "tank-combat"],
+  [/\b(missile game|missile combat|rocket combat|artillery game|grenade combat)\b/i, "tank-combat"],
+  [/\b(alien invasion|alien survival|extraterrestrial survival|xenomorph)\b/i, "alien-survival"],
+  [/\b(dinosaur survival|extinct animal|prehistoric survival|ice age animals|prehistoric creatures)\b/i, "extinct-animal-world"],
+  [/\b(rescue mission|rescue people|saving survivors|disaster rescue|rescue adventure)\b/i, "rescue-adventure"],
+  [/\b(play as the villain|villain simulator|villain game|be the antagonist|evil overlord)\b/i, "villain-simulator"],
   [/\b(time loop|time-loop game|repeat the same day)\b/i, "time-loop"],
   [/\b(surreal experimental|experimental game|weird experimental game|nontraditional game)\b/i, "surreal-experimental"],
   [/\b(non.?linear narrative|branching narrative)\b/i, "nonlinear-narrative"],
