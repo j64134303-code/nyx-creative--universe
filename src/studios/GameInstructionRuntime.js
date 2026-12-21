@@ -2,9 +2,29 @@ const safe=(value,max=180)=>String(value??"").replace(/[\u0000-\u001f<>]/g," ").
 const list=(value)=>Array.isArray(value)?value:[];
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,Number.isFinite(Number(n))?Number(n):min));
 const color=(value,fallback)=>/^#[0-9a-f]{6}$/i.test(String(value||""))?value:fallback;
+function inferBriefEntities(brief=""){
+ const rules=[
+  ["enemy",/\b(guard|monster|zombie|alien|creature|killer|bandit|soldier|robot|wolf|shark|dinosaur|predator)s?\b/gi],
+  ["item",/\b(key|keys|file|files|clue|clues|weapon|weapons|ammo|medicine|fuel|artifact|treasure|flare|evidence|coin|coins|map|tool)s?\b/gi],
+  ["goal",/\b(exit|gate|portal|rescue boat|safe house|base|checkpoint|finish line|escape pod)s?\b/gi],
+  ["npc",/\b(survivor|witness|villager|civilian|doctor|prisoner|captain|child|person)s?\b/gi],
+  ["hazard",/\b(trap|fire|lava|mine|laser|spikes|storm|toxic gas|waterfall)s?\b/gi]
+ ];
+ const entities=[],seen=new Set();
+ for(const [kind,re] of rules)for(const match of String(brief).matchAll(re)){
+  const name=match[0].replace(/s$/i,""),key=kind+":"+name.toLowerCase();if(seen.has(key))continue;seen.add(key);
+  const i=entities.length;entities.push({id:"brief-"+i,name:name[0].toUpperCase()+name.slice(1),kind,x:110+(i%6)*145,y:100+Math.floor(i/6)*170});
+ }
+ return entities;
+}
+function inferBriefObjectives(brief=""){
+ const matches=[...String(brief).matchAll(/\b(collect|find|rescue|unlock|escape|investigate|defeat|protect|deliver|reach|repair|recover|survive|discover|activate|disable|destroy|build|explore|question|inspect)\b[^.!?;]{0,90}/gi)];
+ return matches.map(match=>match[0].trim()).slice(0,12);
+}
 export function normalizeInstructionGameDesign(input={},brief=""){
  const raw=input.gameDesign||input.design||input.worldDesign||input;
- const entities=list(raw.entities||raw.objects||raw.props).slice(0,160).map((item,i)=>({
+ const sourceEntities=list(raw.entities||raw.objects||raw.props);
+ const entities=(sourceEntities.length?sourceEntities:inferBriefEntities(brief)).slice(0,160).map((item,i)=>({
   id:safe(item.id||"entity-"+i,64)||"entity-"+i,name:safe(item.name||item.label||item.type||"Object",64),
   kind:["enemy","item","goal","hazard","npc","door","switch","cover","decoration"].includes(item.kind||item.type)?(item.kind||item.type):"decoration",
   x:clamp(item.x??(100+(i%8)*100),20,940),y:clamp(item.y??(110+Math.floor(i/8)*75),60,500),
@@ -12,7 +32,8 @@ export function normalizeInstructionGameDesign(input={},brief=""){
   color:color(item.color,item.kind==="enemy"?"#e45b73":item.kind==="item"?"#f2c14e":item.kind==="goal"?"#55d6a5":"#8a769f"),
   interaction:safe(item.interaction||item.action||"",120),solid:item.solid===true
  }));
- const objectives=list(raw.objectives||raw.missions).map((v,i)=>safe(typeof v==="string"?v:v?.description||v?.title||"Objective "+(i+1),180)).filter(Boolean).slice(0,12);
+ const suppliedObjectives=list(raw.objectives||raw.missions);
+ const objectives=(suppliedObjectives.length?suppliedObjectives.map((v,i)=>safe(typeof v==="string"?v:v?.description||v?.title||"Objective "+(i+1),180)).filter(Boolean):inferBriefObjectives(brief)).slice(0,12);
  const mechanics=list(raw.mechanics||raw.coreMechanics).map(v=>safe(v,100)).filter(Boolean).slice(0,20);
  return {world:safe(raw.world||raw.environment||raw.setting||brief.slice(0,140)||"Creator-designed world",180),
   player:safe(raw.player?.name||raw.playerName||"Player",64),playerColor:color(raw.player?.color||raw.playerColor,"#a78bfa"),
