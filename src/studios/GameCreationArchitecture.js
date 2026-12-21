@@ -111,7 +111,7 @@ const GENRE_HINTS = Object.freeze([
   [/\b(shoot|shooter|gunfight|firefight|combat|battle|weapon)\b/i, "shooter"],
   [/\b(surviv|zombie|monster|creature|horror|escape|last.?one)\b/i, "survival"],
   [/\b(rac(e|ing)|drift|cars?|motorbike|vehicles?)\b/i, "racing"],
-  [/\b(role.?play|rpg|level.?up|quest|loot|class system)\b/i, "role-playing"],
+  [/\b(role.?play|rpg|level.?up|loot|class system|quest system|questing)\b/i, "role-playing"],
   [/\b(strategy|tactics|tower defense|base building|manage an empire)\b/i, "strategy"],
   [/\b(sport|football|soccer|basketball|tennis|cricket)\b/i, "sports"],
   [/\b(flight|pilot|aircraft|space|spaceship|planet)\b/i, "simulation"],
