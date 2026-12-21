@@ -160,17 +160,18 @@ test("NYX 2D platformer exposes responsive touch controls in mobile Chromium emu
 });
 
 
-test("NYX investigation game saves and restores collected evidence, visits, interviews and final deduction", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+test("NYX investigation game saves, restores and completes a case", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     const pageErrors = [];
     page.on("pageerror", error => pageErrors.push(error.message));
-    await page.setContent(createGameHtml({
+    const loadCase = async () => page.setContent(createGameHtml({
       title: "NYX Investigation Save Test",
       mode: "investigation",
       instructions: "Collect evidence, interview suspects and solve the case."
     }));
+    await loadCase();
     await page.evaluate(() => {
       window.__nyxProgress = [];
       window.addEventListener("message", event => {
@@ -180,7 +181,7 @@ test("NYX investigation game saves and restores collected evidence, visits, inte
 
     await page.getByRole("button", { name: "Collect evidence" }).first().click();
     await page.getByRole("button", { name: "The Forensics Room" }).click();
-    await page.getByRole("button", { name: "Collect evidence" }).first().click();
+    await page.getByRole("button", { name: "Collect evidence" }).nth(1).click();
     await page.getByRole("button", { name: "Question suspect" }).first().click();
     await page.locator("#culprit").selectOption("mara");
     await page.locator("#motive").selectOption("blackmail");
@@ -188,12 +189,13 @@ test("NYX investigation game saves and restores collected evidence, visits, inte
     const saved = await page.evaluate(() => window.__nyxProgress.at(-1));
     assert.equal(saved.dimension, "2d");
     assert.equal(saved.specialistState.mode, "investigation");
-    assert.deepEqual(new Set(saved.specialistState.found), new Set(["broken-watch", "ink"]));
+    assert.deepEqual(new Set(saved.specialistState.found), new Set(["broken-watch", "fiber"]));
     assert.deepEqual(new Set(saved.specialistState.visited), new Set(["crime", "lab"]));
     assert.deepEqual(saved.specialistState.interviewed, ["mara"]);
     assert.equal(saved.specialistState.culprit, "mara");
     assert.equal(saved.specialistState.motive, "blackmail");
 
+    await loadCase();
     await page.evaluate(payload => window.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*"), saved);
     assert.equal(await page.locator("#progress").textContent(), "2 / 7 clues");
     assert.equal(await page.locator("#locationText").textContent(), "The first tests are ready. Small details are beginning to contradict the witnesses.");
@@ -202,19 +204,22 @@ test("NYX investigation game saves and restores collected evidence, visits, inte
     assert.equal(await page.locator("#culprit").inputValue(), "mara");
     assert.equal(await page.locator("#motive").inputValue(), "blackmail");
 
-    const completed = {
-      ...saved,
-      ended: true,
-      won: true,
-      specialistState: {
-        ...saved.specialistState,
-        ended: true,
-        solved: true,
-        ending: "CASE SOLVED — Test ending."
-      }
-    };
+    await page.getByRole("button", { name: "The Old Library" }).click();
+    await page.getByRole("button", { name: "Collect evidence" }).first().click();
+    await page.getByRole("button", { name: "Collect evidence" }).click();
+    assert.equal(await page.locator("#progress").textContent(), "4 / 7 clues");
+    assert.equal(await page.locator("#accuse").isDisabled(), false);
+    await page.locator("#accuse").click();
+    assert.match(await page.locator("#ending").textContent(), /CASE SOLVED/);
+    const completed = await page.evaluate(() => window.__nyxProgress.at(-1));
+    assert.equal(completed.ended, true);
+    assert.equal(completed.won, true);
+    assert.equal(completed.specialistState.solved, true);
+
+    await loadCase();
     await page.evaluate(payload => window.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*"), completed);
-    assert.equal(await page.locator("#ending").textContent(), "CASE SOLVED — Test ending.");
+    assert.equal(await page.locator("#progress").textContent(), "4 / 7 clues");
+    assert.match(await page.locator("#ending").textContent(), /CASE SOLVED/);
     assert.equal(await page.locator("#accuse").isDisabled(), true);
     assert.match(await page.locator("#status").textContent(), /Case closed/);
     assert.deepEqual(pageErrors, []);
