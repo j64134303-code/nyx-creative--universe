@@ -4,11 +4,11 @@ import { createGameHtml } from "../src/studios/GameStudioEngine.js";
 
 test("platformer builds reachable stepped platforms with landing collision physics",()=>{
  const html=createGameHtml({title:"Platform test",mode:"platformer"});
- assert.match(html,/platforms=C\.mode==="platformer"\?\[\{x:100,y:445/);
- assert.match(html,/previousY\+player\.r<=platform\.y/);
- assert.match(html,/player\.y\+player\.r>=platform\.y/);
- assert.match(html,/player\.grounded=true/);
- assert.match(html,/y:C\.mode==="platformer"\?190/);
+ assert.match(html,/const platforms=\[\{x:0,y:500,w:960,h:40\}/);
+ assert.match(html,/oldY\+player\.h<=p\.y\+2/);
+ assert.match(html,/player\.y\+player\.h>=p\.y/);
+ assert.match(html,/player\.onGround=true/);
+ assert.match(html,/const finish=\{x:910,y:402,w:20,h:98\}/);
 });
 
 test("runner goals remain reachable by jumping and other modes retain keyboard/touch controls",()=>{
@@ -70,7 +70,8 @@ test("adapter-required game scaffolds never report a finished playable game", as
  assert.ok(branch.includes("No playable build is available yet"));
  assert.ok(branch.includes("onOperationFailed?.("));
  assert.ok(!branch.includes("onOperationCompleted?.("));
- assert.ok(branch.includes("prototypeHtml?saveProjectAsset"));
+ assert.match(branch,/verifyGeneratedGame\(prototypeHtml/);
+ assert.match(branch,/const prototypeSave=prototypeHtml\?/);
 });
 
 
