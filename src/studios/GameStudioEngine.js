@@ -17,12 +17,21 @@ export const GAME_MODES = [
 function safeText(value,max=100){return String(value||"").replace(/[<>]/g,"").trim().slice(0,max);}
 function escapeHtml(value){return safeText(value,300).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
 
+export function resolveGameEngineMode(mode = "collect") {
+  const requested = String(mode || "collect").trim().toLowerCase();
+  const supported = GAME_MODES.some(item => item.id === requested);
+  return { supported, mode: requested, reason: supported ? null : `No built-in 2D gameplay engine is connected for genre/mode "${requested}". NYX must build or connect a matching engine adapter before generating a finished game.` };
+}
+
 export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal",localPlayers=1}={}){
+  const resolvedMode = resolveGameEngineMode(mode);
+  if (!resolvedMode.supported) throw new Error(resolvedMode.reason);
+  mode = resolvedMode.mode;
   if (mode === "platformer") return createPlatformerHtml({ title, instructions, playerColor });
   if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions, localPlayers });
   const config={
     title:escapeHtml(title)||"NYX Game",
-    mode:GAME_MODES.some(item=>item.id===mode)?mode:"collect",
+    mode,
     instructions:escapeHtml(instructions)||"Move with arrow keys or WASD. On touch screens, use the controls below.",
     playerColor:/^#[0-9a-f]{6}$/i.test(playerColor)?playerColor:"#a78bfa",
     goalColor:/^#[0-9a-f]{6}$/i.test(goalColor)?goalColor:"#fbbf24",
