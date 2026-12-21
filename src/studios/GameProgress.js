@@ -63,6 +63,7 @@ export function normalizeGameProgress(input, expectedDimension = "") {
     score: Math.max(0, Math.floor(finite(input.score, 0, 0, 100000000))),
     health: Math.max(0, finite(input.health, input.dimension === "2d" ? 3 : 100, 0, input.dimension === "2d" ? 3 : 100)),
     ended: input.ended === true,
+    won: input.won === true,
     frame: Math.max(0, Math.floor(finite(input.frame, 0, 0, 1000000000))),
     player: point(input.player),
     goal: point(input.goal),
@@ -72,6 +73,7 @@ export function normalizeGameProgress(input, expectedDimension = "") {
       vx: finite(item?.vx), vy: finite(item?.vy), vz: finite(item?.vz)
     })) : [],
     collected: Array.isArray(input.collected) ? [...new Set(input.collected.map(value => String(value).slice(0, 100)).filter(Boolean))].slice(0, MAX_COLLECTION_ITEMS) : [],
+    coins: Array.isArray(input.coins) ? input.coins.slice(0, MAX_COLLECTION_ITEMS).map(item => ({ x: finite(item?.x), y: finite(item?.y), taken: item?.taken === true })) : [],
     localPlayers: Array.isArray(input.localPlayers) ? input.localPlayers.slice(0, 7).map(point).filter(Boolean) : [],
     runtimeState: normalizeRuntimeSave(input.runtimeState),
     specialistState: isRecord(input.specialistState) ? (() => { try { return JSON.parse(JSON.stringify(input.specialistState)); } catch { return null; } })() : null
