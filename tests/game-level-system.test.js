@@ -73,4 +73,20 @@ test("campaign cannot delete its final remaining level",()=>{
   const campaign=createGameCampaign();
   assert.throws(()=>removeGameLevel(campaign,campaign.levels[0].id),/at least one level/);
 });
-\n\ntest("Game Studio project specification preserves the full expandable level campaign",async()=>{\n const {createGameProjectSpec}=await import("../src/studios/GameCreationArchitecture.js");\n let campaign=createGameCampaign({title:"The Long Journey"});\n campaign=addGameLevel(campaign,{title:"The Frozen Pass",environment:"snowfield",objective:"Reach the mountain gate"});\n const spec=createGameProjectSpec({title:"The Long Journey",brief:"An original adventure game",levelCampaign:campaign});\n assert.equal(spec.levelCampaign.levels.length,2);\n assert.equal(spec.levelCampaign.levels[1].environment,"snowfield");\n assert.equal(spec.levelCampaignValidation.valid,true);\n});\n\ntest("Game Creation workspace exposes add, edit, remove and creator stop controls for levels",async()=>{\n const {readFile}=await import("node:fs/promises");\n const source=await readFile(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");\n for(const marker of ["nyx-game-level-builder","nyx-level-title","nyx-level-objective","Add next level","Remove selected level","I am happy with this number of levels","game-level-campaign"]) assert.ok(source.includes(marker), "missing level campaign feature: "+marker);\n});\n
+
+
+test("Game Studio project specification preserves the full expandable level campaign",async()=>{
+ const {createGameProjectSpec}=await import("../src/studios/GameCreationArchitecture.js");
+ let campaign=createGameCampaign({title:"The Long Journey"});
+ campaign=addGameLevel(campaign,{title:"The Frozen Pass",environment:"snowfield",objective:"Reach the mountain gate"});
+ const spec=createGameProjectSpec({title:"The Long Journey",brief:"An original adventure game",levelCampaign:campaign});
+ assert.equal(spec.levelCampaign.levels.length,2);
+ assert.equal(spec.levelCampaign.levels[1].environment,"snowfield");
+ assert.equal(spec.levelCampaignValidation.valid,true);
+});
+
+test("Game Creation workspace exposes add, edit, remove and creator stop controls for levels",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const source=await readFile(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");
+ for(const marker of ["nyx-game-level-builder","nyx-level-title","nyx-level-objective","Add next level","Remove selected level","I am happy with this number of levels","game-level-campaign"]) assert.ok(source.includes(marker), "missing level campaign feature: "+marker);
+});
