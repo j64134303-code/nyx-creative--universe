@@ -59,11 +59,12 @@ const coinStarts=[
 {x:1160,y:345},{x:1370,y:275},{x:1640,y:350},{x:2100,y:350}
 ];
 let player,coins,camera=0,won=false,keys={},touch={left:false,right:false,jump:false},last=0,raf=0,lastProgressAt=0,lastProgressX=55,lastProgressY=410,lastProgressCheckpoint=55;
-function reset(){
+function reset(saveProgress=false){
  player={x:55,y:410,w:30,h:42,vx:0,vy:0,onGround:false,checkpoint:55,face:1};
  coins=coinStarts.map((c,i)=>({...c,r:11,id:i,collected:false}));
  camera=0;won=false;lastProgressAt=0;lastProgressX=player.x;lastProgressY=player.y;lastProgressCheckpoint=player.checkpoint;ui.message.classList.remove("show");ui.title.textContent="Quest complete!";
  ui.coins.textContent="Coins 0 / 8";ui.hud.textContent="0 / 8 COINS";ui.status.textContent="Find every coin!";
+ if(saveProgress)publishProgress();
  if(!raf){last=performance.now();raf=requestAnimationFrame(loop)}
 }
 function rectHit(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
@@ -120,7 +121,7 @@ bindButton("left","left");bindButton("right","right");bindButton("jump","jump");
 window.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight","ArrowUp","Space"].includes(e.code))e.preventDefault();keys[e.code]=true},{passive:false});
 window.addEventListener("keyup",e=>{keys[e.code]=false});
 window.addEventListener("blur",()=>{keys={};touch={left:false,right:false,jump:false}});
-document.getElementById("restart").addEventListener("click",reset);document.getElementById("playAgain").addEventListener("click",reset);
+document.getElementById("restart").addEventListener("click",()=>reset(true));document.getElementById("playAgain").addEventListener("click",()=>reset(true));
 window.addEventListener("message",e=>{if(e.data?.type==="NYX_GAME_RESTORE_PROGRESS"&&e.data.payload?.dimension==="2d"){const p=e.data.payload,state=p.specialistState||{};if(state.gameId!=="coin-quest")return;if(Array.isArray(state.coins)){coins.forEach((c,i)=>c.collected=state.coins[i]===true);const n=coins.filter(c=>c.collected).length;ui.coins.textContent="Coins "+n+" / 8";ui.hud.textContent=n+" / 8 COINS";ui.status.textContent=n===8?"Finish flag unlocked!":"Progress restored"}if(Number.isFinite(state.playerX))player.x=Math.max(0,Math.min(worldWidth-player.w,state.playerX));if(Number.isFinite(state.playerY))player.y=Math.max(0,Math.min(H-player.h,state.playerY));if(Number.isFinite(state.checkpoint))player.checkpoint=state.checkpoint;lastProgressX=player.x;lastProgressY=player.y;lastProgressCheckpoint=player.checkpoint;if(state.completed){won=true;ui.message.classList.add("show");ui.status.textContent="Quest complete!"}}});
 reset();
 })();
