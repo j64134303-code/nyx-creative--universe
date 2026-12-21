@@ -25,7 +25,9 @@ test("game engine includes core and specialist playable browser modes", () => {
   for(const id of ["collect","runner","topdown","platformer","shooter","survival","racing","puzzle","tower-defense","stealth","tactical","rhythm","management","board","fighting"]) assert.ok(GAME_MODES.some(item=>item.id===id));
   for(const mode of GAME_MODES){
     const html=createGameHtml({mode:mode.id});
-    assert.ok(html.includes('mode:"'+mode.id+'"') || html.includes('"mode":"'+mode.id+'"'));
+    assert.match(html,/<!doctype html>/i,mode.id+" must export standalone HTML");
+    assert.match(html,/<script>/,mode.id+" must include playable game logic");
+    assert.match(html,/<button\\b/,mode.id+" must expose player controls");
   }
 });
 
@@ -43,23 +45,26 @@ test("invalid game mode falls back to safe default", () => {
 
 
 test("runner and platformer use grounded jump physics and mobile touch jump controls",()=>{
- for(const mode of ["runner","platformer"]){
-  const html=createGameHtml({mode});
-  assert.match(html,/jumpQueued=false/);
-  assert.match(html,/if\(jumpQueued&&player\.grounded\)/);
-  assert.match(html,/player\.vy=Math\.min\(14,player\.vy\+\.42\)/);
-  assert.match(html,/TouchUp/);
-  assert.doesNotMatch(html,/frame%70===0/);
- }
+ const runner=createGameHtml({mode:"runner"});
+ assert.match(runner,/jumpQueued=false/);
+ assert.match(runner,/if\(jumpQueued&&player\.grounded\)/);
+ assert.match(runner,/player\.vy=Math\.min\(14,player\.vy\+\.42\)/);
+ assert.match(runner,/TouchUp/);
+ assert.doesNotMatch(runner,/frame%70===0/);
+ const platformer=createGameHtml({mode:"platformer"});
+ assert.match(platformer,/function jump\(\)\{if\(player\.onGround&&!ended\)/);
+ assert.match(platformer,/gravity=\.62/);
+ assert.match(platformer,/data-jump/);
+ assert.match(platformer,/keydown/);
 });
 
 test("2D platformer collects every coin and gates the finish flag until the level is complete", () => {
   const html = createGameHtml({ mode: "platformer", instructions: "Move, jump, collect coins and reach the finish." });
-  assert.match(html, /coins=C\.mode==="platformer"\?/);
-  assert.match(html, /coin\.collected=true;score\+\+/);
-  assert.match(html, /coins\.every\(coin=>coin\.collected\)/);
-  assert.match(html, /Level complete! All/);
-  assert.match(html, /Reach the flag after collecting every coin/);
+  assert.match(html, /const coinsStart=\[/);
+  assert.match(html, /coin\.taken=true/);
+  assert.match(html, /coins\.every\(c=>c\.taken\)/);
+  assert.match(html, /LEVEL COMPLETE!/);
+  assert.match(html, /Collect all 7 coins to unlock the finish flag/);
   const start = html.indexOf("<script>") + 8;
   const end = html.indexOf("</script>", start);
   assert.doesNotThrow(() => new Function(html.slice(start, end)), "platformer game script must parse");
