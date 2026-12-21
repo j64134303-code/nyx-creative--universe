@@ -9,6 +9,7 @@ on:
       - "src/studios/PlayStation.jsx"
       - "src/studios/PlayStationLibrary.js"
       - "tests/coin-quest.test.js"
+      - "tests/playstation-immersive.test.js"
       - ".github/workflows/coin-quest-check.yml"
   workflow_dispatch:
 
@@ -33,6 +34,9 @@ jobs:
 
       - name: Validate Coin Quest game structure and progress
         run: node --test tests/coin-quest.test.js
+
+      - name: Validate immersive full-screen game player
+        run: node --test tests/playstation-immersive.test.js
 
       - name: Build NYX
         run: npm run build
