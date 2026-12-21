@@ -101,3 +101,24 @@ test("chat-generated game artifacts are validated before the Games Studio saves 
  assert.equal(checked.valid, true, checked.errors?.join(", "));
  assert.equal(checked.evidence.gameType, "canvas");
 });
+
+
+test("plain-language Coin Quest brief routes to NYX's complete built-in 2D platformer engine", async () => {
+  const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
+  const brief = "Create Coin Quest, a fully playable 2D platformer for desktop and Android browsers. Include left and right movement, jumping, collectible coins, hazards, a finish flag, restart, touch controls, and save/resume progress.";
+  const spec = createGameProjectSpec({
+    title: "Coin Quest",
+    brief,
+    targetPlatforms: ["browser"],
+    gameMode: "platformer"
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(spec.gameMode, "platformer");
+  assert.equal(assessment.browser2DStarterAvailable, true);
+  assert.equal(assessment.requiresEngineAdapter, false);
+  const html = createGameHtml({ title: spec.title, mode: spec.gameMode, instructions: brief });
+  assert.match(html, /data-hold="left"/);
+  assert.match(html, /data-jump/);
+  assert.match(html, /NYX_GAME_PROGRESS/);
+  assert.match(html, /NYX_GAME_RESTORE_PROGRESS/);
+});
