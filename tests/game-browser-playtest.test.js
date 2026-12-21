@@ -111,6 +111,7 @@ test("NYX 2D platformer can be completed through real keyboard gameplay", { skip
 
     await hold(["w", "d"], 600);
     await page.waitForTimeout(150);
+    await hold(["d"], 250);
     await waitForCoins(7);
     const savedPlayerX = await page.evaluate(() => window.__nyxProgress.at(-1)?.player?.x ?? 840);
     const finishFrames = Math.max(1, Math.round((917 - savedPlayerX) / 4.8));
