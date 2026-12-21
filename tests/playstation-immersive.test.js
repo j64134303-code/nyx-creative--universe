@@ -17,3 +17,7 @@ test("the game player keeps the screen clear and offers a return to the library"
   assert.match(source, /Exit game and return to library/);
   assert.match(source, /onClick={closeGame}/);
 });
+
+test("Play Station never installs a hardcoded sample build as a creator-made game", () => {
+  assert.doesNotMatch(source, /installCoinQuestBuild|Install complete Coin Quest build|fetch\("\/games\/coin-quest\.html"/);
+});
