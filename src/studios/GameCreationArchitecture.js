@@ -65,6 +65,7 @@ const GENRE_HINTS = Object.freeze([
   [/\b(turn.?based tactical|tactical strategy|tactics game)\b/i, "tactical-strategy"],
   [/\b(fighting game|fighting duel|beat.?em.?up|brawler)\b/i, "fighting"],
   [/\b(top.?down adventure|adventure game)\b/i, "adventure"],
+  [/\b(farming game|farm management|farming management)\b/i, "management"],
   [/\b(thriller|murder mystery|murder case|crime investigation|investigative mystery|solving a case|solve a case|solving cases|forensic investigation)\b/i, "thriller"],
   [/\b(roguelike|roguelite|procedural dungeon|permadeath)\b/i, "role-playing"],
   [/\b(metroidvania)\b/i, "metroidvania"],
