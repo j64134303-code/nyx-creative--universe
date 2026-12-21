@@ -58,3 +58,23 @@ test("specialist game state is retained for board, racing, puzzle and management
   assert.equal(saved.specialistState.objects[1], "O");
   assert.equal(saved.specialistState.turn, 4);
 });
+
+
+test("2D platformer progress preserves individual coin collection and victory state for resume", () => {
+  const saved = normalizeGameProgress({
+    version: 1, dimension: "2d", score: 1, health: 3, ended: false, won: false,
+    player: { x: 120, y: 300 },
+    coins: [{ x: 80, y: 465, taken: true }, { x: 180, y: 385, taken: false }]
+  }, "2d");
+  assert.deepEqual(saved.coins, [
+    { x: 80, y: 465, taken: true },
+    { x: 180, y: 385, taken: false }
+  ]);
+  assert.equal(saved.won, false);
+  const victory = normalizeGameProgress({
+    version: 1, dimension: "2d", score: 7, health: 3, ended: true, won: true,
+    coins: [{ x: 80, y: 465, taken: true }]
+  }, "2d");
+  assert.equal(victory.won, true);
+  assert.equal(victory.ended, true);
+});
