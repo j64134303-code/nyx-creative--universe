@@ -475,6 +475,7 @@ export function buildGamePlayerGuide(spec = {}, options = {}) {
   const keyboard = controls.keyboard || (adaptationGame ? ["Choose a story action using the on-screen choices (mouse, touch or keyboard focus).", "Select Restart story to replay and explore another path."] : [
     ...(spec.capabilities?.threeDimensional ? ["Move: W/A/S/D or arrow keys in the 3D world", "Jump: Space or the on-screen Jump button", "Drag the 3D world to orbit the camera; scroll to zoom."] : ["Move: WASD or arrow keys"]),
     ...(spec.gameMode === "shooter" ? ["Fire: Space"] : []),
+    ...(spec.gameMode === "horror" ? ["Flashlight: F", "Hide / emerge: H", "Interact / escape: E"] : []),
     ...(spec.gameMode === "runner" || spec.gameMode === "platformer" ? ["Jump: W, Up Arrow or Space"] : []),
     ...(Number(spec.localPlayerCount) > 1 ? ["Local co-op: Player 1 uses WASD, Player 2 uses the arrow keys, Players 3–4 use IJKL and TFGH; additional seats use connected gamepads."] : []),
     "Restart: select the Restart control below the game"
@@ -482,6 +483,7 @@ export function buildGamePlayerGuide(spec = {}, options = {}) {
   const touch = controls.touch || (adaptationGame ? ["Tap a story choice to decide what happens next.", "Tap Restart story to replay and discover another ending."] : [
     "Tap the on-screen directional controls to move",
     ...(spec.gameMode === "shooter" ? ["Tap Fire / Action to shoot"] : []),
+    ...(spec.gameMode === "horror" ? ["Tap Flashlight on/off to conserve battery", "Tap Hide / emerge when the creature is close", "Tap Interact / escape at the exit after finding all three keys"] : []),
     "Tap Restart to begin again"
   ]);
   const gameTitle = clean(spec.title || "Your game", 140);
@@ -489,6 +491,8 @@ export function buildGamePlayerGuide(spec = {}, options = {}) {
     ? ["Explore the opening, collect story traits, and make decisions that shape the route.", "Reach an ending, then replay to discover different choices and consequences."]
     : spec.capabilities?.threeDimensional
       ? ["Collect glowing objectives to progress the Find the signals quest.", "Avoid red hazards; collisions reduce health.", "Complete the first three objectives to finish the starter quest, then restart to replay."]
+    : spec.gameMode === "horror"
+      ? ["Find all three keys and reach the exit to escape.", "Use the flashlight to see, conserve its battery, and hide to avoid the stalking creature.", "Keep noise low so the creature does not close in."]
     : spec.gameMode === "shooter"
     ? ["Stop incoming enemies by firing; avoid collisions and missed enemies.", "Keep health above zero and survive each enemy wave."]
     : spec.gameMode === "survival"
