@@ -207,3 +207,11 @@ test("unsupported creator-defined genres remain adapter-required and cannot be m
  assert.equal(assessment.requiresEngineAdapter, true);
  assert.equal(assessment.browser3DStarterAvailable, true);
 });
+
+
+test("an explicit original 2D browser brief overrides inferred custom or 3D planner tags", async () => {
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /creatorDirected2DBrowser=explicitBrowser2DRequest&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
+ assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
+ assert.match(workspace, /isCompleteBrowserGame=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)/);
+});
