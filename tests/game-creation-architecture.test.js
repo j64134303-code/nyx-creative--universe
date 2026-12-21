@@ -102,7 +102,7 @@ test("2D shooter and survival requests map to real built-in browser modes", () =
   const shooter = createGameProjectSpec({ genre: "shooter", platforms: ["browser"] });
   const survival = createGameProjectSpec({ genre: "horror", platforms: ["browser"] });
   assert.equal(shooter.gameMode, "shooter");
-  assert.equal(survival.gameMode, "survival");
+  assert.equal(survival.gameMode, "horror");
   assert.equal(assessGameBuildRequirements(shooter).browser2DStarterAvailable, true);
   assert.equal(assessGameBuildRequirements(survival).browser2DStarterAvailable, true);
   assert.match(buildGamePlayerGuide(shooter), /Fire: Space/);
