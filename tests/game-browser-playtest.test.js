@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+let chromium;
+try { ({ chromium } = await import("playwright")); } catch { /* Installed by the dedicated browser-test workflow. */ }
 import { createGameHtml } from "../src/studios/GameStudioEngine.js";
 
-test("NYX-generated 2D platformer runs in Chromium, accepts input, collects coins, restores and restarts", async () => {
+test("NYX-generated 2D platformer runs in Chromium, accepts input, collects coins, restores and restarts", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
