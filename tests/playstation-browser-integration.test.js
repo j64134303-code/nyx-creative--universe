@@ -19,6 +19,14 @@ test("Play Station launches saved games, syncs progress and resumes each game in
     mode: "platformer",
     instructions: "Move, jump, collect coins and reach the finish."
   });
+  const waitForCloudSave = async assetId => {
+    const started = Date.now();
+    while (!assets.get(assetId)?.metadata?.gameProgress) {
+      if (Date.now() - started > 5000) throw new Error("Timed out waiting for the mocked Project Files progress update for " + assetId);
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  };
+
   const assets = new Map([
     ["game-1", {
       id: "game-1", project_id: "project-1", user_id: "user-1",
@@ -113,6 +121,7 @@ test("Play Station launches saved games, syncs progress and resumes each game in
 
     await page.waitForFunction(() => document.querySelector(".nyx-play-error")?.textContent?.includes("Progress backed up on this device"), undefined, { timeout: 5000 });
     await page.getByRole("button", { name: "Exit game and return to game library" }).click();
+    await waitForCloudSave("game-1");
     assert.equal(assets.get("game-1").metadata.gameProgress.score, 1);
     assert.equal(assets.get("game-2").metadata.gameProgress, undefined);
 
