@@ -14,7 +14,7 @@ const C=${config},canvas=document.getElementById("game"),ctx=canvas.getContext("
 const W=960,H=540,keys=new Set(),held=new Set(),gravity=.62,friction=.82;
 const platforms=[{x:0,y:500,w:960,h:40},{x:115,y:420,w:165,h:18},{x:345,y:345,w:165,h:18},{x:585,y:270,w:165,h:18},{x:790,y:205,w:125,h:18}];
 const coinsStart=[{x:80,y:465},{x:180,y:385},{x:260,y:385},{x:405,y:310},{x:475,y:310},{x:645,y:235},{x:840,y:170}];
-const hazards=[{x:300,y:484,w:44,h:16},{x:535,y:484,w:50,h:16},{x:720,y:484,w:48,h:16},{x:450,y:329,w:28,h:16}];
+const hazards=[{x:300,y:484,w:44,h:16},{x:535,y:484,w:50,h:16},{x:720,y:484,w:48,h:16},{x:430,y:329,w:28,h:16}];
 const finish={x:910,y:402,w:20,h:98};
 let player,coins,lives,ended,won,paused,frame,lastProgressFrame=0;
 function reset(){player={x:34,y:462,w:28,h:38,vx:0,vy:0,onGround:false,invuln:0};coins=coinsStart.map(c=>({...c,taken:false}));lives=3;ended=false;won=false;paused=false;frame=0;held.clear();keys.clear();status.textContent="Collect all 7 coins to unlock the finish flag.";updateHud();draw();}
