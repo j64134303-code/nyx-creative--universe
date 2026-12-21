@@ -40,7 +40,7 @@ test("build assessment does not claim unsupported 3D, multiplayer or native targ
     multiplayer: true
   });
   const assessment = assessGameBuildRequirements(spec);
-  assert.equal(assessment.browser2DStarterAvailable, true);
+  assert.equal(assessment.browser2DStarterAvailable, false);
   assert.equal(assessment.requiresEngineAdapter, true);
   assert.ok(assessment.adapterRequirements.some(item => item.includes("3D engine")));
   assert.ok(assessment.adapterRequirements.some(item => item.includes("networking")));
