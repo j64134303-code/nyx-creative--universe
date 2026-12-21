@@ -161,3 +161,14 @@ test("NYX game self-repair refuses to invent missing gameplay and reports why th
  assert.ok(result.report.diagnostics.some(item => item.code === "game_entrypoint_or_controls_missing"));
  assert.equal(result.report.repairs.length, 0);
 });
+
+test("unsupported creator-defined genres remain adapter-required and cannot be mislabeled as playable 2D games", async () => {
+ const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
+ const { createGameHtml } = await import("../src/studios/GameStudioEngine.js");
+ const spec = createGameProjectSpec({ title: "Sky Kingdom", brief: "Create an original open-world sky kingdom RPG with flying mounts, quests and faction diplomacy." });
+ const assessment = assessGameBuildRequirements(spec);
+ assert.equal(spec.gameMode, "custom");
+ assert.equal(assessment.browser2DStarterAvailable, false);
+ assert.equal(assessment.requiresEngineAdapter, true);
+ assert.throws(() => createGameHtml({ title: spec.title, mode: spec.gameMode }), /No built-in 2D gameplay engine is connected/);
+});
