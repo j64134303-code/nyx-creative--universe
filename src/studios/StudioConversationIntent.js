@@ -62,14 +62,14 @@ export function resolveDeterministicConversationContinuation({
     /\b(?:mobile|android|keyboard|controls|health|combat|enemy|guard|save|resume|objective|mission)\b/i.test(lastBrief) &&
     /\b(?:create|build|make|develop)\b/i.test(lastBrief);
   const assistantAskedToProceed = /\b(?:shall i|should i|would you like me to|do you want me to)\b[\s\S]{0,70}\b(?:proceed|continue|start|build|create|finish|resume)\b/i.test(assistantText);
-  const genericBriefIntakeQuestion = /\b(?:core idea|theme|genre|setting|key mechanics|source inspiration|target platform|brief description|game concept|what would you like to create|what would you like to create or discuss|ready to start|whenever you provide more details|what game would you like)\b/i.test(assistantText);
+  const genericBriefIntakeQuestion = /\b(?:core idea|theme|genre|setting|key mechanics|source inspiration|target platform|brief description|game concept|what would you like to create|what would you like to create or discuss|what(?: would|['’]d) you like to create or discuss|let me know what(?: you would| you['’]d) like to create or discuss|ready to start|whenever you provide more details|what game would you like)\b/i.test(assistantText);
   const assistantAskedForDetails = /\b(?:which|what kind|what type|tell me|please specify|could you|choose|select|what would you like|what do you want|provide more details|share more details)\b/i.test(assistantText) ||
     (assistantText.endsWith("?") && !assistantAskedToProceed);
   if (assistantAskedForDetails && acknowledgement &&
       !(completeGameBrief && genericBriefIntakeQuestion)) return null;
 
   const genericAcknowledgement = /^(?:ok|okay|yes please)$/i.test(normalized);
-  const assistantIndicatesWork = /\b(?:planning (?:has )?started|planning the creation|planning level|work(?:ing)? (?:has )?started|production (?:has )?started|i(?:'m| am) working on|i(?:'ll| will) continue|continuing the existing|resuming the saved|resuming your|the next stage|run is underway|production is underway|i have started)\b/i.test(assistantText);
+  const assistantIndicatesWork = /\b(?:planning (?:has )?started|planning the creation|planning level|work(?:ing)? (?:has )?started|production (?:has )?started|proceeding with (?:the )?(?:test|work|task|creation)|i(?:'m| am) working on|i(?:'ll| will) continue|continuing the existing|resuming the saved|resuming your|the next stage|run is underway|production is underway|i have started)\b/i.test(assistantText);
   if (genericAcknowledgement && !assistantIndicatesWork && !assistantAskedToProceed &&
       !(completeGameBrief && genericBriefIntakeQuestion)) return null;
 
