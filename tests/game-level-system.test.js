@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createGameCampaign, addGameLevel, updateGameLevel, removeGameLevel,
-  selectGameLevel, completeGameLevel, stopGameCampaign,
+  selectGameLevel, selectGameLevelForEditing, completeGameLevel, stopGameCampaign,
   validateGameCampaign, serializeGameCampaign, restoreGameCampaign
 } from "../src/studios/GameLevelSystem.js";
 
@@ -38,6 +38,10 @@ test("levels unlock sequentially only after the previous level is completed",()=
   campaign=completeGameLevel(campaign,campaign.levels[0].id);
   assert.equal(campaign.levels[1].unlocked,true);
   assert.equal(campaign.levels[2].unlocked,false);
+  campaign=selectGameLevelForEditing(campaign,campaign.levels[2].id);
+  assert.equal(campaign.editingLevelId,campaign.levels[2].id);
+  assert.equal(campaign.activeLevelId,campaign.levels[0].id,"editing a future level must not unlock it or change gameplay progress");
+  assert.equal(validateGameCampaign(campaign).valid,true);
   campaign=completeGameLevel(campaign,campaign.levels[1].id);
   assert.equal(campaign.levels[2].unlocked,true);
 });
@@ -69,3 +73,4 @@ test("campaign cannot delete its final remaining level",()=>{
   const campaign=createGameCampaign();
   assert.throws(()=>removeGameLevel(campaign,campaign.levels[0].id),/at least one level/);
 });
+\n\ntest("Game Studio project specification preserves the full expandable level campaign",async()=>{\n const {createGameProjectSpec}=await import("../src/studios/GameCreationArchitecture.js");\n let campaign=createGameCampaign({title:"The Long Journey"});\n campaign=addGameLevel(campaign,{title:"The Frozen Pass",environment:"snowfield",objective:"Reach the mountain gate"});\n const spec=createGameProjectSpec({title:"The Long Journey",brief:"An original adventure game",levelCampaign:campaign});\n assert.equal(spec.levelCampaign.levels.length,2);\n assert.equal(spec.levelCampaign.levels[1].environment,"snowfield");\n assert.equal(spec.levelCampaignValidation.valid,true);\n});\n\ntest("Game Creation workspace exposes add, edit, remove and creator stop controls for levels",async()=>{\n const {readFile}=await import("node:fs/promises");\n const source=await readFile(new URL("../src/studios/GameProductionWorkspace.jsx",import.meta.url),"utf8");\n for(const marker of ["nyx-game-level-builder","nyx-level-title","nyx-level-objective","Add next level","Remove selected level","I am happy with this number of levels","game-level-campaign"]) assert.ok(source.includes(marker), "missing level campaign feature: "+marker);\n});\n
