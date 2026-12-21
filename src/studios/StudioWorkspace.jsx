@@ -1906,9 +1906,14 @@ export default function StudioWorkspace({
       ["user", "assistant"].includes(item.role) &&
       !["sending", "failed"].includes(item.metadata?.deliveryStatus)
     );
+    // Film-only approval state must never block deterministic continuation
+    // in Game, Music, or another studio. StudioWorkspace can retain shared
+    // component state during route transitions, so scope this explicitly.
+    const hasPendingFilmVideoApproval =
+      studioId === "film" && filmVideoRequest?.mode === "ai-generation";
     const activeWorkflowForIntent = {
-      hasPendingVideoEstimate: filmVideoRequest?.mode === "ai-generation",
-      hasPendingPaidApproval: filmVideoRequest?.mode === "ai-generation",
+      hasPendingVideoEstimate: hasPendingFilmVideoApproval,
+      hasPendingPaidApproval: hasPendingFilmVideoApproval,
       hasActiveProject: Boolean(projectId),
       hasUnfinishedRun: Boolean(studioExecutionQueueRef.current || activeStudioOperationRef.current || studioExecution)
     };
@@ -1932,9 +1937,9 @@ export default function StudioWorkspace({
             message: creatorMessage,
             history: messages.filter(item => !["sending", "failed"].includes(item.metadata?.deliveryStatus)).slice(-10).map(item => ({ role: item.role, content: String(item.content || "").slice(0, 900) })),
             activeWorkflow: {
-              hasPendingVideoEstimate: filmVideoRequest?.mode === "ai-generation",
+              hasPendingVideoEstimate: hasPendingFilmVideoApproval,
               videoEstimate: filmVideoRequest?.estimate || filmVideoRequest?.quote || null,
-              hasPendingPaidApproval: filmVideoRequest?.mode === "ai-generation",
+              hasPendingPaidApproval: hasPendingFilmVideoApproval,
               hasActiveProject: Boolean(projectId),
               hasUnfinishedRun: Boolean(studioExecutionQueueRef.current || activeStudioOperationRef.current || studioExecution),
               activeOperation: activeStudioOperationRef.current?.operation || studioExecution?.plan?.operations?.[0]?.operation || null,
