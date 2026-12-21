@@ -187,7 +187,8 @@ test("explicit creator 2D browser brief overrides planner device and 3D guesses"
 test("creator-directed original browser 2D games bypass blueprint-only routing and save as playable games", async () => {
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
- assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
+ assert.match(workspace, /creatorDirected2DBrowser=explicitBrowser2DRequest&&projectSpec\.targetPlatforms\.includes\("browser"\)/);
+ assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
  assert.match(workspace, /const isCompleteBrowserGame=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation/);
  assert.match(workspace, /creatorDirected:true/);
  assert.match(workspace, /const creatorBrief=String\(execution\.userMessage\|\|execution\.message\|\|execution\.request/);
