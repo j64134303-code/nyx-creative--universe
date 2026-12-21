@@ -141,7 +141,7 @@ test("NYX game self-repair diagnoses and safely fixes mobile viewport and canvas
  assert.ok(result.report.repairs.includes("inserted_mobile_viewport"));
  assert.ok(result.report.repairs.includes("enabled_canvas_touch_input"));
  assert.match(result.html, /name="viewport"/);
- assert.match(result.html, /touch-action:\\s*none/i);
+ assert.match(result.html, /touch-action:\s*none/i);
 });
 
 test("NYX game self-repair refuses to invent missing gameplay and reports why the build remains blocked", async () => {
