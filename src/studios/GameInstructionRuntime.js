@@ -1,0 +1,39 @@
+const safe=(value,max=180)=>String(value??"").replace(/[\u0000-\u001f<>]/g," ").trim().slice(0,max);
+const list=(value)=>Array.isArray(value)?value:[];
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,Number.isFinite(Number(n))?Number(n):min));
+const color=(value,fallback)=>/^#[0-9a-f]{6}$/i.test(String(value||""))?value:fallback;
+export function normalizeInstructionGameDesign(input={},brief=""){
+ const raw=input.gameDesign||input.design||input.worldDesign||input;
+ const entities=list(raw.entities||raw.objects||raw.props).slice(0,160).map((item,i)=>({
+  id:safe(item.id||"entity-"+i,64)||"entity-"+i,name:safe(item.name||item.label||item.type||"Object",64),
+  kind:["enemy","item","goal","hazard","npc","door","switch","cover","decoration"].includes(item.kind||item.type)?(item.kind||item.type):"decoration",
+  x:clamp(item.x??(100+(i%8)*100),20,940),y:clamp(item.y??(110+Math.floor(i/8)*75),60,500),
+  w:clamp(item.width??item.w??(item.kind==="enemy"?34:42),12,180),h:clamp(item.height??item.h??(item.kind==="enemy"?34:42),12,180),
+  color:color(item.color,item.kind==="enemy"?"#e45b73":item.kind==="item"?"#f2c14e":item.kind==="goal"?"#55d6a5":"#8a769f"),
+  interaction:safe(item.interaction||item.action||"",120),solid:item.solid===true
+ }));
+ const objectives=list(raw.objectives||raw.missions).map((v,i)=>safe(typeof v==="string"?v:v?.description||v?.title||"Objective "+(i+1),180)).filter(Boolean).slice(0,12);
+ const mechanics=list(raw.mechanics||raw.coreMechanics).map(v=>safe(v,100)).filter(Boolean).slice(0,20);
+ return {world:safe(raw.world||raw.environment||raw.setting||brief.slice(0,140)||"Creator-designed world",180),
+  player:safe(raw.player?.name||raw.playerName||"Player",64),playerColor:color(raw.player?.color||raw.playerColor,"#a78bfa"),
+  entities,objectives:objectives.length?objectives:["Explore the world and complete its objective."],
+  mechanics,description:safe(raw.description||brief,1200),camera:["top-down","side","arena"].includes(raw.camera)?raw.camera:"top-down",
+  lives:clamp(raw.lives??3,1,20),timeLimit:clamp(raw.timeLimit??0,0,3600)};
+}
+export function createInstructionDrivenGameHtml({title="NYX Original Game",instructions="",brief="",gameDesign={},levelCampaign=null}={}){
+ const design=normalizeInstructionGameDesign(gameDesign,brief||instructions);
+ const config=JSON.stringify({title:safe(title,140),instructions:safe(instructions||design.description||"Explore, interact and complete the objectives.",260),design,levelCampaign}).replace(/</g,"\\u003c");
+ return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safe(title,140)}</title><style>*{box-sizing:border-box}body{margin:0;background:#0b0712;color:#f5eafa;font:15px system-ui;display:grid;place-items:center;min-height:100vh;padding:12px}main{width:min(100%,960px)}h1{font-size:clamp(20px,4vw,32px);margin:4px 0}p{color:#c2b2d0;margin:4px 0 12px}canvas{width:100%;aspect-ratio:16/9;background:#171021;border:1px solid #63477a;border-radius:12px;display:block;touch-action:none}#status,#objective{padding:8px;margin:6px 0;background:#1b1425;border-radius:8px}.controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px}button{background:#342344;color:white;border:1px solid #795c91;border-radius:9px;padding:12px;min-width:48px;min-height:44px}button:active{background:#68438a}</style></head><body><main><h1>${safe(title,140)}</h1><p id="world"></p><p>${safe(instructions||design.description||"Explore, interact and complete the objectives.",260)}</p><canvas id="game" width="960" height="540" aria-label="Instruction-driven 2D game"></canvas><div id="objective" role="status"></div><div id="status" role="status"></div><div class="controls"><button data-key="up">↑</button><button data-key="left">←</button><button data-key="down">↓</button><button data-key="right">→</button><button id="action">Interact / Action</button><button id="restart">Restart</button></div></main><script>(()=>{const C=${config},D=C.design,canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),status=document.getElementById("status"),objective=document.getElementById("objective"),keys=new Set();let player,entities,completed,health,ended,frame=0,action=false;
+document.getElementById("world").textContent="World: "+D.world+" · "+D.camera+" view";
+function reset(){player={x:70,y:270,r:15,speed:3.5,color:D.playerColor};entities=D.entities.map(e=>({...e,active:true}));completed=new Set();health=D.lives;ended=false;frame=0;updateHud();}
+function updateHud(){const done=completed.size;objective.textContent="Objectives: "+done+"/"+D.objectives.length+" · "+(D.objectives[Math.min(done,D.objectives.length-1)]||"All objectives complete");status.textContent="Health: "+health+" · Interactions: "+done+" · "+(ended?"Finished":"Explore and interact");}
+function near(a,b){return Math.hypot(a.x-(b.x+b.w/2),a.y-(b.y+b.h/2))<a.r+Math.max(b.w,b.h)/2+22;}
+function interact(){let target=entities.filter(e=>e.active&&["item","goal","npc","door","switch"].includes(e.kind)).find(e=>near(player,e));if(target){target.active=false;completed.add(target.id);if(target.kind==="enemy")health=Math.max(0,health-1);updateHud();if(completed.size>=D.objectives.length||entities.filter(e=>e.kind==="goal").length===0&&completed.size>=D.objectives.length)ended=true;}}
+function tick(){if(ended)return;frame++;let dx=(keys.has("ArrowRight")||keys.has("d")||keys.has("right")?1:0)-(keys.has("ArrowLeft")||keys.has("a")||keys.has("left")?1:0),dy=(keys.has("ArrowDown")||keys.has("s")||keys.has("down")?1:0)-(keys.has("ArrowUp")||keys.has("w")||keys.has("up")?1:0);let len=Math.hypot(dx,dy)||1;player.x=Math.max(16,Math.min(944,player.x+dx/len*player.speed));player.y=Math.max(16,Math.min(524,player.y+dy/len*player.speed));
+for(const e of entities){if(!e.active||e.kind!=="enemy")continue;let vx=player.x-(e.x+e.w/2),vy=player.y-(e.y+e.h/2),d=Math.hypot(vx,vy)||1;if(d<220){e.x+=vx/d*.65;e.y+=vy/d*.65;}if(d<player.r+e.w/2&&frame%45===0){health--;if(health<=0)ended=true;updateHud();}}
+if(action){interact();action=false;}draw();requestAnimationFrame(tick);}
+function draw(){ctx.clearRect(0,0,960,540);ctx.fillStyle="#21182c";ctx.fillRect(0,0,960,540);ctx.strokeStyle="#342943";for(let x=0;x<960;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,540);ctx.stroke();}for(let y=0;y<540;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(960,y);ctx.stroke();}
+for(const e of entities){if(!e.active)continue;ctx.fillStyle=e.color;ctx.fillRect(e.x,e.y,e.w,e.h);ctx.fillStyle="#fff";ctx.font="12px system-ui";ctx.fillText(e.name,e.x,e.y-5);}
+ctx.fillStyle=player.color;ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();if(ended){ctx.fillStyle="#000a";ctx.fillRect(0,0,960,540);ctx.fillStyle="#fff";ctx.font="bold 34px system-ui";ctx.textAlign="center";ctx.fillText(health>0?"Objectives complete":"Game over",480,270);ctx.textAlign="left";}}
+window.addEventListener("keydown",e=>{keys.add(e.key);if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();if(e.key===" "||e.key==="Enter")action=true;});window.addEventListener("keyup",e=>keys.delete(e.key));document.querySelectorAll("[data-key]").forEach(b=>{const k=b.dataset.key;b.addEventListener("pointerdown",e=>{e.preventDefault();keys.add(k)});["pointerup","pointercancel","pointerleave"].forEach(t=>b.addEventListener(t,()=>keys.delete(k)));});document.getElementById("action").onclick=()=>{action=true};document.getElementById("restart").onclick=()=>reset();reset();draw();requestAnimationFrame(tick);})();</script></body></html>`;
+}
