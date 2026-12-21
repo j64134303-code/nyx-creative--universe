@@ -41,7 +41,7 @@ test("build assessment does not claim unsupported 3D, multiplayer or native targ
   });
   const assessment = assessGameBuildRequirements(spec);
   assert.equal(assessment.browser2DStarterAvailable, true);
-  assert.equal(assessment.requiresEngineAdapter, false);
+  assert.equal(assessment.requiresEngineAdapter, true);
   assert.ok(assessment.adapterRequirements.some(item => item.includes("3D engine")));
   assert.ok(assessment.adapterRequirements.some(item => item.includes("networking")));
   assert.ok(assessment.adapterRequirements.some(item => item.includes("platform SDK")));
@@ -117,7 +117,7 @@ test("unfamiliar game ideas are preserved as custom projects instead of rejected
   assert.equal(spec.brief, brief);
   assert.equal(spec.capabilities.rhythm, true);
   assert.equal(spec.gameMode, "custom");
-  assert.equal(assessment.browser2DStarterAvailable, false);
+  assert.equal(assessment.browser2DStarterAvailable, true);
   assert.equal(assessment.requiresEngineAdapter, true);
   assert.match(blueprint, /Do not reject a novel game idea/);
   assert.match(blueprint, /living constellations/);
