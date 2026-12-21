@@ -12,7 +12,7 @@ export function createGameLevel(input={}, index=0) {
     difficulty: DIFFICULTIES.has(input.difficulty) ? input.difficulty : "normal",
     environment: clean(input.environment, "default", 80),
     mechanics: Array.isArray(input.mechanics) ? [...new Set(input.mechanics.map(v=>clean(v,"",80)).filter(Boolean))] : [],
-    enemies: Array.isArray(input.enemies) ? [...new Set(input.enemies.map(v=>clean(v,"",100)).filter(Boolean))] : [],
+    enemies: Array.isArray(input.enemies) ? input.enemies.map((value,index)=>{ if(typeof value==="string") return clean(value,"",100); if(!value||typeof value!=="object") return null; return {...value,id:clean(value.id,"enemy-"+(index+1),80),name:clean(value.name||value.label,"Hostile",100),enemyType:clean(value.enemyType||value.ai,"hunter",32)}; }).filter(Boolean) : [],
     rewards: Array.isArray(input.rewards) ? [...new Set(input.rewards.map(v=>clean(v,"",100)).filter(Boolean))] : [],
     checkpoint: input.checkpoint !== false,
     unlocked: index === 0 || input.unlocked === true,
