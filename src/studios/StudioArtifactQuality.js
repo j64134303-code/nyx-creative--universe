@@ -124,13 +124,21 @@ export async function inspectStudioArtifactFile(file, studioId, metadata = {}) {
     const hasGameLoopVerified = hasGameLoop || hasNarrativeStructure;
     const hasControls = hasCanvasControls || hasNarrativeControls;
     const hasEntrypoint = hasCanvas || hasNarrativeStructure;
+    const hasViewport = /<meta\\b[^>]*name=["']viewport["']/i.test(html);
+    const hasCanvasTouchSupport = !hasCanvas || /touch-action\\s*:\\s*none/i.test(html);
     const passed = hasEntrypoint && hasGameLoopVerified && hasControls;
     checks.push({ id: "playable_game_smoke_structure", passed, evidence: {
       hasCanvas, hasGameLoop, hasCanvasControls, hasNarrativeStructure,
       hasNarrativeControls, hasEntrypoint, hasGameLoopVerified, hasControls
     } });
-    if (!passed) return { valid: false, status: "failed", errors: ["game_entrypoint_or_controls_missing"], checks };
-    evidence = { ...evidence, gameEntrypointVerified: true, gameLoopVerified: hasGameLoopVerified, inputControlsVerified: true, gameType: hasCanvas ? "canvas" : "branching-narrative" };
+    checks.push({ id: "mobile_viewport", passed: hasViewport, evidence: { hasViewport } });
+    checks.push({ id: "canvas_touch_input", passed: hasCanvasTouchSupport, evidence: { hasCanvas, hasCanvasTouchSupport } });
+    const errors = [];
+    if (!passed) errors.push("game_entrypoint_or_controls_missing");
+    if (!hasViewport) errors.push("game_mobile_viewport_missing");
+    if (!hasCanvasTouchSupport) errors.push("game_canvas_touch_support_missing");
+    if (errors.length) return { valid: false, status: "failed", errors, checks };
+    evidence = { ...evidence, gameEntrypointVerified: true, gameLoopVerified: hasGameLoopVerified, inputControlsVerified: true, mobileViewportVerified: true, canvasTouchInputVerified: true, gameType: hasCanvas ? "canvas" : "branching-narrative" };
   } else if (mime.startsWith("text/") || mime === "application/json") {
     const content = await file.text();
     if (!content.trim()) return fail("empty_text_deliverable");
