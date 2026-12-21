@@ -91,7 +91,7 @@ const NAVIGATION = [
   { name: "Home", page: "home", icon: House },
   { name: "Reels", page: "reels", icon: Film },
   { name: "Studios", page: "studio", icon: MenuIcon },
-  { name: "Play", page: "play", icon: Gamepad2 },
+  { name: "Play Station", page: "play", icon: Gamepad2 },
   { name: "Account", page: "account", icon: CircleUserRound }
 ];
 
@@ -389,7 +389,7 @@ export default function App() {
   }, [user]);
 
   useEffect(() => {
-    if ((page !== "projects" && page !== "menu") || !user) return;
+    if ((page !== "projects" && page !== "menu" && page !== "play") || !user) return;
     let active = true;
     setSavedProjectsLoading(true);
     setSavedProjectsError("");
