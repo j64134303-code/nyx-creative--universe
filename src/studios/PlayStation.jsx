@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { listProjectAssets, refreshProjectAssetUrl, updateProjectAssetMetadata } from "./ProjectAssets";
+import { listProjectAssets, refreshProjectAssetUrl, updateProjectAssetMetadata, saveProjectAsset, deleteProjectAsset } from "./ProjectAssets";
 import { isPlayableGameAsset, isCompletedGameRelease } from "./PlayStationLibrary.js";
 import { createGameProgressRecord, normalizeGameProgress } from "./GameProgress.js";
 import { assessGameRelease, createGameReleaseMetadata, GAME_RELEASE_CHECKS } from "./GameReleaseGate.js";
@@ -84,6 +84,8 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
   const [openError, setOpenError] = useState("");
   const [sessionKey, setSessionKey] = useState(0);
   const [progressStatus, setProgressStatus] = useState("");
+  const [coinQuestSaving, setCoinQuestSaving] = useState(false);
+  const [coinQuestStatus, setCoinQuestStatus] = useState("");
   const progressRef = useRef(null);
   const progressTimerRef = useRef(null);
   const progressSaveRef = useRef(null);
@@ -140,6 +142,61 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
 
   const releaseProjectAssets = releaseTarget ? projectAssets.filter(asset => asset.projectId === releaseTarget.projectId) : [];
   const releaseAssessment = releaseTarget ? assessGameRelease({ gameAsset: releaseTarget, projectAssets: releaseProjectAssets, checks: releaseChecks }) : null;
+
+  const installCoinQuestBuild = async game => {
+    if (coinQuestSaving || !game?.projectId) return;
+    setCoinQuestSaving(true);
+    setCoinQuestStatus("");
+    let saved = null;
+    try {
+      const response = await fetch("/games/coin-quest.html", { cache: "no-store" });
+      if (!response.ok) throw new Error("The Coin Quest build is not deployed yet (HTTP " + response.status + ").");
+      const html = await response.text();
+      if (!html.trim().toLowerCase().startsWith("<!doctype html") ||
+          !html.includes("coin-quest") || !html.includes("requestAnimationFrame") ||
+          !html.includes("pointerdown") || !html.includes("Coins 0 / 8")) {
+        throw new Error("The deployed Coin Quest file failed its content checks. Nothing was saved.");
+      }
+      const file = new File([html], "Coin-Quest.html", { type: "text/html;charset=utf-8" });
+      saved = await saveProjectAsset({
+        projectId: game.projectId,
+        studioId: "games",
+        file,
+        assetType: "document",
+        metadata: {
+          deliverableType: "playable-html5-game",
+          engine: "HTML5 Canvas",
+          genres: ["2D platformer", "collectathon"],
+          targetPlatforms: ["desktop browser", "Android browser"],
+          prototypeOnly: false,
+          outputStatus: "needs_review",
+          gameplayVerificationStatus: "pending-manual-desktop-and-android-playtest",
+          buildVersion: "coin-quest-2026-12-21",
+          controls: ["keyboard", "mobile touch"],
+          requiredFeatures: ["left-right movement", "jump", "platforms", "spikes", "8 collectible coins", "locked finish flag", "restart"],
+          sourceFile: "public/games/coin-quest.html"
+        }
+      });
+      try {
+        await updateProjectAssetMetadata({
+          assetId: game.id,
+          metadata: { supersededBy: saved.id, supersededAt: new Date().toISOString() }
+        });
+      } catch (retireError) {
+        await deleteProjectAsset(saved).catch(() => {});
+        saved = null;
+        throw new Error("The new build could not safely replace the older library entry: " + (retireError?.message || "retirement failed") + ". The previous game was kept.");
+      }
+      const savedGame = { ...saved, projectId: game.projectId, projectTitle: game.projectTitle, signedUrl: null };
+      setGames(previous => [savedGame, ...previous.filter(item => item.id !== game.id)]);
+      setProjectAssets(previous => [savedGame, ...previous.filter(item => item.id !== game.id)]);
+      setCoinQuestStatus("New Coin Quest build saved. Gameplay still needs desktop and Android testing; it is not released.");
+    } catch (err) {
+      setCoinQuestStatus(err?.message || "NYX could not install the Coin Quest build.");
+    } finally {
+      setCoinQuestSaving(false);
+    }
+  };
 
   const beginReleaseChecklist = game => {
     setReleaseTarget(game);
@@ -352,6 +409,8 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
                   <small>{Array.isArray(game.metadata?.genres) ? game.metadata.genres.join(" · ") : game.metadata?.engine || "HTML5"}</small>
                   {game.metadata?.gameProgress?.savedAt && <small>Progress saved: {new Date(game.metadata.gameProgress.savedAt).toLocaleString()}</small>}
                   <button type="button" onClick={() => openGame(game)}><Play size={15} fill="currentColor"/> {game.metadata?.gameProgress ? "Continue" : "Play"}</button>
+                  {String(game.file_name || "").toLowerCase() === "coin-quest.html" && game.metadata?.buildVersion !== "coin-quest-2026-12-21" && <button type="button" disabled={coinQuestSaving} onClick={() => installCoinQuestBuild(game)}>{coinQuestSaving ? "Installing Coin Quest…" : "Install complete Coin Quest build"}</button>}
+                  {String(game.file_name || "").toLowerCase() === "coin-quest.html" && coinQuestStatus && <small role="status">{coinQuestStatus}</small>}
                   {!isCompletedGameRelease(game) && <button type="button" onClick={() => beginReleaseChecklist(game)}>Release checklist</button>}
                 </article>;
               })}
