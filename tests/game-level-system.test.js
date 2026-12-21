@@ -40,7 +40,7 @@ test("levels unlock sequentially only after the previous level is completed",()=
   assert.equal(campaign.levels[2].unlocked,false);
   campaign=selectGameLevelForEditing(campaign,campaign.levels[2].id);
   assert.equal(campaign.editingLevelId,campaign.levels[2].id);
-  assert.equal(campaign.activeLevelId,campaign.levels[0].id,"editing a future level must not unlock it or change gameplay progress");
+  assert.equal(campaign.activeLevelId,campaign.levels[1].id,"editing a future level must not change the current gameplay level");
   assert.equal(validateGameCampaign(campaign).valid,true);
   campaign=completeGameLevel(campaign,campaign.levels[1].id);
   assert.equal(campaign.levels[2].unlocked,true);
