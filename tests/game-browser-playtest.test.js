@@ -291,3 +291,42 @@ test("specialized 2D engines execute distinct player actions in Chromium without
     await browser.close();
   }
 });
+
+
+test("specialized 2D modes respond to their core gameplay actions in Chromium", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 960, height: 720 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+
+    await page.setContent(createGameHtml({ mode: "fighting" }));
+    await page.getByRole("button", { name: "Attack" }).click();
+    assert.match(await page.locator("#status").textContent(), /Rival health: 86/);
+    await page.getByRole("button", { name: "Guard" }).click();
+
+    await page.setContent(createGameHtml({ mode: "board", localPlayers: 2 }));
+    await page.locator("#game").click({ position: { x: 360, y: 150 } });
+    assert.match(await page.locator("#status").textContent(), /Player 2 turn: O/);
+
+    await page.setContent(createGameHtml({ mode: "tactical" }));
+    await page.getByRole("button", { name: "Move / End turn" }).click();
+    assert.match(await page.locator("#status").textContent(), /Turn: 1/);
+
+    await page.setContent(createGameHtml({ mode: "racing" }));
+    const before = await page.locator("#status").textContent();
+    await page.keyboard.down("ArrowUp");
+    await page.waitForTimeout(500);
+    await page.keyboard.up("ArrowUp");
+    const after = await page.locator("#status").textContent();
+    assert.notEqual(after, before, "racing input should change speed or progress");
+
+    await page.setContent(createGameHtml({ mode: "tower-defense" }));
+    await page.locator("canvas").click({ position: { x: 180, y: 180 } });
+    await page.getByRole("button", { name: "Place tower" }).click();
+
+    assert.deepEqual(errors, [], "specialized core actions must not produce browser runtime errors");
+  } finally {
+    await browser.close();
+  }
+});
