@@ -285,8 +285,9 @@ test("every built-in 2D genre engine launches in Chromium with a real interactiv
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     const failures = [];
-    page.on("pageerror", error => failures.push(error.message));
+    page.on("pageerror", error => failures.push(error.stack || error.message));
     for (const mode of GAME_MODES) {
+      failures.length = 0;
       const html = createGameHtml({
         title: "NYX Genre Smoke Test — " + mode.label,
         mode: mode.id,
