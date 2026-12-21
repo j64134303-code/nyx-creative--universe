@@ -436,8 +436,9 @@ test("tower-defense placement uses the actual pointer event and management mode 
   assert.match(tower, /const rect=canvas\.getBoundingClientRect\(\),x=\(e\.clientX-rect\.left\)/);
   assert.doesNotMatch(tower, /\(event\.clientX-rect\.left\)/);
   assert.match(tower, /placed\.push\(\{x,y,cool:0\}\)/);
-  assert.match(management, /data-cmd="plant"/);
-  assert.match(management, /data-cmd="harvest"/);
+  assert.match(management, /button\("Plant crop",.*"plant"\)/);
+  assert.match(management, /button\("Harvest",.*"harvest"\)/);
+  assert.match(management, /b\.dataset\.cmd=cmd/);
   assert.match(management, /player\.coins-=2;player\.energy--;player\.crops\+\+/);
   assert.match(management, /player\.coins\+=player\.crops\*3/);
 });
