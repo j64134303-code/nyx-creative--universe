@@ -54,6 +54,7 @@ test("Play Station launches saved games, syncs progress and resumes each game in
     const pageErrors = [];
     page.on("pageerror", error => pageErrors.push(error.message));
     await page.addInitScript(() => {
+      if (window !== window.top) return;
       localStorage.setItem("sb-wjlhqrzaihtsuhuyqcau-auth-token", JSON.stringify({
         access_token: "nyx-test-access-token",
         token_type: "bearer",
