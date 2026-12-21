@@ -264,7 +264,7 @@ test("every built-in 2D genre engine launches in Chromium with a real interactiv
       assert.ok(await page.locator("canvas, [role='application'], #choices, #locations, #board, #game").count() > 0,
         mode.id + " must expose a game surface");
       const restart = page.locator("#restart");
-      if (await restart.count() && mode !== "investigation") await restart.click();
+      if (await restart.count() && mode.id !== "investigation") await restart.click();
       assert.deepEqual(failures, [], mode.id + " must launch without browser runtime errors");
     }
   } finally {
