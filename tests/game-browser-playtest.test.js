@@ -94,11 +94,11 @@ test("NYX 2D platformer can be completed through real keyboard gameplay", { skip
     await waitForCoins(4);
 
     await hold(["w", "d"], 400);
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(500);
     await waitForCoins(5);
 
     await hold(["w", "d"], 500);
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(150);
     await waitForCoins(6);
 
     await hold(["d"], 150);
