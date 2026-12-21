@@ -48,7 +48,7 @@ test("creator-directed runtime carries unlimited campaign levels into playable p
  const campaign={version:1,title:"Rescue Campaign",activeLevelId:"level-001",levels:[{id:"level-001",title:"Storm Coast",objective:"Rescue the stranded sailor",environment:"Storm coast",enemies:["Rogue wave"]},{id:"level-002",title:"Lighthouse",objective:"Restore the lighthouse beacon",environment:"Cliffside lighthouse",enemies:["Sea raider"]},{id:"level-003",title:"Harbor",objective:"Bring the rescue boat home",environment:"Fishing harbor",enemies:[]}]};
  const html=createGameHtml({title:"Rescue Campaign",mode:"custom",brief:"A rescue adventure",levelCampaign:campaign,gameDesign:{world:"Storm coast",entities:[{id:"sailor",name:"Stranded sailor",kind:"npc",x:400,y:240}],objectives:["Rescue the stranded sailor"]}});
  for(const value of ["Storm Coast","Lighthouse","Harbor","finishCampaignLevel","campaignCompleted","levelIndex","NYX_GAME_PROGRESS","NYX_GAME_RESTORE_PROGRESS"])assert.ok(html.includes(value),value+" must be part of campaign runtime");
- const script=html.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.ok(script,"campaign runtime script must exist");
  assert.doesNotThrow(()=>new Function(script),"campaign runtime script must parse");
 });
