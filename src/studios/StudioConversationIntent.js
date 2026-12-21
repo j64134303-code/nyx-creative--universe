@@ -38,8 +38,8 @@ export function resolveDeterministicConversationContinuation({
   // (for example, a game request entered after leaving Film production).
   // Only preserve the approval gate when the latest substantive brief is
   // itself asking for a video/film render.
-  const isGameBrief = /\\b(?:game|gameplay|platformer|horror|subway|level|player|enemy|guard|combat|boss|mobile controls)\\b/i.test(lastBrief);
-  const isVideoBrief = /\\b(?:video|film|short film|reel|music video|render|export)\\b/i.test(lastBrief);
+  const isGameBrief = /\b(?:game|gameplay|platformer|horror|subway|level|player|enemy|guard|combat|boss|mobile controls)\b/i.test(lastBrief);
+  const isVideoBrief = /\b(?:video|film|short film|reel|music video|render|export)\b/i.test(lastBrief);
   if (!isGameBrief && (
     activeWorkflow.hasPendingPaidApproval === true ||
     activeWorkflow.hasPendingVideoEstimate === true
