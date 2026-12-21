@@ -8,11 +8,11 @@ test("main History lists saved cloud studio conversations and opens their exact 
   const app = await read("../src/App.jsx");
   const workspace = await read("../src/studios/StudioWorkspace.jsx");
   assert.match(app, /from\("nyx_conversations"\)/);
-  assert.match(app, /select\("id, title, studio_id, project_id, conversation_type, created_at, updated_at"\)/);
+  assert.match(app, /select\("id, title, studio_id, project_id, conversation_type, context, created_at, updated_at"\)/);
   assert.match(app, /openSavedStudioConversation/);
   assert.match(app, /initialConversationId=\{workspaceConversationId\}/);
   assert.match(workspace, /initialConversationId = null/);
-  assert.match(workspace, /rows\.find\(item => item\.id === initialConversationId && isAishaHistoryConversation\(item\)\)/);
+  assert.match(workspace, /rows\.find\(item => item\.id === initialConversationId && !isInternalStudioConversation\(item\)\)/);
   assert.match(workspace, /listStudioMessages\(selected\.id\)/);
 });
 
