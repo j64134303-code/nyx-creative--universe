@@ -35,7 +35,7 @@ jobs:
       - name: Install Chromium for real gameplay checks
         run: npx playwright install --with-deps chromium
       - name: Run complete repository test suite
-        run: npm test
+        run: npm test -- --test-concurrency=1
       - name: Build production frontend
         if: always()
         run: npm run build
