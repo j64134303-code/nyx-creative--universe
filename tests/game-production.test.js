@@ -122,3 +122,42 @@ test("plain-language Coin Quest brief routes to NYX's complete built-in 2D platf
   assert.match(html, /NYX_GAME_PROGRESS/);
   assert.match(html, /NYX_GAME_RESTORE_PROGRESS/);
 });
+
+
+test("NYX game self-repair diagnoses and safely fixes mobile viewport and canvas touch support, then revalidates", async () => {
+ const { validateAndRepairGame } = await import("../src/studios/GameSelfRepair.js");
+ const { inspectStudioArtifactFile } = await import("../src/studios/StudioArtifactQuality.js");
+ const html = '<!doctype html><html><head><title>Repair me</title></head><body><canvas id="game"></canvas><script>const c=document.querySelector("canvas");window.addEventListener("keydown",()=>{});function loop(){requestAnimationFrame(loop)}loop();</script></body></html>';
+ const result = await validateAndRepairGame({
+  html,
+  validate: source => {
+   const file = new Blob([source], { type: "text/html;charset=utf-8" });
+   Object.defineProperty(file, "name", { value: "repair-test.html" });
+   return inspectStudioArtifactFile(file, "games", {});
+  }
+ });
+ assert.equal(result.validation.valid, true, result.validation.errors?.join(", "));
+ assert.equal(result.report.status, "repaired");
+ assert.ok(result.report.repairs.includes("inserted_mobile_viewport"));
+ assert.ok(result.report.repairs.includes("enabled_canvas_touch_input"));
+ assert.match(result.html, /name="viewport"/);
+ assert.match(result.html, /touch-action:\\s*none/i);
+});
+
+test("NYX game self-repair refuses to invent missing gameplay and reports why the build remains blocked", async () => {
+ const { validateAndRepairGame } = await import("../src/studios/GameSelfRepair.js");
+ const { inspectStudioArtifactFile } = await import("../src/studios/StudioArtifactQuality.js");
+ const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><h1>Not a game</h1></body></html>';
+ const result = await validateAndRepairGame({
+  html,
+  validate: source => {
+   const file = new Blob([source], { type: "text/html;charset=utf-8" });
+   Object.defineProperty(file, "name", { value: "blocked-test.html" });
+   return inspectStudioArtifactFile(file, "games", {});
+  }
+ });
+ assert.equal(result.validation.valid, false);
+ assert.equal(result.report.status, "blocked");
+ assert.ok(result.report.diagnostics.some(item => item.code === "game_entrypoint_or_controls_missing"));
+ assert.equal(result.report.repairs.length, 0);
+});
