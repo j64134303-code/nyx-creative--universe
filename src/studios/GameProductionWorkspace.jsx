@@ -174,9 +174,9 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   if(simpleBrowserPlatformer){buildAssessment.browser2DStarterAvailable=true;buildAssessment.requiresEngineAdapter=false;buildAssessment.adapterRequirements=[];buildAssessment.status="browser-prototype-path-available";}
   // Any original browser-first 2D genre can receive an honest creator-directed vertical-slice prototype. Keep specialist adapters listed and the result prototype-only until their full mechanics are implemented and tested.
   const creatorDirected2DBrowser=!buildAssessment.browser3DStarterAvailable&&projectSpec.targetPlatforms.length===1&&projectSpec.targetPlatforms.includes("browser")&&!projectSpec.multiplayer&&!projectSpec.sourceUniverse;
-  if(creatorDirected2DBrowser)buildAssessment.browser2DStarterAvailable=true;
+  if(creatorDirected2DBrowser){buildAssessment.browser2DStarterAvailable=true;buildAssessment.requiresEngineAdapter=false;buildAssessment.adapterRequirements=[];buildAssessment.status="creator-directed-browser-2d-playable-path-available";}
   const isAdaptation=buildAssessment.browserAdaptationStarterAvailable;
-  const isCompleteBrowserGame=simpleBrowserPlatformer&&!isAdaptation&&!buildAssessment.browser3DStarterAvailable;
+  const isCompleteBrowserGame=(simpleBrowserPlatformer||creatorDirected2DBrowser)&&!isAdaptation&&!buildAssessment.browser3DStarterAvailable;
   next.mode=projectSpec.gameMode;
   const validMode=GAME_MODES.some(item=>item.id===next.mode)?next.mode:"custom";
   next.mode=validMode;setTitle(next.title);setMode(next.mode);setInstructions(next.instructions);setDifficulty(next.difficulty);setLocalPlayerCount(String(next.localPlayers));
