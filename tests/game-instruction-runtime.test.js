@@ -105,7 +105,7 @@ test("enemy combat is challenging, scales by campaign level and supports ranged 
   {id:"level-003",title:"Siege",objective:"Survive",enemies:[{id:"sniper-three",name:"Sniper",enemyType:"ranged",health:8,damage:3,speed:1.5,attackRange:360,attackCooldown:45},{id:"brute-three",name:"Brute",health:12,damage:4,speed:1.1}]}
  ]};
  const html=createGameHtml({title:"Siege Test",mode:"custom",brief:"Survive the siege",gameDesign:{world:"Fortress",objectives:["Survive"],mechanics:["combat"],lives:10},levelCampaign:campaign});
- for(const value of ["levelMultiplier=1+levelIndex*0.14","enemy.health=Math.ceil(enemy.health*enemy.levelMultiplier)","enemy.damage=Math.ceil(enemy.damage*enemy.levelMultiplier)","enemy.attackCooldown=Math.max(20",'enemyType==="ranged"',"projectiles.push","Enemy projectile hit","target.health=Math.max(0,target.health-1)",'id="attack"',"health:e.health","entity.health=clamp(saved.health"])assert.ok(html.includes(value),value+" must be implemented");
+ for(const value of ["levelMultiplier=1+levelIndex*0.14","enemy.health=Math.ceil(enemy.health*enemy.levelMultiplier)","enemy.damage=Math.ceil(enemy.damage*enemy.levelMultiplier)","enemy.attackCooldown=Math.max(20",'enemyType==="ranged"',"projectiles.push","Enemy projectile hit","target.health=Math.max(0,target.health-weapon.damage)",'id="attack"',"health:e.health","entity.health=clamp(saved.health"])assert.ok(html.includes(value),value+" must be implemented");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"escalating enemy combat runtime must parse");
 });
@@ -149,4 +149,28 @@ test("creator-defined weapon configuration controls melee and ranged combat",()=
  for(const value of ['name:"Pulse bow"','mode:"ranged"',"damage:4","range:420","projectileSpeed:9","playerShots=[]","playerShots.push","function weaponHitMessage","shot.damage","#8de8ff"])assert.ok(html.includes(value),value+" must be part of configurable combat");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"configurable weapon runtime must parse");
+});
+
+test("creator-defined traps and fictional landmines trigger with configured damage and persist state",()=>{
+ const html=createGameHtml({title:"Minefield Escape",mode:"custom",brief:"Cross a minefield, avoid hidden landmines and disarm tripwire traps.",gameDesign:{world:"Abandoned perimeter",entities:[
+  {id:"mine-a",name:"Hidden landmine",kind:"mine",x:300,y:220,damage:3,triggerRadius:44,blastRadius:90,hidden:true,oneShot:true},
+  {id:"wire-a",name:"Tripwire trap",kind:"trap",x:520,y:260,damage:2,triggerRadius:22,hidden:false,oneShot:false,cooldown:120},
+  {id:"fire-a",name:"Burning floor",kind:"hazard",x:700,y:300,damage:1}
+ ],objectives:["Cross the minefield"]}});
+ for(const value of ["kind:\"mine\"","kind:\"trap\"","triggerRadius:clamp","blastRadius:clamp","h.armed!==false","h.oneShot!==false","h.lastTriggered","armed:e.armed","saved.armed","h.kind===\"mine\"","h.kind===\"trap\""])assert.ok(html.includes(value),value+" must be implemented in the game runtime");
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
+ assert.doesNotThrow(()=>new Function(script),"trap and mine runtime must parse");
+});
+
+test("enemy squads can prepare ambushes, flank and re-arm creator-placed traps",()=>{
+ const html=createGameHtml({title:"Coordinated Siege",mode:"custom",brief:"A commander coordinates an ambush while flanking hunters and a trapper guard the courtyard.",gameDesign:{world:"Fortified courtyard",entities:[
+  {id:"commander",name:"Squad commander",kind:"enemy",enemyType:"commander",supportRadius:240},
+  {id:"ambusher",name:"Ambush hunter",kind:"enemy",enemyType:"ambusher",ambushPoint:{x:420,y:220},flankSide:"left"},
+  {id:"flanker",name:"Flanking hunter",kind:"enemy",enemyType:"flanker",flankSide:"right"},
+  {id:"trapper",name:"Trap setter",kind:"enemy",enemyType:"trapper"},
+  {id:"mine",name:"Courtyard mine",kind:"mine",x:460,y:260,armed:false}
+ ],objectives:["Escape the courtyard"]}});
+ for(const value of ["prepare-ambush","ambushPoint","ambushReady","type===\"flanker\"","ally.state=ally.enemyType===\"flanker\"?\"flank\":\"search\"","type===\"trapper\"","trap.armed=true","flankSide"])assert.ok(html.includes(value),value+" must be implemented in tactical enemy AI");
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
+ assert.doesNotThrow(()=>new Function(script),"tactical enemy plan runtime must parse");
 });
