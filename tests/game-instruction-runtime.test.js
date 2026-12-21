@@ -79,7 +79,7 @@ test("creator-defined investigation and puzzle mechanics implement inventory, ev
   {id:"archive",name:"Archive door",kind:"door",x:420,y:120,requiresItem:"Brass key"},
   {id:"laser",name:"Security laser",kind:"hazard",x:520,y:120,damage:2}
  ],objectives:["Collect the key","Open the archive"]}});
- for(const value of ["inventory=new Set()","evidence=new Set()","Night witness","I saw the archivist","Locked: requires ","Brass key","linkedTo","kind===\\"hazard\\"","inventory:[...inventory]","evidence:[...evidence]"])assert.ok(html.includes(value),value+" must be implemented");
+ for(const value of ["inventory=new Set()","evidence=new Set()","Night witness","I saw the archivist","Locked: requires ","Brass key","linkedTo",'kind===\"hazard\"',"inventory:[...inventory]","evidence:[...evidence]"])assert.ok(html.includes(value),value+" must be implemented");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"investigation and puzzle runtime must parse");
 });
@@ -91,7 +91,7 @@ test("enemy combat is challenging, scales by campaign level and supports ranged 
   {id:"level-003",title:"Siege",objective:"Survive",enemies:[{id:"sniper-three",name:"Sniper",enemyType:"ranged",health:8,damage:3,speed:1.5,attackRange:360,attackCooldown:45},{id:"brute-three",name:"Brute",health:12,damage:4,speed:1.1}]}
  ]};
  const html=createGameHtml({title:"Siege Test",mode:"custom",brief:"Survive the siege",gameDesign:{world:"Fortress",objectives:["Survive"],mechanics:["combat"],lives:10},levelCampaign:campaign});
- for(const value of ["levelMultiplier=1+levelIndex*0.14","enemy.health=Math.ceil(enemy.health*enemy.levelMultiplier)","enemy.damage=Math.ceil(enemy.damage*enemy.levelMultiplier)","enemy.attackCooldown=Math.max(20","enemyType===\\"ranged\\"","projectiles.push","Enemy projectile hit","target.health=Math.max(0,target.health-1)","id=\\"attack\\"","health:e.health","entity.health=clamp(saved.health"])assert.ok(html.includes(value),value+" must be implemented");
+ for(const value of ["levelMultiplier=1+levelIndex*0.14","enemy.health=Math.ceil(enemy.health*enemy.levelMultiplier)","enemy.damage=Math.ceil(enemy.damage*enemy.levelMultiplier)","enemy.attackCooldown=Math.max(20",'enemyType===\"ranged\"'","projectiles.push","Enemy projectile hit","target.health=Math.max(0,target.health-1)","id=\\"attack\\"","health:e.health","entity.health=clamp(saved.health"])assert.ok(html.includes(value),value+" must be implemented");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"escalating enemy combat runtime must parse");
 });
