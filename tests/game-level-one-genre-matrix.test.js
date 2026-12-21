@@ -93,3 +93,16 @@ test("Level 1 recognizes the expanded game universe without falsely claiming mis
     assert.match(assessment.adapterRequirements.join(" "), /specialized gameplay engine/i);
   }
 });
+
+test("realistic game briefs request believable characters, worlds and creature fidelity", () => {
+  const spec = createGameProjectSpec({
+    title: "Prehistoric Realism",
+    brief: "Create a photorealistic dinosaur survival game with lifelike extinct animals and realistic environments.",
+    targetPlatforms: ["browser"]
+  });
+  assert.equal(spec.visualFidelity.target, "realistic");
+  assert.ok(spec.visualFidelity.characterRequirements.some(item => /anatomically coherent/.test(item)));
+  assert.ok(spec.visualFidelity.worldRequirements.some(item => /physically based materials/.test(item)));
+  assert.ok(spec.visualFidelity.creatureRequirements.some(item => /species-specific anatomy/.test(item)));
+  assert.equal(spec.visualFidelity.qualityTarget, "high");
+});
