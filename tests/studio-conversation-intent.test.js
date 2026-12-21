@@ -185,3 +185,21 @@ test("Ok after NYX says it is proceeding with a test continues that test", () =>
   ];
   assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history })?.intent, "continue");
 });
+
+
+test("the complete Subway Escape brief is not sent back through generic game intake", () => {
+  const exactBrief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 with an abandoned underground subway station, dark tunnels, flickering lights, a brass key, a hostile guard ordered to defend the emergency exit, a service baton, and a locked emergency exit. Make the guard aggressive and challenging. Include mobile controls, health, combat, objective tracking, and save/resume. Follow this exact description rather than substituting a preset game.";
+  const intakeReplies = [
+    "I need a bit more information to get started. Could you share the core idea or theme for the game you'd like to create (e.g., genre, setting, key mechanics, or source inspiration)?",
+    "Could you share the core idea, genre, or any key features you'd like the game to have?",
+    "Sure, to get started I need a brief description or concept for the game you'd like to create (e.g., source material, genre, key mechanics, target platform).",
+    "Got it. Let me know what you'd like to create or discuss next."
+  ];
+  for (const reply of intakeReplies) {
+    const result = resolveDeterministicConversationContinuation({
+      message: "Ok",
+      history: [{ role: "user", content: exactBrief }, { role: "assistant", content: reply }]
+    });
+    assert.equal(result?.intent, "continue", reply);
+  }
+});
