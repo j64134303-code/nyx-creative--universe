@@ -17,8 +17,9 @@ test("short acknowledgement resumes the existing creator brief", () => {
 });
 
 test("continuation does not override a pending paid approval", () => {
+  const videoBrief = "Create a 30-second short film video with a complete render and export.";
   const history = [
-    { role: "user", content: brief },
+    { role: "user", content: videoBrief },
     { role: "assistant", content: "Planning has started." }
   ];
   assert.equal(resolveDeterministicConversationContinuation({
