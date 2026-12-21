@@ -16,8 +16,8 @@ const platforms=[{x:0,y:500,w:960,h:40},{x:115,y:420,w:165,h:18},{x:345,y:345,w:
 const coinsStart=[{x:80,y:465},{x:180,y:385},{x:260,y:385},{x:405,y:310},{x:475,y:310},{x:645,y:235},{x:840,y:170}];
 const hazards=[{x:300,y:484,w:44,h:16},{x:535,y:484,w:50,h:16},{x:720,y:484,w:48,h:16},{x:450,y:329,w:28,h:16}];
 const finish={x:910,y:402,w:20,h:98};
-let player,coins,lives,ended,won,frame,lastProgressFrame=0;
-function reset(){player={x:34,y:462,w:28,h:38,vx:0,vy:0,onGround:false,invuln:0};coins=coinsStart.map(c=>({...c,taken:false}));lives=3;ended=false;won=false;frame=0;held.clear();keys.clear();status.textContent="Collect all 7 coins to unlock the finish flag.";updateHud();draw();}
+let player,coins,lives,ended,won,paused,frame,lastProgressFrame=0;
+function reset(){player={x:34,y:462,w:28,h:38,vx:0,vy:0,onGround:false,invuln:0};coins=coinsStart.map(c=>({...c,taken:false}));lives=3;ended=false;won=false;paused=false;frame=0;held.clear();keys.clear();status.textContent="Collect all 7 coins to unlock the finish flag.";updateHud();draw();}
 function updateHud(){const count=coins.filter(c=>c.taken).length;coinCount.textContent="Coins: "+count+" / "+coins.length;goalState.textContent="Finish: "+(count===coins.length?"UNLOCKED":"LOCKED");livesLabel.textContent="Lives: "+lives;}
 function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
 function respawn(message){lives--;player.x=34;player.y=462;player.vx=0;player.vy=0;player.invuln=90;updateHud();if(lives<=0){ended=true;status.textContent="Game over. Press Restart to try again.";}else status.textContent=message+" Lives remaining: "+lives;}
@@ -34,13 +34,13 @@ for(const c of coins){if(c.taken)continue;ctx.fillStyle="#fbbf24";ctx.beginPath(
 ctx.fillStyle="#e8def4";ctx.fillRect(finish.x,finish.y,6,finish.h);ctx.fillStyle=coins.every(c=>c.taken)?"#4ade80":"#f97316";ctx.beginPath();ctx.moveTo(finish.x+6,finish.y);ctx.lineTo(finish.x+54,finish.y+13);ctx.lineTo(finish.x+6,finish.y+27);ctx.closePath();ctx.fill();ctx.fillStyle="#d6c5e8";ctx.fillRect(finish.x-5,finish.y+finish.h,18,6);
 if(player.invuln===0||Math.floor(frame/6)%2===0){ctx.fillStyle=C.playerColor;ctx.fillRect(player.x+2,player.y+8,player.w-4,player.h-8);ctx.fillStyle="#f4d7c2";ctx.beginPath();ctx.arc(player.x+player.w/2,player.y+8,10,0,Math.PI*2);ctx.fill();ctx.fillStyle="#251b32";ctx.fillRect(player.x+17,player.y+5,3,3);ctx.fillRect(player.x+22,player.y+5,3,3);ctx.fillStyle="#39244b";ctx.fillRect(player.x+4,player.y+player.h-3,8,5);ctx.fillRect(player.x+17,player.y+player.h-3,8,5);}
 if(ended){ctx.fillStyle="#080510bb";ctx.fillRect(0,0,W,H);ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 42px system-ui";ctx.fillText(won?"LEVEL COMPLETE!":"GAME OVER",W/2,H/2);ctx.font="20px system-ui";ctx.fillText("Press Restart to play again",W/2,H/2+40);ctx.textAlign="left";}}
-function tick(){if(!ended){frame++;move();collect();finishCheck();if(frame-lastProgressFrame>90){lastProgressFrame=frame;window.parent.postMessage({type:"NYX_GAME_PROGRESS",payload:{version:1,dimension:"2d",score:coins.filter(c=>c.taken).length,health:lives,ended,won,frame,player:{x:player.x,y:player.y},coins:coins.map(c=>({...c}))}},"*");}}draw();requestAnimationFrame(tick);}
+function tick(){if(!ended&&!paused){frame++;move();collect();finishCheck();if(frame-lastProgressFrame>90){lastProgressFrame=frame;window.parent.postMessage({type:"NYX_GAME_PROGRESS",payload:{version:1,dimension:"2d",score:coins.filter(c=>c.taken).length,health:lives,ended,won,frame,player:{x:player.x,y:player.y},coins:coins.map(c=>({...c}))}},"*");}}draw();requestAnimationFrame(tick);}
 window.addEventListener("keydown",e=>{if(["ArrowLeft","ArrowRight","ArrowUp"," "].includes(e.key))e.preventDefault();if(!keys.has(e.key)&&["ArrowUp","w","W"," "].includes(e.key))jump();keys.add(e.key);});
 window.addEventListener("keyup",e=>keys.delete(e.key));
 document.querySelectorAll("[data-hold]").forEach(button=>{const key=button.dataset.hold;button.addEventListener("pointerdown",e=>{e.preventDefault();button.setPointerCapture?.(e.pointerId);held.add(key);});["pointerup","pointercancel","lostpointercapture","pointerleave"].forEach(type=>button.addEventListener(type,()=>held.delete(key)));});
 document.querySelector("[data-jump]").addEventListener("pointerdown",e=>{e.preventDefault();jump();});
 document.getElementById("restart").addEventListener("click",reset);
-window.addEventListener("message",e=>{if(e.source!==window.parent||!e.data)return;if(e.data.type==="NYX_GAME_RESTART")reset();if(e.data.type==="NYX_GAME_PAUSE")ended=true;});
+window.addEventListener("message",e=>{if(e.source!==window.parent||!e.data)return;if(e.data.type==="NYX_GAME_RESTART")reset();if(e.data.type==="NYX_GAME_PAUSE")paused=true;if(e.data.type==="NYX_GAME_RESUME")paused=false;});
 reset();tick();
 })();
 </script></body></html>`;
