@@ -128,7 +128,7 @@ test("solid creator-defined obstacles block player movement, sight lines and ene
   {id:"gate",name:"Reinforced gate",kind:"door",x:420,y:180,width:48,height:90,solid:true},
   {id:"sniper",name:"Tower sniper",kind:"enemy",enemyType:"sniper",x:700,y:180}
  ],objectives:["Reach the gate"]}});
- for(const value of ["function canOccupy(","function movePlayer(","movePlayer(dx/len*player.speed,dy/len*player.speed)","o.solid||o.kind===\\"cover\\"","shot.life=0","solid:item.solid===true||kind===\\"cover\\""])assert.ok(html.includes(value),value+" must be implemented");
+ for(const value of ["function canOccupy(","function movePlayer(","movePlayer(dx/len*player.speed,dy/len*player.speed)",'o.solid||o.kind==="cover"',"shot.life=0",'solid:item.solid===true||(item.kind||item.type)==="cover"'])assert.ok(html.includes(value),value+" must be implemented");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"solid collision runtime must parse");
 });
