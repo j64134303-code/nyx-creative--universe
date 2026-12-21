@@ -310,6 +310,15 @@ export function createGameProjectSpec(input = {}) {
   const multiplayer = capabilities.multiplayer;
   const requestedLocalPlayerCount = normalizeGameLocalPlayerCount(input.localPlayerCount ?? input.localPlayers ?? 1);
   const localPlayerCount = inferredMode === "board" ? Math.min(2, requestedLocalPlayerCount) : requestedLocalPlayerCount;
+  const realismRequested = /\\b(realistic|photorealistic|photo.?real|lifelike|true.?to.?life|cinematic realism)\\b/i.test([brief, input.artDirection, input.artStyle].filter(Boolean).join(" "));
+  const visualFidelity = {
+    target: realismRequested ? "realistic" : "creator-directed",
+    characterRequirements: realismRequested ? ["consistent character proportions", "detailed faces and expressions", "anatomically coherent movement", "skeletal animation and retargeting"] : ["consistent character identity", "readable silhouettes", "genre-appropriate animation"],
+    worldRequirements: realismRequested ? ["physically based materials", "believable lighting and shadows", "detailed environments and terrain", "weather and atmospheric effects", "scale-consistent props"] : ["coherent environment art", "consistent materials and lighting", "clear interactive landmarks"],
+    creatureRequirements: /\\b(extinct animal|prehistoric|dinosaur|creature|alien|wildlife)\\b/i.test(brief) ? ["species-specific anatomy and proportions", "distinct locomotion and behavior", "habitat-appropriate animation", "reference-checked visual design"] : [],
+    qualityTarget: realismRequested ? "high" : "adaptive",
+    verificationRequired: ["asset consistency", "animation review", "lighting review", "mobile performance budget"]
+  };
   const maturity = createGameMaturityProfile(input);
   const threeDProfile = createGame3DProfile({ ...input.threeDProfile, camera: input.threeDProfile?.camera || input.camera, worldType: input.threeDProfile?.worldType || (["massive","planetary","persistent"].includes(worldScale) ? "open-world" : undefined), features: input.threeDProfile?.features || input.features });
   const graphNodes = input.sceneGraph?.nodes || (input.sceneBlueprint?.objects || []).map(object => ({
@@ -336,6 +345,7 @@ export function createGameProjectSpec(input = {}) {
     skeletonValidation,
     assetManifest: createGame3DAssetManifest(input.assetManifest?.assets || input.assets || []),
     artDirection: clean(input.artDirection || input.artStyle || "derive from creator brief", 300),
+    visualFidelity,
     audience: clean(input.audience || input.targetAudience || "creator-defined", 160),
     playerMode: slug(input.playerMode || (localPlayerCount > 1 && input.multiplayer !== true ? "local-cooperative" : multiplayer ? "multiplayer" : "single-player")),
     localPlayerCount,
