@@ -300,7 +300,7 @@ test("every built-in 2D genre engine launches in Chromium with a real interactiv
       await page.setContent(html);
       await page.locator("main").waitFor({ state: "visible" });
       assert.ok(await page.locator("button").count() > 0, mode.id + " must expose interactive controls");
-      assert.ok(await page.locator("canvas, [role='application'], #choices, #locations, #board, #game").count() > 0,
+      assert.ok(await page.locator("canvas, [role='application'], #choices, #locations, #board, #game, #objects").count() > 0,
         mode.id + " must expose a game surface");
       const restart = page.locator("#restart");
       if (await restart.count() && mode.id !== "investigation") await restart.click();
