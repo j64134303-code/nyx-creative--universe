@@ -429,3 +429,15 @@ test("streaming audience targets select SFU infrastructure instead of imposing a
   assert.match(workspace, /streamPlan\.requiresInfrastructure/);
   assert.match(workspace, /NYX has no fixed viewer ceiling/);
 });
+
+test("tower-defense placement uses the actual pointer event and management mode exposes its economy actions", () => {
+  const tower = createGameHtml({ mode: "tower-defense" });
+  const management = createGameHtml({ mode: "management" });
+  assert.match(tower, /const rect=canvas\.getBoundingClientRect\(\),x=\(e\.clientX-rect\.left\)/);
+  assert.doesNotMatch(tower, /\(event\.clientX-rect\.left\)/);
+  assert.match(tower, /placed\.push\(\{x,y,cool:0\}\)/);
+  assert.match(management, /data-cmd="plant"/);
+  assert.match(management, /data-cmd="harvest"/);
+  assert.match(management, /player\.coins-=2;player\.energy--;player\.crops\+\+/);
+  assert.match(management, /player\.coins\+=player\.crops\*3/);
+});
