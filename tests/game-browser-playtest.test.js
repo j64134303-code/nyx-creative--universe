@@ -145,11 +145,18 @@ test("NYX 2D platformer touch controls respond in mobile Chromium emulation", { 
     const canvas = page.locator("#game");
     await canvas.waitFor({ state: "visible" });
     const before = await canvas.screenshot();
-    await page.locator('[data-hold="right"]').tap();
-    await page.waitForTimeout(120);
+    const cdp = await context.newCDPSession(page);
+    const touchHold = async locator => {
+      const box = await locator.boundingBox();
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1, radiusX: 3, radiusY: 3, force: 1 };
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+      await page.waitForTimeout(180);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    await touchHold(page.locator('[data-hold="right"]'));
     const afterMove = await canvas.screenshot();
     assert.notDeepEqual(afterMove, before, "right touch control should change the player position");
-    await page.locator("[data-jump]").tap();
+    await touchHold(page.locator("[data-jump]"));
     await page.waitForTimeout(120);
     const afterJump = await canvas.screenshot();
     assert.notDeepEqual(afterJump, afterMove, "jump touch control should change the player position");
