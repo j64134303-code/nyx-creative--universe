@@ -168,7 +168,7 @@ test("unsupported creator-defined genres remain adapter-required and cannot be m
  const spec = createGameProjectSpec({ title: "Sky Kingdom", brief: "Create an original open-world sky kingdom RPG with flying mounts, quests and faction diplomacy." });
  const assessment = assessGameBuildRequirements(spec);
  assert.equal(spec.gameMode, "custom");
- assert.equal(assessment.browser2DStarterAvailable, true);
+ assert.equal(assessment.browser2DStarterAvailable, false);
  assert.equal(assessment.requiresEngineAdapter, true);
- assert.match(createGameHtml({ title: spec.title, mode: spec.gameMode, brief: spec.brief }), /Instruction-driven 2D game/);
+ assert.equal(assessment.browser3DStarterAvailable, true);
 });
