@@ -54,9 +54,14 @@ export function resolveDeterministicConversationContinuation({
   const assistantText = String(lastAssistantReply.content || "").trim();
   // Do not treat "Ok" as execution approval when NYX is still asking for
   // missing details, preferences, a choice, or explicit confirmation.
-  const assistantIsAsking = /\\?\\s*$/.test(assistantText) ||
-    /\\b(?:which|what kind|what type|tell me|please specify|could you|would you|do you want|would you like|choose|select|confirm|is that okay|shall i)\\b/i.test(assistantText);
-  if (assistantIsAsking && acknowledgement) return null;
+  const assistantAskedToProceed = /\\b(?:shall i|should i|would you like me to|do you want me to)\\b[\\s\\S]{0,70}\\b(?:proceed|continue|start|build|create|finish|resume)\\b/i.test(assistantText);
+  const assistantAskedForDetails = /\\b(?:which|what kind|what type|tell me|please specify|could you|choose|select|what would you like|what do you want)\\b/i.test(assistantText) ||
+    (assistantText.endsWith("?") && !assistantAskedToProceed);
+  if (assistantAskedForDetails && acknowledgement) return null;
+
+  const genericAcknowledgement = /^(?:ok|okay|yes please)$/i.test(normalized);
+  const assistantIndicatesWork = /\\b(?:planning (?:has )?started|work(?:ing)? (?:has )?started|production (?:has )?started|i(?:'m| am) working on|i(?:'ll| will) continue|continuing the existing|resuming the saved|resuming your|the next stage|run is underway|production is underway|i have started)\\b/i.test(assistantText);
+  if (genericAcknowledgement && !assistantIndicatesWork && !assistantAskedToProceed) return null;
 
   if (statusQuestion) {
     return {
