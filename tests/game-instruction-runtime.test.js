@@ -30,6 +30,12 @@ test("custom game design is bounded and normalizes unknown entity kinds safely",
  assert.equal(design.objectives[0],"Recover relic");
 });
 
+
+test("plain-language briefs populate a playable scene when no structured design is supplied",()=>{
+ const html=createGameHtml({title:"Hospital Escape",mode:"custom",brief:"Explore an abandoned hospital, avoid the guard, collect patient files and unlock the emergency exit."});
+ for(const term of ["Guard","File","Exit","collect patient files","unlock the emergency exit"])assert.ok(html.toLowerCase().includes(term.toLowerCase()),term+" should be interpreted from the brief");
+});
+
 test("custom genre projects qualify for the generic 2D browser runtime without genre templates",()=>{
  const spec=createGameProjectSpec({title:"Coastal Rescue",brief:"Rescue people on a stormy coast",genres:["rescue"],gameMode:"custom",targetPlatforms:["browser"]});
  const assessment=assessGameBuildRequirements(spec);
