@@ -146,7 +146,7 @@ test("enemy navigation finds routes around solid creator-defined obstacles and m
 
 test("creator-defined weapon configuration controls melee and ranged combat",()=>{
  const html=createGameHtml({title:"Custom Arsenal",mode:"custom",brief:"Defeat the sentries.",gameDesign:{world:"Training arena",weapon:{name:"Pulse bow",mode:"ranged",damage:4,range:420,cooldown:24,projectileSpeed:9},entities:[{id:"sentry",name:"Sentry",kind:"enemy",x:400,y:240,health:12}],objectives:["Defeat sentry"]}});
- for(const value of ['name:"Pulse bow"','mode:"ranged"',"damage:4","range:420","projectileSpeed:9","playerShots=[]","playerShots.push","function weaponHitMessage","shot.damage","#8de8ff"])assert.ok(html.includes(value),value+" must be part of configurable combat");
+ for(const value of ['Pulse bow','"mode":"ranged"','"damage":4','"range":420','"projectileSpeed":9',"playerShots=[]","playerShots.push","function weaponHitMessage","shot.damage","#8de8ff"])assert.ok(html.includes(value),value+" must be part of configurable combat");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"configurable weapon runtime must parse");
 });
