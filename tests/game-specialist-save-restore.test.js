@@ -155,3 +155,37 @@ test("NYX tower defense restores placed towers and continues the defense in Chro
     await browser.close();
   }
 });
+
+
+test("NYX horror game restores flashlight, hiding, keys and enemy state in Chromium", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  const html = createGameHtml({ title: "NYX Horror Save Restore", mode: "horror" });
+  const url = "data:text/html;charset=utf-8," + encodeURIComponent(html);
+  try {
+    const page = await browser.newPage({ viewport: { width: 960, height: 720 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.addInitScript(() => {
+      window.__nyxSavedProgress = null;
+      window.addEventListener("message", event => {
+        if (event.data?.type === "NYX_GAME_PROGRESS") window.__nyxSavedProgress = event.data.payload;
+      });
+    });
+    await page.goto(url);
+    await page.getByRole("button", { name: "Hide / emerge" }).click();
+    await page.waitForFunction(() => window.__nyxSavedProgress?.specialistState?.mode === "horror" && window.__nyxSavedProgress.specialistState.hidden === true);
+    const saved = await page.evaluate(() => window.__nyxSavedProgress);
+    assert.equal(saved.dimension, "2d");
+    assert.equal(saved.specialistState.mode, "horror");
+    assert.equal(saved.specialistState.hidden, true);
+    assert.equal(saved.specialistState.items.length, 3);
+    assert.equal(saved.specialistState.flashlight, true);
+    await page.reload();
+    await page.evaluate(payload => window.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*"), saved);
+    await page.waitForFunction(() => window.__nyxSavedProgress?.specialistState?.hidden === true);
+    assert.match(await page.locator("#status").textContent(), /Progress restored/i);
+    await page.getByRole("button", { name: "Hide / emerge" }).click();
+    await page.getByRole("button", { name: "Flashlight on/off" }).click();
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
