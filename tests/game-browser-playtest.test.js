@@ -199,7 +199,7 @@ test("NYX investigation game saves, restores and completes a case", { skip: !chr
     await page.evaluate(payload => window.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*"), saved);
     assert.equal(await page.locator("#progress").textContent(), "2 / 7 clues");
     assert.equal(await page.locator("#locationText").textContent(), "The first tests are ready. Small details are beginning to contradict the witnesses.");
-    assert.equal(await page.getByRole("button", { name: "Evidence collected" }).count(), 2);
+    assert.equal(await page.getByRole("button", { name: "Evidence collected" }).count(), 1);
     assert.equal(await page.getByRole("button", { name: "Interview recorded" }).count(), 1);
     assert.equal(await page.locator("#culprit").inputValue(), "mara");
     assert.equal(await page.locator("#motive").inputValue(), "blackmail");
