@@ -72,3 +72,20 @@ test("adapter-required game scaffolds never report a finished playable game", as
  assert.ok(!branch.includes("onOperationCompleted?.("));
  assert.ok(branch.includes("prototypeHtml?saveProjectAsset"));
 });
+
+
+test("chat-generated game artifacts are validated before the Games Studio saves them", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /async function verifyGeneratedGame\(/);
+ assert.match(workspace, /inspectStudioArtifactFile\(file,"games",metadata\)/);
+ assert.match(workspace, /qualityStatus:checked\.evidence\.status/);
+ assert.match(workspace, /Playable game passed NYX file checks/);
+ const { createGameHtml } = await import("../src/studios/GameStudioEngine.js");
+ const html = createGameHtml({ title: "Coin Quest", mode: "platformer", instructions: "Move, jump, collect coins and reach the finish." });
+ const file = new File([html], "Coin-Quest.html", { type: "text/html;charset=utf-8" });
+ const { inspectStudioArtifactFile } = await import("../src/studios/StudioArtifactQuality.js");
+ const checked = await inspectStudioArtifactFile(file, "games", { deliverableType: "playable-html5-game" });
+ assert.equal(checked.valid, true, checked.errors?.join(", "));
+ assert.equal(checked.evidence.gameType, "canvas");
+});
