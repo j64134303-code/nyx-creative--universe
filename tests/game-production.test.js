@@ -90,7 +90,7 @@ test("chat-generated game artifacts are validated before the Games Studio saves 
  const { readFile } = await import("node:fs/promises");
  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
  assert.match(workspace, /async function verifyGeneratedGame\(/);
- assert.match(workspace, /inspectStudioArtifactFile\(file,"games",metadata\)/);
+ assert.match(workspace, /inspectStudioArtifactFile\(new File\(\[source\],name/);
  assert.match(workspace, /qualityStatus:checked\.evidence\.status/);
  assert.match(workspace, /Playable game passed NYX file checks/);
  const { createGameHtml } = await import("../src/studios/GameStudioEngine.js");
