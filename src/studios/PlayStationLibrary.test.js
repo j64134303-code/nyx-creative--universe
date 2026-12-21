@@ -5,6 +5,7 @@ import { isPlayableGameAsset, isCompletedGameRelease } from "./PlayStationLibrar
 test("Play Station only lists saved standalone playable HTML game assets", () => {
   const base = { asset_type: "document", file_name: "Adventure.html", signedUrl: "https://example.test/game", metadata: { deliverableType: "playable-html5-game" } };
   assert.equal(isPlayableGameAsset(base), true);
+  // Signed URLs are temporary; the library obtains a fresh one when a game is opened.
   assert.equal(isPlayableGameAsset({ ...base, signedUrl: null }), true);
   assert.equal(isPlayableGameAsset({ ...base, metadata: { deliverableType: "game-player-guide" } }), false);
   assert.equal(isPlayableGameAsset({ ...base, file_name: "notes.md" }), false);
