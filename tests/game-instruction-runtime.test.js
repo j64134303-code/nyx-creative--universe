@@ -233,3 +233,40 @@ test("trains follow creator-authored rail routes and friendly marine squads prot
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"rail and allied squad runtime must parse");
 });
+
+
+test("creator-configured allied squads accept follow, hold, defend and attack orders and persist them",()=>{
+ const html=createGameHtml({title:"Squad Command Test",mode:"custom",brief:"Lead a friendly marine squad.",gameDesign:{world:"Harbor",entities:[{id:"marine",name:"Marine teammate",kind:"ally",x:220,y:240},{id:"guard",name:"Harbor guard",kind:"enemy",x:600,y:240}],objectives:["Defeat the harbor guard"]}});
+ for(const value of ['data-command="follow"','data-command="hold"','data-command="defend"','data-command="attack"','function setAllyCommand(command)','allyCommand==="follow"','allyCommand==="hold"','allyCommand==="defend"','allyCommand==="attack"','allyCommand,allyDefendPoint','Squad order:'])assert.ok(html.includes(value),value+" must be available to the player");
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
+ assert.doesNotThrow(()=>new Function(script),"squad command runtime must parse");
+});
+
+test("creator-configured enemies receive independent hold, guard, retreat and patrol orders",()=>{
+ const html=createGameHtml({title:"Enemy Command Test",mode:"custom",brief:"Defend the fortress against an organized enemy squad.",gameDesign:{world:"Fortress",entities:[
+  {id:"holder",name:"Gate sentinel",kind:"enemy",command:"hold"},
+  {id:"guard",name:"Courtyard guard",kind:"enemy",command:"guard",guardPoint:{x:240,y:180}},
+  {id:"retreater",name:"Tactical retreat",kind:"enemy",command:"retreat",retreatAt:35},
+  {id:"patroller",name:"Route patrol",kind:"enemy",command:"patrol",patrolPoints:[{x:100,y:100},{x:300,y:100}]}
+ ],objectives:["Reach the fortress"]}});
+ for(const value of ['command:safe(item.command||item.order||item.tactic||"hunt",24)','order==="hold"','order==="guard"','order==="retreat"','order==="patrol"','command:e.command','if(saved.command)entity.command=saved.command'])assert.ok(html.includes(value),value+" must drive enemy behavior and persistence");
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
+ assert.doesNotThrow(()=>new Function(script),"enemy command runtime must parse");
+});
+
+test("train routes preserve station and cargo stops and aircraft can complete landing-zone objectives",()=>{
+ const design=normalizeInstructionGameDesign({entities:[
+  {id:"train",name:"Freight train",kind:"vehicle",vehicleType:"train",routePoints:[{x:120,y:300},{x:420,y:300,station:"East Station",cargo:"medical supplies"}]},
+  {id:"station",name:"East Station",kind:"station",x:420,y:300},
+  {id:"plane",name:"Rescue aircraft",kind:"vehicle",vehicleType:"aircraft",x:180,y:180},
+  {id:"runway",name:"Coastal runway",kind:"landingZone",x:760,y:180}
+ ],objectives:["Arrive at East Station","Land at the coastal runway"]},"");
+ assert.equal(design.entities[0].routePoints[1].station,"East Station");
+ assert.equal(design.entities[0].routePoints[1].cargo,"medical supplies");
+ assert.equal(design.entities[1].kind,"station");
+ assert.equal(design.entities[3].kind,"landingZone");
+ const html=createGameHtml({title:"Air Rail Mission",mode:"custom",brief:"Deliver medical supplies by train and land the rescue aircraft.",gameDesign:{world:"Coastal transport network",entities:design.entities,objectives:design.objectives}});
+ for(const value of ["Train arrived at ","Cargo delivered: ","kind==="+"\\"station\\"","target.kind==="+"\\"landingZone\\"","Aircraft landed at ","Approach the landing zone at low altitude"])assert.ok(html.includes(value),value+" must be implemented");
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
+ assert.doesNotThrow(()=>new Function(script),"vehicle mission runtime must parse");
+});
