@@ -70,3 +70,16 @@ test("creator-defined stealth uses cover, a hide control and enemy awareness",()
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"stealth runtime must parse");
 });
+
+test("creator-defined investigation and puzzle mechanics implement inventory, evidence, dialogue, locks, switches and hazards",()=>{
+ const html=createGameHtml({title:"Evidence Vault",mode:"custom",brief:"Investigate the vault, collect the brass key, question the witness, activate the power switch and unlock the archive door.",gameDesign:{world:"Underground evidence vault",mechanics:["inventory","investigation","dialogue","puzzles"],entities:[
+  {id:"key",name:"Brass key",kind:"item",x:120,y:120,evidence:true},
+  {id:"witness",name:"Night witness",kind:"npc",x:220,y:120,dialogue:"I saw the archivist enter the east wing.",evidence:true},
+  {id:"power",name:"Power switch",kind:"switch",x:320,y:120,linkedTo:"archive"},
+  {id:"archive",name:"Archive door",kind:"door",x:420,y:120,requiresItem:"Brass key"},
+  {id:"laser",name:"Security laser",kind:"hazard",x:520,y:120,damage:2}
+ ],objectives:["Collect the key","Open the archive"]}});
+ for(const value of ["inventory=new Set()","evidence=new Set()","Night witness","I saw the archivist","Locked: requires ","Brass key","linkedTo","kind===\\"hazard\\"","inventory:[...inventory]","evidence:[...evidence]"])assert.ok(html.includes(value),value+" must be implemented");
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
+ assert.doesNotThrow(()=>new Function(script),"investigation and puzzle runtime must parse");
+});
