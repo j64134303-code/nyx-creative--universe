@@ -12,12 +12,36 @@ function safeFileName(name) {
     .slice(-120) || "asset";
 }
 
+let ownerRefreshPromise = null;
+
 async function getOwner() {
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data?.user) {
-    throw new Error("Please sign in before managing project assets.");
+  const firstCheck = await supabase.auth.getUser();
+  if (!firstCheck.error && firstCheck.data?.user) return firstCheck.data.user;
+
+  // A saved production can outlive the short-lived access token on mobile.
+  // Refresh once, shared across parallel asset writes, then use only the
+  // server-confirmed user returned by Auth (never the unverified local session).
+  if (!ownerRefreshPromise) {
+    ownerRefreshPromise = supabase.auth.refreshSession()
+      .then(({ data, error }) => {
+        if (error) throw error;
+        if (!data?.user) throw new Error("Auth refresh returned no verified user.");
+        return data.user;
+      })
+      .finally(() => { ownerRefreshPromise = null; });
   }
-  return data.user;
+
+  try {
+    return await ownerRefreshPromise;
+  } catch (refreshError) {
+    const retry = await supabase.auth.getUser();
+    if (!retry.error && retry.data?.user) return retry.data.user;
+    const detail = refreshError?.message || firstCheck.error?.message || retry.error?.message;
+    throw new Error(
+      "NYX could not verify your sign-in to manage project assets. " +
+      (detail ? "Auth: " + detail : "Please sign in again and resume this saved run.")
+    );
+  }
 }
 
 async function assertProjectOwner(projectId, userId) {
