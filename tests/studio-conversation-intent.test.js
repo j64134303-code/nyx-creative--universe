@@ -87,7 +87,7 @@ test("a shorter but substantive creator brief can still be continued", () => {
   const shortBrief = "Build a mobile horror game with a guard and a locked exit.";
   const history = [
     { role: "user", content: shortBrief },
-    { role: "assistant", content: "I can build that game." }
+    { role: "assistant", content: "Planning has started for that game. I'm building the first level." }
   ];
   assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history })?.intent, "continue");
 });
