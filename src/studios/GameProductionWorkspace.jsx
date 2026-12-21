@@ -19,10 +19,11 @@ import { applyGameMaturityGate } from "./GameMaturityGate.js";
 import GameCreatorCompass from "./GameCreatorCompass.jsx";
 import { buildGameCreatorDiscoveryDocument } from "./GameCreatorKnowledge.js";
 import { inspectStudioArtifactFile } from "./StudioArtifactQuality.js";
+import { validateAndRepairGame } from "./GameSelfRepair.js";
 
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);}
 function fileName(value){return String(value||"nyx-game").normalize("NFKD").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,65)||"nyx-game";}
-async function verifyGeneratedGame(html,name,metadata={}){const file=new File([html],name,{type:"text/html;charset=utf-8"});const result=await inspectStudioArtifactFile(file,"games",metadata);if(!result.valid)throw new Error("NYX generated a game that did not pass its playable-file checks: "+(result.errors||["unknown validation error"]).join(", "));return {file,evidence:{status:result.status,checks:result.checks,evidence:result.evidence}};}
+async function verifyGeneratedGame(html,name,metadata={}){const checked=await validateAndRepairGame({html,validate:async source=>inspectStudioArtifactFile(new File([source],name,{type:"text/html;charset=utf-8"}),"games",metadata)});if(!checked.validation.valid)throw new Error("NYX game self-repair stopped safely: "+(checked.validation.errors||["unknown validation error"]).join(", ")+". Diagnosis: "+checked.report.diagnostics.map(item=>item.message).join("; "));const file=new File([checked.html],name,{type:"text/html;charset=utf-8"});return {file,evidence:{status:checked.validation.status,checks:checked.validation.checks,evidence:checked.validation.evidence,selfRepair:checked.report}};}
 async function saveGameSupportFiles({projectId,spec,assessment,execution,onProjectSaved,assetFiles=[],runtimeAssetBundle={}}){
  const base=fileName(spec.title);
  const records=[
