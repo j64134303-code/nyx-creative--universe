@@ -106,6 +106,12 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
       rejected.push({ key, reason: "invalid_operation_shape" });
       continue;
     }
+    if (candidate.studioId === "games" &&
+        ["create_game", "create_level", "implement_mechanics", "test_game"].includes(candidate.operation) &&
+        Object.keys(candidate.parameters).length === 0) {
+      rejected.push({ key, reason: "missing_creator_game_parameters" });
+      continue;
+    }
     if (!getStudioExecutionRoute(candidate)) {
       rejected.push({ key, reason: "unregistered_studio_operation" });
       continue;
