@@ -62,7 +62,7 @@ export function resolveDeterministicConversationContinuation({
     /\b(?:mobile|android|keyboard|controls|health|combat|enemy|guard|save|resume|objective|mission)\b/i.test(lastBrief) &&
     /\b(?:create|build|make|develop)\b/i.test(lastBrief);
   const assistantAskedToProceed = /\b(?:shall i|should i|would you like me to|do you want me to)\b[\s\S]{0,70}\b(?:proceed|continue|start|build|create|finish|resume)\b/i.test(assistantText);
-  const genericBriefIntakeQuestion = /\b(?:core idea|theme|genre|setting|key mechanics|source inspiration|target platform|brief description|game concept)\b/i.test(assistantText);
+  const genericBriefIntakeQuestion = /\b(?:core idea|theme|genre|setting|key mechanics|source inspiration|target platform|brief description|game concept|what would you like to create|what would you like to create or discuss|ready to start|whenever you provide more details|what game would you like)\b/i.test(assistantText);
   const assistantAskedForDetails = /\b(?:which|what kind|what type|tell me|please specify|could you|choose|select|what would you like|what do you want|provide more details|share more details)\b/i.test(assistantText) ||
     (assistantText.endsWith("?") && !assistantAskedToProceed);
   if (assistantAskedForDetails && acknowledgement &&
