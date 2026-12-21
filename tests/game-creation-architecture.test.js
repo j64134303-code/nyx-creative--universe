@@ -98,6 +98,22 @@ test("only actual built-in 2D modes are treated as playable browser starters", (
   assert.equal(shooterAssessment.requiresEngineAdapter, false);
 });
 
+test("creator-directed horror and escape-room browser games do not request a missing custom adapter", () => {
+  const horror = createGameProjectSpec({
+    title: "Subway Escape: Night Shift",
+    brief: "Create a 2D horror game in an abandoned subway with dark tunnels, a brass key, a hostile guard defending a locked emergency exit, combat and save/resume.",
+    genres: ["horror"],
+    gameMode: "horror",
+    platforms: ["browser"]
+  });
+  const assessment = assessGameBuildRequirements(horror);
+  assert.equal(horror.gameMode, "horror");
+  assert.equal(assessment.browser2DStarterAvailable, true);
+  assert.equal(assessment.requiresEngineAdapter, false);
+  assert.deepEqual(assessment.adapterRequirements, []);
+  assert.ok(!resolveGameEnginePlan(horror, assessment).some(adapter => adapter.id === "custom-gameplay-systems"));
+});
+
 test("2D shooter and survival requests map to real built-in browser modes", () => {
   const shooter = createGameProjectSpec({ genre: "shooter", platforms: ["browser"] });
   const survival = createGameProjectSpec({ genre: "horror", platforms: ["browser"] });
