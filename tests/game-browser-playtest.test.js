@@ -174,9 +174,14 @@ test("NYX investigation game saves, restores and completes a case", { skip: !chr
     await loadCase();
     await page.evaluate(() => {
       window.__nyxProgress = [];
-      window.addEventListener("message", event => {
-        if (event.data?.type === "NYX_GAME_PROGRESS") window.__nyxProgress.push(event.data.payload);
-      });
+      // Capture the payload at the parent messaging boundary. In this
+      // top-level harness, parent and game window are the same browsing context.
+      const parentWindow = window.parent;
+      const originalPostMessage = parentWindow.postMessage.bind(parentWindow);
+      parentWindow.postMessage = (message, targetOrigin, transfer) => {
+        if (message?.type === "NYX_GAME_PROGRESS") window.__nyxProgress.push(message.payload);
+        return originalPostMessage(message, targetOrigin, transfer);
+      };
     });
 
     await page.getByRole("button", { name: "Collect evidence" }).first().click();
