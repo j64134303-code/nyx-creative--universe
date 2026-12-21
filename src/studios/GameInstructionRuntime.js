@@ -5,7 +5,7 @@ const color=(value,fallback)=>/^#[0-9a-f]{6}$/i.test(String(value||""))?value:fa
 function inferBriefEntities(brief=""){
  const rules=[
   ["ally",/\b(friendly marines?|allied marines?|marine teammates?|our marines?)\b/gi],
-   ["enemy",/\b(guard|monster|zombie|alien|creature|killer|bandit|soldier|robot|wolf|shark|dinosaur|predator)s?\b/gi],
+   ["enemy",/\b(guard|monster|zombie|alien|creature|killer|bandit|soldier|marine|marines|robot|wolf|shark|dinosaur|predator)s?\b/gi],
   ["item",/\b(key|keys|file|files|clue|clues|weapon|weapons|ammo|medicine|fuel|artifact|treasure|flare|evidence|coin|coins|map|tool)s?\b/gi],
   ["goal",/\b(exit|gate|portal|rescue boat|safe house|base|checkpoint|finish line|escape pod)s?\b/gi],
   ["npc",/\b(survivor|witness|villager|civilian|doctor|prisoner|captain|child|person)s?\b/gi],
@@ -14,7 +14,7 @@ function inferBriefEntities(brief=""){
   ["trap",/\b(trap|landmine|minefield|snare|tripwire|bear trap)s?\b/gi]
  ];
  const entities=[],seen=new Set();
- for(const [kind,re] of rules)for(const match of String(brief).matchAll(re)){
+ for(const [kind,re] of rules)for(const match of String(brief).matchAll(re)){if(kind==="enemy"&&/\b(friendly|allied|our)\s+marines?\b/i.test(brief)&&/marine/i.test(match[0]))continue;
   const name=match[0].replace(/s$/i,""),key=kind+":"+name.toLowerCase();if(seen.has(key))continue;seen.add(key);
   const i=entities.length;entities.push({id:"brief-"+i,name:name[0].toUpperCase()+name.slice(1),kind,x:110+(i%6)*145,y:100+Math.floor(i/6)*170});
  }
