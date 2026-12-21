@@ -359,20 +359,34 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
   return (
     <section className="nyx-page-content nyx-play-station">
       <style>{`
-        .nyx-play-station{padding-bottom:90px}
-        .nyx-play-hero{border:1px solid #49365f;border-radius:18px;padding:20px;background:radial-gradient(circle at 85% 5%,#392052 0,transparent 45%),#120d1a;color:#f5efff}
-        .nyx-play-hero h1{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:26px}
-        .nyx-play-hero p{color:#c9bdd8;margin:0;line-height:1.55}
-        .nyx-play-toolbar{display:flex;gap:9px;flex-wrap:wrap;margin:16px 0}
+        .nyx-play-station{padding:14px 14px 100px;max-width:1280px;margin:0 auto}
+        .nyx-play-hero{position:relative;overflow:hidden;min-height:205px;border:1px solid #44305e;border-radius:22px;padding:22px;background:radial-gradient(ellipse at 82% 10%,rgba(117,68,184,.48),transparent 42%),radial-gradient(ellipse at 10% 100%,rgba(43,77,124,.2),transparent 48%),linear-gradient(135deg,#100b1b,#1b102b 58%,#100b19);color:#f8f4ff;box-shadow:0 18px 55px #05030a88}
+        .nyx-play-brandline{display:flex;align-items:center;gap:10px;color:#c9b8e2;font-size:10px;font-weight:800;letter-spacing:.16em}
+        .nyx-play-brandmark{width:38px;height:38px;border:1px solid #7656a0;border-radius:12px;display:grid;place-items:center;color:#c4a5ff;background:#291b3b}
+        .nyx-play-live{margin-left:auto;display:flex;align-items:center;gap:7px;color:#b9f3d1;letter-spacing:.1em}
+        .nyx-play-live i{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 12px #4ade80}
+        .nyx-play-hero h1{margin:17px 0 4px;font-size:clamp(30px,6vw,44px);font-weight:850;letter-spacing:-.045em}
+        .nyx-play-hero p{color:#d4c8e4;margin:0;line-height:1.5;font-size:14px}
+        .nyx-play-hero-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:22px;padding-top:12px;border-top:1px solid #ffffff20;color:#b7a7cb;font-size:9px;font-weight:800;letter-spacing:.12em}
+        .nyx-play-toolbar{display:flex;gap:9px;flex-wrap:wrap;margin:22px 0 16px}
         .nyx-play-toolbar input{flex:1;min-width:170px}
-        .nyx-play-toolbar input,.nyx-play-toolbar button{background:#171020;border:1px solid #49365f;border-radius:10px;color:#f4eefe;padding:11px}
-        .nyx-play-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
-        .nyx-play-card{background:#15101d;border:1px solid #382a49;border-radius:14px;padding:14px;color:#f5efff;display:grid;gap:9px}
-        .nyx-play-card strong{overflow-wrap:anywhere}
-        .nyx-play-card small{color:#b9abc9}
+        .nyx-play-toolbar input,.nyx-play-toolbar button{background:#120d1b;border:1px solid #40304f;border-radius:12px;color:#f4eefe;padding:12px}
+        .nyx-play-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,205px),1fr));gap:16px}
+        .nyx-play-card{overflow:hidden;background:#130e1c;border:1px solid #382a49;border-radius:17px;padding:0;color:#f5efff;display:flex;flex-direction:column;gap:0;min-width:0;box-shadow:0 10px 28px #0005;transition:transform .18s ease,border-color .18s ease}
+        .nyx-play-card:hover{transform:translateY(-3px);border-color:#8c68bd}
+        .nyx-play-cover{position:relative;min-height:145px;display:grid;place-items:center;overflow:hidden;background:linear-gradient(140deg,#2a1741,#17132c 52%,#102d3a);color:#d9c2ff}
+        .nyx-play-cover:before,.nyx-play-cover:after{content:"";position:absolute;border:1px solid #ffffff20;border-radius:50%;width:190px;height:190px;transform:rotate(-25deg)}
+        .nyx-play-cover:after{width:130px;height:130px}
+        .nyx-play-cover svg{position:relative;z-index:1;filter:drop-shadow(0 5px 14px #0009)}
+        .nyx-play-cover span{position:absolute;left:11px;top:10px;padding:5px 7px;border-radius:6px;background:#090611a8;color:#e7d8ff;font-size:9px;text-transform:uppercase;letter-spacing:.09em}
+        .nyx-play-cover-glow{position:absolute;width:90px;height:90px;border-radius:50%;background:#9d69e8;filter:blur(48px);opacity:.55}
+        .nyx-play-card-info{display:grid;gap:6px;padding:13px 13px 10px;min-width:0}
+        .nyx-play-card strong{font-size:16px;overflow-wrap:anywhere}
+        .nyx-play-card small{color:#b9abc9;font-size:11px;overflow-wrap:anywhere}
+        .nyx-play-save-state{color:#86efac!important}
         .nyx-play-card button,.nyx-play-actions button{border:1px solid #72539b;background:#38234e;color:#fff;border-radius:10px;padding:10px;display:flex;align-items:center;justify-content:center;gap:7px}
-        .nyx-play-tag{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#d6c2ff}
-        .nyx-play-stage{position:fixed;inset:0;z-index:1000;width:100vw;height:100vh;height:100dvh;overflow:hidden;background:#000;color:#fff;isolation:isolate}
+        .nyx-play-card .nyx-play-launch{margin:0 12px 12px;background:linear-gradient(100deg,#6941a2,#49306e);border:1px solid #a78bfa;border-radius:10px;padding:11px;font-weight:800}
+        .nyx-play-tag{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#d6c2ff}.nyx-play-stage{position:fixed;inset:0;z-index:1000;width:100vw;height:100vh;height:100dvh;overflow:hidden;background:#000;color:#fff;isolation:isolate}
         .nyx-play-stage header{position:absolute;z-index:4;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 9px) max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));background:linear-gradient(180deg,rgba(8,5,15,.82),rgba(8,5,15,.28),transparent);border:0;pointer-events:none}
         .nyx-play-stage header strong{max-width:45vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 5px #000}
         .nyx-play-actions{display:flex;gap:7px;flex-shrink:0;pointer-events:auto}
@@ -393,8 +407,10 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
       `}</style>
 
       <div className="nyx-play-hero">
-        <h1><Gamepad2 size={27}/> NYX Play Station</h1>
-        <p>Your game library. Launch saved browser games, test prototypes, and return to creation whenever you want. Games marked as prototypes are playable previews—not finished releases.</p>
+        <div className="nyx-play-brandline"><span className="nyx-play-brandmark"><Gamepad2 size={25}/></span><span>NYX ENTERTAINMENT NETWORK</span><span className="nyx-play-live"><i/> GAME LIBRARY</span></div>
+        <h1>Play Station</h1>
+        <p>Your games. Your world. Pick up where you left off.</p>
+        <div className="nyx-play-hero-foot"><span>{games.length} {games.length === 1 ? "GAME" : "GAMES"} IN YOUR LIBRARY</span><span>BUILT IN GAME CREATION · PLAYED HERE</span></div>
       </div>
 
       {!user ? (
@@ -411,12 +427,14 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
               {visibleGames.map(game => {
                 const label = game.metadata?.deliverableType === "playable-html5-game" && !game.metadata?.prototypeOnly ? "Browser game" : isCompletedGameRelease(game) ? "Released game" : "Playable prototype";
                 return <article className="nyx-play-card" key={game.id}>
-                  <span className="nyx-play-tag">{label}</span>
-                  <strong>{String(game.file_name || "NYX game").replace(/\.html?$/i, "")}</strong>
-                  <small>{game.projectTitle}</small>
-                  <small>{Array.isArray(game.metadata?.genres) ? game.metadata.genres.join(" · ") : game.metadata?.engine || "HTML5"}</small>
-                  {game.metadata?.gameProgress?.savedAt && <small>Progress saved: {new Date(game.metadata.gameProgress.savedAt).toLocaleString()}</small>}
-                  <button type="button" onClick={() => openGame(game)}><Play size={15} fill="currentColor"/> {game.metadata?.gameProgress ? "Continue" : "Play"}</button>
+                  <div className="nyx-play-cover"><div className="nyx-play-cover-glow"/><Gamepad2 size={42}/><span>{label}</span></div>
+                  <div className="nyx-play-card-info">
+                    <strong>{String(game.file_name || "NYX game").replace(/\.html?$/i, "")}</strong>
+                    <small>{game.projectTitle}</small>
+                    <small>{Array.isArray(game.metadata?.genres) ? game.metadata.genres.join(" · ") : game.metadata?.engine || "HTML5 browser game"}</small>
+                    {game.metadata?.gameProgress?.savedAt && <small className="nyx-play-save-state">● Progress saved</small>}
+                  </div>
+                  <button className="nyx-play-launch" type="button" onClick={() => openGame(game)}><Play size={15} fill="currentColor"/> {game.metadata?.gameProgress ? "Continue playing" : "Play now"}</button>
                   {String(game.file_name || "").toLowerCase() === "coin-quest.html" && game.metadata?.buildVersion !== "coin-quest-2026-12-21" && <button type="button" disabled={coinQuestSaving} onClick={() => installCoinQuestBuild(game)}>{coinQuestSaving ? "Installing Coin Quest…" : "Install complete Coin Quest build"}</button>}
                   {String(game.file_name || "").toLowerCase() === "coin-quest.html" && coinQuestStatus && <small role="status">{coinQuestStatus}</small>}
                   {!isCompletedGameRelease(game) && <button type="button" onClick={() => beginReleaseChecklist(game)}>Release checklist</button>}
