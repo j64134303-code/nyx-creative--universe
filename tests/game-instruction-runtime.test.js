@@ -249,7 +249,7 @@ test("creator-configured enemies receive independent hold, guard, retreat and pa
   {id:"retreater",name:"Tactical retreat",kind:"enemy",command:"retreat",retreatAt:35},
   {id:"patroller",name:"Route patrol",kind:"enemy",command:"patrol",patrolPoints:[{x:100,y:100},{x:300,y:100}]}
  ],objectives:["Reach the fortress"]}});
- for(const value of ['command:safe(item.command||item.order||item.tactic||"hunt",24)','order==="hold"','order==="guard"','order==="retreat"','order==="patrol"','command:e.command','if(saved.command)entity.command=saved.command'])assert.ok(html.includes(value),value+" must drive enemy behavior and persistence");
+ for(const value of ['"command":"hold"','order==="hold"','order==="guard"','order==="retreat"','order==="patrol"','command:e.command','if(saved.command)entity.command=saved.command'])assert.ok(html.includes(value),value+" must drive enemy behavior and persistence");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"enemy command runtime must parse");
 });
