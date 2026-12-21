@@ -83,3 +83,15 @@ test("creator-defined investigation and puzzle mechanics implement inventory, ev
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"investigation and puzzle runtime must parse");
 });
+
+test("enemy combat is challenging, scales by campaign level and supports ranged attacks",()=>{
+ const campaign={activeLevelId:"level-003",levels:[
+  {id:"level-001",title:"Opening",objective:"Survive",enemies:[{id:"guard-one",name:"Guard",health:4,damage:1,speed:1,attackCooldown:90}]},
+  {id:"level-002",title:"Escalation",objective:"Survive",enemies:[{id:"hunter-two",name:"Hunter",health:5,damage:2,speed:1.2}]},
+  {id:"level-003",title:"Siege",objective:"Survive",enemies:[{id:"sniper-three",name:"Sniper",enemyType:"ranged",health:8,damage:3,speed:1.5,attackRange:360,attackCooldown:45},{id:"brute-three",name:"Brute",health:12,damage:4,speed:1.1}]}
+ ]};
+ const html=createGameHtml({title:"Siege Test",mode:"custom",brief:"Survive the siege",gameDesign:{world:"Fortress",objectives:["Survive"],mechanics:["combat"],lives:10},levelCampaign:campaign});
+ for(const value of ["levelMultiplier=1+levelIndex*0.14","enemy.health=Math.ceil(enemy.health*enemy.levelMultiplier)","enemy.damage=Math.ceil(enemy.damage*enemy.levelMultiplier)","enemy.attackCooldown=Math.max(20","enemyType===\\"ranged\\"","projectiles.push","Enemy projectile hit","target.health=Math.max(0,target.health-1)","id=\\"attack\\"","health:e.health","entity.health=clamp(saved.health"])assert.ok(html.includes(value),value+" must be implemented");
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
+ assert.doesNotThrow(()=>new Function(script),"escalating enemy combat runtime must parse");
+});
