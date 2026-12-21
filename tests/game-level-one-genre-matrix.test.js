@@ -89,8 +89,13 @@ test("Level 1 recognizes the expanded game universe without falsely claiming mis
     const spec = createGameProjectSpec({ title: "Expanded universe", brief, targetPlatforms: ["browser"] });
     assert.ok(spec.genres.includes(genre), genre + " must be recognized");
     const assessment = assessGameBuildRequirements(spec);
-    assert.equal(assessment.requiresEngineAdapter, true, genre + " must not be mislabeled as a finished built-in engine");
-    assert.match(assessment.adapterRequirements.join(" "), /specialized gameplay engine/i);
+    if (genre === "escape-room") {
+      assert.equal(spec.gameMode, "escape-room");
+      assert.equal(assessment.requiresEngineAdapter, false, "escape room now has a dedicated built-in gameplay engine");
+    } else {
+      assert.equal(assessment.requiresEngineAdapter, true, genre + " must not be mislabeled as a finished built-in engine");
+      assert.match(assessment.adapterRequirements.join(" "), /specialized gameplay engine/i);
+    }
   }
 });
 
