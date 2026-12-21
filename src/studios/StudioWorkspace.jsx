@@ -2165,27 +2165,19 @@ export default function StudioWorkspace({
           if (snapshotSummaryRow) {
             const { data: operationRows, error: operationReadError } = await supabase
               .from("nyx_studio_execution_ledger")
-              .select("project_id,production_run_id,execution_id,studio_id,operation,status,execution_mode,error_code,error_message,asset_ids,handoff_ready,started_at,finished_at,created_at,updated_at,operation_snapshot:details->operationSnapshot,supervisor:details->supervisor")
+              .select("project_id,production_run_id,execution_id,studio_id,operation,status,execution_mode,error_code,error_message,asset_ids,handoff_ready,started_at,finished_at,created_at,updated_at,operation_snapshot:details->operationSnapshot,supervisor:details->supervisor,run_snapshot:details->runSnapshot")
               .eq("project_id", projectForRequest)
               .eq("production_run_id", snapshotSummaryRow.production_run_id)
               .order("created_at", { ascending: true });
             if (operationReadError) throw new Error("NYX could not read the selected production operations: " + operationReadError.message);
-            const { data: snapshotRecord, error: snapshotReadError } = await supabase
-              .from("nyx_studio_execution_ledger")
-              .select("run_snapshot:details->runSnapshot")
-              .eq("project_id", projectForRequest)
-              .eq("production_run_id", snapshotSummaryRow.production_run_id)
-              .eq("execution_id", snapshotSummaryRow.execution_id)
-              .maybeSingle();
-            if (snapshotReadError) throw new Error("NYX could not read the selected production snapshot: " + snapshotReadError.message);
             selectedRunFullRows = (operationRows || []).map(row => ({
               ...row,
               details: {
                 schemaVersion: 1,
                 operationSnapshot: row.operation_snapshot || null,
                 ...(row.supervisor ? { supervisor: row.supervisor } : {}),
-                ...(row.execution_id === snapshotSummaryRow.execution_id && snapshotRecord?.run_snapshot
-                  ? { runSnapshot: snapshotRecord.run_snapshot }
+                ...(row.execution_id === snapshotSummaryRow.execution_id && row.run_snapshot
+                  ? { runSnapshot: row.run_snapshot }
                   : {})
               }
             }));
