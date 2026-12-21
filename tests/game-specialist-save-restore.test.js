@@ -41,3 +41,48 @@ test("NYX management game saves a real action and restores its economy state in 
     await browser.close();
   }
 });
+
+
+test("NYX local board game restores the exact board and next player's turn in Chromium", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  const html = createGameHtml({ title: "NYX Board Save Restore", mode: "board", localPlayers: 2 });
+  const url = "data:text/html;charset=utf-8," + encodeURIComponent(html);
+  try {
+    const page = await browser.newPage({ viewport: { width: 960, height: 720 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.addInitScript(() => {
+      window.__nyxSavedProgress = null;
+      window.addEventListener("message", event => {
+        if (event.data?.type === "NYX_GAME_PROGRESS") window.__nyxSavedProgress = event.data.payload;
+      });
+    });
+    await page.goto(url);
+    const canvas = page.locator("#game");
+    const box = await canvas.boundingBox();
+    const clickCell = async (col, row) => {
+      await page.mouse.click(box.x + (360 + col * 120) * box.width / 960, box.y + (150 + row * 120) * box.height / 540);
+    };
+    await clickCell(0, 0);
+    await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("Player 2 turn: O"));
+    await page.waitForFunction(() => window.__nyxSavedProgress?.specialistState?.objects?.[0] === "X");
+    const saved = await page.evaluate(() => window.__nyxSavedProgress);
+    assert.equal(saved.specialistState.mode, "board");
+    assert.equal(saved.specialistState.activeMark, "O");
+    assert.equal(saved.specialistState.objects[0], "X");
+
+    await page.reload();
+    await page.evaluate(payload => window.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*"), saved);
+    await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("Player 2 turn: O"));
+    const restored = await page.evaluate(() => window.__nyxSavedProgress);
+    assert.equal(restored.specialistState.objects[0], "X");
+    assert.equal(restored.specialistState.activeMark, "O");
+
+    const restoredBox = await canvas.boundingBox();
+    await page.mouse.click(restoredBox.x + 480 * restoredBox.width / 960, restoredBox.y + 150 * restoredBox.height / 540);
+    await page.waitForFunction(() => window.__nyxSavedProgress?.specialistState?.objects?.[1] === "O");
+    assert.deepEqual(errors, [], "board save and restore must not produce browser runtime errors");
+  } finally {
+    await browser.close();
+  }
+});
