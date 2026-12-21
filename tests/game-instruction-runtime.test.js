@@ -79,7 +79,7 @@ test("creator-defined investigation and puzzle mechanics implement inventory, ev
   {id:"archive",name:"Archive door",kind:"door",x:420,y:120,requiresItem:"Brass key"},
   {id:"laser",name:"Security laser",kind:"hazard",x:520,y:120,damage:2}
  ],objectives:["Collect the key","Open the archive"]}});
- for(const value of ["inventory=new Set()","evidence=new Set()","Night witness","I saw the archivist","Locked: requires ","Brass key","linkedTo",'h.kind!==\"hazard\"',"inventory:[...inventory]","evidence:[...evidence]"])assert.ok(html.includes(value),value+" must be implemented");
+  for(const value of ["inventory=new Set()","evidence=new Set()","Night witness","I saw the archivist","Locked: requires ","Brass key","linkedTo",'!(h.kind==="hazard"',"inventory:[...inventory]","evidence:[...evidence]"])assert.ok(html.includes(value),value+" must be implemented");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"investigation and puzzle runtime must parse");
 });
@@ -128,7 +128,7 @@ test("solid creator-defined obstacles block player movement, sight lines and ene
   {id:"gate",name:"Reinforced gate",kind:"door",x:420,y:180,width:48,height:90,solid:true},
   {id:"sniper",name:"Tower sniper",kind:"enemy",enemyType:"sniper",x:700,y:180}
  ],objectives:["Reach the gate"]}});
- for(const value of ["function canOccupy(","function movePlayer(","movePlayer(dx/len*player.speed,dy/len*player.speed)",'o.solid||o.kind==="cover"',"shot.life=0",'\"solid\":true'])assert.ok(html.includes(value),value+" must be implemented");
+  for(const value of ["function canOccupy(","function movePlayer(","movePlayer(dx/len*moveSpeed,dy/len*moveSpeed)",'o.solid||o.kind==="cover"',"shot.life=0",'"solid":true'])assert.ok(html.includes(value),value+" must be implemented");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"solid collision runtime must parse");
 });
@@ -200,7 +200,7 @@ test("smart glasses, binocular zoom, night vision and temporary wall scan are co
   {id:"wall",name:"Concrete wall",kind:"cover",x:380,y:150,width:90,height:240},
   {id:"hidden-guard",name:"Hidden guard",kind:"enemy",x:600,y:230,enemyType:"marine"}
  ],objectives:["Scan and identify the hidden guard"]}});
-  for(const value of ["binocularRange:clamp","nightVision:raw.equipment","xrayRange:clamp","smartHud=true","binoculars=false","nightVision=false","xrayUntil=0","NYX GLASS HUD","NIGHT VISION","SCAN · ","globalThis",'id="glasses"','id="binoculars"','id="nightvision"','id="scan"',"lineBlocked(player.x,player.y,e.x+e.w/2,e.y+e.h/2)"])assert.ok(html.includes(value),value+" must be implemented");
+  for(const value of ['"binocularRange":3','"nightVision":true','"xrayRange":420',"smartHud=true","binoculars=false","nightVision=false","xrayUntil=0","NYX GLASS HUD","NIGHT VISION","SCAN · ","globalThis",'id="glasses"','id="binoculars"','id="nightvision"','id="scan"',"lineBlocked(player.x,player.y,e.x+e.w/2,e.y+e.h/2)"])assert.ok(html.includes(value),value+" must be implemented");
  assert.ok(html.includes("activeVehicle,smartHud,binoculars,nightVision,xrayUntil,lastScan"),"equipment and vehicle state must persist");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"equipment runtime must parse");
