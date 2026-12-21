@@ -123,3 +123,40 @@ test("NYX 2D platformer can be completed through real keyboard gameplay", { skip
     await browser.close();
   }
 });
+
+
+test("NYX 2D platformer touch controls respond in mobile Chromium emulation", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 2,
+      isMobile: true,
+      hasTouch: true
+    });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    await page.setContent(createGameHtml({
+      title: "NYX Android Touch Test",
+      mode: "platformer",
+      instructions: "Use the touch arrows and jump button."
+    }));
+    const canvas = page.locator("#game");
+    await canvas.waitFor({ state: "visible" });
+    const before = await canvas.screenshot();
+    await page.locator('[data-hold="right"]').tap();
+    await page.waitForTimeout(120);
+    const afterMove = await canvas.screenshot();
+    assert.notDeepEqual(afterMove, before, "right touch control should change the player position");
+    await page.locator("[data-jump]").tap();
+    await page.waitForTimeout(120);
+    const afterJump = await canvas.screenshot();
+    assert.notDeepEqual(afterJump, afterMove, "jump touch control should change the player position");
+    assert.equal(await page.locator('[data-hold="left"]').count(), 1);
+    assert.deepEqual(pageErrors, []);
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+});
