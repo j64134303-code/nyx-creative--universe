@@ -36,7 +36,7 @@ function normalizeRunTitle(value) {
  * follow-ups such as "finish creating it" resume the game the creator is
  * actively discussing without guessing between unrelated project runs.
  */
-export function prioritizeRecoverableRunsForConversation(runGroups, conversationId) {
+export function prioritizeRecoverableRunsForConversation(runGroups, conversationId, originalBrief = "") {
   const groups = Array.isArray(runGroups) ? runGroups : [];
   if (!conversationId) return groups;
   const matching = groups.filter(rows => Array.isArray(rows) && rows.some(row =>
@@ -44,7 +44,35 @@ export function prioritizeRecoverableRunsForConversation(runGroups, conversation
     row?.run_conversation_id === conversationId ||
     row?.details?.runSnapshot?.conversationId === conversationId
   ));
-  return matching.length ? matching : groups;
+  if (!matching.length) return groups;
+
+  // A single chat can contain repeated retries of the same brief. Prefer an
+  // exact original-brief match so unrelated work in that chat cannot win.
+  const requestedBrief = normalizeRunTitle(originalBrief);
+  if (requestedBrief) {
+    const exactMatches = matching.filter(rows => {
+      const snapshotRow = rows.find(row => row?.details?.runSnapshot || row?.run_prompt || row?.base_message);
+      const snapshot = snapshotRow?.details?.runSnapshot;
+      const savedBrief = snapshot?.baseExecution?.message || snapshotRow?.base_message ||
+        snapshot?.filmCommand?.prompt || snapshotRow?.run_prompt || "";
+      return normalizeRunTitle(savedBrief) === requestedBrief;
+    });
+    if (exactMatches.length) {
+      // If the same request was submitted more than once, resume the run with
+      // the most verified progress; break ties by recency, not by run ID.
+      const progress = rows => {
+        const completed = rows.filter(row => ["succeeded", "completed"].includes(String(row?.status || ""))).length;
+        const handedOff = rows.filter(row => row?.handoff_ready === true).length;
+        const latestAt = Math.max(...rows.map(row => new Date(row?.created_at || 0).getTime()).filter(Number.isFinite));
+        return { completed, handedOff, latestAt: Number.isFinite(latestAt) ? latestAt : 0 };
+      };
+      return [exactMatches.sort((a, b) => {
+        const left = progress(a), right = progress(b);
+        return right.completed - left.completed || right.handedOff - left.handedOff || right.latestAt - left.latestAt;
+      })[0]];
+    }
+  }
+  return matching;
 }
 
 export function resolveRecoverableProjectRun(runGroups, requestedTitle = "") {
