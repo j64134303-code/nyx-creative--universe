@@ -13,8 +13,10 @@ export function resolveDeterministicConversationContinuation({
 
   const normalized = current.toLowerCase().replace(/[.!?]+$/g, "").trim();
   const acknowledgement =
-    /^(?:ok|okay|yeah|yes|sure|go ahead|proceed|continue|carry on|keep going|resume|do it|complete it|finish it|finish the job|complete the job|continue it|build it|make it happen|start it)$/i.test(normalized);
-  if (!acknowledgement) return null;
+    /^(?:ok|okay|ok thanks|okay thanks|yeah|yep|yup|yes|yes please|sure|sounds good|that works|that's fine|go ahead|please proceed|proceed|continue|carry on|keep going|keep working|resume|do it|do that|complete it|finish it|finish the job|complete the job|continue it|continue working|build it|make it happen|start it|go on|let's do it|lets do it)$/i.test(normalized);
+  const statusQuestion =
+    /^(?:are you working(?: on it)?|are you still working(?: on it)?|is it working|is it still running|what(?:'s| is) happening|any updates?|what(?:'s| is) the status|how(?:'s| is) it going|how far (?:are you|have you) got|did you finish(?: it)?|is it done)\\??$/i.test(normalized);
+  if (!acknowledgement && !statusQuestion) return null;
 
   const entries = Array.isArray(history) ? history : [];
   let lastBriefIndex = -1;
