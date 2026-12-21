@@ -20,7 +20,7 @@ test("NYX sliding puzzle accepts only adjacent moves and updates the board in Ch
         return original.call(this, value, x, y, ...rest);
       };
     });
-    await page.setContent(createGameHtml({ title: "NYX Sliding Puzzle Playtest", mode: "puzzle" }));
+    await page.goto("data:text/html;charset=utf-8," + encodeURIComponent(createGameHtml({ title: "NYX Sliding Puzzle Playtest", mode: "puzzle" })));
     const canvas = page.locator("#game");
     await canvas.waitFor({ state: "visible" });
 
@@ -73,7 +73,7 @@ test("NYX sliding puzzle rejects a non-adjacent tile click", { skip: !chromium &
         return original.call(this, value, x, y, ...rest);
       };
     });
-    await page.setContent(createGameHtml({ title: "NYX Puzzle Illegal Move Test", mode: "puzzle" }));
+    await page.goto("data:text/html;charset=utf-8," + encodeURIComponent(createGameHtml({ title: "NYX Puzzle Illegal Move Test", mode: "puzzle" })));
     const tiles = await page.evaluate(() => {
       const latest = new Map();
       for (const draw of window.__nyxPuzzleDraws) latest.set(draw.value, draw);
