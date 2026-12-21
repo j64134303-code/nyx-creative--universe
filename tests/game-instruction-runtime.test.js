@@ -63,3 +63,10 @@ test("campaign levels contribute their own creator-defined objectives and scene 
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"level-specific runtime must parse");
 });
+
+test("creator-defined stealth uses cover, a hide control and enemy awareness",()=>{
+ const html=createGameHtml({title:"Night Watch",mode:"custom",brief:"Sneak past guards and hide behind cover.",gameDesign:{world:"Abandoned station",mechanics:["stealth","hide"],entities:[{id:"guard",name:"Patrol guard",kind:"enemy"},{id:"crate",name:"Storage crate",kind:"cover"}],objectives:["Reach the exit"]}});
+ for(const value of ["stealthEnabled","nearbyCover","Visibility:","Hide (near cover)","!hidden"])assert.ok(html.includes(value),value+" must be implemented in the generated game");
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
+ assert.doesNotThrow(()=>new Function(script),"stealth runtime must parse");
+});
