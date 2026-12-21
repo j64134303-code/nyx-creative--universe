@@ -17,6 +17,28 @@ export const SPECIALIZED_GAME_MODES = Object.freeze([
 
 export const SPECIALIZED_GAME_MODE_IDS = Object.freeze(SPECIALIZED_GAME_MODES.map(mode => mode.id));
 
+export function createSolvablePuzzleTiles(random = Math.random, shuffleMoves = 120) {
+  const tiles = Array.from({ length: 16 }, (_, index) => ({ v: index === 15 ? 0 : index + 1 }));
+  let empty = 15;
+  let previous = -1;
+  const moves = Math.max(0, Math.min(1000, Math.floor(Number(shuffleMoves) || 0)));
+  for (let step = 0; step < moves; step += 1) {
+    const candidates = [
+      empty % 4 > 0 ? empty - 1 : -1,
+      empty % 4 < 3 ? empty + 1 : -1,
+      empty >= 4 ? empty - 4 : -1,
+      empty < 12 ? empty + 4 : -1
+    ].filter(index => index >= 0 && index !== previous);
+    const sample = Number(random());
+    const choice = Math.max(0, Math.min(candidates.length - 1, Math.floor((Number.isFinite(sample) ? sample : 0) * candidates.length)));
+    const next = candidates[choice];
+    [tiles[empty], tiles[next]] = [tiles[next], tiles[empty]];
+    previous = empty;
+    empty = next;
+  }
+  return tiles;
+}
+
 const clean = (value, max = 100) => String(value ?? "").replace(/[<>\u0000-\u001f]/g, "").trim().slice(0, max);
 const escapeHtml = value => clean(value, 300).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
@@ -116,7 +138,7 @@ canvas{width:100%;aspect-ratio:16/9;background:#171021;border:1px solid #654a7d;
 </style></head><body><main><h1>${config.title}</h1><p>${config.instructions}</p><canvas id="game" width="960" height="540" aria-label="Playable ${mode} game"></canvas><div id="party" role="status">Local seats: ${config.localPlayers}</div><div id="status" role="status"></div><div class="controls" id="controls"></div><button id="restart">Restart</button></main>
 <script>
 (()=> {
-const C=${json}, canvas=document.getElementById("game"), ctx=canvas.getContext("2d"), status=document.getElementById("status"), controls=document.getElementById("controls");
+const C=${json}, canvas=document.getElementById("game"), ctx=canvas.getContext("2d"), status=document.getElementById("status"), controls=document.getElementById("controls");\nconst shufflePuzzleTiles=${createSolvablePuzzleTiles.toString()};
 const W=canvas.width,H=canvas.height, keys=new Set(); let frame=0,score=0,ended=false,player,objects=[],shots=[],health=3,combo=0,lastBeat=-999,turn=0,alert=0,placed=[],activeMark="X",lastProgressFrame=0,initialising=true;
 const button=(label,fn,cmd)=>{const b=document.createElement("button");b.textContent=label;if(cmd)b.dataset.cmd=cmd;b.addEventListener("click",fn);controls.appendChild(b);return b;};
 const win=mark=>[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]].some(line=>line.every(i=>objects[i]===mark));
@@ -125,7 +147,7 @@ function reset(){
  frame=0;score=0;ended=false;health=3;combo=0;turn=0;alert=0;shots=[];placed=[];objects=[];activeMark="X";
  player={x:120,y:270,r:17,vx:0,vy:0};
  if(C.mode==="racing"){player.x=480;player.y=440;player.angle=-Math.PI/2;player.speed=0;objects=Array.from({length:9},()=>({x:rand(270,690),y:rand(-900,100),r:15,v:rand(2,5)}));}
- if(C.mode==="puzzle"){player={x:0,y:0,r:0};objects=Array.from({length:15},(_,i)=>({v:i+1}));objects.push({v:0});for(let i=objects.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[objects[i],objects[j]]=[objects[j],objects[i]];}}
+ if(C.mode==="puzzle"){player={x:0,y:0,r:0};objects=shufflePuzzleTiles();}
  if(C.mode==="tower-defense"){objects=Array.from({length:5},(_,i)=>({x:-25-i*125,y:115+(i%2)*240,r:15,hp:1,v:1.1}));}
  if(C.mode==="stealth"){player={x:70,y:270,r:13};objects=[{x:270,y:140,r:18,range:155,angle:0},{x:500,y:390,r:18,range:175,angle:Math.PI},{x:740,y:170,r:18,range:145,angle:Math.PI/2}];}
  if(C.mode==="tactical"){player={x:1,y:4,r:18};objects=[{x:6,y:1,r:18,hp:2},{x:6,y:3,r:18,hp:2},{x:4,y:0,r:18,hp:1}];}
