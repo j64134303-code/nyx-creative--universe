@@ -330,3 +330,22 @@ test("specialized 2D modes respond to their core gameplay actions in Chromium", 
     await browser.close();
   }
 });
+
+
+test("NYX horror engine runs flashlight, hiding and threat systems in Chromium", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto("data:text/html;charset=utf-8," + encodeURIComponent(createGameHtml({ mode: "horror", title: "The Quiet House" })));
+    await page.getByRole("button", { name: "Flashlight on/off" }).click();
+    assert.equal(await page.locator("#battery").textContent(), "Flashlight: 100%");
+    await page.getByRole("button", { name: "Hide / emerge" }).click();
+    assert.match(await page.locator("#status").textContent(), /hiding/i);
+    await page.getByRole("button", { name: "Hide / emerge" }).click();
+    await page.getByRole("button", { name: "Up" }).click();
+    assert.match(await page.locator("#threat").textContent(), /Threat:/);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
