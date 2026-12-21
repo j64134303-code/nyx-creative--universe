@@ -29,6 +29,8 @@ export const GAME_GENRES = Object.freeze([...new Set([
 export const SUPPORTED_BROWSER_2D_MODES = Object.freeze(["collect", "runner", "topdown", "platformer", "shooter", "survival", ...SPECIALIZED_GAME_MODE_IDS]);
 export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
   "casual": "collect",
+  "escape-room": "escape-room",
+  "point-and-click": "escape-room",
   "strategy": "tactical",
   "board-game": "board",
   "fighting": "fighting",
