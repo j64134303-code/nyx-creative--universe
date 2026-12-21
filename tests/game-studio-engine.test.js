@@ -5,7 +5,7 @@ import { createGameProjectSpec, buildGamePublishingPlan } from "../src/studios/G
 import { planGameStreamTopology } from "../src/studios/GameLiveStreaming.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGameHtml, buildGameFile, GAME_MODES } from "../src/studios/GameStudioEngine.js";
+import { createGameHtml, buildGameFile, GAME_MODES, resolveGameEngineMode } from "../src/studios/GameStudioEngine.js";
 import { createGameSimulation } from "../src/studios/GameAdvancedSystems.js";
 import { createGameRuntime, buildGameRuntimeScript } from "../src/studios/GameRuntimeSystems.js";
 
@@ -38,9 +38,13 @@ test("game export escapes title and instructions and validates colours", () => {
   assert.ok(html.includes("#a78bfa"));
 });
 
-test("invalid game mode falls back to safe default", () => {
-  const html=createGameHtml({mode:"unknown"});
-  assert.ok(html.includes('"mode":"collect"'));
+test("unsupported game modes are blocked instead of silently becoming a different game", () => {
+  const resolved = resolveGameEngineMode("open-world-rpg");
+  assert.equal(resolved.supported, false);
+  assert.match(resolved.reason, /matching engine adapter/i);
+  assert.throws(() => createGameHtml({ mode: "open-world-rpg" }), /No built-in 2D gameplay engine is connected/);
+  assert.throws(() => createGameHtml({ mode: "custom" }), /No built-in 2D gameplay engine is connected/);
+  assert.match(createGameHtml(), /"mode":"collect"/);
 });
 
 
