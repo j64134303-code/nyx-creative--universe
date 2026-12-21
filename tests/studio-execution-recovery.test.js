@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { buildStudioRecoveryQueue, hasCompleteExplicitStudioOutputSet, hasRecoverableStudioRun, resolveRecoverableProjectRun } from "../src/studios/StudioExecutionRecovery.js";
+import { buildStudioRecoveryQueue, hasCompleteExplicitStudioOutputSet, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun } from "../src/studios/StudioExecutionRecovery.js";
 import { decideSafeStudioRetry } from "../src/studios/StudioExecutionSupervisor.js";
 
 function ledgerRow(studioId, operation, status, extra = {}) {
@@ -121,6 +121,35 @@ test("cross-project resume can select a unique recoverable run without a title",
   const result = resolveRecoverableProjectRun([[only]], "");
   assert.equal(result.status, "selected");
   assert.equal(result.candidate.projectId, "audio-project");
+});
+
+
+test("untitled resume prioritizes unfinished runs from the current conversation", () => {
+  const current = ledgerRow("games", "create_game", "failed", {
+    project_id: "one-project", production_run_id: "subway-run",
+    created_at: "2026-12-21T16:00:00.000Z"
+  });
+  current.details.runSnapshot.conversationId = "active-chat";
+  const unrelated = ledgerRow("audio", "create_sound_effect", "planned", {
+    project_id: "one-project", production_run_id: "old-audio-run",
+    created_at: "2026-12-21T16:01:00.000Z"
+  });
+  unrelated.details.runSnapshot.conversationId = "older-chat";
+  const candidates = prioritizeRecoverableRunsForConversation([[unrelated], [current]], "active-chat");
+  assert.equal(candidates.length, 1);
+  const result = resolveRecoverableProjectRun(candidates, "");
+  assert.equal(result.status, "selected");
+  assert.equal(result.candidate.productionRunId, "subway-run");
+});
+
+test("conversation preference falls back to all runs only when no current-chat run exists", () => {
+  const other = ledgerRow("audio", "create_sound_effect", "planned", {
+    production_run_id: "old-audio-run"
+  });
+  assert.deepEqual(
+    prioritizeRecoverableRunsForConversation([[other]], "active-chat"),
+    [[other]]
+  );
 });
 
 test("untitled resume refuses to guess when a project has multiple unfinished runs", () => {
