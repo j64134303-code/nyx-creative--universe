@@ -896,7 +896,7 @@ test("Film operations are provided by the registered Film editor, not a determin
 
 
 test("explicit resume without an active project searches saved runs before creating a project",()=>{
- assert.match(workspace,/if \(!projectForRequest && !explicitResumeRequest\)/);
+ assert.match(workspace,/if \(!projectForRequest && !explicitResumeRequest && !readOnlyConversationQuestion\)/);
  assert.match(workspace,/if \(explicitResumeRequest\)/);
  assert.match(workspace,/listUserProjects\(\)/);
  assert.match(workspace,/.in\("project_id", projectIds\)/);
