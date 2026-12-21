@@ -29,7 +29,7 @@ test("each level has independently editable creative requirements",()=>{
   assert.deepEqual(level.rewards,["silver compass"]);
 });
 
-test("levels unlock sequentially only after the previous level is completed",()=>{
+test("campaign preserves creator-defined enemy combat profiles instead of flattening them to names",()=>{\n const profile={id:"sniper-01",name:"Watchtower Sniper",enemyType:"sniper",health:18,damage:4,speed:1.4,attackRange:420,attackCooldown:38,patrolPoints:[{x:20,y:30},{x:90,y:30}]};\n const campaign=createGameCampaign({levels:[{title:"Siege",objective:"Reach the gate",enemies:[profile,"armored guard"]}]});\n assert.deepEqual(campaign.levels[0].enemies[0],{...profile,id:"sniper-01",name:"Watchtower Sniper",enemyType:"sniper"});\n assert.equal(campaign.levels[0].enemies[1],"armored guard");\n});\n\ntest("levels unlock sequentially only after the previous level is completed",()=>{
   let campaign=createGameCampaign();
   campaign=addGameLevel(campaign,{title:"Level 2"});
   campaign=addGameLevel(campaign,{title:"Level 3"});
