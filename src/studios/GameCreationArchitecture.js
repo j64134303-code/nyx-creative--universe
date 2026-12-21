@@ -143,7 +143,8 @@ const GENRE_HINTS = Object.freeze([
 
   [/\b(gta|grand theft auto|open.?world|sandbox|free.?roam|explore|exploration)\b/i, "open-world"],
   [/\b(shoot|shooter|gunfight|firefight|combat|battle|weapon)\b/i, "shooter"],
-  [/\b(surviv|zombie|monster|creature|horror|escape|last.?one)\b/i, "survival"],
+  [/\b(horror game|horror)\b/i, "horror"],
+  [/\b(survival game|survive the night|zombie survival|monster survival|creature survival|last.?one standing)\b/i, "survival"],
   [/\b(rac(e|ing)|drift|cars?|motorbike|vehicles?)\b/i, "racing"],
   [/\b(role.?play|rpg|level.?up|loot|class system|quest system|questing)\b/i, "role-playing"],
   [/\b(strategy|tactics|tower defense|base building|manage an empire)\b/i, "strategy"],
