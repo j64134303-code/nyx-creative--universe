@@ -205,3 +205,31 @@ test("smart glasses, binocular zoom, night vision and temporary wall scan are co
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"equipment runtime must parse");
 });
+
+
+test("aircraft support altitude controls and persisted flight state",()=>{
+ const design=normalizeInstructionGameDesign({entities:[
+  {id:"rescue-plane",name:"Rescue plane",kind:"vehicle",vehicleType:"aircraft",x:180,y:180,vehicleSpeed:8,maxAltitude:90}
+ ],objectives:["Fly to the landing zone"]},"");
+ const html=createGameHtml({title:"Air Rescue",mode:"custom",brief:"Fly the rescue aircraft over obstacles.",gameDesign:{world:"Coastal airspace",entities:design.entities,objectives:design.objectives}});
+ for(const value of ['vehicleType==="aircraft"','keys.has("q")','keys.has("e")','maxAltitude||100','ALT ','altitude:e.altitude','routeIndex:e.routeIndex'])assert.ok(html.includes(value),value+" must be supported by aircraft flight");
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
+ assert.doesNotThrow(()=>new Function(script),"aircraft flight runtime must parse");
+});
+
+test("trains follow creator-authored rail routes and friendly marine squads protect the player",()=>{
+ const design=normalizeInstructionGameDesign({entities:[
+  {id:"armored-train",name:"Armored train",kind:"vehicle",vehicleType:"train",x:120,y:300,routePoints:[{x:140,y:320},{x:400,y:320},{x:700,y:240}],vehicleSpeed:5},
+  {id:"marine-ally",name:"Marine teammate",kind:"ally",enemyType:"marine",x:180,y:240,damage:2,attackRange:260},
+  {id:"hostile",name:"Hostile guard",kind:"enemy",x:600,y:220}
+ ],objectives:["Reach the station"]},"");
+ assert.equal(design.entities[0].routePoints.length,3);
+ assert.equal(design.entities[1].kind,"ally");
+ const inferred=normalizeInstructionGameDesign({},"Join the friendly marines and escort them past enemy guards.");
+ assert.ok(inferred.entities.some(e=>e.kind==="ally"&&/friendly marine/i.test(e.name)));
+ assert.equal(inferred.entities.some(e=>e.kind==="enemy"&&/marine/i.test(e.name)),false);
+ const html=createGameHtml({title:"Armored Rail Escort",mode:"custom",brief:"Ride the train with friendly marines.",gameDesign:{world:"Mountain railway",entities:design.entities,objectives:design.objectives}});
+ for(const value of ['vehicleType==="train"','routePoints','Train reached the end of its route','follows its rail route','kind==="ally"','ally covers you','kind==="vehicle"&&e.vehicleType==="train"'])assert.ok(html.includes(value),value+" must be supported by rail and squad gameplay");
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
+ assert.doesNotThrow(()=>new Function(script),"rail and allied squad runtime must parse");
+});
