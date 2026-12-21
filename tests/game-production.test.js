@@ -92,7 +92,7 @@ test("Game Studio playtests reopen only the playable artifact from the same prod
  const start = workspace.indexOf('if(op.operation==="test_game")');
  const end = workspace.indexOf('const next={title:', start);
  const branch = workspace.slice(start, end);
- assert.match(branch, /const productionRunId=String\(execution\.productionRunId\|\|"\)\s*;/);
+ assert.match(branch, /const productionRunId=String\(execution\.productionRunId\|\|"\"\)\s*;/);
  assert.match(branch, /String\(asset\.metadata\?\.productionRunId\|\|"\)===productionRunId/);
  assert.match(branch, /will not test a different game's file/);
 });
