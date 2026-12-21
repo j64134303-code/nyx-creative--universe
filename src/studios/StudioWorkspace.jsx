@@ -21,7 +21,7 @@ import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioPro
 import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./FilmDirectorResponse.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
-import { buildStudioRecoveryQueue, hasRecoverableStudioRun, resolveRecoverableProjectRun } from "./StudioExecutionRecovery.js";
+import { buildStudioRecoveryQueue, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun } from "./StudioExecutionRecovery.js";
 import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan } from "./StudioExecutionSupervisor.js";
 import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan, MAX_SEMANTIC_REPLANS_PER_RUN } from "./StudioSemanticReplanner.js";
 import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudioWorkerState, validateStudioWorkerCompletion } from "./StudioWorkerRuntime.js";
@@ -2104,7 +2104,7 @@ export default function StudioWorkspace({
         // selecting "*" could transfer several megabytes and time out.
         const { data: ledgerRows, error: ledgerReadError } = await supabase
           .from("nyx_studio_execution_ledger")
-          .select("project_id,production_run_id,execution_id,studio_id,operation,status,created_at,run_plan_operations:details->runSnapshot->baseExecution->plan->operations,run_title:details->runSnapshot->filmCommand->>title,run_prompt:details->runSnapshot->filmCommand->>prompt,base_title:details->runSnapshot->baseExecution->>title,base_message:details->runSnapshot->baseExecution->>message")
+          .select("project_id,production_run_id,execution_id,studio_id,operation,status,created_at,run_plan_operations:details->runSnapshot->baseExecution->plan->operations,run_title:details->runSnapshot->filmCommand->>title,run_prompt:details->runSnapshot->filmCommand->>prompt,base_title:details->runSnapshot->baseExecution->>title,base_message:details->runSnapshot->baseExecution->>message,run_conversation_id:details->runSnapshot->>conversationId")
           .eq("project_id", projectForRequest)
           .order("created_at", { ascending: false })
           .limit(240);
@@ -2117,7 +2117,10 @@ export default function StudioWorkspace({
         }
         let recoveredQueue = null;
         let recoveredAssets = [];
-        const eligibleRunGroups = [...groupedRuns.values()].filter(runRows => hasRecoverableStudioRun(runRows));
+        const eligibleRunGroups = prioritizeRecoverableRunsForConversation(
+          [...groupedRuns.values()].filter(runRows => hasRecoverableStudioRun(runRows)),
+          activeConversationId
+        );
         const requestedProjectRunTitle = finalCreatorMessage.match(/[“"']([^”"']{2,100})[”"']/)?.[1]?.trim() || "";
         const projectRunResolution = resolveRecoverableProjectRun(eligibleRunGroups, requestedProjectRunTitle);
         if (projectRunResolution.status === "ambiguous") {
