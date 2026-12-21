@@ -124,8 +124,8 @@ export async function inspectStudioArtifactFile(file, studioId, metadata = {}) {
     const hasGameLoopVerified = hasGameLoop || hasNarrativeStructure;
     const hasControls = hasCanvasControls || hasNarrativeControls;
     const hasEntrypoint = hasCanvas || hasNarrativeStructure;
-    const hasViewport = /<meta\\b[^>]*name=["']viewport["']/i.test(html);
-    const hasCanvasTouchSupport = !hasCanvas || /touch-action\\s*:\\s*none/i.test(html);
+    const hasViewport = /<meta\b[^>]*name=["']viewport["']/i.test(html);
+    const hasCanvasTouchSupport = !hasCanvas || /touch-action\s*:\s*none/i.test(html);
     const passed = hasEntrypoint && hasGameLoopVerified && hasControls;
     checks.push({ id: "playable_game_smoke_structure", passed, evidence: {
       hasCanvas, hasGameLoop, hasCanvasControls, hasNarrativeStructure,
