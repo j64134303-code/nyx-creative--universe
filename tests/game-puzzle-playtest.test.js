@@ -44,7 +44,9 @@ test("NYX sliding puzzle accepts only adjacent moves and updates the board in Ch
     assert.ok(adjacent, "the empty cell must have a movable neighbour");
 
     const box = await canvas.boundingBox();
-    await page.mouse.click(box.x + 298 + adjacent.col * 120, box.y + 99 + adjacent.row * 120);
+    const scaleX = box.width / 960;
+    const scaleY = box.height / 540;
+    await page.mouse.click(box.x + (298 + adjacent.col * 120) * scaleX, box.y + (99 + adjacent.row * 120) * scaleY);
     await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("Moves: 1"));
     const after = await positions();
     const moved = after.find(tile => tile.value === adjacent.value);
@@ -90,7 +92,9 @@ test("NYX sliding puzzle rejects a non-adjacent tile click", { skip: !chromium &
     assert.ok(illegal, "the shuffled board must contain at least one non-adjacent tile");
     const canvas = page.locator("#game");
     const box = await canvas.boundingBox();
-    await page.mouse.click(box.x + 298 + illegal.col * 120, box.y + 99 + illegal.row * 120);
+    const scaleX = box.width / 960;
+    const scaleY = box.height / 540;
+    await page.mouse.click(box.x + (298 + illegal.col * 120) * scaleX, box.y + (99 + illegal.row * 120) * scaleY);
     assert.match(await page.locator("#status").textContent(), /Moves: 0/);
   } finally {
     await browser.close();
