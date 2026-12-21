@@ -27,7 +27,7 @@ test("game engine includes core and specialist playable browser modes", () => {
     const html=createGameHtml({mode:mode.id});
     assert.match(html,/<!doctype html>/i,mode.id+" must export standalone HTML");
     assert.match(html,/<script>/,mode.id+" must include playable game logic");
-    assert.match(html,/<button\\b/,mode.id+" must expose player controls");
+    assert.match(html,/<button\b/,mode.id+" must expose player controls");
   }
 });
 
@@ -68,6 +68,18 @@ test("2D platformer collects every coin and gates the finish flag until the leve
   const start = html.indexOf("<script>") + 8;
   const end = html.indexOf("</script>", start);
   assert.doesNotThrow(() => new Function(html.slice(start, end)), "platformer game script must parse");
+});
+
+test("2D platformer restores saved coins, lives, player position and completed state",()=>{
+ const html=createGameHtml({mode:"platformer"});
+ assert.match(html,/function saveProgress\(force=false\)/);
+ assert.match(html,/function restoreProgress\(payload\)/);
+ assert.match(html,/NYX_GAME_RESTORE_PROGRESS/);
+ assert.match(html,/coins=coinsStart\.map/);
+ assert.match(html,/won=payload\.won===true/);
+ assert.match(html,/saveProgress\(true\)/);
+ const start=html.indexOf("<script>")+8,end=html.indexOf("</script>",start);
+ assert.doesNotThrow(()=>new Function(html.slice(start,end)),"resumable platformer script must parse");
 });
 
 test("2D shooter is a playable browser mode with firing and enemy waves", () => {
