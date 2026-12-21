@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 let chromium;
 try { ({ chromium } = await import("playwright")); } catch { /* Installed by the dedicated browser-test workflow. */ }
-import { createGameHtml } from "../src/studios/GameStudioEngine.js";
+import { createGameHtml, GAME_MODES } from "../src/studios/GameStudioEngine.js";
 
 test("NYX-generated 2D platformer runs in Chromium, accepts input, collects coins, restores and restarts", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
@@ -236,6 +236,37 @@ test("NYX investigation game saves, restores and completes a case", { skip: !chr
     assert.equal(await page.locator("#accuse").isDisabled(), true);
     assert.match(await page.locator("#status").textContent(), /Case closed/);
     assert.deepEqual(pageErrors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
+
+test("every built-in 2D genre engine launches in Chromium with a real interactive surface", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const failures = [];
+    page.on("pageerror", error => failures.push(error.message));
+    for (const mode of GAME_MODES) {
+      const html = createGameHtml({
+        title: "NYX Genre Smoke Test — " + mode.label,
+        mode: mode.id,
+        instructions: "Test the generated " + mode.label + " game."
+      });
+      const start = html.indexOf("<script>") + 8;
+      const end = html.indexOf("</script>", start);
+      assert.ok(start >= 8 && end > start, mode.id + " must include a standalone game script");
+      assert.doesNotThrow(() => new Function(html.slice(start, end)), mode.id + " script must parse");
+      await page.setContent(html);
+      await page.locator("main").waitFor({ state: "visible" });
+      assert.ok(await page.locator("button").count() > 0, mode.id + " must expose interactive controls");
+      assert.ok(await page.locator("canvas, [role='application'], #choices, #locations, #board, #game").count() > 0,
+        mode.id + " must expose a game surface");
+      const restart = page.locator("#restart");
+      if (await restart.count()) await restart.click();
+      assert.deepEqual(failures, [], mode.id + " must launch without browser runtime errors");
+    }
   } finally {
     await browser.close();
   }
