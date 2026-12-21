@@ -429,3 +429,70 @@ test("NYX escape room supports clue collection, multi-room progression, solving 
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+
+test("creator-directed 2D Level 1 plays through its authored objectives, enemy and save state in Chromium", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.addInitScript(() => {
+      window.__nyxRuntimeSaves = [];
+      window.addEventListener("NYX_GAME_PROGRESS", event => window.__nyxRuntimeSaves.push(event.detail));
+    });
+    const objectives = ["Collect the brass key", "Defeat the station guard", "Reach the emergency exit"];
+    const html = createGameHtml({
+      title: "Creator-Directed Level 1",
+      mode: "horror",
+      creatorDirected: true,
+      brief: "A tense subway escape with a key, a guard and an emergency exit.",
+      gameDesign: {
+        world: "Creator-designed underground subway",
+        objectives,
+        weapon: { name: "Service baton", mode: "melee", damage: 3, range: 180, cooldown: 6 },
+        entities: [
+          { id: "brass-key", name: "Brass key", kind: "item", x: 80, y: 250, width: 30, height: 30 },
+          { id: "station-guard", name: "Station guard", kind: "enemy", command: "hold", x: 140, y: 250, width: 34, height: 34, health: 3, speed: 0.1, attackRange: 20, sightRange: 80 },
+          { id: "emergency-exit", name: "Emergency exit", kind: "goal", x: 90, y: 250, width: 30, height: 30 }
+        ]
+      },
+      levelCampaign: {
+        version: 1, title: "Subway Escape", activeLevelId: "level-001",
+        levels: [{ id: "level-001", title: "The First Platform", objective: objectives.join("; "), objectives, environment: "subway", unlocked: true }]
+      }
+    });
+    await page.goto("data:text/html;charset=utf-8," + encodeURIComponent(html));
+    assert.equal(await page.locator("#game").count(), 1);
+    assert.match(await page.locator("#objective").textContent(), /Collect the brass key/);
+    assert.equal(await page.getByRole("button", { name: "Squad Hold" }).isVisible(), true);
+
+    await page.getByRole("button", { name: "Squad Hold" }).click();
+    await page.waitForFunction(() => window.__nyxRuntimeSaves.at(-1)?.allyCommand === "hold");
+    await page.getByRole("button", { name: "Interact" }).click();
+    await page.waitForFunction(() => window.__nyxRuntimeSaves.at(-1)?.entities?.some(entity => entity.id === "brass-key" && entity.active === false));
+    assert.match(await page.locator("#objective").textContent(), /1\/3/);
+    assert.match(await page.locator("#status").textContent(), /Items: 1/);
+
+    await page.locator("#attack").click();
+    await page.waitForFunction(() => window.__nyxRuntimeSaves.at(-1)?.entities?.some(entity => entity.id === "station-guard" && entity.active === false), { timeout: 4000 });
+    assert.match(await page.locator("#objective").textContent(), /2\/3/);
+
+    await page.getByRole("button", { name: "Interact" }).click();
+    await page.waitForFunction(() => /Campaign finished/i.test(document.querySelector("#status")?.textContent || ""));
+    assert.match(await page.locator("#objective").textContent(), /3\/3/);
+    const completed = await page.evaluate(() => window.__nyxRuntimeSaves.at(-1));
+    assert.equal(completed.ended, true);
+    assert.deepEqual(new Set(completed.completed), new Set(["brass-key", "station-guard", "emergency-exit"]));
+    assert.equal(completed.allyCommand, "hold");
+    assert.equal(completed.entities.find(entity => entity.id === "station-guard").command, "hold");
+
+    for (const command of ["follow", "defend", "attack"]) {
+      await page.getByRole("button", { name: "Squad " + command[0].toUpperCase() + command.slice(1) }).click();
+      await page.waitForFunction(value => window.__nyxRuntimeSaves.at(-1)?.allyCommand === value, command);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
