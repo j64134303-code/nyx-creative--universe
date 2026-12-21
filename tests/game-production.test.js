@@ -114,7 +114,7 @@ test("plain-language Coin Quest brief routes to NYX's complete built-in 2D platf
   });
   const assessment = assessGameBuildRequirements(spec);
   assert.equal(spec.gameMode, "platformer");
-  assert.equal(assessment.browser2DStarterAvailable, true);
+  assert.equal(assessment.browser2DStarterAvailable, true, JSON.stringify({ genres: spec.genres, mode: spec.gameMode, targets: spec.targetPlatforms, assessment }));
   assert.equal(assessment.requiresEngineAdapter, false);
   const html = createGameHtml({ title: spec.title, mode: spec.gameMode, instructions: brief });
   assert.match(html, /data-hold="left"/);
