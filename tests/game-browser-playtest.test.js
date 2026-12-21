@@ -211,7 +211,7 @@ test("NYX investigation game saves, restores and completes a case", { skip: !chr
     assert.equal(await page.locator("#accuse").isDisabled(), false);
     await page.locator("#accuse").click();
     assert.match(await page.locator("#ending").textContent(), /CASE SOLVED/);
-    await page.waitForFunction(() => window.__nyxProgress?.at(-1)?.ended === true);
+    await page.waitForFunction(() => window.__nyxProgress?.some(progress => progress.ended === true && progress.won === true));
     const completed = await page.evaluate(() => window.__nyxProgress.at(-1));
     assert.equal(completed.ended, true);
     assert.equal(completed.won, true);
