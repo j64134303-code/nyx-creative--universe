@@ -84,6 +84,20 @@ test("creator-defined investigation and puzzle mechanics implement inventory, ev
  assert.doesNotThrow(()=>new Function(script),"investigation and puzzle runtime must parse");
 });
 
+test("creator-configured enemy archetypes use patrol, search, cover, coordination, support and boss phases",()=>{
+ const html=createGameHtml({title:"Enemy AI",mode:"custom",brief:"A stealth siege",gameDesign:{world:"Fortress",mechanics:["stealth"],entities:[
+  {id:"patrol",name:"Patrol",kind:"enemy",enemyType:"patrol",patrolPoints:[{x:100,y:100},{x:300,y:100}]},
+  {id:"ambush",name:"Ambusher",kind:"enemy",enemyType:"ambusher",health:8},
+  {id:"heavy",name:"Heavy",kind:"enemy",enemyType:"heavy",health:20},
+  {id:"medic",name:"Support",kind:"enemy",enemyType:"support",supportRadius:220},
+  {id:"boss",name:"Warden",kind:"enemy",enemyType:"boss",health:60,damage:5},
+  {id:"cover",name:"Stone wall",kind:"cover",x:200,y:120,width:80,height:30}
+ ]}});
+ for(const value of ["function lineBlocked(","e.state=\"hunt\"","e.state=\"search\"","e.state=\"patrol\"","e.patrolPoints","type===\"ambusher\"","type===\"support\"","type===\"boss\"","e.phase","e.lastKnown","supportRadius","lastKnown:e.lastKnown","entity.phase=clamp(saved.phase"])assert.ok(html.includes(value),value+" must be implemented");
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
+ assert.doesNotThrow(()=>new Function(script),"enemy AI runtime must parse");
+});
+
 test("enemy combat is challenging, scales by campaign level and supports ranged attacks",()=>{
  const campaign={activeLevelId:"level-003",levels:[
   {id:"level-001",title:"Opening",objective:"Survive",enemies:[{id:"guard-one",name:"Guard",health:4,damage:1,speed:1,attackCooldown:90}]},
