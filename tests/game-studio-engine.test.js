@@ -5,7 +5,8 @@ import { createGameProjectSpec, buildGamePublishingPlan } from "../src/studios/G
 import { planGameStreamTopology } from "../src/studios/GameLiveStreaming.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGameHtml, buildGameFile, GAME_MODES, resolveGameEngineMode } from "../src/studios/GameStudioEngine.js";\nimport { createSolvablePuzzleTiles } from "../src/studios/GameGenrePlayableEngines.js";
+import { createGameHtml, buildGameFile, GAME_MODES, resolveGameEngineMode } from "../src/studios/GameStudioEngine.js";
+import { createSolvablePuzzleTiles } from "../src/studios/GameGenrePlayableEngines.js";
 import { createGameSimulation } from "../src/studios/GameAdvancedSystems.js";
 import { createGameRuntime, buildGameRuntimeScript } from "../src/studios/GameRuntimeSystems.js";
 
