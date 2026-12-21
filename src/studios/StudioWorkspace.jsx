@@ -2027,6 +2027,9 @@ export default function StudioWorkspace({
         conversationalIntent?.intent === "continue" &&
         conversationalIntent.confidence >= 0.8 &&
         !isNewSongCreationRequest;
+      const readOnlyConversationQuestion =
+        conversationalIntent?.intent === "question" &&
+        conversationalIntent.confidence >= 0.8;
       const internalTestRequest = isInternalTestRequest(finalCreatorMessage);
       // Internal studio checks are transient diagnostics, not creator projects.
       // Keep them out of existing projects and normal History while preserving
@@ -2039,7 +2042,7 @@ export default function StudioWorkspace({
       let createdProjectForRequest = false;
       // A resumed conversation already knows its project even when the
       // browser's active-project cache is empty or points at another project.
-      if (!projectForRequest && explicitResumeRequest && activeConversationId) {
+      if (!projectForRequest && (explicitResumeRequest || readOnlyConversationQuestion) && activeConversationId) {
         const { data: linkedConversation, error: linkedConversationError } = await supabase
           .from("nyx_conversations")
           .select("project_id")
@@ -2055,7 +2058,7 @@ export default function StudioWorkspace({
           try { localStorage.setItem("nyx-active-project-id", projectForRequest); } catch {}
         }
       }
-      if (!projectForRequest && !explicitResumeRequest) {
+      if (!projectForRequest && !explicitResumeRequest && !readOnlyConversationQuestion) {
         const quickProject = await createUserProject({
           title: (universalMode ? "NYX Creative Project" : studio.name) + " — " + new Date().toLocaleDateString(),
           leadStudioId: isNewSongCreationRequest ? "music" : universalMode ? null : studioId
