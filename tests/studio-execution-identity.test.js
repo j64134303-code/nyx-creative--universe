@@ -179,7 +179,8 @@ test("Every studio follow-up classification distinguishes a new brief from conti
 test("natural-language follow-up understanding is shared by every studio and the universal workspace", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
-  assert.match(workspace, /if \(hasConversationContext && stagedAttachments\.length === 0\)/);
+  assert.match(workspace, /if \(!conversationalIntent && hasConversationContext && stagedAttachments\.length === 0\)/);
+  assert.match(workspace, /resolveDeterministicConversationContinuation\(/);
   assert.match(workspace, /studioId: universalMode \? "universal" : studioId/);
   assert.match(workspace, /hasUnfinishedRun:/);
   assert.match(workspace, /const explicitResumeRequest =\s*conversationalIntent\?\.intent === "continue"/);
