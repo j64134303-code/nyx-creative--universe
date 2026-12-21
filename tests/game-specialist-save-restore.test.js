@@ -86,3 +86,37 @@ test("NYX local board game restores the exact board and next player's turn in Ch
     await browser.close();
   }
 });
+
+
+test("NYX fighting game restores rival damage and continues the duel in Chromium", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  const html = createGameHtml({ title: "NYX Fighting Save Restore", mode: "fighting" });
+  const url = "data:text/html;charset=utf-8," + encodeURIComponent(html);
+  try {
+    const page = await browser.newPage({ viewport: { width: 960, height: 720 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.addInitScript(() => {
+      window.__nyxSavedProgress = null;
+      window.addEventListener("message", event => {
+        if (event.data?.type === "NYX_GAME_PROGRESS") window.__nyxSavedProgress = event.data.payload;
+      });
+    });
+    await page.goto(url);
+    await page.getByRole("button", { name: "Attack" }).click();
+    await page.waitForFunction(() => window.__nyxSavedProgress?.specialistState?.objects?.[0]?.hp === 86);
+    const saved = await page.evaluate(() => window.__nyxSavedProgress);
+    assert.equal(saved.specialistState.mode, "fighting");
+    assert.equal(saved.specialistState.player.hp, 100);
+    assert.equal(saved.specialistState.objects[0].hp, 86);
+
+    await page.reload();
+    await page.evaluate(payload => window.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*"), saved);
+    await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("Rival health: 86"));
+    await page.getByRole("button", { name: "Attack" }).click();
+    await page.waitForFunction(() => window.__nyxSavedProgress?.specialistState?.objects?.[0]?.hp === 72);
+    assert.deepEqual(errors, [], "fighting save and restore must not produce browser runtime errors");
+  } finally {
+    await browser.close();
+  }
+});
