@@ -215,3 +215,29 @@ test("an explicit original 2D browser brief overrides inferred custom or 3D plan
  assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser3DStarterAvailable=false;buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
  assert.match(workspace, /isCompleteBrowserGame=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)/);
 });
+
+
+test("Subway Escape receives its own creator-directed horror level instead of a generic preset", async () => {
+ const { normalizeInstructionGameDesign, createInstructionDrivenGameHtml } = await import("../src/studios/GameInstructionRuntime.js");
+ const brief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 with an abandoned underground subway station, dark tunnels, flickering lights, a brass key, a hostile guard ordered to defend the emergency exit, a service baton, and a locked emergency exit. Make the guard aggressive and challenging. Include mobile controls, health, combat, objective tracking, and save/resume.";
+ const design = normalizeInstructionGameDesign({}, brief);
+ const guard = design.entities.find(item => item.kind === "enemy" && /guard/i.test(item.name));
+ const key = design.entities.find(item => item.kind === "item" && item.name === "Brass key");
+ const baton = design.entities.find(item => item.kind === "item" && item.name === "Service baton");
+ const exit = design.entities.find(item => item.kind === "door" && item.name === "Emergency exit");
+ assert.ok(guard && guard.speed > 1 && guard.health >= 8 && guard.attackCooldown < 50);
+ assert.equal(guard.command, "guard");
+ assert.ok(key);
+ assert.ok(baton);
+ assert.equal(exit?.requiresItem, "Brass key");
+ assert.deepEqual(design.objectives, ["Find the brass key", "Collect the service baton", "Defeat the guard", "Unlock the emergency exit"]);
+ assert.match(design.world, /abandoned underground subway station/i);
+ const html = createInstructionDrivenGameHtml({ title: "Subway Escape: Night Shift", brief });
+ assert.match(html, /NIGHT SERVICE/);
+ assert.match(html, /TRACK ACCESS/);
+ assert.match(html, /Math\.sin\(frame\*\.19/);
+ assert.match(html, /data-key="up"/);
+ assert.match(html, /Locked: requires/);
+ assert.match(html, /Service baton equipped/);
+ assert.match(html, /localStorage\.setItem\(STORAGE_KEY/);
+});
