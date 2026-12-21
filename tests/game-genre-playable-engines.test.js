@@ -4,10 +4,10 @@ import { GAME_MODES, createGameHtml } from "../src/studios/GameStudioEngine.js";
 import { SPECIALIZED_GAME_MODES, createSpecializedGameHtml } from "../src/studios/GameGenrePlayableEngines.js";
 
 test("specialist genres are exposed as selectable playable game modes", () => {
-  for (const id of ["racing", "puzzle", "tower-defense", "stealth", "tactical", "rhythm", "investigation"]) {
+  for (const id of ["racing", "puzzle", "tower-defense", "stealth", "tactical", "rhythm", "investigation", "horror"]) {
     assert.ok(GAME_MODES.some(mode => mode.id === id), "missing playable mode " + id);
   }
-  assert.equal(SPECIALIZED_GAME_MODES.length, 10);
+  assert.equal(SPECIALIZED_GAME_MODES.length, 11);
 });
 
 test("racing mode exports a standalone driving game with steering, acceleration and lap scoring", () => {
