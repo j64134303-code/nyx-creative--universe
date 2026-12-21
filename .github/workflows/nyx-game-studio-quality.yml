@@ -3,6 +3,7 @@ name: NYX Game Studio Quality Gate
 on:
   push:
     branches:
+      - main
       - feat/nyx-advanced-game-creation
   pull_request:
     branches:
