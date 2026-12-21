@@ -1,4 +1,5 @@
-export function createPlatformerHtml({ title = "NYX Platformer", instructions = "Move with A/D or arrow keys. Jump with W, Up or Space. Collect every coin, avoid hazards and reach the finish flag.", playerColor = "#a78bfa", levelCampaign = null } = {}) {\n  if (levelCampaign?.levels?.length) return createCampaignPlatformerHtml({ title, instructions, playerColor, levelCampaign });
+export function createPlatformerHtml({ title = "NYX Platformer", instructions = "Move with A/D or arrow keys. Jump with W, Up or Space. Collect every coin, avoid hazards and reach the finish flag.", playerColor = "#a78bfa", levelCampaign = null } = {}) {
+  if (levelCampaign?.levels?.length) return createCampaignPlatformerHtml({ title, instructions, playerColor, levelCampaign });
   const safeTitle = String(title || "NYX Platformer").replace(/[<>]/g, "").slice(0, 100);
   const safeInstructions = String(instructions || "").replace(/[<>]/g, "").slice(0, 240);
   const safeColor = /^#[0-9a-f]{6}$/i.test(playerColor) ? playerColor : "#a78bfa";
