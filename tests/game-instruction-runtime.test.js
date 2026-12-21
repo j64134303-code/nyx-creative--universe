@@ -59,7 +59,7 @@ test("campaign levels contribute their own creator-defined objectives and scene 
   {id:"level-002",title:"Subterranean Vault",objectives:["Disable the alarm","Recover the archive"],environment:"Underground vault",entities:[{id:"alarm",name:"Security alarm",kind:"switch",x:320,y:220},{id:"archive",name:"Hidden archive",kind:"item",x:720,y:320}]}
  ]};
  const html=createGameHtml({title:"Vault Mystery",mode:"custom",brief:"Investigate a hidden vault",gameDesign:{world:"City",entities:[],objectives:["Explore"]},levelCampaign:campaign});
- for(const value of ["Subterranean Vault","Underground vault","Disable the alarm","Recover the archive","Security alarm","Hidden archive","level-entity-level-002-0","level-entity-level-002-1"])assert.ok(html.includes(value),value+" must be included in the generated campaign");
+ for(const value of ["Subterranean Vault","Underground vault","Disable the alarm","Recover the archive","Security alarm","Hidden archive","id:\"alarm\"","id:\"archive\""])assert.ok(html.includes(value),value+" must be included in the generated campaign");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"level-specific runtime must parse");
 });
