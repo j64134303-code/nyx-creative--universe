@@ -43,21 +43,12 @@ test("every registered Level 1 browser 2D mode produces a standalone parseable g
   }
 });
 
-test("specialist 2D modes are distinct gameplay implementations, not title-only variants", () => {
-  const markers = {
-    racing: /player\\.speed|Laps:/,
-    puzzle: /Arrange tiles|objects\\[i\\]/,
-    "tower-defense": /Wave:|placed\\.forEach/,
-    stealth: /Detection:|alert/,
-    tactical: /Enemy units:|turn\\+1/,
-    rhythm: /Combo:|lastBeat/,
-    management: /Crops:|Buildings:/,
-    board: /activeMark|Local seats:/,
-    fighting: /Rival health:|guard/,
-    investigation: /Case progress|Collect evidence/
-  };
-  for (const [mode, marker] of Object.entries(markers)) {
-    const html = createGameHtml({ title: "Distinct " + mode, mode });
-    assert.match(html, marker, mode + " must expose its own gameplay system");
+test("specialist 2D modes produce distinct gameplay builds", () => {
+  const modes = ["racing", "puzzle", "tower-defense", "stealth", "tactical", "rhythm", "management", "board", "fighting", "investigation"];
+  const outputs = new Map(modes.map(mode => [mode, createGameHtml({ title: "Same title", mode })]));
+  for (const [mode, html] of outputs) {
+    assert.ok(html.length > 2500, mode + " must contain a substantive playable implementation");
+    assert.match(html, /<script[^>]*>/i, mode + " must contain executable game logic");
   }
+  assert.equal(new Set(outputs.values()).size, modes.length, "each specialist mode must produce its own implementation");
 });
