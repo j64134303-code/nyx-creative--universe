@@ -23,7 +23,7 @@ export const GAME_GENRES = Object.freeze([...new Set([
   "strategy", "city-builder", "sandbox", "platformer", "puzzle", "rhythm", "music",
   "interactive-drama", "episodic-series", "visual-novel", "educational", "party",
   "multiplayer-social", "cooperative", "mystery", "detective", "thriller", "investigation", "life-simulation",
-  "farming", "management", "flight", "space", "fighting", "tower-defense", "custom", "experimental", "creative-adaptation-and-imagination", ...GAME_GENRE_CATALOG
+  "farming", "management", "flight", "space", "fighting", "tower-defense", "police-procedural", "police-simulation", "serial-killer-thriller", "slasher-horror", "paranormal-horror", "psychological-horror", "survival-horror", "cosmic-horror", "found-footage-horror", "analog-horror", "asymmetric-horror", "escape-room", "immersive-sim", "experimental", "surreal-experimental", "time-loop", "nonlinear-narrative", "custom", "creative-adaptation-and-imagination", ...GAME_GENRE_CATALOG
 ])]);
 
 export const SUPPORTED_BROWSER_2D_MODES = Object.freeze(["collect", "runner", "topdown", "platformer", "shooter", "survival", ...SPECIALIZED_GAME_MODE_IDS]);
