@@ -162,6 +162,14 @@ test("NYX game self-repair refuses to invent missing gameplay and reports why th
  assert.equal(result.report.repairs.length, 0);
 });
 
+test("creator-directed original browser 2D games bypass blueprint-only routing and save as playable games", async () => {
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /if\(creatorDirected2DBrowser\)\{buildAssessment\.browser2DStarterAvailable=true;buildAssessment\.requiresEngineAdapter=false;buildAssessment\.adapterRequirements=\[\];/);
+ assert.match(workspace, /const isCompleteBrowserGame=\(simpleBrowserPlatformer\|\|creatorDirected2DBrowser\)&&!isAdaptation/);
+ assert.match(workspace, /creatorDirected:true/);
+ assert.match(workspace, /prototypeOnly:!isCompleteBrowserGame,finishedGame:isCompleteBrowserGame/);
+ assert.match(workspace, /if\(isCompleteBrowserGame&&prototypeAsset\)/);
+});
 test("unsupported creator-defined genres remain adapter-required and cannot be mislabeled as playable 2D games", async () => {
  const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
  const { createGameHtml } = await import("../src/studios/GameStudioEngine.js");
