@@ -28,6 +28,7 @@ import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudio
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
 import { enforceStudioIntakeGate } from "./StudioIntakeGate.js";
 import { shouldRequireCreatorSampleReview, createCreatorSampleReview } from "./StudioReviewCheckpoint.js";
+import { resolveDeterministicConversationContinuation } from "./StudioConversationIntent.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -1901,12 +1902,26 @@ export default function StudioWorkspace({
     event?.preventDefault?.();
     let creatorMessage = String(overrideMessage ?? message).trim();
     if ((!creatorMessage && stagedAttachments.length === 0) || loading) return;
-    let conversationalIntent = null;
     const hasConversationContext = messages.some(item =>
       ["user", "assistant"].includes(item.role) &&
       !["sending", "failed"].includes(item.metadata?.deliveryStatus)
     );
-    if (hasConversationContext && stagedAttachments.length === 0) {
+    const activeWorkflowForIntent = {
+      hasPendingVideoEstimate: filmVideoRequest?.mode === "ai-generation",
+      hasPendingPaidApproval: filmVideoRequest?.mode === "ai-generation",
+      hasActiveProject: Boolean(projectId),
+      hasUnfinishedRun: Boolean(studioExecutionQueueRef.current || activeStudioOperationRef.current || studioExecution)
+    };
+    // Short acknowledgements belong to the existing brief when the same
+    // conversation already contains a substantive creator request and an
+    // assistant response. Resolve this locally before the AI classifier can
+    // misroute "Ok" or "Complete it" into a new planning interview.
+    let conversationalIntent = resolveDeterministicConversationContinuation({
+      message: creatorMessage,
+      history: messages,
+      activeWorkflow: activeWorkflowForIntent
+    });
+    if (!conversationalIntent && hasConversationContext && stagedAttachments.length === 0) {
       setLoading(true);
       try {
         const intentResult = await supabase.functions.invoke("nyx-core", {
