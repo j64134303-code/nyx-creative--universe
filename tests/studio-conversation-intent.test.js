@@ -68,7 +68,7 @@ test("natural acknowledgements continue without restarting the project", () => {
     { role: "user", content: brief },
     { role: "assistant", content: "I'm working on the requested game." }
   ];
-  for (const message of ["Okay, thanks", "Yes please", "Sounds good", "Do that", "Keep working", "Let's do it"]) {
+  for (const message of ["Ok", "Yes please", "Do that", "Keep working", "Let's do it"]) {
     assert.equal(resolveDeterministicConversationContinuation({ message, history })?.intent, "continue", message);
   }
 });
@@ -88,6 +88,34 @@ test("a shorter but substantive creator brief can still be continued", () => {
   const history = [
     { role: "user", content: shortBrief },
     { role: "assistant", content: "I can build that game." }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history })?.intent, "continue");
+});
+
+
+test("bare acknowledgement does not bypass a question for missing details", () => {
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "Which gameplay style and control scheme would you like?" }
+  ];
+  for (const message of ["Ok", "Yeah", "Sure", "Okay, thanks"]) {
+    assert.equal(resolveDeterministicConversationContinuation({ message, history }), null, message);
+  }
+});
+
+test("a distinct new task is not mistaken for continuation of the old task", () => {
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "I'm continuing the Subway Escape build." }
+  ];
+  const newTask = "Write a 10-page fantasy story about a lost kingdom and a young queen.";
+  assert.equal(resolveDeterministicConversationContinuation({ message: newTask, history }), null);
+});
+
+test("acknowledgement after a progress update continues only the active task", () => {
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "The game plan is ready. I'm continuing the existing Level 1 build." }
   ];
   assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history })?.intent, "continue");
 });
