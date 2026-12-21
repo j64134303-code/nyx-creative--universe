@@ -152,6 +152,34 @@ test("conversation preference falls back to all runs only when no current-chat r
   );
 });
 
+test("same-chat duplicate runs resume the exact creator brief with the most verified progress", () => {
+  const brief = "Create Subway Escape: Night Shift as a fully playable 2D horror game with a brass key, hostile guard, service baton and locked emergency exit.";
+  const older = ledgerRow("games", "create_game", "planned", {
+    production_run_id: "subway-run-old",
+    created_at: "2026-12-21T16:00:00.000Z"
+  });
+  older.details.runSnapshot.conversationId = "active-chat";
+  older.details.runSnapshot.baseExecution.message = brief;
+  const newer = ledgerRow("games", "create_game", "succeeded", {
+    production_run_id: "subway-run-progressed",
+    status: "succeeded",
+    handoff_ready: true,
+    created_at: "2026-12-21T16:01:00.000Z"
+  });
+  newer.details.runSnapshot.conversationId = "active-chat";
+  newer.details.runSnapshot.baseExecution.message = brief;
+  const unrelated = ledgerRow("audio", "create_sound_effect", "planned", {
+    production_run_id: "audio-run"
+  });
+  unrelated.details.runSnapshot.conversationId = "active-chat";
+  unrelated.details.runSnapshot.baseExecution.message = "Create a separate subway ambience soundscape.";
+  const candidates = prioritizeRecoverableRunsForConversation(
+    [[older], [unrelated], [newer]], "active-chat", brief
+  );
+  assert.equal(candidates.length, 1);
+  assert.equal(candidates[0][0].production_run_id, "subway-run-progressed");
+});
+
 test("untitled resume refuses to guess when a project has multiple unfinished runs", () => {
   const first = ledgerRow("audio", "create_sound_effect", "failed", {
     project_id: "one-project", production_run_id: "run-a", created_at: "2026-12-15T14:00:00.000Z"
