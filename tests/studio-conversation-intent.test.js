@@ -61,3 +61,33 @@ test("a stale Film approval does not block continuation of a game brief", () => 
   });
   assert.equal(result?.intent, "continue");
 });
+
+
+test("natural acknowledgements continue without restarting the project", () => {
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "I'm working on the requested game." }
+  ];
+  for (const message of ["Okay, thanks", "Yes please", "Sounds good", "Do that", "Keep working", "Let's do it"]) {
+    assert.equal(resolveDeterministicConversationContinuation({ message, history })?.intent, "continue", message);
+  }
+});
+
+test("progress questions remain read-only and do not start a new project", () => {
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "I'm working on Level 1." }
+  ];
+  for (const message of ["Are you working on it?", "Any updates?", "What's happening?", "Is it done?"]) {
+    assert.equal(resolveDeterministicConversationContinuation({ message, history })?.intent, "question", message);
+  }
+});
+
+test("a shorter but substantive creator brief can still be continued", () => {
+  const shortBrief = "Build a mobile horror game with a guard and a locked exit.";
+  const history = [
+    { role: "user", content: shortBrief },
+    { role: "assistant", content: "I can build that game." }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history })?.intent, "continue");
+});
