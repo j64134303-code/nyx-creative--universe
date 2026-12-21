@@ -200,7 +200,7 @@ test("smart glasses, binocular zoom, night vision and temporary wall scan are co
   {id:"wall",name:"Concrete wall",kind:"cover",x:380,y:150,width:90,height:240},
   {id:"hidden-guard",name:"Hidden guard",kind:"enemy",x:600,y:230,enemyType:"marine"}
  ],objectives:["Scan and identify the hidden guard"]}});
- for(const value of ["binocularRange:clamp","nightVision:raw.equipment","xrayRange:clamp","smartHud=true","binoculars=false","nightVision=false","xrayUntil=0","NYX GLASS HUD","NIGHT VISION","SCAN · ","globalThis","id=\\"glasses\\"","id=\\"binoculars\\"","id=\\"nightvision\\"","id=\\"scan\\"","lineBlocked(player.x,player.y,e.x+e.w/2,e.y+e.h/2)"])assert.ok(html.includes(value),value+" must be implemented");
+  for(const value of ["binocularRange:clamp","nightVision:raw.equipment","xrayRange:clamp","smartHud=true","binoculars=false","nightVision=false","xrayUntil=0","NYX GLASS HUD","NIGHT VISION","SCAN · ","globalThis",'id="glasses"','id="binoculars"','id="nightvision"','id="scan"',"lineBlocked(player.x,player.y,e.x+e.w/2,e.y+e.h/2)"])assert.ok(html.includes(value),value+" must be implemented");
  assert.ok(html.includes("activeVehicle,smartHud,binoculars,nightVision,xrayUntil,lastScan"),"equipment and vehicle state must persist");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"equipment runtime must parse");
