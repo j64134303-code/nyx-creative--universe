@@ -120,3 +120,38 @@ test("NYX fighting game restores rival damage and continues the duel in Chromium
     await browser.close();
   }
 });
+
+
+test("NYX tower defense restores placed towers and continues the defense in Chromium", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  const html = createGameHtml({ title: "NYX Tower Defense Save Restore", mode: "tower-defense" });
+  const url = "data:text/html;charset=utf-8," + encodeURIComponent(html);
+  try {
+    const page = await browser.newPage({ viewport: { width: 960, height: 720 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.addInitScript(() => {
+      window.__nyxSavedProgress = null;
+      window.addEventListener("message", event => {
+        if (event.data?.type === "NYX_GAME_PROGRESS") window.__nyxSavedProgress = event.data.payload;
+      });
+    });
+    await page.goto(url);
+    await page.getByRole("button", { name: "Place tower" }).click();
+    await page.waitForFunction(() => window.__nyxSavedProgress?.specialistState?.placed?.length === 1);
+    const saved = await page.evaluate(() => window.__nyxSavedProgress);
+    assert.equal(saved.specialistState.mode, "tower-defense");
+    assert.equal(saved.specialistState.placed.length, 1);
+    assert.ok(Number.isFinite(saved.specialistState.placed[0].x));
+    assert.ok(Number.isFinite(saved.specialistState.placed[0].y));
+
+    await page.reload();
+    await page.evaluate(payload => window.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*"), saved);
+    await page.waitForFunction(() => window.__nyxSavedProgress?.specialistState?.placed?.length === 1);
+    await page.getByRole("button", { name: "Place tower" }).click();
+    await page.waitForFunction(() => window.__nyxSavedProgress?.specialistState?.placed?.length === 2);
+    assert.deepEqual(errors, [], "tower defense save and restore must not produce browser runtime errors");
+  } finally {
+    await browser.close();
+  }
+});
