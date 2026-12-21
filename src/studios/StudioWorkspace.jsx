@@ -275,9 +275,7 @@ function isInternalTestRequest(value) {
     /^test(?:ing)?\s*[:—-]/i.test(text);
 }
 
-const AISHA_HISTORY_CONVERSATION_ID = "e42a8c47-a6ef-4cb7-9ca5-f4a98a7da0f6";
-const isAishaHistoryConversation = (item) => item?.id === AISHA_HISTORY_CONVERSATION_ID;
-const isAishaProject = (project) => /aisha.*kenyan opportunity story/i.test(String(project?.title || ""));
+const isInternalStudioConversation = (item) => item?.context?.visibility === "internal" || item?.context?.internalTest === true;
 
 function makeConversationTitle(value) {
   const cleaned = String(value || "")
@@ -1428,7 +1426,7 @@ export default function StudioWorkspace({
     listUserProjects()
       .then(async items => {
         if (!active) return;
-        const visibleProjects = items.filter(isAishaProject);
+        const visibleProjects = items;
         if (newProjectOnStart) {
           // A new chat is a new production run. Never inherit the browser's
           // previously selected project: its clips, overlays and audio are
@@ -1483,7 +1481,7 @@ export default function StudioWorkspace({
     setProjectConversationsLoading(true);
     setProjectConversationsError("");
     listProjectConversations({ projectId })
-      .then(items => { if (active) setProjectConversations(items.filter(isAishaHistoryConversation)); })
+      .then(items => { if (active) setProjectConversations(items.filter(item => !isInternalStudioConversation(item))); })
       .catch(err => {
         if (active) {
           setProjectConversations([]);
@@ -1539,7 +1537,7 @@ export default function StudioWorkspace({
           } catch {}
         }
         const hiddenHistory = readHiddenIds(APP_HIDDEN_HISTORY_KEY);
-        let available = rows.filter(item => !hiddenHistory.has(item.id) && isAishaHistoryConversation(item));
+        let available = rows.filter(item => !hiddenHistory.has(item.id) && !isInternalStudioConversation(item));
 
         if (!active) return;
         setConversations(available);
@@ -1547,7 +1545,7 @@ export default function StudioWorkspace({
           // Explicit app History selection may target an older conversation
           // hidden from the workspace's default recent list. It remains
           // accessible by its exact saved ID.
-          const selected = rows.find(item => item.id === initialConversationId && isAishaHistoryConversation(item));
+          const selected = rows.find(item => item.id === initialConversationId && !isInternalStudioConversation(item));
           if (!selected) {
             setActiveConversationId(null);
             setMessages([]);
