@@ -1,11 +1,7 @@
 /**
- * Recover continuation intent from the conversation structure before asking an
- * LLM to classify a short acknowledgement. This prevents "Ok", "finish it",
- * or similar replies from being treated as a fresh creative brief when the
- * creator has already supplied the actual brief in this same conversation.
- *
- * This is deliberately conservative: it requires a recent substantive user
- * brief, a later assistant response, and no pending paid approval.
+ * Resolve ordinary conversational follow-ups locally before the AI planner.
+ * Short acknowledgements continue the existing brief; progress questions stay
+ * read-only. Neither should be mistaken for a new project or intake interview.
  */
 export function resolveDeterministicConversationContinuation({
   message = "",
@@ -27,7 +23,7 @@ export function resolveDeterministicConversationContinuation({
     const item = entries[index];
     if (item?.role !== "user" || typeof item.content !== "string") continue;
     const content = item.content.trim();
-    if (content.length < 80 ||
+    if (content.length < 40 ||
         ["sending", "failed"].includes(item.metadata?.deliveryStatus)) continue;
     lastBriefIndex = index;
     lastBrief = content;
@@ -53,9 +49,17 @@ export function resolveDeterministicConversationContinuation({
   );
   if (!assistantResponded) return null;
 
+  if (statusQuestion) {
+    return {
+      intent: "question",
+      confidence: 0.99,
+      reason: "A progress question follows an existing creator brief; answer conversationally without starting or restarting production."
+    };
+  }
+
   return {
     intent: "continue",
     confidence: 0.99,
-    reason: "Short acknowledgement follows a substantive creator brief and an assistant response in the same conversation."
+    reason: "A conversational acknowledgement follows a substantive creator brief and an assistant response in the same conversation."
   };
 }
