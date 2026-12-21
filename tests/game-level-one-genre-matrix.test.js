@@ -52,3 +52,24 @@ test("specialist 2D modes produce distinct gameplay builds", () => {
   }
   assert.equal(new Set(outputs.values()).size, modes.length, "each specialist mode must produce its own implementation");
 });
+
+
+test("Level 1 recognizes horror, police, serial-killer and experimental subgenres without falsely claiming a finished engine", () => {
+  const cases = [
+    ["psychological-horror", "Create a psychological horror game with unreliable memories."],
+    ["slasher-horror", "Create a slasher horror game with pursuit and escape."],
+    ["paranormal-horror", "Create a paranormal horror game in a haunted house."],
+    ["police-procedural", "Create a cop game about patrols, evidence and solving crimes."],
+    ["police-simulation", "Create a police department management simulation."],
+    ["serial-killer-thriller", "Create a serial killer investigation thriller."],
+    ["time-loop", "Create a time loop game where each day repeats with changed clues."],
+    ["surreal-experimental", "Create a surreal experimental game with unusual reality-bending rules."]
+  ];
+  for (const [genre, brief] of cases) {
+    const spec = createGameProjectSpec({ title: "Special genre recognition", brief, targetPlatforms: ["browser"] });
+    assert.ok(spec.genres.includes(genre), genre + " must be recognized from natural language");
+    const assessment = assessGameBuildRequirements(spec);
+    assert.equal(assessment.requiresEngineAdapter, true, genre + " must not be mislabeled as a finished built-in engine");
+    assert.match(assessment.adapterRequirements.join(" "), /specialized gameplay engine/i, genre + " must identify its missing gameplay adapter");
+  }
+});
