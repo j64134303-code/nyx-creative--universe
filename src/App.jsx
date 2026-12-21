@@ -70,8 +70,7 @@ class StudioWorkspaceErrorBoundary extends React.Component {
 }
 
 const STORAGE_KEY = "nyx-conversations-v1";
-const AISHA_HISTORY_CONVERSATION_ID = "e42a8c47-a6ef-4cb7-9ca5-f4a98a7da0f6";
-const isAishaProject = (project) => /aisha.*kenyan opportunity story/i.test(String(project?.title || ""));
+const isInternalStudioConversation = (item) => item?.context?.visibility === "internal" || item?.context?.internalTest === true;
 
 const STUDIOS = [
   { id: "film", name: "Film & Video", icon: Film, color: "#a78bfa", description: "Create films, scenes, videos and visual stories." },
@@ -406,7 +405,7 @@ export default function App() {
         setSavedProjectsError(error.message || "Could not load saved projects.");
         setSavedProjects([]);
       } else {
-        const rows = (Array.isArray(data) ? data : []).filter(isAishaProject);
+        const rows = (Array.isArray(data) ? data : []);
         setSavedProjects(rows);
         setActiveSharedProjectId(current => {
           const selected = rows.some(project => project.id === current)
@@ -437,7 +436,7 @@ export default function App() {
     (async () => {
       let query = supabase
         .from("nyx_conversations")
-        .select("id, title, studio_id, project_id, conversation_type, created_at, updated_at")
+        .select("id, title, studio_id, project_id, conversation_type, context, created_at, updated_at")
         .eq("user_id", user.id)
         .order("updated_at", { ascending: false })
         .limit(200);
@@ -448,7 +447,7 @@ export default function App() {
         setSavedStudioConversationsError(error.message || "Could not load saved studio conversations.");
         setSavedStudioConversations([]);
       } else {
-        setSavedStudioConversations((Array.isArray(data) ? data : []).filter(item => item.id === AISHA_HISTORY_CONVERSATION_ID));
+        setSavedStudioConversations((Array.isArray(data) ? data : []).filter(item => !isInternalStudioConversation(item)));
       }
       setProjectConversationsLoading(false);
     })();
