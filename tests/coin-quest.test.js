@@ -32,3 +32,9 @@ test("Coin Quest saves progress in NYX's supported 2D progress schema", () => {
   assert.match(script, /specialistState:\{gameId:"coin-quest"/);
   assert.match(script, /NYX_GAME_RESTORE_PROGRESS/);
 });
+
+test("Coin Quest backs up movement and checkpoint progress even between coin pickups", () => {
+  assert.match(script, /function publishProgress\(\)/);
+  assert.match(script, /lastProgressAt>1200/);
+  assert.match(script, /playerY:player\.y/);
+});
