@@ -58,3 +58,56 @@ test("NYX-generated 2D platformer runs in Chromium, accepts input, collects coin
     await browser.close();
   }
 });
+
+
+test("NYX 2D platformer can be completed through real keyboard gameplay", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const pageErrors = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    await page.setContent(createGameHtml({
+      title: "NYX Level 1 Full Playthrough",
+      mode: "platformer",
+      instructions: "Collect every coin, avoid hazards and reach the finish."
+    }));
+    const hold = async (keys, milliseconds) => {
+      for (const key of keys) await page.keyboard.down(key);
+      await page.waitForTimeout(milliseconds);
+      for (const key of [...keys].reverse()) await page.keyboard.up(key);
+    };
+    const waitForCoins = async count => {
+      await page.waitForFunction(value => document.querySelector("#coinCount")?.textContent === "Coins: " + value + " / 7", count, { timeout: 3000 });
+    };
+
+    await hold(["d"], 100);
+    await waitForCoins(1);
+    await hold(["w", "d"], 400);
+    await page.waitForTimeout(250);
+    await waitForCoins(2);
+    await hold(["d"], 170);
+    await waitForCoins(3);
+
+    await hold(["w", "d"], 350);
+    await page.waitForTimeout(250);
+    await hold(["d"], 150);
+    await waitForCoins(4);
+
+    await hold(["w", "d"], 400);
+    await page.waitForTimeout(250);
+    await waitForCoins(5);
+
+    await hold(["w", "d"], 500);
+    await page.waitForTimeout(100);
+    await waitForCoins(6);
+
+    await hold(["d"], 150);
+    await waitForCoins(7);
+    await hold(["d"], 250);
+    await page.waitForTimeout(800);
+    await page.waitForFunction(() => /LEVEL COMPLETE/i.test(document.querySelector("#status")?.textContent || ""), undefined, { timeout: 5000 });
+    assert.deepEqual(pageErrors, []);
+  } finally {
+    await browser.close();
+  }
+});
