@@ -109,3 +109,15 @@ test("enemy combat is challenging, scales by campaign level and supports ranged 
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"escalating enemy combat runtime must parse");
 });
+
+test("campaign advancement requires matching creator-defined objectives and persists their progress",()=>{
+ const html=createGameHtml({title:"Objective Test",mode:"custom",brief:"Collect the brass key, question the witness, defeat the guard and unlock the archive.",gameDesign:{world:"Evidence vault",entities:[
+  {id:"key",name:"Brass key",kind:"item"},
+  {id:"witness",name:"Night witness",kind:"npc",dialogue:"I saw the guard."},
+  {id:"guard",name:"Night guard",kind:"enemy"},
+  {id:"archive",name:"Archive door",kind:"door",requiresItem:"Brass key"}
+ ],objectives:["Collect the key","Question the witness","Defeat the guard","Unlock the archive"]}});
+ for(const value of ["objectiveDone=new Set()","function markObjectiveProgress(entity,verb)","objectiveDone.size>=objectives.length","objectiveDone:[...objectiveDone]","new Set(data.objectiveDone"])assert.ok(html.includes(value),value+" must be implemented");
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
+ assert.doesNotThrow(()=>new Function(script),"objective progression script must parse");
+});
