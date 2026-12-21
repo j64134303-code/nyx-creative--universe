@@ -64,7 +64,7 @@ test("unsupported game modes are blocked instead of silently becoming a differen
   assert.equal(resolved.supported, false);
   assert.match(resolved.reason, /matching engine adapter/i);
   assert.throws(() => createGameHtml({ mode: "open-world-rpg" }), /No built-in 2D gameplay engine is connected/);
-  assert.throws(() => createGameHtml({ mode: "custom" }), /No built-in 2D gameplay engine is connected/);
+  assert.match(createGameHtml({ mode: "custom" }), /Instruction-driven 2D game/);
   assert.match(createGameHtml(), /"mode":"collect"/);
 });
 
