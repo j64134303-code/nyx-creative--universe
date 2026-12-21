@@ -348,9 +348,9 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
     if (progress) document.getElementById("nyx-play-frame")?.contentWindow?.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload: progress }, "*");
   };
 
-  const closeGame = () => {
+  const closeGame = async () => {
     clearTimeout(progressTimerRef.current);
-    void persistGameProgress(selected);
+    await persistGameProgress(selected);
     setSelected(null);
     setSource("");
     setOpenError("");
@@ -475,7 +475,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
           <div className="nyx-play-actions">
             <button type="button" onClick={() => setSessionKey(value => value + 1)} title="Restart game"><RotateCcw size={17}/><span>Restart</span></button>
             <button type="button" onClick={() => { const player = document.getElementById("nyx-game-player"); if (player?.requestFullscreen) Promise.resolve(player.requestFullscreen()).catch(() => {}); }} title="Enter immersive full screen"><Maximize2 size={17}/><span>Full screen</span></button>
-            <button type="button" className="nyx-play-back" onClick={closeGame} title="Back to game library" aria-label="Exit game and return to game library"><ArrowLeft size={19}/><span>Games</span></button>
+            <button type="button" className="nyx-play-back" onClick={closeGame} title="Exit game and return to library" aria-label="Exit game and return to game library"><ArrowLeft size={19}/><span>Games</span></button>
           </div>
         </header>
         {progressStatus && <div className="nyx-play-error" role="status">{progressStatus}</div>}
