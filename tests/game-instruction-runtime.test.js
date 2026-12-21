@@ -174,3 +174,34 @@ test("enemy squads can prepare ambushes, flank and re-arm creator-placed traps",
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"tactical enemy plan runtime must parse");
 });
+
+test("creator-designed planes, trains and marine squads are inferred and playable",()=>{
+ const design=normalizeInstructionGameDesign({entities:[
+  {id:"plane",name:"Rescue plane",kind:"vehicle",vehicleType:"aircraft",x:180,y:180,vehicleSpeed:8},
+  {id:"train",name:"Armored train",kind:"vehicle",vehicleType:"train",x:500,y:300,vehicleSpeed:6},
+  {id:"marine",name:"Marine scout",kind:"enemy",enemyType:"marine",x:700,y:220}
+ ],objectives:["Board rescue plane","Reach the station"]},"");
+ assert.equal(design.entities[0].vehicleType,"aircraft");
+ assert.equal(design.entities[1].vehicleType,"train");
+ assert.equal(design.entities[2].enemyType,"marine");
+ assert.equal(design.entities[2].supportRadius,260);
+ const inferred=normalizeInstructionGameDesign({},"Fly a plane to the station, board a train and evade marine patrols.");
+ assert.ok(inferred.entities.some(e=>e.kind==="vehicle"&&/plane/i.test(e.name)));
+ assert.ok(inferred.entities.some(e=>e.kind==="vehicle"&&/train/i.test(e.name)));
+ assert.ok(inferred.entities.some(e=>e.kind==="enemy"&&/marine/i.test(e.name)));
+ const html=createGameHtml({title:"Sky Rail Rescue",mode:"custom",brief:"Board the rescue plane and reach the train.",gameDesign:{world:"Coastal airfield",entities:design.entities,objectives:["Board rescue plane"]}});
+ for(const value of ["vehicleType","vehicleSpeed","Boarded ","Exited ","activeVehicle","driven.vehicleSpeed","kind===\\"vehicle\\""])assert.ok(html.includes(value),value+" must be supported by the playable runtime");
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
+ assert.doesNotThrow(()=>new Function(script),"vehicle and marine runtime must parse");
+});
+
+test("smart glasses, binocular zoom, night vision and temporary wall scan are configurable and saved",()=>{
+ const html=createGameHtml({title:"Night Operations",mode:"custom",brief:"Use smart glasses, binoculars, night vision and a scanner to reveal enemies behind walls.",gameDesign:{world:"Dark research facility",equipment:{smartGlasses:true,binocularRange:3,nightVision:true,xrayRange:420,scanDuration:240,scanCooldown:600},mechanics:["night vision","binoculars","smart glasses","wall scan"],entities:[
+  {id:"wall",name:"Concrete wall",kind:"cover",x:380,y:150,width:90,height:240},
+  {id:"hidden-guard",name:"Hidden guard",kind:"enemy",x:600,y:230,enemyType:"marine"}
+ ],objectives:["Scan and identify the hidden guard"]}});
+ for(const value of ["binocularRange:clamp","nightVision:raw.equipment","xrayRange:clamp","smartHud=true","binoculars=false","nightVision=false","xrayUntil=0","NYX GLASS HUD","NIGHT VISION","SCAN · ","globalThis","id=\\"glasses\\"","id=\\"binoculars\\"","id=\\"nightvision\\"","id=\\"scan\\"","lineBlocked(player.x,player.y,e.x+e.w/2,e.y+e.h/2)"])assert.ok(html.includes(value),value+" must be implemented");
+ assert.ok(html.includes("activeVehicle,smartHud,binoculars,nightVision,xrayUntil,lastScan"),"equipment and vehicle state must persist");
+ const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
+ assert.doesNotThrow(()=>new Function(script),"equipment runtime must parse");
+});
