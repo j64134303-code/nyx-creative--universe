@@ -144,3 +144,44 @@ test("a complete game brief continues after NYX says planning has started", () =
   ];
   assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history })?.intent, "continue");
 });
+
+
+test("the full live Subway Escape transcript keeps Ok attached to the existing game", () => {
+  const exactBrief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 with an abandoned underground subway station, dark tunnels, flickering lights, a brass key, a hostile guard ordered to defend the emergency exit, a service baton, and a locked emergency exit. Make the guard aggressive and challenging. Include mobile controls, health, combat, objective tracking, and save/resume. Follow this exact description rather than substituting a preset game.";
+  const planning = "Planning the creation of Level 1 for Subway Escape: Night Shift as described.";
+  const genericIntake = "I need a bit more information to get started. Could you share the core idea or theme for the game you’d like to create (e.g., genre, setting, key mechanics, or source inspiration) so we can start shaping the project brief?";
+  const historyAfterPlanning = [
+    { role: "user", content: exactBrief },
+    { role: "assistant", content: planning }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history: historyAfterPlanning })?.intent, "continue");
+
+  const historyAfterIntake = [
+    ...historyAfterPlanning,
+    { role: "user", content: "Ok" },
+    { role: "assistant", content: genericIntake }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history: historyAfterIntake })?.intent, "continue");
+
+  const historyAfterStarted = [
+    ...historyAfterIntake,
+    { role: "user", content: exactBrief },
+    { role: "assistant", content: "Planning has started for Subway Escape: Night Shift Level 1." }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history: historyAfterStarted })?.intent, "continue");
+
+  const historyAfterGenericClose = [
+    ...historyAfterStarted,
+    { role: "user", content: "Ok" },
+    { role: "assistant", content: "Got it. Let me know what you’d like to create or discuss next." }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history: historyAfterGenericClose })?.intent, "continue");
+});
+
+test("Ok after NYX says it is proceeding with a test continues that test", () => {
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "Proceeding with the test as requested." }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({ message: "Ok", history })?.intent, "continue");
+});
