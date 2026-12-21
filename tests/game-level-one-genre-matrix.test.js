@@ -35,7 +35,7 @@ test("every registered Level 1 browser 2D mode produces a standalone parseable g
       assert.match(html, /NYX_GAME_PROGRESS/, id + " must emit progress");
       assert.match(html, /NYX_GAME_RESTORE_PROGRESS/, id + " must restore progress");
     }
-    const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)];
+    const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)];
     assert.ok(scripts.length > 0, id + " must include a game script");
     for (const script of scripts) {
       assert.doesNotThrow(() => new Function(script[1]), id + " game script must parse");
