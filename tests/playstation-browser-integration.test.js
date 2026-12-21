@@ -83,7 +83,7 @@ test("Play Station launches saved games, syncs progress and resumes each game in
       }
       if (url.pathname.startsWith("/storage/v1/object/sign/")) {
         if (method === "POST") {
-          return route.fulfill({ json: { signedURL: url.pathname.replace(/^\\/storage\\/v1/, "") + "?token=nyx-playstation-test" } });
+          return route.fulfill({ json: { signedURL: url.pathname.startsWith("/storage/v1") ? url.pathname.slice("/storage/v1".length) : url.pathname + "?token=nyx-playstation-test" } });
         }
         if (method === "GET") {
           return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html });
