@@ -267,9 +267,9 @@ test("recovery reports uncertain stages instead of silently duplicating them", a
 test("internal studio checks are isolated from creator History and Projects", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /function isInternalTestRequest\(value\)/);
-  assert.match(workspace, /const isAishaHistoryConversation = \(item\) => item\?\.id === AISHA_HISTORY_CONVERSATION_ID/);
-  assert.match(workspace, /rows\.filter\(item => !hiddenHistory\.has\(item\.id\) && isAishaHistoryConversation\(item\)\)/);
-  assert.match(workspace, /items\.filter\(isAishaHistoryConversation\)/);
+  assert.match(workspace, /const isInternalStudioConversation = \(item\) => item\?\.context\?\.visibility === "internal" \|\| item\?\.context\?\.internalTest === true/);
+  assert.match(workspace, /rows\.filter\(item => !hiddenHistory\.has\(item\.id\) && !isInternalStudioConversation\(item\)\)/);
+  assert.match(workspace, /items\.filter\(item => !isInternalStudioConversation\(item\)\)/);
   assert.match(workspace, /const internalTestRequest = isInternalTestRequest\(finalCreatorMessage\)/);
   assert.match(workspace, /let projectForRequest = internalTestRequest \? "" : projectId/);
   assert.match(workspace, /let threadId = internalTestRequest \? null : activeConversationId/);
