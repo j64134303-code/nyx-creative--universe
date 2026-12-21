@@ -8,6 +8,7 @@ import { createGame3DProfile, createGame3DSceneGraph } from "./Game3DSystems.js"
 import { createGame3DAssetManifest } from "./Game3DAssetPipeline.js";
 import { createGame3DSkeleton, validateGame3DSkeleton } from "./Game3DSkeletonSystem.js";
 import { normalizeGameLocalPlayerCount } from "./GameLocalMultiplayer.js";
+import { createGameCampaign, validateGameCampaign } from "./GameLevelSystem.js";
 /**
  * NYX Game Creation Studio — broad, adaptable production architecture.
  *
@@ -331,6 +332,9 @@ export function createGameProjectSpec(input = {}) {
   const threeDSceneGraph = createGame3DSceneGraph({ name: input.title || "NYX 3D Scene", nodes: graphNodes });
   const skeletons = (Array.isArray(input.skeletons) ? input.skeletons : []).slice(0,128).map(raw => createGame3DSkeleton(raw));
   const skeletonValidation = skeletons.map(skeleton => ({ skeletonId: skeleton.id, ...validateGame3DSkeleton(skeleton) }));
+  const levelCampaign = createGameCampaign({ ...(input.levelCampaign || {}), title: input.title || input.levelCampaign?.title || "Untitled NYX Game" });
+  const levelCampaignValidation = validateGameCampaign(levelCampaign);
+  if (!levelCampaignValidation.valid) throw new Error("Invalid level campaign: " + levelCampaignValidation.errors.join(", "));
   return {
     schemaVersion: 1,
     title: clean(input.title || "Untitled NYX Game", 140),
@@ -338,6 +342,8 @@ export function createGameProjectSpec(input = {}) {
     genres: inferredGenres,
     experienceType: GAME_EXPERIENCE_TYPES.includes(experienceType) ? experienceType : "traditional-game",
     gameMode: inferredMode,
+    levelCampaign,
+    levelCampaignValidation,
     worldScale,
     camera: clean(input.camera || "choose-best-fit", 80),
     sceneBlueprint: input.sceneBlueprint ? normalizeGameSceneBlueprint(input.sceneBlueprint) : null,
