@@ -13,7 +13,7 @@ export function resolveDeterministicConversationContinuation({
 
   const normalized = current.toLowerCase().replace(/[.!?]+$/g, "").trim();
   const acknowledgement =
-    /^(?:ok|okay|ok thanks|okay thanks|yeah|yep|yup|yes|yes please|sure|sounds good|that works|that's fine|go ahead|please proceed|proceed|continue|carry on|keep going|keep working|resume|do it|do that|complete it|finish it|finish the job|complete the job|continue it|continue working|build it|make it happen|start it|go on|let's do it|lets do it)$/i.test(normalized);
+    /^(?:ok|okay|yes please|go ahead|please proceed|proceed|continue|carry on|keep going|keep working|resume|do it|do that|complete it|finish it|finish the job|complete the job|continue it|continue working|build it|make it happen|start it|go on|let's do it|lets do it)$/i.test(normalized);
   const statusQuestion =
     /^(?:are you working(?: on it)?|are you still working(?: on it)?|is it working|is it still running|what(?:'s| is) happening|any updates?|what(?:'s| is) the status|how(?:'s| is) it going|how far (?:are you|have you) got|did you finish(?: it)?|is it done)$/i.test(normalized);
   if (!acknowledgement && !statusQuestion) return null;
@@ -45,11 +45,18 @@ export function resolveDeterministicConversationContinuation({
 
   // There must be a response after the brief. If the creator supplied the
   // brief as the current message, it is a new request, not a continuation.
-  const assistantResponded = entries.slice(lastBriefIndex + 1).some(item =>
+  const assistantReplies = entries.slice(lastBriefIndex + 1).filter(item =>
     item?.role === "assistant" &&
     !["sending", "failed"].includes(item.metadata?.deliveryStatus)
   );
-  if (!assistantResponded) return null;
+  const lastAssistantReply = assistantReplies.at(-1);
+  if (!lastAssistantReply) return null;
+  const assistantText = String(lastAssistantReply.content || "").trim();
+  // Do not treat "Ok" as execution approval when NYX is still asking for
+  // missing details, preferences, a choice, or explicit confirmation.
+  const assistantIsAsking = /\\?\\s*$/.test(assistantText) ||
+    /\\b(?:which|what kind|what type|tell me|please specify|could you|would you|do you want|would you like|choose|select|confirm|is that okay|shall i)\\b/i.test(assistantText);
+  if (assistantIsAsking && acknowledgement) return null;
 
   if (statusQuestion) {
     return {
