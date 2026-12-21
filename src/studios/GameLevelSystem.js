@@ -33,7 +33,8 @@ export function createGameCampaign(input={}) {
   });
   const requestedActive = String(input.activeLevelId || "");
   const active = levels.find(level=>level.id===requestedActive && level.unlocked) || levels.find(level=>level.unlocked) || levels[0];
-  return { version:1, title:clean(input.title,"Game Campaign",100), levels, activeLevelId:active.id, stoppedByCreator:input.stoppedByCreator===true };
+  const editingLevelId = levels.some(level=>level.id===String(input.editingLevelId||input.activeLevelId||"")) ? String(input.editingLevelId||input.activeLevelId) : active.id;
+  return { version:1, title:clean(input.title,"Game Campaign",100), levels, activeLevelId:active.id, editingLevelId, stoppedByCreator:input.stoppedByCreator===true };
 }
 
 export function addGameLevel(campaign, input={}) {
@@ -42,7 +43,7 @@ export function addGameLevel(campaign, input={}) {
   const level=createGameLevel({...input,id:input.id || idFor(nextIndex),order:nextIndex+1},nextIndex);
   level.unlocked=false;
   level.completed=false;
-  return {...current,levels:[...current.levels,level],stoppedByCreator:false};
+  return {...current,levels:[...current.levels,level],editingLevelId:level.id,stoppedByCreator:false};
 }
 
 export function updateGameLevel(campaign, levelId, patch={}) {
@@ -56,7 +57,14 @@ export function removeGameLevel(campaign, levelId) {
   if(current.levels.length===1) throw new Error("A game campaign must keep at least one level.");
   const levels=current.levels.filter(level=>level.id!==levelId).map((level,index)=>({...level,order:index+1}));
   const activeLevelId=levels.some(level=>level.id===current.activeLevelId)?current.activeLevelId:(levels.find(level=>level.unlocked)||levels[0]).id;
-  return {...current,levels,activeLevelId};
+  const editingLevelId=levels.some(level=>level.id===current.editingLevelId)?current.editingLevelId:activeLevelId;
+  return {...current,levels,activeLevelId,editingLevelId};
+}
+
+export function selectGameLevelForEditing(campaign, levelId) {
+  const current=createGameCampaign(campaign);
+  if(!current.levels.some(level=>level.id===levelId)) throw new Error("That level does not exist in this campaign.");
+  return {...current,editingLevelId:levelId};
 }
 
 export function selectGameLevel(campaign, levelId) {
