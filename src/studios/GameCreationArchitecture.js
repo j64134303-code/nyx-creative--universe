@@ -59,12 +59,12 @@ export const GAME_GENRE_TO_BROWSER_MODE = Object.freeze({
 });
 
 const GENRE_HINTS = Object.freeze([
-  [/\\b(sliding.?tile|logic puzzle|puzzle game|puzzle)\\b/i, "puzzle"],
-  [/\\b(board game|tabletop|dice game)\\b/i, "board-game"],
-  [/\\b(stealth|sneak past|avoid guards|avoid detection)\\b/i, "stealth"],
-  [/\\b(turn.?based tactical|tactical strategy|tactics game)\\b/i, "tactical-strategy"],
-  [/\\b(fighting game|fighting duel|beat.?em.?up|brawler)\\b/i, "fighting"],
-  [/\\b(top.?down adventure|adventure game)\\b/i, "adventure"],
+  [/\b(sliding.?tile|logic puzzle|puzzle game|puzzle)\b/i, "puzzle"],
+  [/\b(board game|tabletop|dice game)\b/i, "board-game"],
+  [/\b(stealth|sneak past|avoid guards|avoid detection)\b/i, "stealth"],
+  [/\b(turn.?based tactical|tactical strategy|tactics game)\b/i, "tactical-strategy"],
+  [/\b(fighting game|fighting duel|beat.?em.?up|brawler)\b/i, "fighting"],
+  [/\b(top.?down adventure|adventure game)\b/i, "adventure"],
   [/\b(thriller|murder mystery|murder case|crime investigation|investigative mystery|solving a case|solve a case|solving cases|forensic investigation)\b/i, "thriller"],
   [/\b(roguelike|roguelite|procedural dungeon|permadeath)\b/i, "role-playing"],
   [/\b(metroidvania)\b/i, "metroidvania"],
