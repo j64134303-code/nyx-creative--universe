@@ -13,7 +13,8 @@ const samples = [
   ["management", "Create a farming management game with crops and coins."],
   ["board", "Create a local two-player board game."],
   ["fighting", "Create a 2D fighting duel with health and guarding."],
-  ["investigation", "Create a detective mystery investigation game."]
+  ["investigation", "Create a detective mystery investigation game."],
+  ["horror", "Create a psychological horror game with unreliable memories and a creature stalking the player."]
 ];
 
 test("Level 1 natural-language genre requests resolve to their playable 2D engines", () => {
@@ -56,15 +57,15 @@ test("specialist 2D modes produce distinct gameplay builds", () => {
 
 test("Level 1 recognizes horror, police, serial-killer and experimental subgenres without falsely claiming a finished engine", () => {
   const cases = [
-    ["psychological-horror", "Create a psychological horror game with unreliable memories."],
-    ["slasher-horror", "Create a slasher horror game with pursuit and escape."],
-    ["paranormal-horror", "Create a paranormal horror game in a haunted house."],
     ["police-procedural", "Create a cop game about patrols, evidence and solving crimes."],
     ["police-simulation", "Create a police department management simulation."],
     ["serial-killer-thriller", "Create a serial killer investigation thriller."],
     ["time-loop", "Create a time loop game where each day repeats with changed clues."],
     ["surreal-experimental", "Create a surreal experimental game with unusual reality-bending rules."]
   ];
+  const horrorSpec = createGameProjectSpec({ title: "Horror adapter", brief: "Create a psychological horror game with a flashlight, hiding and a stalking creature.", targetPlatforms: ["browser"] });
+  assert.equal(horrorSpec.gameMode, "horror");
+  assert.equal(assessGameBuildRequirements(horrorSpec).requiresEngineAdapter, false);
   for (const [genre, brief] of cases) {
     const spec = createGameProjectSpec({ title: "Special genre recognition", brief, targetPlatforms: ["browser"] });
     assert.ok(spec.genres.includes(genre), genre + " must be recognized from natural language");
