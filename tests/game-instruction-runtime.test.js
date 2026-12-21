@@ -266,7 +266,7 @@ test("train routes preserve station and cargo stops and aircraft can complete la
  assert.equal(design.entities[1].kind,"station");
  assert.equal(design.entities[3].kind,"landingZone");
  const html=createGameHtml({title:"Air Rail Mission",mode:"custom",brief:"Deliver medical supplies by train and land the rescue aircraft.",gameDesign:{world:"Coastal transport network",entities:design.entities,objectives:design.objectives}});
- for(const value of ["Train arrived at ","Cargo delivered: ","kind==="+"\\"station\\"","target.kind==="+"\\"landingZone\\"","Aircraft landed at ","Approach the landing zone at low altitude"])assert.ok(html.includes(value),value+" must be implemented");
+ for(const value of ["Train arrived at ","Cargo delivered: ",'e.kind==="station"','target.kind==="landingZone"',"Aircraft landed at ","Approach the landing zone at low altitude"])assert.ok(html.includes(value),value+" must be implemented");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"vehicle mission runtime must parse");
 });
