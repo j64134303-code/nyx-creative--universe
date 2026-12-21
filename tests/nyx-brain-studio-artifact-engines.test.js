@@ -73,7 +73,7 @@ test("Marketing artifacts require campaign, audience, platforms and a call to ac
 });
 
 test("Game artifacts require a runnable canvas, loop and input controls", async () => {
-  const html = '<!doctype html><html><body><canvas id="game"></canvas><script>const canvas=document.querySelector("canvas");document.addEventListener("keydown",()=>{});function loop(){requestAnimationFrame(loop)}loop();</script></body></html>';
+  const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><canvas id="game" style="touch-action:none"></canvas><script>const canvas=document.querySelector("canvas");document.addEventListener("keydown",()=>{});function loop(){requestAnimationFrame(loop)}loop();</script></body></html>';
   const result = await inspectStudioArtifactFile(makeFile(html, "text/html", "game.html"), "games", {});
   assert.equal(result.valid, true);
   assert.equal(result.evidence.gameEntrypointVerified, true);
