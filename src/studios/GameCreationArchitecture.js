@@ -89,7 +89,7 @@ const GENRE_HINTS = Object.freeze([
   [/\b(tank game|tank battle|tank combat|armored vehicle combat|armoured vehicle combat)\b/i, "tank-combat"],
   [/\b(missile game|missile combat|rocket combat|artillery game|grenade combat)\b/i, "tank-combat"],
   [/\b(alien invasion|alien survival|extraterrestrial survival|xenomorph)\b/i, "alien-survival"],
-  [/\b(dinosaur survival|extinct animal|prehistoric survival|ice age animals|prehistoric creatures)\b/i, "extinct-animal-world"],
+  [/\b(dinosaur(?:s)? survival|extinct animals?|prehistoric survival|ice age animals|prehistoric creatures)\b/i, "extinct-animal-world"],
   [/\b(rescue mission|rescue people|saving survivors|disaster rescue|rescue adventure)\b/i, "rescue-adventure"],
   [/\b(play as the villain|villain simulator|villain game|be the antagonist|evil overlord)\b/i, "villain-simulator"],
   [/\b(time loop|time-loop game|repeat the same day)\b/i, "time-loop"],
