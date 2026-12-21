@@ -1,5 +1,6 @@
 import { SPECIALIZED_GAME_MODES, SPECIALIZED_GAME_MODE_IDS, createSpecializedGameHtml } from "./GameGenrePlayableEngines.js";
 import { createPlatformerHtml } from "./GamePlatformerRuntime.js";
+import { createInstructionDrivenGameHtml } from "./GameInstructionRuntime.js";
 import { normalizeGameLocalPlayerCount, GAME_LOCAL_KEYMAPS } from "./GameLocalMultiplayer.js";
 export { NYXGameRuntime, createGameEntity, intersectsAabb, NYX_GAME_RUNTIME_CAPABILITIES } from "./GameRuntime.js";
 export { createMultiplayerSession, normalizeMultiplayerConfig, planMultiplayerTopology, NYX_MULTIPLAYER_LIMITS } from "./GameMultiplayerRuntime.js";
@@ -11,6 +12,7 @@ export const GAME_MODES = [
   { id:"platformer", label:"Platform jumper" },
   { id:"shooter", label:"2D arcade shooter" },
   { id:"survival", label:"2D survival" },
+  { id:"custom", label:"Creator-directed original game" },
   ...SPECIALIZED_GAME_MODES
 ];
 
@@ -23,10 +25,11 @@ export function resolveGameEngineMode(mode = "collect") {
   return { supported, mode: requested, reason: supported ? null : `No built-in 2D gameplay engine is connected for genre/mode "${requested}". NYX must build or connect a matching engine adapter before generating a finished game.` };
 }
 
-export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal",localPlayers=1,levelCampaign=null}={}){
+export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal",localPlayers=1,levelCampaign=null,gameDesign={},brief=""}={}){
   const resolvedMode = resolveGameEngineMode(mode);
   if (!resolvedMode.supported) throw new Error(resolvedMode.reason);
   mode = resolvedMode.mode;
+  if (mode === "custom") return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign });
   if (mode === "platformer") return createPlatformerHtml({ title, instructions, playerColor, levelCampaign });
   if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions, localPlayers });
   const config={
