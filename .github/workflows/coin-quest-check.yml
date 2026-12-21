@@ -1,0 +1,38 @@
+name: Coin Quest game verification
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "public/games/coin-quest.html"
+      - "src/studios/PlayStation.jsx"
+      - "src/studios/PlayStationLibrary.js"
+      - "tests/coin-quest.test.js"
+      - ".github/workflows/coin-quest-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coin-quest:
+    name: Validate Coin Quest and build NYX
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get NYX source code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Validate Coin Quest game structure and progress
+        run: node --test tests/coin-quest.test.js
+
+      - name: Build NYX
+        run: npm run build
