@@ -7,6 +7,7 @@ test("Play Station only lists saved standalone playable HTML game assets", () =>
   assert.equal(isPlayableGameAsset(base), true);
   // Signed URLs are temporary; the library obtains a fresh one when a game is opened.
   assert.equal(isPlayableGameAsset({ ...base, signedUrl: null }), true);
+  assert.equal(isPlayableGameAsset({ ...base, metadata: { ...base.metadata, supersededBy: "new-build-id" } }), false);
   assert.equal(isPlayableGameAsset({ ...base, metadata: { deliverableType: "game-player-guide" } }), false);
   assert.equal(isPlayableGameAsset({ ...base, file_name: "notes.md" }), false);
   assert.equal(isPlayableGameAsset({ ...base, asset_type: "image" }), false);
