@@ -13,7 +13,8 @@ export const SPECIALIZED_GAME_MODES = Object.freeze([
   { id: "board", label: "Board & turn-based games", genreFamilies: ["board-game", "tabletop", "dice-game", "turn-based"] },
   { id: "fighting", label: "Fighting & duels", genreFamilies: ["fighting", "beat-em-up", "arena-combat"] },
   { id: "horror", label: "Horror survival", genreFamilies: ["horror", "survival-horror", "psychological-horror", "slasher-horror", "paranormal-horror", "cosmic-horror", "found-footage-horror", "analog-horror", "asymmetric-horror"] },
-  { id: "investigation", label: "Mystery & case investigation", genreFamilies: ["mystery", "detective", "thriller", "thriller-mystery", "mystery-thriller", "detective-thriller", "investigation", "crime-thriller"] }
+  { id: "investigation", label: "Mystery & case investigation", genreFamilies: ["mystery", "detective", "thriller", "thriller-mystery", "mystery-thriller", "detective-thriller", "investigation", "crime-thriller"] },
+  { id: "escape-room", label: "Escape room & environmental puzzles", genreFamilies: ["escape-room", "point-and-click", "environmental-puzzle"] }
 ]);
 
 export const SPECIALIZED_GAME_MODE_IDS = Object.freeze(SPECIALIZED_GAME_MODES.map(mode => mode.id));
@@ -141,8 +142,48 @@ document.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click"
 </script></body></html>`;
 }
 
+
+function createEscapeRoomGameHtml({ title = "The Locked Observatory", instructions = "" } = {}) {
+  const safeTitle = escapeHtml(title) || "The Locked Observatory";
+  const safeInstructions = escapeHtml(instructions) || "Search each room, collect useful objects, uncover the hidden code and escape.";
+  const payload = JSON.stringify({ mode: "escape-room" }).replace(/</g, "\\u003c");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safeTitle}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0712;color:#f5eafa;font:15px system-ui;padding:16px}main{max-width:850px;margin:auto}h1{font-size:clamp(24px,5vw,36px);margin:0}p{color:#c6b7d1;line-height:1.5}.panel{background:#171021;border:1px solid #49365f;border-radius:12px;padding:14px;margin:12px 0}.row{display:flex;gap:8px;flex-wrap:wrap}button,input{background:#30203e;color:white;border:1px solid #80619b;border-radius:9px;padding:11px 13px;min-height:44px;font:inherit}button:disabled{opacity:.45}.primary{background:#65378a}.muted{color:#aa9bb7}.status{color:#e7c9ff;font-weight:700;min-height:24px}.item{display:inline-block;background:#2b2038;border:1px solid #76598f;border-radius:20px;padding:6px 10px;margin:3px}
+</style></head><body><main><div class="muted">NYX ESCAPE ROOM · 3 CONNECTED ROOMS</div><h1>${safeTitle}</h1><p>${safeInstructions}</p>
+<section class="panel"><div class="row"><strong id="roomName">The Study</strong><span class="muted" id="roomCount">Room 1 of 3</span></div><p id="description">A brass key is hidden somewhere in this study. The observatory door is sealed.</p><div id="objects" class="row"></div></section>
+<section class="panel"><strong>Inventory</strong><div id="inventory"><span class="muted">Empty</span></div><p id="clue" class="muted">Clue notebook: no clues yet.</p></section>
+<section class="panel"><strong>Navigation</strong><div class="row"><button id="study">Study</button><button id="hall" disabled>Hallway</button><button id="lab" disabled>Observatory</button></div></section>
+<section class="panel"><strong>Combination lock</strong><p>Enter the four-digit code discovered with the UV lens.</p><div class="row"><input id="code" inputmode="numeric" maxlength="4" placeholder="4-digit code" aria-label="Four digit code"><button id="unlock" class="primary">Unlock exit</button></div><p id="status" class="status" aria-live="polite">Find the key and the hidden code.</p><button id="restart">Restart room</button></section>
+<script>
+(()=>{const D=${payload};const $=id=>document.getElementById(id);let room="study",items=[],clues=[],hallUnlocked=false,labUnlocked=false,solved=false,ended=false;
+const roomData={
+study:{name:"The Study",description:"A brass key is hidden somewhere in this study. The observatory door is sealed.",objects:[["painting","Inspect the painting"],["desk","Search the desk"]]},
+hall:{name:"The Hallway",description:"The key opens the hallway cabinet. A strange symbol is etched into the wall.",objects:[["cabinet","Open the cabinet"],["wall","Inspect the wall"]]},
+lab:{name:"The Observatory",description:"The telescope points toward a locked exit. A final code is required.",objects:[["telescope","Examine the telescope"],["exit","Inspect the exit"]]}
+};
+function emit(){window.parent.postMessage({type:"NYX_GAME_PROGRESS",payload:{version:1,dimension:"2d",score:items.length+clues.length,health:1,ended,won:solved,specialistState:{mode:"escape-room",room,items:[...items],clues:[...clues],hallUnlocked,labUnlocked,solved,ended}}},"*")}
+function render(){const data=roomData[room];$("roomName").textContent=data.name;$("description").textContent=data.description;$("roomCount").textContent="Room "+({study:1,hall:2,lab:3}[room])+" of 3";$("hall").disabled=!hallUnlocked;$("lab").disabled=!labUnlocked;$("inventory").innerHTML=items.length?items.map(x=>'<span class="item">'+x+'</span>').join(""):'<span class="muted">Empty</span>';$("clue").textContent="Clue notebook: "+(clues.length?clues.join(" · "):"no clues yet.");$("objects").replaceChildren();data.objects.forEach(([id,label])=>{const b=document.createElement("button");b.textContent=label;b.disabled=ended||((id==="painting"&&items.includes("brass key"))||(id==="desk"&&items.includes("UV lens"))||(id==="cabinet"&&items.includes("brass key")&&items.includes("UV lens"))||(id==="wall"&&clues.includes("Code order: 3-1-4-2"))||(id==="telescope"&&clues.includes("Code order: 3-1-4-2")));b.onclick=()=>interact(id);$("objects").append(b)});$("unlock").disabled=ended||solved; if(ended){$("status").textContent=solved?"ESCAPED — You solved the observatory lock!":"Room closed";} }
+function interact(id){if(ended)return;let message="";
+if(id==="painting"){items.push("brass key");message="Behind the painting you found a brass key."}
+if(id==="desk"){items.push("UV lens");message="The desk contains a UV lens. A note says: 'The stars reveal what ink conceals.'"}
+if(id==="cabinet"&&items.includes("brass key")){if(!hallUnlocked){hallUnlocked=true;message="The key opens the cabinet. The observatory passage is now accessible."}else message="The cabinet is already open."}
+if(id==="wall"&&items.includes("UV lens")){if(!clues.includes("Code order: 3-1-4-2"))clues.push("Code order: 3-1-4-2");message="The UV lens reveals four glowing numbers: 3 · 1 · 4 · 2."}
+if(id==="telescope"&&clues.includes("Code order: 3-1-4-2"))message="The telescope confirms the star sequence: 3142.";
+if(id==="exit")message="A four-digit combination lock guards the exit.";
+$("status").textContent=message||"Nothing new found.";render();emit()}
+$("study").onclick=()=>{room="study";render();emit()};$("hall").onclick=()=>{if(hallUnlocked){room="hall";render();emit()}};$("lab").onclick=()=>{if(labUnlocked){room="lab";render();emit()}};
+$("unlock").onclick=()=>{if(room!=="lab"||!clues.includes("Code order: 3-1-4-2")){$("status").textContent="You need to reach the observatory and reveal the code first.";return}if($("code").value.trim()==="3142"){solved=true;ended=true;$("status").textContent="ESCAPED — You solved the observatory lock!";render();emit()}else $("status").textContent="Incorrect code. Recheck your clue notebook."};
+$("restart").onclick=()=>location.reload();
+function restore(p){const s=p?.specialistState;if(!s||s.mode!=="escape-room"||p.version!==1||p.dimension!=="2d")return;items=["brass key","UV lens"].filter(x=>Array.isArray(s.items)&&s.items.includes(x));clues=["Code order: 3-1-4-2"].filter(x=>Array.isArray(s.clues)&&s.clues.includes(x));hallUnlocked=s.hallUnlocked===true;labUnlocked=s.labUnlocked===true;solved=s.solved===true;ended=s.ended===true;room=["study","hall","lab"].includes(s.room)?s.room:"study";render();emit()}
+window.addEventListener("message",e=>{if(e.source===window.parent&&e.data?.type==="NYX_GAME_RESTORE_PROGRESS")restore(e.data.payload);if(e.source===window.parent&&e.data?.type==="NYX_GAME_RESTART")location.reload()});render();emit();
+})();
+</script></main></body></html>`;
+}
+
 export function createSpecializedGameHtml({ title = "NYX Game", mode = "puzzle", instructions = "", localPlayers = 1 } = {}) {
   if (mode === "investigation") return createInvestigationGameHtml({ title, instructions });
+  if (mode === "escape-room") return createEscapeRoomGameHtml({ title, instructions });
   if (mode === "horror") return createHorrorGameHtml({ title, instructions });
   if (!SPECIALIZED_GAME_MODE_IDS.includes(mode)) throw new Error("Unsupported specialized game mode: " + mode);
   const config = {
