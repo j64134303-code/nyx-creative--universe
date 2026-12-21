@@ -455,7 +455,7 @@ export default function PlayStation({ user, projects = [], activeProjectId = "",
           <strong>{String(selected.file_name || "NYX game").replace(/\.html?$/i, "")}</strong>
           <div className="nyx-play-actions">
             <button type="button" onClick={() => setSessionKey(value => value + 1)} title="Restart game"><RotateCcw size={17}/><span>Restart</span></button>
-            <button type="button" onClick={() => document.getElementById("nyx-game-player")?.requestFullscreen?.().catch?.(() => {})} title="Enter immersive full screen"><Maximize2 size={17}/><span>Full screen</span></button>
+            <button type="button" onClick={() => { const player = document.getElementById("nyx-game-player"); if (player?.requestFullscreen) Promise.resolve(player.requestFullscreen()).catch(() => {}); }} title="Enter immersive full screen"><Maximize2 size={17}/><span>Full screen</span></button>
             <button type="button" onClick={closeGame} title="Exit game and return to library">Exit</button>
           </div>
         </header>
