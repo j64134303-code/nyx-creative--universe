@@ -178,9 +178,13 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   const simpleBrowserPlatformer=explicitPlatformer&&projectSpec.targetPlatforms.length===1&&projectSpec.targetPlatforms.includes("browser")&&!projectSpec.multiplayer&&!projectSpec.sourceUniverse&&!/\b3d\b|first-person|third-person|open-world|large-world/i.test([creatorBrief,projectSpec.camera,projectSpec.worldScale].join(" "))&&!["massive","planetary","persistent"].includes(projectSpec.worldScale);
   if(simpleBrowserPlatformer){buildAssessment.browser2DStarterAvailable=true;buildAssessment.requiresEngineAdapter=false;buildAssessment.adapterRequirements=[];buildAssessment.status="browser-prototype-path-available";}
   // Any original browser-first 2D genre can receive an honest creator-directed vertical-slice prototype. Keep specialist adapters listed and the result prototype-only until their full mechanics are implemented and tested.
-  const creatorDirected2DBrowser=!buildAssessment.browser3DStarterAvailable&&projectSpec.targetPlatforms.length===1&&projectSpec.targetPlatforms.includes("browser")&&!projectSpec.multiplayer&&!projectSpec.sourceUniverse;
-  if(creatorDirected2DBrowser){buildAssessment.browser2DStarterAvailable=true;buildAssessment.requiresEngineAdapter=false;buildAssessment.adapterRequirements=[];buildAssessment.status="creator-directed-browser-2d-playable-path-available";}
-  const isAdaptation=buildAssessment.browserAdaptationStarterAvailable;
+  // The original creator's explicit 2D browser brief outranks planner-added
+  // genre/mode tags. Those tags may be unfamiliar (for example, horror), but
+  // the instruction-driven runtime is the supported path for creator-defined
+  // single-player 2D games. Do not let an inferred 3D/custom blocker downgrade it.
+  const creatorDirected2DBrowser=explicitBrowser2DRequest&&projectSpec.targetPlatforms.includes("browser")&&!projectSpec.multiplayer&&!projectSpec.sourceUniverse&&!p.sourceTitle&&!p.requires3D;
+  if(creatorDirected2DBrowser){buildAssessment.browser3DStarterAvailable=false;buildAssessment.browser2DStarterAvailable=true;buildAssessment.requiresEngineAdapter=false;buildAssessment.adapterRequirements=[];buildAssessment.status="creator-directed-browser-2d-playable-path-available";}
+  const isAdaptation=buildAssessment.browserAdaptationStarterAvailable&&!creatorDirected2DBrowser;
   const isCompleteBrowserGame=(simpleBrowserPlatformer||creatorDirected2DBrowser)&&!isAdaptation&&!buildAssessment.browser3DStarterAvailable;
   next.mode=projectSpec.gameMode;
   const validMode=GAME_MODES.some(item=>item.id===next.mode)?next.mode:"custom";
