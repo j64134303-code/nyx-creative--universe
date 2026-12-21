@@ -46,3 +46,17 @@ test("an unanswered creator brief is not treated as an already-started continuat
     history: [{ role: "user", content: brief }]
   }), null);
 });
+
+
+test("a stale Film approval does not block continuation of a game brief", () => {
+  const history = [
+    { role: "user", content: brief },
+    { role: "assistant", content: "Planning has started for Subway Escape: Night Shift Level 1." }
+  ];
+  const result = resolveDeterministicConversationContinuation({
+    message: "Ok",
+    history,
+    activeWorkflow: { hasPendingPaidApproval: true, hasPendingVideoEstimate: true }
+  });
+  assert.equal(result?.intent, "continue");
+});
