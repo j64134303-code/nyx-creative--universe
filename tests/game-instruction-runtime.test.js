@@ -229,7 +229,7 @@ test("trains follow creator-authored rail routes and friendly marine squads prot
  assert.ok(inferred.entities.some(e=>e.kind==="ally"&&/friendly marine/i.test(e.name)));
  assert.equal(inferred.entities.some(e=>e.kind==="enemy"&&/marine/i.test(e.name)),false);
  const html=createGameHtml({title:"Armored Rail Escort",mode:"custom",brief:"Ride the train with friendly marines.",gameDesign:{world:"Mountain railway",entities:design.entities,objectives:design.objectives}});
- for(const value of ['vehicleType==="train"','routePoints','Train reached the end of its route','follows its rail route','kind==="ally"','ally covers you','kind==="vehicle"&&e.vehicleType==="train"'])assert.ok(html.includes(value),value+" must be supported by rail and squad gameplay");
+ for(const value of ['vehicleType==="train"','routePoints','Train reached the end of its route','follows its rail route','kind==="ally"'," covers you · hit ",'kind==="vehicle"&&e.vehicleType==="train"'])assert.ok(html.includes(value),value+" must be supported by rail and squad gameplay");
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"rail and allied squad runtime must parse");
 });
