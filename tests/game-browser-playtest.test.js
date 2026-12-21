@@ -349,3 +349,44 @@ test("NYX horror engine runs flashlight, hiding and threat systems in Chromium",
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
+
+
+test("NYX escape room supports clue collection, multi-room progression, solving and save restore in Chromium", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.addInitScript(() => {
+      window.__nyxSavedProgress = null;
+      window.addEventListener("message", event => {
+        if (event.data?.type === "NYX_GAME_PROGRESS") window.__nyxSavedProgress = event.data.payload;
+      });
+    });
+    const url = "data:text/html;charset=utf-8," + encodeURIComponent(createGameHtml({
+      title: "The Locked Observatory", mode: "escape-room"
+    }));
+    await page.goto(url);
+    await page.getByRole("button", { name: "Inspect the painting" }).click();
+    await page.getByRole("button", { name: "Search the desk" }).click();
+    assert.match(await page.locator("#inventory").textContent(), /brass key.*UV lens|UV lens.*brass key/);
+    await page.getByRole("button", { name: "Hallway" }).click();
+    await page.getByRole("button", { name: "Open the cabinet" }).click();
+    await page.getByRole("button", { name: "Inspect the wall" }).click();
+    assert.match(await page.locator("#clue").textContent(), /3-1-4-2/);
+    await page.getByRole("button", { name: "Observatory" }).click();
+    await page.locator("#code").fill("3142");
+    await page.getByRole("button", { name: "Unlock exit" }).click();
+    await page.waitForFunction(() => window.__nyxSavedProgress?.won === true);
+    const saved = await page.evaluate(() => window.__nyxSavedProgress);
+    assert.equal(saved.specialistState.mode, "escape-room");
+    assert.equal(saved.specialistState.room, "lab");
+    assert.equal(saved.specialistState.solved, true);
+    assert.equal(saved.ended, true);
+    await page.reload();
+    await page.evaluate(payload => window.postMessage({ type: "NYX_GAME_RESTORE_PROGRESS", payload }, "*"), saved);
+    await page.waitForFunction(() => /ESCAPED/.test(document.querySelector("#status")?.textContent || ""));
+    assert.equal(await page.locator("#roomName").textContent(), "The Observatory");
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
