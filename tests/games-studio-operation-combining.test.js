@@ -5,9 +5,11 @@ import { combineGamesStudioOperations } from "../supabase/functions/nyx-core/stu
 
 test("Games Studio folds game, level and mechanics stages into one workspace operation", () => {
   const input = [
+    { studioId: "games", operation: "create_document", parameters: { concept: "Subway escape concept and level brief" }, dependsOn: [] },
     { studioId: "games", operation: "create_level", parameters: { title: "Wrong planner title", levelTitle: "Night Shift", environment: "abandoned subway" }, dependsOn: [] },
     { studioId: "games", operation: "create_game", parameters: { title: "Subway Escape: Night Shift", brief: "Build a playable 2D horror game." }, dependsOn: [] },
     { studioId: "games", operation: "implement_mechanics", parameters: { mechanics: ["combat", "health", "key and exit"] }, dependsOn: ["games:create_level"] },
+    { studioId: "games", operation: "test_game", parameters: { manualPlaytest: true }, dependsOn: ["games:create_game"] },
     { studioId: "audio", operation: "create_sound_effect", parameters: { layers: ["tunnel ambience"] }, dependsOn: [] }
   ];
 
@@ -20,8 +22,9 @@ test("Games Studio folds game, level and mechanics stages into one workspace ope
   assert.deepEqual(game.parameters.mechanics, ["combat", "health", "key and exit"]);
   assert.equal(game.parameters.combinedGameWorkflow, true);
   assert.deepEqual(game.parameters.requestedOperations.map(item => item.operation), [
-    "create_level", "create_game", "implement_mechanics"
+    "create_document", "create_level", "create_game", "implement_mechanics", "test_game"
   ]);
+  assert.equal(game.parameters.requestedOperations[4].parameters.manualPlaytest, true);
   assert.deepEqual(game.dependsOn, []);
   assert.equal(result.find(item => item.studioId === "audio").operation, "create_sound_effect");
 });
