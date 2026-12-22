@@ -364,7 +364,7 @@ export async function verifySavedImageAsset(asset, { requireIdentity = false } =
       },
       artifactValidation: {
         valid: true, errors: [], studioId: record.studio_id,
-        deliverableType: "image", handoffReady: true,
+        deliverableType: metadataBefore.deliverableType || "image", handoffReady: true,
         mimeType: mime, sizeBytes: Number(record.size_bytes)
       }
     };
