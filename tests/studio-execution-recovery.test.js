@@ -673,8 +673,10 @@ test("manual Subway Escape playtest evidence is required before the saved protot
   assert.match(gameWorkspace, /requiredChecks:buildManualPlaytestChecks\(creatorBrief\)/);
   assert.match(gameWorkspace, /requiredChecks:buildManualPlaytestChecks\(String\(execution\.message/);
   assert.match(gameWorkspace, /requiredChecks:manualTestSession\.requiredChecks\|\|\[\]/);
-  assert.match(workspace, /method: "creator-attested-manual-playthrough\+NYX-browser-qa"/);
-  assert.match(workspace, /finishedGame: true/);
-  assert.match(workspace, /prototypeOnly: false/);
+  assert.match(workspace, /method: "creator-attested-manual-playthrough"/);
+  assert.match(workspace, /finishedGame: false/);
+  assert.match(workspace, /prototypeOnly: true/);
+  assert.match(workspace, /browserQa: \{\s*status: "pending"/);
+  assert.match(workspace, /game_browser_qa_pending/);
   assert.match(workspace, /manualPlaytestEvidence: result\.manualPlaytestEvidence/);
 });
