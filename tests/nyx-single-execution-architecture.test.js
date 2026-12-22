@@ -21,6 +21,8 @@ test("the production app has exactly one planner/orchestrator endpoint", async (
   assert.match(engine, /import \{ NYX_EXECUTION_FUNCTION \} from "\.\/StudioProductionContract\.js"/);
   assert.match(engine, /supabase\.functions\.invoke\(\s*NYX_EXECUTION_FUNCTION/);
   assert.match(workspace, /runStudioRequest\(/);
+  assert.match(workspace, /coreFilmResponse\.executionPlan\.contractVersion/);
+  assert.match(workspace, /different production contract versions/);
   assert.match(pipeline, /from "\.\.\/\.\.\/supabase\/functions\/nyx-core\/studio-operation-registry\.js"/);
   assert.match(engine, /NYX_EXECUTION_FUNCTION/);
   assert.match(core, /from "\.\.\/_shared\/nyx-production-contract\.js"/);
