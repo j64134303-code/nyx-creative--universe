@@ -466,13 +466,14 @@ export function prepareStudioExecutionPlan(plan, preferredOrder = DEFAULT_STUDIO
       throw new Error("NYX stopped before execution: operation " + (index + 1) + " is missing its studio, action or structured settings.");
     }
     const parameters = operation.parameters || {};
-    const explicitIdentity = operation.operationId || operation.id || parameters.operationId ||
-      parameters.sceneId || parameters.shotId || parameters.characterId ||
-      parameters.levelId || parameters.chapterId || parameters.chapterIndex || parameters.trackId ||
-      parameters.assetId || parameters.campaignId || parameters.taskId;
+    const explicitIdentity = [
+      operation.operationId, operation.id, parameters.operationId,
+      parameters.sceneId, parameters.shotId, parameters.characterId,
+      parameters.levelId, parameters.chapterId, parameters.chapterIndex,
+      parameters.trackId, parameters.assetId, parameters.campaignId, parameters.taskId
+    ].filter(value => value != null && String(value).trim() !== "").map(String);
     const parameterSignature = JSON.stringify(Object.fromEntries(Object.keys(parameters).sort().map(key => [key, parameters[key]])));
-    const identity = explicitIdentity == null || String(explicitIdentity).trim() === ""
-      ? parameterSignature : String(explicitIdentity).trim();
+    const identity = explicitIdentity.length ? explicitIdentity.join("|") : parameterSignature;
     const key = String(operation.studioId) + ":" + String(operation.operation) + ":" + identity;
     if (seen.has(key)) {
       throw new Error("NYX stopped before execution because the plan contains duplicate work: " + key + ".");
