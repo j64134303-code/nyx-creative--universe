@@ -397,17 +397,35 @@ test("a later distinct substantive request prevents reuse of the earlier Subway 
   }), null);
 });
 
-test("an unavailable optional conversation classifier does not block the primary creator request", async () => {
+test("saved production recovery language is generic across studios and project names", () => {
+  for (const message of [
+    "Resume the earlier A Small Beginning production run and finish the saved film.",
+    "Continue the existing Coin Quest game and complete its original requirements.",
+    "Recover the saved audiobook project and continue the unfinished work.",
+    "Pick up the previous marketing campaign test and finish it."
+  ]) {
+    const result = resolveDeterministicConversationContinuation({ message, history: [] });
+    assert.equal(result?.intent, "continue", message);
+    assert.equal(result?.confidence, 0.99);
+  }
+});
+
+test("new project requests are not mistaken for saved-run recovery", () => {
+  for (const message of [
+    "Create a new game project called Coin Quest.",
+    "Start a new test for the Music Studio.",
+    "Make a new short film about Nairobi."
+  ]) {
+    assert.equal(resolveDeterministicConversationContinuation({ message, history: [] }), null, message);
+  }
+});
+
+test("the workspace has one network intake and no secondary intent-classification request", async () => {
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
-  const start = workspace.indexOf('if (!conversationalIntent && hasConversationContext && stagedAttachments.length === 0)');
-  const end = workspace.indexOf('if (studioId === "film" && filmVideoRequest?.mode === "ai-generation"', start);
-  assert.ok(start >= 0 && end > start, "conversation classifier block must exist");
-  const classifierBlock = workspace.slice(start, end);
-  assert.match(classifierBlock, /continuing with the primary request/);
-  assert.match(classifierBlock, /resolveDeterministicConversationContinuation\(/);
-  assert.match(classifierBlock, /console\.warn\(/);
-  assert.doesNotMatch(classifierBlock, /setError\([^;]+\);\s*return;/);
+  assert.doesNotMatch(workspace, /action:\s*["']classify_conversation_intent["']/);
+  assert.match(workspace, /runStudioRequest\(/);
+  assert.match(workspace, /conversationIntent:\s*conversationalIntent/);
 });
 
 test("a complete explicit game request receives a deterministic executable Games operation", () => {
