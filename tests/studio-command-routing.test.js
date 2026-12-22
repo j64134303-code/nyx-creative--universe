@@ -516,7 +516,8 @@ test("Audiobook Studio saves an audiobook-ready text artifact without requiring 
 
 
 test("Film and Character engines are invoked by their dedicated execution paths",()=>{
- assert.ok(workspace.includes("const characterJob = plannedOperations.find"));
+ assert.match(workspace,/for \(const \[operationIndex, characterJob\] of plannedOperations\.entries\(\)/);
+ assert.match(workspace,/characterJob\?\.operation !== "generate_character" \|\| characterJob\?\.studioId !== "characters"/);
  assert.ok(workspace.includes("generateCharacterReference("));
  assert.match(workspace, /characterCreated: characterOperationCompleted/);
  assert.match(workspace, /characterIdentityVerified: verifiedIdentity/);
@@ -929,7 +930,7 @@ test("direct image requests always route to the real Character Studio renderer w
  assert.match(workspace,/width: 1024/);
  assert.match(workspace,/height: 576/);
  assert.match(workspace,/generateCharacterReference\(\{/);
- assert.match(workspace,/Image generation or stored-file verification failed:/);
+ assert.match(workspace,/Character Studio could not verify/);
  assert.match(core,/const imageMode = body\.imageMode === "creative"/);
  assert.ok(core.includes("@cf/black-forest-labs/flux-2-klein-4b"));
  assert.match(core,/deliverableType: imageMode \? "generated-image-png"/);
