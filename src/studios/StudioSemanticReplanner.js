@@ -1,5 +1,5 @@
 import { getStudioExecutionRoute, normalizeStudioOperationName, orderStudioOperations } from "./StudioExecutionPipeline.js";
-import { combineGamesStudioOperations } from "./studio-operation-registry.js";
+import { combineGamesStudioOperations } from "../../supabase/functions/nyx-core/studio-operation-registry.js";
 
 export const MAX_SEMANTIC_REPLANS_PER_RUN = 1;
 
