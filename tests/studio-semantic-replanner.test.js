@@ -325,6 +325,38 @@ test("recovery replaces repeated failed stages by exact execution ID without mer
   assert.deepEqual(result.supersededKeys, ["animation:create_animation"]);
 });
 
+test("dependents may proceed only when the exact failed producer stage has an accepted replacement", () => {
+  const queue = {
+    operations: [],
+    ledgerOperations: [
+      { studioId: "animation", operation: "create_animation", ledgerExecutionId: "animation-failed", parameters: { scene: "forest" }, ledgerState: { status: "failed" } }
+    ]
+  };
+  const result = mergeStudioSemanticReplan(queue, { mode: "create", operations: [
+    { studioId: "animation", operation: "create_animation", parameters: { scene: "forest", corrected: true }, replaces: "animation:create_animation", replacesExecutionId: "animation-failed" },
+    { studioId: "books", operation: "write_book", parameters: { title: "Forest Stories" }, dependsOn: ["animation:create_animation"] }
+  ] });
+  assert.equal(result.operations.length, 2);
+  assert.deepEqual(result.operations[1].dependsOn, ["animation:create_animation"]);
+});
+
+test("one replacement cannot unblock dependents while another same-operation stage remains failed", () => {
+  const queue = {
+    operations: [],
+    ledgerOperations: [
+      { studioId: "animation", operation: "create_animation", ledgerExecutionId: "animation-failed-1", parameters: { scene: "forest" }, ledgerState: { status: "failed" } },
+      { studioId: "animation", operation: "create_animation", ledgerExecutionId: "animation-failed-2", parameters: { scene: "river" }, ledgerState: { status: "failed" } }
+    ]
+  };
+  const result = mergeStudioSemanticReplan(queue, { mode: "create", operations: [
+    { studioId: "animation", operation: "create_animation", parameters: { scene: "forest", corrected: true }, replaces: "animation:create_animation", replacesExecutionId: "animation-failed-1" },
+    { studioId: "books", operation: "write_book", parameters: { title: "Scene Book" }, dependsOn: ["animation:create_animation"] }
+  ] });
+  assert.equal(result.operations.length, 1);
+  assert.equal(result.operations[0].studioId, "animation");
+  assert.ok(result.rejected.some(item => item.reason === "ambiguous_failed_stage_requires_execution_id" || item.reason === "replacement_must_reference_failed_stage"));
+});
+
 test("ambiguous logical replacement is rejected when multiple failed stages share an operation", () => {
   const queue = {
     operations: [],
