@@ -45,7 +45,7 @@ test("Games keeps written concept documents separate from playable game builds",
   const build = result.find(item => item.operation === "create_game");
   assert.ok(build);
   assert.deepEqual(build.parameters.requestedOperations.map(item => item.operation), ["create_game", "create_level", "test_game"]);
-  assert.equal(getStudioExecutionRoute({ studioId: "games", operation: "create_document" }).component, "StudioDocumentWorkspace");
+  assert.equal(getStudioExecutionRoute({ studioId: "games", operation: "create_document" }).component, "GameProductionWorkspace");
 });
 
 test("Games still combines level, mechanics and manual playtest with the playable build", () => {
