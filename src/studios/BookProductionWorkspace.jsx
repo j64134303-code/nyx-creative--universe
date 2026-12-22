@@ -234,7 +234,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
         return;
       }
       nextBook = normalizeBook({
-        title: params.title || book.title,
+        title: params.bookTitle || (existingChapters.length ? book.title : params.title || deliverables[0].title || "Untitled Book"),
         author: params.author || book.author || "NYX Creator",
         description: params.description || book.description,
         language: params.language || book.language,
