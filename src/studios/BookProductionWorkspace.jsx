@@ -188,9 +188,19 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
     );
     const params = operation.parameters || {};
     const operationName = operation.operation;
-    const isAppendChapter = operationName === "write_chapter";
-    const isFormatOnly = operationName === "format_ebook";
-    const isRevision = ["revise_manuscript", "edit_manuscript"].includes(operationName);
+    const requestedBookOperations = Array.isArray(params.requestedOperations)
+      ? params.requestedOperations.map(item => item?.operation).filter(Boolean)
+      : [operationName];
+    const hasNewBookRequest = requestedBookOperations.includes("write_book");
+    const hasChapterRequest = requestedBookOperations.includes("write_chapter");
+    const hasRevisionRequest = requestedBookOperations.some(name => ["revise_manuscript", "edit_manuscript"].includes(name));
+    const hasFormatRequest = requestedBookOperations.includes("format_ebook");
+    const isAppendChapter = operationName === "write_chapter" ||
+      (operationName === "write_book" && hasChapterRequest && !hasNewBookRequest && !hasRevisionRequest);
+    const isFormatOnly = operationName === "format_ebook" ||
+      (operationName === "write_book" && hasFormatRequest && !hasNewBookRequest && !hasChapterRequest && !hasRevisionRequest);
+    const isRevision = ["revise_manuscript", "edit_manuscript"].includes(operationName) ||
+      (operationName === "write_book" && hasRevisionRequest && !hasNewBookRequest);
     const existingChapters = (book.chapters || []).filter(chapter => String(chapter.content || "").trim());
     const parameterChapter = String(params.chapterText || params.manuscriptText || params.content || "").trim();
     const responseChapter = String(execution.output?.response || "").trim();
