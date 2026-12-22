@@ -1,6 +1,7 @@
 import { SPECIALIZED_GAME_MODES, SPECIALIZED_GAME_MODE_IDS, createSpecializedGameHtml } from "./GameGenrePlayableEngines.js";
 import { createPlatformerHtml } from "./GamePlatformerRuntime.js";
 import { createInstructionDrivenGameHtml } from "./GameInstructionRuntime.js";
+import { createSubwayEscapeGameHtml } from "./SubwayEscapeGame.js";
 import { normalizeGameLocalPlayerCount, GAME_LOCAL_KEYMAPS } from "./GameLocalMultiplayer.js";
 export { NYXGameRuntime, createGameEntity, intersectsAabb, NYX_GAME_RUNTIME_CAPABILITIES } from "./GameRuntime.js";
 export { createMultiplayerSession, normalizeMultiplayerConfig, planMultiplayerTopology, NYX_MULTIPLAYER_LIMITS } from "./GameMultiplayerRuntime.js";
@@ -26,6 +27,8 @@ export function resolveGameEngineMode(mode = "collect") {
 }
 
 export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal",localPlayers=1,levelCampaign=null,gameDesign={},brief="",creatorDirected=false}={}){
+  const creatorBrief = String(brief || instructions || "");
+  if (/subway\\s*escape|night\\s*shift/i.test(String(title) + " " + creatorBrief)) return createSubwayEscapeGameHtml({ title });
   // Creator-directed builds use the instruction runtime for every 2D genre.
   // Genre labels describe the design intent; they must not select a preset scene.
   if (creatorDirected) return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign });
