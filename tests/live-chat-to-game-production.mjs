@@ -24,14 +24,75 @@ test("real NYX chat intake reaches its own Game Production workspace", { timeout
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
   const coreCalls = [];
+  const coreRequests = [];
   const browserErrors = [];
+  const progressSamples = [];
+  const requestStarts = new Map();
+  let progressTimer = null;
+  const startedAt = Date.now();
+  const captureProgress = async (label = "poll") => {
+    try {
+      const snapshot = await page.evaluate((label) => {
+        const typing = document.querySelector(".nyx-chat-typing");
+        const composer = document.querySelector(".nyx-chat-composer textarea");
+        const messages = [...document.querySelectorAll(".nyx-chat-message")];
+        const assistants = [...document.querySelectorAll(".nyx-chat-message.assistant")];
+        const workspace = document.querySelector(".nyx-game-workspace");
+        return {
+          label,
+          elapsedSeconds: Math.round(performance.now() / 1000),
+          url: location.href,
+          title: document.title,
+          nyxThinkingVisible: Boolean(typing),
+          thinkingText: typing?.innerText || null,
+          composerVisible: Boolean(composer),
+          composerDisabled: composer ? composer.disabled : null,
+          messageCount: messages.length,
+          assistantMessageCount: assistants.length,
+          latestAssistantText: assistants.at(-1)?.innerText?.slice(0, 1200) || null,
+          gameWorkspaceVisible: Boolean(workspace),
+          gameWorkspaceText: workspace?.innerText?.slice(0, 1600) || null
+        };
+      }, label);
+      progressSamples.push({ capturedAt: new Date().toISOString(), ...snapshot });
+    } catch (error) {
+      progressSamples.push({ capturedAt: new Date().toISOString(), label, captureError: String(error) });
+    }
+  };
+  const saveProgress = async (reason) => {
+    const fs = await import("node:fs/promises");
+    await captureProgress(reason);
+    await fs.writeFile("/tmp/nyx-live-chat-progress.json", JSON.stringify({
+      reason, appUrl, startedAt: new Date(startedAt).toISOString(),
+      elapsedSeconds: Math.round((Date.now() - startedAt) / 1000),
+      progressSamples, coreRequests, coreCalls, browserErrors
+    }, null, 2), "utf8");
+  };
+  page.on("request", request => {
+    if (request.url().includes("/functions/v1/nyx-core")) {
+      requestStarts.set(request, Date.now());
+      coreRequests.push({ event: "started", at: new Date().toISOString(), method: request.method(), url: request.url() });
+    }
+  });
+  page.on("requestfinished", request => {
+    if (requestStarts.has(request)) {
+      coreRequests.push({ event: "finished", durationMs: Date.now() - requestStarts.get(request), at: new Date().toISOString() });
+      requestStarts.delete(request);
+    }
+  });
+  page.on("requestfailed", request => {
+    if (requestStarts.has(request)) {
+      coreRequests.push({ event: "failed", durationMs: Date.now() - requestStarts.get(request), failure: request.failure()?.errorText || "unknown", at: new Date().toISOString() });
+      requestStarts.delete(request);
+    }
+  });
   page.on("pageerror", error => browserErrors.push(error.message));
   page.on("console", message => { if (message.type() === "error") browserErrors.push(message.text()); });
   page.on("response", async response => {
     if (response.url().includes("/functions/v1/nyx-core")) {
       let body = null;
       try { body = await response.json(); } catch {}
-      coreCalls.push({ status: response.status(), body });
+      coreCalls.push({ status: response.status(), at: new Date().toISOString(), body });
     }
   });
 
@@ -63,7 +124,12 @@ test("real NYX chat intake reaches its own Game Production workspace", { timeout
     const assistantBefore = await page.locator(".nyx-chat-message.assistant").count();
     const initialRequestStartedAt = Date.now();
     await page.locator(".nyx-chat-composer button[type='submit']").click();
+    await captureProgress("initial-message-submitted");
+    progressTimer = setInterval(() => { void captureProgress("waiting-for-initial-reply"); }, 1000);
     const nyxReply = await waitForAssistant(page, assistantBefore);
+    clearInterval(progressTimer);
+    progressTimer = null;
+    await saveProgress("initial-reply-received");
     const initialResponseSeconds = Math.round((Date.now() - initialRequestStartedAt) / 1000);
     let followUpReply = null;
     let followUpSent = false;
@@ -83,7 +149,12 @@ test("real NYX chat intake reaches its own Game Production workspace", { timeout
       );
       await page.locator(".nyx-chat-composer button[type='submit']").click();
       followUpSent = true;
+      await captureProgress("delayed-follow-up-submitted");
+      progressTimer = setInterval(() => { void captureProgress("waiting-for-follow-up-reply"); }, 1000);
       followUpReply = await waitForAssistant(page, followUpBefore, 240000);
+      clearInterval(progressTimer);
+      progressTimer = null;
+      await saveProgress("follow-up-reply-received");
     }
     assert.ok(coreCalls.length > 0, "The chat message did not reach the real nyx-core Edge Function.");
     assert.ok(coreCalls.some(call => call.status >= 200 && call.status < 300),
@@ -110,10 +181,15 @@ test("real NYX chat intake reaches its own Game Production workspace", { timeout
       executionPlan: payload.executionPlan,
       gameWorkspace: gameWorkspace.slice(0, 3000),
       coreResponses: coreCalls.map(call => ({ status: call.status, hasPlan: Boolean((call.body?.data || call.body)?.executionPlan) })),
-      browserErrors
+      browserErrors,
+      coreRequests,
+      progressSamples
     }, null, 2));
+    await saveProgress("test-passed");
   } catch (error) {
+    if (progressTimer) clearInterval(progressTimer);
     try {
+      await saveProgress("test-failed");
       await page.screenshot({ path: "/tmp/nyx-live-chat-failure.png", fullPage: true });
       const fs = await import("node:fs/promises");
       await fs.writeFile("/tmp/nyx-live-chat-failure.html", await page.content(), "utf8");
