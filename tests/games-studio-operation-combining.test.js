@@ -4,7 +4,7 @@ import { combineGamesStudioOperations } from "../supabase/functions/nyx-core/stu
 
 test("Games Studio folds game, level and mechanics stages into one workspace operation", () => {
   const input = [
-    { studioId: "games", operation: "create_level", parameters: { levelTitle: "Night Shift", environment: "abandoned subway" }, dependsOn: [] },
+    { studioId: "games", operation: "create_level", parameters: { title: "Wrong planner title", levelTitle: "Night Shift", environment: "abandoned subway" }, dependsOn: [] },
     { studioId: "games", operation: "create_game", parameters: { title: "Subway Escape: Night Shift", brief: "Build a playable 2D horror game." }, dependsOn: [] },
     { studioId: "games", operation: "implement_mechanics", parameters: { mechanics: ["combat", "health", "key and exit"] }, dependsOn: ["games:create_level"] },
     { studioId: "audio", operation: "create_sound_effect", parameters: { layers: ["tunnel ambience"] }, dependsOn: [] }
@@ -32,4 +32,16 @@ test("Games Studio does not fold a saved-game test into the creation workspace",
   ];
   const result = combineGamesStudioOperations(input);
   assert.deepEqual(result.map(item => item.operation), ["create_game", "test_game"]);
+});
+
+
+test("primary create_game settings win conflicts while supporting stage settings are retained", () => {
+  const result = combineGamesStudioOperations([
+    { studioId: "games", operation: "create_level", parameters: { title: "Wrong title", environment: "abandoned subway" } },
+    { studioId: "games", operation: "create_game", parameters: { title: "Subway Escape: Night Shift", brief: "Original creator brief" }, replaces: "games:create_level" }
+  ]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].parameters.title, "Subway Escape: Night Shift");
+  assert.equal(result[0].parameters.environment, "abandoned subway");
+  assert.equal(result[0].replaces, "games:create_level");
 });
