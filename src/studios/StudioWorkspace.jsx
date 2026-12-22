@@ -17,7 +17,7 @@ const ComedyProductionWorkspace = React.lazy(() => import("./ComedyProductionWor
 import StudioDocumentWorkspace from "./StudioDocumentWorkspace";
 import { routeFilmVideoOperationToLocal, createFilmVideoGenerationFallbackOperation, isExplicitFilmVideoCreationRequest, parseRequestedFilmDuration } from "./FilmProceduralVisuals.js";
 import { orderStudioOperations, selectStudioHandoffAssets, selectAudioMixSourceAssets, getFailedStudioDependency, getStudioExecutionRoute, hasStudioExecutionOperation, normalizeStudioOperationDependencies, normalizeStudioOperationName, isStudioDocumentOperation, prepareStudioExecutionPlan } from "./StudioExecutionPipeline.js";
-import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION, getRequiredGameVerificationChecks } from "./StudioProductionContract.js";
+import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION, getRequiredGameVerificationChecks, createStableProductionRunId } from "./StudioProductionContract.js";
 import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./FilmDirectorResponse.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent, shouldKeepActiveStudioOperation } from "./StudioExecutionIdentity.js";
@@ -3614,8 +3614,59 @@ export default function StudioWorkspace({
         plannedOperations = executionPlan.operations;
       }
 
+      // A conversation + project + unchanged creator brief is one logical
+      // request. Recover its durable run before creating any new queue so a
+      // retry after a lost response cannot start duplicate production.
+      const stableProductionRunId = projectForRequest && threadId && !internalTestRequest
+        ? createStableProductionRunId({
+            conversationId: threadId,
+            projectId: projectForRequest,
+            brief: finalCreatorMessage
+          })
+        : null;
+      if (stableProductionRunId && Array.isArray(executionPlan?.operations) && executionPlan.operations.length) {
+        const { data: existingRunRows, error: existingRunError } = await supabase
+          .from("nyx_studio_execution_ledger")
+          .select("*")
+          .eq("project_id", projectForRequest)
+          .eq("production_run_id", stableProductionRunId)
+          .order("created_at", { ascending: true });
+        if (existingRunError) throw new Error("NYX could not check whether this request already has a production run: " + existingRunError.message);
+        if (Array.isArray(existingRunRows) && existingRunRows.length) {
+          const existingAssets = await listProjectAssets({ projectId: projectForRequest });
+          const recoveredExistingRun = buildStudioRecoveryQueue({
+            rows: existingRunRows,
+            assets: existingAssets,
+            projectId: projectForRequest,
+            conversationId: threadId,
+            allowConversationMismatch: true
+          });
+          if (!recoveredExistingRun) {
+            setError("NYX found the existing request record but could not safely reconstruct its production state. It has not created a duplicate run; the saved files and ledger remain untouched.");
+            return;
+          }
+          setProjectAssets(existingAssets);
+          studioExecutionQueueRef.current = recoveredExistingRun;
+          setCreatorSampleReview(recoveredExistingRun.reviewCheckpoint || null);
+          setCreatorSampleFeedback("");
+          const recoveryMessage = recoveredExistingRun.operations.length
+            ? "NYX recovered the existing production run. Completed work is preserved and only its remaining safe stages will continue."
+            : "This exact request already has a saved production run. NYX reopened its existing result instead of creating duplicate work.";
+          const recoveryReply = await saveStudioMessage({
+            conversationId: threadId,
+            role: "assistant",
+            content: recoveryMessage,
+            metadata: { productionRunId: recoveredExistingRun.id, idempotentRecovery: true }
+          });
+          setMessages(previous => [...previous, recoveryReply]);
+          setError(recoveryMessage);
+          if (recoveredExistingRun.operations.length) dispatchNextStudioOperation();
+          return;
+        }
+      }
+
       const baseExecution = {
-        id: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
+        id: stableProductionRunId || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8)),
         projectId: projectForRequest,
         studioId,
         requestingStudioId: studioId,
