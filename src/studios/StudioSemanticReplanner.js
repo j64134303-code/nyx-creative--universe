@@ -65,18 +65,6 @@ export function buildDeterministicGameRecoveryOperation(queue = {}) {
   });
   if (!incompleteAssets.length) return null;
 
-  const sourceOperations = (Array.isArray(queue.ledgerOperations) ? queue.ledgerOperations : [])
-    .filter(item => item?.studioId === "games" && GAME_BUILD_OPERATIONS.has(normalizeStudioOperationName("games", item.operation)))
-    .sort((a, b) => Number(b.operation === "create_game") - Number(a.operation === "create_game"));
-  const merged = {};
-  for (const item of sourceOperations) {
-    for (const [key, value] of Object.entries(item.parameters || {})) {
-      if (value !== undefined && value !== null && value !== "" && merged[key] === undefined) merged[key] = value;
-    }
-  }
-  const titleFromBrief = brief.match(/\b(?:create|build|make|develop)\s+([^.!?]{2,100}?)\s+as\s+(?:a|an)\b/i)?.[1]?.trim();
-  const title = String(merged.title || titleFromBrief || "").trim();
-  if (!title) return null;
   return {
     studioId: "games",
     operation: "create_game",
