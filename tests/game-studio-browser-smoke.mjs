@@ -29,7 +29,7 @@ test("generated 2D games execute in Chromium at desktop and mobile sizes", async
       for (const viewport of [{ width: 390, height: 844, isMobile: true, hasTouch: true }, { width: 1280, height: 800, isMobile: false, hasTouch: false }]) {
       const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.isMobile, hasTouch: viewport.hasTouch });
       const pageErrors = [];
-      page.on("pageerror", error => pageErrors.push(error.message));
+      page.on("pageerror", error => pageErrors.push(error.stack || error.message));
       await page.setContent(html, { waitUntil: "load" });
       await page.waitForTimeout(120);
       const result = await page.evaluate(() => {
@@ -108,7 +108,7 @@ test("3D game starts a WebGL scene in Chromium on desktop and Android-sized scre
     for (const viewport of [{ width: 390, height: 844, isMobile: true, hasTouch: true }, { width: 1280, height: 800, isMobile: false, hasTouch: false }]) {
       const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.isMobile, hasTouch: viewport.hasTouch });
       const errors = [];
-      page.on("pageerror", error => errors.push(error.message));
+      page.on("pageerror", error => errors.push(error.stack || error.message));
       await page.setContent(createGame3DHtml({ title: "3D Browser Verification" }), { waitUntil: "load" });
       await page.waitForTimeout(180);
       const result = await page.evaluate(() => {
