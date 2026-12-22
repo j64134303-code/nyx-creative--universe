@@ -21,7 +21,7 @@ import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioPro
 import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./FilmDirectorResponse.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "./StudioExecutionIdentity.js";
-import { buildStudioRecoveryQueue, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun } from "./StudioExecutionRecovery.js";
+import { buildStudioRecoveryQueue, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun, inferRequestedProjectRunTitle } from "./StudioExecutionRecovery.js";
 import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan } from "./StudioExecutionSupervisor.js";
 import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan, MAX_SEMANTIC_REPLANS_PER_RUN } from "./StudioSemanticReplanner.js";
 import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudioWorkerState, validateStudioWorkerCompletion } from "./StudioWorkerRuntime.js";
@@ -2073,13 +2073,12 @@ export default function StudioWorkspace({
         try { localStorage.setItem("nyx-active-project-id", quickProject.id); } catch {}
       }
       if (explicitResumeRequest) {
-        // A fresh chat may have no active project. Search all of the
-        // authenticated user's saved projects and resolve a versioned run.
-        // Exact title matches are normalized for punctuation/case. If several
-        // projects reused the title, the clearly newest matching run is chosen;
-        // near-ties remain safely ambiguous and never create a duplicate.
-        if (!projectForRequest) {
-          const requestedTitle = finalCreatorMessage.match(/[“"']([^”"']{2,100})[”"']/)?.[1]?.trim() || "";
+        // Named recovery resolves across saved projects even if local storage
+        // points at a stale project. Never create a replacement run for a named
+        // recovery when its saved run cannot be found.
+        const requestedTitle = inferRequestedProjectRunTitle(finalCreatorMessage);
+        const namedRecovery = Boolean(requestedTitle);
+        if (!projectForRequest || namedRecovery) {
           const userProjects = await listUserProjects();
           const projectIds = userProjects.map(item => item.id).filter(Boolean);
           if (projectIds.length) {
@@ -2108,6 +2107,9 @@ export default function StudioWorkspace({
                 userProjects.find(item => item.id === candidate.projectId)?.title || "Saved project"
               );
               setError("NYX found multiple equally recent unfinished matches: " + labels.join(" / ") + ". Open the correct project from Projects; no new run was created.");
+              return;
+            } else if (namedRecovery) {
+              setError("NYX could not find a recoverable saved run matching “" + requestedTitle + "”. No new project or production run was created.");
               return;
             }
           }
@@ -2152,7 +2154,7 @@ export default function StudioWorkspace({
           activeConversationId,
           activeCreatorBrief
         );
-        const requestedProjectRunTitle = finalCreatorMessage.match(/[“"']([^”"']{2,100})[”"']/)?.[1]?.trim() || "";
+        const requestedProjectRunTitle = inferRequestedProjectRunTitle(finalCreatorMessage);
         const projectRunResolution = resolveRecoverableProjectRun(eligibleRunGroups, requestedProjectRunTitle);
         if (projectRunResolution.status === "ambiguous") {
           setError("This project has multiple unfinished production runs. Specify the production title to resume; no new run was created.");
