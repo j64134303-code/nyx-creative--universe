@@ -327,3 +327,71 @@ test("adaptive planner replans when failed stages are held outside the pending o
   assert.equal(plan.originalBrief, originalBrief);
   assert.deepEqual(plan.failedOperations, ["games:create_level"]);
 });
+
+
+test("supervisor isolates repeated same-operation stages by exact execution ID", () => {
+  const failed = {
+    studioId: "animation", operation: "create_animation", ledgerExecutionId: "animation-failed",
+    ledgerState: { status: "failed" }
+  };
+  const sibling = {
+    studioId: "animation", operation: "create_animation", ledgerExecutionId: "animation-pending",
+    ledgerState: { status: "planned" }
+  };
+  const dependent = {
+    studioId: "books", operation: "write_book", ledgerExecutionId: "book-dependent",
+    dependsOn: ["animation:create_animation"], ledgerState: { status: "planned" }
+  };
+  const independent = {
+    studioId: "film", operation: "develop_script", ledgerExecutionId: "film-independent",
+    dependsOn: [], ledgerState: { status: "planned" }
+  };
+  const decision = buildStudioAdaptationDecision({ operations: [failed, sibling, dependent, independent] }, failed, { errorCode: "provider_timeout" });
+  assert.equal(decision.failedStageId, "animation-failed");
+  assert.deepEqual(decision.blockedStageIds, ["book-dependent"]);
+  assert.deepEqual(decision.continuingStageIds, ["animation-pending", "film-independent"]);
+  assert.deepEqual(decision.blockedOperations, ["books:write_book"]);
+  assert.deepEqual(decision.continuingOperations, ["animation:create_animation", "film:develop_script"]);
+});
+
+test("adaptive dependency checks do not let a verified sibling hide a failed repeated stage", () => {
+  const operations = [
+    {
+      studioId: "animation", operation: "create_animation", ledgerExecutionId: "animation-verified",
+      ledgerState: { status: "succeeded", handoff_ready: true, asset_ids: ["animation-asset-1"] }
+    },
+    {
+      studioId: "animation", operation: "create_animation", ledgerExecutionId: "animation-failed",
+      ledgerState: { status: "failed", error_code: "provider_timeout", handoff_ready: false, asset_ids: [] }
+    },
+    {
+      studioId: "books", operation: "write_book", ledgerExecutionId: "book-needs-animation",
+      dependsOn: ["animation:create_animation"], ledgerState: { status: "planned" }
+    }
+  ];
+  const plan = buildStudioAdaptivePlan({
+    id: "run-repeated-animation",
+    originalBrief: "Create two animation scenes and a book based on them.",
+    operations,
+    ledgerOperations: operations,
+    knownAssets: [{
+      id: "animation-asset-1", studio_id: "animation",
+      metadata: { handoffReady: true, artifactValidation: { valid: true } }
+    }]
+  });
+  assert.equal(plan.strategy, "request_semantic_replan");
+  assert.deepEqual(plan.verifiedStageIds, ["animation-verified"]);
+  assert.deepEqual(plan.blockedStageIds, ["book-needs-animation"]);
+  assert.deepEqual(plan.failedStageIds, ["animation-failed"]);
+});
+
+test("run review exposes unique execution identities for repeated operation names", () => {
+  const operations = [
+    { studioId: "animation", operation: "create_animation", ledgerExecutionId: "animation-one", ledgerState: { status: "planned" } },
+    { studioId: "animation", operation: "create_animation", ledgerExecutionId: "animation-two", ledgerState: { status: "failed" } }
+  ];
+  const review = buildStudioRunReview({ id: "run-review-repeated", ledgerOperations: operations });
+  assert.deepEqual(review.pendingStageExecutionIds, ["animation-one"]);
+  assert.equal(review.blockers[0].executionId, "animation-two");
+  assert.deepEqual(review.stages.map(stage => stage.executionId), ["animation-one", "animation-two"]);
+});
