@@ -3872,14 +3872,19 @@ export default function StudioWorkspace({
           // Character Studio runs before the specialist queue so its image can
           // be handed to dependent stages. Record a failed character render
           // explicitly; never let dependent work assume a missing image exists.
-          failedOperations: characterJob && output.characterCreated !== true
-            ? [{ studioId: "characters", operation: "generate_character" }]
-            : [],
+          failedOperations: characterJobResults
+            .filter(result => result.characterCreated !== true)
+            .map(result => ({
+              studioId: "characters",
+              operation: "generate_character",
+              executionId: ledgerOperations[result.operationIndex]?.ledgerExecutionId || null,
+              characterName: result.characterName
+            })),
           knownAssets: savedAssetInventory,
           productionManifest: baseExecution.productionManifest,
           characterAssetIds: [...new Set([
             ...verifiedExplicitCharacterAssetIds,
-            ...(output?.characterIdentityVerified === true && output?.characterAssetId ? [output.characterAssetId] : [])
+            ...characterJobResults.filter(result => result.characterIdentityVerified === true && result.characterAssetId).map(result => result.characterAssetId)
           ])],
           projectId: projectForRequest,
           conversationId: threadId,
@@ -3889,13 +3894,25 @@ export default function StudioWorkspace({
         await Promise.all(ledgerOperations.map(operation =>
           persistStudioLedger(ledgerQueue, operation, { status: "planned" })
         ));
-        const characterLedgerOperation = ledgerOperations.find(operation =>
-          operation.studioId === "characters" && operation.operation === "generate_character"
-        );
-        if (characterLedgerOperation) {
-          await persistStudioLedger(ledgerQueue, characterLedgerOperation, output.characterCreated === true
-            ? { status: "succeeded", asset_ids: output.characterAssetId ? [output.characterAssetId] : [], handoff_ready: output.characterCreated === true, finished_at: new Date().toISOString() }
-            : { status: "failed", error_code: "character_output_not_saved", error_message: "Character Studio did not save a verified identity reference.", finished_at: new Date().toISOString() });
+        for (const result of characterJobResults) {
+          const characterLedgerOperation = ledgerOperations[result.operationIndex];
+          if (!characterLedgerOperation || characterLedgerOperation.studioId !== "characters" ||
+              characterLedgerOperation.operation !== "generate_character") continue;
+          await persistStudioLedger(ledgerQueue, characterLedgerOperation, result.characterCreated === true
+            ? {
+                status: "succeeded",
+                asset_ids: result.characterAssetId ? [result.characterAssetId] : [],
+                handoff_ready: result.characterCreated === true,
+                finished_at: new Date().toISOString()
+              }
+            : {
+                status: "failed",
+                asset_ids: result.characterAssetId ? [result.characterAssetId] : [],
+                handoff_ready: false,
+                error_code: "character_output_not_verified",
+                error_message: result.error || ("Character Studio did not save a verified identity for " + result.characterName + "."),
+                finished_at: new Date().toISOString()
+              });
         }
         // Start only after the Film editor command has been attached to this
         // queue. Dispatching here races the async planner response and can
