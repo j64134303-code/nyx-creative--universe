@@ -54,3 +54,16 @@ test("Games prototype-upgrade completion wording resolves to the existing create
     "test_game"
   );
 });
+
+
+test("instruction-driven games persist and restore progress through the sandbox-safe Project Files storage bridge", () => {
+  const runtime = readFileSync(new URL("../src/studios/GameInstructionRuntime.js", import.meta.url), "utf8");
+  assert.match(runtime, /const STORAGE_KEY="nyx\.game\.progress\."/);
+  assert.match(runtime, /NYX_GAME_STORAGE_SAVE/);
+  assert.match(runtime, /NYX_GAME_STORAGE_LOAD/);
+  assert.match(runtime, /NYX_GAME_STORAGE_LOADED/);
+  assert.match(runtime, /storageLoaded=true/);
+  assert.match(game, /NYX_GAME_STORAGE_CLEAR/);
+  assert.match(game, /NYX_GAME_STORAGE_CLEARED/);
+  assert.match(game, /e\.source!==gameFrameRef\.current\?\.contentWindow/);
+});
