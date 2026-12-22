@@ -50,6 +50,8 @@ test("real NYX chat intake reaches its own Game Production workspace", async () 
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: /Game Creation/i }).first().click({ timeout: 30000 });
+    await page.getByRole("heading", { name: "Creative Studios" }).waitFor({ state: "visible", timeout: 15000 });
+    await page.locator(".nyx-studio-grid .nyx-studio-card").filter({ hasText: "Game Creation" }).click({ timeout: 30000 });
     const composer = page.locator(".nyx-chat-composer textarea").first();
     await composer.waitFor({ state: "visible", timeout: 30000 });
     await composer.fill(brief);
