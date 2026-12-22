@@ -345,12 +345,14 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
         blockedOperations.push({
           studioId: "games",
           operation: "test_game",
+          ledgerExecutionId: existingTestOperation?.ledgerExecutionId || null,
           reason: "saved_game_build_not_found_or_not_reopenable",
           assetIds: []
         });
         failedOperations.push({
           studioId: "games",
           operation: "test_game",
+          ledgerExecutionId: existingTestOperation?.ledgerExecutionId || null,
           reason: "saved_game_build_not_found_or_not_reopenable"
         });
         errors.push("Games: the earlier run was marked successful, but its playable prototype could not be safely reopened. No replacement game was created.");
@@ -380,6 +382,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
         blockedOperations.push({
           studioId: "games",
           operation: "test_game",
+          ledgerExecutionId: existingTestOperation?.ledgerExecutionId || null,
           reason: "browser_qa_still_required",
           assetIds: [prototypeAsset.id]
         });
@@ -414,12 +417,14 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       blockedOperations.push({
         studioId: operation.studioId,
         operation: operation.operation,
+        ledgerExecutionId: operation.ledgerExecutionId,
         reason: "saved_output_requires_reconciliation",
         assetIds: savedOperationEvidence.map(asset => asset.id)
       });
       failedOperations.push({
         studioId: operation.studioId,
         operation: operation.operation,
+        ledgerExecutionId: operation.ledgerExecutionId,
         reason: "saved_output_requires_reconciliation"
       });
       errors.push(operation.studioId + ": a saved output exists but its completion was not verified; duplicate production is held.");
@@ -429,6 +434,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       skippedOperations.push({
         studioId: operation.studioId,
         operation: operation.operation,
+        ledgerExecutionId: operation.ledgerExecutionId,
         blockedBy: row.error_message || "dependency_failed"
       });
       // Skipped work never started, so it is safe to re-evaluate after its
@@ -495,12 +501,14 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       blockedOperations.push({
         studioId: operation.studioId,
         operation: operation.operation,
+        ledgerExecutionId: operation.ledgerExecutionId,
         reason: savedOperationEvidence.length ? "saved_output_requires_reconciliation" : interruptedDisposition.reason,
         assetIds: savedOperationEvidence.map(asset => asset.id)
       });
       failedOperations.push({
         studioId: operation.studioId,
         operation: operation.operation,
+        ledgerExecutionId: operation.ledgerExecutionId,
         reason: "interrupted_output_unverified"
       });
       errors.push(operation.studioId + ": output needs reconciliation before it can safely be repeated.");
@@ -571,12 +579,14 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
     blockedOperations.push({
       studioId: "film",
       operation: filmLedgerRow?.operation || "film_production",
+      ledgerExecutionId: filmLedgerRow?.execution_id || null,
       reason: filmDisposition.reason || "saved_output_requires_reconciliation",
       assetIds: filmSavedEvidence.map(asset => asset.id)
     });
     failedOperations.push({
       studioId: "film",
       operation: filmLedgerRow?.operation || "film_production",
+      ledgerExecutionId: filmLedgerRow?.execution_id || null,
       reason: "interrupted_output_unverified"
     });
     errors.push(filmSavedEvidence.length
