@@ -34,14 +34,35 @@ export function buildDeterministicGameRecoveryOperation(queue = {}) {
   const blocked = (Array.isArray(queue.blockedOperations) ? queue.blockedOperations : [])
     .filter(item => item?.studioId === "games" && GAME_BUILD_KEYS.has(operationKey(item)));
   if (!blocked.length) return null;
+  const sourceOperations = (Array.isArray(queue.ledgerOperations) ? queue.ledgerOperations : [])
+    .filter(item => item?.studioId === "games" && GAME_BUILD_OPERATIONS.has(normalizeStudioOperationName("games", item.operation)))
+    .sort((a, b) => Number(b.operation === "create_game") - Number(a.operation === "create_game"));
+  const merged = {};
+  for (const item of sourceOperations) {
+    for (const [key, value] of Object.entries(item.parameters || {})) {
+      if (value !== undefined && value !== null && value !== "" && merged[key] === undefined) merged[key] = value;
+    }
+  }
+  const titleFromBrief = brief.match(/\b(?:create|build|make|develop)\s+([^.!?]{2,100}?)\s+as\s+(?:a|an)\b/i)?.[1]?.trim();
+  const title = String(merged.title || titleFromBrief || "").trim();
+  if (!title) return null;
+
   const blockedAssetIds = new Set(blocked.flatMap(item => Array.isArray(item.assetIds) ? item.assetIds : []));
+  const normalizedTitle = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
   const allAssets = [...(queue.knownAssets || []), ...(queue.savedAssets || [])];
-  const incompleteAssets = allAssets.filter((asset, index, all) =>
-    asset?.id && blockedAssetIds.has(asset.id) &&
-    (asset.metadata?.productionRunId === queue.id || !asset.metadata?.productionRunId) &&
-    (asset.metadata?.prototypeOnly === true || asset.metadata?.finishedGame === false) &&
-    all.findIndex(candidate => candidate?.id === asset.id) === index
-  );
+  const incompleteAssets = allAssets.filter((asset, index, all) => {
+    if (!asset?.id || !blockedAssetIds.has(asset.id)) return false;
+    if (asset.metadata?.productionRunId && asset.metadata.productionRunId !== queue.id) return false;
+    if (asset.metadata?.prototypeOnly !== true && asset.metadata?.finishedGame !== false) return false;
+    // A previous failed attempt in the same run may have created a default
+    // "My NYX Game" prototype. Keep it in Project Files, but never treat it as
+    // the creator's requested game or feed it into the named game's recovery.
+    const savedTitles = [asset.metadata?.title, asset.metadata?.projectTitle, asset.file_name, asset.name]
+      .filter(value => typeof value === "string" && value.trim())
+      .map(value => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " "));
+    if (!savedTitles.some(value => value.includes(normalizedTitle))) return false;
+    return all.findIndex(candidate => candidate?.id === asset.id) === index;
+  });
   if (!incompleteAssets.length) return null;
 
   const sourceOperations = (Array.isArray(queue.ledgerOperations) ? queue.ledgerOperations : [])
