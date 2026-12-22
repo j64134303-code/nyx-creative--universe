@@ -275,7 +275,7 @@ test("Subway Escape recovery excludes a wrong-title default prototype from the s
       { studioId: "games", operation: "create_game", assetIds: ["wrong-prototype"] }
     ],
     knownAssets: [
-      { id: "subway-prototype", studio_id: "games", file_name: "Subway-Escape-Night-Shift-2d-prototype.html", metadata: { productionRunId: "run-subway", prototypeOnly: true, finishedGame: false } },
+      { id: "subway-prototype", studio_id: "games", file_name: "Subway-Escape-Night-Shift-2d-prototype.html", metadata: { productionRunId: "run-subway", prototypeOnly: true, finishedGame: false, studioExecutionId: "original-run-operation-1" } },
       { id: "wrong-prototype", studio_id: "games", file_name: "My-NYX-Game-2d-prototype.html", metadata: { productionRunId: "run-subway", prototypeOnly: true, finishedGame: false } }
     ]
   };
@@ -283,4 +283,5 @@ test("Subway Escape recovery excludes a wrong-title default prototype from the s
   assert.equal(recovery.parameters.title, "Subway Escape: Night Shift");
   assert.deepEqual(recovery.parameters.existingPrototypeAssetIds, ["subway-prototype"]);
   assert.deepEqual(recovery.parameters.upstreamAssetIds, ["subway-prototype"]);
+  assert.equal(recovery.parameters.existingGameInstanceId, "original-run-operation-1");
 });
