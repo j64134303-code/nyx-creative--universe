@@ -208,9 +208,12 @@ export function combineBooksStudioOperations(operations) {
   // must remain separate operations instead of disappearing inside write_book.
   const writing = new Set(["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript", "create_outline", "save_document", "save_asset"]);
   const books = source.filter(item => item?.studioId === "books" && writing.has(item.operation));
-  if (books.length < 2) return source;
+  const manuscriptOperations = books.filter(item =>
+    ["write_book", "write_chapter", "revise_manuscript", "edit_manuscript"].includes(item.operation)
+  );
+  if (books.length < 2 || manuscriptOperations.length === 0) return source;
 
-  const firstWriter = books.find(item => ["write_book", "write_chapter", "revise_manuscript", "edit_manuscript"].includes(item.operation)) || books[0];
+  const firstWriter = manuscriptOperations[0];
   const steps = books.map(item => ({
     operation: item.operation,
     parameters: item.parameters && typeof item.parameters === "object" ? item.parameters : {}
