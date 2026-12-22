@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { prepareStudioExecutionPlan } from "../src/studios/StudioExecutionPipeline.js";
+import { prepareStudioExecutionPlan, normalizeStudioOperationName } from "../src/studios/StudioExecutionPipeline.js";
 import { buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioRunReview, buildStudioAdaptivePlan } from "../src/studios/StudioExecutionSupervisor.js";
 
 const plan = (overrides = {}) => ({
@@ -274,4 +274,11 @@ test("supervisor treats an explicitly replaced failed stage as resolved only alo
   assert.equal(snapshot.verifiedComplete, true);
   assert.equal(snapshot.runReview.state, "verified_stages_complete");
   assert.equal(snapshot.blockers.length, 0);
+});
+
+
+test("Game Studio repairs planner run-test aliases before executor routing", () => {
+  assert.equal(normalizeStudioOperationName("games", "run_test"), "test_game");
+  assert.equal(normalizeStudioOperationName("games", "run_test_game"), "test_game");
+  assert.equal(normalizeStudioOperationName("games", "run_te_t"), "test_game");
 });
