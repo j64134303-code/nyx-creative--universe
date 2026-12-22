@@ -1139,3 +1139,13 @@ test("Books combined workflow passes the actual execution-plan validator", () =>
  assert.equal(prepared.operations[0].operation,"write_book");
  assert.equal(prepared.operations[0].parameters.combinedBooksWorkflow,true);
 });
+
+test("Research reports use the Research executor while generic documents use the shared document writer", () => {
+ const research = readFileSync(new URL("../src/studios/ResearchProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.ok(STUDIO_DOCUMENT_OPERATIONS.research.includes("create_document"));
+ assert.ok(!STUDIO_DOCUMENT_OPERATIONS.research.includes("create_research_report"));
+ assert.match(research, /"create_research_report"\]\s*\.includes\(item\.operation\)/);
+ assert.doesNotMatch(research, /"create_document"\]\s*\.includes\(item\.operation\)/);
+ assert.equal(getStudioExecutionRoute({ studioId: "research", operation: "create_research_report" }).component, "ResearchProductionWorkspace");
+ assert.equal(getStudioExecutionRoute({ studioId: "research", operation: "create_document" }).component, "StudioDocumentWorkspace");
+});
