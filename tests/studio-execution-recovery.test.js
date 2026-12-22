@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { buildStudioRecoveryQueue, hasCompleteExplicitStudioOutputSet, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun } from "../src/studios/StudioExecutionRecovery.js";
+import { buildStudioRecoveryQueue, hasCompleteExplicitStudioOutputSet, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun, inferRequestedProjectRunTitle } from "../src/studios/StudioExecutionRecovery.js";
 import { decideSafeStudioRetry } from "../src/studios/StudioExecutionSupervisor.js";
 
 function ledgerRow(studioId, operation, status, extra = {}) {
@@ -622,4 +622,19 @@ test("only a fully verified finished game can reconcile a failed or interrupted 
     ...completeAsset,
     metadata: { ...completeAsset.metadata, gameplayVerification: { ...gameplayVerification, flickeringLights: false } }
   }]), false);
+});
+
+
+test("named natural-language recovery resolves the saved production title without quoted-title syntax", () => {
+  const request = "Proceed with the earlier Subway Escape recovery. Continue the existing production run, upgrade the saved prototype, and complete the original game requirements. Do not create a duplicate production run.";
+  assert.equal(inferRequestedProjectRunTitle(request), "Subway Escape");
+  assert.equal(inferRequestedProjectRunTitle('Resume the existing "Subway Escape: Night Shift" production run'), "Subway Escape: Night Shift");
+  assert.equal(inferRequestedProjectRunTitle("Continue working on the game"), "");
+});
+
+test("named recovery searches saved projects despite a stale active project and refuses replacement creation", async () => {
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /if \(!projectForRequest \|\| namedRecovery\)/);
+  assert.match(workspace, /const requestedProjectRunTitle = inferRequestedProjectRunTitle\(finalCreatorMessage\)/);
+  assert.match(workspace, /No new project or production run was created/);
 });
