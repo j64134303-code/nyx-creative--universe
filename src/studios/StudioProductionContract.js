@@ -55,15 +55,18 @@ export function validateStudioArtifact(asset, expectedStudioId) {
   if (expectedStudioId && owner !== expectedStudioId) errors.push("owner_mismatch");
   const size = Number(asset.size_bytes ?? asset.sizeBytes ?? asset.size ?? 0);
   if (!Number.isFinite(size) || size <= 0) errors.push("empty_artifact");
-  const mime = String(asset.mime_type || asset.mimeType || "").toLowerCase().split(";")[0].trim();
+  const rawMime = String(asset.mime_type || asset.mimeType || "").toLowerCase().split(";")[0].trim();
+  const mime = rawMime === "audio/x-wav" ? "audio/wav" : rawMime;
   const deliverableType = inferDeliverableType(asset);
   if (!mime && !deliverableType) errors.push("missing_file_type");
   const contract = NYX_STUDIO_PRODUCTION_CONTRACTS[owner];
   if (!contract) errors.push("unknown_studio");
   if (contract && deliverableType && !contract.deliverables.includes(deliverableType)) errors.push("unsupported_deliverable_type");
+  if (contract && mime && !contract.formats.includes(mime)) errors.push("unsupported_file_format");
   const metadata = asset.metadata && typeof asset.metadata === "object" ? asset.metadata : {};
   if (metadata.handoffReady === false) errors.push("handoff_disabled");
   if (metadata.qualityStatus === "failed") errors.push("quality_verification_failed");
+  if (metadata.qualityStatus && !["verified", "reference_only"].includes(metadata.qualityStatus)) errors.push("quality_not_verified");
   if (metadata.rightsStatus === "blocked" || metadata.licenseStatus === "blocked") errors.push("rights_blocked");
   return {
     valid: errors.length === 0,
