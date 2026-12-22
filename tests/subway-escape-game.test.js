@@ -28,3 +28,16 @@ test("Subway Escape game runtime is independently callable", () => {
   assert.match(html, /Saved game restored/);
   assert.match(html, /Restart Level 1/);
 });
+
+test("separate Subway Escape game runs receive isolated save keys", () => {
+  const brief = "Subway Escape: Night Shift with an emergency exit.";
+  const first = createGameHtml({ title: "Subway Escape: Night Shift", brief, gameInstanceId: "run-alpha" });
+  const second = createGameHtml({ title: "Subway Escape: Night Shift", brief, gameInstanceId: "run-beta" });
+  assert.ok(first.includes('nyx.subway-escape-night-shift.level1.v1.run-alpha'));
+  assert.ok(second.includes('nyx.subway-escape-night-shift.level1.v1.run-beta'));
+  assert.notEqual(
+    first.match(/K="([^"]+)"/)?.[1],
+    second.match(/K="([^"]+)"/)?.[1],
+    "two saved games must never share the same local progress key"
+  );
+});
