@@ -2096,7 +2096,11 @@ export default function StudioWorkspace({
               if (!grouped.has(key)) grouped.set(key, []);
               grouped.get(key).push(row);
             }
-            const resolution = resolveRecoverableProjectRun([...grouped.values()], requestedTitle);
+            const conversationPreferredRuns = prioritizeRecoverableRunsForConversation(
+              [...grouped.values()],
+              activeConversationId
+            );
+            const resolution = resolveRecoverableProjectRun(conversationPreferredRuns, requestedTitle);
             if (resolution.status === "selected") {
               projectForRequest = resolution.candidate.projectId;
               pendingProjectId = projectForRequest;
