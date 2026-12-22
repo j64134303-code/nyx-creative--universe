@@ -11,7 +11,7 @@ test("Subway Escape builds its own playable Level 1 instead of a generic horror 
     creatorDirected: true
   });
   for (const feature of [
-    "PLATFORM 1", "SERVICE BATON", "BRASS KEY", "EMERGENCY EXIT",
+    "PLATFORM 1", "SERVICE BATON", "BRASS KEY", "EMERGENCY EXIT", "LOCKED · KEY REQUIRED", "dark tunnels", "flicker",
     "GUARD · ALERT", "BATON / ATTACK", "INTERACT", "RESTART",
     "nyx.subway-escape-night-shift.level1.v1", "localStorage",
     "data-move", "Objective:", "YOU ESCAPED"
@@ -40,4 +40,19 @@ test("separate Subway Escape game runs receive isolated save keys", () => {
     second.match(/K="([^"]+)"/)?.[1],
     "two saved games must never share the same local progress key"
   );
+});
+
+
+test("Subway Escape presents an abandoned station, dark tunnels and flickering lights", () => {
+  const html = createSubwayEscapeGameHtml();
+  assert.match(html, /Deep, unlit tunnel mouths/);
+  assert.match(html, /function draw\(\)/);
+  assert.match(html, /createRadialGradient/);
+  assert.match(html, /LOCKED · KEY REQUIRED/);
+  assert.match(html, /const chaseSpeed=d<120\?2\.05:1\.65/);
+});
+
+test("Subway Escape recovery keeps the existing progress namespace", () => {
+  const html = createSubwayEscapeGameHtml({ gameInstanceId: "original-run-operation-1" });
+  assert.match(html, /nyx\.subway-escape-night-shift\.level1\.v1\.original-run-operation-1/);
 });
