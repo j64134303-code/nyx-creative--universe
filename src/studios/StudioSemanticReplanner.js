@@ -52,12 +52,6 @@ export function buildStudioSemanticReplanRequest(queue = {}) {
     heldForReconciliation: blockedKeys.has(operationKey(operation))
   }));
 
-    stage: operationKey(operation),
-    status: String(operation?.ledgerState?.status || "planned"),
-    error: String(operation?.ledgerState?.error_message || operation?.ledgerState?.error_code || "").slice(0, 240),
-    assetIds: Array.isArray(operation?.ledgerState?.asset_ids) ? operation.ledgerState.asset_ids : [],
-    heldForReconciliation: blockedKeys.has(operationKey(operation))
-  }));
   const referencedAssetIds = new Set(statuses.flatMap(item => item.assetIds));
   const assets = [...(queue.savedAssets || []), ...(queue.knownAssets || [])]
     .filter((asset, index, all) => asset?.id && referencedAssetIds.has(asset.id) && all.findIndex(item => item.id === asset.id) === index)
