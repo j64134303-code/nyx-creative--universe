@@ -1,16 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { createGameHtml } from "../src/studios/GameStudioEngine.js";
+import { createGameHtml, GAME_MODES } from "../src/studios/GameStudioEngine.js";
 import { createInstructionDrivenGameHtml } from "../src/studios/GameInstructionRuntime.js";
 import { createSubwayEscapeGameHtml } from "../src/studios/SubwayEscapeGame.js";
 import { createGame3DHtml } from "../src/studios/Game3DEngine.js";
 
 const cases = [
-  ["standard top-down", () => createGameHtml({ title: "Smoke: Top Down", mode: "topdown" })],
-  ["platformer", () => createGameHtml({ title: "Smoke: Platformer", mode: "platformer" })],
-  ["shooter", () => createGameHtml({ title: "Smoke: Shooter", mode: "shooter" })],
-  ["specialized stealth", () => createGameHtml({ title: "Smoke: Stealth", mode: "stealth" })],
+  ...GAME_MODES.map(({ id }) => [`built-in mode: ${id}`, () => createGameHtml({ title: `Smoke: ${id}`, mode: id })]),
   ["creator-directed brief", () => createInstructionDrivenGameHtml({
     title: "Smoke: Creator Directed",
     brief: "Explore a ruined station, collect the access key, avoid the guard and reach the exit.",
@@ -28,7 +25,8 @@ test("generated 2D games execute in Chromium at desktop and mobile sizes", async
   try {
     for (const [name, build] of cases) {
       const html = build();
-      const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      for (const viewport of [{ width: 390, height: 844, isMobile: true, hasTouch: true }, { width: 1280, height: 800, isMobile: false, hasTouch: false }]) {
+      const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.isMobile, hasTouch: viewport.hasTouch });
       const pageErrors = [];
       page.on("pageerror", error => pageErrors.push(error.message));
       await page.setContent(html, { waitUntil: "load" });
@@ -50,6 +48,7 @@ test("generated 2D games execute in Chromium at desktop and mobile sizes", async
       const controls = await page.locator("button").count();
       assert.ok(controls > 0, name + ": no usable controls rendered");
       await page.close();
+      }
     }
   } finally {
     await browser.close();
