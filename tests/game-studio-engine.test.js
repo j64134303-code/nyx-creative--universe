@@ -9,6 +9,7 @@ import { createGameHtml, buildGameFile, GAME_MODES, resolveGameEngineMode } from
 import { createSolvablePuzzleTiles } from "../src/studios/GameGenrePlayableEngines.js";
 import { createGameSimulation } from "../src/studios/GameAdvancedSystems.js";
 import { createGameRuntime, buildGameRuntimeScript } from "../src/studios/GameRuntimeSystems.js";
+import { generateWorldChunk } from "../src/studios/GameWorldGeneration.js";
 
 test("sliding puzzle shuffles only through legal moves, so every generated board is solvable", () => {
   const samples = [0, 0.17, 0.33, 0.51, 0.72, 0.94];
@@ -478,4 +479,14 @@ test("creator-directed horror, police and unknown experimental genres use the cr
   const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
   assert.doesNotThrow(()=>new Function(script),"creator-directed genre runtime must parse");
  }
+});
+
+test("3D terrain renderer keeps GPU cache separate from immutable generated world chunks", () => {
+  const chunk = generateWorldChunk({ chunkX: 0, chunkZ: 0, size: 16 });
+  assert.equal(Object.isFrozen(chunk), true, "world-generation data remains immutable");
+  assert.equal(chunk.cells.length, 256);
+  const html = createGame3DHtml({ title: "Immutable Terrain Cache" });
+  assert.match(html, /chunk=\{\.\.\.runtime\.generateWorldChunk\(\{chunkX,chunkZ,size:chunkSize\}\),renderMeshes:\{\}\}/,
+    "renderer must wrap generated data before attaching mutable GPU mesh buffers");
+  assert.match(html, /chunk\.renderMeshes\[key\]/);
 });
