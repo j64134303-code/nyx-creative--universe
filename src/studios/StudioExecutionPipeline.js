@@ -172,6 +172,22 @@ export function normalizeStudioOperationDependencies(operations) {
       }
     }
 
+    // Character animation must wait for a verified identity reference. If the
+    // creator did not explicitly select an existing character asset, require
+    // Character Studio to create and verify one in this same production run.
+    if (operation.studioId === "animation" && operation.operation === "create_animation") {
+      const parameters = operation.parameters || {};
+      const requiresIdentity = parameters.requiresCharacterAnimation === true || parameters.useCharacterReference === true;
+      const hasExplicitReference = Boolean(parameters.characterAssetId || parameters.referenceAssetId ||
+        (Array.isArray(parameters.referenceAssetIds) && parameters.referenceAssetIds.length));
+      if (requiresIdentity && !hasExplicitReference) {
+        if (!hasOperation("characters", ["generate_character"])) {
+          throw new Error("Character animation requires a verified identity reference. Add a Characters Studio generate_character operation or explicitly select an approved character asset.");
+        }
+        required.push("characters:generate_character");
+      }
+    }
+
     // A chat planner may describe the tracks in mix_audio.parameters without
     // declaring their producer edges. Infer those edges from the operations
     // actually present in this run. They are optional for failure isolation,
