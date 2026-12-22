@@ -657,11 +657,19 @@ export default function StudioWorkspace({
         const specialistOutputAssets = [
           ...(queue.savedAssets || []),
           ...(queue.knownAssets || []).filter(asset => (queue.characterAssetIds || []).includes(asset.id))
-        ].filter((asset, index, all) => asset?.id && all.findIndex(item => item.id === asset.id) === index);
+        ].filter((asset, index, all) =>
+          asset?.id &&
+          asset.metadata?.handoffReady === true &&
+          asset.metadata?.qualityStatus === "verified" &&
+          asset.metadata?.artifactValidation?.valid !== false &&
+          all.findIndex(item => item.id === asset.id) === index
+        );
         let generatedVisualAssets = specialistOutputAssets.filter(asset =>
           ["image", "video"].includes(asset.asset_type) &&
           asset.studio_id !== "film" &&
-          asset.metadata?.handoffReady !== false &&
+          asset.metadata?.handoffReady === true &&
+          asset.metadata?.qualityStatus === "verified" &&
+          asset.metadata?.artifactValidation?.valid !== false &&
           Boolean(asset.signedUrl) &&
           asset.id
         );
@@ -677,7 +685,9 @@ export default function StudioWorkspace({
         const allSpecialistAudioAssets = specialistOutputAssets.filter(asset =>
           asset.asset_type === "audio" &&
           asset.studio_id !== "film" &&
-          asset.metadata?.handoffReady !== false &&
+          asset.metadata?.handoffReady === true &&
+          asset.metadata?.qualityStatus === "verified" &&
+          asset.metadata?.artifactValidation?.valid !== false &&
           Boolean(asset.signedUrl) &&
           asset.id
         );
