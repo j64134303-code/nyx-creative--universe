@@ -11,6 +11,9 @@ test("Book operations wait for the selected project's manuscript restore to fini
 
 test("write_chapter appends to the restored manuscript instead of replacing earlier chapters", async () => {
  const source = await readFile(new URL("../src/studios/BookProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(source, /const requestedBookOperations = Array\.isArray\(params\.requestedOperations\)/);
+ assert.match(source, /operationName === "write_book" && hasChapterRequest/);
+ assert.match(source, /operationName === "write_book" && hasFormatRequest/);
  assert.match(source, /const isAppendChapter = operationName === "write_chapter"/);
  assert.match(source, /chapters: \[/);
  assert.match(source, /\.\.\.existingChapters/);
