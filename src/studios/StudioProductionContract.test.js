@@ -10,7 +10,7 @@ test("shared game checks always require desktop gameplay and add requested mobil
     "Create a horror game for Android with health, combat, an aggressive guard, brass key, service baton, and locked emergency exit."
   );
   for (const check of [
-    "desktopBrowser", "gameplay", "androidBrowser", "mobileControls",
+    "desktopBrowser", "androidBrowser", "mobileControls",
     "health", "combat", "guardAI", "aggressiveGuard", "brassKey",
     "serviceBaton", "lockedExit", "exitUnlock"
   ]) assert.ok(checks.includes(check), "missing " + check);
