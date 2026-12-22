@@ -97,6 +97,15 @@ test("a succeeded saved game prototype recovers into test_game without rebuildin
   assert.equal(queue.operations.some(item => item.operation === "test_game"), true);
   assert.equal(queue.operations.find(item => item.operation === "test_game").parameters.existingGameAssetId, "game-prototype");
   assert.equal(queue.savedAssets.some(item => item.id === "game-prototype"), true);
+  const legacyRowWithoutAssetIds = { ...row, asset_ids: [] };
+  const legacyQueue = buildStudioRecoveryQueue({
+    rows: [legacyRowWithoutAssetIds],
+    assets: [prototype],
+    projectId: "project-1",
+    conversationId: "conversation-1"
+  });
+  assert.equal(legacyQueue.operations.some(item => item.operation === "test_game"), true);
+  assert.equal(legacyQueue.operations.find(item => item.operation === "test_game").parameters.existingGameAssetId, "game-prototype");
 });
 
 
