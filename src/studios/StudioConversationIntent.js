@@ -73,7 +73,7 @@ export function resolveDeterministicConversationContinuation({
   const latestAssistantText = String([...entries].reverse().find(item => item?.role === "assistant")?.content || "");
   const assistantAskedForPaidApproval =
     activeWorkflow.hasPendingPaidApproval === true &&
-    /\\b(?:approve|approval|authorize|authorization|estimate|cost|price|paid generation)\\b/i.test(latestAssistantText);
+    /\b(?:approve|approval|authorize|authorization|estimate|cost|price|paid generation)\b/i.test(latestAssistantText);
   const explicitPaidApproval =
     assistantAskedForPaidApproval &&
     /^(?:approve|approved|i approve(?: the estimate)?|yes(?:,)? approve(?: it| the estimate)?|yes(?:,)? go ahead|yes(?:,)? please proceed|go ahead with (?:the )?(?:paid )?(?:generation|render|video)|proceed with (?:the )?(?:paid )?(?:generation|render|video))$/i.test(normalized);
