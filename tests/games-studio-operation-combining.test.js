@@ -14,17 +14,19 @@ test("Games Studio folds game, level and mechanics stages into one workspace ope
   ];
 
   const result = combineGamesStudioOperations(input);
-  assert.equal(result.filter(item => item.studioId === "games").length, 1);
-  const game = result.find(item => item.studioId === "games");
+  assert.equal(result.filter(item => item.studioId === "games").length, 2);
+  const concept = result.find(item => item.operation === "create_document");
+  const game = result.find(item => item.operation === "create_game");
+  assert.ok(concept, "the written concept must retain its own document executor");
   assert.equal(game.operation, "create_game");
   assert.equal(game.parameters.title, "Subway Escape: Night Shift");
   assert.equal(game.parameters.levelTitle, "Night Shift");
   assert.deepEqual(game.parameters.mechanics, ["combat", "health", "key and exit"]);
   assert.equal(game.parameters.combinedGameWorkflow, true);
   assert.deepEqual(game.parameters.requestedOperations.map(item => item.operation), [
-    "create_document", "create_level", "create_game", "implement_mechanics", "test_game"
+    "create_level", "create_game", "implement_mechanics", "test_game"
   ]);
-  assert.equal(game.parameters.requestedOperations[4].parameters.manualPlaytest, true);
+  assert.equal(game.parameters.requestedOperations[3].parameters.manualPlaytest, true);
   assert.deepEqual(game.dependsOn, []);
   assert.equal(result.find(item => item.studioId === "audio").operation, "create_sound_effect");
 });
