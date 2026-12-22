@@ -3118,7 +3118,7 @@ export default function StudioWorkspace({
                     : " Character Studio saved a local concept reference only. It is not an AI-generated or verified character identity, so it will not be handed to Animation and this Character stage remains incomplete."),
               characterCreated: characterOperationCompleted,
               characterIdentityVerified: verifiedIdentity,
-              characterReferenceOnly: !verifiedIdentity,
+              characterReferenceOnly: parameters.imageMode !== "creative" && !verifiedIdentity,
               characterAssetId: generatedCharacter.id
             };
           } catch (characterError) {
