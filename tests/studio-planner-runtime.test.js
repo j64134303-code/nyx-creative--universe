@@ -27,7 +27,7 @@ test("planner preflight maps continue_production to the connected Games recovery
     operations: [{ studioId: "games", operation: "continue_production", parameters: { productionRunId: "existing-run", originalBrief: "Subway Escape: Night Shift" }, dependsOn: [] }]
   });
   assert.equal(prepared.operations[0].operation, "create_game");
-  assert.equal(prepared.preflight.checkedRoutes[0].component, "GameProductionWorkspace");
+  assert.equal(prepared.preflight.checkedRoutes[0].executionMode, "html5-game-build");
 });
 
 test("planner preflight rejects an operation without a connected engine before dispatch", () => {
