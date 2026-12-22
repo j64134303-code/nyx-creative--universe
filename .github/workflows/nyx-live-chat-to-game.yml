@@ -1,0 +1,35 @@
+name: NYX Live Chat-to-Game Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nyx-live-chat-to-game-test
+  cancel-in-progress: false
+
+jobs:
+  live-chat-to-game:
+    name: Real creator chat intake and Game Production handoff
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install application and browser dependencies
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-package-lock --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Build production frontend
+        run: npm run build
+      - name: Exercise the real NYX chat and Game Production workspace
+        env:
+          NYX_E2E_APP_URL: https://nyx-creative--universe.pages.dev
+        run: node --test --test-concurrency=1 tests/live-chat-to-game-production.mjs
