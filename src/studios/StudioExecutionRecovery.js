@@ -1,7 +1,7 @@
 import { orderStudioOperations, normalizeStudioOperationName } from "./StudioExecutionPipeline.js";
 import { getInterruptedStudioDisposition } from "./StudioExecutionSupervisor.js";
 import { createCreatorSampleReview, shouldRequireCreatorSampleReview } from "./StudioReviewCheckpoint.js";
-import { getRequiredGameVerificationChecks } from "./StudioProductionContract.js";
+import { getRequiredGameVerificationChecks, validateGameCompletionEvidence } from "./StudioProductionContract.js";
 
 const DEFAULT_STUDIO_ORDER = [
   "research", "characters", "books", "voice", "music", "audio",
@@ -177,16 +177,7 @@ export function hasCompleteExplicitStudioOutputSet(row, assets) {
           ? gameplay.requiredChecks.filter(check => typeof check === "string" && check.trim())
           : [])
       ]);
-      return metadata.deliverableType === "playable-html5-game" &&
-        metadata.finishedGame === true &&
-        metadata.prototypeOnly !== true &&
-        metadata.qualityStatus === "verified" &&
-        metadata.handoffReady === true &&
-        metadata.artifactValidation?.valid === true &&
-        gameplay.passed === true &&
-        requiredChecks.size > 0 &&
-        [...requiredChecks].every(check => gameplay[check] === true) &&
-        Boolean(asset.signedUrl);
+      return requiredChecks.size > 0 && validateGameCompletionEvidence(asset, brief).valid;
     });
     return completeGameEvidence;
   }
