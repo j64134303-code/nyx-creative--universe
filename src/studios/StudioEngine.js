@@ -4,6 +4,7 @@ import {
   getStudio,
   getStudioCollaborators
 } from "./StudioRegistry";
+import { NYX_EXECUTION_FUNCTION } from "./StudioProductionContract.js";
 
 export async function listUserProjects() {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -332,7 +333,7 @@ STUDIO RULES:
   }
 
   const { data, error } = await supabase.functions.invoke(
-    "nyx-core",
+    NYX_EXECUTION_FUNCTION,
     {
       body: {
         // Keep the creator's actual message separate.
