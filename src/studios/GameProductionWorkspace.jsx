@@ -150,11 +150,16 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
      const productionRunId=String(execution.productionRunId||"");
      if(!productionRunId)throw new Error("NYX cannot safely test a game without its production-run identity. No other saved game was substituted.");
      const assets=await listProjectAssets({projectId,studioId:"games"});
-     const savedGame=assets.filter(asset=>asset.asset_type==="document"&&
+     const savedCandidates=assets.filter(asset=>asset.asset_type==="document"&&
        String(asset.metadata?.productionRunId||"")===productionRunId&&
-       (asset.metadata?.deliverableType==="playable-html5-game"||asset.metadata?.deliverableType==="playable-html5-2d-prototype"||asset.metadata?.deliverableType==="playable-html5-3d-prototype"||asset.metadata?.deliverableType==="playable-html5-adaptation-prototype"))
-      .sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))[0];
-     if(!savedGame)throw new Error("No verified playable game for this production run was found in Project Files. NYX will not test a different game's file.");
+       (asset.metadata?.deliverableType==="playable-html5-game"||asset.metadata?.deliverableType==="playable-html5-2d-prototype"||asset.metadata?.deliverableType==="playable-html5-3d-prototype"||asset.metadata?.deliverableType==="playable-html5-adaptation-prototype"));
+     const requestedAssetId=String(p.existingGameAssetId||"");
+     const savedGame=requestedAssetId
+       ? savedCandidates.find(asset=>String(asset.id)===requestedAssetId)
+       : savedCandidates.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))[0];
+     if(!savedGame)throw new Error(requestedAssetId
+       ? "The exact saved game selected for recovery is no longer available. NYX will not substitute a different game."
+       : "No verified playable game for this production run was found in Project Files. NYX will not test a different game's file.");
      const source=await loadSavedGameHtml(savedGame);
      const savedName=String(savedGame.file_name||title);
      setTitle(savedName.toLowerCase().endsWith(".html")?savedName.slice(0,-5):savedName);
