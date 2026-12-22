@@ -59,8 +59,12 @@ function localCharacterReference({ projectId, characterName, prompt, characterBi
 
 export async function generateCharacterReference({ projectId, characterName, prompt, characterBible = {}, referenceAssetIds = [], imageMode = "character-reference", width = 448, height = 448 }) {
   if (!projectId) throw new Error("Select a saved NYX project before creating a character.");
+  const suppliedCanon = characterBible && typeof characterBible === "object" && !Array.isArray(characterBible) ? characterBible : {};
+  const canonManifest = Object.keys(suppliedCanon).length
+    ? suppliedCanon
+    : { description: String(prompt || "").slice(0, 5000), visualDescription: String(prompt || "").slice(0, 5000) };
   const { data, error } = await supabase.functions.invoke("nyx-core", {
-    body: { action: "character_generate_image", projectId, characterName, prompt, characterBible, referenceAssetIds, imageMode, width, height }
+    body: { action: "character_generate_image", projectId, characterName, prompt, characterBible: canonManifest, referenceAssetIds, imageMode, width, height }
   });
   if (error) {
     let detail = error.message || "NYX could not generate the character reference.";
@@ -76,7 +80,7 @@ export async function generateCharacterReference({ projectId, characterName, pro
     }
     detail = String(detail).replace(/Bearer\s+\S+/gi, "Bearer [redacted]").slice(0, 500);
     if (imageMode !== "creative" && /HTTP\s+401|HTTP\s+403|authentication|unauthori[sz]ed|not configured/i.test(detail)) {
-      return localCharacterReference({ projectId, characterName, prompt, characterBible });
+      return localCharacterReference({ projectId, characterName, prompt, characterBible: canonManifest });
     }
     throw new Error(detail);
   }
