@@ -1045,7 +1045,9 @@ export default function StudioWorkspace({
     let savedArtifacts = [];
     if (queue) {
       savedArtifacts = (queue.savedAssets || []).filter(asset =>
-        asset.studio_id === result.studioId && asset.id &&
+        asset.studio_id === result.studioId &&
+        asset.metadata?.studioExecutionId === active.executionId &&
+        asset.id &&
         asset.metadata?.artifactValidation?.valid !== false
       );
       // Verification-only operations (for example reopening a previously saved
@@ -1241,7 +1243,7 @@ export default function StudioWorkspace({
   async function handleStudioOperationFailed(result) {
     const active = activeStudioOperationRef.current;
     if (!active || active.studioId !== result?.studioId || active.operation !== result?.operation ||
-        (result?.executionId && active.executionId !== result.executionId)) return;
+        !result?.executionId || active.executionId !== result.executionId) return;
     clearStudioExecutionTimeout();
     activeStudioOperationRef.current = null;
     const failureEvidence = normalizeStudioFailureEvidence({
