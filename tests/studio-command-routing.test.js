@@ -1187,4 +1187,7 @@ test("shared studio queues persist only the first runnable stage before dispatch
  assert.match(dispatch,/sourceOperation\.needsLedgerInsert = false/);
  assert.match(workspace,/const snapshotOperation = \(activeQueue\.ledgerOperations \|\| \[\]\)\.find/);
  assert.doesNotMatch(workspace,/Promise\.all\(\(activeQueue\.ledgerOperations \|\| \[\]\)\.map/);
+ const replanStart=workspace.indexOf("const newLedgerOperations = mergedRecovery.operations.map");
+ const replanEnd=workspace.indexOf("const supersededKeys",replanStart);
+ assert.match(workspace.slice(replanStart,replanEnd),/needsLedgerInsert: true/);
 });
