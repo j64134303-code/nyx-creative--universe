@@ -1,6 +1,6 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation, combineBooksStudioOperations } from "./studio-operation-registry.js";
+import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
@@ -6640,8 +6640,10 @@ function normalizePlannerStudioAssignments(plan: Record<string, unknown>): void 
     const owner = resolvePlannerOperationOwner(studioId, rawOperation, isPlainObject(operation.parameters) ? operation.parameters : {});
     return { ...operation, studioId: owner.studioId || studioId, operation: owner.operation || rawOperation };
   });
-  // The Books workspace accepts one combined manuscript workflow per run.
+  // Books and Games each have one primary workspace per production plan.
+  // Fold same-studio sub-operations into a single combined work order.
   operations = combineBooksStudioOperations(operations);
+  operations = combineGamesStudioOperations(operations);
   plan.operations = operations;
 
   const operationStudios = [...new Set(operations
