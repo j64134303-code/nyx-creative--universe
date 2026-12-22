@@ -4,9 +4,9 @@
 
 The production application has one planner/orchestrator endpoint: the authenticated Supabase Edge Function `nyx-core`.
 
-The `nyx-brain` implementation on the historical `rebuild/nyx-intelligence-core` branch is not part of the production request path. Its separate run/operation/deliverable tables and adapter scheduler are not interchangeable with the production studio ledger. The deployment workflow for that parallel path has been retired. Do not route creator requests to it or enable its execution flag as a shortcut.
+The `nyx-brain` implementation on the historical `rebuild/nyx-intelligence-core` branch was a separate planner and scheduler. Its run/operation/deliverable tables are not interchangeable with the production studio ledger. Its deployment workflow has been retired, and the function entrypoint is now a 410 retirement response that directs old callers to `nyx-core`; it cannot create runs or execute work.
 
-The deployed legacy `nyx-brain` function and its historical tables are intentionally left untouched for now. They must not be deleted until their environment configuration, retained data, and any external callers have been audited and migrated safely.
+The historical `nyx_brain_*` tables and their records are preserved. Do not drop them until retained data and any external references have been audited and migrated safely.
 
 ## One creator request
 
