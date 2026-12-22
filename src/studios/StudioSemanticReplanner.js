@@ -7,6 +7,20 @@ function operationKey(operation) {
   return String(operation?.studioId || "") + ":" + normalizeStudioOperationName(operation?.studioId, operation?.operation);
 }
 
+function stageExecutionId(operation) {
+  return String(operation?.ledgerExecutionId || operation?.executionId || operation?.stageId || operation?.id || "").trim();
+}
+
+function isVerifiedStage(operation) {
+  return operation?.ledgerState?.status === "succeeded" && operation?.ledgerState?.handoff_ready === true;
+}
+
+function addToMapList(map, key, value) {
+  const entries = map.get(key) || [];
+  entries.push(value);
+  map.set(key, entries);
+}
+
 function normalizeDependency(dependency) {
   const value = String(dependency || "").trim();
   const separator = value.indexOf(":");
@@ -124,6 +138,7 @@ export function buildStudioSemanticReplanRequest(queue = {}) {
     .slice(-50);
   const statuses = selectedLedger.map(({ operation }) => ({
     stage: operationKey(operation),
+    executionId: stageExecutionId(operation) || null,
     status: String(operation?.ledgerState?.status || "planned"),
     error: String(operation?.ledgerState?.error_message || operation?.ledgerState?.error_code || "").slice(0, 160),
     assetIds: (Array.isArray(operation?.ledgerState?.asset_ids) ? operation.ledgerState.asset_ids : []).slice(0, 6),
@@ -206,12 +221,18 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
   const ledgerOperations = Array.isArray(queue.ledgerOperations) && queue.ledgerOperations.length
     ? queue.ledgerOperations : operations;
   const knownOperations = ledgerOperations;
-  const verifiedKeys = new Set(knownOperations
-    .filter(operation => operation?.ledgerState?.status === "succeeded" && operation?.ledgerState?.handoff_ready === true)
-    .map(operationKey));
-  const failedByKey = new Map(knownOperations
-    .filter(operation => ["failed", "skipped"].includes(operation?.ledgerState?.status))
-    .map(operation => [operationKey(operation), operation]));
+  const verifiedByKey = new Map();
+  const failedByKey = new Map();
+  for (const operation of knownOperations) {
+    const key = operationKey(operation);
+    if (isVerifiedStage(operation)) addToMapList(verifiedByKey, key, operation);
+    if (["failed", "skipped"].includes(operation?.ledgerState?.status)) addToMapList(failedByKey, key, operation);
+  }
+  const failedByExecutionId = new Map();
+  for (const operation of knownOperations) {
+    const id = stageExecutionId(operation);
+    if (id && ["failed", "skipped"].includes(operation?.ledgerState?.status)) failedByExecutionId.set(id, operation);
+  }
   const plannerCandidates = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
   const hasUsableGameBuild = plannerCandidates.some(item => item?.studioId === "games" &&
     GAME_BUILD_OPERATIONS.has(normalizeStudioOperationName("games", item.operation)) &&
@@ -263,6 +284,7 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
   const accepted = [];
   const rejected = [];
   const supersededKeys = new Set();
+  const supersededExecutionIds = new Set();
   const seen = new Set();
   const maxOperations = Math.max(1, Math.min(64, Number(options.maxOperations) || 64));
   for (const rawCandidate of candidates) {
@@ -288,49 +310,95 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
       rejected.push({ key, reason: "handled_by_dedicated_production_path" });
       continue;
     }
-    if (verifiedKeys.has(key)) {
+
+    const candidateReplacementId = String(candidate.replacesExecutionId || "").trim();
+    let replaces = normalizeDependency(candidate.replaces);
+    let replacementTarget = null;
+    if (candidateReplacementId) {
+      replacementTarget = failedByExecutionId.get(candidateReplacementId) || null;
+      if (!replacementTarget) {
+        rejected.push({ key, reason: "replacement_execution_id_not_a_failed_stage", replacesExecutionId: candidateReplacementId });
+        continue;
+      }
+      const targetKey = operationKey(replacementTarget);
+      if (replaces && replaces !== targetKey) {
+        rejected.push({ key, reason: "replacement_key_execution_id_mismatch", replaces, replacesExecutionId: candidateReplacementId });
+        continue;
+      }
+      replaces = targetKey;
+    } else if (replaces) {
+      const matchingFailures = failedByKey.get(replaces) || [];
+      if (matchingFailures.length > 1) {
+        rejected.push({ key, reason: "ambiguous_replacement_stage_requires_execution_id", replaces, failedExecutionIds: matchingFailures.map(stageExecutionId).filter(Boolean) });
+        continue;
+      }
+      replacementTarget = matchingFailures[0] || null;
+    }
+
+    const sameOperationFailures = failedByKey.get(key) || [];
+    if (!replacementTarget && sameOperationFailures.length > 1) {
+      rejected.push({ key, reason: "ambiguous_failed_stage_requires_execution_id", failedExecutionIds: sameOperationFailures.map(stageExecutionId).filter(Boolean) });
+      continue;
+    }
+    if (!replacementTarget && sameOperationFailures.length === 1) {
+      replacementTarget = sameOperationFailures[0];
+      replaces = key;
+    }
+
+    if (!replacementTarget && (verifiedByKey.get(key) || []).some(previous =>
+      JSON.stringify(previous.parameters || {}) === JSON.stringify(candidate.parameters || {})
+    )) {
       rejected.push({ key, reason: "already_verified_do_not_repeat" });
       continue;
     }
-    if (seen.has(key)) {
-      rejected.push({ key, reason: "duplicate_replan_operation" });
+
+    if (replacementTarget && JSON.stringify(replacementTarget.parameters || {}) === JSON.stringify(candidate.parameters || {})) {
+      rejected.push({ key, reason: "failed_operation_repeated_without_change", replacesExecutionId: stageExecutionId(replacementTarget) || null });
       continue;
     }
-    const previousFailure = failedByKey.get(key);
-    if (previousFailure && JSON.stringify(previousFailure.parameters || {}) === JSON.stringify(candidate.parameters || {})) {
-      rejected.push({ key, reason: "failed_operation_repeated_without_change" });
+
+    if (sameOperationFailures.length && replacementTarget && !sameOperationFailures.includes(replacementTarget)) {
+      rejected.push({ key, reason: "replacement_must_reference_failed_stage", failedExecutionIds: sameOperationFailures.map(stageExecutionId).filter(Boolean) });
       continue;
     }
-    let replaces = normalizeDependency(candidate.replaces);
-    if (candidate.studioId === "games" && GAME_BUILD_OPERATIONS.has(candidate.operation) && !replaces) {
-      replaces = [...failedByKey.keys()].find(value => GAME_BUILD_KEYS.has(value)) || "";
-    }
-    if (replaces && !failedByKey.has(replaces)) {
-      rejected.push({ key, reason: "replacement_reference_not_a_failed_stage" });
-      continue;
-    }
-    const replacesGameWorkspaceStage = candidate.studioId === "games" &&
-      GAME_BUILD_OPERATIONS.has(candidate.operation) && GAME_BUILD_KEYS.has(replaces) && failedByKey.has(replaces);
-    if (previousFailure && replaces !== key && !replacesGameWorkspaceStage) {
-      rejected.push({ key, reason: "replacement_must_reference_failed_stage" });
-      continue;
-    }
-    if (replaces) {
-      supersededKeys.add(replaces);
-      // Game Studio's create_game and create_level operations are two planner
-      // names for the same primary HTML build workspace. If both were failed
-      // in this run, one corrected replacement build supersedes both; running
-      // both would generate duplicate copies of the same game.
-      if (candidate.studioId === "games" &&
-          GAME_BUILD_OPERATIONS.has(candidate.operation) && GAME_BUILD_KEYS.has(replaces)) {
+
+    const gameBuildRecovery = candidate.studioId === "games" &&
+      GAME_BUILD_OPERATIONS.has(candidate.operation) &&
+      GAME_BUILD_KEYS.has(replaces) &&
+      replacementTarget;
+    if (replacementTarget) {
+      const targetId = stageExecutionId(replacementTarget);
+      if (targetId) supersededExecutionIds.add(targetId);
+      supersededKeys.add(operationKey(replacementTarget));
+      // A single Game workspace may have legacy create_game/create_level aliases.
+      // Preserve the legacy coalescing only when each alias identifies one
+      // failed stage; repeated stages must be replaced individually by ID.
+      if (gameBuildRecovery && !candidateReplacementId) {
         for (const alias of GAME_BUILD_KEYS) {
-          if (failedByKey.has(alias)) supersededKeys.add(alias);
+          const aliasFailures = failedByKey.get(alias) || [];
+          if (aliasFailures.length === 1) {
+            supersededKeys.add(alias);
+            const aliasId = stageExecutionId(aliasFailures[0]);
+            if (aliasId) supersededExecutionIds.add(aliasId);
+          }
         }
       }
     }
-    seen.add(key);
+
+    const candidateIdentity = candidateReplacementId
+      ? key + "->" + candidateReplacementId
+      : String(candidate.stageId || candidate.id || key);
+    if (seen.has(candidateIdentity)) {
+      rejected.push({ key, reason: "duplicate_replan_operation" });
+      continue;
+    }
+    seen.add(candidateIdentity);
     accepted.push({
       ...candidate,
+      ...(replacementTarget ? {
+        replaces: operationKey(replacementTarget),
+        ...(stageExecutionId(replacementTarget) ? { replacesExecutionId: stageExecutionId(replacementTarget) } : {})
+      } : {}),
       parameters: { ...candidate.parameters },
       dependsOn: Array.isArray(candidate.dependsOn) ? candidate.dependsOn.map(normalizeDependency) : [],
       optionalDependsOn: Array.isArray(candidate.optionalDependsOn) ? [...candidate.optionalDependsOn] : []
@@ -339,7 +407,8 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
   }
 
   // Dependencies already satisfied by verified work need not be re-run.
-  // Dependencies on failed stages are rejected rather than silently bypassed.
+  // A logical dependency is satisfied only when every matching producer stage
+  // is verified; one successful sibling cannot hide a failed sibling.
   const acceptedKeys = new Set(accepted.map(operationKey));
   const normalized = accepted.map(operation => {
     const dependsOn = [];
@@ -347,7 +416,7 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
     for (const dependency of operation.dependsOn) {
       const value = String(dependency || "");
       const matching = knownOperations.filter(item => operationKey(item) === value || item.studioId === value);
-      if (!matching.length || matching.every(item => verifiedKeys.has(operationKey(item)))) continue;
+      if (!matching.length || matching.every(isVerifiedStage)) continue;
       if (matching.some(item => ["failed", "skipped"].includes(item.ledgerState?.status))) {
         blocked = true;
         break;
@@ -364,9 +433,16 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
     return {
       operations: [],
       supersededKeys: [],
+      supersededExecutionIds: [],
       rejected: [...rejected, ...normalized.map(item => ({ key: operationKey(item), reason: "dependency_order_invalid" }))],
       error: String(error?.message || error).slice(0, 300)
     };
   }
-  return { operations: ordered, supersededKeys: [...supersededKeys], rejected, error: null };
+  return {
+    operations: ordered,
+    supersededKeys: [...supersededKeys],
+    supersededExecutionIds: [...supersededExecutionIds],
+    rejected,
+    error: null
+  };
 }
