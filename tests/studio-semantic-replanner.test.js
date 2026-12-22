@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan } from "../src/studios/StudioSemanticReplanner.js";
+import { buildDeterministicGameRecoveryOperation, buildStudioSemanticReplanRequest, mergeStudioSemanticReplan } from "../src/studios/StudioSemanticReplanner.js";
 
 test("semantic recovery preserves the original creator brief and uses actual saved asset evidence", () => {
   const queue = {
@@ -179,4 +179,68 @@ test("semantic recovery stays below NYX CORE's message limit with large project 
   assert.match(request.message, /Create Subway Escape: Night Shift/);
   assert.match(request.message, /failed/);
   assert.doesNotMatch(request.message, /old-project-file-179/);
+});
+
+
+test("a saved incomplete game prototype gets one deterministic replacement using the original brief", () => {
+  const originalBrief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 in an abandoned underground subway with dark tunnels, flickering lights, a brass key, a hostile guard, a service baton and a locked emergency exit. Include mobile controls, health, combat, objectives and save/resume.";
+  const queue = {
+    id: "run-subway",
+    originalBrief,
+    operations: [],
+    ledgerOperations: [
+      { studioId: "games", operation: "create_level", parameters: {
+        title: "Subway Escape: Night Shift",
+        environment: "abandoned underground subway station with dark tunnels and flickering lights",
+        items: ["brass key", "service baton"],
+        npc: { type: "guard", behavior: "aggressive", role: "defend locked emergency exit" },
+        mechanics: ["mobile controls", "health system", "combat", "objective tracking", "save/resume"]
+      }, ledgerState: { status: "failed", asset_ids: ["prototype-1"] } },
+      { studioId: "games", operation: "create_game", parameters: {}, ledgerState: { status: "failed" } }
+    ],
+    blockedOperations: [
+      { studioId: "games", operation: "create_level", reason: "saved_output_requires_reconciliation", assetIds: ["prototype-1"] },
+      { studioId: "games", operation: "create_game", reason: "failure_not_proven_safe_to_replay", assetIds: [] }
+    ],
+    knownAssets: [{
+      id: "prototype-1",
+      studio_id: "games",
+      file_name: "Subway-Escape-Night-Shift-2d-prototype.html",
+      metadata: { productionRunId: "run-subway", prototypeOnly: true, finishedGame: false, deliverableType: "playable-html5-game" }
+    }]
+  };
+
+  const fallback = buildDeterministicGameRecoveryOperation(queue);
+  assert.equal(fallback.operation, "create_game");
+  assert.equal(fallback.parameters.title, "Subway Escape: Night Shift");
+  assert.equal(fallback.parameters.brief, originalBrief);
+  assert.deepEqual(fallback.parameters.existingPrototypeAssetIds, ["prototype-1"]);
+  assert.deepEqual(fallback.parameters.mechanics, ["mobile controls", "health system", "combat", "objective tracking", "save/resume"]);
+
+  const merged = mergeStudioSemanticReplan(queue, {
+    mode: "create",
+    operations: [{ studioId: "games", operation: "create_game", parameters: {} }]
+  });
+  assert.equal(merged.operations.length, 1);
+  assert.equal(merged.operations[0].operation, "create_game");
+  assert.equal(merged.operations[0].parameters.recoveryMode, "complete_existing_incomplete_prototype");
+  assert.deepEqual(merged.operations[0].parameters.existingPrototypeAssetIds, ["prototype-1"]);
+  assert.deepEqual(merged.supersededKeys.sort(), ["games:create_game", "games:create_level"]);
+});
+
+test("deterministic game recovery never upgrades a finished or unverified asset", () => {
+  const base = {
+    id: "run-subway",
+    originalBrief: "Create Subway Escape: Night Shift as a fully playable 2D horror game.",
+    ledgerOperations: [{ studioId: "games", operation: "create_level", parameters: { title: "Subway Escape: Night Shift" }, ledgerState: { status: "failed" } }],
+    blockedOperations: [{ studioId: "games", operation: "create_level", assetIds: ["asset-1"] }]
+  };
+  assert.equal(buildDeterministicGameRecoveryOperation({
+    ...base,
+    knownAssets: [{ id: "asset-1", studio_id: "games", metadata: { productionRunId: "run-subway", prototypeOnly: false, finishedGame: true } }]
+  }), null);
+  assert.equal(buildDeterministicGameRecoveryOperation({
+    ...base,
+    knownAssets: [{ id: "asset-1", studio_id: "games", metadata: { productionRunId: "run-subway", qualityStatus: "verified" } }]
+  }), null);
 });
