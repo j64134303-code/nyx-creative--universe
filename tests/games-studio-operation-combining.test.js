@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { combineGamesStudioOperations } from "../supabase/functions/nyx-core/studio-operation-registry.js";
+
+test("Games Studio folds game, level and mechanics stages into one workspace operation", () => {
+  const input = [
+    { studioId: "games", operation: "create_level", parameters: { levelTitle: "Night Shift", environment: "abandoned subway" }, dependsOn: [] },
+    { studioId: "games", operation: "create_game", parameters: { title: "Subway Escape: Night Shift", brief: "Build a playable 2D horror game." }, dependsOn: [] },
+    { studioId: "games", operation: "implement_mechanics", parameters: { mechanics: ["combat", "health", "key and exit"] }, dependsOn: ["games:create_level"] },
+    { studioId: "audio", operation: "create_sound_effect", parameters: { layers: ["tunnel ambience"] }, dependsOn: [] }
+  ];
+
+  const result = combineGamesStudioOperations(input);
+  assert.equal(result.filter(item => item.studioId === "games").length, 1);
+  const game = result.find(item => item.studioId === "games");
+  assert.equal(game.operation, "create_game");
+  assert.equal(game.parameters.title, "Subway Escape: Night Shift");
+  assert.equal(game.parameters.levelTitle, "Night Shift");
+  assert.deepEqual(game.parameters.mechanics, ["combat", "health", "key and exit"]);
+  assert.equal(game.parameters.combinedGameWorkflow, true);
+  assert.deepEqual(game.parameters.requestedOperations.map(item => item.operation), [
+    "create_level", "create_game", "implement_mechanics"
+  ]);
+  assert.deepEqual(game.dependsOn, []);
+  assert.equal(result.find(item => item.studioId === "audio").operation, "create_sound_effect");
+});
+
+test("Games Studio does not fold a saved-game test into the creation workspace", () => {
+  const input = [
+    { studioId: "games", operation: "create_game", parameters: { title: "Subway Escape" } },
+    { studioId: "games", operation: "test_game", parameters: { productionRunId: "existing-run" } }
+  ];
+  const result = combineGamesStudioOperations(input);
+  assert.deepEqual(result.map(item => item.operation), ["create_game", "test_game"]);
+});
