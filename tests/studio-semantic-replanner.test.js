@@ -258,3 +258,29 @@ test("deterministic game recovery never upgrades a finished or unverified asset"
     knownAssets: [{ id: "asset-1", studio_id: "games", metadata: { productionRunId: "run-subway", qualityStatus: "verified" } }]
   }), null);
 });
+
+
+test("Subway Escape recovery excludes a wrong-title default prototype from the same failed run", () => {
+  const originalBrief = "Create Subway Escape: Night Shift as a fully playable 2D horror game.";
+  const queue = {
+    id: "run-subway",
+    originalBrief,
+    operations: [],
+    ledgerOperations: [
+      { studioId: "games", operation: "create_level", parameters: { title: "Subway Escape: Night Shift" }, ledgerState: { status: "failed", asset_ids: ["subway-prototype", "wrong-prototype"] } },
+      { studioId: "games", operation: "create_game", parameters: {}, ledgerState: { status: "failed", asset_ids: ["wrong-prototype"] } }
+    ],
+    blockedOperations: [
+      { studioId: "games", operation: "create_level", assetIds: ["subway-prototype", "wrong-prototype"] },
+      { studioId: "games", operation: "create_game", assetIds: ["wrong-prototype"] }
+    ],
+    knownAssets: [
+      { id: "subway-prototype", studio_id: "games", file_name: "Subway-Escape-Night-Shift-2d-prototype.html", metadata: { productionRunId: "run-subway", prototypeOnly: true, finishedGame: false } },
+      { id: "wrong-prototype", studio_id: "games", file_name: "My-NYX-Game-2d-prototype.html", metadata: { productionRunId: "run-subway", prototypeOnly: true, finishedGame: false } }
+    ]
+  };
+  const recovery = buildDeterministicGameRecoveryOperation(queue);
+  assert.equal(recovery.parameters.title, "Subway Escape: Night Shift");
+  assert.deepEqual(recovery.parameters.existingPrototypeAssetIds, ["subway-prototype"]);
+  assert.deepEqual(recovery.parameters.upstreamAssetIds, ["subway-prototype"]);
+});
