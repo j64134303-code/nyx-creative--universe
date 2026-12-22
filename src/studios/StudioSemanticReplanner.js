@@ -364,15 +364,15 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
       continue;
     }
 
-    if (sameOperationFailures.length && replacementTarget && !sameOperationFailures.includes(replacementTarget)) {
-      rejected.push({ key, reason: "replacement_must_reference_failed_stage", failedExecutionIds: sameOperationFailures.map(stageExecutionId).filter(Boolean) });
-      continue;
-    }
-
     const gameBuildRecovery = candidate.studioId === "games" &&
       GAME_BUILD_OPERATIONS.has(candidate.operation) &&
       GAME_BUILD_KEYS.has(replaces) &&
-      replacementTarget;
+      replacementTarget &&
+      sameOperationFailures.length <= 1;
+    if (sameOperationFailures.length && replacementTarget && !sameOperationFailures.includes(replacementTarget) && !gameBuildRecovery) {
+      rejected.push({ key, reason: "replacement_must_reference_failed_stage", failedExecutionIds: sameOperationFailures.map(stageExecutionId).filter(Boolean) });
+      continue;
+    }
     if (replacementTarget) {
       const targetId = stageExecutionId(replacementTarget);
       if (targetId) supersededExecutionIds.add(targetId);
