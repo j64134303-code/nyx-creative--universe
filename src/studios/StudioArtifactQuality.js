@@ -158,8 +158,11 @@ export async function inspectStudioArtifactFile(file, studioId, metadata = {}) {
       const verified = Number(metadata.verifiedSourceCount) || 0;
       const urls = content.match(/https?:\/\/[^\s)]+/g) || [];
       if (verified > 0 && urls.length < verified) return { valid: false, status: "failed", errors: ["verified_research_source_urls_missing"], checks };
-      status = verified > 0 ? "verified" : "reference_only";
-      evidence = { ...evidence, sourceCount: Number(metadata.sourceCount) || 0, verifiedSourceCount: verified, sourceUrlsFound: urls.length, claimsTraceable: verified > 0 };
+      const reuseStatusRecorded = metadata.reuseStatusRecorded === true && /Reuse status:/i.test(content);
+      status = verified > 0 && reuseStatusRecorded ? "verified" : "reference_only";
+      if (verified > 0 && !reuseStatusRecorded) checks.push({ id: "research_reuse_status", passed: false, evidence: { reuseStatusRecorded } });
+      else checks.push({ id: "research_reuse_status", passed: reuseStatusRecorded, evidence: { reuseStatusRecorded } });
+      evidence = { ...evidence, sourceCount: Number(metadata.sourceCount) || 0, verifiedSourceCount: verified, sourceUrlsFound: urls.length, claimsTraceable: verified > 0, reuseStatusRecorded, independentPublisherCount: Number(metadata.independentInspectedPublisherCount) || 0 };
     }
   }
   return { valid: true, status, errors: [], checks, evidence };
