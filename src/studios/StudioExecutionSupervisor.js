@@ -260,7 +260,11 @@ export function buildStudioRunReview(queue = {}) {
 export function buildStudioAdaptivePlan(queue = {}) {
   const operations = Array.isArray(queue.operations) ? queue.operations : [];
   const review = buildStudioRunReview(queue);
-  const brief = String(queue.originalBrief || queue.brief || queue.manifest?.brief || "").trim();
+  // Recovered queues retain the immutable run snapshot. Always recover the
+  // creator's original brief from it before asking the semantic planner to
+  // repair a failed stage; otherwise a resumed run can be replanned as an
+  // empty/default project and create an unrelated game.
+  const brief = String(queue.originalBrief || queue.brief || queue.productionManifest?.brief || queue.manifest?.brief || queue.baseExecution?.originalBrief || queue.baseExecution?.message || queue.baseExecution?.productionManifest?.brief || "").trim();
   const verified = new Set(review.stages.filter(stage => stage.verified).map(stage => stage.stageId));
   const keyOf = operation => String(operation?.studioId || "") + ":" + String(operation?.operation || "");
   const active = operations.filter(operation => (operation?.ledgerState?.status || "planned") === "dispatched");
