@@ -134,6 +134,17 @@ export function normalizeRegisteredStudioOperation(studioId, operation) {
   const entry = STUDIO_OPERATION_REGISTRY[id];
   if (!entry) return raw.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/[\s-]+/g, "_").toLowerCase();
   const compact = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+  // Recovery instructions are frequently compressed or misspelled by the
+  // planner (e.g. recover_held__tage_). Resolve them by intent before the
+  // generic alias lookup so they always reach a real Games executor.
+  if (id === "games") {
+    const recoveryIntent = /recover|resume|held|interrupted|incomplete/.test(compact);
+    const verificationIntent = /verif|test|playtest|validate|check/.test(compact);
+    if (recoveryIntent) return "create_game";
+    if (verificationIntent) return "test_game";
+  }
+
   const alias = entry.aliases[compact];
   if (alias && (entry.operations.includes(alias) || (id === "film" && alias === "quality_check"))) return alias;
   const intentText = raw.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
