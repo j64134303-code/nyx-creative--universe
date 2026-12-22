@@ -117,3 +117,29 @@ test("planner dependencies reject malformed references with a precise diagnostic
     /dependency 1 must be a non-empty string or a structured studio\/operation reference/
   );
 });
+
+
+test("novel combined 2D genres use the creator-directed browser runtime instead of failing for a missing genre adapter", async () => {
+  const { createGameProjectSpec, assessGameBuildRequirements } = await import("../src/studios/GameCreationArchitecture.js");
+  const spec = createGameProjectSpec({
+    title: "Signal in the Fog",
+    brief: "A small adventure puzzle game for phone and computer. Explore a misty island, collect three radio signal fragments and unlock the lighthouse gate.",
+    genre: "adventure-puzzle",
+    gameMode: "custom",
+    targetPlatforms: ["browser"]
+  });
+  const assessment = assessGameBuildRequirements(spec);
+  assert.equal(spec.gameMode, "custom");
+  assert.equal(assessment.browser2DStarterAvailable, true);
+  assert.equal(assessment.requiresEngineAdapter, false);
+  assert.deepEqual(assessment.adapterRequirements, []);
+});
+
+test("every new create_game operation requires a manual playtest even when the planner omits test_game", async () => {
+  const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /const requiresManualPlaytest=op\.operation==="create_game" \|\|/);
+  assert.match(workspace, /requestedOperations\.some\(item=>String\(item\?\.operation\|\|""\)\.toLowerCase\(\)==="test_game"\)/);
+  assert.match(workspace, /coreMechanics:p\.coreMechanics\|\|p\.mechanics/);
+  assert.match(workspace, /mechanics:p\.coreMechanics\|\|p\.mechanics\|\|p\.features/);
+  assert.match(workspace, /objectives:p\.objectives\|\|p\.missions\|\|p\.coreObjectives/);
+});
