@@ -2081,6 +2081,10 @@ export default function StudioWorkspace({
         if (!projectForRequest || namedRecovery) {
           const userProjects = await listUserProjects();
           const projectIds = userProjects.map(item => item.id).filter(Boolean);
+          if (!projectIds.length && namedRecovery) {
+            setError("NYX could not search saved projects for “" + requestedTitle + "”. No new project or production run was created.");
+            return;
+          }
           if (projectIds.length) {
             const { data: candidateRows, error: candidateReadError } = await supabase
               .from("nyx_studio_execution_ledger")
