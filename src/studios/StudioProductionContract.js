@@ -9,6 +9,10 @@
  */
 export const PRODUCTION_CONTRACT_VERSION = 3;
 
+// The only request planner/orchestrator used by the production application.
+// Studio-specific actions are worker capabilities on this same authenticated API.
+export const NYX_EXECUTION_FUNCTION = "nyx-core";
+
 export const NYX_STUDIO_PRODUCTION_CONTRACTS = Object.freeze({
   film: { name: "Film & Video", deliverables: ["video", "audio", "image", "document", "project"], formats: ["video/mp4", "video/webm", "audio/wav", "image/png", "image/jpeg", "application/json", "text/plain"], qualityGates: ["timeline_valid", "media_decodable", "duration_verified", "audio_mix_valid", "export_reopened"] },
   music: { name: "Music", deliverables: ["audio", "document", "project"], formats: ["audio/wav", "audio/mpeg", "audio/ogg", "audio/webm", "audio/mp4", "audio/aac", "application/json", "text/plain", "text/markdown"], qualityGates: ["audio_decodable", "duration_verified", "stems_manifested"] },
