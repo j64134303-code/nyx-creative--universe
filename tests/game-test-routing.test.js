@@ -67,3 +67,28 @@ test("instruction-driven games persist and restore progress through the sandbox-
   assert.match(game, /NYX_GAME_STORAGE_CLEARED/);
   assert.match(game, /e\.source!==gameFrameRef\.current\?\.contentWindow/);
 });
+
+
+test("creator-directed adventure briefs become a real island collectible-puzzle-gate loop", async () => {
+  const { normalizeInstructionGameDesign, createInstructionDrivenGameHtml } = await import("../src/studios/GameInstructionRuntime.js");
+  const brief = "A person is stranded on a misty island. Find three pieces of a broken radio signal, solve a puzzle in the island environment, and open the lighthouse gate.";
+  const design = normalizeInstructionGameDesign({}, brief);
+  assert.deepEqual(design.entities.filter(entity => entity.kind === "item" && /radio signal fragment/i.test(entity.name)).map(entity => entity.name), [
+    "Radio signal fragment 1", "Radio signal fragment 2", "Radio signal fragment 3"
+  ]);
+  const puzzle = design.entities.find(entity => entity.kind === "switch" && /lighthouse signal puzzle/i.test(entity.name));
+  const gate = design.entities.find(entity => entity.kind === "door" && /lighthouse gate/i.test(entity.name));
+  assert.deepEqual(puzzle.requiresItems, ["Radio signal fragment 1", "Radio signal fragment 2", "Radio signal fragment 3"]);
+  assert.equal(puzzle.grantsItem, "Lighthouse frequency code");
+  assert.equal(gate.requiresItem, "Lighthouse frequency code");
+  assert.deepEqual(design.objectives, [
+    "Find radio signal fragment 1", "Find radio signal fragment 2", "Find radio signal fragment 3",
+    "Solve the lighthouse signal puzzle", "Open the lighthouse gate"
+  ]);
+  const html = createInstructionDrivenGameHtml({ title: "Signal in the Fog", brief, gameDesign: {}, gameInstanceId: "signal-in-the-fog-test" });
+  assert.match(html, /MISTY ISLAND · LIGHTHOUSE COAST/);
+  assert.match(html, /NYX_GAME_STORAGE_SAVE/);
+  assert.match(html, /Lighthouse signal puzzle/);
+  assert.match(html, /Lighthouse frequency code/);
+  assert.match(html, /Restart/);
+});
