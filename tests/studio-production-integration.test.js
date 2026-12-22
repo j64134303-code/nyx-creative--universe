@@ -115,7 +115,8 @@ test("creator review checkpoint only accepts a saved artifact tied to a run and 
 test("universal production queue pauses after its first verified sample until creator review",async()=>{
  const {readFile}=await import("node:fs/promises");
  const workspace=await readFile(new URL("../src/studios/StudioWorkspace.jsx",import.meta.url),"utf8");
- assert.match(workspace,/if \(!queue \|\| queue\.awaitingCreatorReview \|\| activeStudioOperationRef\.current\) return;/);
+ assert.match(workspace,/if \(!queue \|\| queue\.awaitingCreatorReview\) return;/);
+ assert.match(workspace,/shouldKeepActiveStudioOperation\(activeStudioOperationRef\.current, queue\)/);
  assert.match(workspace,/queue\.awaitingCreatorReview = true;/);
  assert.match(workspace,/handleCreatorSampleReview\("approve"\)/);
  assert.match(workspace,/handleCreatorSampleReview\("revise", creatorSampleFeedback\)/);
