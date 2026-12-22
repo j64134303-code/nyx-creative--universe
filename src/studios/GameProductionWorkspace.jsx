@@ -167,7 +167,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
   // project title from the creator's saved brief rather than naming it
   // "My NYX Game". This keeps the same game identity across retries.
   const briefTitle=creatorBrief.match(/\\b(?:create|build|make|develop)\\s+([^.!?]{2,100}?)\\s+as\\s+(?:a|an)\\b/i)?.[1]?.trim();
-  if(!p.title&&briefTitle&&(!title||title==="My NYX Game"))next.title=briefTitle;
+  if(!p.title&&briefTitle)next.title=briefTitle;
   const platformerRoutingContext=[creatorBrief,JSON.stringify(p),JSON.stringify(execution.plan||{})].join(" ");
   const explicitPlatformer=/\b(platformer|platform game|2d platform|platform jumper|side.?scrolling)\b/i.test(platformerRoutingContext);
   const explicitBrowser2DRequest=/\b2d\b/i.test(creatorBrief)&&/\b(game|playable|build|create|make)\b/i.test(creatorBrief)&&!/\b3d\b|first-person|third-person|open-world|large-world/i.test(creatorBrief);
