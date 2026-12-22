@@ -769,7 +769,7 @@ export default function StudioWorkspace({
         asset?.metadata?.productionRunId === queue.id ||
         explicitCharacterIds.has(asset?.id)
       );
-      const characterAsset = eligibleCharacterAssets.find(asset =>
+      const verifiedCharacterAssets = eligibleCharacterAssets.filter(asset =>
         asset.asset_type === "image" &&
         asset.metadata?.identityReference === true &&
         asset.metadata?.qualityStatus === "verified" &&
@@ -777,6 +777,11 @@ export default function StudioWorkspace({
         asset.metadata?.imageDecoded === true &&
         asset.id
       );
+      const requestedCharacterName = String(parameters.characterName || parameters.characterBible?.name || parameters.characterBible?.characterName || "").trim().toLowerCase();
+      const characterAsset = verifiedCharacterAssets.find(asset => explicitCharacterIds.has(asset.id)) ||
+        verifiedCharacterAssets.find(asset => parameters.characterId && asset.metadata?.characterId === parameters.characterId) ||
+        verifiedCharacterAssets.find(asset => requestedCharacterName && String(asset.metadata?.characterName || "").trim().toLowerCase() === requestedCharacterName) ||
+        (verifiedCharacterAssets.length === 1 ? verifiedCharacterAssets[0] : null);
       if (characterAsset) {
         parameters.characterAssetId = characterAsset.id;
         if (!handoffAssets.some(asset => asset.id === characterAsset.id)) handoffAssets = [...handoffAssets, characterAsset];
