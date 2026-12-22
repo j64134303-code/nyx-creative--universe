@@ -640,9 +640,9 @@ test("named natural-language recovery resolves the saved production title withou
 
 test("named recovery searches saved projects despite a stale active project and refuses replacement creation", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /inferRequestedProductionRunId\\(finalCreatorMessage\\)/);
-  assert.match(workspace, /\\.eq\\("production_run_id", requestedRunId\\)/);
-  assert.match(workspace, /if \\(!projectForRequest \\|\\| \(namedRecovery \\&\\& !requestedRunId\)\)/);
+  assert.ok(workspace.includes("inferRequestedProductionRunId(finalCreatorMessage)"));
+  assert.ok(workspace.includes('.eq("production_run_id", requestedRunId)'));
+  assert.ok(workspace.includes("if (!projectForRequest || (namedRecovery && !requestedRunId))"));
   assert.match(workspace, /const requestedProjectRunTitle = inferRequestedProjectRunTitle\(finalCreatorMessage\)/);
   assert.match(workspace, /No new project or production run was created/);
 });
