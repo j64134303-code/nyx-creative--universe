@@ -638,3 +638,19 @@ test("named recovery searches saved projects despite a stale active project and 
   assert.match(workspace, /const requestedProjectRunTitle = inferRequestedProjectRunTitle\(finalCreatorMessage\)/);
   assert.match(workspace, /No new project or production run was created/);
 });
+
+
+test("the Subway Escape recovery name selects the original saved Game Studio run", () => {
+  const row = ledgerRow("games", "create_level", "failed", {
+    project_id: "subway-project",
+    production_run_id: "mxxftvif-zgvddq",
+    created_at: "2026-12-22T12:00:00.000Z"
+  });
+  row.details.runSnapshot.baseExecution.message = "Create Subway Escape: Night Shift as a fully playable 2D horror game with mobile controls, combat, a brass key, a hostile guard and save/resume.";
+  row.details.runSnapshot.filmCommand = { title: "Subway Escape: Night Shift", prompt: row.details.runSnapshot.baseExecution.message };
+  const title = inferRequestedProjectRunTitle("Proceed with the earlier Subway Escape recovery. Continue the existing production run, upgrade the saved prototype, and complete the original game requirements. Do not create a duplicate production run.");
+  const result = resolveRecoverableProjectRun([[row]], title);
+  assert.equal(result.status, "selected");
+  assert.equal(result.candidate.projectId, "subway-project");
+  assert.equal(result.candidate.productionRunId, "mxxftvif-zgvddq");
+});
