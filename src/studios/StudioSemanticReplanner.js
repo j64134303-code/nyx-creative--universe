@@ -200,13 +200,49 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
     GAME_BUILD_OPERATIONS.has(normalizeStudioOperationName("games", item.operation)) &&
     item.parameters && typeof item.parameters === "object" && !Array.isArray(item.parameters) &&
     Object.keys(item.parameters).length > 0);
-  const deterministicGameRecovery = !hasUsableGameBuild ? buildDeterministicGameRecoveryOperation(queue) : null;
-  const candidates = combineGamesStudioOperations(
-    deterministicGameRecovery
-      ? [...plannerCandidates.filter(item => !(item?.studioId === "games" &&
-          GAME_BUILD_OPERATIONS.has(normalizeStudioOperationName("games", item.operation)))), deterministicGameRecovery]
-      : plannerCandidates
-  );
+  // Always inspect the held prototype evidence, even when the semantic
+  // planner supplied a non-empty "continue_production" payload. A payload
+  // alone is not proof that it carries the original brief or the saved
+  // prototype identity needed to upgrade the existing artifact safely.
+  const deterministicGameRecovery = buildDeterministicGameRecoveryOperation(queue);
+  let recoveryCandidates = plannerCandidates;
+  if (deterministicGameRecovery) {
+    const plannerBuildIndex = plannerCandidates.findIndex(item =>
+      item?.studioId === "games" &&
+      GAME_BUILD_OPERATIONS.has(normalizeStudioOperationName("games", item.operation))
+    );
+    if (plannerBuildIndex >= 0 && hasUsableGameBuild) {
+      recoveryCandidates = plannerCandidates.map((item, index) => {
+        if (index !== plannerBuildIndex) return item;
+        const plannerParameters = item.parameters && typeof item.parameters === "object" && !Array.isArray(item.parameters)
+          ? item.parameters : {};
+        const recoveryParameters = deterministicGameRecovery.parameters;
+        return {
+          ...item,
+          replaces: item.replaces || deterministicGameRecovery.replaces,
+          parameters: {
+            ...recoveryParameters,
+            ...plannerParameters,
+            title: recoveryParameters.title,
+            brief: recoveryParameters.brief,
+            prompt: recoveryParameters.prompt,
+            originalBrief: recoveryParameters.originalBrief,
+            recoveryMode: recoveryParameters.recoveryMode,
+            existingPrototypeAssetIds: recoveryParameters.existingPrototypeAssetIds,
+            upstreamAssetIds: recoveryParameters.upstreamAssetIds,
+            requestedOperations: recoveryParameters.requestedOperations
+          }
+        };
+      });
+    } else {
+      recoveryCandidates = [
+        ...plannerCandidates.filter(item => !(item?.studioId === "games" &&
+          GAME_BUILD_OPERATIONS.has(normalizeStudioOperationName("games", item.operation)))),
+        deterministicGameRecovery
+      ];
+    }
+  }
+  const candidates = combineGamesStudioOperations(recoveryCandidates);
   const accepted = [];
   const rejected = [];
   const supersededKeys = new Set();
