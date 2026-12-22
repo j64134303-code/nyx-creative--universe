@@ -1354,7 +1354,7 @@ export default function StudioWorkspace({
       if (document.visibilityState !== "visible") return;
       const active = activeStudioOperationRef.current;
       const startedAt = Number(active?.startedAt || 0);
-      const staleAfterMs = active?.studioId === "film" ? 240000 : active?.studioId === "audiobooks" ? 900000 : active?.studioId === "books" ? 240000 : active?.studioId === "research" && active?.requiresExplicitCompletion ? 180000 : active?.studioId === "voice" ? 140000 : active?.studioId === "audio" ? 600000 : 90000;
+      const staleAfterMs = active?.studioId === "games" ? 600000 : active?.studioId === "film" ? 240000 : active?.studioId === "audiobooks" ? 900000 : active?.studioId === "books" ? 240000 : active?.studioId === "research" && active?.requiresExplicitCompletion ? 180000 : active?.studioId === "voice" ? 140000 : active?.studioId === "audio" ? 600000 : 90000;
       const stale = Boolean(active && startedAt > 0 && Date.now() - startedAt >= staleAfterMs);
       if (stale) {
         clearStudioExecutionTimeout();
