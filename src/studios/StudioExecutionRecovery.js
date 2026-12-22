@@ -466,12 +466,14 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
         blockedOperations.push({
           studioId: operation.studioId,
           operation: operation.operation,
+          ledgerExecutionId: operation.ledgerExecutionId,
           reason: failureDisposition.reason,
           assetIds: savedOperationEvidence.map(asset => asset.id)
         });
         failedOperations.push({
           studioId: operation.studioId,
           operation: operation.operation,
+          ledgerExecutionId: operation.ledgerExecutionId,
           reason: failureDisposition.reason
         });
         errors.push(operation.studioId + ": failed work is held until NYX can verify it is safe to retry.");
