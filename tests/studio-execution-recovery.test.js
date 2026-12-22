@@ -126,6 +126,42 @@ test("a succeeded saved game prototype recovers into test_game without rebuildin
 });
 
 
+test("recovery preserves repeated canonical operations and collapses only a matching legacy alias", () => {
+  const first = ledgerRow("animation", "create_animation", "failed");
+  first.execution_id = "run-1-animation-scene-1";
+  first.details.operationSnapshot.parameters = { scene: "forest", shot: 1 };
+  const second = ledgerRow("animation", "create_animation", "succeeded");
+  second.execution_id = "run-1-animation-scene-2";
+  second.details.operationSnapshot.parameters = { scene: "river", shot: 2 };
+  const legacyAlias = ledgerRow("animation", "createAnimation", "succeeded");
+  legacyAlias.execution_id = "run-1-animation-legacy-alias";
+  legacyAlias.details.operationSnapshot.parameters = { scene: "forest", shot: 1 };
+  const plan = [
+    { studioId: "animation", operation: "create_animation", parameters: { scene: "forest", shot: 1 }, dependsOn: [] },
+    { studioId: "animation", operation: "create_animation", parameters: { scene: "river", shot: 2 }, dependsOn: [] }
+  ];
+  for (const row of [first, second, legacyAlias]) {
+    row.details.runSnapshot.baseExecution.plan.operations = plan;
+  }
+  const queue = buildStudioRecoveryQueue({
+    rows: [first, second, legacyAlias],
+    assets: [],
+    projectId: "project-1",
+    conversationId: "conversation-1"
+  });
+  assert.ok(queue);
+  assert.deepEqual(
+    queue.ledgerOperations.map(operation => operation.ledgerExecutionId).sort(),
+    ["run-1-animation-scene-1", "run-1-animation-scene-2"]
+  );
+  assert.deepEqual(
+    queue.ledgerOperations.map(operation => operation.parameters.scene).sort(),
+    ["forest", "river"]
+  );
+  assert.equal(queue.ledgerOperations.find(operation => operation.ledgerExecutionId === "run-1-animation-scene-1").ledgerState.status, "failed");
+  assert.equal(queue.ledgerOperations.find(operation => operation.ledgerExecutionId === "run-1-animation-scene-2").ledgerState.status, "succeeded");
+});
+
 test("one workspace serializes queue advancement and atomically claims a stage before mounting it", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /dispatchingStudioOperationRef\.current\) return/);
