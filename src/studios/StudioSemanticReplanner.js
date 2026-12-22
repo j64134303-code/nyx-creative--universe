@@ -151,7 +151,20 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
       rejected.push({ key, reason: "replacement_must_reference_failed_stage" });
       continue;
     }
-    if (replaces) supersededKeys.add(replaces);
+    if (replaces) {
+      supersededKeys.add(replaces);
+      // Game Studio's create_game and create_level operations are two planner
+      // names for the same primary HTML build workspace. If both were failed
+      // in this run, one corrected replacement build supersedes both; running
+      // both would generate duplicate copies of the same game.
+      if (candidate.studioId === "games" &&
+          ["create_game", "create_level"].includes(candidate.operation) &&
+          ["games:create_game", "games:create_level"].includes(replaces)) {
+        for (const alias of ["games:create_game", "games:create_level"]) {
+          if (failedByKey.has(alias)) supersededKeys.add(alias);
+        }
+      }
+    }
     seen.add(key);
     accepted.push({
       ...candidate,
