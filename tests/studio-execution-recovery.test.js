@@ -532,3 +532,16 @@ test("recovery fetches the versioned run snapshot with the operation rows in one
   assert.doesNotMatch(workspace, /snapshotReadError/);
   assert.match(workspace, /row\.execution_id === snapshotSummaryRow\.execution_id && row\.run_snapshot/);
 });
+
+
+test("recovered production queue restores the original creator brief from the durable run snapshot", () => {
+  const originalBrief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 with an abandoned underground subway station, mobile controls, combat, a guard, a brass key and save/resume.";
+  const row = ledgerRow("games", "create_level", "failed");
+  row.details.runSnapshot.baseExecution.message = originalBrief;
+  row.details.runSnapshot.productionManifest = { projectId: "project-1", brief: originalBrief };
+  const queue = buildStudioRecoveryQueue({
+    rows: [row], assets: [], projectId: "project-1", conversationId: "conversation-1"
+  });
+  assert.equal(queue.originalBrief, originalBrief);
+  assert.equal(queue.brief, originalBrief);
+});
