@@ -605,7 +605,7 @@ export default function StudioWorkspace({
               })),
               ...newLedgerOperations.map(operation => persistStudioLedger(queue, operation, { status: "planned" }))
             ]);
-            dispatchNextStudioOperation();
+            queue.dispatchRequested = true;
             return;
           }
           if (mergedRecovery.error) {
@@ -730,7 +730,7 @@ export default function StudioWorkspace({
         finished_at: new Date().toISOString()
       });
       setError("NYX could not start " + sourceOperation.studioId + ": the operation has no connected execution engine. Dependent stages will be held; independent stages will continue.");
-      dispatchNextStudioOperation();
+      queue.dispatchRequested = true;
       return;
     }
 
@@ -797,7 +797,7 @@ export default function StudioWorkspace({
         queue.errors = [...(queue.errors || []), "audiobooks: required saved Voice narration asset was unavailable"];
         setStudioExecution(null);
         setError("Audiobook assembly was skipped because no saved Voice narration was available. Independent studio stages will continue.");
-        dispatchNextStudioOperation();
+        queue.dispatchRequested = true;
         return;
       }
       parameters.chapterAudioAssetIds = voiceChapterIds;
@@ -916,7 +916,11 @@ export default function StudioWorkspace({
       started_at: new Date().toISOString(), error_code: null, error_message: null
     });
     } finally {
+      const activeQueue = studioExecutionQueueRef.current;
+      const shouldContinue = activeQueue?.dispatchRequested === true;
+      if (activeQueue) delete activeQueue.dispatchRequested;
       dispatchingStudioOperationRef.current = false;
+      if (shouldContinue) void dispatchNextStudioOperation();
     }
   }
 
