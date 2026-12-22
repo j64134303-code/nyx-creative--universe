@@ -462,26 +462,25 @@ export function prepareStudioExecutionPlan(plan, preferredOrder = DEFAULT_STUDIO
   const operationStudios = new Set();
 
   for (const [index, operation] of operations.entries()) {
-    const key = String(operation?.studioId || "") + ":" + String(operation?.operation || "");
     if (!operation?.studioId || !operation?.operation || !operation?.parameters || typeof operation.parameters !== "object" || Array.isArray(operation.parameters)) {
       throw new Error("NYX stopped before execution: operation " + (index + 1) + " is missing its studio, action or structured settings.");
     }
+    const parameters = operation.parameters || {};
+    const explicitIdentity = operation.operationId || operation.id || parameters.operationId ||
+      parameters.sceneId || parameters.shotId || parameters.characterId || parameters.characterName ||
+      parameters.levelId || parameters.chapterId || parameters.chapterIndex || parameters.trackId ||
+      parameters.assetId || parameters.campaignId || parameters.taskId;
+    const parameterSignature = JSON.stringify(Object.fromEntries(Object.keys(parameters).sort().map(key => [key, parameters[key]])));
+    const identity = explicitIdentity == null || String(explicitIdentity).trim() === ""
+      ? parameterSignature : String(explicitIdentity).trim();
+    const key = String(operation.studioId) + ":" + String(operation.operation) + ":" + identity;
     if (seen.has(key)) {
       throw new Error("NYX stopped before execution because the plan contains duplicate work: " + key + ".");
     }
     seen.add(key);
     operationStudios.add(operation.studioId);
     if (!getStudioExecutionRoute(operation)) {
-      throw new Error("NYX cannot execute " + key + " because that studio has no connected production engine for this action.");
-    }
-  }
-
-  for (const [studioId, count] of [...operations.reduce((counts, operation) => {
-    counts.set(operation.studioId, (counts.get(operation.studioId) || 0) + 1);
-    return counts;
-  }, new Map()).entries()]) {
-    if (studioId !== "film" && count > 1) {
-      throw new Error("NYX received more than one separate action for " + studioId + ", but that studio currently accepts one combined action per run. The planner must combine those instructions before execution.");
+      throw new Error("NYX cannot execute " + operation.studioId + ":" + operation.operation + " because that studio has no connected production engine for this action.");
     }
   }
 
