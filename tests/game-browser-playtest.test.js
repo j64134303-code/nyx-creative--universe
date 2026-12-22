@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 let chromium;
 try { ({ chromium } = await import("playwright")); } catch { /* Installed by the dedicated browser-test workflow. */ }
 import { createGameHtml, GAME_MODES } from "../src/studios/GameStudioEngine.js";
@@ -93,6 +94,7 @@ test("NYX original 2D Level 1 plays through its own archive world, combat, objec
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
+    await new Promise(resolve => server.close(resolve));
   }
 });
 
@@ -592,6 +594,9 @@ test("creator-directed 2D Level 1 plays through its authored objectives, enemy a
 
 test("creator-directed racing, stealth, tactical-combat, investigation and puzzle briefs produce interactive games in the studio engine", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  let activeHtml = "";
+  const server = createServer((_request, response) => { response.writeHead(200, { "content-type": "text/html; charset=utf-8" }); response.end(activeHtml); });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const cases = [
     {
       genre: "racing",
@@ -657,10 +662,11 @@ test("creator-directed racing, stealth, tactical-combat, investigation and puzzl
       assert.ok(html.includes(scenario.design.world), scenario.genre + ": creator world was not included in the build");
       for (const entity of scenario.design.entities) assert.ok(html.includes(entity.name), scenario.genre + ": entity missing: " + entity.name);
       for (const objective of scenario.design.objectives) assert.ok(html.includes(objective), scenario.genre + ": objective missing: " + objective);
+      activeHtml = html;
       const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
       const errors = [];
       page.on("pageerror", error => errors.push(error.stack || error.message));
-      await page.setContent(html, { waitUntil: "load" });
+      await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
       await page.waitForTimeout(100);
       await scenario.verify(page);
       assert.deepEqual(errors, [], scenario.genre + ": generated game threw a browser error");
