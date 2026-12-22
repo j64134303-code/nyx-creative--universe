@@ -88,12 +88,13 @@ export async function generateCharacterReference({ projectId, characterName, pro
     const detail = String(data?.error || data?.message || "NYX did not confirm that the character image was saved.")
       .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]").slice(0, 500);
     if (imageMode !== "creative" && /HTTP\\s+401|HTTP\\s+403|authentication|unauthori[sz]ed|not configured/i.test(detail)) {
-      return localCharacterReference({ projectId, characterName, prompt, characterBible });
+      return localCharacterReference({ projectId, characterName, prompt, characterBible: canonManifest });
     }
     throw new Error(detail);
   }
-  const verifiedAsset = await verifySavedImageAsset(data.asset, { requireIdentity: !imageMode });
-  if (!imageMode && (
+  const isCharacterReference = imageMode !== "creative";
+  const verifiedAsset = await verifySavedImageAsset(data.asset, { requireIdentity: isCharacterReference });
+  if (isCharacterReference && (
     verifiedAsset.metadata?.identityReference !== true ||
     verifiedAsset.metadata?.qualityStatus !== "verified" ||
     verifiedAsset.metadata?.handoffReady !== true ||
