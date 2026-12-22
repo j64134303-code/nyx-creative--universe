@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
 import { saveProjectAsset, listProjectAssets, verifyProjectAudioAsset, verifySavedAudioAsset, verifySavedDocumentAsset } from "./ProjectAssets";
-import { runStudioRequest } from "./StudioEngine";
 import { confirmStudioAssetHandoff } from "./StudioAssetHandoff.js";
 import { generateArrangement } from "./BeatMakerEngine";
 import { createMusicTimingPlan } from "./MusicCompositionEngine";
@@ -84,7 +83,7 @@ async function renderVocalInstrumentalMix(vocalBuffer, backingBuffer) {
   return offline.startRendering();
 }
 
-export default function SongProducerWorkspace({ projectId, onProjectSaved, onOperationCompleted, onOperationFailed, execution }) {
+export default function SongProducerWorkspace({ projectId, onProjectSaved, onOperationCompleted, onOperationFailed, onCreatorRequest, execution }) {
   const handled = useRef("");
   const recorder = useRef(null), stream = useRef(null), chunks = useRef([]);
   const [title, setTitle] = useState("Untitled song"), [lyrics, setLyrics] = useState("");
@@ -196,25 +195,12 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
         "Write enough complete lyrics for about 2–3 minutes. Do not invent a different subject or change the requested language.",
         "Return full lyrics in a Music Studio write_song/create_lyrics operation and/or a lyric deliverable, plus a suitable title."
       ].join("\n");
-      const result = await runStudioRequest({
-        studioId: "music", universalMode: false, message: brief,
-        history: [], projectId: projectId || null,
-        workspaceContext: "Song Producer creative intake confirmed by the creator. Generate complete lyrics only. Do not generate audio or call external providers."
-      });
-      const operation = (result?.executionPlan?.operations || []).find(item =>
-        item?.studioId === "music" && ["write_song", "create_lyrics", "produce_song"].includes(item.operation)
-      );
-      const params = operation?.parameters || {};
-      const deliverable = (result?.deliverables || []).find(item =>
-        /lyric|song/i.test(String(item?.type || "") + " " + String(item?.title || "")) &&
-        [item?.content, item?.text, item?.markdown, item?.body].some(value => typeof value === "string" && value.trim())
-      );
-      const fullLyrics = [
-        params.lyrics, params.content, params.script, deliverable?.content,
-        deliverable?.text, deliverable?.markdown, deliverable?.body,
-        /(?:verse\s*1|chorus|bridge)/i.test(String(result?.response || "")) ? result.response : ""
-      ].find(value => typeof value === "string" && value.trim()) || "";
-      if (!fullLyrics.trim()) throw new Error("NYX did not return complete lyrics. Your song brief is still here; try again.");
+      if (typeof onCreatorRequest !== "function") {
+        throw new Error("Song Producer must submit new work through NYX's shared production queue.");
+      }
+      await onCreatorRequest(brief);
+      setStatus("Your song brief has entered NYX's shared Music Studio production queue.");
+      return;
       setTitle(String(params.title || deliverable?.title || "Untitled song"));
       setLyrics(fullLyrics);
       setSongParameters({ ...params, genre, mood, language: songLanguage, vocalDirection: songVocal });
