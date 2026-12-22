@@ -56,6 +56,8 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
   const [busy, setBusy] = useState("");
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [restoredProjectId, setRestoredProjectId] = useState(null);
+  const [isLoadingSavedManuscript, setIsLoadingSavedManuscript] = useState(false);
   const book = useMemo(() => normalizeBook({ title, author, description, language, chapters }), [title, author, description, language, chapters]);
   const validation = useMemo(() => validateBook(book), [book]);
   const continuity = useMemo(() => analyzeBookContinuity(book), [book]);
@@ -69,8 +71,14 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
       setTitle("Untitled Book"); setAuthor(""); setDescription("");
       setLanguage("en"); setChapters([{ title: "Chapter 1", content: "" }]);
       setActiveChapter(0); setStatus(""); setError("");
+      setRestoredProjectId(null); setIsLoadingSavedManuscript(false);
       return () => { active = false; };
     }
+    setIsLoadingSavedManuscript(true);
+    setRestoredProjectId(null);
+    setTitle("Untitled Book"); setAuthor(""); setDescription("");
+    setLanguage("en"); setChapters([{ title: "Chapter 1", content: "" }]);
+    setActiveChapter(0);
     setStatus("Loading this project's saved manuscript…");
     setError("");
     (async () => {
@@ -112,15 +120,18 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
           setTitle("Untitled Book"); setAuthor(""); setDescription("");
           setLanguage("en"); setChapters([{ title: "Chapter 1", content: "" }]);
           setActiveChapter(0); setStatus("No saved novel manuscript was found. Test files and Story Bibles are not treated as the novel.");
+          setRestoredProjectId(projectId); setIsLoadingSavedManuscript(false);
           return;
         }
         setTitle(restored.title); setAuthor(restored.author); setDescription(restored.description);
         setLanguage(restored.language); setChapters(restored.chapters); setActiveChapter(0);
         setStatus("Loaded " + manuscriptAsset.file_name + " from this project's saved files.");
+        setRestoredProjectId(projectId); setIsLoadingSavedManuscript(false);
       } catch (err) {
         if (active) {
           setStatus("");
           setError(err.message || "Could not restore this project's saved manuscript.");
+          setRestoredProjectId(projectId); setIsLoadingSavedManuscript(false);
         }
       }
     })();
@@ -160,6 +171,9 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
   };
   useEffect(() => {
     if (!execution?.id || execution.studioId !== "books" || handledExecution.current === execution.id) return;
+    // Wait until the selected project's manuscript has been restored so a
+    // continuation cannot race the loader or accidentally use another project's state.
+    if (projectId && (isLoadingSavedManuscript || restoredProjectId !== projectId)) return;
     const operation = (execution.plan?.operations || []).find(item =>
       item.studioId === "books" && ["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript"].includes(item.operation)
     );
@@ -213,7 +227,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
       } catch (err) { setError(err.message || "Book content generated but could not be saved."); onOperationFailed?.({studioId:"books",operation:operation.operation,error:err.message||"Book manuscript save failed."}); }
       finally { setBusy(""); }
     })();
-  }, [execution, projectId, onProjectSaved, onOperationCompleted, onOperationFailed]);
+  }, [execution, projectId, onProjectSaved, onOperationCompleted, onOperationFailed, isLoadingSavedManuscript, restoredProjectId, book]);
 
   const saveStoryBible = async () => {
     setError(""); setStatus("");
