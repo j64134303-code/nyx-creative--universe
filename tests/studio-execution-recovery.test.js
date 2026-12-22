@@ -654,3 +654,15 @@ test("the Subway Escape recovery name selects the original saved Game Studio run
   assert.equal(result.candidate.projectId, "subway-project");
   assert.equal(result.candidate.productionRunId, "mxxftvif-zgvddq");
 });
+
+
+test("manual Subway Escape playtest evidence is required before the saved prototype can be finalized", async () => {
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  const gameWorkspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(gameWorkspace, /requiredChecks:\["desktopBrowser","androidBrowser","mobileControls","health","combat","objectiveTracking","saveResume","guardAI","aggressiveGuard","brassKey","serviceBaton","lockedExit","exitUnlock","abandonedStation","darkTunnels","flickeringLights"\]/);
+  assert.match(gameWorkspace, /requiredChecks:manualTestSession\.requiredChecks\|\|\[\]/);
+  assert.match(workspace, /method: "creator-attested-manual-playthrough\+NYX-browser-qa"/);
+  assert.match(workspace, /finishedGame: true/);
+  assert.match(workspace, /prototypeOnly: false/);
+  assert.match(workspace, /manualPlaytestEvidence: result\.manualPlaytestEvidence/);
+});
