@@ -210,9 +210,9 @@ export function selectAudioMixSourceAssets(assets) {
   const usable = (Array.isArray(assets) ? assets : []).filter(asset =>
     asset?.id &&
     asset.asset_type === "audio" &&
-    asset.metadata?.handoffReady !== false &&
-    asset.metadata?.qualityStatus !== "failed" &&
-    asset.metadata?.qualityStatus !== "reference_only" &&
+    asset.metadata?.handoffReady === true &&
+    asset.metadata?.qualityStatus === "verified" &&
+    asset.metadata?.artifactValidation?.valid !== false &&
     asset.metadata?.deliverableType !== "multitrack-stereo-mix-wav"
   );
   const unique = usable.filter((asset, index, all) =>
@@ -254,7 +254,10 @@ export function selectStudioHandoffAssets(operation, assets) {
   return (Array.isArray(assets) ? assets : []).filter(asset => {
     const id = asset?.id;
     const owner = asset?.studio_id || asset?.studioId;
-    if (!id || !owner || !allowed.has(owner) || seen.has(id) || asset.metadata?.handoffReady === false || asset.metadata?.qualityStatus === "failed" || asset.metadata?.qualityStatus === "reference_only") return false;
+    if (!id || !owner || !allowed.has(owner) || seen.has(id) ||
+        asset.metadata?.handoffReady !== true ||
+        asset.metadata?.qualityStatus !== "verified" ||
+        asset.metadata?.artifactValidation?.valid === false) return false;
     seen.add(id);
     return true;
   });
