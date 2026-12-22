@@ -36,11 +36,11 @@ export function createGameHtml({title="NYX Game",mode="collect",instructions="",
   if (hasSubwayEscapeTitle || hasFullSubwayBrief) return createSubwayEscapeGameHtml({ title, gameInstanceId });
   // Creator-directed builds use the instruction runtime for every 2D genre.
   // Genre labels describe the design intent; they must not select a preset scene.
-  if (creatorDirected) return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign });
+  if (creatorDirected) return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
   const resolvedMode = resolveGameEngineMode(mode);
   if (!resolvedMode.supported) throw new Error(resolvedMode.reason);
   mode = resolvedMode.mode;
-  if (mode === "custom") return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign });
+  if (mode === "custom") return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign, gameInstanceId });
   if (mode === "platformer") return createPlatformerHtml({ title, instructions, playerColor, levelCampaign });
   if (SPECIALIZED_GAME_MODE_IDS.includes(mode)) return createSpecializedGameHtml({ title, mode, instructions, localPlayers });
   const config={
