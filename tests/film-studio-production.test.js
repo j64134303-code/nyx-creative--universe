@@ -2713,7 +2713,7 @@ test("all-studio Film export requires all twelve real specialist contributions b
 
 test("Animation keeps required character continuity while Research remains an optional handoff", async () => {
   const operations = normalizeStudioOperationDependencies([
-    { studioId: "animation", operation: "create_animation", parameters: { useCharacterReference: true }, dependsOn: ["characters", "research"] }
+    { studioId: "animation", operation: "create_animation", parameters: { useCharacterReference: true, referenceAssetIds: ["approved-character"] }, dependsOn: ["characters", "research"] }
   ]);
   assert.deepEqual(operations[0].dependsOn, ["characters"]);
   assert.deepEqual(operations[0].optionalDependsOn, ["research"]);
