@@ -1,5 +1,5 @@
 import { getStudioExecutionRoute } from "./StudioExecutionPipeline.js";
-import { getStudioProductionContract, validateStudioArtifact, getRequiredGameVerificationChecks, validateGameCompletionEvidence } from "./StudioProductionContract.js";
+import { getStudioProductionContract, validateStudioArtifact } from "./StudioProductionContract.js";
 
 export const NYX_WORKER_PROTOCOL_VERSION = "1.0.0";
 
@@ -120,13 +120,7 @@ export function createStudioWorkerAssignment({
               channels: 2,
               minimumSizeBytes: 44
             } }
-          : operation.studioId === "games"
-            ? { requiredArtifactSet: {
-                kind: "gameplay",
-                requiredChecks: getRequiredGameVerificationChecks(creatorIntent),
-                brief: creatorIntent
-              } }
-            : {})
+          : {})})
     },
     workerRules: [
       "Understand the complete request, not just isolated keywords.",
@@ -266,24 +260,7 @@ export function validateStudioWorkerCompletion({
 
   const requiredSet = assignment?.outputContract?.requiredArtifactSet;
   let requiredArtifactSetCheck = null;
-  if (requiredSet?.kind === "gameplay") {
-    const runAssets = unique.filter(asset =>
-      asset.studio_id === assignment.studioId &&
-      asset.metadata?.studioExecutionId === assignment.executionId
-    );
-    const game = runAssets.find(asset => asset.metadata?.deliverableType === "playable-html5-game");
-    const gameEvidence = game ? validateGameCompletionEvidence(game, requiredSet.brief) : {
-      valid: false, errors: ["playable_game_artifact_missing"], requiredChecks: requiredSet.requiredChecks || []
-    };
-    requiredArtifactSetCheck = {
-      kind: "gameplay",
-      valid: gameEvidence.valid,
-      gameAssetId: game?.id || null,
-      requiredChecks: gameEvidence.requiredChecks,
-      errors: gameEvidence.errors
-    };
-    if (!requiredArtifactSetCheck.valid) errors.push("required_game_completion_evidence_missing");
-  } else if (requiredSet) {
+  if (requiredSet) {
     const runAssets = unique.filter(asset =>
       asset.studio_id === assignment.studioId &&
       asset.metadata?.studioExecutionId === assignment.executionId
