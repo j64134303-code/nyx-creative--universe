@@ -26,7 +26,9 @@ test("every registered studio operation creates a worker assignment with a verif
    assert.equal(assignment.studioId,studioId);
    assert.equal(assignment.operation,operation);
    assert.equal(assignment.outputContract.mustSaveToProject,true,studioId+"/"+operation);
-   assert.equal(assignment.outputContract.mustBeHandoffReady,true,studioId+"/"+operation);
+   const isVerificationOnlyGameStage=studioId==="games"&&["create_game","test_game"].includes(operation);
+   assert.equal(assignment.outputContract.mustBeHandoffReady,!isVerificationOnlyGameStage,studioId+"/"+operation);
+   if(isVerificationOnlyGameStage) assert.equal(assignment.outputContract.prototypeMayBeSavedForVerification,true,studioId+"/"+operation);
   }
  }
 });
