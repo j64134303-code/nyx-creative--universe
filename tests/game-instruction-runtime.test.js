@@ -270,3 +270,12 @@ test("train routes preserve station and cargo stops and aircraft can complete la
  const script=html.slice(html.indexOf("<script>")+8,html.indexOf("</script>"));
  assert.doesNotThrow(()=>new Function(script),"vehicle mission runtime must parse");
 });
+
+test("creator-directed games embed separate progress identities even when titles match", () => {
+ const first=createGameHtml({title:"Same Adventure",mode:"custom",brief:"Explore the valley and reach the beacon.",gameInstanceId:"save-slot-one"});
+ const second=createGameHtml({title:"Same Adventure",mode:"custom",brief:"Explore the valley and reach the beacon.",gameInstanceId:"save-slot-two"});
+ assert.ok(first.includes('"gameInstanceId":"save-slot-one"'));
+ assert.ok(second.includes('"gameInstanceId":"save-slot-two"'));
+ assert.match(first,/nyx-game-progress:\"\+\(C\.gameInstanceId\|\|C\.title\)/);
+ assert.notEqual(first,second,"separate game runs must embed distinct save identities");
+});
