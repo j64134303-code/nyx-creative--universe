@@ -38,3 +38,19 @@ test("test_game completion requires creator-attested evidence against the existi
   assert.match(workspace, /manualPlaytestEvidence: result\.manualPlaytestEvidence/);
   assert.match(workspace, /operation\.studioId === "games" \? 1800000/);
 });
+
+test("Games prototype-upgrade completion wording resolves to the existing create_game executor", async () => {
+  const { normalizeRegisteredStudioOperation } = await import("../supabase/functions/nyx-core/studio-operation-registry.js");
+  for (const phrase of [
+    "upgrade_prototype_and_complete_requirement",
+    "upgrade prototype and complete requirements",
+    "complete_existing_prototype",
+    "upgrade_incomplete_prototype"
+  ]) {
+    assert.equal(normalizeRegisteredStudioOperation("games", phrase), "create_game", phrase);
+  }
+  assert.equal(
+    normalizeRegisteredStudioOperation("games", "verify_prototype_upgrade_and_complete_requirements"),
+    "test_game"
+  );
+});
