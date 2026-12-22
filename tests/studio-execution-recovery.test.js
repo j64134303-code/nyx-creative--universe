@@ -669,7 +669,7 @@ test("the Subway Escape recovery name selects the original saved Game Studio run
 test("manual Subway Escape playtest evidence is required before the saved prototype can be finalized", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const gameWorkspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(gameWorkspace, /function getRequiredGameVerificationChecks/);
+  assert.match(gameWorkspace, /import \{ getRequiredGameVerificationChecks \} from "\.\/StudioProductionContract\.js"/);
   assert.match(gameWorkspace, /requiredChecks:getRequiredGameVerificationChecks\(creatorBrief\)/);
   assert.match(gameWorkspace, /requiredChecks:getRequiredGameVerificationChecks\(String\(execution\.message/);
   assert.match(gameWorkspace, /requiredChecks:manualTestSession\.requiredChecks\|\|\[\]/);
