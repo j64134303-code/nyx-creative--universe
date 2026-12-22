@@ -44,8 +44,14 @@ export function resolveDeterministicConversationContinuation({
   const explicitCreateAfterOffer = /^(?:then|now|please)?\s*(?:create|build|make)\s+(?:it|the game|that game)$/i.test(normalized);
   const statusQuestion =
     /^(?:are you working(?: on it)?|are you still working(?: on it)?|is it working|is it still running|what(?:'s| is) happening|any updates?|what(?:'s| is) the status|how(?:'s| is) it going|how far (?:are you|have you) got|did you finish(?: it)?|have you made (?:the|this|that) game|is it done)$/i.test(normalized);
+  // An explicit named recovery request is self-identifying. It must not
+  // depend on the current chat window still containing the original brief:
+  // the saved project/run lookup is the authoritative source of that context.
   const explicitSubwayRecoveryRequest =
-    /^(?:please\s+)?proceed\s+with\s+(?:the\s+)?(?:earlier|existing|same|saved)\s+subway\s+escape\s+recovery\b/i.test(normalized);
+    /\bsubway\s+escape\b/i.test(normalized) &&
+    /\b(?:recovery|recover|resume|continue)\b/i.test(normalized) &&
+    /\b(?:existing|saved|earlier|original)\b/i.test(normalized) &&
+    /\b(?:production\s+run|prototype|game\s+requirements|duplicate)\b/i.test(normalized);
   if (!acknowledgement && !statusQuestion && !explicitEarlierGameReference && !explicitCreateAfterOffer && !explicitSubwayRecoveryRequest) return null;
 
   const entries = Array.isArray(history) ? history : [];
