@@ -1,4 +1,5 @@
 import { getStudioExecutionRoute, normalizeStudioOperationName, orderStudioOperations } from "./StudioExecutionPipeline.js";
+import { combineGamesStudioOperations } from "./studio-operation-registry.js";
 
 export const MAX_SEMANTIC_REPLANS_PER_RUN = 1;
 
@@ -17,6 +18,65 @@ function normalizeDependency(dependency) {
 
 function safeBrief(queue) {
   return String(queue?.originalBrief || queue?.baseExecution?.message || queue?.brief || "").trim();
+}
+
+const GAME_BUILD_OPERATIONS = new Set(["create_game", "create_level", "implement_mechanics"]);
+const GAME_BUILD_KEYS = new Set(["games:create_game", "games:create_level", "games:implement_mechanics"]);
+
+/**
+ * Recover a game only when the existing run contains a known incomplete
+ * prototype. Reuse its exact creator brief and saved operation parameters;
+ * never invent a replacement game from a title alone.
+ */
+export function buildDeterministicGameRecoveryOperation(queue = {}) {
+  const brief = safeBrief(queue);
+  if (!brief) return null;
+  const blocked = (Array.isArray(queue.blockedOperations) ? queue.blockedOperations : [])
+    .filter(item => item?.studioId === "games" && GAME_BUILD_KEYS.has(operationKey(item)));
+  if (!blocked.length) return null;
+  const blockedAssetIds = new Set(blocked.flatMap(item => Array.isArray(item.assetIds) ? item.assetIds : []));
+  const allAssets = [...(queue.knownAssets || []), ...(queue.savedAssets || [])];
+  const incompleteAssets = allAssets.filter((asset, index, all) =>
+    asset?.id && blockedAssetIds.has(asset.id) &&
+    (asset.metadata?.productionRunId === queue.id || !asset.metadata?.productionRunId) &&
+    (asset.metadata?.prototypeOnly === true || asset.metadata?.finishedGame === false) &&
+    all.findIndex(candidate => candidate?.id === asset.id) === index
+  );
+  if (!incompleteAssets.length) return null;
+
+  const sourceOperations = (Array.isArray(queue.ledgerOperations) ? queue.ledgerOperations : [])
+    .filter(item => item?.studioId === "games" && GAME_BUILD_OPERATIONS.has(normalizeStudioOperationName("games", item.operation)))
+    .sort((a, b) => Number(b.operation === "create_game") - Number(a.operation === "create_game"));
+  const merged = {};
+  for (const item of sourceOperations) {
+    for (const [key, value] of Object.entries(item.parameters || {})) {
+      if (value !== undefined && value !== null && value !== "" && merged[key] === undefined) merged[key] = value;
+    }
+  }
+  const titleFromBrief = brief.match(/\b(?:create|build|make|develop)\s+([^.!?]{2,100}?)\s+as\s+(?:a|an)\b/i)?.[1]?.trim();
+  const title = String(merged.title || titleFromBrief || "").trim();
+  if (!title) return null;
+  return {
+    studioId: "games",
+    operation: "create_game",
+    replaces: operationKey(blocked[0]),
+    parameters: {
+      ...merged,
+      title,
+      brief,
+      prompt: brief,
+      originalBrief: brief,
+      recoveryMode: "complete_existing_incomplete_prototype",
+      existingPrototypeAssetIds: incompleteAssets.map(asset => asset.id),
+      requestedOperations: sourceOperations.map(item => ({
+        operation: normalizeStudioOperationName("games", item.operation),
+        parameters: item.parameters || {},
+        dependsOn: item.dependsOn || []
+      }))
+    },
+    dependsOn: [],
+    optionalDependsOn: []
+  };
 }
 
 /**
@@ -134,7 +194,18 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
   const failedByKey = new Map(knownOperations
     .filter(operation => ["failed", "skipped"].includes(operation?.ledgerState?.status))
     .map(operation => [operationKey(operation), operation]));
-  const candidates = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+  const plannerCandidates = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
+  const hasUsableGameBuild = plannerCandidates.some(item => item?.studioId === "games" &&
+    GAME_BUILD_OPERATIONS.has(normalizeStudioOperationName("games", item.operation)) &&
+    item.parameters && typeof item.parameters === "object" && !Array.isArray(item.parameters) &&
+    Object.keys(item.parameters).length > 0);
+  const deterministicGameRecovery = !hasUsableGameBuild ? buildDeterministicGameRecoveryOperation(queue) : null;
+  const candidates = combineGamesStudioOperations(
+    deterministicGameRecovery
+      ? [...plannerCandidates.filter(item => !(item?.studioId === "games" &&
+          GAME_BUILD_OPERATIONS.has(normalizeStudioOperationName("games", item.operation)))), deterministicGameRecovery]
+      : plannerCandidates
+  );
   const accepted = [];
   const rejected = [];
   const supersededKeys = new Set();
@@ -176,12 +247,17 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
       rejected.push({ key, reason: "failed_operation_repeated_without_change" });
       continue;
     }
-    const replaces = normalizeDependency(candidate.replaces);
+    let replaces = normalizeDependency(candidate.replaces);
+    if (candidate.studioId === "games" && GAME_BUILD_OPERATIONS.has(candidate.operation) && !replaces) {
+      replaces = [...failedByKey.keys()].find(value => GAME_BUILD_KEYS.has(value)) || "";
+    }
     if (replaces && !failedByKey.has(replaces)) {
       rejected.push({ key, reason: "replacement_reference_not_a_failed_stage" });
       continue;
     }
-    if (previousFailure && replaces !== key) {
+    const replacesGameWorkspaceStage = candidate.studioId === "games" &&
+      GAME_BUILD_OPERATIONS.has(candidate.operation) && GAME_BUILD_KEYS.has(replaces) && failedByKey.has(replaces);
+    if (previousFailure && replaces !== key && !replacesGameWorkspaceStage) {
       rejected.push({ key, reason: "replacement_must_reference_failed_stage" });
       continue;
     }
@@ -192,9 +268,8 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
       // in this run, one corrected replacement build supersedes both; running
       // both would generate duplicate copies of the same game.
       if (candidate.studioId === "games" &&
-          ["create_game", "create_level"].includes(candidate.operation) &&
-          ["games:create_game", "games:create_level"].includes(replaces)) {
-        for (const alias of ["games:create_game", "games:create_level"]) {
+          GAME_BUILD_OPERATIONS.has(candidate.operation) && GAME_BUILD_KEYS.has(replaces)) {
+        for (const alias of GAME_BUILD_KEYS) {
           if (failedByKey.has(alias)) supersededKeys.add(alias);
         }
       }
