@@ -11,7 +11,7 @@ test("Subway Escape builds its own playable Level 1 instead of a generic horror 
     creatorDirected: true
   });
   for (const feature of [
-    "PLATFORM 1", "SERVICE BATON", "BRASS KEY", "EMERGENCY EXIT", "LOCKED · KEY REQUIRED", "dark tunnels", "flicker",
+    "PLATFORM 1", "SERVICE BATON", "BRASS KEY", "EMERGENCY EXIT", "LOCKED · KEY REQUIRED", "Deep, unlit tunnel mouths", "flicker",
     "GUARD · ALERT", "BATON / ATTACK", "INTERACT", "RESTART",
     "nyx.subway-escape-night-shift.level1.v1", "localStorage",
     "data-move", "Objective:", "YOU ESCAPED"
