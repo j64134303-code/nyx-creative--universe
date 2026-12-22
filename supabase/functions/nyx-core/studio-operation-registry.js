@@ -191,11 +191,10 @@ export function combineBooksStudioOperations(operations) {
 
 
 /**
- * Games Studio has one primary game workspace per production plan. Fold
- * create-level and mechanics sub-requests into the same create_game work order
- * instead of dispatching multiple competing operations to that workspace.
- * Keep each requested sub-operation intact as structured parameters so the
- * game workspace can consume the complete brief in one build.
+ * Games Studio has one primary workspace per production plan. Fold
+ * level, mechanics and requested manual-playtest stages into one work order.
+ * The workspace performs the build first and pauses for the creator's playtest
+ * when test_game is among the requested sub-operations.
  */
 export function combineGamesStudioOperations(operations) {
   const source = Array.isArray(operations) ? operations : [];
