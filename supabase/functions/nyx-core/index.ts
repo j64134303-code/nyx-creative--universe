@@ -5128,6 +5128,7 @@ function createEmptyStructuredOutput(
     memoryUpdate: null,
     projectCanon: null,
     executionPlan: {
+      contractVersion: PRODUCTION_CONTRACT_VERSION,
       mode: "conversation",
       leadStudio: "unknown",
       supportingStudios: [],
@@ -6094,7 +6095,7 @@ function buildDeterministicAudioFallback(
     summary: "Create and save an authentic licensed-recording soundscape.",
     deliverables: [], sources: [], followUpQuestion: null, productionStatus: "preparing",
     memoryUpdate: null, projectCanon: null,
-    executionPlan: { mode: "create", leadStudio: "audio", supportingStudios: [], preserveExistingAssets: false, researchRequired: false,
+    executionPlan: { contractVersion: PRODUCTION_CONTRACT_VERSION, mode: "create", leadStudio: "audio", supportingStudios: [], preserveExistingAssets: false, researchRequired: false,
       operations: [{ studioId: "audio", operation: "create_sound_effect", parameters: { title: "NYX Audio Soundscape", query: message, layers, durationSeconds, preserveAttribution: true, sourceRequirement: "genuine licensed recordings only", noSyntheticSubstitution: true }, dependsOn: [] }], clarification: null }
   };
 }
