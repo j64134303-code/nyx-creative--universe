@@ -65,7 +65,7 @@ test("primary create_game settings win conflicts while supporting stage settings
 
 test("combined Game Studio creation waits for its requested manual playtest before completing", async () => {
   const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /const requiresManualPlaytest=Array\.isArray\(rawParameters\.requestedOperations\)/);
+  assert.match(workspace, /const requiresManualPlaytest=op\.operation==="create_game" \|\|/);
   assert.match(workspace, /completionOperation:op\.operation/);
   assert.match(workspace, /operation:manualTestSession\.completionOperation\|\|"test_game"/);
   assert.match(workspace, /onOperationFailed\?\.\(\{studioId:"games",operation:manualTestSession\.completionOperation\|\|"test_game"/);
