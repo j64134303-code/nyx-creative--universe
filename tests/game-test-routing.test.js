@@ -94,3 +94,21 @@ test("creator-directed adventure briefs become a real island collectible-puzzle-
   assert.match(html, /Lighthouse frequency code/);
   assert.match(html, /Restart/);
 });
+
+
+test("Games planner project-initialization steps resolve to the registered create_game executor", async () => {
+  const { normalizeRegisteredStudioOperation, combineGamesStudioOperations } = await import("../supabase/functions/nyx-core/studio-operation-registry.js");
+  const { getStudioExecutionRoute } = await import("../src/studios/StudioExecutionPipeline.js");
+  for (const phrase of ["init_project", "initialize_project", "create_project", "setup_project", "setup_game_project", "start_game_project"]) {
+    assert.equal(normalizeRegisteredStudioOperation("games", phrase), "create_game", phrase);
+  }
+  const normalized = [
+    { studioId: "games", operation: normalizeRegisteredStudioOperation("games", "init_project"), parameters: { title: "Signal in the Fog" } },
+    { studioId: "games", operation: normalizeRegisteredStudioOperation("games", "create_game"), parameters: { brief: "Build the playable adventure" } }
+  ];
+  const combined = combineGamesStudioOperations(normalized);
+  assert.equal(combined.length, 1);
+  assert.equal(combined[0].operation, "create_game");
+  assert.equal(combined[0].parameters.requestedOperations.length, 2);
+  assert.equal(getStudioExecutionRoute(combined[0]).component, "GameProductionWorkspace");
+});
