@@ -268,5 +268,5 @@ test("recovered Game Studio execution uses the durable brief and restores its re
  assert.match(workspace, /execution\.productionManifest\?\.brief/);
  assert.match(workspace, /execution\.baseExecution\?\.message/);
  assert.match(workspace, /const briefTitle=creatorBrief\.match/);
- assert.match(workspace, /if\(!p\.title&&briefTitle&&\(!title\|\|title==="My NYX Game"\)\)next\.title=briefTitle/);
+ assert.match(workspace, /if\(!p\.title&&briefTitle\)next\.title=briefTitle/);
 });
