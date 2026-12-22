@@ -13,7 +13,7 @@ function inferBriefEntities(brief=""){
   ["hazard",/\b(fire|lava|laser|spikes|storm|toxic gas|waterfall)s?\b/gi],
   ["trap",/\b(trap|landmine|minefield|snare|tripwire|bear trap)s?\b/gi]
  ];
- const entities=[],seen=new Set();
+ let entities=[],seen=new Set();
  for(const [kind,re] of rules)for(const match of String(brief).matchAll(re)){if(kind==="enemy"&&/\b(friendly|allied|our)\s+marines?\b/i.test(brief)&&/marine/i.test(match[0]))continue;
   const name=match[0].replace(/s$/i,""),key=kind+":"+name.toLowerCase();if(seen.has(key))continue;seen.add(key);
   const i=entities.length;entities.push({id:"brief-"+i,name:name[0].toUpperCase()+name.slice(1),kind,x:110+(i%6)*145,y:100+Math.floor(i/6)*170});
