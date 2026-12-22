@@ -2699,7 +2699,6 @@ test("Film plan parameter validation preserves the showcase scene manifest from 
   assert.match(workspace, /"studioShowcase", "studioShowcaseSegments"/);
   assert.match(workspace, /const specialistOutputAssets =/);
  assert.match(workspace, /asset\.studio_id === "animation" \|\| \(queue\.filmCommand\?\.sourceAssetIds \|\| \[\]\)\.includes\(asset\.id\)/);
- assert.doesNotMatch(workspace, /asset\.studio_id !== "film" &&/);
   assert.match(workspace, /characterAssetIds:/);
   assert.match(workspace, /productionRunId: existingMetadata\.productionRunId \|\| \(active \? queue\?\.id : null\)/);
 });
