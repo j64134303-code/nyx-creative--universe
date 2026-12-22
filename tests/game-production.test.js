@@ -247,3 +247,15 @@ test("Subway Escape receives its own creator-directed horror level instead of a 
  assert.match(html, /Service baton equipped/);
  assert.match(html, /localStorage\.setItem\(STORAGE_KEY/);
 });
+
+test("saved-game playtest lookup accepts the exact 2D prototype created by Subway Escape", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ const start = workspace.indexOf('if(op.operation==="test_game")');
+ const end = workspace.indexOf('const next={title:', start);
+ const branch = workspace.slice(start, end);
+ assert.ok(start >= 0 && end > start, "saved-game playtest branch must exist");
+ assert.ok(branch.includes('asset.metadata?.deliverableType==="playable-html5-2d-prototype"'), "2D prototype must be eligible for playtesting");
+ assert.ok(branch.includes('String(asset.metadata?.productionRunId||"")===productionRunId'), "playtest must remain scoped to the same production run");
+ assert.ok(branch.includes("will not test a different game's file"), "must reject another game's saved file");
+});
