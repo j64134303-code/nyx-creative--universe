@@ -659,7 +659,9 @@ test("the Subway Escape recovery name selects the original saved Game Studio run
 test("manual Subway Escape playtest evidence is required before the saved prototype can be finalized", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const gameWorkspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(gameWorkspace, /requiredChecks:\/subway escape\/i\.test\(creatorBrief\)\?\["desktopBrowser","androidBrowser","mobileControls","health","combat","objectiveTracking","saveResume","guardAI","aggressiveGuard","brassKey","serviceBaton","lockedExit","exitUnlock","abandonedStation","darkTunnels","flickeringLights"\]/);
+  assert.match(gameWorkspace, /function buildManualPlaytestChecks/);
+  assert.match(gameWorkspace, /requiredChecks:buildManualPlaytestChecks\(creatorBrief\)/);
+  assert.match(gameWorkspace, /requiredChecks:buildManualPlaytestChecks\(String\(execution\.message/);
   assert.match(gameWorkspace, /requiredChecks:manualTestSession\.requiredChecks\|\|\[\]/);
   assert.match(workspace, /method: "creator-attested-manual-playthrough\+NYX-browser-qa"/);
   assert.match(workspace, /finishedGame: true/);
