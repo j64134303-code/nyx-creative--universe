@@ -178,15 +178,22 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
       item.studioId === "books" && ["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript"].includes(item.operation)
     );
     if (!operation) return;
-    const requireOperationTag = (execution.allOperations || execution.plan?.operations || []).length > 1;
-    const plannedBookText = (execution.output?.deliverables || []).filter(item =>
-      typeof item?.content === "string" && String(item.content).trim().length > 0 &&
-      !/audiobook/i.test(String(item.type || "") + " " + String(item.title || "")) &&
-      (item.studioId === "books" || /book|chapter|manuscript|novel|short.?story/i.test(String(item.type || "") + " " + String(item.title || ""))) && (!requireOperationTag || (item.studioId === "books" && item.operation === operation.operation)) && (!item.operation || item.operation === operation.operation) &&
-      !/screenplay|film.?script|voice.?over|audiobook/i.test(String(item.type || "") + " " + String(item.title || "")) &&
-      !/mp4|playback verified|project:\/\//i.test(item.content.slice(0, 240))
-    );
     const params = operation.parameters || {};
+    const requestedBookOperationNames = new Set(Array.isArray(params.requestedOperations)
+      ? params.requestedOperations.map(item => item?.operation).filter(Boolean)
+      : [operation.operation]);
+    const requireOperationTag = (execution.allOperations || execution.plan?.operations || []).length > 1;
+    const plannedBookText = (execution.output?.deliverables || []).filter(item => {
+      const studioMatches = requireOperationTag ? item.studioId === "books" : (!item.studioId || item.studioId === "books");
+      const operationMatches = !item.operation || item.operation === operation.operation ||
+        (operation.operation === "write_book" && requestedBookOperationNames.has(item.operation));
+      return typeof item?.content === "string" && String(item.content).trim().length > 0 &&
+        !/audiobook/i.test(String(item.type || "") + " " + String(item.title || "")) &&
+        (item.studioId === "books" || /book|chapter|manuscript|novel|short.?story/i.test(String(item.type || "") + " " + String(item.title || ""))) &&
+        studioMatches && operationMatches &&
+        !/screenplay|film.?script|voice.?over|audiobook/i.test(String(item.type || "") + " " + String(item.title || "")) &&
+        !/mp4|playback verified|project:\/\//i.test(item.content.slice(0, 240));
+    });
     const operationName = operation.operation;
     const requestedBookOperations = Array.isArray(params.requestedOperations)
       ? params.requestedOperations.map(item => item?.operation).filter(Boolean)
