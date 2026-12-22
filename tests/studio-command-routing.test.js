@@ -252,7 +252,9 @@ test("song-writing requests are routed to Song Producer, never the generic docum
  assert.match(producer,/createSongFromBrief/);
  assert.match(producer,/Song Producer creative intake confirmed by the creator/);
  assert.match(producer,/NYX will not spend Suno credits at this step/);
- assert.match(producer,/runStudioRequest/);
+ assert.match(producer,/onCreatorRequest\(brief\)/);
+ assert.doesNotMatch(producer,/runStudioRequest/);
+ assert.match(workspace,/onCreatorRequest=\{brief => handleSubmit\(null, brief\)\}/);
 });
 test("document-only operations have an owning studio route and a real Project Files writer",()=>{
  const documentWorkspace=readFileSync(new URL("../src/studios/StudioDocumentWorkspace.jsx",import.meta.url),"utf8");
