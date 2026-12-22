@@ -616,9 +616,10 @@ test("creator-directed racing, stealth, tactical-combat, investigation and puzzl
       brief: "Create an original 2D stealth infiltration game. Sneak through a museum, hide behind cover and avoid the patrol guard.",
       design: { world: "Closed modern art museum", camera: "top-down", mechanics: ["stealth", "sneaking", "hide", "infiltration"], entities: [{ id: "cover", name: "Marble display plinth", kind: "cover", x: 45, y: 245, width: 60, height: 50, solid: true }, { id: "guard", name: "Patrol guard", kind: "enemy", x: 650, y: 200, speed: 0.5, sightRange: 120, command: "patrol" }, { id: "exit", name: "Staff exit", kind: "goal", x: 850, y: 250 }], objectives: ["Reach the staff exit"] },
       verify: async page => {
-        await page.keyboard.down("Shift"); await page.waitForTimeout(100); await page.keyboard.up("Shift");
+        await page.keyboard.down("Shift");
         await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("Hidden"));
         assert.match(await page.locator("#status").textContent(), /Visibility: 0%.*Hidden/);
+        await page.keyboard.up("Shift");
       }
     },
     {
