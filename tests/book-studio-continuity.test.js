@@ -14,6 +14,7 @@ test("write_chapter appends to the restored manuscript instead of replacing earl
  assert.match(source, /const isAppendChapter = operationName === "write_chapter"/);
  assert.match(source, /chapters: \[/);
  assert.match(source, /\.\.\.existingChapters/);
+ assert.match(source, /title: params\.bookTitle \|\| \(existingChapters\.length \? book\.title/);
  assert.match(source, /No chapter was appended and the existing manuscript was not overwritten/);
 });
 
