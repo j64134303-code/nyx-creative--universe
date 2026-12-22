@@ -399,7 +399,7 @@ export const STUDIO_EXECUTION_ROUTES = Object.freeze({
 export const STUDIO_DOCUMENT_OPERATIONS = Object.freeze({
   film: ["develop_script", "create_storyboard", "create_document"],
   music: ["create_document"],
-  books: ["create_cover_brief", "create_document"],
+  books: ["create_outline", "create_cover_brief", "create_document"],
   voice: ["create_document"],
   marketing: ["create_brand_asset_brief", "create_document"],
   characters: ["create_character_bible", "create_document"],
