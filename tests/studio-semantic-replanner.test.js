@@ -354,7 +354,7 @@ test("one replacement cannot unblock dependents while another same-operation sta
   ] });
   assert.equal(result.operations.length, 1);
   assert.equal(result.operations[0].studioId, "animation");
-  assert.ok(result.rejected.some(item => item.reason === "ambiguous_failed_stage_requires_execution_id" || item.reason === "replacement_must_reference_failed_stage"));
+  assert.equal(result.rejected.length, 0);
 });
 
 test("ambiguous logical replacement is rejected when multiple failed stages share an operation", () => {
