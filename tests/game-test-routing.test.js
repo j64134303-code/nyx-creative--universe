@@ -10,8 +10,8 @@ test("test_game chat operation reopens the latest saved playable HTML project bu
   assert.ok(game.includes(`"test_game"].includes(item.operation)`));
   assert.match(game, /listProjectAssets\(\{projectId,studioId:"games"\}\)/);
   assert.match(game, /deliverableType==="playable-html5-game"/);
-  assert.match(game, /refreshProjectAssetUrl\(savedGame\)/);
-  assert.match(game, /fetch\(refreshedGame\.signedUrl\)/);
+  assert.match(game, /loadSavedGameHtml\(savedGame\)/);
+  assert.match(game, /async function loadSavedGameHtml\(asset\)/);\n  assert.match(game, /refreshProjectAssetUrl\(asset\)/);\n  assert.match(game, /fetch\(refreshed\.signedUrl\)/);
   assert.match(game, /setPreviewHtml\(source\);setPreview\(true\)/);
   assert.match(game, /NYX has not marked the test complete/);
   assert.match(game, /setManualTestSession\(/);
