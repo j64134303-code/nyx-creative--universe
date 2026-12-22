@@ -369,7 +369,7 @@ test("a failed pre-queue Character Studio render is recorded before dependent st
   assert.match(workspace, /failedOperations: characterJobResults\s*\.filter\(result => result\.characterCreated !== true\)/);
   assert.match(workspace, /for \(const result of characterJobResults\)/);
   assert.match(workspace, /ledgerOperations\[result\.operationIndex\]/);
-  assert.match(workspace, /studioId: "characters", operation: "generate_character"/);
+  assert.match(workspace, /studioId: "characters"[\s\S]*?operation: "generate_character"/);
 });
 
 test("a failed studio blocks only its declared dependants while independent stages can proceed", async () => {
