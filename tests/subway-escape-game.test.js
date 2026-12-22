@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createSubwayEscapeGameHtml, createGameHtml } from "../src/studios/GameStudioEngine.js";
+
+test("Subway Escape builds its own playable Level 1 instead of a generic horror preset", () => {
+  const html = createGameHtml({
+    title: "Subway Escape: Night Shift",
+    mode: "horror",
+    brief: "Fully playable 2D horror game in an abandoned subway. Brass key, hostile guard, service baton, locked emergency exit, health, combat, objectives and save/resume.",
+    creatorDirected: true
+  });
+  for (const feature of [
+    "PLATFORM 1", "SERVICE BATON", "BRASS KEY", "EMERGENCY EXIT",
+    "GUARD · ALERT", "BATON / ATTACK", "INTERACT", "RESTART",
+    "nyx.subway-escape-night-shift.level1.v1", "localStorage",
+    "data-move", "Objective:", "YOU ESCAPED"
+  ]) assert.ok(html.includes(feature), "missing requested game feature: " + feature);
+  assert.match(html, /function tick\(dt\)/);
+  assert.match(html, /g\.alert=true/);
+  assert.match(html, /S\.hp=Math\.max\(0,S\.hp-1\)/);
+  assert.match(html, /S\.g\.hp--/);
+});
+
+test("Subway Escape game runtime is independently callable", () => {
+  const html = createSubwayEscapeGameHtml();
+  assert.match(html, /<canvas id="game"/);
+  assert.match(html, /Saved game restored/);
+  assert.match(html, /Restart Level 1/);
+});
