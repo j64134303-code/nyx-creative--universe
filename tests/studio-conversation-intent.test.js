@@ -219,3 +219,34 @@ test("the complete Subway Escape brief is not sent back through generic game int
     assert.equal(result?.intent, "continue", reply);
   }
 });
+
+
+test("explicit requests to proceed with the earlier Subway Escape test continue the same brief", () => {
+  const exactBrief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 with an abandoned underground subway station, dark tunnels, flickering lights, a brass key, a hostile guard ordered to defend the emergency exit, a service baton, and a locked emergency exit. Make the guard aggressive and challenging. Include mobile controls, health, combat, objective tracking, and save/resume. Follow this exact description rather than substituting a preset game.";
+  const history = [
+    { role: "user", content: exactBrief },
+    { role: "assistant", content: "Planning has started for Subway Escape: Night Shift." },
+    { role: "user", content: "Ok" },
+    { role: "assistant", content: "Could you share the core idea or theme for the game?" },
+    { role: "user", content: exactBrief },
+    { role: "assistant", content: "Planning the creation of Level 1 for Subway Escape: Night Shift as described." }
+  ];
+  for (const message of [
+    "Proceed with the test",
+    "Ok proceed with the test",
+    "Ok the earlier subway escape test",
+    "Continue with the earlier Subway Escape: Night Shift test",
+    "Retry the same test"
+  ]) {
+    const result = resolveDeterministicConversationContinuation({ message, history });
+    assert.equal(result?.intent, "continue", message);
+    assert.equal(result?.confidence, 0.99);
+  }
+});
+
+test("explicit test continuation does not start a run without a prior creator brief", () => {
+  assert.equal(resolveDeterministicConversationContinuation({
+    message: "Proceed with the test",
+    history: [{ role: "assistant", content: "What would you like to create?" }]
+  }), null);
+});
