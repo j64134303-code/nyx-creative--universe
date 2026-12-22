@@ -227,6 +227,19 @@ test("a saved incomplete game prototype gets one deterministic replacement using
   assert.equal(merged.operations[0].parameters.recoveryMode, "complete_existing_incomplete_prototype");
   assert.deepEqual(merged.operations[0].parameters.existingPrototypeAssetIds, ["prototype-1"]);
   assert.deepEqual(merged.supersededKeys.sort(), ["games:create_game", "games:create_level"]);
+
+  // A non-empty planner recovery label used to bypass the deterministic
+  // prototype reconciliation path and could create a fresh game instead.
+  const continued = mergeStudioSemanticReplan(queue, {
+    mode: "continue",
+    operations: [{ studioId: "games", operation: "continue_production", parameters: { productionRunId: "run-subway" } }]
+  });
+  assert.equal(continued.operations.length, 1);
+  assert.equal(continued.operations[0].operation, "create_game");
+  assert.equal(continued.operations[0].parameters.recoveryMode, "complete_existing_incomplete_prototype");
+  assert.equal(continued.operations[0].parameters.originalBrief, originalBrief);
+  assert.deepEqual(continued.operations[0].parameters.existingPrototypeAssetIds, ["prototype-1"]);
+  assert.deepEqual(continued.supersededKeys.sort(), ["games:create_game", "games:create_level"]);
 });
 
 test("deterministic game recovery never upgrades a finished or unverified asset", () => {
