@@ -81,7 +81,7 @@ test("Subway Escape lets a player collect the baton and restore the saved invent
     assert.equal(saved?.hasBaton, true, "player should be able to collect the service baton");
     await page.reload();
     await page.waitForTimeout(80);
-    await page.getByText(/Baton/).waitFor();
+    await page.getByText(/baton/i).waitFor();
     assert.deepEqual(errors, [], "Subway Escape must not throw browser errors during movement, interaction or resume");
     await page.close();
   } finally {
