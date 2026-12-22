@@ -134,3 +134,22 @@ export function validateGameCompletionEvidence(asset, brief = "") {
   }
   return { valid: errors.length === 0, errors, requiredChecks };
 }
+
+/**
+ * Stable request identity for a creator intent inside one conversation/project.
+ * Retries of the same brief resolve to the same production run instead of
+ * generating a fresh random run ID. A deliberate new project or changed brief
+ * receives a different identity.
+ */
+export function createStableProductionRunId({ conversationId, projectId, brief } = {}) {
+  const normalizedBrief = String(brief || "").normalize("NFKC").toLowerCase().replace(/\\s+/g, " ").trim();
+  const identity = [String(conversationId || ""), String(projectId || ""), normalizedBrief].join("\\u001f");
+  let first = 0x811c9dc5;
+  let second = 0x9e3779b9;
+  for (let index = 0; index < identity.length; index += 1) {
+    const code = identity.charCodeAt(index);
+    first = Math.imul(first ^ code, 0x01000193) >>> 0;
+    second = Math.imul(second ^ (code + index), 0x85ebca6b) >>> 0;
+  }
+  return "nyx-" + first.toString(36) + second.toString(36);
+}
