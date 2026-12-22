@@ -4,6 +4,93 @@ let chromium;
 try { ({ chromium } = await import("playwright")); } catch { /* Installed by the dedicated browser-test workflow. */ }
 import { createGameHtml, GAME_MODES } from "../src/studios/GameStudioEngine.js";
 
+
+test("NYX original 2D Level 1 plays through its own archive world, combat, objectives and recovery", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const { createInstructionDrivenGameHtml } = await import("../src/studios/GameInstructionRuntime.js");
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 960, height: 720 } });
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    const campaign = {
+      version: 1,
+      title: "Lanterns Below",
+      activeLevelId: "sunken-archive-01",
+      levels: [{
+        id: "sunken-archive-01",
+        title: "The Sunken Archive",
+        environment: "The flooded records vault beneath Mombasa",
+        objectives: [
+          "Find the brass key",
+          "Collect the signal flare",
+          "Defeat the archive warden",
+          "Open the floodgate exit"
+        ],
+        entities: [
+          { id: "brass-key", name: "Brass key", kind: "item", x: 88, y: 250, width: 40, height: 32, color: "#d6a84f" },
+          { id: "signal-flare", name: "Signal flare", kind: "item", x: 170, y: 250, width: 36, height: 32, color: "#ff7043" },
+          { id: "archive-warden", name: "Archive warden", kind: "enemy", x: 300, y: 250, width: 38, height: 38, health: 2, damage: 0, speed: 0.2, attackRange: 20, attackCooldown: 600, sightRange: 100, command: "guard" },
+          { id: "floodgate-exit", name: "Floodgate exit", kind: "door", x: 850, y: 245, width: 48, height: 48, requiresItem: "Brass key" }
+        ]
+      }]
+    };
+    const html = createInstructionDrivenGameHtml({
+      title: "Lanterns Below",
+      gameInstanceId: "nyx-internal-level1-lanterns-below",
+      brief: "A top-down 2D adventure through a flooded archive beneath Mombasa. Recover a brass key, collect a signal flare, defeat the archive warden and open the floodgate exit.",
+      gameDesign: {
+        world: "The Sunken Archive beneath Mombasa",
+        description: "Water drips through the old records vault. A warden protects the floodgate.",
+        camera: "top-down",
+        objectives: ["Find the brass key", "Collect the signal flare", "Defeat the archive warden", "Open the floodgate exit"],
+        entities: []
+      },
+      levelCampaign: campaign
+    });
+    await page.setContent(html);
+    await page.evaluate(() => {
+      window.__nyxSavedProgress = [];
+      window.addEventListener("NYX_GAME_PROGRESS", event => window.__nyxSavedProgress.push(structuredClone(event.detail)));
+    });
+    assert.equal(await page.locator("#world").textContent(), "World: The flooded records vault beneath Mombasa · The Sunken Archive (1/1)");
+    assert.match(await page.locator("#objective").textContent(), /Level 1\/1 · 0\/4 · Find the brass key/);
+
+    await page.locator("#action").click();
+    await page.waitForFunction(() => /Collected Brass key/.test(document.querySelector("#status")?.textContent || ""));
+    assert.match(await page.locator("#objective").textContent(), /1\/4 · Collect the signal flare/);
+
+    await page.keyboard.down("ArrowRight");
+    await page.waitForTimeout(350);
+    await page.keyboard.up("ArrowRight");
+    await page.locator("#action").click();
+    await page.waitForFunction(() => /Collected Signal flare/.test(document.querySelector("#status")?.textContent || ""));
+    assert.match(await page.locator("#objective").textContent(), /2\/4 · Defeat the archive warden/);
+
+    await page.keyboard.down("ArrowRight");
+    await page.waitForTimeout(500);
+    await page.keyboard.up("ArrowRight");
+    await page.locator("#attack").click();
+    await page.waitForTimeout(400);
+    await page.locator("#attack").click();
+    await page.waitForFunction(() => /Archive warden defeated/.test(document.querySelector("#status")?.textContent || ""), { timeout: 4000 });
+    assert.match(await page.locator("#objective").textContent(), /3\/4 · Open the floodgate exit/);
+
+    const saved = await page.evaluate(() => window.__nyxSavedProgress.at(-1));
+    assert.ok(saved, "game should emit durable progress after gameplay actions");
+    assert.equal(saved.inventory.includes("Brass key"), true);
+    assert.equal(saved.inventory.includes("Signal flare"), true);
+    assert.ok(saved.completed.includes("archive-warden"));
+
+    await page.locator("#restart").click();
+    await page.evaluate(payload => window.dispatchEvent(new CustomEvent("NYX_GAME_RESTORE_PROGRESS", { detail: payload })), saved);
+    await page.waitForFunction(() => /Restored/.test(document.querySelector("#status")?.textContent || ""));
+    assert.match(await page.locator("#objective").textContent(), /3\/4 · Open the floodgate exit/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});
+
 test("NYX-generated 2D platformer runs in Chromium, accepts input, collects coins, restores and restarts", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   try {
