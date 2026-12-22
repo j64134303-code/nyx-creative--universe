@@ -66,10 +66,10 @@ test("Audio mix automatically receives available Music, Voice and sound-effect p
 
 test("Audio mix prefers the Music master and avoids mixing duplicate stems or previous mixes",()=>{
  const assets=[
-  {id:"music-master",studio_id:"music",asset_type:"audio",metadata:{deliverableType:"instrumental-arrangement-mix-wav"}},
-  {id:"music-stem",studio_id:"music",asset_type:"audio",metadata:{deliverableType:"instrumental-arrangement-stem"}},
-  {id:"voice",studio_id:"voice",asset_type:"audio",metadata:{deliverableType:"voice-performance-wav"}},
-  {id:"sfx",studio_id:"audio",asset_type:"audio",metadata:{deliverableType:"generated-sound-effect"}},
+  {id:"music-master",studio_id:"music",asset_type:"audio",metadata:{deliverableType:"instrumental-arrangement-mix-wav",handoffReady:true,qualityStatus:"verified"}},
+  {id:"music-stem",studio_id:"music",asset_type:"audio",metadata:{deliverableType:"instrumental-arrangement-stem",handoffReady:true,qualityStatus:"verified"}},
+  {id:"voice",studio_id:"voice",asset_type:"audio",metadata:{deliverableType:"voice-performance-wav",handoffReady:true,qualityStatus:"verified"}},
+  {id:"sfx",studio_id:"audio",asset_type:"audio",metadata:{deliverableType:"generated-sound-effect",handoffReady:true,qualityStatus:"verified"}},
   {id:"old-mix",studio_id:"audio",asset_type:"audio",metadata:{deliverableType:"multitrack-stereo-mix-wav"}},
   {id:"reference",studio_id:"music",asset_type:"audio",metadata:{deliverableType:"generated-beat-wav",qualityStatus:"reference_only"}}
  ];
@@ -123,4 +123,24 @@ test("universal production queue pauses after its first verified sample until cr
  assert.match(workspace,/handleCreatorSampleReview\("approve"\)/);
  assert.match(workspace,/handleCreatorSampleReview\("revise", creatorSampleFeedback\)/);
  assert.match(workspace,/creatorFeedback: revision/);
+});
+
+test("handoffs reject stale verified flags when artifact validation or quality status is incomplete",()=>{
+ const operation={studioId:"film",operation:"create_timeline",dependsOn:["music"]};
+ const assets=[
+  {id:"valid",studio_id:"music",metadata:{handoffReady:true,qualityStatus:"verified",artifactValidation:{valid:true}}},
+  {id:"needs-review",studio_id:"music",metadata:{handoffReady:true,qualityStatus:"needs_review"}},
+  {id:"invalid-contract",studio_id:"music",metadata:{handoffReady:true,qualityStatus:"verified",artifactValidation:{valid:false}}},
+  {id:"legacy-unverified",studio_id:"music",metadata:{handoffReady:true}}
+ ];
+ assert.deepEqual(selectStudioHandoffAssets(operation,assets).map(item=>item.id),["valid"]);
+});
+
+test("Audio mixer excludes assets without a current verified handoff contract",()=>{
+ const assets=[
+  {id:"verified",studio_id:"music",asset_type:"audio",metadata:{deliverableType:"generated-beat-wav",handoffReady:true,qualityStatus:"verified"}},
+  {id:"needs-review",studio_id:"music",asset_type:"audio",metadata:{deliverableType:"generated-beat-wav",handoffReady:true,qualityStatus:"needs_review"}},
+  {id:"missing-contract",studio_id:"music",asset_type:"audio",metadata:{deliverableType:"generated-beat-wav",handoffReady:true}}
+ ];
+ assert.deepEqual(selectAudioMixSourceAssets(assets).map(item=>item.id),["verified"]);
 });
