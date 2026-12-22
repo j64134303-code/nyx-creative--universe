@@ -187,26 +187,81 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
       !/mp4|playback verified|project:\/\//i.test(item.content.slice(0, 240))
     );
     const params = operation.parameters || {};
+    const operationName = operation.operation;
+    const isAppendChapter = operationName === "write_chapter";
+    const isFormatOnly = operationName === "format_ebook";
+    const isRevision = ["revise_manuscript", "edit_manuscript"].includes(operationName);
+    const existingChapters = (book.chapters || []).filter(chapter => String(chapter.content || "").trim());
     const parameterChapter = String(params.chapterText || params.manuscriptText || params.content || "").trim();
     const responseChapter = String(execution.output?.response || "").trim();
     const fallbackChapter = parameterChapter.length > 0 ? parameterChapter :
       responseChapter.length > 0 && !/prepared the production work order|deliverable.*pending|playback verified|project:\/\//i.test(responseChapter)
         ? responseChapter : "";
     const deliverables = plannedBookText.length ? plannedBookText :
-      fallbackChapter ? [{ title: params.chapterTitle || params.title || "Chapter 1", type: "book-chapter", content: fallbackChapter }] : [];
-    if (!deliverables.length) {
+      (!isFormatOnly && fallbackChapter ? [{ title: params.chapterTitle || params.title || "Chapter 1", type: "book-chapter", content: fallbackChapter }] : []);
+    const fullManuscriptSource =
+      plannedBookText.find(item => /manuscript|full.?book|complete.?book|novel/i.test(String(item.type || "") + " " + String(item.title || "")))?.content ||
+      (/^#\s+.+/m.test(parameterChapter) && /^##\s+.+/m.test(parameterChapter) ? parameterChapter : "") ||
+      (/^#\s+.+/m.test(responseChapter) && /^##\s+.+/m.test(responseChapter) ? responseChapter : "");
+    const parsedFullManuscript = fullManuscriptSource
+      ? parseSavedBookMarkdown(fullManuscriptSource, { title: params.title || title, author: params.author || author, language: params.language || language })
+      : null;
+    let nextBook = null;
+    if (isFormatOnly) {
+      nextBook = parsedFullManuscript || book;
+      if (!nextBook.chapters.some(chapter => String(chapter.content || "").trim())) {
+        handledExecution.current = execution.id;
+        const reason = "There is no saved manuscript to format. Write or select a manuscript first.";
+        setError(reason); onOperationFailed?.({ studioId:"books", operation:operationName, error:reason, message:"The ebook export was not created from an empty or unrelated document." });
+        return;
+      }
+    } else if (isRevision) {
+      if (!parsedFullManuscript) {
+        handledExecution.current = execution.id;
+        const reason = "The revision did not include a complete revised manuscript. NYX kept the saved manuscript unchanged.";
+        setError(reason); onOperationFailed?.({ studioId:"books", operation:operationName, error:reason, message:"The existing manuscript was preserved; a partial revision was not saved as a replacement book." });
+        return;
+      }
+      nextBook = parsedFullManuscript;
+    } else if (isAppendChapter && existingChapters.length && !parsedFullManuscript) {
+      if (!deliverables.length) {
+        handledExecution.current = execution.id;
+        const reason = "Books did not return a complete new chapter. The existing manuscript was preserved.";
+        setError(reason); onOperationFailed?.({ studioId:"books", operation:operationName, error:reason, message:"No chapter was appended and the existing manuscript was not overwritten." });
+        return;
+      }
+      nextBook = normalizeBook({
+        title: params.title || book.title,
+        author: params.author || book.author || "NYX Creator",
+        description: params.description || book.description,
+        language: params.language || book.language,
+        chapters: [
+          ...existingChapters,
+          ...deliverables.map((item, index) => ({ title: item.title || "New Chapter " + (index + 1), content: item.content }))
+        ]
+      });
+    } else {
+      if (!parsedFullManuscript && !deliverables.length) {
+        handledExecution.current = execution.id;
+        const reason = "The chat request reached Books, but NYX did not return complete book or chapter text to save.";
+        setError(reason); onOperationFailed?.({ studioId:"books", operation:operationName, error:reason, message:"Books could not create a saved manuscript. Independent studios will continue." });
+        return;
+      }
+      nextBook = parsedFullManuscript || normalizeBook({
+        title: params.title || deliverables[0].title || "Untitled Book",
+        author: params.author || (isAppendChapter ? book.author : author) || "NYX Creator",
+        description: params.description || (isAppendChapter ? book.description : description),
+        language: params.language || (isAppendChapter ? book.language : language),
+        chapters: deliverables.map((item, index) => ({ title: item.title || "Chapter " + (index + 1), content: item.content }))
+      });
+    }
+    if (!nextBook || !nextBook.chapters.some(chapter => String(chapter.content || "").trim())) {
       handledExecution.current = execution.id;
-      setError("The chat request reached Books, but NYX did not return complete chapter text to save."); onOperationFailed?.({studioId:"books",operation:operation.operation,error:"No complete book chapter text was returned.",message:"Books could not create a saved manuscript. Independent studios will continue."});
+      const reason = "The resulting manuscript has no complete chapter content; the previous saved manuscript was preserved.";
+      setError(reason); onOperationFailed?.({ studioId:"books", operation:operationName, error:reason });
       return;
     }
     handledExecution.current = execution.id;
-    const nextBook = normalizeBook({
-      title: params.title || deliverables[0].title || title,
-      author: params.author || author || "NYX Creator",
-      description: params.description || description,
-      language: params.language || language,
-      chapters: deliverables.map((item, index) => ({ title: item.title || "Chapter " + (index + 1), content: item.content }))
-    });
     setTitle(nextBook.title); setAuthor(nextBook.author); setDescription(nextBook.description);
     setLanguage(nextBook.language); setChapters(nextBook.chapters); setActiveChapter(0);
     setStatus("Book content generated from your chat instruction. Saving the manuscript and ebook…");
