@@ -141,6 +141,26 @@ export function hasCompleteExplicitStudioOutputSet(row, assets) {
     return types.has("generated-beat-wav") ||
       (types.has("instrumental-arrangement-mix-wav") && types.has("instrumental-arrangement-stem"));
   }
+  if (row.studio_id === "games") {
+    const completeGameEvidence = owned.some(asset => {
+      const metadata = asset.metadata || {};
+      const gameplay = metadata.gameplayVerification || {};
+      const requiredChecks = [
+        "desktopBrowser", "androidBrowser", "mobileControls", "health",
+        "combat", "objectiveTracking", "saveResume", "guardAI", "keyAndExit"
+      ];
+      return metadata.deliverableType === "playable-html5-game" &&
+        metadata.finishedGame === true &&
+        metadata.prototypeOnly !== true &&
+        metadata.qualityStatus === "verified" &&
+        metadata.handoffReady === true &&
+        metadata.artifactValidation?.valid === true &&
+        gameplay.passed === true &&
+        requiredChecks.every(check => gameplay[check] === true) &&
+        Boolean(asset.signedUrl);
+    });
+    return completeGameEvidence;
+  }
   return false;
 }
 
@@ -229,7 +249,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
     const row = rowByExecutionId.get(operation.ledgerExecutionId);
     if (!row) continue;
     if (row.status === "succeeded" ||
-        (row.status === "dispatched" && hasCompleteExplicitStudioOutputSet(row, assets))) {
+        (["dispatched", "failed"].includes(row.status) && hasCompleteExplicitStudioOutputSet(row, assets))) {
       operation.ledgerState.status = "succeeded";
       completedOperations.push({
         studioId: operation.studioId,
@@ -336,7 +356,8 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
       blockedOperations.push({
         studioId: operation.studioId,
         operation: operation.operation,
-        reason: interruptedDisposition.reason
+        reason: savedOperationEvidence.length ? "saved_output_requires_reconciliation" : interruptedDisposition.reason,
+        assetIds: savedOperationEvidence.map(asset => asset.id)
       });
       failedOperations.push({
         studioId: operation.studioId,
