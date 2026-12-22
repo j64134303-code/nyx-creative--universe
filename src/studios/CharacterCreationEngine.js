@@ -1,5 +1,5 @@
 import { supabase } from "../lib/supabase";
-import { saveProjectAsset } from "./ProjectAssets";
+import { saveProjectAsset, verifySavedImageAsset } from "./ProjectAssets";
 
 function localCharacterReference({ projectId, characterName, prompt, characterBible = {} }) {
   const canvas = document.createElement("canvas");
@@ -40,7 +40,10 @@ function localCharacterReference({ projectId, characterName, prompt, characterBi
         projectId, studioId: "characters", file, assetType: "image",
         metadata: {
           deliverableType: "character-reference-png",
-          identityReference: true,
+          identityReference: false,
+          conceptReference: true,
+          qualityStatus: "reference_only",
+          handoffReady: false,
           characterName: String(characterName || "Original character").slice(0, 120),
           characterBible,
           visualPrompt: String(prompt || "").slice(0, 1200),
@@ -85,5 +88,14 @@ export async function generateCharacterReference({ projectId, characterName, pro
     }
     throw new Error(detail);
   }
-  return data.asset;
+  const verifiedAsset = await verifySavedImageAsset(data.asset, { requireIdentity: !imageMode });
+  if (!imageMode && (
+    verifiedAsset.metadata?.identityReference !== true ||
+    verifiedAsset.metadata?.qualityStatus !== "verified" ||
+    verifiedAsset.metadata?.handoffReady !== true ||
+    verifiedAsset.metadata?.imageDecoded !== true
+  )) {
+    throw new Error("Character Studio saved an image but could not verify its identity reference and canon metadata. It will not be handed to Animation.");
+  }
+  return verifiedAsset;
 }
