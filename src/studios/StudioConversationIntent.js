@@ -44,7 +44,9 @@ export function resolveDeterministicConversationContinuation({
   const explicitCreateAfterOffer = /^(?:then|now|please)?\s*(?:create|build|make)\s+(?:it|the game|that game)$/i.test(normalized);
   const statusQuestion =
     /^(?:are you working(?: on it)?|are you still working(?: on it)?|is it working|is it still running|what(?:'s| is) happening|any updates?|what(?:'s| is) the status|how(?:'s| is) it going|how far (?:are you|have you) got|did you finish(?: it)?|have you made (?:the|this|that) game|is it done)$/i.test(normalized);
-  if (!acknowledgement && !statusQuestion && !explicitEarlierGameReference && !explicitCreateAfterOffer) return null;
+  const explicitSubwayRecoveryRequest =
+    /^(?:please\\s+)?proceed\\s+with\\s+(?:the\\s+)?(?:earlier|existing|same|saved)\\s+subway\\s+escape\\s+recovery\\b/i.test(normalized);
+  if (!acknowledgement && !statusQuestion && !explicitEarlierGameReference && !explicitCreateAfterOffer && !explicitSubwayRecoveryRequest) return null;
 
   const entries = Array.isArray(history) ? history : [];
   const hasEarlierSubwayContext = entries.some(item =>
@@ -53,8 +55,6 @@ export function resolveDeterministicConversationContinuation({
     /\\bsubway\\s+escape\\b/i.test(item.content) &&
     /\\b(?:recovery|production|prototype|game|earlier|existing|saved|continuing)\\b/i.test(item.content)
   );
-  const explicitSubwayRecoveryRequest =
-    /^(?:please\\s+)?proceed\\s+with\\s+(?:the\\s+)?(?:earlier|existing|same|saved)\\s+subway\\s+escape\\s+recovery\\b/i.test(normalized);
   // A named recovery request is enough to search saved runs. The original
   // brief may live in Project Files / the production snapshot rather than the
   // currently loaded chat window, so do not require it to be repeated here.
@@ -79,6 +79,7 @@ export function resolveDeterministicConversationContinuation({
       reason: "The creator accepted NYX's offer to create the previously named Subway Escape game; recover its saved brief and run."
     };
   }
+
   const isCompleteGameBrief = value =>
     /\b(?:game|gameplay)\b/i.test(value) &&
     /\b(?:horror|platformer|adventure|puzzle|rpg|simulation|action)\b/i.test(value) &&
