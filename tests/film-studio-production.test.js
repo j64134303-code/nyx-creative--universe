@@ -276,6 +276,12 @@ test("Animated Film plans require real scene-specific Animation video handoffs, 
   assert.match(engine, /requiresCharacterAnimation=true/);
   assert.match(engine, /dimension 3D when articulated character motion is required/);
   assert.match(animation, /p\.requiresCharacterAnimation===true/);
+  assert.match(animation, /asset\.metadata\?\.qualityStatus==="verified"/);
+  assert.match(animation, /asset\.metadata\?\.handoffReady===true/);
+  assert.match(animation, /asset\.metadata\?\.imageDecoded===true/);
+  assert.match(animation, /const requiresVerifiedIdentity=/);
+  assert.match(animation, /if\(requiresVerifiedIdentity&&!matchedAsset\)/);
+  assert.doesNotMatch(animation, /\|\|identityAssets\[0\]/);
   assert.match(workspace, /"createVisuals", "requiresCharacterAnimation", "visualSpec"/);
   assert.match(engine, /natural scene duration, visible action, stable character IDs, full character bible/);
   assert.match(animation, /p\.durationSeconds\|\|p\.duration/);
