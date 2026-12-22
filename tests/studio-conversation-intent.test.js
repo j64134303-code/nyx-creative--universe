@@ -243,6 +243,16 @@ test("named Subway Escape recovery can locate its saved brief outside the loaded
   assert.equal(resolveDeterministicConversationContinuation({ message: "Have you made the game", history })?.intent, "question");
 });
 
+test("the earlier subway game reference resumes the saved production without another intake", () => {
+  const history = [
+    { role: "user", content: "Proceed with the earlier Subway Escape recovery." },
+    { role: "assistant", content: "I need a bit more detail to start building the new subway game." }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({
+    message: "The earlier subway game", history
+  })?.intent, "continue");
+});
+
 test("accepting a game-creation offer after a Subway Escape recovery does not request a new brief", () => {
   const history = [
     { role: "user", content: "Proceed with the earlier Subway Escape recovery." },
