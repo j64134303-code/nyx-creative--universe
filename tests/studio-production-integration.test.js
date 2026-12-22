@@ -182,5 +182,8 @@ test("automatic character references are restricted to verified matching identit
  assert.match(workspace, /requestedCharacterNames\.has\(String\(asset\.metadata\?\.characterName/);
  assert.match(workspace, /currentRunAssetIds\.has\(asset\?\.id\)/);
  assert.match(workspace, /productionRunId: queue\.id, currentRunAssetIds/);
+ assert.match(workspace, /explicitlyReferencedCharacterAssetIds/);
+ assert.match(workspace, /verifiedExplicitCharacterAssetIds/);
+ assert.match(workspace, /characterAssetIds: \[\.\.\.new Set\(/);
  assert.match(workspace, /\.\.\.\(queue\.characterAssetIds \|\| \[\]\)/);
 });
