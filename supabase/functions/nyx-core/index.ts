@@ -8442,7 +8442,11 @@ async function handleConversationIntentRequest(request: Request, body: Record<st
   // run: the normal recovery planner must still locate and validate the
   // existing project, run and prototype before dispatching game work.
   const conversationText = history.map(item => item.content).join("\n");
-  const hasSubwayEscapeContext = /\bsubway\s+escape\b/i.test(savedGameBrief) ||
+  // The current message itself can identify the saved production even
+  // when the browser has loaded a fresh/short chat window. Never require the
+  // creator to repeat the original game brief just to locate an existing run.
+  const hasSubwayEscapeContext = /\bsubway\s+escape\b/i.test(message) ||
+    /\bsubway\s+escape\b/i.test(savedGameBrief) ||
     /\bsubway\s+escape\b/i.test(conversationText);
   const explicitExistingGameRecovery =
     /\b(?:continue|resume|proceed with)\b/i.test(message) &&
