@@ -202,9 +202,12 @@ export function normalizePlannerDependencies(value) {
  */
 export function combineBooksStudioOperations(operations) {
   const source = Array.isArray(operations) ? operations : [];
-  const books = source.filter(item => item?.studioId === "books");
-  const writing = new Set(["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript", "create_cover_brief", "create_document"]);
-  if (books.length < 2 || !books.some(item => writing.has(item.operation))) return source;
+  // Fold only manuscript/ebook work into the Book workspace. Cover briefs
+  // and generic documents have their own StudioDocumentWorkspace executor and
+  // must remain separate operations instead of disappearing inside write_book.
+  const writing = new Set(["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript"]);
+  const books = source.filter(item => item?.studioId === "books" && writing.has(item.operation));
+  if (books.length < 2) return source;
 
   const firstWriter = books.find(item => ["write_book", "write_chapter", "revise_manuscript", "edit_manuscript"].includes(item.operation)) || books[0];
   const steps = books.map(item => ({
@@ -232,8 +235,8 @@ export function combineBooksStudioOperations(operations) {
     optionalDependsOn: [...new Set(books.flatMap(item => Array.isArray(item.optionalDependsOn) ? item.optionalDependsOn : []))]
   };
   let inserted = false;
-  const result = source.filter(item => item?.studioId !== "books");
-  const firstIndex = source.findIndex(item => item?.studioId === "books");
+  const result = source.filter(item => !books.includes(item));
+  const firstIndex = source.findIndex(item => books.includes(item));
   result.splice(Math.min(firstIndex, result.length), 0, combined);
   inserted = true;
   return result;
@@ -248,8 +251,11 @@ export function combineBooksStudioOperations(operations) {
  */
 export function combineGamesStudioOperations(operations) {
   const source = Array.isArray(operations) ? operations : [];
+  // Written game briefs remain their own document operation. Only the
+  // playable build, level/mechanics sub-steps and requested playtest share the
+  // Game Production workspace.
   const games = source.filter(item => item?.studioId === "games" &&
-    ["create_document", "create_game", "create_level", "implement_mechanics", "test_game"].includes(item.operation));
+    ["create_game", "create_level", "implement_mechanics", "test_game"].includes(item.operation));
   if (games.length < 2) return source;
   const buildOperations = games.filter(item => item.operation !== "test_game");
   const primary = buildOperations.find(item => item.operation === "create_game") ||
