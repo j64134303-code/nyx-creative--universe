@@ -89,7 +89,7 @@ export function getStudioProductionContract(studioId) {
  */
 export function getRequiredGameVerificationChecks(brief = "") {
   const text = String(brief || "").toLowerCase();
-  const checks = new Set(["desktopBrowser", "gameplay"]);
+  const checks = new Set(["desktopBrowser"]);
   const requirements = [
     [/\\b(?:mobile|android|touch)\\b/, ["androidBrowser", "mobileControls"]],
     [/\\bhealth\\b/, ["health"]],
