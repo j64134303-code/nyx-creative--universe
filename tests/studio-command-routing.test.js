@@ -1158,3 +1158,11 @@ test("Book outline requests resolve to the standalone outline document operation
  assert.equal(getStudioExecutionRoute({studioId:"books",operation:"create_outline"}).component,"StudioDocumentWorkspace");
  assert.equal(getStudioExecutionRoute({studioId:"books",operation:"create_outline"}).executionMode,"verified-document-save");
 });
+
+test("outline plus ebook formatting stays separate when no manuscript operation is requested", () => {
+ const operations = combineBooksStudioOperations([
+  {studioId:"books",operation:"create_outline",parameters:{title:"A New Dawn"}},
+  {studioId:"books",operation:"format_ebook",parameters:{format:"epub"}}
+ ]);
+ assert.deepEqual(operations.map(item => item.operation), ["create_outline","format_ebook"]);
+});
