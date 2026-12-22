@@ -2254,11 +2254,18 @@ export default function StudioWorkspace({
           item.content.trim().length >= 60 &&
           !["sending", "failed"].includes(item.metadata?.deliveryStatus)
         )?.content?.trim() || "";
-        const eligibleRunGroups = prioritizeRecoverableRunsForConversation(
-          [...groupedRuns.values()].filter(runRows => hasRecoverableStudioRun(runRows)),
-          activeConversationId,
-          activeCreatorBrief
-        );
+        const eligibleRunGroups = requestedRunId
+          // The creator supplied the exact saved run ID above. Do not let
+          // conversation-preference filtering hide that explicitly requested run.
+          ? [...groupedRuns.values()].filter(runRows =>
+              runRows.some(row => row.production_run_id === requestedRunId) &&
+              hasRecoverableStudioRun(runRows)
+            )
+          : prioritizeRecoverableRunsForConversation(
+              [...groupedRuns.values()].filter(runRows => hasRecoverableStudioRun(runRows)),
+              activeConversationId,
+              activeCreatorBrief
+            );
         const requestedProjectRunTitle = inferRequestedProjectRunTitle(finalCreatorMessage);
         const projectRunResolution = resolveRecoverableProjectRun(eligibleRunGroups, requestedProjectRunTitle);
         if (projectRunResolution.status === "ambiguous") {
@@ -2294,12 +2301,12 @@ export default function StudioWorkspace({
         }
         for (const runRows of selectedRunFullRows ? [selectedRunFullRows] : []) {
           const candidate = buildStudioRecoveryQueue({
-            rows: runRows, assets: [], projectId: projectForRequest, conversationId: activeConversationId
+            rows: runRows, assets: [], projectId: projectForRequest, conversationId: activeConversationId, allowConversationMismatch: Boolean(requestedRunId)
           });
           if (!candidate) continue;
           recoveredAssets = await listProjectAssets({ projectId: projectForRequest });
           const withAssets = buildStudioRecoveryQueue({
-            rows: runRows, assets: recoveredAssets, projectId: projectForRequest, conversationId: activeConversationId
+            rows: runRows, assets: recoveredAssets, projectId: projectForRequest, conversationId: activeConversationId, allowConversationMismatch: Boolean(requestedRunId)
           });
           if (withAssets && (withAssets.operations.length || withAssets.filmCommand || withAssets.blockedOperations?.length || withAssets.awaitingCreatorReview)) {
             recoveredQueue = withAssets;
