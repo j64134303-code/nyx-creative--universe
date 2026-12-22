@@ -134,3 +134,20 @@ test("semantic recovery inspects held ledger stages and can replace one without 
   assert.equal(result.operations.length, 1);
   assert.deepEqual(result.supersededKeys, ["games:create_level"]);
 });
+
+
+test("one corrected Game Studio build supersedes duplicate failed create_game and create_level stages", () => {
+  const queue = {
+    originalBrief: "Create Subway Escape: Night Shift as a fully playable 2D horror game.",
+    operations: [],
+    ledgerOperations: [
+      { studioId: "games", operation: "create_level", parameters: { title: "Subway Escape: Night Shift" }, ledgerState: { status: "failed" } },
+      { studioId: "games", operation: "create_game", parameters: {}, ledgerState: { status: "failed" } }
+    ]
+  };
+  const result = mergeStudioSemanticReplan(queue, { mode: "create", operations: [
+    { studioId: "games", operation: "create_level", parameters: { title: "Subway Escape: Night Shift", brief: queue.originalBrief }, replaces: "games:create_level" }
+  ] });
+  assert.equal(result.operations.length, 1);
+  assert.deepEqual(result.supersededKeys.sort(), ["games:create_game", "games:create_level"]);
+});
