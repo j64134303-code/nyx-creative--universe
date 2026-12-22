@@ -101,3 +101,32 @@ test("Subway Escape lets a player collect the baton and restore the saved invent
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test("3D game starts a WebGL scene in Chromium on desktop and Android-sized screens", async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--use-gl=angle", "--use-angle=swiftshader"] });
+  try {
+    for (const viewport of [{ width: 390, height: 844, isMobile: true, hasTouch: true }, { width: 1280, height: 800, isMobile: false, hasTouch: false }]) {
+      const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height }, isMobile: viewport.isMobile, hasTouch: viewport.hasTouch });
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      await page.setContent(createGame3DHtml({ title: "3D Browser Verification" }), { waitUntil: "load" });
+      await page.waitForTimeout(180);
+      const result = await page.evaluate(() => {
+        const canvas = document.querySelector("#world");
+        const gl = canvas?.getContext("webgl");
+        if (!canvas || !gl) return { hasCanvas: Boolean(canvas), hasWebGL: Boolean(gl), status: document.querySelector("#status")?.textContent };
+        const pixels = new Uint8Array(4);
+        gl.readPixels(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        return { hasCanvas: true, hasWebGL: true, status: document.querySelector("#status")?.textContent, pixels: [...pixels], controls: document.querySelectorAll("button").length };
+      });
+      assert.equal(result.hasCanvas, true, "3D canvas must exist");
+      assert.equal(result.hasWebGL, true, "3D WebGL must initialize");
+      assert.ok(result.controls >= 5, "3D movement, jump and restart controls must exist");
+      assert.doesNotMatch(result.status || "", /WebGL is not available|error|failed/i, "3D runtime must not report an initialization failure");
+      assert.deepEqual(errors, [], "3D runtime must not throw browser exceptions");
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
