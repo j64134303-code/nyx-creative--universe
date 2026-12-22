@@ -35,7 +35,7 @@ test("the production app has exactly one planner/orchestrator endpoint", async (
   assert.doesNotMatch(brain, /runNYXRequest|nyx_brain_runs|nyx_brain_operations/);
   assert.match(intelligence, /NYX_INTELLIGENCE_RETIRED/);
   assert.match(intelligence, /canonicalEndpoint: "nyx-core"/);
-  assert.doesNotMatch(intelligence, /GEMINI_API_KEY|GROQ_API_KEY|generateContent|chat\\/completions/);
+  assert.doesNotMatch(intelligence, /GEMINI_API_KEY|GROQ_API_KEY|generateContent|chat[/]completions/);
   assert.match(legacyDeploy, /Assert the legacy endpoint remains a retirement-only handler/);
   assert.match(legacyDeploy, /NYX_INTELLIGENCE_RETIRED/);
   assert.match(pipeline, /from "\.\.\/\.\.\/supabase\/functions\/nyx-core\/studio-operation-registry\.js"/);
