@@ -333,6 +333,10 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
         continue;
       }
       replacementTarget = matchingFailures[0] || null;
+      if (!replacementTarget) {
+        rejected.push({ key, reason: "replacement_reference_not_a_failed_stage", replaces });
+        continue;
+      }
     }
 
     const sameOperationFailures = failedByKey.get(key) || [];
@@ -387,7 +391,7 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
 
     const candidateIdentity = candidateReplacementId
       ? key + "->" + candidateReplacementId
-      : String(candidate.stageId || candidate.id || key);
+      : String(candidate.stageId || candidate.id || (key + ":" + JSON.stringify(candidate.parameters)));
     if (seen.has(candidateIdentity)) {
       rejected.push({ key, reason: "duplicate_replan_operation" });
       continue;
