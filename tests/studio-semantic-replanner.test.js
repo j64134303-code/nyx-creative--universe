@@ -112,3 +112,25 @@ test("semantic recovery rejects empty game operations instead of launching a dup
   assert.equal(result.operations.length, 0);
   assert.ok(result.rejected.some(item => item.reason === "missing_creator_game_parameters"));
 });
+
+
+test("semantic recovery inspects held ledger stages and can replace one without replaying it", () => {
+  const queue = {
+    originalBrief: "Create Subway Escape: Night Shift as a fully playable 2D horror game.",
+    operations: [],
+    ledgerOperations: [
+      { studioId: "games", operation: "create_level", parameters: { title: "Subway Escape: Night Shift" }, ledgerState: { status: "failed", error_code: "saved_output_after_failed_callback", asset_ids: ["saved-game-1"] } }
+    ],
+    blockedOperations: [{ studioId: "games", operation: "create_level", reason: "saved_output_requires_reconciliation", assetIds: ["saved-game-1"] }],
+    knownAssets: [{ id: "saved-game-1", studio_id: "games", file_name: "Subway-Escape-Night-Shift-2d-prototype.html", metadata: { deliverableType: "playable-html5-game" } }]
+  };
+  const request = buildStudioSemanticReplanRequest(queue);
+  assert.match(request.message, /games:create_level/);
+  assert.match(request.message, /saved-game-1/);
+  assert.match(request.message, /heldForReconciliation/);
+  const result = mergeStudioSemanticReplan(queue, { mode: "create", operations: [
+    { studioId: "games", operation: "create_game", parameters: { title: "Subway Escape: Night Shift", brief: queue.originalBrief }, replaces: "games:create_level" }
+  ] });
+  assert.equal(result.operations.length, 1);
+  assert.deepEqual(result.supersededKeys, ["games:create_level"]);
+});
