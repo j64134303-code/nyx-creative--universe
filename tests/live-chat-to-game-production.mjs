@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { createClient } from "@supabase/supabase-js";
 
 const appUrl = process.env.NYX_E2E_APP_URL || "https://nyx-creative--universe.pages.dev";
 const brief = [
@@ -37,18 +38,19 @@ test("real NYX chat intake reaches its own Game Production workspace", async () 
   });
 
   try {
+    const testSupabase = createClient(
+      "https://wjlhqrzaihtsuhuyqcau.supabase.co",
+      "sb_publishable__cbyLAN0G1m0JbC_uGg5tw_zabom7HQ"
+    );
+    const { data: authData, error: authError } = await testSupabase.auth.signInAnonymously();
+    assert.equal(Boolean(authData?.session?.access_token), true,
+      "Isolated anonymous test sign-in failed. Enable Supabase Anonymous Sign-Ins or provision a dedicated test account. " + (authError?.message || ""));
+    const auth = { ok: true, userId: authData.user.id };
+    const authStorageKey = "sb-wjlhqrzaihtsuhuyqcau-auth-token";
+    await page.addInitScript(({ key, session }) => {
+      localStorage.setItem(key, JSON.stringify(session));
+    }, { key: authStorageKey, session: authData.session });
     await page.goto(appUrl, { waitUntil: "domcontentloaded", timeout: 90000 });
-    const auth = await page.evaluate(async () => {
-      const { supabase } = await import("/src/lib/supabase.js");
-      const { data, error } = await supabase.auth.signInAnonymously();
-      if (error) return { ok: false, message: error.message };
-      return { ok: Boolean(data?.session?.access_token), userId: data?.user?.id || null };
-    });
-    assert.equal(auth.ok, true,
-      "Isolated anonymous test sign-in failed. Enable Supabase Anonymous Sign-Ins or provision a dedicated test account. " + (auth.message || ""));
-    assert.ok(auth.userId, "Supabase did not return the isolated test identity.");
-
-    await page.reload({ waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: /Game Creation/i }).first().click({ timeout: 30000 });
     await page.getByRole("heading", { name: "Creative Studios" }).waitFor({ state: "visible", timeout: 15000 });
     await page.locator(".nyx-studio-grid .nyx-studio-card").filter({ hasText: "Game Creation" }).click({ timeout: 30000 });
