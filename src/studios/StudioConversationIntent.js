@@ -123,6 +123,10 @@ export function resolveDeterministicConversationContinuation({
     /\b(?:level|stage|world|station|forest|city|dungeon|subway|space)\b/i.test(lastBrief) &&
     /\b(?:mobile|android|keyboard|controls|health|combat|enemy|guard|save|resume|objective|mission)\b/i.test(lastBrief) &&
     /\b(?:create|build|make|develop)\b/i.test(lastBrief);
+  // "Then create it" is only a continuation when it accepts an actual offer
+  // to build the same complete brief. Never let that short phrase attach to a
+  // different, newer project or an unrelated assistant question.
+  if (explicitCreateAfterOffer && (!completeGameBrief || !assistantOfferedGameCreation)) return null;
   const assistantAskedToProceed = /\b(?:shall i|should i|would you like me to|do you want me to)\b[\s\S]{0,70}\b(?:proceed|continue|start|build|create|finish|resume)\b/i.test(assistantText);
   const genericBriefIntakeQuestion = /\b(?:core idea|theme|genre|setting|key mechanics|source inspiration|target platform|brief description|game concept|what would you like to create|what would you like to create or discuss|what(?: would|['’]d) you like to create or discuss|let me know what(?: you would| you['’]d) like to create or discuss|ready to start|whenever you provide more details|what game would you like)\b/i.test(assistantText);
   const assistantAskedForDetails = /\b(?:which|what kind|what type|tell me|please specify|could you|choose|select|what would you like|what do you want|provide more details|share more details)\b/i.test(assistantText) ||
