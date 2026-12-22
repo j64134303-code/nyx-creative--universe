@@ -1,6 +1,6 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
+import { STUDIO_OPERATION_REGISTRY, normalizeRegisteredStudioOperation, normalizePlannerDependencies, combineBooksStudioOperations, combineGamesStudioOperations } from "./studio-operation-registry.js";
 
 /* =========================================================
    NYX CORE — FOUNDATION
@@ -6700,6 +6700,21 @@ function assertStructuredPlannerEnvelope(content: string): void {
       ? nested.executionPlan
       : null;
   if (!plan) throw new Error("The AI planner response is missing its execution plan.");
+
+  // Normalize provider-specific dependency shapes before strict plan validation.
+  // Groq may omit dependsOn for a first operation or serialize references as objects;
+  // preserve structured references and treat an omitted list as no prerequisites.
+  if (Array.isArray(plan.operations)) {
+    for (const [index, operation] of plan.operations.entries()) {
+      if (!isPlainObject(operation)) continue;
+      try {
+        operation.dependsOn = normalizePlannerDependencies(operation.dependsOn);
+      } catch (dependencyError) {
+        throw new Error("Planner operation " + (index + 1) + " has an unsupported dependency reference: " +
+          (dependencyError instanceof Error ? dependencyError.message : String(dependencyError)));
+      }
+    }
+  }
 
   // Fold stem export into Music's real arrangement renderer before deriving
   // studio ownership. The four stems are saved by the same Music operation.
