@@ -8420,6 +8420,36 @@ async function handleConversationIntentRequest(request: Request, body: Record<st
     /^(?:ok|okay|yes|yeah)\s+(?:the\s+)?(?:earlier|existing|previous)\s+(?:subway\s+escape(?:\s*:\s*night\s+shift)?\s+)?(?:test|game|production|run)$/i.test(normalizedCurrentMessage);
   const broadIntakeReply = /\b(?:core idea|theme|genre|setting|key mechanics|source inspiration|brief description|game concept|what would you like to create|what would you like to create or discuss|what game would you like|let me know what you(?:'|’)d like to create|ready to start|whenever you provide more details|provide more details|share more details)\b/i
     .test(String(latestAssistantAfterBrief?.content || ""));
+  // Explicit recovery requests are not ordinary new briefs. When the same
+  // conversation already contains the Subway Escape game, route an
+  // unambiguous existing-run/prototype recovery directly to continuation.
+  // This bypasses a fragile second LLM classification but does not create a
+  // run: the normal recovery planner must still locate and validate the
+  // existing project, run and prototype before dispatching game work.
+  const conversationText = history.map(item => item.content).join("\n");
+  const hasSubwayEscapeContext = /\bsubway\s+escape\b/i.test(savedGameBrief) ||
+    /\bsubway\s+escape\b/i.test(conversationText);
+  const explicitExistingGameRecovery =
+    /\b(?:continue|resume|proceed with)\b/i.test(message) &&
+    /\bexisting production run\b/i.test(message) &&
+    /\bsaved prototype\b/i.test(message) &&
+    /\b(?:original game requirements|original requirements)\b/i.test(message) &&
+    /\bno duplicate\b|\bdo not create a duplicate\b/i.test(message);
+  if (explicitExistingGameRecovery && hasSubwayEscapeContext) {
+    return new Response(JSON.stringify({
+      success: true,
+      intent: {
+        intent: "continue",
+        confidence: 0.99,
+        reason: "The creator explicitly requested recovery of the existing Subway Escape production and preservation of its saved prototype; continue the same run."
+      },
+      provider: "deterministic"
+    }), {
+      status: 200,
+      headers: { ...corsHeaders, "Content-Type": "application/json" }
+    });
+  }
+
   if (completeGameBrief && latestAssistantAfterBrief && shortContinuation && broadIntakeReply) {
     return new Response(JSON.stringify({
       success: true,
