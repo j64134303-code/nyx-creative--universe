@@ -89,6 +89,9 @@ export function buildDeterministicGameRecoveryOperation(queue = {}) {
       originalBrief: brief,
       recoveryMode: "complete_existing_incomplete_prototype",
       existingPrototypeAssetIds: incompleteAssets.map(asset => asset.id),
+      // Preserve the prototype's original local-save namespace so its saved
+      // progress is reopened by the upgraded build instead of starting over.
+      existingGameInstanceId: String(incompleteAssets[0]?.metadata?.gameInstanceId || incompleteAssets[0]?.metadata?.studioExecutionId || incompleteAssets[0]?.id || ""),
       upstreamAssetIds: incompleteAssets.map(asset => asset.id),
       requestedOperations: sourceOperations.map(item => ({
         operation: normalizeStudioOperationName("games", item.operation),
