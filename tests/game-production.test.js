@@ -259,3 +259,14 @@ test("saved-game playtest lookup accepts the exact 2D prototype created by Subwa
  assert.ok(branch.includes('String(asset.metadata?.productionRunId||"")===productionRunId'), "playtest must remain scoped to the same production run");
  assert.ok(branch.includes("will not test a different game's file"), "must reject another game's saved file");
 });
+
+
+test("recovered Game Studio execution uses the durable brief and restores its requested title", async () => {
+ const { readFile } = await import("node:fs/promises");
+ const workspace = await readFile(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /execution\.workerAssignment\?\.originalBrief/);
+ assert.match(workspace, /execution\.productionManifest\?\.brief/);
+ assert.match(workspace, /execution\.baseExecution\?\.message/);
+ assert.match(workspace, /const briefTitle=creatorBrief\.match/);
+ assert.match(workspace, /if\(!p\.title&&briefTitle&&\(!title\|\|title==="My NYX Game"\)\)next\.title=briefTitle/);
+});
