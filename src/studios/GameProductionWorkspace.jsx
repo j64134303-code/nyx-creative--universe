@@ -134,7 +134,7 @@ export default function GameProductionWorkspace({projectId,onProjectSaved,onOper
    setTitle(conceptTitle);
    setBusy(true);setError("");setStatus("Saving the complete game concept to NYX Project Files…");
    const file=new File([concept.content],fileName(conceptTitle)+".md",{type:"text/markdown;charset=utf-8"});
-   saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"game-concept",title:conceptTitle,engine:"NYX Games Studio",createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,studioOperation:op.operation,supersedesAssetIds:Array.isArray(p.existingPrototypeAssetIds)?p.existingPrototypeAssetIds:[],recoveryMode:p.recoveryMode||null}})
+   saveProjectAsset({projectId,studioId:"games",file,assetType:"document",metadata:{deliverableType:"game-concept",title:conceptTitle,engine:"NYX Games Studio",createdFromChat:true,productionRunId:execution.productionRunId||null,studioExecutionId:execution.id,gameInstanceId:p.existingGameInstanceId||execution.id||projectId,studioOperation:op.operation,supersedesAssetIds:Array.isArray(p.existingPrototypeAssetIds)?p.existingPrototypeAssetIds:[],recoveryMode:p.recoveryMode||null}})
     .then(async asset=>{await confirmStudioAssetHandoff(onProjectSaved, asset,execution.id);setStatus("Game concept saved to NYX Project Files.");onOperationCompleted?.({studioId:"games",operation:op.operation,executionId:execution.id});})
     .catch(err=>{const reason=err.message||"Game concept could not be saved.";setError(reason);onOperationFailed?.({studioId:"games",operation:op.operation,error:reason});})
     .finally(()=>setBusy(false));
