@@ -147,6 +147,76 @@ export async function saveProjectAsset({
     throw new Error(recordError.message || "NYX could not save the asset record.");
   }
 
+  // Verify the private stored object, not only the in-memory upload Blob.
+  // Every studio that saves audio/video now shares the same browser decoder
+  // gate before the artifact can be registered as a verified handoff.
+  const mediaMime = String(file.type || "").toLowerCase().split(";")[0];
+  if (mediaMime.startsWith("audio/") || mediaMime.startsWith("video/")) {
+    try {
+      const { data: signed, error: signedError } = await supabase.storage
+        .from(BUCKET)
+        .createSignedUrl(storagePath, 60 * 5);
+      if (signedError || !signed?.signedUrl) {
+        throw new Error(signedError?.message || "NYX could not reopen the stored media file.");
+      }
+      const durationSeconds = mediaMime.startsWith("audio/")
+        ? await verifyPlayableAudioUrl(signed.signedUrl)
+        : await verifyPlayableVideoUrl(signed.signedUrl);
+      const verifiedMetadata = {
+        ...(data.metadata || metadata),
+        playbackVerified: true,
+        playbackVerification: "stored-project-file-browser-decoded",
+        playbackVerifiedAt: new Date().toISOString(),
+        playbackDurationSeconds: durationSeconds,
+        durationSeconds,
+        qualityChecks: [
+          ...(Array.isArray(metadata.qualityChecks) ? metadata.qualityChecks : []),
+          { id: "stored_media_playback", passed: true, evidence: { durationSeconds, mimeType: mediaMime } }
+        ],
+        qualityEvidence: {
+          ...(metadata.qualityEvidence && typeof metadata.qualityEvidence === "object" ? metadata.qualityEvidence : {}),
+          playbackVerified: true,
+          durationSeconds,
+          mimeType: mediaMime
+        }
+      };
+      const { data: verifiedRecord, error: verifyUpdateError } = await supabase
+        .from("nyx_project_assets")
+        .update({ metadata: verifiedMetadata })
+        .eq("id", data.id)
+        .eq("user_id", user.id)
+        .select("*")
+        .single();
+      if (verifyUpdateError || !verifiedRecord) {
+        throw new Error(verifyUpdateError?.message || "NYX could not save the stored-media verification record.");
+      }
+      return { ...verifiedRecord, signedUrl: signed.signedUrl };
+    } catch (playbackError) {
+      const reason = String(playbackError?.message || "Stored media playback verification failed.").slice(0, 500);
+      const failedMetadata = {
+        ...(data.metadata || metadata),
+        qualityStatus: "failed",
+        handoffReady: false,
+        playbackVerified: false,
+        playbackVerification: "stored-project-file-browser-decode-failed",
+        playbackVerificationError: reason,
+        qualityChecks: [
+          ...(Array.isArray(metadata.qualityChecks) ? metadata.qualityChecks : []),
+          { id: "stored_media_playback", passed: false, evidence: { error: reason, mimeType: mediaMime } }
+        ]
+      };
+      const { error: failureUpdateError } = await supabase
+        .from("nyx_project_assets")
+        .update({ metadata: failedMetadata })
+        .eq("id", data.id)
+        .eq("user_id", user.id);
+      if (failureUpdateError) {
+        throw new Error("The media file was uploaded but could not be verified, and NYX could not persist the failed verification state: " + failureUpdateError.message);
+      }
+      throw new Error("The media file was saved but failed stored-file playback verification: " + reason);
+    }
+  }
+
   return data;
 }
 
