@@ -188,3 +188,49 @@ export function combineBooksStudioOperations(operations) {
   inserted = true;
   return result;
 }
+
+
+/**
+ * Games Studio has one primary game workspace per production plan. Fold
+ * create-level and mechanics sub-requests into the same create_game work order
+ * instead of dispatching multiple competing operations to that workspace.
+ * Keep each requested sub-operation intact as structured parameters so the
+ * game workspace can consume the complete brief in one build.
+ */
+export function combineGamesStudioOperations(operations) {
+  const source = Array.isArray(operations) ? operations : [];
+  const games = source.filter(item => item?.studioId === "games" &&
+    ["create_game", "create_level", "implement_mechanics"].includes(item.operation));
+  if (games.length < 2) return source;
+
+  const primary = games.find(item => item.operation === "create_game") || games[0];
+  const requestedOperations = games.map(item => ({
+    operation: item.operation,
+    parameters: item.parameters && typeof item.parameters === "object" ? item.parameters : {},
+    dependsOn: Array.isArray(item.dependsOn) ? item.dependsOn : []
+  }));
+  const mergedParameters = {};
+  for (const item of games) {
+    for (const [key, value] of Object.entries(item.parameters || {})) {
+      if (value !== undefined && value !== null && value !== "" && mergedParameters[key] === undefined) {
+        mergedParameters[key] = value;
+      }
+    }
+  }
+  const combined = {
+    ...primary,
+    studioId: "games",
+    operation: "create_game",
+    parameters: {
+      ...mergedParameters,
+      requestedOperations,
+      combinedGameWorkflow: true
+    },
+    dependsOn: [...new Set(games.flatMap(item => Array.isArray(item.dependsOn) ? item.dependsOn : []))],
+    optionalDependsOn: [...new Set(games.flatMap(item => Array.isArray(item.optionalDependsOn) ? item.optionalDependsOn : []))]
+  };
+  const result = source.filter(item => !games.includes(item));
+  const firstIndex = source.findIndex(item => games.includes(item));
+  result.splice(Math.min(firstIndex, result.length), 0, combined);
+  return result;
+}
