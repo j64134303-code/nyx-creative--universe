@@ -44,3 +44,47 @@ test("failed quality verification blocks artifact handoff",()=>{
  assert.equal(result.valid,false);
  assert.ok(result.errors.includes("quality_verification_failed"));
 });
+
+
+test("HTML5 prototypes are typed as games and can never be handoff-ready", () => {
+  const prototype = {
+    id: "saved-prototype",
+    studio_id: "games",
+    asset_type: "document",
+    size_bytes: 11975,
+    mime_type: "text/html;charset=utf-8",
+    metadata: {
+      deliverableType: "playable-html5-2d-prototype",
+      prototypeOnly: true,
+      finishedGame: false,
+      qualityStatus: "verified",
+      handoffReady: true
+    }
+  };
+  assert.equal(inferDeliverableType(prototype), "game");
+  const result = validateStudioArtifact(prototype, "games");
+  assert.equal(result.valid, true);
+  assert.equal(result.handoffReady, false);
+  assert.equal(result.deliverableType, "game");
+});
+
+test("a finished and verified HTML5 game may be handed off", () => {
+  const result = validateStudioArtifact({
+    id: "finished-game",
+    studio_id: "games",
+    asset_type: "document",
+    size_bytes: 20000,
+    mime_type: "text/html;charset=utf-8",
+    metadata: {
+      deliverableType: "playable-html5-game",
+      prototypeOnly: false,
+      finishedGame: true,
+      qualityStatus: "verified",
+      handoffReady: true,
+      gameplayVerification: { passed: true }
+    }
+  }, "games");
+  assert.equal(result.valid, true);
+  assert.equal(result.handoffReady, true);
+  assert.equal(result.deliverableType, "game");
+});
