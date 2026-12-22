@@ -151,3 +151,32 @@ test("one corrected Game Studio build supersedes duplicate failed create_game an
   assert.equal(result.operations.length, 1);
   assert.deepEqual(result.supersededKeys.sort(), ["games:create_game", "games:create_level"]);
 });
+
+
+test("semantic recovery stays below NYX CORE's message limit with large project histories", () => {
+  const brief = "Create Subway Escape: Night Shift as a fully playable 2D horror game.";
+  const ledgerOperations = Array.from({ length: 180 }, (_, index) => ({
+    studioId: index % 2 ? "games" : "music",
+    operation: index % 2 ? "create_level" : "create_beat",
+    ledgerState: {
+      status: index < 2 ? "failed" : "succeeded",
+      error_message: "x".repeat(900),
+      asset_ids: ["asset-" + index]
+    }
+  }));
+  const knownAssets = Array.from({ length: 180 }, (_, index) => ({
+    id: "asset-" + index,
+    file_name: "old-project-file-" + index + ".html",
+    metadata: { handoffReady: true, notes: "y".repeat(1200) }
+  }));
+  const request = buildStudioSemanticReplanRequest({
+    originalBrief: brief,
+    ledgerOperations,
+    knownAssets,
+    blockedOperations: ledgerOperations.slice(0, 2).map(item => ({ studioId: item.studioId, operation: item.operation }))
+  });
+  assert.ok(request.message.length <= 18000, "recovery message must leave headroom below the 20,000-character NYX CORE limit");
+  assert.match(request.message, /Create Subway Escape: Night Shift/);
+  assert.match(request.message, /failed/);
+  assert.doesNotMatch(request.message, /old-project-file-179/);
+});
