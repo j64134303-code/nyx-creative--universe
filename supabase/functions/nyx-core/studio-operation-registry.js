@@ -212,12 +212,15 @@ export function combineGamesStudioOperations(operations) {
   const mergedParameters = {};
   // Merge supporting stage settings first, then the primary create_game
   // settings so the creator's main brief/title wins any field conflicts.
-  for (const item of [...games.filter(item => item !== primary), primary]) {
+  for (const item of games.filter(item => item !== primary)) {
     for (const [key, value] of Object.entries(item.parameters || {})) {
       if (value !== undefined && value !== null && value !== "" && mergedParameters[key] === undefined) {
         mergedParameters[key] = value;
       }
     }
+  }
+  for (const [key, value] of Object.entries(primary.parameters || {})) {
+    if (value !== undefined && value !== null && value !== "") mergedParameters[key] = value;
   }
   const combined = {
     ...primary,
