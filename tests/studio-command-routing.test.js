@@ -753,7 +753,7 @@ test("Audiobook is an explicit-completion studio so multi-chapter narration cann
 
 test("long-form Audiobook operations receive a long timeout and mobile recovery uses the same threshold", () => {
  assert.match(workspace,/operationTimeoutMs = operation\.studioId === "games" \? 600000 : operation\.studioId === "film" \? 240000 : operation\.studioId === "audiobooks" \? 900000/);
- assert.match(workspace,/staleAfterMs = active\?\.studioId === "film" \? 240000 : active\?\.studioId === "audiobooks" \? 900000/);
+ assert.match(workspace,/staleAfterMs = active\?\.studioId === "games" \? 600000 : active\?\.studioId === "film" \? 240000 : active\?\.studioId === "audiobooks" \? 900000/);
 });
 
 
