@@ -21,7 +21,7 @@ import { validateStudioArtifact, PRODUCTION_CONTRACT_VERSION } from "./StudioPro
 import { extractFilmDirectorScenePlan, validateFilmDirectorScenePlan } from "./FilmDirectorResponse.js";
 import { createNYXProductionManifest } from "./NYXProjectProductionEngine.js";
 import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent, shouldKeepActiveStudioOperation } from "./StudioExecutionIdentity.js";
-import { buildStudioRecoveryQueue, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun, inferRequestedProjectRunTitle } from "./StudioExecutionRecovery.js";
+import { buildStudioRecoveryQueue, hasRecoverableStudioRun, prioritizeRecoverableRunsForConversation, resolveRecoverableProjectRun, inferRequestedProjectRunTitle, inferRequestedProductionRunId } from "./StudioExecutionRecovery.js";
 import { decideSafeStudioRetry, normalizeStudioFailureEvidence, buildStudioSupervisorSnapshot, buildStudioAdaptationDecision, buildStudioAdaptivePlan } from "./StudioExecutionSupervisor.js";
 import { buildStudioSemanticReplanRequest, mergeStudioSemanticReplan, MAX_SEMANTIC_REPLANS_PER_RUN } from "./StudioSemanticReplanner.js";
 import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudioWorkerState, validateStudioWorkerCompletion } from "./StudioWorkerRuntime.js";
@@ -2146,8 +2146,36 @@ export default function StudioWorkspace({
         // points at a stale project. Never create a replacement run for a named
         // recovery when its saved run cannot be found.
         const requestedTitle = inferRequestedProjectRunTitle(finalCreatorMessage);
+        const requestedRunId = inferRequestedProductionRunId(finalCreatorMessage);
         const namedRecovery = Boolean(requestedTitle);
-        if (!projectForRequest || namedRecovery) {
+        // Exact run IDs bypass stale or incomplete project-list caches. Supabase
+        // RLS still scopes this lookup to the authenticated creator.
+        if (requestedRunId) {
+          const { data: exactRunRows, error: exactRunReadError } = await supabase
+            .from("nyx_studio_execution_ledger")
+            .select("*")
+            .eq("production_run_id", requestedRunId)
+            .order("created_at", { ascending: true })
+            .limit(40);
+          if (exactRunReadError) throw new Error("NYX could not open the explicitly named saved production run: " + exactRunReadError.message);
+          const exactGroups = new Map();
+          for (const row of Array.isArray(exactRunRows) ? exactRunRows : []) {
+            if (!row?.project_id || !row?.production_run_id) continue;
+            const key = row.project_id + ":" + row.production_run_id;
+            if (!exactGroups.has(key)) exactGroups.set(key, []);
+            exactGroups.get(key).push(row);
+          }
+          const exactResolution = resolveRecoverableProjectRun([...exactGroups.values()], requestedTitle);
+          if (exactResolution.status !== "selected") {
+            setError("NYX found no recoverable saved run matching the exact ID " + requestedRunId + ". No new project or production run was created.");
+            return;
+          }
+          projectForRequest = exactResolution.candidate.projectId;
+          pendingProjectId = projectForRequest;
+          setProjectId(projectForRequest);
+          try { localStorage.setItem("nyx-active-project-id", projectForRequest); } catch {}
+        }
+        if (!projectForRequest || (namedRecovery && !requestedRunId)) {
           const userProjects = await listUserProjects();
           const projectIds = userProjects.map(item => item.id).filter(Boolean);
           if (!projectIds.length && namedRecovery) {
