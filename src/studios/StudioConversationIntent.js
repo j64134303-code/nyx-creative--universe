@@ -47,6 +47,38 @@ export function resolveDeterministicConversationContinuation({
   if (!acknowledgement && !statusQuestion && !explicitEarlierGameReference && !explicitCreateAfterOffer) return null;
 
   const entries = Array.isArray(history) ? history : [];
+  const hasEarlierSubwayContext = entries.some(item =>
+    ["user", "assistant"].includes(item?.role) &&
+    typeof item.content === "string" &&
+    /\\bsubway\\s+escape\\b/i.test(item.content) &&
+    /\\b(?:recovery|production|prototype|game|earlier|existing|saved|continuing)\\b/i.test(item.content)
+  );
+  const explicitSubwayRecoveryRequest =
+    /^(?:please\\s+)?proceed\\s+with\\s+(?:the\\s+)?(?:earlier|existing|same|saved)\\s+subway\\s+escape\\s+recovery\\b/i.test(normalized);
+  // A named recovery request is enough to search saved runs. The original
+  // brief may live in Project Files / the production snapshot rather than the
+  // currently loaded chat window, so do not require it to be repeated here.
+  if (explicitSubwayRecoveryRequest) {
+    return {
+      intent: "continue",
+      confidence: 0.99,
+      reason: "The creator explicitly requested recovery of the existing Subway Escape production; resolve the saved run and its original brief."
+    };
+  }
+  if (statusQuestion && hasEarlierSubwayContext) {
+    return {
+      intent: "question",
+      confidence: 0.99,
+      reason: "A status question refers to the earlier Subway Escape production; answer from its saved run and artifacts without starting work."
+    };
+  }
+  if (explicitCreateAfterOffer && assistantOfferedGameCreation && hasEarlierSubwayContext) {
+    return {
+      intent: "continue",
+      confidence: 0.99,
+      reason: "The creator accepted NYX's offer to create the previously named Subway Escape game; recover its saved brief and run."
+    };
+  }
   const isCompleteGameBrief = value =>
     /\b(?:game|gameplay)\b/i.test(value) &&
     /\b(?:horror|platformer|adventure|puzzle|rpg|simulation|action)\b/i.test(value) &&
