@@ -386,3 +386,16 @@ test("a later distinct substantive request prevents reuse of the earlier Subway 
     message: "Then create it", history
   }), null);
 });
+
+test("an unavailable optional conversation classifier does not block the primary creator request", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+  const start = workspace.indexOf('if (!conversationalIntent && hasConversationContext && stagedAttachments.length === 0)');
+  const end = workspace.indexOf('if (studioId === "film" && filmVideoRequest?.mode === "ai-generation"', start);
+  assert.ok(start >= 0 && end > start, "conversation classifier block must exist");
+  const classifierBlock = workspace.slice(start, end);
+  assert.match(classifierBlock, /continuing with the primary request/);
+  assert.match(classifierBlock, /resolveDeterministicConversationContinuation\(/);
+  assert.match(classifierBlock, /console\.warn\(/);
+  assert.doesNotMatch(classifierBlock, /setError\([^;]+\);\s*return;/);
+});
