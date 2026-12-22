@@ -365,7 +365,7 @@ export const STUDIO_DOCUMENT_OPERATIONS = Object.freeze({
   marketing: ["create_brand_asset_brief", "create_document"],
   characters: ["create_character_bible", "create_document"],
   animation: ["create_storyboard", "create_document"],
-  research: ["create_research_report", "create_document"]
+  research: ["create_document"]
 });
 
 export function isStudioDocumentOperation(operation) {
