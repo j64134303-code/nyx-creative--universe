@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveDeterministicConversationContinuation } from "../src/studios/StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, buildConversationIntentHistory } from "../src/studios/StudioConversationIntent.js";
 
 const brief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 in an abandoned underground subway with dark tunnels, flickering lights, a brass key, a hostile guard, a service baton and a locked emergency exit. Include mobile controls, health, combat, objectives and save/resume.";
 
@@ -261,4 +261,35 @@ test("NYX CORE has a deterministic guard against repeated intake after a complet
   assert.match(core, /const broadIntakeReply =/);
   assert.match(core, /The creator already supplied a complete game brief; continue that same task instead of repeating generic intake/);
   assert.match(core, /provider: "deterministic"/);
+});
+
+
+test("server intent context keeps the original brief even after many short replies", () => {
+  const exactBrief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 with an abandoned underground subway station, dark tunnels, flickering lights, a brass key, a hostile guard ordered to defend the emergency exit, a service baton, and a locked emergency exit. Make the guard aggressive and challenging. Include mobile controls, health, combat, objective tracking, and save/resume.";
+  const history = [
+    { role: "user", content: exactBrief },
+    { role: "assistant", content: "Planning has started for Subway Escape." },
+    ...Array.from({ length: 14 }, (_, index) => [
+      { role: "user", content: index % 2 ? "Ok" : "Proceed with the test" },
+      { role: "assistant", content: index % 2 ? "Could you share the core idea or theme?" : "Planning is continuing." }
+    ]).flat()
+  ];
+  const selected = buildConversationIntentHistory(history);
+  assert.ok(selected.length <= 10);
+  assert.ok(selected.some(item => item.role === "user" && item.content === exactBrief));
+  assert.ok(selected.some(item => item.role === "assistant" && item.content === "Could you share the core idea or theme?"));
+});
+
+test("server intent context does not replace a recent new brief with an older task", () => {
+  const oldBrief = "Create Subway Escape: Night Shift as a fully playable 2D horror game with a hostile guard and mobile controls.";
+  const newBrief = "Write a fantasy story about a queen who discovers an ancient city and must protect her people.";
+  const selected = buildConversationIntentHistory([
+    { role: "user", content: oldBrief },
+    { role: "assistant", content: "Planning the game." },
+    { role: "user", content: newBrief },
+    { role: "assistant", content: "I can help write that story." },
+    { role: "user", content: "Continue" }
+  ]);
+  assert.ok(selected.includes(selected.find(item => item.content === newBrief)));
+  assert.equal(selected.at(-1).content, "Continue");
 });
