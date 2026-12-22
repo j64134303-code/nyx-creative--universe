@@ -3,6 +3,29 @@
  * Short acknowledgements continue the existing brief; progress questions stay
  * read-only. Neither should be mistaken for a new project or intake interview.
  */
+
+/**
+ * Keep the latest substantive creator brief alongside recent dialogue when
+ * sending context to the server classifier. A plain last-ten-message window
+ * can drop the brief after repeated short acknowledgements and cause NYX to
+ * ask for the same concept again.
+ */
+export function buildConversationIntentHistory(history = [], recentLimit = 9) {
+  const entries = (Array.isArray(history) ? history : []).filter(item =>
+    ["user", "assistant"].includes(item?.role) &&
+    typeof item.content === "string" &&
+    !["sending", "failed"].includes(item.metadata?.deliveryStatus)
+  );
+  const recent = entries.slice(-Math.max(1, Number(recentLimit) || 9));
+  const lastSubstantiveUser = [...entries].reverse().find(item =>
+    item.role === "user" && item.content.trim().length >= 40
+  );
+  if (!lastSubstantiveUser || recent.includes(lastSubstantiveUser)) {
+    return entries.slice(-(Math.max(1, Number(recentLimit) || 9) + 1));
+  }
+  return [lastSubstantiveUser, ...recent].slice(-Math.max(2, Number(recentLimit) || 9) + 1);
+}
+
 export function resolveDeterministicConversationContinuation({
   message = "",
   history = [],
