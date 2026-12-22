@@ -51,7 +51,10 @@ test("real NYX chat intake reaches its own Game Production workspace", { timeout
           assistantMessageCount: assistants.length,
           latestAssistantText: assistants.at(-1)?.innerText?.slice(0, 1200) || null,
           gameWorkspaceVisible: Boolean(workspace),
-          gameWorkspaceText: workspace?.innerText?.slice(0, 1600) || null
+          gameWorkspaceText: workspace?.innerText?.slice(0, 1600) || null,
+          gamePreviewVisible: Boolean(workspace?.querySelector("iframe.nyx-game-preview")),
+          gamePreviewHtmlLength: workspace?.querySelector("iframe.nyx-game-preview")?.srcdoc?.length || 0,
+          manualPlaytestVisible: Boolean(workspace?.querySelector('[aria-label="Manual playtest confirmation"]'))
         };
       }, label);
       progressSamples.push({ capturedAt: new Date().toISOString(), ...snapshot });
@@ -164,14 +167,35 @@ test("real NYX chat intake reaches its own Game Production workspace", { timeout
     assert.ok(/signal in the fog/i.test(JSON.stringify(payload)) || /signal in the fog/i.test(nyxReply),
       "NYX's actual response/plan did not retain the creator's game title.");
 
-    await page.waitForSelector(".nyx-game-workspace", { timeout: 8 * 60 * 1000 });
+    await page.waitForFunction(() => {
+      const workspace = document.querySelector(".nyx-game-workspace");
+      const iframe = workspace?.querySelector("iframe.nyx-game-preview");
+      const manualTest = workspace?.querySelector('[aria-label="Manual playtest confirmation"]');
+      return Boolean(workspace && iframe && iframe.srcdoc.length > 500 && manualTest);
+    }, null, { timeout: 8 * 60 * 1000 });
     const gameWorkspace = await page.locator(".nyx-game-workspace").innerText();
-    assert.ok(gameWorkspace.length > 40, "The Game Production workspace mounted without useful content.");
+    assert.ok(gameWorkspace.includes("Manual playtest"), "NYX did not open the saved build for its required playtest.");
+    const gameFrame = page.frameLocator(".nyx-game-preview");
+    await gameFrame.locator("canvas#game").waitFor({ state: "visible", timeout: 30000 });
+    const gameBody = await gameFrame.locator("body").innerText();
+    assert.match(gameBody, /Signal in the Fog/i, "The generated game preview did not retain the creator's title.");
+    assert.ok(await gameFrame.locator("#restart").count(), "The generated game is missing its restart control.");
+    await page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith("nyx.game.save.")), null, { timeout: 20000 });
+    const progressKey = await page.evaluate(() => Object.keys(localStorage).find(key => key.startsWith("nyx.game.save.")));
+    const initialProgress = await page.evaluate(key => JSON.parse(localStorage.getItem(key) || "null"), progressKey);
+    assert.ok(initialProgress?.player && Number.isFinite(initialProgress.player.x), "The game did not persist an initial player save through NYX's sandbox-safe storage bridge.");
+    await gameFrame.locator('button[data-key="right"]').dispatchEvent("pointerdown");
+    await page.waitForTimeout(650);
+    await gameFrame.locator('button[data-key="right"]').dispatchEvent("pointerup");
+    await page.waitForFunction(({ key, initialX }) => {
+      const progress = JSON.parse(localStorage.getItem(key) || "null");
+      return Number(progress?.player?.x) > initialX;
+    }, { key: progressKey, initialX: initialProgress.player.x }, { timeout: 12000 });
     assert.ok(!browserErrors.some(error => /uncaught|typeerror|referenceerror/i.test(error)),
       "Browser runtime errors occurred: " + browserErrors.join("\n"));
 
     console.log(JSON.stringify({
-      result: "CHAT_INTAKE_AND_GAME_WORKSPACE_REACHED",
+      result: "CHAT_INTAKE_AND_PLAYABLE_GAME_PREVIEW_REACHED",
       testUserId: auth.userId,
       appUrl,
       nyxReply,
@@ -180,6 +204,7 @@ test("real NYX chat intake reaches its own Game Production workspace", { timeout
       followUpReply,
       executionPlan: payload.executionPlan,
       gameWorkspace: gameWorkspace.slice(0, 3000),
+      gamePreview: { canvasVisible: true, restartControlVisible: true, initialProgressSaved: true, movementSaved: true, gameBody: gameBody.slice(0, 1200) },
       coreResponses: coreCalls.map(call => ({ status: call.status, hasPlan: Boolean((call.body?.data || call.body)?.executionPlan) })),
       browserErrors,
       coreRequests,
