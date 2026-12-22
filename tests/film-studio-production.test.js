@@ -329,8 +329,8 @@ test("studio execution respects declared dependencies instead of only fixed stud
 test("studio handoffs expose only saved assets owned by declared dependencies", () => {
   const operation = { studioId: "film", operation: "create_timeline", dependsOn: ["voice", "music:create_beat"] };
   const assets = [
-    { id: "voice-1", studio_id: "voice", asset_type: "audio" },
-    { id: "music-1", studio_id: "music", asset_type: "audio" },
+    { id: "voice-1", studio_id: "voice", asset_type: "audio", metadata: { handoffReady: true, qualityStatus: "verified" } },
+    { id: "music-1", studio_id: "music", asset_type: "audio", metadata: { handoffReady: true, qualityStatus: "verified" } },
     { id: "research-1", studio_id: "research", asset_type: "document" },
     { id: "film-1", studio_id: "film", asset_type: "video" }
   ];
