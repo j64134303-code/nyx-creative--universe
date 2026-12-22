@@ -187,3 +187,22 @@ test("automatic character references are restricted to verified matching identit
  assert.match(workspace, /characterAssetIds: \[\.\.\.new Set\(/);
  assert.match(workspace, /\.\.\.\(queue\.characterAssetIds \|\| \[\]\)/);
 });
+
+test("character animation requires a same-run Character Studio identity operation unless an approved asset is explicit", () => {
+ const operations = [
+  { studioId:"characters", operation:"generate_character", parameters:{ characterName:"Mara", characterBible:{name:"Mara",visualDescription:"A red-haired mechanic"} } },
+  { studioId:"animation", operation:"create_animation", parameters:{ requiresCharacterAnimation:true, characterName:"Mara" } }
+ ];
+ const normalized = normalizeStudioOperationDependencies(operations);
+ const animation = normalized.find(operation => operation.studioId === "animation");
+ assert.ok(animation.dependsOn.includes("characters:generate_character"));
+ const ordered = orderStudioOperations(normalized);
+ assert.equal(ordered[0].studioId, "characters");
+ assert.throws(() => normalizeStudioOperationDependencies([
+  { studioId:"animation", operation:"create_animation", parameters:{ requiresCharacterAnimation:true, characterName:"Mara" } }
+ ]), /verified identity reference/);
+ const explicitlySelected = normalizeStudioOperationDependencies([
+  { studioId:"animation", operation:"create_animation", parameters:{ requiresCharacterAnimation:true, referenceAssetIds:["approved-character-id"] } }
+ ]);
+ assert.deepEqual(explicitlySelected[0].dependsOn, []);
+});
