@@ -799,6 +799,40 @@ export default function StudioWorkspace({
       parameters.chapterAudioAssetIds = voiceChapterIds;
       parameters.title = parameters.title || parameters.projectTitle || parameters.bookTitle || "NYX Audiobook";
     }
+    // Claim the durable stage before mounting any specialist workspace.
+    // The conditional status update is an atomic cross-tab/process lock: only
+    // one NYX session can move a planned/retryable row into dispatched.
+    if (sourceOperation.needsLedgerInsert) {
+      const inserted = await persistStudioLedger(queue, sourceOperation, { status: "planned" });
+      if (!inserted) {
+        setError("NYX could not register the recovered gameplay test. The saved prototype remains untouched.");
+        return;
+      }
+      sourceOperation.needsLedgerInsert = false;
+    }
+    const claimStartedAt = new Date().toISOString();
+    const { data: claimedStage, error: claimError } = await supabase
+      .from("nyx_studio_execution_ledger")
+      .update({
+        status: "dispatched",
+        started_at: claimStartedAt,
+        updated_at: claimStartedAt,
+        error_code: null,
+        error_message: null
+      })
+      .eq("project_id", queue.projectId)
+      .eq("execution_id", sourceOperation.ledgerExecutionId)
+      .in("status", ["planned", "failed", "skipped"])
+      .select("execution_id")
+      .maybeSingle();
+    if (claimError || !claimedStage?.execution_id) {
+      const message = claimError
+        ? "NYX could not claim this stage safely: " + claimError.message
+        : "Another NYX session already owns this stage, or its ledger state is not safe to retry. No second execution was started.";
+      queue.errors = [...(queue.errors || []), message];
+      setError(message);
+      return;
+    }
     const executionId = String(sourceOperation.ledgerExecutionId || (queue.id + "-operation-" + Math.max(0, queue.nextIndex - 1))) + (sourceOperation.supervisorAttempt ? "-retry-" + sourceOperation.supervisorAttempt : "");
     sourceOperation.currentExecutionId = executionId;
     const operation = { ...sourceOperation, parameters, currentExecutionId: executionId };
