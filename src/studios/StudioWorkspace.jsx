@@ -28,7 +28,7 @@ import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudio
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
 import { enforceStudioIntakeGate } from "./StudioIntakeGate.js";
 import { shouldRequireCreatorSampleReview, createCreatorSampleReview } from "./StudioReviewCheckpoint.js";
-import { resolveDeterministicConversationContinuation, buildConversationIntentHistory, buildDeterministicGameCreationOperation } from "./StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, buildDeterministicGameCreationOperation } from "./StudioConversationIntent.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -2123,10 +2123,6 @@ export default function StudioWorkspace({
     event?.preventDefault?.();
     let creatorMessage = String(overrideMessage ?? message).trim();
     if ((!creatorMessage && stagedAttachments.length === 0) || loading) return;
-    const hasConversationContext = messages.some(item =>
-      ["user", "assistant"].includes(item.role) &&
-      !["sending", "failed"].includes(item.metadata?.deliveryStatus)
-    );
     // Film-only approval state must never block deterministic continuation
     // in Game, Music, or another studio. StudioWorkspace can retain shared
     // component state during route transitions, so scope this explicitly.
