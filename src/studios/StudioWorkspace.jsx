@@ -2154,8 +2154,6 @@ export default function StudioWorkspace({
     // authenticated request is interpreted and planned before any work starts.
     // The planner receives the full project/conversation history and the
     // resolved intent (or null); it owns semantic interpretation and routing.
-      setLoading(false);
-    }
     if (studioId === "film" && filmVideoRequest?.mode === "ai-generation" && conversationalIntent?.intent === "approve" && conversationalIntent.confidence >= 0.8 && stagedAttachments.length === 0) {
       setFilmVideoApprovalRequest({ requestId: filmVideoRequest.id, nonce: Date.now() });
       setMessage("");
