@@ -44,7 +44,7 @@ function reportMarkdown(query,studioId,research){
  sources.forEach((source,index)=>{
   const isInspected=inspected.has(source.url);
   const pageText=String(source.publisherPageText||"").trim();
-  lines.push("## [S"+(index+1)+"] "+(source.title||"Untitled source"),"",isInspected?"Page inspection: publisher text was retrieved. Facts and claims still require independent corroboration.":"Reference only: publisher page text was unavailable or insufficient.",pageText||source.description||source.snippet||"", "",source.url||"",source.platform?"Platform: "+source.platform:"",source.creator?"Creator: "+source.creator:"",source.publishedDate?"Published: "+source.publishedDate:"",source.license?"Licence: "+source.license:"",source.reuseStatus?"Reuse status: "+source.reuseStatus:"","---","");
+  lines.push("## [S"+(index+1)+"] "+(source.title||"Untitled source"),"",isInspected?"Page inspection: publisher text was retrieved. Facts and claims still require independent corroboration.":"Reference only: publisher page text was unavailable or insufficient.",pageText||source.description||source.snippet||"", "",source.url||"",source.platform?"Platform: "+source.platform:"",source.creator?"Creator: "+source.creator:"",source.publishedDate?"Published: "+source.publishedDate:"",source.license?"Licence: "+source.license:"","Reuse status: "+(source.reuseStatus||"unknown; do not reuse this media until its licence is confirmed."),"---","");
  });
  return lines.join("\n");
 }
@@ -108,6 +108,7 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
     const inspectedCount=inspectedSources.length;
     const independentDomains=new Set(inspectedSources.map(source=>{try{return new URL(source.url).hostname.toLowerCase().replace(/^www\./,"");}catch{return "";}}).filter(Boolean));
     const requiredIndependentSources=/\bthree independent sources\b/i.test(nextQuery)?3:1;
+    const evidenceThresholdMet=inspectedCount>0&&independentDomains.size>=requiredIndependentSources;
     const count=candidates.length;
     if(!projectId)throw new Error("No saved NYX project is open, so the research report cannot be handed to the studio.");
     if(handledReport.current!==execution.id){
@@ -115,11 +116,14 @@ export default function ResearchProductionWorkspace({studioId,requestingStudioId
      const report=new File([reportMarkdown(nextQuery,targetStudioId,nextResults)],safeName(nextQuery)+"-research.md",{type:"text/markdown;charset=utf-8"});
      const asset=await saveProjectAsset({projectId,studioId:"research",file:report,assetType:"document",metadata:{
       requestingStudioId:targetStudioId,
-      deliverableType:"research-report",query:nextQuery,sourceCount:count,verifiedSourceCount:0,
+      deliverableType:"research-report",query:nextQuery,sourceCount:count,
+      verifiedSourceCount:evidenceThresholdMet?inspectedCount:0,
       inspectedSourceCount:inspectedCount,independentInspectedPublisherCount:independentDomains.size,
+      requiredIndependentSourceCount:requiredIndependentSources,
+      reuseStatusRecorded:count>0,
       searchType:"chat-request",createdFromChat:true,productionRunId:execution.productionRunId||null,
       studioExecutionId:execution.id,studioOperation:operation.operation,
-      researchStatus:inspectedCount>0?"page-inspected-reference-only":"reference-only"
+      researchStatus:evidenceThresholdMet?"publisher-pages-inspected":"reference-only"
      }});
      await confirmStudioAssetHandoff(onProjectSaved,asset,execution.id);
     }
