@@ -16,6 +16,16 @@ test("short acknowledgement resumes the existing creator brief", () => {
   }
 });
 
+test("the exact NYX creation acknowledgement keeps the complete game brief active for Ok", () => {
+  const history = [
+    { role: "user", content: "Create Subway Escape: Night Shift as a complete, fully playable 2D horror survival game for Android and desktop browsers. Include an abandoned subway station, brass key, aggressive guard, service baton, health, combat, locked exit, objectives and saved progress." },
+    { role: "assistant", content: "Starting the creation of Subway Escape: Night Shift as a fully playable 2D horror survival game for Android and desktop browsers." }
+  ];
+  const result = resolveDeterministicConversationContinuation({ message: "Ok", history });
+  assert.equal(result?.intent, "continue");
+  assert.ok(result.confidence >= 0.8);
+});
+
 test("continuation does not override a pending paid approval", () => {
   const videoBrief = "Create a 30-second short film video with a complete render and export.";
   const history = [
