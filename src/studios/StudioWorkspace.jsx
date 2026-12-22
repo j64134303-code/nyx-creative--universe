@@ -3821,6 +3821,18 @@ export default function StudioWorkspace({
           ),
           studioOrder
         );
+        const explicitlyReferencedCharacterAssetIds = new Set((plannedOperations || []).flatMap(operation => [
+          ...(Array.isArray(operation.parameters?.referenceAssetIds) ? operation.parameters.referenceAssetIds : []),
+          ...(operation.parameters?.characterAssetId ? [operation.parameters.characterAssetId] : [])
+        ]));
+        const verifiedExplicitCharacterAssetIds = (savedAssetInventory || []).filter(asset =>
+          explicitlyReferencedCharacterAssetIds.has(asset.id) &&
+          asset.asset_type === "image" &&
+          asset.metadata?.identityReference === true &&
+          asset.metadata?.qualityStatus === "verified" &&
+          asset.metadata?.handoffReady === true &&
+          asset.metadata?.imageDecoded === true
+        ).map(asset => asset.id);
         const ledgerQueue = {
           id: baseExecution.id,
           baseExecution,
@@ -3850,7 +3862,10 @@ export default function StudioWorkspace({
             : [],
           knownAssets: savedAssetInventory,
           productionManifest: baseExecution.productionManifest,
-          characterAssetIds: output?.characterIdentityVerified === true && output?.characterAssetId ? [output.characterAssetId] : [],
+          characterAssetIds: [...new Set([
+            ...verifiedExplicitCharacterAssetIds,
+            ...(output?.characterIdentityVerified === true && output?.characterAssetId ? [output.characterAssetId] : [])
+          ])],
           projectId: projectForRequest,
           conversationId: threadId,
           filmCommand: null
