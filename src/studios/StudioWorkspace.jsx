@@ -747,14 +747,28 @@ export default function StudioWorkspace({
       }
       parameters.title = parameters.title || parameters.sceneTitle || parameters.projectTitle || "NYX Animation";
     }
+    const currentRunAssetIds = new Set([
+      ...(queue.savedAssets || []).map(asset => asset?.id).filter(Boolean),
+      ...(queue.ledgerOperations || []).flatMap(item => Array.isArray(item.ledgerState?.asset_ids) ? item.ledgerState.asset_ids : [])
+    ]);
     const upstreamAssets = selectStudioHandoffAssets(
       sourceOperation,
-      [...(queue.knownAssets || []), ...(queue.savedAssets || [])]
+      [...(queue.knownAssets || []), ...(queue.savedAssets || [])],
+      { productionRunId: queue.id, currentRunAssetIds: [...currentRunAssetIds] }
     );
     let handoffAssets = upstreamAssets;
     if (sourceOperation.studioId === "animation" && sourceOperation.operation === "create_animation" &&
         !parameters.characterAssetId && !parameters.referenceAssetId) {
-      const characterAsset = [...(queue.knownAssets || []), ...(queue.savedAssets || [])].find(asset =>
+      const explicitCharacterIds = new Set([
+        ...(Array.isArray(parameters.referenceAssetIds) ? parameters.referenceAssetIds : []),
+        ...(parameters.characterAssetId ? [parameters.characterAssetId] : [])
+      ]);
+      const eligibleCharacterAssets = [...(queue.knownAssets || []), ...(queue.savedAssets || [])].filter(asset =>
+        currentRunAssetIds.has(asset?.id) ||
+        asset?.metadata?.productionRunId === queue.id ||
+        explicitCharacterIds.has(asset?.id)
+      );
+      const characterAsset = eligibleCharacterAssets.find(asset =>
         asset.asset_type === "image" &&
         asset.metadata?.identityReference === true &&
         asset.metadata?.qualityStatus === "verified" &&
