@@ -257,3 +257,9 @@ test("StudioWorkspace executes and persists every planned Character identity job
  assert.match(workspace, /for \(const result of characterJobResults\)/);
  assert.match(workspace, /ledgerOperations\[result\.operationIndex\]/);
 });
+
+test("completion artifacts and failure callbacks are bound to the exact active stage ID", async () => {
+ const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
+ assert.match(workspace, /asset\.metadata\?\.studioExecutionId === active\.executionId/);
+ assert.match(workspace, /!result\?\.executionId \|\| active\.executionId !== result\.executionId/);
+});
