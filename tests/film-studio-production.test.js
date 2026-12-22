@@ -1823,6 +1823,10 @@ test("Film character creation generates and stores a reusable visual identity th
   assert.match(workspace, /operation\?\.operation === "generate_character"/);
   assert.match(workspace, /generateCharacterReference\(/);
   assert.match(workspace, /identityReference/);
+  assert.match(workspace, /const verifiedIdentity = parameters\.imageMode !== "creative"/);
+  assert.match(workspace, /generatedCharacter\.metadata\?\.qualityStatus === "verified"/);
+  assert.match(workspace, /generatedCharacter\.metadata\?\.imageDecoded === true/);
+  assert.match(workspace, /asset\.metadata\?\.imageDecoded === true/);
   assert.match(characterEngine, /action: "character_generate_image"/);
   assert.match(core, /async function handleCharacterImageGenerationRequest/);
   assert.match(core, /verifyProjectOwnership\(client, user\.id, projectId\)/);
@@ -1835,6 +1839,7 @@ test("Film character creation generates and stores a reusable visual identity th
   assert.match(core, /flux-2-klein-4b/);
   assert.match(core, /storage\.from\("nyx-project-assets"\)\.upload\(storagePath, bytes/);
   assert.match(core, /createdBy: imageMode \? "nyx-film-scene-image-engine" : "nyx-character-generation-engine"/);
+  assert.match(core, /qualityStatus: "needs_review",\s*handoffReady: false/);
   assert.match(core, /operation generate_character and parameters characterName, visualPrompt and characterBible/);
 });
 
@@ -2547,7 +2552,11 @@ test("Character Studio falls back to a saved local PNG when Cloudflare image aut
   assert.match(engine, /localCharacterReference/);
   assert.match(engine, /canvas\.toBlob/);
   assert.match(engine, /deliverableType: "character-reference-png"/);
-  assert.match(engine, /identityReference: true/);
+  assert.match(engine, /identityReference: false/);
+  assert.match(engine, /conceptReference: true/);
+  assert.match(engine, /qualityStatus: "reference_only"/);
+  assert.match(engine, /handoffReady: false/);
+  assert.match(engine, /verifySavedImageAsset\(data\.asset, \{ requireIdentity: !imageMode \}\)/);
   assert.match(engine, /renderer: "NYX Local Procedural Character Illustrator"/);
   assert.match(engine, /HTTP\\s\+401/);
 });
