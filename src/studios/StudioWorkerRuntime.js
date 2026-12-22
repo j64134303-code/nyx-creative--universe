@@ -264,7 +264,10 @@ export function validateStudioWorkerCompletion({
     };
   });
   if (!unique.length) errors.push("no_saved_deliverable");
-  if (unique.length && !checks.some(check => check.valid && check.handoffReady)) {
+  const acceptedPrototype = assignment?.studioId === "games" &&
+    ["create_game", "test_game"].includes(assignment?.operation) &&
+    checks.some(check => check.valid && check.savedGamePrototype);
+  if (unique.length && !checks.some(check => check.valid && check.handoffReady) && !acceptedPrototype) {
     errors.push("no_verified_handoff_ready_deliverable");
   }
 
