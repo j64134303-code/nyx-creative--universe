@@ -1334,6 +1334,7 @@ export default function StudioWorkspace({
         studioId: result.studioId,
         operation: result.operation,
         executionId: active.executionId,
+        ledgerExecutionId: active.ledgerExecutionId,
         reason: retryDecision.reason
       }];
       queue.errors = [...(queue.errors || []), result.studioId + ": " + String(result.error || "execution failed").slice(0, 300)];
