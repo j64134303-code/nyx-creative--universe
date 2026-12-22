@@ -78,15 +78,14 @@ export function resolveDeterministicConversationContinuation({
   const explicitCreateAfterOffer = /^(?:then|now|please)?\s*(?:create|build|make)\s+(?:it|the game|that game)$/i.test(normalized);
   const statusQuestion =
     /^(?:are you working(?: on it)?|are you still working(?: on it)?|is it working|is it still running|what(?:'s| is) happening|any updates?|what(?:'s| is) the status|how(?:'s| is) it going|how far (?:are you|have you) got|did you finish(?: it)?|have you made (?:the|this|that) game|is it done)$/i.test(normalized);
-  // An explicit named recovery request is self-identifying. It must not
-  // depend on the current chat window still containing the original brief:
-  // the saved project/run lookup is the authoritative source of that context.
-  const explicitSubwayRecoveryRequest =
-    /\bsubway\s+escape\b/i.test(normalized) &&
-    /\b(?:recovery|recover|resume|continue)\b/i.test(normalized) &&
-    /\b(?:existing|saved|earlier|original)\b/i.test(normalized) &&
-    /\b(?:production\s+run|prototype|game\s+requirements|duplicate)\b/i.test(normalized);
-  if (!acknowledgement && !statusQuestion && !explicitEarlierGameReference && !explicitCreateAfterOffer && !explicitSubwayRecoveryRequest) return null;
+  // Explicit recovery language is studio- and project-agnostic. The saved
+  // ledger, not a hard-coded project name or the currently loaded chat window,
+  // is authoritative for locating the original brief and production run.
+  const explicitSavedProductionRequest =
+    /\b(?:resume|recover|continue|pick\s+up)\b/i.test(normalized) &&
+    /\b(?:existing|saved|earlier|previous|original)\b/i.test(normalized) &&
+    /\b(?:production(?:\s+run)?|prototype|game|project|test|work|creation|build)\b/i.test(normalized);
+  if (!acknowledgement && !statusQuestion && !explicitEarlierGameReference && !explicitCreateAfterOffer && !explicitSavedProductionRequest) return null;
 
   const entries = Array.isArray(history) ? history : [];
   const hasEarlierSubwayContext = entries.some(item =>
@@ -102,11 +101,11 @@ export function resolveDeterministicConversationContinuation({
   // A named recovery request is enough to search saved runs. The original
   // brief may live in Project Files / the production snapshot rather than the
   // currently loaded chat window, so do not require it to be repeated here.
-  if (explicitSubwayRecoveryRequest) {
+  if (explicitSavedProductionRequest) {
     return {
       intent: "continue",
       confidence: 0.99,
-      reason: "The creator explicitly requested recovery of the existing Subway Escape production; resolve the saved run and its original brief."
+      reason: "The creator explicitly requested recovery of an existing saved production; resolve its saved run and original brief."
     };
   }
   if (statusQuestion && hasEarlierSubwayContext) {
