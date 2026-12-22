@@ -83,7 +83,7 @@ test("Games planner verification and resume wording resolves to the real test_ga
 
 test("Games recovery planner wording, including malformed held-stage labels, resolves to create_game", async () => {
   const { normalizeRegisteredStudioOperation } = await import("../supabase/functions/nyx-core/studio-operation-registry.js");
-  for (const phrase of ["recover_held__tage_", "recover held stages", "resume interrupted stages", "recover_incomplete_game"]) {
+  for (const phrase of ["recover_held__tage_", "recover held stages", "resume interrupted stages", "recover_incomplete_game", "continue_production", "continue production", "continue existing game"]) {
     assert.equal(normalizeRegisteredStudioOperation("games", phrase), "create_game", phrase);
   }
   for (const phrase of ["verify_and_re_ume", "verify_and_resume", "verify gameplay", "playtest_game"]) {
