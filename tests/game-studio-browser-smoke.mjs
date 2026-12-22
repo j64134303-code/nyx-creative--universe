@@ -80,7 +80,7 @@ test("Subway Escape lets a player collect the baton and restore the saved invent
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const errors = [];
-    page.on("pageerror", error => errors.push(error.message));
+    page.on("pageerror", error => errors.push(error.stack || error.message));
     await page.goto(`http://127.0.0.1:${address.port}/`, { waitUntil: "load" });
     await page.keyboard.down("ArrowUp");
     await page.waitForTimeout(560);
