@@ -385,11 +385,12 @@ export function assessGameBuildRequirements(spec = {}) {
   const requiresMultiplayer = Boolean(spec.multiplayer || spec.playerMode === "multiplayer" || spec.playerMode === "cooperative");
   const nativeTargets = targets.filter(target => target !== "browser");
   const unsupportedGenres = genres.filter(genre => !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre));
-  // "custom" is the instruction-driven 2D runtime, not an unsupported genre.
-  // Novel/combined genres can use it when the requested game does not require
-  // 3D, native packaging, multiplayer or a massive/persistent world.
+  // The instruction-driven 2D runtime has explicit adventure/puzzle support.
+  // Other unfamiliar genres remain adapter-required until their full systems
+  // are actually implemented; a browser prototype is not a finished engine.
+  const creatorDirectedBrowserGenres = new Set(["adventure", "puzzle", "adventure-puzzle", "narrative-adventure"]);
   const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") &&
-    (unsupportedGenres.length === 0 || spec.gameMode === "custom");
+    (unsupportedGenres.length === 0 || (spec.gameMode === "custom" && unsupportedGenres.every(genre => creatorDirectedBrowserGenres.has(genre))));
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
   const browser3DStarterAvailable = targets.includes("browser") && requires3D;
   const browserAdaptationStarterAvailable = targets.includes("browser") && (spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true);
