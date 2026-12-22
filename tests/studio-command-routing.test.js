@@ -258,7 +258,7 @@ test("song-writing requests are routed to Song Producer, never the generic docum
 });
 test("document-only operations have an owning studio route and a real Project Files writer",()=>{
  const documentWorkspace=readFileSync(new URL("../src/studios/StudioDocumentWorkspace.jsx",import.meta.url),"utf8");
- const contracts=readFileSync(new URL("../src/studios/StudioProductionContract.js",import.meta.url),"utf8");
+ const contracts=readFileSync(new URL("../supabase/functions/_shared/nyx-production-contract.js",import.meta.url),"utf8");
  const pipeline=readFileSync(new URL("../src/studios/StudioExecutionPipeline.js",import.meta.url),"utf8");
  for(const [studioId,operations] of Object.entries(STUDIO_DOCUMENT_OPERATIONS)){
   for(const operation of operations){
