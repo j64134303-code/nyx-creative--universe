@@ -234,6 +234,23 @@ test("explicit Subway Escape recovery wording continues the existing saved run",
   assert.equal(result?.confidence, 0.99);
 });
 
+test("named Subway Escape recovery can locate its saved brief outside the loaded chat history", () => {
+  const history = [
+    { role: "assistant", content: "Continuing the Subway Escape recovery: upgrading the saved prototype within the existing production run." }
+  ];
+  const recovery = "Proceed with the earlier Subway Escape recovery. Continue the existing production run, upgrade the saved prototype, and complete the original game requirements. Do not create a duplicate production run.";
+  assert.equal(resolveDeterministicConversationContinuation({ message: recovery, history })?.intent, "continue");
+  assert.equal(resolveDeterministicConversationContinuation({ message: "Have you made the game", history })?.intent, "question");
+});
+
+test("accepting a game-creation offer after a Subway Escape recovery does not request a new brief", () => {
+  const history = [
+    { role: "user", content: "Proceed with the earlier Subway Escape recovery." },
+    { role: "assistant", content: "I haven’t built a game yet, but I can start creating one for you if you’d like." }
+  ];
+  assert.equal(resolveDeterministicConversationContinuation({ message: "Then create it", history })?.intent, "continue");
+});
+
 test("explicit requests to proceed with the earlier Subway Escape test continue the same brief", () => {
   const exactBrief = "Create Subway Escape: Night Shift as a fully playable 2D horror game. Build Level 1 with an abandoned underground subway station, dark tunnels, flickering lights, a brass key, a hostile guard ordered to defend the emergency exit, a service baton, and a locked emergency exit. Make the guard aggressive and challenging. Include mobile controls, health, combat, objective tracking, and save/resume. Follow this exact description rather than substituting a preset game.";
   const history = [
