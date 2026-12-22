@@ -3147,9 +3147,12 @@ export default function StudioWorkspace({
           (operation.operation === "prepare_audio" ||
            operation.parameters?.mediaType === "audio" ||
            operation.parameters?.assetType === "audio"));
+      const filmDocumentOperations = plannedOperations.filter(operation => operation.studioId === "film");
       const isTextOnlyProductionRequest = routedLeadStudioId === "film" &&
-        plannedOperations.some(operation => operation.studioId === "film" &&
-          ["develop_script", "create_storyboard", "create_document"].includes(operation.operation)) &&
+        filmDocumentOperations.length > 0 &&
+        filmDocumentOperations.every(operation =>
+          ["develop_script", "create_storyboard", "create_document"].includes(operation.operation)
+        ) &&
         !asksForRealMedia;
       const isVagueFilmFeedback = executionPlan?.mode === "clarification";
       const isRealFootageOnlyRequest = asksForRealMedia && !isVideoCreationRequest;
@@ -3746,11 +3749,11 @@ export default function StudioWorkspace({
       };
       baseExecution.productionManifest = { ...baseExecution.productionManifest, productionRunId: baseExecution.id };
       const specialistOperations = (executionPlan?.operations || []).filter(operation =>
-        operation.studioId !== "film" &&
+        (operation.studioId !== "film" || isStudioDocumentOperation(operation)) &&
         !(operation.studioId === "characters" && operation.operation === "generate_character")
       );
       if (specialistOperations.length) {
-        const studioOrder = ["characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing", "research"];
+        const studioOrder = ["characters", "books", "voice", "music", "audio", "animation", "comedy", "games", "audiobooks", "marketing", "research", "film"];
         // Respect the actual dependency graph first; use the preferred studio
         // sequence only to break ties between independent operations.
         const ledgerOperations = (executionPlan?.operations || []).map((operation, index) => ({
@@ -3937,7 +3940,7 @@ export default function StudioWorkspace({
            "create_storyboard", "develop_script", "create_document", "search_audio"].includes(operation.operation));
       const asksForLocalEdit = (executionPlan?.mode === "create" && filmOperations.length > 0) ||
         (["edit", "handoff"].includes(executionPlan?.mode) && filmOperations.length > 0);
-      if (asksForLocalEdit) {
+      if (asksForLocalEdit && !isTextOnlyProductionRequest) {
         // Only concrete editor-capable Film operations enter the timeline.
         // A research/import task or an empty plan must never masquerade as an edit.
         const filmPlanParameters = filmOperations
