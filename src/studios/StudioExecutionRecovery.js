@@ -20,6 +20,12 @@ export function hasRecoverableStudioRun(rows) {
  * as "the earlier Subway Escape recovery" identify the run without relying on
  * the browser's active-project selection.
  */
+export function inferRequestedProductionRunId(message = "") {
+  const text = String(message || "").trim();
+  const match = text.match(/\\b([a-z0-9]{6,}-[a-z0-9]{4,})\\b/i);
+  return match?.[1] || "";
+}
+
 export function inferRequestedProjectRunTitle(message = "") {
   const text = String(message || "").trim();
   const quoted = text.match(/[“"']([^”"']{2,100})[”"']/)?.[1]?.trim();
