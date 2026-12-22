@@ -588,3 +588,87 @@ test("creator-directed 2D Level 1 plays through its authored objectives, enemy a
     await browser.close();
   }
 });
+
+
+test("creator-directed racing, stealth, tactical-combat, investigation and puzzle briefs produce interactive games in the studio engine", { skip: !chromium && "Playwright runs in the dedicated Game Studio browser workflow" }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  const cases = [
+    {
+      genre: "racing",
+      title: "Coastline Rally",
+      brief: "Create an original 2D racing game. Drive the rally car along a coastal route and reach the checkpoint.",
+      design: { world: "Cliffside coastal rally course", camera: "top-down", mechanics: ["vehicle driving", "racing", "route navigation"], entities: [{ id: "rally-car", name: "Rally car", kind: "vehicle", vehicleType: "ground", x: 45, y: 245, width: 60, height: 50, routePoints: [{ x: 75, y: 270 }, { x: 500, y: 270 }, { x: 850, y: 400 }] }, { id: "checkpoint", name: "Coastal checkpoint", kind: "station", x: 820, y: 380 }], objectives: ["Board the rally car", "Reach the coastal checkpoint"] },
+      verify: async page => {
+        await page.getByRole("button", { name: "Interact" }).click();
+        await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("Driving: Rally car"));
+        await page.keyboard.down("ArrowRight"); await page.waitForTimeout(250); await page.keyboard.up("ArrowRight");
+        assert.match(await page.locator("#status").textContent(), /Driving: Rally car/);
+      }
+    },
+    {
+      genre: "stealth",
+      title: "Museum After Dark",
+      brief: "Create an original 2D stealth infiltration game. Sneak through a museum, hide behind cover and avoid the patrol guard.",
+      design: { world: "Closed modern art museum", camera: "top-down", mechanics: ["stealth", "sneaking", "hide", "infiltration"], entities: [{ id: "cover", name: "Marble display plinth", kind: "cover", x: 45, y: 245, width: 60, height: 50, solid: true }, { id: "guard", name: "Patrol guard", kind: "enemy", x: 650, y: 200, speed: 0.5, sightRange: 120, command: "patrol" }, { id: "exit", name: "Staff exit", kind: "goal", x: 850, y: 250 }], objectives: ["Reach the staff exit"] },
+      verify: async page => {
+        await page.keyboard.down("Shift"); await page.waitForTimeout(100); await page.keyboard.up("Shift");
+        await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("Hidden"));
+        assert.match(await page.locator("#status").textContent(), /Visibility: 0%.*Hidden/);
+      }
+    },
+    {
+      genre: "tactical-combat",
+      title: "Outpost Delta",
+      brief: "Create an original 2D tactical combat mission. Defeat the sentry and secure the outpost.",
+      design: { world: "Remote desert communications outpost", camera: "top-down", mechanics: ["tactical combat", "melee combat", "enemy encounter"], weapon: { name: "Pulse blade", mode: "melee", damage: 1, range: 120, cooldown: 18 }, entities: [{ id: "sentry", name: "Outpost sentry", kind: "enemy", x: 95, y: 245, width: 38, height: 48, health: 2, speed: 0.1, command: "hold", sightRange: 80 }], objectives: ["Defeat the outpost sentry"] },
+      verify: async page => {
+        await page.getByRole("button", { name: "Attack", exact: true }).click(); await page.waitForTimeout(400);
+        await page.getByRole("button", { name: "Attack", exact: true }).click(); await page.waitForTimeout(250);
+        await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("Campaign levels completed: 1"));
+        assert.match(await page.locator("#status").textContent(), /Outpost sentry defeated/);
+      }
+    },
+    {
+      genre: "investigation",
+      title: "The Glasshouse Cipher",
+      brief: "Create an original 2D detective investigation game. Question the witness and collect evidence to solve the mystery.",
+      design: { world: "Locked botanical glasshouse at midnight", camera: "top-down", mechanics: ["investigation", "dialogue", "evidence collection", "deduction"], entities: [{ id: "witness", name: "Night witness", kind: "npc", x: 45, y: 245, width: 60, height: 50, dialogue: "I saw the curator leave through the eastern door.", evidence: true }, { id: "clue", name: "Broken glass fragment", kind: "item", x: 320, y: 250, evidence: true }], objectives: ["Question the night witness", "Inspect the broken glass fragment"] },
+      verify: async page => {
+        await page.getByRole("button", { name: "Interact" }).click(); await page.waitForTimeout(100);
+        await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("Evidence: 1"));
+        assert.match(await page.locator("#status").textContent(), /I saw the curator leave/);
+      }
+    },
+    {
+      genre: "puzzle",
+      title: "Clockwork Conservatory",
+      brief: "Create an original 2D environmental puzzle game. Collect the brass gear, activate the mechanism and open the greenhouse door.",
+      design: { world: "Abandoned clockwork greenhouse", camera: "top-down", mechanics: ["environmental puzzle", "inventory", "switches", "locked doors"], entities: [{ id: "gear", name: "Brass gear", kind: "item", x: 45, y: 245, width: 60, height: 50 }, { id: "mechanism", name: "Clockwork mechanism", kind: "switch", x: 360, y: 250, linkedTo: "greenhouse-door" }, { id: "greenhouse-door", name: "Greenhouse door", kind: "door", x: 820, y: 245, requiresItem: "Brass gear" }], objectives: ["Collect the brass gear", "Activate the clockwork mechanism", "Open the greenhouse door"] },
+      verify: async page => {
+        await page.getByRole("button", { name: "Interact" }).click(); await page.waitForTimeout(100);
+        await page.waitForFunction(() => document.querySelector("#status")?.textContent.includes("Items: 1"));
+        assert.match(await page.locator("#status").textContent(), /Brass gear/);
+      }
+    }
+  ];
+  try {
+    for (const scenario of cases) {
+      const html = createGameHtml({ title: scenario.title, mode: "custom", brief: scenario.brief, instructions: scenario.brief, gameDesign: scenario.design, creatorDirected: true, gameInstanceId: "genre-test-" + scenario.genre });
+      assert.ok(html.includes(scenario.design.world), scenario.genre + ": creator world was not included in the build");
+      for (const entity of scenario.design.entities) assert.ok(html.includes(entity.name), scenario.genre + ": entity missing: " + entity.name);
+      for (const objective of scenario.design.objectives) assert.ok(html.includes(objective), scenario.genre + ": objective missing: " + objective);
+      const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.stack || error.message));
+      await page.setContent(html, { waitUntil: "load" });
+      await page.waitForTimeout(100);
+      await scenario.verify(page);
+      assert.deepEqual(errors, [], scenario.genre + ": generated game threw a browser error");
+      const persisted = await page.evaluate(() => Object.keys(localStorage).some(key => key.startsWith("nyx-game-progress:")));
+      assert.equal(persisted, true, scenario.genre + ": game did not persist its own progress");
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
