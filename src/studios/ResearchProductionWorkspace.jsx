@@ -35,7 +35,7 @@ function inspectedPublisherSources(sources){
   return source?.pageInspected===true && /^https?:\/\//i.test(String(source?.url||"")) && Boolean(String(source?.title||"").trim()) && pageText.length>=240;
  });
 }
-function requestedIndependentSourceCount(query, parameters = {}) {
+export function requestedIndependentSourceCount(query, parameters = {}) {
  const explicit = Number(parameters.requiredIndependentSources ?? parameters.minimumIndependentSources ?? parameters.minIndependentSources);
  if (Number.isFinite(explicit) && explicit > 0) return Math.max(1, Math.min(10, Math.floor(explicit)));
  const words = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10 };
