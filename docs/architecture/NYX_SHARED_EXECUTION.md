@@ -8,6 +8,8 @@ The `nyx-brain` implementation on the historical `rebuild/nyx-intelligence-core`
 
 The historical `nyx_brain_*` tables and their records are preserved. Do not drop them until retained data and any external references have been audited and migrated safely.
 
+The former `nyx-intelligence` chat endpoint was also unused by the production app. It has been replaced with a 410 retirement response; its deployment workflow is restricted to that tombstone and refuses to deploy provider-backed chat code. Old calls are directed to `nyx-core`.
+
 ## One creator request
 
 1. `App.jsx` opens the shared `StudioWorkspace` for new chat and selected studio workspaces.
