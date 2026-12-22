@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   getRequiredGameVerificationChecks,
-  validateGameCompletionEvidence
+  validateGameCompletionEvidence,
+  createStableProductionRunId
 } from "./StudioProductionContract.js";
 
 test("shared game checks always require desktop gameplay and add requested mobile and mechanics", () => {
@@ -58,4 +59,11 @@ test("a complete saved game passes only when every required check is evidenced",
     }
   }, brief);
   assert.deepEqual(result, { valid: true, errors: [], requiredChecks });
+});
+
+test("same conversation, project and unchanged brief always resolve to the same production run", () => {
+  const input = { conversationId: "conversation-1", projectId: "project-1", brief: "Create Subway Escape\nwith mobile controls" };
+  assert.equal(createStableProductionRunId(input), createStableProductionRunId({ ...input, brief: "Create Subway Escape with mobile controls" }));
+  assert.notEqual(createStableProductionRunId(input), createStableProductionRunId({ ...input, projectId: "project-2" }));
+  assert.notEqual(createStableProductionRunId(input), createStableProductionRunId({ ...input, brief: "Create Subway Escape with keyboard controls" }));
 });
