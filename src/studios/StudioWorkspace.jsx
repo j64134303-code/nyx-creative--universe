@@ -28,7 +28,7 @@ import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudio
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
 import { enforceStudioIntakeGate } from "./StudioIntakeGate.js";
 import { shouldRequireCreatorSampleReview, createCreatorSampleReview } from "./StudioReviewCheckpoint.js";
-import { resolveDeterministicConversationContinuation } from "./StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, buildConversationIntentHistory } from "./StudioConversationIntent.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -1937,7 +1937,7 @@ export default function StudioWorkspace({
             studioId: universalMode ? "universal" : studioId,
             studioName: universalMode ? "NYX universal workspace" : studio.name,
             message: creatorMessage,
-            history: messages.filter(item => !["sending", "failed"].includes(item.metadata?.deliveryStatus)).slice(-10).map(item => ({ role: item.role, content: String(item.content || "").slice(0, 900) })),
+            history: buildConversationIntentHistory(messages).map(item => ({ role: item.role, content: String(item.content || "").slice(0, 900) })),
             activeWorkflow: {
               hasPendingVideoEstimate: hasPendingFilmVideoApproval,
               videoEstimate: filmVideoRequest?.estimate || filmVideoRequest?.quote || null,
