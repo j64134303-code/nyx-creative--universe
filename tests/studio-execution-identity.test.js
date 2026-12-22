@@ -150,10 +150,12 @@ test("studio production workspaces stay bound to the project that owns their exe
 });
 
 
-test("Universal conversational intent classification gates recovery without phrase matching", async () => {
+test("Universal conversational intent gates recovery through the single NYX CORE request", async () => {
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
-  assert.match(workspace, /action: "classify_conversation_intent"/);
+  assert.doesNotMatch(workspace, /action:\s*["']classify_conversation_intent["']/);
+  assert.match(workspace, /resolveDeterministicConversationContinuation\(/);
+  assert.match(workspace, /conversationIntent:\s*conversationalIntent/);
   assert.match(workspace, /conversationalIntent\?\.intent === "continue"/);
   assert.match(workspace, /if \(explicitResumeRequest\)/);
   assert.doesNotMatch(workspace, /shortContinuationAcknowledgement|affirmativeContinuation|explicitFilmApproval/);
@@ -176,8 +178,9 @@ test("Every studio follow-up classification distinguishes a new brief from conti
   const { readFile } = await import("node:fs/promises");
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
-  assert.match(workspace, /action: "classify_conversation_intent"/);
-  assert.match(workspace, /history: buildConversationIntentHistory\(messages\)\.map/);
+  assert.doesNotMatch(workspace, /action:\s*["']classify_conversation_intent["']/);
+  assert.match(workspace, /history:\s*projectHistoryMessages/);
+  assert.match(workspace, /conversationIntent:\s*conversationalIntent/);
   assert.match(workspace, /hasUnfinishedRun:/);
   assert.match(workspace, /conversationalIntent\?\.intent === "continue"/);
   assert.match(core, /continue means the creator wants NYX to continue the existing unfinished\/saved production/);
@@ -190,9 +193,11 @@ test("Every studio follow-up classification distinguishes a new brief from conti
 test("natural-language follow-up understanding is shared by every studio and the universal workspace", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
-  assert.match(workspace, /if \(!conversationalIntent && hasConversationContext && stagedAttachments\.length === 0\)/);
+  assert.doesNotMatch(workspace, /action:\s*["']classify_conversation_intent["']/);
   assert.match(workspace, /resolveDeterministicConversationContinuation\(/);
-  assert.match(workspace, /studioId: universalMode \? "universal" : studioId/);
+  assert.match(workspace, /runStudioRequest\(/);
+  assert.match(workspace, /history:\s*projectHistoryMessages/);
+  assert.match(workspace, /conversationIntent:\s*conversationalIntent/);
   assert.match(workspace, /hasUnfinishedRun:/);
   assert.match(workspace, /const explicitResumeRequest =\s*conversationalIntent\?\.intent === "continue"/);
   assert.match(workspace, /const originalCreatorBrief = messages\.find/);
