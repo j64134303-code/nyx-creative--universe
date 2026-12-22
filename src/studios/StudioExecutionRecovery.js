@@ -425,6 +425,11 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
 
   return {
     id: runId,
+    // Keep the exact original brief on the recovered queue as a first-class
+    // field. The base execution and production manifest are both durable
+    // sources, but downstream planners should not have to know snapshot shape.
+    originalBrief: String(snapshot.baseExecution?.originalBrief || snapshot.baseExecution?.message || snapshot.productionManifest?.brief || snapshot.baseExecution?.productionManifest?.brief || "").trim(),
+    brief: String(snapshot.baseExecution?.originalBrief || snapshot.baseExecution?.message || snapshot.productionManifest?.brief || snapshot.baseExecution?.productionManifest?.brief || "").trim(),
     baseExecution: snapshot.baseExecution,
     snapshotLedgerExecutionId: snapshotRow?.execution_id || null,
     ledgerOperations,
