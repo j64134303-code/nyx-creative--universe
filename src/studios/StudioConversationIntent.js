@@ -14,8 +14,8 @@ export function resolveDeterministicConversationContinuation({
   const normalized = current.toLowerCase().replace(/[.!?]+$/g, "").trim();
   const acknowledgement =
     /^(?:ok|okay|yes please|go ahead|please proceed|proceed|continue|carry on|keep going|keep working|resume|do it|do that|complete it|finish it|finish the job|complete the job|continue it|continue working|build it|make it happen|start it|go on|let's do it|lets do it)$/i.test(normalized) ||
-    /^(?:(?:ok|okay|yes|yeah|please)\\s+)*(?:proceed|continue|resume|retry|run|start)\\s+(?:with\\s+)?(?:the\\s+)?(?:earlier\\s+|existing\\s+|same\\s+)?(?:subway\\s+escape(?:\\s*:\\s*night\\s+shift)?\\s+)?(?:test|game|production|run)$/i.test(normalized) ||
-    /^(?:(?:ok|okay|yes|yeah)\\s+)?(?:the\\s+)?(?:earlier|existing|previous)\\s+(?:subway\\s+escape(?:\\s*:\\s*night\\s+shift)?\\s+)?(?:test|game|production|run)$/i.test(normalized);
+    /^(?:(?:ok|okay|yes|yeah|please)\s+)*(?:proceed|continue|resume|retry|run|start)\s+(?:with\s+)?(?:the\s+)?(?:earlier\s+|existing\s+|same\s+)?(?:subway\s+escape(?:\s*:\s*night\s+shift)?\s+)?(?:test|game|production|run)$/i.test(normalized) ||
+    /^(?:(?:ok|okay|yes|yeah)\s+)?(?:the\s+)?(?:earlier|existing|previous)\s+(?:subway\s+escape(?:\s*:\s*night\s+shift)?\s+)?(?:test|game|production|run)$/i.test(normalized);
   const statusQuestion =
     /^(?:are you working(?: on it)?|are you still working(?: on it)?|is it working|is it still running|what(?:'s| is) happening|any updates?|what(?:'s| is) the status|how(?:'s| is) it going|how far (?:are you|have you) got|did you finish(?: it)?|is it done)$/i.test(normalized);
   if (!acknowledgement && !statusQuestion) return null;
