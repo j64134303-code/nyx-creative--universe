@@ -52,5 +52,5 @@ test("the historical parallel brain cannot be deployed from the default branch",
   );
   const architecture = await read("../docs/architecture/NYX_SHARED_EXECUTION.md");
   assert.match(architecture, /one planner\/orchestrator endpoint/);
-  assert.match(architecture, /must not be deleted until/);
+  assert.match(architecture, /Do not drop them until/);
 });
