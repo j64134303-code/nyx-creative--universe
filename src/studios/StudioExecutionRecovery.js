@@ -14,6 +14,20 @@ export function hasRecoverableStudioRun(rows) {
   );
 }
 
+/**
+ * Extract a creator-specified saved production title from a natural-language
+ * resume request. Quoted titles take precedence; named recovery phrases such
+ * as "the earlier Subway Escape recovery" identify the run without relying on
+ * the browser's active-project selection.
+ */
+export function inferRequestedProjectRunTitle(message = "") {
+  const text = String(message || "").trim();
+  const quoted = text.match(/[“"']([^”"']{2,100})[”"']/)?.[1]?.trim();
+  if (quoted) return quoted;
+  const named = text.match(/\\b(?:earlier|existing|saved|previous)\\s+([a-z0-9][a-z0-9'’:-]*(?:\\s+[a-z0-9][a-z0-9'’:-]*){0,5})\\s+(?:recovery|production|game|run)\\b/i);
+  return named?.[1]?.trim() || "";
+}
+
 function normalizeRunTitle(value) {
   return String(value || "")
     .normalize("NFKC")
