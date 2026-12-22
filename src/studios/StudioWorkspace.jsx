@@ -790,7 +790,7 @@ export default function StudioWorkspace({
       parameters.title = parameters.title || parameters.projectTitle || parameters.bookTitle || "NYX Audiobook";
     }
     const operation = { ...sourceOperation, parameters };
-    const executionId = queue.id + "-operation-" + queue.nextIndex + (sourceOperation.supervisorAttempt ? "-retry-" + sourceOperation.supervisorAttempt : "");
+    const executionId = String(sourceOperation.ledgerExecutionId || (queue.id + "-operation-" + Math.max(0, queue.nextIndex - 1))) + (sourceOperation.supervisorAttempt ? "-retry-" + sourceOperation.supervisorAttempt : "");
     const workerAssignment = createStudioWorkerAssignment({
       operation, executionId, productionRunId: queue.id, route: engineRoute,
       upstreamAssets: handoffAssets, originalBrief: queue.originalBrief || queue.baseExecution?.originalBrief || queue.baseExecution?.message || "",
