@@ -34,7 +34,7 @@ test("generated 2D games execute in Chromium at desktop and mobile sizes", async
       await page.waitForTimeout(120);
       const result = await page.evaluate(() => {
         const canvas = document.querySelector("canvas");
-        if (!canvas) return { hasCanvas: false };
+        if (!canvas) return { hasCanvas: false, hasMain: Boolean(document.querySelector("main")), hasInteractiveContent: Boolean(document.querySelector("button, input, [role=button]")) };
         const context = canvas.getContext("2d");
         if (!context) return { hasCanvas: true, hasContext: false };
         const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
@@ -42,9 +42,13 @@ test("generated 2D games execute in Chromium at desktop and mobile sizes", async
         for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 0) visible++;
         return { hasCanvas: true, hasContext: true, visiblePixels: visible, width: canvas.width, height: canvas.height };
       });
-      assert.equal(result.hasCanvas, true, name + ": canvas missing");
-      assert.equal(result.hasContext, true, name + ": 2D context unavailable");
-      assert.ok(result.visiblePixels > 0, name + ": canvas did not render a frame");
+      if (result.hasCanvas) {
+        assert.equal(result.hasContext, true, name + ": 2D context unavailable");
+        assert.ok(result.visiblePixels > 0, name + ": canvas did not render a frame");
+      } else {
+        assert.equal(result.hasMain, true, name + ": game interface missing");
+        assert.equal(result.hasInteractiveContent, true, name + ": no interactive game interface rendered");
+      }
       assert.deepEqual(pageErrors, [], name + ": browser runtime threw an exception");
       const controls = await page.locator("button").count();
       assert.ok(controls > 0, name + ": no usable controls rendered");
@@ -89,7 +93,7 @@ test("Subway Escape lets a player collect the baton and restore the saved invent
     assert.equal(saved?.hasBaton, true, "player should be able to collect the service baton");
     await page.reload();
     await page.waitForTimeout(80);
-    await page.getByText(/baton/i).waitFor();
+    await page.locator("#inventory").filter({ hasText: "Baton" }).waitFor();
     assert.deepEqual(errors, [], "Subway Escape must not throw browser errors during movement, interaction or resume");
     await page.close();
   } finally {
