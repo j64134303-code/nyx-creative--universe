@@ -303,6 +303,7 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
           optionalDependsOn: [],
           ledgerExecutionId: runId + "-gameplay-verification",
           currentExecutionId: null,
+          needsLedgerInsert: true,
           ledgerState: {
             status: "planned",
             error_code: null,
