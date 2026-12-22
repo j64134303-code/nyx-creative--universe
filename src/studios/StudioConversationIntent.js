@@ -55,6 +55,10 @@ export function resolveDeterministicConversationContinuation({
     /\bsubway\s+escape\b/i.test(item.content) &&
     /\b(?:recovery|production|prototype|game|earlier|existing|saved|continuing)\b/i.test(item.content)
   );
+  const latestAssistantText = String([...entries].reverse().find(item => item?.role === "assistant")?.content || "");
+  const assistantPreviouslyOfferedGameCreation =
+    /\b(?:i can|i could|i am ready to|i’m ready to)\b[\s\S]{0,180}\b(?:start\s+creating|create|build)\b/i.test(latestAssistantText) &&
+    /\bif\s+you(?:['’]d|\s+would)?\s+like\b/i.test(latestAssistantText);
   // A named recovery request is enough to search saved runs. The original
   // brief may live in Project Files / the production snapshot rather than the
   // currently loaded chat window, so do not require it to be repeated here.
@@ -79,7 +83,7 @@ export function resolveDeterministicConversationContinuation({
       reason: "The creator referred back to the already identified Subway Escape game; recover its saved run instead of starting a new intake."
     };
   }
-  if (explicitCreateAfterOffer && assistantOfferedGameCreation && hasEarlierSubwayContext) {
+  if (explicitCreateAfterOffer && assistantPreviouslyOfferedGameCreation && hasEarlierSubwayContext) {
     return {
       intent: "continue",
       confidence: 0.99,
