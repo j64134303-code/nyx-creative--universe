@@ -28,7 +28,7 @@ export function resolveGameEngineMode(mode = "collect") {
 
 export function createGameHtml({title="NYX Game",mode="collect",instructions="",playerColor="#a78bfa",goalColor="#fbbf24",difficulty="normal",localPlayers=1,levelCampaign=null,gameDesign={},brief="",creatorDirected=false}={}){
   const creatorBrief = String(brief || instructions || "");
-  if (/subway\\s*escape|night\\s*shift/i.test(String(title) + " " + creatorBrief)) return createSubwayEscapeGameHtml({ title });
+  if (/subway\s*escape|night\s*shift/i.test(String(title) + " " + creatorBrief)) return createSubwayEscapeGameHtml({ title });
   // Creator-directed builds use the instruction runtime for every 2D genre.
   // Genre labels describe the design intent; they must not select a preset scene.
   if (creatorDirected) return createInstructionDrivenGameHtml({ title, instructions, brief:brief||instructions, gameDesign, levelCampaign });
