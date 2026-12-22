@@ -24,7 +24,7 @@ export function inferRequestedProjectRunTitle(message = "") {
   const text = String(message || "").trim();
   const quoted = text.match(/[“"']([^”"']{2,100})[”"']/)?.[1]?.trim();
   if (quoted) return quoted;
-  const named = text.match(/\\b(?:earlier|existing|saved|previous)\\s+([a-z0-9][a-z0-9'’:-]*(?:\\s+[a-z0-9][a-z0-9'’:-]*){0,5})\\s+(?:recovery|production|game|run)\\b/i);
+  const named = text.match(/\b(?:earlier|existing|saved|previous)\s+([a-z0-9][a-z0-9'’:-]*(?:\s+[a-z0-9][a-z0-9'’:-]*){0,5})\s+(?:recovery|production|game|run)\b/i);
   return named?.[1]?.trim() || "";
 }
 
