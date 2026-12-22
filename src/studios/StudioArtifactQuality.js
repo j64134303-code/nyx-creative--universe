@@ -159,10 +159,13 @@ export async function inspectStudioArtifactFile(file, studioId, metadata = {}) {
       const urls = content.match(/https?:\/\/[^\s)]+/g) || [];
       if (verified > 0 && urls.length < verified) return { valid: false, status: "failed", errors: ["verified_research_source_urls_missing"], checks };
       const reuseStatusRecorded = metadata.reuseStatusRecorded === true && /Reuse status:/i.test(content);
-      status = verified > 0 && reuseStatusRecorded ? "verified" : "reference_only";
-      if (verified > 0 && !reuseStatusRecorded) checks.push({ id: "research_reuse_status", passed: false, evidence: { reuseStatusRecorded } });
-      else checks.push({ id: "research_reuse_status", passed: reuseStatusRecorded, evidence: { reuseStatusRecorded } });
-      evidence = { ...evidence, sourceCount: Number(metadata.sourceCount) || 0, verifiedSourceCount: verified, sourceUrlsFound: urls.length, claimsTraceable: verified > 0, reuseStatusRecorded, independentPublisherCount: Number(metadata.independentInspectedPublisherCount) || 0 };
+      const independentPublisherCount = Number(metadata.independentInspectedPublisherCount) || 0;
+      const requiredIndependentPublisherCount = Math.max(1, Number(metadata.requiredIndependentSourceCount) || 1);
+      const independentEvidencePassed = independentPublisherCount >= requiredIndependentPublisherCount;
+      status = verified > 0 && urls.length >= verified && reuseStatusRecorded && independentEvidencePassed ? "verified" : "reference_only";
+      checks.push({ id: "research_reuse_status", passed: reuseStatusRecorded, evidence: { reuseStatusRecorded } });
+      checks.push({ id: "research_independent_sources", passed: independentEvidencePassed, evidence: { independentPublisherCount, requiredIndependentPublisherCount } });
+      evidence = { ...evidence, sourceCount: Number(metadata.sourceCount) || 0, verifiedSourceCount: verified, sourceUrlsFound: urls.length, claimsTraceable: verified > 0 && independentEvidencePassed, reuseStatusRecorded, independentPublisherCount, requiredIndependentPublisherCount };
     }
   }
   return { valid: true, status, errors: [], checks, evidence };
