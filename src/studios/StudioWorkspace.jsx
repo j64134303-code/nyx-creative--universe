@@ -3094,12 +3094,24 @@ export default function StudioWorkspace({
               " Character Studio received no usable visual design brief; Animation will use its local procedural renderer."
           };
         } else {
+          const explicitCharacterReferenceIds = new Set(
+            Array.isArray(parameters.referenceAssetIds) ? parameters.referenceAssetIds : []
+          );
+          const requestedCharacterNames = new Set([
+            characterName,
+            characterBible.name,
+            characterBible.characterName,
+            ...(Array.isArray(characterBible.characters) ? characterBible.characters.map(item => item?.name) : [])
+          ].filter(value => typeof value === "string" && value.trim() && value.trim().toLowerCase() !== "film character")
+            .map(value => value.trim().toLowerCase()));
           const priorCharacterReferences = requestAssets.filter(asset =>
             asset.asset_type === "image" &&
             asset.metadata?.identityReference === true &&
             asset.metadata?.qualityStatus === "verified" &&
             asset.metadata?.handoffReady === true &&
-            asset.metadata?.imageDecoded === true
+            asset.metadata?.imageDecoded === true &&
+            (explicitCharacterReferenceIds.has(asset.id) ||
+              requestedCharacterNames.has(String(asset.metadata?.characterName || "").trim().toLowerCase()))
           ).slice(0, 4).map(asset => asset.id);
           try {
             const generatedCharacter = await generateCharacterReference({
