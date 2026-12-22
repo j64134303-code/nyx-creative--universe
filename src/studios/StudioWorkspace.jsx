@@ -2797,6 +2797,12 @@ export default function StudioWorkspace({
             conversationIntent: conversationalIntent
           });
           if (coreFilmResponse) output = coreFilmResponse;
+          if (coreFilmResponse?.executionPlan &&
+              Number(coreFilmResponse.executionPlan.contractVersion) !== PRODUCTION_CONTRACT_VERSION) {
+            throw new Error(
+              "NYX planner and studio workers are using different production contract versions. No operation was dispatched. Please retry after the shared execution update finishes deploying."
+            );
+          }
           let executionPlan = coreFilmResponse?.executionPlan || null;
           let plannedOperations = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
           // A high-confidence read-only follow-up must never start a production
