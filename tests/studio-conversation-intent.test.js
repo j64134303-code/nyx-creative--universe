@@ -432,3 +432,36 @@ test("universal workspace can route an explicit game creation request to Games S
   assert.equal(operation?.studioId, "games");
   assert.equal(operation?.operation, "create_game");
 });
+
+
+test("unambiguous local continuations resolve without a second classifier request", () => {
+  const history = [
+    { role: "user", content: "Create a playable browser game with levels, enemies, save progress and mobile controls." },
+    { role: "assistant", content: "I can build that game now. Shall I proceed?" }
+  ];
+  for (const message of ["Ok", "yes, go ahead", "please proceed", "do that"]) {
+    const result = resolveDeterministicConversationContinuation({ message, history });
+    assert.equal(result?.intent, "continue", message);
+  }
+});
+
+test("a distinct substantive request is not swallowed as continuation of the previous task", () => {
+  const history = [
+    { role: "user", content: "Create a playable browser game with levels, enemies, save progress and mobile controls." },
+    { role: "assistant", content: "I can build that game now. Shall I proceed?" }
+  ];
+  const result = resolveDeterministicConversationContinuation({
+    message: "Create a new test: make a short comedy song about rainy Nairobi.",
+    history
+  });
+  assert.equal(result, null);
+});
+
+test("status questions remain read-only and are not treated as new production", () => {
+  const history = [
+    { role: "user", content: "Create a playable browser game with levels, enemies, save progress and mobile controls." },
+    { role: "assistant", content: "The game production run is underway." }
+  ];
+  const result = resolveDeterministicConversationContinuation({ message: "What's the status?", history });
+  assert.equal(result?.intent, "question");
+});
