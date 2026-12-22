@@ -201,11 +201,6 @@ export default function SongProducerWorkspace({ projectId, onProjectSaved, onOpe
       await onCreatorRequest(brief);
       setStatus("Your song brief has entered NYX's shared Music Studio production queue.");
       return;
-      setTitle(String(params.title || deliverable?.title || "Untitled song"));
-      setLyrics(fullLyrics);
-      setSongParameters({ ...params, genre, mood, language: songLanguage, vocalDirection: songVocal });
-      setSongBriefReady(true);
-      setStatus("Your lyrics are ready. Review them, then choose when to generate the sung takes.");
     } catch (err) {
       setError(err.message || "NYX could not write the song from this brief.");
       setStatus("");
