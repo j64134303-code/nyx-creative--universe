@@ -15,8 +15,8 @@ export const STUDIO_OPERATION_REGISTRY = Object.freeze({
     aliases: { createsong: "produce_song", producesong: "produce_song", makesong: "produce_song", generatesong: "produce_song", completesong: "produce_song", fullsong: "produce_song", singablesong: "produce_song", composemusic: "create_beat", createmusic: "create_beat", producemusic: "create_beat", composeinstrumental: "create_beat", createinstrumental: "create_beat", composeinstrument: "create_beat", createinstrument: "create_beat", composeandrenderinstrumental: "create_beat", composeandrendertrack: "create_beat", composeandrender: "create_beat", renderinstrumental: "create_beat", createinstrumentaltrack: "create_beat", composeinstrumentaltrack: "create_beat", composetrack: "create_beat", createtrack: "create_beat", arrange: "create_beat", arrangemusic: "create_beat", createarrangement: "create_beat", makebeat: "create_beat", producebeat: "create_beat", generatebeat: "create_beat", composebeat: "create_beat", createmusicalarrangement: "create_beat" }
   },
   books: {
-    operations: ["write_book", "write_chapter", "format_ebook", "revise_manuscript", "edit_manuscript", "create_cover_brief", "create_document"],
-    aliases: { writestory: "write_book", writebook: "write_book", writetext: "write_book", saveasset: "write_book", savefile: "write_book", savedocument: "write_book", saveasasset: "write_book", createoutline: "write_book", developoutline: "write_book", chapteroutline: "write_book", planchapters: "write_book", developbookidea: "write_book", developbook: "write_book", plannovel: "write_book", createbookplan: "write_book", writeoutline: "write_book", createchapter: "write_chapter", draftchapter: "write_chapter", editbook: "edit_manuscript", revisebook: "revise_manuscript", exportebook: "format_ebook", createbookcoverbrief: "create_cover_brief" }
+    operations: ["write_book", "write_chapter", "create_outline", "format_ebook", "revise_manuscript", "edit_manuscript", "create_cover_brief", "create_document"],
+    aliases: { writestory: "write_book", writebook: "write_book", writetext: "write_book", saveasset: "write_book", savefile: "write_book", savedocument: "write_book", saveasasset: "write_book", createoutline: "create_outline", developoutline: "create_outline", chapteroutline: "create_outline", planchapters: "create_outline", developbookidea: "write_book", developbook: "write_book", plannovel: "write_book", createbookplan: "write_book", writeoutline: "create_outline", createchapter: "write_chapter", draftchapter: "write_chapter", editbook: "edit_manuscript", revisebook: "revise_manuscript", exportebook: "format_ebook", createbookcoverbrief: "create_cover_brief" }
   },
   voice: {
     operations: ["generate_voice", "direct_performance", "create_document"],
@@ -73,7 +73,8 @@ const STUDIO_INTENT_RULES = Object.freeze({
     [/\b(beat|instrumental|melody|music arrangement|soundtrack)\b/, "create_beat"]
   ],
   books: [
-    [/\b(outline|chapter plan|plan (?:the )?chapters|chapter[- ]by[- ]chapter|book idea|novel idea|story idea|storyline|story world|character arc|plot structure|develop.{0,50}\b(?:book|novel|story)\b|shape (?:the )?(?:central )?idea)\b/, "write_book"],
+    [/\b(outline|chapter plan|plan (?:the )?chapters|chapter[- ]by[- ]chapter)\b/, "create_outline"],
+    [/\b(book idea|novel idea|story idea|storyline|story world|character arc|plot structure|develop.{0,50}\b(?:book|novel|story)\b|shape (?:the )?(?:central )?idea)\b/, "write_book"],
     [/\b(chapter|scene)\b/, "write_chapter"],
     [/\b(revise|rewrite|edit|polish)\b/, "revise_manuscript"],
     [/\b(epub|ebook|e-book|format for publication)\b/, "format_ebook"]
