@@ -54,10 +54,49 @@ test("explicit Continue recognizes a run whose operations all failed or were ski
  assert.equal(hasRecoverableStudioRun([ledgerRow("audio","create_sound_effect","failed")]),true);
  assert.equal(hasRecoverableStudioRun([ledgerRow("animation","create_animation","skipped")]),true);
  assert.equal(hasRecoverableStudioRun([ledgerRow("film","render_video","succeeded")]),false);
+ assert.equal(hasRecoverableStudioRun([ledgerRow("games","create_game","succeeded")]),true);
  const awaitingReview=ledgerRow("games","create_game","succeeded");
  awaitingReview.details.creatorReview={status:"awaiting_creator_review",artifactId:"asset-review-1"};
  assert.equal(hasRecoverableStudioRun([awaitingReview]),true);
  assert.equal(hasRecoverableStudioRun([]),false);
+});
+
+
+test("a succeeded saved game prototype recovers into test_game without rebuilding the game", () => {
+  const row = ledgerRow("games", "create_game", "succeeded");
+  row.handoff_ready = true;
+  row.asset_ids = ["game-prototype"];
+  row.details.runSnapshot.baseExecution.message = "Create Subway Escape as a fully playable horror game with mobile controls, combat and a brass key.";
+  row.details.runSnapshot.baseExecution.plan.operations = [
+    { studioId: "games", operation: "create_game", parameters: { title: "Subway Escape" }, dependsOn: [] }
+  ];
+  const prototype = {
+    id: "game-prototype",
+    studio_id: "games",
+    asset_type: "document",
+    file_name: "Subway-Escape-prototype.html",
+    signedUrl: "https://files.example/subway-prototype.html",
+    size_bytes: 12000,
+    metadata: {
+      productionRunId: "run-1",
+      prototypeOnly: true,
+      finishedGame: false,
+      deliverableType: "playable-html5-game",
+      artifactValidation: { valid: true }
+    }
+  };
+  const queue = buildStudioRecoveryQueue({
+    rows: [row],
+    assets: [prototype],
+    projectId: "project-1",
+    conversationId: "conversation-1"
+  });
+  assert.ok(queue);
+  assert.equal(queue.id, "run-1");
+  assert.equal(queue.operations.some(item => item.operation === "create_game"), false);
+  assert.equal(queue.operations.some(item => item.operation === "test_game"), true);
+  assert.equal(queue.operations.find(item => item.operation === "test_game").parameters.existingGameAssetId, "game-prototype");
+  assert.equal(queue.savedAssets.some(item => item.id === "game-prototype"), true);
 });
 
 test("compact ledger summaries resolve runs without downloading duplicated production snapshots", () => {
