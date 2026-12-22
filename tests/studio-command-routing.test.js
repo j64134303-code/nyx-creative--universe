@@ -1150,3 +1150,11 @@ test("Research reports use the Research executor while generic documents use the
  assert.equal(getStudioExecutionRoute({ studioId: "research", operation: "create_research_report" }).component, "ResearchProductionWorkspace");
  assert.equal(getStudioExecutionRoute({ studioId: "research", operation: "create_document" }).component, "StudioDocumentWorkspace");
 });
+
+test("Book outline requests resolve to the standalone outline document operation", () => {
+ assert.ok(STUDIO_OPERATION_REGISTRY.books.operations.includes("create_outline"));
+ assert.equal(normalizeStudioOperationName("books","create_outline"),"create_outline");
+ assert.equal(normalizeStudioOperationName("books","createoutline"),"create_outline");
+ assert.equal(getStudioExecutionRoute({studioId:"books",operation:"create_outline"}).component,"StudioDocumentWorkspace");
+ assert.equal(getStudioExecutionRoute({studioId:"books",operation:"create_outline"}).executionMode,"verified-document-save");
+});
