@@ -204,3 +204,37 @@ test("Game Creation may save a prototype for verification without claiming a fin
   assert.equal(report.artifactChecks[0].savedGamePrototype, true);
   assert.equal(report.artifactChecks[0].handoffReady, false);
 });
+
+
+test("test_game can verify the exact saved prototype while keeping it non-handoff-ready", () => {
+  const assignment = createStudioWorkerAssignment({
+    operation: { studioId: "games", operation: "test_game", parameters: { existingGameAssetId: "prototype-asset" } },
+    executionId: "game-test-1", productionRunId: "run-game-test"
+  });
+  assert.equal(assignment.outputContract.mustBeHandoffReady, false);
+  const prototype = {
+    id: "prototype-asset",
+    studio_id: "games",
+    asset_type: "document",
+    mime_type: "text/html;charset=utf-8",
+    size_bytes: 11975,
+    signedUrl: "https://storage.example/saved-prototype",
+    metadata: {
+      deliverableType: "playable-html5-2d-prototype",
+      prototypeOnly: true,
+      finishedGame: false,
+      qualityStatus: "verified",
+      handoffReady: false,
+      artifactValidation: { valid: true }
+    }
+  };
+  const report = validateStudioWorkerCompletion({
+    assignment,
+    result: { studioId: "games", operation: "test_game", executionId: "game-test-1" },
+    verifiedExistingArtifact: prototype
+  });
+  assert.equal(report.accepted, true, JSON.stringify(report));
+  assert.deepEqual(report.artifactIds, ["prototype-asset"]);
+  assert.equal(report.artifactChecks[0].savedGamePrototype, true);
+  assert.equal(report.artifactChecks[0].handoffReady, false);
+});
