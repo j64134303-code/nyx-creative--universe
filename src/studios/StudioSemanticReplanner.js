@@ -166,7 +166,7 @@ export function buildStudioSemanticReplanRequest(queue = {}) {
     "Recover this existing unfinished production run. Preserve the exact original creator request; do not invent or substitute a game.",
     "ORIGINAL CREATOR REQUEST:",
     brief || "Original brief unavailable; do not invent a replacement.",
-    "LEDGER (latest 40 stages; all failed stages in this window are retained):",
+    "LEDGER (all failed or skipped stages plus the latest 30 stages; exact execution IDs identify each stage):",
     JSON.stringify(statuses),
     "REFERENCED SAVED ASSETS:",
     JSON.stringify(assets),
