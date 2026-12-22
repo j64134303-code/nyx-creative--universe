@@ -5,11 +5,10 @@ import { createClient } from "@supabase/supabase-js";
 
 const appUrl = process.env.NYX_E2E_APP_URL || "https://nyx-creative--universe.pages.dev";
 const brief = [
-  "Create a complete, playable 2D top-down puzzle adventure called 'Signal in the Fog'.",
-  "It must run in a desktop and Android browser. The player explores a small mysterious island,",
-  "collects three signal fragments, solves a simple environmental puzzle, and opens a beacon gate.",
-  "Include responsive keyboard and touch controls, clear objectives, a restart option, and saved progress.",
-  "Make it a real playable game, not a concept document or a plan. Build the first complete playable version."
+  "I want to make a little adventure game called Signal in the Fog. You play as a person who gets stranded on a misty island.",
+  "I want to walk around, find three pieces of a broken radio signal, solve a puzzle in the island environment, and open the lighthouse gate.",
+  "Please make it into a real game I can play on my phone or computer. Give me simple controls, tell me what to do, let me restart, and save my progress.",
+  "Please build the game now rather than just giving me ideas or a design document."
 ].join(" ");
 
 const waitForAssistant = async (page, previousCount, timeout = 240000) => {
@@ -83,6 +82,23 @@ test("real NYX chat intake reaches its own Game Production workspace", { timeout
       coreResponses: coreCalls.map(call => ({ status: call.status, hasPlan: Boolean((call.body?.data || call.body)?.executionPlan) })),
       browserErrors
     }, null, 2));
+  } catch (error) {
+    try {
+      await page.screenshot({ path: "/tmp/nyx-live-chat-failure.png", fullPage: true });
+      const fs = await import("node:fs/promises");
+      await fs.writeFile("/tmp/nyx-live-chat-failure.html", await page.content(), "utf8");
+      await fs.writeFile("/tmp/nyx-live-chat-failure.json", JSON.stringify({
+        error: String(error?.stack || error),
+        url: page.url(),
+        title: await page.title().catch(() => ""),
+        bodyText: await page.locator("body").innerText().catch(() => ""),
+        coreCalls,
+        browserErrors
+      }, null, 2), "utf8");
+    } catch (diagnosticError) {
+      console.error("Could not capture browser diagnostics:", diagnosticError);
+    }
+    throw error;
   } finally {
     await context.close();
     await browser.close();
