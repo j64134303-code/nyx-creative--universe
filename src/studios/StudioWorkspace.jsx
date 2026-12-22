@@ -749,6 +749,7 @@ export default function StudioWorkspace({
     }
     const currentRunAssetIds = new Set([
       ...(queue.savedAssets || []).map(asset => asset?.id).filter(Boolean),
+      ...(queue.characterAssetIds || []),
       ...(queue.ledgerOperations || []).flatMap(item => Array.isArray(item.ledgerState?.asset_ids) ? item.ledgerState.asset_ids : [])
     ]);
     const upstreamAssets = selectStudioHandoffAssets(
