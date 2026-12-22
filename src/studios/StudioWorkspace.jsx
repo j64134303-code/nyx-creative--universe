@@ -28,7 +28,7 @@ import { createStudioWorkerAssignment, createStudioWorkerState, transitionStudio
 import { selectProjectMemoryThreads, formatProjectMemoryThread } from "./StudioProjectContext.js";
 import { enforceStudioIntakeGate } from "./StudioIntakeGate.js";
 import { shouldRequireCreatorSampleReview, createCreatorSampleReview } from "./StudioReviewCheckpoint.js";
-import { resolveDeterministicConversationContinuation, buildConversationIntentHistory } from "./StudioConversationIntent.js";
+import { resolveDeterministicConversationContinuation, buildConversationIntentHistory, buildDeterministicGameCreationOperation } from "./StudioConversationIntent.js";
 
 function getChatAudioDeliveries(projectAssets, messages, studioId) {
   if (!["voice", "audio", "audiobooks"].includes(studioId)) return [];
@@ -2733,6 +2733,34 @@ export default function StudioWorkspace({
       executionPlan = intakeGate.plan;
       plannedOperations = intakeGate.operations;
       const plannerNeedsClarification = intakeGate.required;
+      // A model response is not a production start. If a clear game-creation
+      // request has no executable Games work order, create the registered
+      // operation deterministically from the creator's exact brief.
+      const hasGameBuildOperation = plannedOperations.some(operation =>
+        operation?.studioId === "games" &&
+        ["create_game", "create_level", "implement_mechanics"].includes(operation.operation)
+      );
+      const deterministicGameOperation = !plannerNeedsClarification && !hasGameBuildOperation
+        ? buildDeterministicGameCreationOperation(finalCreatorMessage, { studioId, universalMode })
+        : null;
+      if (deterministicGameOperation) {
+        plannedOperations = [...plannedOperations, deterministicGameOperation];
+        executionPlan = {
+          ...(executionPlan || {}),
+          mode: "create",
+          leadStudio: "games",
+          supportingStudios: [...new Set([
+            ...(executionPlan?.supportingStudios || []),
+            ...plannedOperations.filter(operation => operation.studioId !== "games").map(operation => operation.studioId)
+          ])],
+          preserveExistingAssets: executionPlan?.preserveExistingAssets === true,
+          operations: plannedOperations
+        };
+        output = {
+          ...(output || {}),
+          response: "NYX has created an executable Games Studio work order from your brief. Game production will begin now; the game will not be marked finished until its saved build passes verification."
+        };
+      }
       if (plannerNeedsClarification && output && typeof output.response === "string") {
         const question = String(executionPlan?.clarification || "").trim();
         if (question && !output.response.includes(question)) {
