@@ -335,6 +335,29 @@ export function buildStudioRecoveryQueue({ rows, assets, projectId, conversation
           reason: "saved_game_build_not_found_or_not_reopenable"
         });
         errors.push("Games: the earlier run was marked successful, but its playable prototype could not be safely reopened. No replacement game was created.");
+      } else if (existingTestOperation && ["planned", "failed", "skipped"].includes(existingTestOperation.ledgerState?.status)) {
+        existingTestOperation.parameters = {
+          ...(existingTestOperation.parameters || {}),
+          existingGameAssetId: prototypeAsset.id,
+          existingPrototypeAssetIds: [prototypeAsset.id],
+          recoveryMode: "verify_existing_game",
+          originalBrief: snapshot.baseExecution?.message || snapshot.productionManifest?.brief || ""
+        };
+        existingTestOperation.ledgerState = {
+          ...existingTestOperation.ledgerState,
+          status: "planned",
+          error_code: null,
+          error_message: null,
+          handoff_ready: false,
+          details: {
+            ...(existingTestOperation.ledgerState.details || {}),
+            recovery: {
+              reason: "saved_prototype_requires_full_gameplay_verification",
+              sourceAssetId: prototypeAsset.id
+            }
+          }
+        };
+        pendingOperations.push(existingTestOperation);
       } else if (existingTestOperation?.ledgerState?.status === "succeeded") {
         blockedOperations.push({
           studioId: "games",
