@@ -947,7 +947,8 @@ export default function StudioWorkspace({
         queue.failedOperations = [...(queue.failedOperations || []), {
           studioId: failed.studioId,
           operation: failed.operation,
-          executionId: failed.executionId
+          executionId: failed.executionId,
+          ledgerExecutionId: failed.ledgerExecutionId
         }];
         queue.errors = [...(queue.errors || []), failed.studioId + ": output was not confirmed before timeout"];
         const ledgerOperation = queue.operations.find(item => item.ledgerExecutionId === failed.ledgerExecutionId);
@@ -1097,6 +1098,7 @@ export default function StudioWorkspace({
           studioId: result.studioId,
           operation: result.operation,
           executionId: active.executionId,
+          ledgerExecutionId: active.ledgerExecutionId,
           reason: "no_verified_saved_artifact"
         }];
         queue.errors = [...(queue.errors || []), result.studioId + ": completion callback arrived without a verified saved project artifact"];
