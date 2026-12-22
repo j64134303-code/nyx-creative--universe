@@ -250,3 +250,15 @@ test("explicit test continuation does not start a run without a prior creator br
     history: [{ role: "assistant", content: "What would you like to create?" }]
   }), null);
 });
+
+
+test("NYX CORE has a deterministic guard against repeated intake after a complete game brief", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
+  assert.match(core, /const latestSubstantiveUser = \[\.\.\.history\]\.reverse\(\)/);
+  assert.match(core, /const completeGameBrief =/);
+  assert.match(core, /const shortContinuation =/);
+  assert.match(core, /const broadIntakeReply =/);
+  assert.match(core, /The creator already supplied a complete game brief; continue that same task instead of repeating generic intake/);
+  assert.match(core, /provider: "deterministic"/);
+});
