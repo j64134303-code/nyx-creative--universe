@@ -1169,3 +1169,22 @@ test("outline plus ebook formatting stays separate when no manuscript operation 
  ]);
  assert.deepEqual(operations.map(item => item.operation), ["create_outline","format_ebook"]);
 });
+
+
+test("shared studio queues persist only the first runnable stage before dispatch and insert later stages on demand",()=>{
+ const queueStart=workspace.indexOf("const ledgerQueue = {");
+ const queueEnd=workspace.indexOf("for (const result of characterJobResults)",queueStart);
+ const queueSetup=workspace.slice(queueStart,queueEnd);
+ const dispatchStart=workspace.indexOf("async function dispatchNextStudioOperation()");
+ const dispatchEnd=workspace.indexOf("async function handleStudioOperationCompleted",dispatchStart);
+ const dispatch=workspace.slice(dispatchStart,dispatchEnd);
+ assert.match(workspace,/orderedOperations\.forEach\(\(operation, index\) => \{\s*operation\.needsLedgerInsert = index > 0;/);
+ assert.match(queueSetup,/snapshotLedgerExecutionId: orderedOperations\[0\]\?\.ledgerExecutionId/);
+ assert.match(queueSetup,/const firstRunnableOperation = orderedOperations\[0\]/);
+ assert.match(queueSetup,/persistStudioLedger\(ledgerQueue, firstRunnableOperation, \{ status: "planned" \}\)/);
+ assert.doesNotMatch(queueSetup,/Promise\.all\(ledgerOperations\.map\(operation =>\s*persistStudioLedger/);
+ assert.match(dispatch,/if \(sourceOperation\.needsLedgerInsert\)/);
+ assert.match(dispatch,/sourceOperation\.needsLedgerInsert = false/);
+ assert.match(workspace,/const snapshotOperation = \(activeQueue\.ledgerOperations \|\| \[\]\)\.find/);
+ assert.doesNotMatch(workspace,/Promise\.all\(\(activeQueue\.ledgerOperations \|\| \[\]\)\.map/);
+});
