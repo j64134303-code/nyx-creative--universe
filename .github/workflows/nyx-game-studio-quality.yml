@@ -46,9 +46,6 @@ jobs:
       - name: Run the complete repository regression suite
         run: npm test -- --test-concurrency=1
 
-      - name: Run generated-game desktop and Android-sized browser smoke tests
-        run: node --test --test-concurrency=1 tests/game-studio-browser-smoke.test.js
-
       - name: Verify production frontend compiles
         run: npm run build
 
