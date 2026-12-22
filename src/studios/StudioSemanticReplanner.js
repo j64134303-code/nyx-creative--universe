@@ -27,11 +27,17 @@ function safeBrief(queue) {
 export function buildStudioSemanticReplanRequest(queue = {}) {
   const brief = safeBrief(queue);
   const operations = Array.isArray(queue.operations) ? queue.operations : [];
-  const statuses = operations.map(operation => ({
+  const ledgerOperations = Array.isArray(queue.ledgerOperations) && queue.ledgerOperations.length
+    ? queue.ledgerOperations : operations;
+  const blockedKeys = new Set((queue.blockedOperations || []).map(item =>
+    String(item?.studioId || "") + ":" + normalizeStudioOperationName(item?.studioId, item?.operation)
+  ));
+  const statuses = ledgerOperations.map(operation => ({
     stage: operationKey(operation),
     status: String(operation?.ledgerState?.status || "planned"),
     error: String(operation?.ledgerState?.error_message || operation?.ledgerState?.error_code || "").slice(0, 240),
-    assetIds: Array.isArray(operation?.ledgerState?.asset_ids) ? operation.ledgerState.asset_ids : []
+    assetIds: Array.isArray(operation?.ledgerState?.asset_ids) ? operation.ledgerState.asset_ids : [],
+    heldForReconciliation: blockedKeys.has(operationKey(operation))
   }));
   const assets = [...(queue.savedAssets || []), ...(queue.knownAssets || [])]
     .filter((asset, index, all) => asset?.id && all.findIndex(item => item.id === asset.id) === index)
@@ -85,10 +91,13 @@ export function buildStudioSemanticReplanRequest(queue = {}) {
  */
 export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, options = {}) {
   const operations = Array.isArray(queue.operations) ? queue.operations : [];
-  const verifiedKeys = new Set(operations
+  const ledgerOperations = Array.isArray(queue.ledgerOperations) && queue.ledgerOperations.length
+    ? queue.ledgerOperations : operations;
+  const knownOperations = ledgerOperations;
+  const verifiedKeys = new Set(knownOperations
     .filter(operation => operation?.ledgerState?.status === "succeeded" && operation?.ledgerState?.handoff_ready === true)
     .map(operationKey));
-  const failedByKey = new Map(operations
+  const failedByKey = new Map(knownOperations
     .filter(operation => ["failed", "skipped"].includes(operation?.ledgerState?.status))
     .map(operation => [operationKey(operation), operation]));
   const candidates = Array.isArray(executionPlan?.operations) ? executionPlan.operations : [];
@@ -161,7 +170,7 @@ export function mergeStudioSemanticReplan(queue = {}, executionPlan = {}, option
     let blocked = false;
     for (const dependency of operation.dependsOn) {
       const value = String(dependency || "");
-      const matching = operations.filter(item => operationKey(item) === value || item.studioId === value);
+      const matching = knownOperations.filter(item => operationKey(item) === value || item.studioId === value);
       if (!matching.length || matching.every(item => verifiedKeys.has(operationKey(item)))) continue;
       if (matching.some(item => ["failed", "skipped"].includes(item.ledgerState?.status))) {
         blocked = true;
