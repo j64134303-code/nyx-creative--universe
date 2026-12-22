@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent } from "../src/studios/StudioExecutionIdentity.js";
+import { isStudioExecutionOwner, isStudioExecutionCallbackCurrent, shouldKeepActiveStudioOperation } from "../src/studios/StudioExecutionIdentity.js";
 
 test("a delayed asset from an older run cannot be assigned to the currently active run", () => {
   const active = { executionId: "run-new-operation-1", studioId: "research" };
@@ -298,4 +298,30 @@ test("Game Studio asset and completion callbacks retain the durable ledger execu
   assert.match(workspace, /result\?\.executionId \|\| studioExecution\?\.id \|\| null/);
   assert.match(workspace, /operation\.studioId === "games" \? 1800000/);
   assert.match(recovery, /currentExecutionId: saved\.executionId \|\| null/);
+});
+
+
+test("explicit recovery releases a stale in-memory operation only when its ledger row is no longer dispatched", () => {
+  const queue = {
+    id: "run-subway",
+    ledgerOperations: [{
+      ledgerExecutionId: "run-subway-operation-0",
+      ledgerState: { status: "failed" }
+    }]
+  };
+  const stale = {
+    executionId: "attempt-1",
+    ledgerExecutionId: "run-subway-operation-0",
+    workerAssignment: { productionRunId: "run-subway" }
+  };
+  assert.equal(shouldKeepActiveStudioOperation(stale, queue), false);
+  assert.equal(shouldKeepActiveStudioOperation(stale, {
+    ...queue,
+    ledgerOperations: [{ ...queue.ledgerOperations[0], ledgerState: { status: "dispatched" } }]
+  }), true);
+  assert.equal(shouldKeepActiveStudioOperation({
+    ...stale,
+    ledgerExecutionId: "other-run-operation-0",
+    workerAssignment: { productionRunId: "other-run" }
+  }, queue), true);
 });
