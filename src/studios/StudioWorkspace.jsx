@@ -417,6 +417,7 @@ export default function StudioWorkspace({
       operationSnapshot: {
         studioId: operation.studioId,
         operation: operation.operation,
+        executionId: operation.currentExecutionId || null,
         parameters: operation.parameters || {},
         dependsOn: operation.dependsOn || [],
         optionalDependsOn: operation.optionalDependsOn || []
@@ -789,8 +790,9 @@ export default function StudioWorkspace({
       parameters.chapterAudioAssetIds = voiceChapterIds;
       parameters.title = parameters.title || parameters.projectTitle || parameters.bookTitle || "NYX Audiobook";
     }
-    const operation = { ...sourceOperation, parameters };
     const executionId = String(sourceOperation.ledgerExecutionId || (queue.id + "-operation-" + Math.max(0, queue.nextIndex - 1))) + (sourceOperation.supervisorAttempt ? "-retry-" + sourceOperation.supervisorAttempt : "");
+    sourceOperation.currentExecutionId = executionId;
+    const operation = { ...sourceOperation, parameters, currentExecutionId: executionId };
     const workerAssignment = createStudioWorkerAssignment({
       operation, executionId, productionRunId: queue.id, route: engineRoute,
       upstreamAssets: handoffAssets, originalBrief: queue.originalBrief || queue.baseExecution?.originalBrief || queue.baseExecution?.message || "",
@@ -826,7 +828,7 @@ export default function StudioWorkspace({
       setSongProducerPinnedExecution(mountedExecution);
     }
 
-    const operationTimeoutMs = operation.studioId === "games" && operation.operation === "test_game" ? 600000 : operation.studioId === "film" ? 240000 : operation.studioId === "audiobooks" ? 900000 : operation.studioId === "books" ? 240000 : operation.studioId === "research" ? 180000 : operation.studioId === "voice" ? 140000 : operation.studioId === "audio" ? 600000 : 90000;
+    const operationTimeoutMs = operation.studioId === "games" ? 600000 : operation.studioId === "film" ? 240000 : operation.studioId === "audiobooks" ? 900000 : operation.studioId === "books" ? 240000 : operation.studioId === "research" ? 180000 : operation.studioId === "voice" ? 140000 : operation.studioId === "audio" ? 600000 : 90000;
     studioExecutionTimeoutRef.current = window.setTimeout(async () => {
       if (activeStudioOperationRef.current?.executionId !== executionId) return;
       const failed = activeStudioOperationRef.current;
@@ -4991,8 +4993,8 @@ export default function StudioWorkspace({
           execution={studioExecution && hasStudioExecutionOperation(studioExecution, "books") ? {...studioExecution, studioId: "books"} : null}
           projectId={studioExecution?.projectId || projectId}
           onProjectSaved={handleStudioProjectAssetSaved}
-          onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: studioExecution?.id || null })}
-          onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: studioExecution?.id || null })}
+          onOperationCompleted={result => handleStudioOperationCompleted({ ...result, executionId: result?.executionId || studioExecution?.id || null })}
+          onOperationFailed={result => handleStudioOperationFailed({ ...result, executionId: result?.executionId || studioExecution?.id || null })}
         /></React.Suspense>}
         {studioExecution && hasStudioExecutionOperation(studioExecution, "audiobooks") && <React.Suspense fallback={<div className="nyx-workspace-loading" role="status">Loading production workspace…</div>}><AudiobookProductionWorkspace
           execution={{...studioExecution, studioId: "audiobooks"}}
