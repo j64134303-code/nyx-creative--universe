@@ -212,7 +212,7 @@ export function resolveGameEnginePlan(spec = {}, assessment = assessGameBuildReq
   if (caps.multiplayer || caps.persistence) required.add("multiplayer-services");
   if ((spec.targetPlatforms || []).some(platform => platform !== "browser")) required.add("native-platform-builds");
   if (caps.narrative || caps.rhythm) required.add("cinematic-audio-pipeline");
-  if (assessment.requiresEngineAdapter || (spec.gameMode && !SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode))) required.add("custom-gameplay-systems");
+  if (assessment.requiresEngineAdapter || (spec.gameMode && !SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode) && spec.gameMode !== "custom")) required.add("custom-gameplay-systems");
   return [...required].map(id => GAME_ENGINE_ADAPTER_CATALOG.find(adapter => adapter.id === id)).filter(Boolean).map(adapter => ({
     ...adapter,
     required: true,
@@ -385,7 +385,11 @@ export function assessGameBuildRequirements(spec = {}) {
   const requiresMultiplayer = Boolean(spec.multiplayer || spec.playerMode === "multiplayer" || spec.playerMode === "cooperative");
   const nativeTargets = targets.filter(target => target !== "browser");
   const unsupportedGenres = genres.filter(genre => !Object.hasOwn(GAME_GENRE_TO_BROWSER_MODE, genre));
-  const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") && unsupportedGenres.length === 0;
+  // "custom" is the instruction-driven 2D runtime, not an unsupported genre.
+  // Novel/combined genres can use it when the requested game does not require
+  // 3D, native packaging, multiplayer or a massive/persistent world.
+  const modeSupported = SUPPORTED_BROWSER_2D_MODES.includes(spec.gameMode || "collect") &&
+    (unsupportedGenres.length === 0 || spec.gameMode === "custom");
   const massiveWorld = ["massive", "planetary", "persistent"].includes(spec.worldScale);
   const browser3DStarterAvailable = targets.includes("browser") && requires3D;
   const browserAdaptationStarterAvailable = targets.includes("browser") && (spec.experienceType === "creative-adaptation-and-imagination" || spec.adaptation?.enabled === true);
