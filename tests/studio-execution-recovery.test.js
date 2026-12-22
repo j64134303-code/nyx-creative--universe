@@ -119,6 +119,7 @@ test("a succeeded saved game prototype recovers into test_game without rebuildin
   });
   const persistedTest = persistedQueue.operations.find(item => item.operation === "test_game");
   assert.ok(persistedTest);
+  assert.equal(persistedQueue.operations.filter(item => item.operation === "test_game").length, 1);
   assert.equal(persistedTest.ledgerExecutionId, "run-1-gameplay-verification");
   assert.equal(persistedTest.parameters.existingGameAssetId, "game-prototype");
   assert.equal(persistedQueue.operations.some(item => item.operation === "test_game"), true);
