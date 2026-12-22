@@ -166,7 +166,7 @@ test("Every studio follow-up classification distinguishes a new brief from conti
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   const core = await readFile(new URL("../supabase/functions/nyx-core/index.ts", import.meta.url), "utf8");
   assert.match(workspace, /action: "classify_conversation_intent"/);
-  assert.match(workspace, /history: messages\.filter/);
+  assert.match(workspace, /history: buildConversationIntentHistory\(messages\)\.map/);
   assert.match(workspace, /hasUnfinishedRun:/);
   assert.match(workspace, /conversationalIntent\?\.intent === "continue"/);
   assert.match(core, /continue means the creator wants NYX to continue the existing unfinished\/saved production/);
