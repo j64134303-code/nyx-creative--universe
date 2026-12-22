@@ -243,18 +243,41 @@ export function selectAudioMixSourceAssets(assets) {
 }
 
 /** Only expose saved assets belonging to studios explicitly declared upstream. */
-export function selectStudioHandoffAssets(operation, assets) {
+function collectExplicitAssetIds(parameters = {}) {
+  const ids = new Set();
+  for (const [key, value] of Object.entries(parameters || {})) {
+    const normalizedKey = key.toLowerCase().replace(/_/g, "");
+    if (!/assetids?$/.test(normalizedKey)) continue;
+    if (typeof value === "string" && value.trim()) ids.add(value.trim());
+    if (Array.isArray(value)) {
+      for (const id of value) if (typeof id === "string" && id.trim()) ids.add(id.trim());
+    }
+  }
+  return ids;
+}
+
+export function selectStudioHandoffAssets(operation, assets, {
+  productionRunId = operation?.parameters?.productionRunId || null,
+  currentRunAssetIds = []
+} = {}) {
   const dependencies = [...new Set([
     ...(Array.isArray(operation?.dependsOn) ? operation.dependsOn : []),
     ...(Array.isArray(operation?.optionalDependsOn) ? operation.optionalDependsOn : [])
   ].map(dependency => dependencyParts(dependency).studioId).filter(Boolean))];
   if (!dependencies.length) return [];
   const allowed = new Set(dependencies);
+  const explicitIds = collectExplicitAssetIds(operation?.parameters);
+  const currentIds = new Set(Array.isArray(currentRunAssetIds) ? currentRunAssetIds : []);
   const seen = new Set();
   return (Array.isArray(assets) ? assets : []).filter(asset => {
     const id = asset?.id;
     const owner = asset?.studio_id || asset?.studioId;
+    const belongsToRun = currentIds.has(id) ||
+      (productionRunId && asset.metadata?.productionRunId === productionRunId);
+    // Never pull a previous test/run into a new task implicitly. Existing
+    // project assets are eligible only when the creator/planner named their ID.
     if (!id || !owner || !allowed.has(owner) || seen.has(id) ||
+        (productionRunId && !belongsToRun && !explicitIds.has(id)) ||
         asset.metadata?.handoffReady !== true ||
         asset.metadata?.qualityStatus !== "verified" ||
         asset.metadata?.artifactValidation?.valid === false) return false;
