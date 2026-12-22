@@ -32,7 +32,7 @@ jobs:
           node-version: 22
 
       - name: Install application dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Confirm dependency tree is usable
         run: npm ls --depth=0
@@ -54,6 +54,6 @@ jobs:
 
       - name: Verify generated-game test coverage is present
         run: |
-          test -s tests/game-studio-browser-smoke.test.js
+          test -s tests/game-studio-browser-smoke.mjs
           test -s tests/game-studio-engine.test.js
           test -s tests/subway-escape-game.test.js
