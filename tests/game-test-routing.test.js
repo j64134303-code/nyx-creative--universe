@@ -62,6 +62,8 @@ test("instruction-driven games persist and restore progress through the sandbox-
   assert.match(runtime, /NYX_GAME_STORAGE_SAVE/);
   assert.match(runtime, /NYX_GAME_STORAGE_LOAD/);
   assert.match(runtime, /NYX_GAME_STORAGE_LOADED/);
+  assert.match(runtime, /event\.data\?\.type==="NYX_GAME_RESTORE_PROGRESS"/);
+  assert.match(runtime, /parent\.postMessage\(\{type:"NYX_GAME_PROGRESS",payload:data\}/);
   assert.match(runtime, /storageLoaded=true/);
   assert.match(game, /NYX_GAME_STORAGE_CLEAR/);
   assert.match(game, /NYX_GAME_STORAGE_CLEARED/);
