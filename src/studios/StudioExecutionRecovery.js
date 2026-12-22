@@ -22,7 +22,7 @@ export function hasRecoverableStudioRun(rows) {
  */
 export function inferRequestedProductionRunId(message = "") {
   const text = String(message || "").trim();
-  const match = text.match(/\\b([a-z0-9]{6,}-[a-z0-9]{4,})\\b/i);
+  const match = text.match(/\b([a-z0-9]{6,}-[a-z0-9]{4,})\b/i);
   return match?.[1] || "";
 }
 
