@@ -250,7 +250,7 @@ test("song-writing requests are routed to Song Producer, never the generic docum
  assert.match(producer,/Language/);
  assert.match(producer,/Vocal direction/);
  assert.match(producer,/createSongFromBrief/);
- assert.match(producer,/Song Producer creative intake confirmed by the creator/);
+ assert.match(producer,/shared Music Studio production queue/);
  assert.match(producer,/NYX will not spend Suno credits at this step/);
  assert.match(producer,/onCreatorRequest\(brief\)/);
  assert.doesNotMatch(producer,/runStudioRequest/);
