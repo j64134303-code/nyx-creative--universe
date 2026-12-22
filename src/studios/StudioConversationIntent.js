@@ -26,6 +26,40 @@ export function buildConversationIntentHistory(history = [], recentLimit = 9) {
   return [lastSubstantiveUser, ...recent].slice(-(Math.max(2, Number(recentLimit) || 9) + 1));
 }
 
+
+/**
+ * Build a registered Games operation when the creator clearly requested a
+ * game but the AI planner returned no executable game work order.
+ */
+export function buildDeterministicGameCreationOperation(message = "", {
+  studioId = "",
+  universalMode = false
+} = {}) {
+  if (studioId !== "games" && universalMode !== true) return null;
+  const brief = String(message || "").trim();
+  if (brief.length < 30 || !/\b(?:create|build|make|develop)\b[\s\S]{0,240}\b(?:game|gameplay|playable)\b/i.test(brief)) return null;
+  if (/\b(?:do not|don't|dont|never)\s+(?:create|build|make|develop)\b/i.test(brief)) return null;
+  const named = brief.match(/^\s*(?:please\s+)?(?:create|build|make|develop)\s+(.{2,100}?)\s+(?:as|into|with|including)\b/i);
+  const called = brief.match(/\b(?:called|named|titled)\s+["“']?([^"”'.,!?]{2,100})/i);
+  const title = String(named?.[1] || called?.[1] || "").trim().replace(/[.\s]+$/, "");
+  return {
+    studioId: "games",
+    operation: "create_game",
+    parameters: {
+      ...(title ? { title } : {}),
+      brief,
+      prompt: brief,
+      originalBrief: brief,
+      gameMode: "custom",
+      mode: "custom",
+      targetPlatforms: ["browser"],
+      requires3D: /\b3d\b/i.test(brief) && !/\b2d\b/i.test(brief),
+      creatorDirected: true
+    },
+    dependsOn: []
+  };
+}
+
 export function resolveDeterministicConversationContinuation({
   message = "",
   history = [],
