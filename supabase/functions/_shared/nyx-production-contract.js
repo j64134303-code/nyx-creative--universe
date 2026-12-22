@@ -33,13 +33,14 @@ const MIME_TO_DELIVERABLE = Object.freeze({
   "audio/wav": "audio", "audio/x-wav": "audio", "audio/mpeg": "audio", "audio/ogg": "audio",
   "image/png": "image", "image/jpeg": "image", "image/webp": "image",
   "application/pdf": "document", "application/epub+zip": "document",
-  "text/plain": "document", "text/markdown": "document", "text/html": "document",
+  "text/plain": "document", "text/markdown": "document", "text/html": "game",
   "application/json": "document", "application/zip": "game"
 });
 
 export function inferDeliverableType(asset = {}) {
   const explicit = String(asset.deliverable_type || asset.deliverableType || asset.metadata?.deliverableType || "").toLowerCase();
   if (["video", "audio", "image", "document", "game", "campaign", "project"].includes(explicit)) return explicit;
+  if (/^playable-html5-(?:game|[a-z0-9-]*prototype)$/.test(explicit)) return "game";
   if (/webm|mp4|mov|video/.test(explicit)) return "video";
   if (/wav|mp3|ogg|audio/.test(explicit)) return "audio";
   if (/png|jpe?g|webp|image/.test(explicit)) return "image";
@@ -74,7 +75,7 @@ export function validateStudioArtifact(asset, expectedStudioId) {
   if (metadata.rightsStatus === "blocked" || metadata.licenseStatus === "blocked") errors.push("rights_blocked");
   return {
     valid: errors.length === 0,
-    handoffReady: errors.length === 0 && metadata.qualityStatus !== "reference_only" && metadata.handoffReady !== false,
+    handoffReady: errors.length === 0 && metadata.qualityStatus !== "reference_only" && metadata.handoffReady !== false && !(owner === "games" && deliverableType === "game" && (metadata.prototypeOnly === true || metadata.finishedGame !== true)),
     errors,
     studioId: owner || null,
     deliverableType,
