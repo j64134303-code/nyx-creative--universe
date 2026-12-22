@@ -162,6 +162,39 @@ test("recovery preserves repeated canonical operations and chooses the best matc
   assert.equal(queue.ledgerOperations.find(operation => operation.ledgerExecutionId === "run-1-animation-scene-2").ledgerState.status, "succeeded");
 });
 
+test("recovery keeps separate failed same-operation stages and holds each by its own ledger ID", () => {
+  const first = ledgerRow("animation", "create_animation", "failed");
+  first.execution_id = "run-1-animation-failed-forest";
+  first.details.operationSnapshot.parameters = { scene: "forest" };
+  const second = ledgerRow("animation", "create_animation", "failed");
+  second.execution_id = "run-1-animation-failed-river";
+  second.details.operationSnapshot.parameters = { scene: "river" };
+  const plan = [
+    { studioId: "animation", operation: "create_animation", parameters: { scene: "forest" }, dependsOn: [] },
+    { studioId: "animation", operation: "create_animation", parameters: { scene: "river" }, dependsOn: [] }
+  ];
+  for (const row of [first, second]) row.details.runSnapshot.baseExecution.plan.operations = plan;
+  const queue = buildStudioRecoveryQueue({
+    rows: [first, second],
+    assets: [],
+    projectId: "project-1",
+    conversationId: "conversation-1"
+  });
+  assert.ok(queue);
+  assert.deepEqual(
+    queue.ledgerOperations.map(operation => operation.ledgerExecutionId).sort(),
+    ["run-1-animation-failed-forest", "run-1-animation-failed-river"]
+  );
+  assert.deepEqual(
+    queue.blockedOperations.map(operation => operation.ledgerExecutionId).sort(),
+    ["run-1-animation-failed-forest", "run-1-animation-failed-river"]
+  );
+  assert.deepEqual(
+    queue.failedOperations.map(operation => operation.ledgerExecutionId).sort(),
+    ["run-1-animation-failed-forest", "run-1-animation-failed-river"]
+  );
+});
+
 test("one workspace serializes queue advancement and atomically claims a stage before mounting it", async () => {
   const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
   assert.match(workspace, /dispatchingStudioOperationRef\.current\) return/);
