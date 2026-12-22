@@ -197,7 +197,9 @@ test("creator-directed original browser 2D games bypass blueprint-only routing a
  assert.match(workspace, /const explicitBrowser2DRequest=/);
  assert.match(workspace, /requestedTargetPlatforms=\(browserPlatformerRequest\|\|explicitBrowser2DRequest\)/);
  assert.match(workspace, /requires3D:explicitBrowser2DRequest\?false/);
- assert.match(workspace, /prototypeOnly:!isBrowserGameCandidate,finishedGame:isBrowserGameCandidate/);
+ assert.match(workspace, /prototypeOnly:true,finishedGame:false/);
+ assert.match(workspace, /deliverableType:prototypeType/);
+ assert.match(workspace, /Playable 2D browser prototype generated and saved/);
  assert.match(workspace, /if\(isBrowserGameCandidate&&prototypeAsset\)/);
 });
 test("unsupported creator-defined genres remain adapter-required and cannot be mislabeled as playable 2D games", async () => {
