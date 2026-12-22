@@ -43,11 +43,30 @@ export default function AnimationProductionWorkspace({projectId,onProjectSaved,o
   if(!execution?.id||execution.studioId!=="animation"||handledExecution.current===execution.id)return;
   const op=(execution.plan?.operations||[]).find(item=>item.studioId==="animation"&&item.operation==="create_animation");
   if(!op)return;handledExecution.current=execution.id;const p=op.parameters||{};
-  const characterRequested=p.useCharacterReference===true||p.requiresCharacterAnimation===true||Boolean(p.characterAssetId||p.characterName||p.characterReference);
-  const availableAssets=[...new Map([...(projectAssets||[]),...(execution?.handoffAssetRecords||[])].filter(asset=>asset?.id).map(asset=>[asset.id,asset])).values()];
-  const identityAssets=availableAssets.filter(asset=>asset.asset_type==="image"&&asset.metadata?.identityReference===true);
+  const characterRequested=p.useCharacterReference===true||p.requiresCharacterAnimation===true||Boolean(p.characterAssetId||p.referenceAssetId||p.characterName||p.characterReference);
+  const explicitCharacterAssetIds=new Set([
+    ...(p.characterAssetId?[p.characterAssetId]:[]),
+    ...(p.referenceAssetId?[p.referenceAssetId]:[]),
+    ...(Array.isArray(p.referenceAssetIds)?p.referenceAssetIds:[])
+  ]);
+  const handoffAssets=Array.isArray(execution?.handoffAssetRecords)?execution.handoffAssetRecords:[];
+  const explicitlySelectedProjectAssets=(projectAssets||[]).filter(asset=>explicitCharacterAssetIds.has(asset?.id));
+  const identityAssets=[...new Map([...handoffAssets,...explicitlySelectedProjectAssets]
+    .filter(asset=>asset?.id&&asset.asset_type==="image"&&asset.metadata?.identityReference===true&&
+      asset.metadata?.qualityStatus==="verified"&&asset.metadata?.handoffReady===true&&
+      asset.metadata?.imageDecoded===true&&asset.metadata?.artifactValidation?.valid!==false)
+    .map(asset=>[asset.id,asset])).values()];
   const requestedAsset=String(p.characterAssetId||p.referenceAssetId||"");
-  const matchedAsset=identityAssets.find(asset=>asset.id===requestedAsset)||identityAssets.find(asset=>p.characterName&&String(asset.metadata?.characterName||"").toLowerCase()===String(p.characterName).toLowerCase())||identityAssets[0];
+  const matchedAsset=identityAssets.find(asset=>asset.id===requestedAsset)||
+    identityAssets.find(asset=>explicitCharacterAssetIds.has(asset.id))||
+    identityAssets.find(asset=>p.characterName&&String(asset.metadata?.characterName||"").trim().toLowerCase()===String(p.characterName).trim().toLowerCase());
+  const requiresVerifiedIdentity=p.requiresCharacterAnimation===true||p.useCharacterReference===true||explicitCharacterAssetIds.size>0;
+  if(requiresVerifiedIdentity&&!matchedAsset){
+    const reason="Animation requires an approved Character Studio identity, but no matching saved image passed stored-file, identity and canon verification. NYX will not substitute an unrelated or unverified project character.";
+    setError(reason);setStatus("");autoSaveAfterRender.current=false;
+    onOperationFailed?.({studioId:"animation",operation:op.operation,error:reason});
+    return;
+  }
   const nextPreset=ANIMATION_PRESETS.some(item=>item.id===p.preset)?p.preset:(characterRequested?"character-bounce":"bounce");
   const requestedDuration=Number(p.durationSeconds||p.duration)||5;if(requestedDuration>3600){const reason="This animation renderer supports up to 60 minutes per shot. NYX must divide a longer scene into separate directed shots before rendering.";setError(reason);setStatus("");autoSaveAfterRender.current=false;onOperationFailed?.({studioId:"animation",operation:op.operation,error:reason});return;}const nextDuration=Math.max(1,requestedDuration);const rawCharacterDesign=p.characterBible||matchedAsset?.metadata?.characterBible||{name:p.characterName||matchedAsset?.metadata?.characterName||"Original character",visualDescription:p.characterReference||matchedAsset?.metadata?.visualPrompt||""};const nextCharacterDesign=Array.isArray(rawCharacterDesign)?(rawCharacterDesign.find(item=>String(item?.name||"").toLowerCase()===String(p.characterName||"").toLowerCase())||rawCharacterDesign[0]||{}):rawCharacterDesign;const actionText=String(p.action||p.characterAction||p.sceneAction||p.description||execution.message||"").toLowerCase();const nextCharacterPose=/run|rush|sprint|charge/.test(actionText)?"run":/walk|approach|leave|move forward/.test(actionText)?"walk":/reach|pick up|open|touch|grab/.test(actionText)?"reach":/crouch|kneel|hide|duck/.test(actionText)?"crouch":/wave|signal|point/.test(actionText)?"wave":/startle|surprise|fear|shock|trembl/.test(actionText)?"startled":"idle";setCharacterDesign(nextCharacterDesign);setCharacterPose(nextCharacterPose);
   const requestedDimension=p.dimension==="3d"||p.mode3d===true||p.requiresCharacterAnimation===true||/\b3d\b|three[- ]dimensional/i.test(String(execution.message||""))?"3d":"2d";
