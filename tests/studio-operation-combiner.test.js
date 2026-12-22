@@ -5,7 +5,7 @@ import {
   combineBooksStudioOperations,
   combineGamesStudioOperations
 } from "../supabase/functions/nyx-core/studio-operation-registry.js";
-import { getStudioExecutionRoute } from "../src/studios/StudioExecutionPipeline.js";
+import { getStudioExecutionRoute, STUDIO_DOCUMENT_OPERATIONS } from "../src/studios/StudioExecutionPipeline.js";
 
 test("Books keeps cover briefs and generic documents on their document executor", () => {
   const source = [
