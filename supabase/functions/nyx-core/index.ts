@@ -8416,8 +8416,8 @@ async function handleConversationIntentRequest(request: Request, body: Record<st
   const normalizedCurrentMessage = message.toLowerCase().replace(/[.!?]+$/g, "").trim();
   const shortContinuation =
     /^(?:ok|okay|yes|yeah|yes please|go ahead|please proceed|proceed|continue|carry on|keep going|resume|do it|do that|finish it|complete it|retry the same test)$/i.test(normalizedCurrentMessage) ||
-    /^(?:(?:ok|okay|yes|yeah|please)\\s+)*(?:proceed|continue|resume|retry|run|start)\\s+(?:with\\s+)?(?:the\\s+)?(?:(?:earlier|existing|same|previous)\\s+)?(?:subway\\s+escape(?:\\s*:\\s*night\\s+shift)?\\s+)?(?:test|game|production|run)$/i.test(normalizedCurrentMessage);
-  const broadIntakeReply = /\\b(?:core idea|theme|genre|setting|key mechanics|source inspiration|brief description|game concept|what would you like to create|what would you like to create or discuss|what game would you like|let me know what you(?:'|’)d like to create|ready to start|whenever you provide more details|provide more details|share more details)\\b/i
+    /^(?:(?:ok|okay|yes|yeah|please)\s+)*(?:proceed|continue|resume|retry|run|start)\s+(?:with\s+)?(?:the\s+)?(?:(?:earlier|existing|same|previous)\s+)?(?:subway\s+escape(?:\s*:\s*night\s+shift)?\s+)?(?:test|game|production|run)$/i.test(normalizedCurrentMessage);
+  const broadIntakeReply = /\b(?:core idea|theme|genre|setting|key mechanics|source inspiration|brief description|game concept|what would you like to create|what would you like to create or discuss|what game would you like|let me know what you(?:'|’)d like to create|ready to start|whenever you provide more details|provide more details|share more details)\b/i
     .test(String(latestAssistantAfterBrief?.content || ""));
   if (completeGameBrief && latestAssistantAfterBrief && shortContinuation && broadIntakeReply) {
     return new Response(JSON.stringify({
