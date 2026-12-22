@@ -571,8 +571,12 @@ export default function App() {
   };
 
   const openSavedStudioConversation = (conversation) => {
-    const studio = findStudio(conversation?.studio_id) || STUDIOS[0];
-    if (!conversation?.id) return;
+    const studio = findStudio(conversation?.studio_id);
+    if (!conversation?.id || !studio) return;
+    // Re-select the exact project before opening its saved thread. The
+    // workspace is keyed by conversation ID so React cannot reuse a stale
+    // blank/new-chat instance when a creator opens a Recent conversation.
+    selectSharedProject(conversation.project_id || "");
     setWorkspaceNewProject(false);
     setWorkspaceUniversalMode(conversation.context?.routingMode === "universal");
     setWorkspaceConversationId(conversation.id);
@@ -1225,6 +1229,7 @@ export default function App() {
         <StudioWorkspaceErrorBoundary onBack={() => setPage("studio")}>
           <Suspense fallback={<section role="status" aria-live="polite" style={{ minHeight: "45vh", display: "grid", placeItems: "center", padding: 24, color: "#e9ddf5", background: "#0b0712" }}>Opening your studio…</section>}>
             <StudioWorkspace
+              key={workspaceConversationId || workspaceStudioId}
               studioId={workspaceStudioId}
               chatOnly
               universalMode={workspaceUniversalMode}
