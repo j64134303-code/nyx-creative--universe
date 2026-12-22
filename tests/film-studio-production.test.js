@@ -3248,3 +3248,12 @@ test("saved project asset handoff retries transient signed-URL failures before f
   assert.match(refresh, /setTimeout\(resolve, 250 \* \(attempt \+ 1\)\)/);
   assert.match(refresh, /lastSignError/);
 });
+
+test("Film receives only stored, verified, handoff-ready specialist media", async () => {
+ const workspace = await read("../src/studios/StudioWorkspace.jsx");
+ assert.match(workspace, /const specialistOutputAssets =/);
+ assert.match(workspace, /asset\.metadata\?\.handoffReady === true/);
+ assert.match(workspace, /asset\.metadata\?\.qualityStatus === "verified"/);
+ assert.match(workspace, /const mixedAudioAsset = queue\.savedAssets\.find/);
+ assert.match(workspace, /deliverableType === "multitrack-stereo-mix-wav"[\s\S]*?qualityStatus === "verified"/);
+});
