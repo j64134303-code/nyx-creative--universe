@@ -276,6 +276,8 @@ test("document-only operations have an owning studio route and a real Project Fi
  assert.match(documentWorkspace,/studioOperation: operation\.operation/);
  assert.match(documentWorkspace,/allPlannedOperations/);
  assert.match(documentWorkspace,/onOperationCompleted/);
+ assert.match(documentWorkspace,/await onOperationCompleted\?\.\(\{ studioId, operation: operation\.operation, executionId: execution\.id \}\)/);
+ assert.doesNotMatch(documentWorkspace,/if \(studioId === "music" \|\| studioId === "books"\)/);
  assert.match(documentWorkspace,/handoffAccepted === false/);
  assert.match(documentWorkspace,/No placeholder file was saved/);
  assert.match(core,/Use only these canonical studio IDs and connected executors/);
