@@ -9,17 +9,25 @@ test("the production app has exactly one planner/orchestrator endpoint", async (
   assert.equal(NYX_EXECUTION_FUNCTION, "nyx-core");
   assert.equal(PRODUCTION_CONTRACT_VERSION, 3);
 
-  const [engine, workspace, pipeline, app] = await Promise.all([
+  const [engine, workspace, pipeline, app, core, contractModule] = await Promise.all([
     read("../src/studios/StudioEngine.js"),
     read("../src/studios/StudioWorkspace.jsx"),
     read("../src/studios/StudioExecutionPipeline.js"),
-    read("../src/App.jsx")
+    read("../src/App.jsx"),
+    read("../supabase/functions/nyx-core/index.ts"),
+    read("../supabase/functions/_shared/nyx-production-contract.js")
   ]);
 
   assert.match(engine, /import \{ NYX_EXECUTION_FUNCTION \} from "\.\/StudioProductionContract\.js"/);
   assert.match(engine, /supabase\.functions\.invoke\(\s*NYX_EXECUTION_FUNCTION/);
   assert.match(workspace, /runStudioRequest\(/);
   assert.match(pipeline, /from "\.\.\/\.\.\/supabase\/functions\/nyx-core\/studio-operation-registry\.js"/);
+  assert.match(engine, /NYX_EXECUTION_FUNCTION/);
+  assert.match(core, /from "\.\.\/_shared\/nyx-production-contract\.js"/);
+  assert.match(core, /getStudioProductionContract\(studioId\)/);
+  assert.match(core, /contractVersion: PRODUCTION_CONTRACT_VERSION/);
+  assert.match(contractModule, /export function validateStudioArtifact/);
+  assert.match(contractModule, /export function validateGameCompletionEvidence/);
 
   for (const [name, source] of [["StudioEngine", engine], ["StudioWorkspace", workspace], ["App", app]]) {
     assert.doesNotMatch(source, /nyx-brain/, name + " must not route creator requests through a parallel brain");
