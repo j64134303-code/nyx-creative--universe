@@ -6814,7 +6814,10 @@ function assertNYXPlannerConsistency(
     }
   }
   for (const [studioId, count] of operationCounts.entries()) {
-    if (studioId !== "film" && count > 1) {
+    // Film, Books and Games have explicit shared-workspace combiners in
+    // StudioExecutionPipeline. Their planner stages must be allowed through
+    // validation so the client can merge them into one real specialist job.
+    if (!["film", "books", "games"].includes(studioId) && count > 1) {
       throw new Error("Studio " + studioId + " received multiple operations, but its workspace accepts one combined operation per plan.");
     }
   }
