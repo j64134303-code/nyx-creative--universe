@@ -2026,13 +2026,35 @@ export default function StudioWorkspace({
           }
         });
         if (intentResult.error || !intentResult.data?.success) {
-          throw new Error(intentResult.data?.error || "NYX could not safely interpret this follow-up. No project or production run was started.");
+          // This helper is an optimisation, not a gate for creator requests.
+          // The primary NYX request receives the full conversation and can
+          // still interpret/execute it if this secondary classifier is down.
+          console.warn(
+            "NYX conversation intent classification was unavailable; continuing with the primary request.",
+            intentResult.error || intentResult.data?.error || "Unsuccessful intent response"
+          );
+          conversationalIntent = resolveDeterministicConversationContinuation({
+            message: creatorMessage,
+            history: messages,
+            activeWorkflow: activeWorkflowForIntent
+          });
+        } else {
+          conversationalIntent = intentResult.data.intent || null;
         }
-        conversationalIntent = intentResult.data.intent || null;
       } catch (intentError) {
-        setLoading(false);
-        setError(intentError.message || "NYX could not interpret this follow-up safely. No production action was started.");
-        return;
+        // Never discard a creator's message because the optional intent
+        // endpoint timed out, lost authentication, or returned an error.
+        // Preserve any deterministic interpretation and let nyx-core make
+        // the final decision using the complete message history.
+        console.warn(
+          "NYX conversation intent helper failed; continuing with the primary request.",
+          intentError
+        );
+        conversationalIntent = resolveDeterministicConversationContinuation({
+          message: creatorMessage,
+          history: messages,
+          activeWorkflow: activeWorkflowForIntent
+        });
       }
       setLoading(false);
     }
