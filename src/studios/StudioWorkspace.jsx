@@ -3100,11 +3100,13 @@ export default function StudioWorkspace({
             });
             requestAssets = await listProjectAssets({ projectId: projectForRequest });
             setProjectAssets(requestAssets);
-            const verifiedIdentity = parameters.imageMode !== "creative" &&
-              generatedCharacter.metadata?.identityReference === true &&
-              generatedCharacter.metadata?.qualityStatus === "verified" &&
+            const imageVerified = generatedCharacter.metadata?.qualityStatus === "verified" &&
               generatedCharacter.metadata?.handoffReady === true &&
               generatedCharacter.metadata?.imageDecoded === true;
+            const verifiedIdentity = parameters.imageMode !== "creative" &&
+              imageVerified &&
+              generatedCharacter.metadata?.identityReference === true;
+            const characterOperationCompleted = imageVerified && (parameters.imageMode === "creative" || verifiedIdentity);
             output = {
               ...(output || {}),
               response: String(output?.response || "Image production is underway.") +
@@ -3114,7 +3116,8 @@ export default function StudioWorkspace({
                   : verifiedIdentity
                     ? " Character Studio generated, reopened and verified the visual identity for " + characterName + ". Its canon metadata is saved and the verified reference is available to assigned studios."
                     : " Character Studio saved a local concept reference only. It is not an AI-generated or verified character identity, so it will not be handed to Animation and this Character stage remains incomplete."),
-              characterCreated: verifiedIdentity,
+              characterCreated: characterOperationCompleted,
+              characterIdentityVerified: verifiedIdentity,
               characterReferenceOnly: !verifiedIdentity,
               characterAssetId: generatedCharacter.id
             };
@@ -3820,7 +3823,7 @@ export default function StudioWorkspace({
             : [],
           knownAssets: savedAssetInventory,
           productionManifest: baseExecution.productionManifest,
-          characterAssetIds: output?.characterCreated === true && output?.characterAssetId ? [output.characterAssetId] : [],
+          characterAssetIds: output?.characterIdentityVerified === true && output?.characterAssetId ? [output.characterAssetId] : [],
           projectId: projectForRequest,
           conversationId: threadId,
           filmCommand: null
