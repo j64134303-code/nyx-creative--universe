@@ -149,7 +149,6 @@ test("Subway Escape enforces the brass-key exit lock and completes Level 1", asy
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const errors = [];
     page.on("pageerror", error => errors.push(error.stack || error.message));
-    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
     const state = {
       p: { x: 890, y: 520, r: 13, s: 2.7 },
       g: { x: 810, y: 100, r: 17, hp: 4, alert: false, stun: 0, patrol: 0 },
@@ -157,8 +156,8 @@ test("Subway Escape enforces the brass-key exit lock and completes Level 1", asy
       baton: { x: 130, y: 390, taken: true },
       hasKey: false, hasBaton: true, hp: 3, open: false, seconds: 0
     };
-    await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
-    await page.reload();
+    await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
+    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
     await page.getByRole("button", { name: "INTERACT" }).click();
     let saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
     assert.equal(saved.open, false, "emergency exit must remain locked without the brass key");
@@ -166,8 +165,8 @@ test("Subway Escape enforces the brass-key exit lock and completes Level 1", asy
 
     state.hasKey = true;
     state.key.taken = true;
-    await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
-    await page.reload();
+    await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
+    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
     await page.getByRole("button", { name: "INTERACT" }).click();
     saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
     assert.equal(saved.open, true, "brass key must unlock the emergency exit");
@@ -194,7 +193,6 @@ test("Subway Escape baton combat defeats the guard and guard contact reduces hea
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     const errors = [];
     page.on("pageerror", error => errors.push(error.stack || error.message));
-    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
     const state = {
       p: { x: 500, y: 300, r: 13, s: 2.7 },
       g: { x: 520, y: 300, r: 17, hp: 4, alert: true, stun: 0, patrol: 0 },
@@ -202,8 +200,8 @@ test("Subway Escape baton combat defeats the guard and guard contact reduces hea
       baton: { x: 130, y: 390, taken: true },
       hasKey: false, hasBaton: true, hp: 3, open: false, seconds: 0
     };
-    await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
-    await page.reload();
+    await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
+    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
     for (let hit = 0; hit < 4; hit++) {
       await page.getByRole("button", { name: "BATON / ATTACK" }).click();
       await page.waitForTimeout(620);
@@ -214,8 +212,8 @@ test("Subway Escape baton combat defeats the guard and guard contact reduces hea
 
     state.g = { x: 510, y: 300, r: 17, hp: 4, alert: true, stun: 0, patrol: 0 };
     state.p = { x: 500, y: 300, r: 13, s: 2.7 };
-    await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
-    await page.reload();
+    await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
+    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
     await page.waitForTimeout(1700);
     saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
     assert.ok(saved.hp < 3, "an alerted guard reaching the player must cause health damage");
@@ -241,7 +239,6 @@ test("Subway Escape mobile movement controls move the player and save progress",
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const errors = [];
     page.on("pageerror", error => errors.push(error.stack || error.message));
-    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
     const state = {
       p: { x: 400, y: 400, r: 13, s: 2.7 },
       g: { x: 810, y: 100, r: 17, hp: 4, alert: false, stun: 0, patrol: 0 },
@@ -249,8 +246,8 @@ test("Subway Escape mobile movement controls move the player and save progress",
       baton: { x: 130, y: 390, taken: false },
       hasKey: false, hasBaton: false, hp: 3, open: false, seconds: 0
     };
-    await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
-    await page.reload();
+    await page.addInitScript(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), { key: storageKey, value: state });
+    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
     const right = page.locator('[data-move="right"]');
     const bounds = await right.boundingBox();
     await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
