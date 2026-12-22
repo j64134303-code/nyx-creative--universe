@@ -253,7 +253,7 @@ test("repeated same-type stages require distinct scene or character identity", (
 test("StudioWorkspace executes and persists every planned Character identity job", async () => {
  const workspace = await readFile(new URL("../src/studios/StudioWorkspace.jsx", import.meta.url), "utf8");
  assert.match(workspace, /for \(const \[operationIndex, characterJob\] of plannedOperations\.entries\(\)/);
- assert.match(workspace, /characterJobResults\.filter\(result => result\.characterCreated !== true\)/);
+ assert.match(workspace, /characterJobResults\s*\.filter\(result => result\.characterCreated !== true\)/);
  assert.match(workspace, /for \(const result of characterJobResults\)/);
  assert.match(workspace, /ledgerOperations\[result\.operationIndex\]/);
 });
