@@ -401,3 +401,22 @@ test("workspace supersession and failed-record cleanup are scoped to exact ledge
   assert.match(workspace, /const exactIds = \[item\.ledgerExecutionId, item\.executionId\]\.filter\(Boolean\)/);
   assert.doesNotMatch(workspace, /supersededKeys\.has\(operation\.studioId \+ ":" \+ operation\.operation\)/);
 });
+
+
+test("bounded semantic recovery context never drops older failed stages from a long ledger", () => {
+  const ledgerOperations = Array.from({ length: 64 }, (_, index) => ({
+    studioId: "animation",
+    operation: "create_animation",
+    ledgerExecutionId: "animation-failed-" + index,
+    parameters: { scene: "scene-" + index },
+    ledgerState: { status: "failed", error_code: "provider_timeout" }
+  }));
+  const request = buildStudioSemanticReplanRequest({
+    originalBrief: "Create and verify all 64 animation scenes.",
+    ledgerOperations
+  });
+  assert.ok(request.message.length <= 18000);
+  assert.match(request.message, /animation-failed-0/);
+  assert.match(request.message, /animation-failed-63/);
+  assert.match(request.message, /ALL FAILED OR SKIPPED STAGE EXECUTION IDS/);
+});
