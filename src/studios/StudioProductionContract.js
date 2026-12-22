@@ -142,8 +142,8 @@ export function validateGameCompletionEvidence(asset, brief = "") {
  * receives a different identity.
  */
 export function createStableProductionRunId({ conversationId, projectId, brief } = {}) {
-  const normalizedBrief = String(brief || "").normalize("NFKC").toLowerCase().replace(/\\s+/g, " ").trim();
-  const identity = [String(conversationId || ""), String(projectId || ""), normalizedBrief].join("\\u001f");
+  const normalizedBrief = String(brief || "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+  const identity = [String(conversationId || ""), String(projectId || ""), normalizedBrief].join("\u001f");
   let first = 0x811c9dc5;
   let second = 0x9e3779b9;
   for (let index = 0; index < identity.length; index += 1) {
