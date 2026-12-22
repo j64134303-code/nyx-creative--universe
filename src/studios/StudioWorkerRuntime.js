@@ -97,7 +97,8 @@ export function createStudioWorkerAssignment({
       mustSaveToProject: true,
       mustBeOwnedByAssignedStudio: true,
       mustBeNonEmpty: true,
-      mustBeHandoffReady: true,
+      mustBeHandoffReady: !(operation.studioId === "games" && operation.operation === "create_game"),
+      ...(operation.studioId === "games" && operation.operation === "create_game" ? { prototypeMayBeSavedForVerification: true } : {}),
       ...(operation.studioId === "music" && operation.operation === "create_beat" && parameters.arrangement === true
         ? { requiredArtifactSet: {
             mixDeliverableType: "instrumental-arrangement-mix-wav",
@@ -239,7 +240,15 @@ export function validateStudioWorkerCompletion({
   );
   const checks = unique.map(asset => {
     const validation = validateStudioArtifact(asset, assignment?.studioId);
-    const handoffReady = asset.metadata?.handoffReady === true &&
+    const savedGamePrototype = assignment?.studioId === "games" &&
+      assignment?.operation === "create_game" &&
+      validation.deliverableType === "game" &&
+      asset.metadata?.prototypeOnly === true &&
+      asset.metadata?.finishedGame !== true &&
+      validation.valid &&
+      asset.metadata?.artifactValidation?.valid !== false;
+    const handoffReady = !savedGamePrototype &&
+      asset.metadata?.handoffReady === true &&
       asset.metadata?.artifactValidation?.valid !== false &&
       validation.valid && validation.handoffReady;
     return {
@@ -250,6 +259,7 @@ export function validateStudioWorkerCompletion({
       sizeBytes: validation.sizeBytes,
       valid: validation.valid,
       handoffReady,
+      savedGamePrototype,
       errors: validation.errors
     };
   });
@@ -333,7 +343,7 @@ export function validateStudioWorkerCompletion({
     if (!requiredArtifactSetCheck.valid) errors.push("required_audio_export_set_incomplete");
   }
 
-  const acceptedAssets = checks.filter(check => check.valid && check.handoffReady);
+  const acceptedAssets = checks.filter(check => check.valid && (check.handoffReady || check.savedGamePrototype));
   return {
     protocolVersion: NYX_WORKER_PROTOCOL_VERSION,
     workerId: assignment?.workerId || null,
