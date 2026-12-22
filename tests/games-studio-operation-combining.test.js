@@ -90,3 +90,28 @@ test("Games recovery planner wording, including malformed held-stage labels, res
     assert.equal(normalizeRegisteredStudioOperation("games", phrase), "test_game", phrase);
   }
 });
+
+
+test("planner dependencies normalize omitted, string and structured references consistently", async () => {
+  const { normalizePlannerDependencies } = await import("../supabase/functions/nyx-core/studio-operation-registry.js");
+  assert.deepEqual(normalizePlannerDependencies(undefined), []);
+  assert.deepEqual(normalizePlannerDependencies(null), []);
+  assert.deepEqual(normalizePlannerDependencies(" music:create_beat "), ["music:create_beat"]);
+  assert.deepEqual(normalizePlannerDependencies(["music:create_beat", "music:create_beat"]), ["music:create_beat"]);
+  assert.deepEqual(normalizePlannerDependencies([
+    { studioId: "games", operation: "continue_production" },
+    { operationId: "operation-123" }
+  ]), ["games:create_game", "operation-123"]);
+});
+
+test("planner dependencies reject malformed references with a precise diagnostic", async () => {
+  const { normalizePlannerDependencies } = await import("../supabase/functions/nyx-core/studio-operation-registry.js");
+  assert.throws(
+    () => normalizePlannerDependencies([null]),
+    /dependency 1 must be a non-empty string or a structured studio\/operation reference/
+  );
+  assert.throws(
+    () => normalizePlannerDependencies([42]),
+    /dependency 1 must be a non-empty string or a structured studio\/operation reference/
+  );
+});
