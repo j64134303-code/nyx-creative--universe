@@ -20,8 +20,7 @@ const waitForAssistant = async (page, previousCount, timeout = 240000) => {
   return page.locator(".nyx-chat-message.assistant").last().innerText();
 };
 
-test("real NYX chat intake reaches its own Game Production workspace", async () => {
-  test.setTimeout(15 * 60 * 1000);
+test("real NYX chat intake reaches its own Game Production workspace", { timeout: 15 * 60 * 1000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
