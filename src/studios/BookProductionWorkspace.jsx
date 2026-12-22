@@ -188,7 +188,7 @@ export default function BookProductionWorkspace({ projectId, onProjectSaved, onO
       const operationMatches = !item.operation || item.operation === operation.operation ||
         (operation.operation === "write_book" && requestedBookOperationNames.has(item.operation));
       return typeof item?.content === "string" && String(item.content).trim().length > 0 &&
-        !/audiobook/i.test(String(item.type || "") + " " + String(item.title || "")) &&
+        !/audiobook|outline|cover.?brief/i.test(String(item.type || "") + " " + String(item.title || "")) &&
         (item.studioId === "books" || /book|chapter|manuscript|novel|short.?story/i.test(String(item.type || "") + " " + String(item.title || ""))) &&
         studioMatches && operationMatches &&
         !/screenplay|film.?script|voice.?over|audiobook/i.test(String(item.type || "") + " " + String(item.title || "")) &&
