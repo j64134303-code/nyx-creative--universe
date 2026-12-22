@@ -564,7 +564,6 @@ export default function StudioWorkspace({
               supervisorAttempt: 0,
               ledgerState: { status: "planned", error_code: null, error_message: null, asset_ids: [], handoff_ready: false }
             }));
-            const reintroducedKeys = new Set(newLedgerOperations.map(operation => operation.studioId + ":" + operation.operation));
             const supersededKeys = new Set(mergedRecovery.supersededKeys || []);
             const supersededExecutionIds = new Set(mergedRecovery.supersededExecutionIds || []);
             const ledgerOperations = queue.ledgerOperations || [];
