@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createGameHtml } from "../src/studios/GameStudioEngine.js";
 import { createSubwayEscapeGameHtml } from "../src/studios/SubwayEscapeGame.js";
@@ -55,4 +56,16 @@ test("Subway Escape presents an abandoned station, dark tunnels and flickering l
 test("Subway Escape recovery keeps the existing progress namespace", () => {
   const html = createSubwayEscapeGameHtml({ gameInstanceId: "original-run-operation-1" });
   assert.match(html, /nyx\.subway-escape-night-shift\.level1\.v1\.original-run-operation-1/);
+});
+
+
+test("Subway Escape save and resume work inside NYX's sandboxed game preview", () => {
+  const game = createSubwayEscapeGameHtml();
+  const workspace = readFileSync(new URL("../src/studios/GameProductionWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(game, /NYX_GAME_STORAGE_LOAD/);
+  assert.match(game, /NYX_GAME_STORAGE_SAVE/);
+  assert.match(game, /storageLoaded=false/);
+  assert.match(workspace, /nyx\.game\.save\./);
+  assert.match(workspace, /NYX_GAME_STORAGE_LOADED/);
+  assert.match(workspace, /NYX_GAME_STORAGE_SAVED/);
 });
